@@ -164,6 +164,18 @@ pub(crate) const JPEG_INTERCHANGE_FORMAT_LENGTH: u16 =
 /// written here.
 pub(crate) const XMP: u16 = 0x02BC;
 
+/// The IIM block a TIFF file embeds, read from IFD0: XMP Part 3's "IPTC
+/// dataset" tag (Table 12, p. 19), whose value is the block's bytes, of
+/// whatever type it is written. [`crate::tags`] has no constant for it,
+/// as for [`XMP`].
+pub(crate) const IPTC: u16 = 0x83BB;
+
+/// Photoshop's image resources a TIFF file embeds, read from IFD0, which
+/// can repeat the IIM block as resource 1028 (XMP Part 3, Table 12, p. 19,
+/// and §3.1.3, p. 66). [`crate::tags`] has no constant for it, as for
+/// [`XMP`].
+pub(crate) const PHOTOSHOP: u16 = 0x8649;
+
 /// The copyright notice of whoever holds the rights to the picture, as
 /// text (Copyright), read from IFD0.
 pub(crate) const COPYRIGHT: u16 = crate::tags::tiff::COPYRIGHT;

@@ -125,6 +125,11 @@ Linux and Windows alike.
   itself: the caller names it, and
   [`Xmp::open`](https://docs.rs/raw-files/latest/raw_files/struct.Xmp.html#method.open)
   shows how under either name tools give it.
+- **IPTC.** The IPTC block, IIM, a NEF, ARW or JPEG file embeds, the
+  older form editors still write beside XMP. raw-files gives every
+  dataset, and the same IPTC Core properties as typed values, apart
+  from the XMP packet's:
+  [`Metadata::iim`](https://docs.rs/raw-files/latest/raw_files/struct.Metadata.html#method.iim).
 - **Not yet.** Decoding the raw sensor data. The
   [roadmap](docs/ROADMAP.md) says what comes after.
 

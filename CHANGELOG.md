@@ -681,6 +681,26 @@ does. An entry that can break a caller opens with **Breaking:**.
     given.
   - Nothing is merged with XMP or Exif, and Photoshop's MD5 digest of
     the block is not checked.
+- `Metadata::iim` gives the IPTC block a NEF, ARW or JPEG file embeds,
+  read when the file is opened
+  ([#237](https://github.com/kuolas/raw-files/issues/237)).
+  `Metadata::with_iim` sets it.
+  - In a NEF or ARW file, the block is IFD0's tag 0x83BB, else resource
+    1028 of Photoshop's image resources in IFD0's tag 0x8649. Each is
+    read as its bytes when it is of type UNDEFINED, BYTE or LONG: the
+    one public file with 0x83BB writes it as LONG.
+  - In a JPEG file, it is resource 1028 of the APP13 segments that
+    start with `Photoshop 3.0` and a zero byte, joined in file order,
+    since a long list of resources is split over several segments.
+  - Where two blocks are found, as when a program appended a segment of
+    its own, the first stands, as for a second Exif or XMP segment.
+    Where the joined list holds none, each segment's own list is walked
+    alone, so a first list without a block does not hide the second's.
+  - A block or a joined list over `Limits::max_value_bytes`, damaged
+    resources before the block, and a damaged block give none, and the
+    file opens. A NEF's or ARW's block stays readable from IFD0's entry.
+  - No committed or downloaded sample file holds a block, so the reader
+    is checked on files built in the tests.
 
 ### Changed
 

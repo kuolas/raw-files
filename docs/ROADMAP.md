@@ -155,8 +155,8 @@ format notes say what each file records
 rating, the label, and the IPTC fields, such as the title, the keywords
 and the creator.
 
-- raw-files reads them from the XMP packet a file embeds, and will
-  read them from its older IPTC block, each given apart.
+- raw-files reads them from the XMP packet a file embeds and from its
+  older IPTC block, each given apart.
 - A caller hands in an XMP sidecar, by its path, its bytes or a
   reader. raw-files gives every property it holds, by its namespace and
   name. Opening a file still reads that file alone.

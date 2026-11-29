@@ -165,8 +165,8 @@ describes the files.
 - **A file whose size is a multiple of 64 KiB** need not be truncated:
   Sony pads to that size. [F]
 - **XMP.** An XMP segment can record an editor's crop, rating or
-  labels, and a camera's rating. raw-files reads it, and will read the
-  IPTC block, as the record on XMP and IPTC decides
+  labels, and a camera's rating. raw-files reads it, and the IPTC
+  block, as the record on XMP and IPTC decides
   ([ADR024](../../architecture-decisions/adr024-xmp-and-iptc.md)). It
   gives every property, and the rating, the label and the IPTC Core
   values typed. An editor's crop stays a property of its own namespace, and

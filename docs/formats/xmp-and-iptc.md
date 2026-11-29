@@ -7,9 +7,8 @@ Two standards hold these values. XMP is XML, inside the file or in a
 sidecar file beside it. IIM, the IPTC's Information Interchange Model,
 is an older binary block. This page records where NEF, ARW and camera
 JPEG files hold each, and what they hold. raw-files reads an XMP
-sidecar and the packet a file embeds. It will read the block inside a
-file, as [ADR024](../architecture-decisions/adr024-xmp-and-iptc.md)
-decides.
+sidecar, and the packet and the block a file embeds, as
+[ADR024](../architecture-decisions/adr024-xmp-and-iptc.md) decides.
 Its readers are written from this page and from the standards it cites
 ([ADR013](../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
 The XML reader, the XMP data model, the read of a file's packet and
@@ -48,7 +47,7 @@ marks a code:
 - [9. A segment that repeats](#9-a-segment-that-repeats)
 - [10. Text that Exif and XMP both record](#10-text-that-exif-and-xmp-both-record)
 - [11. The date created](#11-the-date-created)
-- [12. How raw-files will read them](#12-how-raw-files-will-read-them)
+- [12. How raw-files reads them](#12-how-raw-files-reads-them)
 - [13. Named gaps](#13-named-gaps)
 - [Sources](#sources)
 
@@ -488,7 +487,7 @@ unless the digest shows the IIM block changed [P][6] (§4.2.3.1 and
   the time in a form IIM does not define. The 335 times with no offset
   are short of IIM's form too. [F]
 
-## 12. How raw-files will read them
+## 12. How raw-files reads them
 
 [ADR024](../architecture-decisions/adr024-xmp-and-iptc.md) decides how;
 in short, on these files:
@@ -502,24 +501,35 @@ in short, on these files:
   file, it is the first APP1 XMP segment's. It costs one read when the
   segments after it pass through more than the reader's cache holds, as
   on one file of mine (section 2).
-- **The IIM block** will be read from IFD0's 0x83BB, else from resource
-  1028 of 0x8649. In a JPEG file, it will be the first resource 1028 of
-  the `Photoshop 3.0` segments, joined in file order.
+- **The IIM block** is read when the file is opened, into
+  `Metadata::iim`. It is IFD0's 0x83BB, else resource 1028 of 0x8649,
+  each of type UNDEFINED, BYTE or LONG and read as its bytes; another
+  type counts as none. In a JPEG file, it is the first resource 1028 of
+  the `Photoshop 3.0` segments, joined in file order, or, where the
+  joined list holds none, of each segment's own list, as files that
+  repeat the segment write one (section 9); the Exif segment's IFD0
+  tags are not read. A block or a joined list over the
+  cap on one value, damaged resources before resource 1028, and a
+  damaged block give none, and the file opens.
 - **A sidecar** is read only when a caller hands it in, by either name:
   `Xmp::open` reads it by its path, `Xmp::from_reader` from a reader.
 - **Every XMP property** is given in XMP Part 1's data model, as an
   `Xmp`. The rating and the label are typed values, `Xmp::rating` and
   `Xmp::label`. So is IPTC Core from XMP, `Xmp::iptc_core`, and from
   an IIM block, apart from XMP, `Iim::iptc_core`.
-- **The first copy stands** for a repeated property and an XMP segment,
-  and will stand for a resource and a dataset.
+- **The first copy stands** for a repeated property, an XMP segment, a
+  resource 1028 and a dataset looked up alone.
+- **The datasets** are given in IIM's own terms, record, number and
+  bytes, as an `Iim`. A dataset past the block's end, a byte other
+  than 0x1C where a dataset should start, and IIM's extended length
+  cost the block; NUL padding after the last dataset ends it.
 - **A packet that does not parse** costs only itself: the file opens,
   with no packet. The 110 phone packets, all in JPEG files, are such
   packets.
 
 ## 13. Named gaps
 
-What raw-files will not read, each with its count and what it waits
+What raw-files does not read, each with its count and what it waits
 for:
 
 - **Extended XMP**: on no measured file. It waits for a file that holds
@@ -536,9 +546,15 @@ for:
 - **A later copy of a repeated segment**: 11 JPEGs with two IIM blocks
   and 6 with two XMP segments (section 9).
 - **A sidecar in UTF-16 or UTF-32**: every measured sidecar is UTF-8.
-- **A JPEG's damaged packet**: a JPEG's segments are not entries, so a
-  packet that fails to parse is not reachable at all. A NEF's or ARW's
-  stays reachable as the bytes of its 0x02BC entry.
+- **A JPEG's damaged packet or block**: a JPEG's segments are not
+  entries, so a packet that fails to parse, or an IIM block that does
+  not read, is not reachable at all. A NEF's or ARW's stays reachable as
+  the bytes of its 0x02BC or 0x83BB entry.
+- **Photoshop's other resources**, such as its thumbnail and its MD5
+  digest of the IIM block (1061, on 430 of my resources): the walk
+  gives resource 1028 alone, and each source is given apart.
+- **IIM's extended length**: on no measured block. A dataset over
+  32,767 bytes waits for a file that holds one.
 - **Writing XMP or IIM**: raw-files reads files.
 
 ## Sources
