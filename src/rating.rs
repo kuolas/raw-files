@@ -18,6 +18,11 @@ use crate::xmp::XML_WHITE_SPACE;
 /// [`Xmp::rating`](crate::Xmp::rating) gives it from a packet or a
 /// sidecar.
 ///
+/// `Rating::default()` is [`Unrated`](Self::Unrated), what XMP Part 1
+/// says to read a missing rating as. `Xmp::rating` still gives `None`
+/// when the packet holds none, and a caller that reads it as the
+/// standard does writes `rating().unwrap_or_default()`.
+///
 /// # Equality and order
 ///
 /// The stars are kept as the packet writes them, as every number of
@@ -60,11 +65,12 @@ use crate::xmp::XML_WHITE_SPACE;
 /// # Ok(())
 /// # }
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Rating {
     /// The picture is rejected: XMP's -1.
     Rejected,
-    /// The picture is not rated: XMP's 0.
+    /// The picture is not rated: XMP's 0, and the default.
+    #[default]
     Unrated,
     /// The number of stars, above 0 and at most 5, as the packet writes
     /// it: `2.5` is 25/10.
@@ -198,6 +204,12 @@ mod tests {
 
     fn r(numerator: u32, denominator: u32) -> Rational {
         Rational::new(numerator, denominator).expect("a fraction")
+    }
+
+    #[test]
+    fn the_default_is_unrated_as_xmp_reads_a_missing_rating() {
+        assert_eq!(Rating::default(), Rating::Unrated);
+        assert_eq!(Rating::default().to_f64(), 0.0);
     }
 
     #[test]

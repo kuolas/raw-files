@@ -592,6 +592,8 @@ does. An entry that can break a caller opens with **Breaking:**.
     0 and at most 5 `Rating::Stars`, kept as written: `2.5` is 25/10.
   - Any other text gives `None`, as does a missing rating, though XMP
     says to read one as 0. Nothing is clamped into range.
+  - `Rating::default()` is `Rating::Unrated`, XMP's reading of a missing
+    rating, so `rating().unwrap_or_default()` reads as XMP says.
   - `Rating` has no order, since `3` and `3.0` are two values: a caller
     sorts by `Rating::to_f64`. `Rating::stars` builds a number of stars,
     and refuses one out of range with the new
