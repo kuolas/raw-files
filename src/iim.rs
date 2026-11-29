@@ -12,6 +12,10 @@
 //! - [`Iim`]: every dataset of one block, in the block's order.
 //! - [`IimDataset`]: one dataset.
 //!
+//! [`Iim::iptc_core`] gives the IPTC Core values a block holds, in the
+//! [`IptcCore`] type that [`Xmp::iptc_core`](crate::Xmp::iptc_core) gives
+//! them in from an XMP packet.
+//!
 //! A block lies in IFD0's tag 0x83BB of a TIFF-based file, and in
 //! Photoshop's image resources, as resource 1028: in IFD0's tag 0x8649,
 //! or in a JPEG file's APP13 segments.
@@ -19,7 +23,10 @@
 //! Every value can be built without a block, for a caller's tests, as
 //! every record of raw-files can.
 
+mod iptc_core;
+
 use crate::error::{Error, Result};
+use crate::iptc_core::{self as iptc, IptcCore};
 use crate::limits::Limits;
 
 /// The byte that starts every dataset, IIM's tag marker (IIM 4.2, §1.5,
@@ -83,6 +90,10 @@ const UTF8_DESIGNATION: [u8; 3] = [0x1B, 0x25, 0x47];
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Iim {
     datasets: Vec<IimDataset>,
+    /// The IPTC Core values of `datasets`, read from them whenever they
+    /// change, so that the two never disagree; `None` when there is none,
+    /// so that a block without them stays small.
+    iptc_core: Option<Box<IptcCore>>,
 }
 
 impl Iim {
@@ -187,7 +198,23 @@ impl Iim {
             });
             at = end;
         }
-        Ok(Iim { datasets })
+        Ok(Iim::assembled(datasets))
+    }
+
+    /// The block of `datasets`, with its IPTC Core values read from them.
+    fn assembled(datasets: Vec<IimDataset>) -> Iim {
+        let mut iim = Iim {
+            datasets,
+            iptc_core: None,
+        };
+        iim.read_iptc_core();
+        iim
+    }
+
+    /// Reads the IPTC Core values of the datasets again.
+    fn read_iptc_core(&mut self) {
+        let read = iptc_core::read(&self.datasets);
+        self.iptc_core = (read != iptc::EMPTY).then(|| Box::new(read));
     }
 
     /// Every dataset, in the block's order.
@@ -237,11 +264,80 @@ impl Iim {
             .is_some_and(|dataset| dataset.bytes == UTF8_DESIGNATION)
     }
 
+    /// The IPTC Photo Metadata Standard's Core properties this block
+    /// holds, under the IPTC's names, each from the dataset the standard
+    /// gives it (IPTC 2025.1, §7). Each of [`IptcCore`]'s getters names
+    /// its dataset.
+    ///
+    /// Every dataset IPTC Core reads is a text in record 2:
+    ///
+    /// - Its bytes are read as UTF-8, whether or not
+    ///   [`is_utf8`](Self::is_utf8) says the block declares it, and those
+    ///   that are not UTF-8 become U+FFFD: a Latin-1 `é` shows as `�`.
+    ///   raw-files guesses no other character set.
+    /// - It is cleaned as every text of the metadata is: cut at the first
+    ///   NUL, with spaces at either end dropped. An empty text, or an
+    ///   empty keyword or creator, is left out.
+    /// - Where a dataset repeats, the first stands, but for the keywords
+    ///   (2:25), the creators (2:80) and the subject codes (2:12), which
+    ///   are lists, one dataset for each item.
+    /// - The title (2:05), the description (2:120) and the copyright
+    ///   notice (2:116) are each a
+    ///   [`LanguageAlternative`](crate::LanguageAlternative) of one
+    ///   `x-default` text: IIM names no language.
+    /// - The intellectual genre is the name after the colon of 2:04, the
+    ///   object attribute reference, such as `Actuality` from
+    ///   `000:Actuality`. A subject code is the code after the first
+    ///   colon of 2:12, the subject reference, such as `01002003` from
+    ///   `IPTC:01002003`. A reference without a colon gives none.
+    /// - The date created needs both 2:55, `CCYYMMDD`, and 2:60, `HHMMSS`
+    ///   with or without `+HHMM` or `-HHMM`. A date alone, a month or
+    ///   day of `00`, or either in another form gives `None`.
+    ///
+    /// The creator's contact info, the rights usage terms, the scene codes
+    /// and the two accessibility texts have no dataset, and are always
+    /// `None` or empty here.
+    ///
+    /// # One source, never merged
+    ///
+    /// The values come from this block alone: they are not merged with
+    /// Exif's texts, the XMP packet's or a sidecar's, and Photoshop's MD5
+    /// digest of the block, its resource 1061, is not checked. The
+    /// Metadata Working Group's guidelines give a rule for a caller that
+    /// wants one value: prefer XMP's, unless the digest shows that a
+    /// program unaware of XMP changed the block.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::Iim;
+    ///
+    /// let iim = Iim::default()
+    ///     .with_dataset(1, 90, *b"\x1B\x25\x47")
+    ///     .with_dataset(2, 5, "Impression, Sunrise")
+    ///     .with_dataset(2, 25, "harbor")
+    ///     .with_dataset(2, 25, "sunrise")
+    ///     .with_dataset(2, 55, "18720513")
+    ///     .with_dataset(2, 60, "073000+0000");
+    /// let iptc = iim.iptc_core();
+    /// assert_eq!(iptc.keywords(), ["harbor", "sunrise"]);
+    /// let title = iptc.title().map(|title| title.default_text());
+    /// assert_eq!(title, Some("Impression, Sunrise"));
+    /// let created = iptc.date_created().map(|time| time.to_string());
+    /// assert_eq!(created.as_deref(), Some("1872-05-13T07:30:00+00:00"));
+    /// ```
+    #[doc(alias = "IPTC")]
+    pub fn iptc_core(&self) -> &IptcCore {
+        self.iptc_core.as_deref().unwrap_or(&iptc::EMPTY)
+    }
+
     /// Adds a dataset numbered `number` in record `record`, holding
     /// `bytes`, after the others.
     ///
     /// For a caller's tests, as the `with_…` methods of every record.
     /// Datasets repeat, so this adds one and replaces none.
+    /// The typed values, such as [`iptc_core`](Self::iptc_core), follow
+    /// the dataset added.
     #[must_use]
     pub fn with_dataset(mut self, record: u8, number: u8, bytes: impl Into<Vec<u8>>) -> Self {
         self.datasets.push(IimDataset {
@@ -249,6 +345,7 @@ impl Iim {
             number,
             bytes: bytes.into(),
         });
+        self.read_iptc_core();
         self
     }
 }

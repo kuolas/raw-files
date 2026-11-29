@@ -509,8 +509,8 @@ in short, on these files:
   `Xmp::open` reads it by its path, `Xmp::from_reader` from a reader.
 - **Every XMP property** is given in XMP Part 1's data model, as an
   `Xmp`. The rating and the label are typed values, `Xmp::rating` and
-  `Xmp::label`. So is IPTC Core from XMP, `Xmp::iptc_core`. From IIM
-  it will be, apart from XMP.
+  `Xmp::label`. So is IPTC Core from XMP, `Xmp::iptc_core`, and from
+  an IIM block, apart from XMP, `Iim::iptc_core`.
 - **The first copy stands** for a repeated property and an XMP segment,
   and will stand for a resource and a dataset.
 - **A packet that does not parse** costs only itself: the file opens,
@@ -531,7 +531,8 @@ for:
 - **The IPTC Extension's and PLUS's values**: on no measured file but
   as empty lists. The property list gives them.
 - **An IIM date and time in a form IIM does not define**: 70 blocks
-  (section 11). Reading them waits for a decision of its own.
+  (section 11). They give no date, as an Exif or XMP date in a form
+  its standard does not define gives none.
 - **A later copy of a repeated segment**: 11 JPEGs with two IIM blocks
   and 6 with two XMP segments (section 9).
 - **A sidecar in UTF-16 or UTF-32**: every measured sidecar is UTF-8.
