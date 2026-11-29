@@ -626,6 +626,13 @@ does. An entry that can break a caller opens with **Breaking:**.
   - No committed or downloaded sample file holds an IPTC Core value, so
     the reader is checked on packets built in the tests, in the shapes
     of a darktable sidecar and a Lightroom packet among others.
+- `IptcCore::creator_contact_info` gives how to reach the creator, as a
+  `CreatorContactInfo` of eight texts: the address, city, province or
+  state, postal code, country, phone, email and web URL
+  ([#237](https://github.com/kuolas/raw-files/issues/237)).
+  - It is read from the structure in any of XMP's three forms.
+  - Each part is one text as recorded: the standard leaves how several
+    addresses or numbers are separated to the program that shows them.
 
 ### Changed
 
