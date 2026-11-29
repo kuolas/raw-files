@@ -366,6 +366,26 @@ impl<'a> IntoIterator for &'a Iim {
 ///
 /// [`Iim::iter`] gives every dataset of a block, and
 /// [`Iim::with_dataset`] adds one.
+///
+/// # Examples
+///
+/// List a block's datasets as `record:number` and their length:
+///
+/// ```
+/// use raw_files::Iim;
+///
+/// let iim = Iim::default()
+///     .with_dataset(2, 5, "Impression, Sunrise")
+///     .with_dataset(2, 25, "harbor");
+/// let listed: Vec<String> = iim
+///     .iter()
+///     .map(|dataset| {
+///         let (record, number) = (dataset.record(), dataset.number());
+///         format!("{record}:{number:02} {} bytes", dataset.bytes().len())
+///     })
+///     .collect();
+/// assert_eq!(listed, ["2:05 19 bytes", "2:25 6 bytes"]);
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct IimDataset {
     record: u8,

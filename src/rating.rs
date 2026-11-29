@@ -32,6 +32,8 @@ use crate::xmp::XML_WHITE_SPACE;
 /// and sort ratings by [`to_f64`](Self::to_f64), which gives -1.0, 0.0
 /// or the stars
 /// ([the decision on the shape of the API](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr009-public-api-shape.md)).
+/// It has no `Display` either: how stars are shown, as a number or as
+/// symbols, is the program's choice.
 ///
 /// # Building one
 ///
