@@ -28,10 +28,10 @@ use raw_files::{
     DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType, FlashControl, FlashMode,
     FlashSource, FlashSync, FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode,
     FocusOrigin, Format, GainControl, HdrExposureDifferential, HdrSmoothing, HdrStrength,
-    HighDynamicRange, HighIsoNoiseReduction, ImageArea, JpegCompression, JpegQuality,
+    HighDynamicRange, HighIsoNoiseReduction, ImageArea, IptcCore, JpegCompression, JpegQuality,
     LensCompensation, Make, Metadata, MeteringMode, Orientation, PictureControlValue, PictureStyle,
-    Point, Preview, PreviewFormat, Rational, RawCompression, RawImageSize, ReleaseMode, Saturation,
-    Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational, Size,
+    Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImageSize, ReleaseMode,
+    Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational, Size,
     StabilizationMode, VignetteControl, VignettingCorrection, WhiteBalanceMode,
 };
 
@@ -390,8 +390,9 @@ pub fn check(sample: &Sample, format: Format, folder: Folder) {
 /// `None` when it must give none, as for every body that raw-files has no
 /// table of. The layout placed on the picture is its frame and how many
 /// points it holds ([`SamplePlacedLayout`]), `None` when the reader must
-/// give none. The XMP packet the file embeds is its property count and
-/// its namespaces ([`SampleXmp`]), `None` when the reader must give none.
+/// give none. The XMP packet the file embeds is its property count, its
+/// namespaces, its rating and which IPTC Core values it gives
+/// ([`SampleXmp`]), `None` when the reader must give none.
 ///
 /// The files are public, but the repository holds no camera's or lens's
 /// serial number, so a serial number is recorded by its shape alone and a
@@ -432,38 +433,141 @@ pub struct SampleMetadata {
 
 /// The XMP packet a sample file embeds, as the reader must give it
 /// ([`Metadata::xmp`](raw_files::Metadata::xmp)): how many properties it
-/// holds, and the namespace URIs they are in, each once, in the order of
-/// the URIs. No property's value is kept: a row records the packet's
-/// shape, as the XMP notes count it.
+/// holds, the namespace URIs they are in, each once, in the order of the
+/// URIs, its rating ([`Xmp::rating`](raw_files::Xmp::rating)), and the
+/// names of the IPTC Core values it gives
+/// ([`Xmp::iptc_core`](raw_files::Xmp::iptc_core)), in the order of
+/// [`IPTC_CORE_NAMES`]. No text is kept: a row records the packet's
+/// shape, as the XMP notes count it, and the rating, which names no one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SampleXmp {
     pub properties: usize,
     pub namespaces: &'static [&'static str],
+    pub rating: Option<Rating>,
+    pub iptc_core: &'static [&'static str],
 }
 
+/// The shape of a packet, as [`SampleXmp::given`] and
+/// [`SampleXmp::expected`] give it: the property count, the namespaces,
+/// the rating and the names of the IPTC Core values given.
+pub type XmpShape = (usize, Vec<String>, Option<Rating>, Vec<&'static str>);
+
 impl SampleXmp {
-    /// The shape of `xmp`: its property count and its namespaces, each
-    /// once, in the order of the URIs.
-    pub fn given(xmp: &raw_files::Xmp) -> (usize, Vec<String>) {
+    /// The shape of `xmp`.
+    pub fn given(xmp: &raw_files::Xmp) -> XmpShape {
         let namespaces: BTreeSet<&str> =
             xmp.iter().map(raw_files::XmpProperty::namespace).collect();
         let namespaces = namespaces.into_iter().map(str::to_owned).collect();
-        (xmp.len(), namespaces)
+        (
+            xmp.len(),
+            namespaces,
+            xmp.rating(),
+            iptc_core_given(xmp.iptc_core()),
+        )
     }
 
     /// The shape a row records, as [`given`](Self::given) gives one.
-    pub fn expected(self) -> (usize, Vec<String>) {
+    pub fn expected(self) -> XmpShape {
         let namespaces = self.namespaces.iter().copied().map(str::to_owned).collect();
-        (self.properties, namespaces)
+        (
+            self.properties,
+            namespaces,
+            self.rating,
+            self.iptc_core.to_vec(),
+        )
     }
 }
 
-/// A packet of `properties` properties in `namespaces`, for a row.
-pub const fn packet(properties: usize, namespaces: &'static [&'static str]) -> Option<SampleXmp> {
+/// A packet of `properties` properties in `namespaces`, with `rating`
+/// and the IPTC Core values named in `iptc_core`, for a row.
+pub const fn packet(
+    properties: usize,
+    namespaces: &'static [&'static str],
+    rating: Option<Rating>,
+    iptc_core: &'static [&'static str],
+) -> Option<SampleXmp> {
     Some(SampleXmp {
         properties,
         namespaces,
+        rating,
+        iptc_core,
     })
+}
+
+/// The rating of 0 that cameras write: not rated.
+pub const UNRATED: Option<Rating> = Some(Rating::Unrated);
+
+/// The names of IPTC Core's 25 values, as [`IptcCore`]'s getters name
+/// them, in their order.
+pub const IPTC_CORE_NAMES: [&str; 25] = [
+    "title",
+    "description",
+    "keywords",
+    "creators",
+    "copyright_notice",
+    "creator_contact_info",
+    "creator_job_title",
+    "credit_line",
+    "date_created",
+    "description_writer",
+    "headline",
+    "instructions",
+    "intellectual_genre",
+    "job_id",
+    "rights_usage_terms",
+    "scene_codes",
+    "source",
+    "subject_codes",
+    "sublocation",
+    "city",
+    "province_or_state",
+    "country",
+    "country_code",
+    "alt_text",
+    "extended_description",
+];
+
+/// Whether each of IPTC Core's values is given, in the order of
+/// [`IPTC_CORE_NAMES`]: a text, a list that is not empty, a contact info
+/// or a date. No value is read beyond whether it is there.
+pub fn iptc_core_presence(iptc: &IptcCore) -> [bool; 25] {
+    [
+        iptc.title().is_some(),
+        iptc.description().is_some(),
+        !iptc.keywords().is_empty(),
+        !iptc.creators().is_empty(),
+        iptc.copyright_notice().is_some(),
+        iptc.creator_contact_info().is_some(),
+        iptc.creator_job_title().is_some(),
+        iptc.credit_line().is_some(),
+        iptc.date_created().is_some(),
+        iptc.description_writer().is_some(),
+        iptc.headline().is_some(),
+        iptc.instructions().is_some(),
+        iptc.intellectual_genre().is_some(),
+        iptc.job_id().is_some(),
+        iptc.rights_usage_terms().is_some(),
+        !iptc.scene_codes().is_empty(),
+        iptc.source().is_some(),
+        !iptc.subject_codes().is_empty(),
+        iptc.sublocation().is_some(),
+        iptc.city().is_some(),
+        iptc.province_or_state().is_some(),
+        iptc.country().is_some(),
+        iptc.country_code().is_some(),
+        iptc.alt_text().is_some(),
+        iptc.extended_description().is_some(),
+    ]
+}
+
+/// The names of the IPTC Core values `iptc` gives, in the order of
+/// [`IPTC_CORE_NAMES`].
+pub fn iptc_core_given(iptc: &IptcCore) -> Vec<&'static str> {
+    IPTC_CORE_NAMES
+        .into_iter()
+        .zip(iptc_core_presence(iptc))
+        .filter_map(|(name, given)| given.then_some(name))
+        .collect()
 }
 
 /// The namespace of the XMP basic properties, such as `xmp:Rating`
