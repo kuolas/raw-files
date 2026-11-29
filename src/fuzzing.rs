@@ -21,13 +21,15 @@ use crate::camera_settings::{
     HdrExposureDifferential, HighDynamicRange, PictureControlValue, PictureStyle, Scene,
     VignettingCorrection,
 };
-use crate::container::jpeg::{mpf, probe, segments};
+use crate::container::jpeg::{mpf, photoshop, probe, segments};
 use crate::container::tiff::{Block, FieldType, First, Held, Rule, Text, Tree, walk};
 use crate::datetime::DateTime;
 use crate::entries::{Entries, Entry, Value};
 use crate::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
 use crate::geometry::Size;
+use crate::iim::Iim;
 use crate::io::Source;
+use crate::iptc_core::IptcCore;
 use crate::limits::Limits;
 use crate::location::Location;
 use crate::metadata::Metadata;
@@ -163,8 +165,9 @@ pub fn jpeg_probe(data: &[u8]) {
 /// over its segments, then whether the frame header it kept is lossless;
 /// the TIFF structure of its Exif segment, with every value of every IFD
 /// read through each accessor, as [`tiff_walk`] reads a TIFF file; the
-/// packet of its XMP segment, walked as the `xmp` target walks one; and
-/// the index of its MPF segment.
+/// packet of its XMP segment, walked as the `xmp` target walks one; the
+/// index of its MPF segment; and its segments of Photoshop's image
+/// resources, joined and walked as the `photoshop` target walks a list.
 ///
 /// Whatever `data` holds, this must return, never panic, and do so in
 /// bounded time and memory. What it reads is thrown away: an error or a
@@ -196,6 +199,16 @@ pub fn jpeg_segments(data: &[u8]) {
     if let Some(index) = &found.mpf {
         let _ = mpf::index(&mut src, index, &limits);
     }
+    // Each segment lies inside the input, so the joined list is no longer
+    // than the input.
+    let mut resources = Vec::new();
+    for part in &found.photoshop {
+        let Ok(bytes) = src.bytes_once(part.start, part.end.saturating_sub(part.start)) else {
+            return;
+        };
+        resources.extend(bytes);
+    }
+    photoshop_resources(&resources);
 }
 
 /// Opens `data` as a camera file, a RAW file or a JPEG, as a caller would,
@@ -278,6 +291,94 @@ pub fn xmp(data: &[u8]) {
     read_xmp(&xmp);
 }
 
+/// Reads `data` as an IIM block with the default limits, as a caller
+/// holding a block's bytes would. Then it asks the block for everything it
+/// gives: each dataset looked up by its record and number, the character
+/// set, and the IPTC Core values, checked against what their docs promise.
+/// Last, it clones, compares and formats the block.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory. What it reads is thrown away: an error is an
+/// expected outcome for arbitrary bytes.
+pub fn iim(data: &[u8]) {
+    let Ok(iim) = Iim::from_bytes(data) else {
+        return;
+    };
+    read_iim(&iim);
+}
+
+/// Reads `data` as a list of Photoshop's image resources, as a JPEG file's
+/// joined APP13 segments or a TIFF file's tag 0x8649 hold it: the walk
+/// that finds resource 1028, then the block it holds, read and asked for
+/// everything as the `iim` target does.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory. What it reads is thrown away: an error or a
+/// missing block is an expected outcome for arbitrary bytes.
+pub fn photoshop(data: &[u8]) {
+    photoshop_resources(data);
+}
+
+/// Walks `resources` for resource 1028, checks that what the walk gives
+/// lies inside them, and reads the block there as [`iim`] does.
+fn photoshop_resources(resources: &[u8]) {
+    let Ok(Some(block)) = photoshop::iptc_block(resources) else {
+        return;
+    };
+    let Some(bytes) = resources.get(block) else {
+        panic!("the block lies outside the resources");
+    };
+    if let Ok(iim) = Iim::read(bytes, &Limits::default()) {
+        read_iim(&iim);
+    }
+}
+
+/// Asks `iim` for everything it gives, as [`iim`] describes, and checks
+/// that each lookup agrees with the datasets and that the values IIM has
+/// no dataset for are never given.
+fn read_iim(iim: &Iim) {
+    let _ = (iim.len(), iim.is_empty(), iim.is_utf8());
+    assert_eq!(iim.iter().count(), iim.len());
+    for dataset in iim {
+        let (record, number) = (dataset.record(), dataset.number());
+        let first = iim.dataset(record, number).expect("a dataset finds itself");
+        assert_eq!(iim.all(record, number).next(), Some(first));
+        assert!(
+            iim.all(record, number)
+                .all(|d| (d.record(), d.number()) == (record, number))
+        );
+        let _ = dataset.bytes().len();
+    }
+    let iptc = iim.iptc_core();
+    read_iptc_core(iptc);
+    assert_eq!(iptc.creator_contact_info(), None);
+    assert_eq!(iptc.rights_usage_terms(), None);
+    assert!(iptc.scene_codes().is_empty());
+    assert_eq!(iptc.alt_text(), None);
+    assert_eq!(iptc.extended_description(), None);
+    // Every language alternative is one text, IIM naming no language.
+    for alternative in [iptc.title(), iptc.description(), iptc.copyright_notice()]
+        .into_iter()
+        .flatten()
+    {
+        let items: Vec<_> = alternative.iter().collect();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].0, "x-default");
+    }
+    // A block built again from its datasets is the same block. Each
+    // `with_dataset` reads IPTC Core again, so a large block is not
+    // rebuilt: the time would go to the rebuild, not the reader.
+    if iim.len() <= 64 {
+        let rebuilt = iim.iter().fold(Iim::default(), |rebuilt, dataset| {
+            rebuilt.with_dataset(dataset.record(), dataset.number(), dataset.bytes())
+        });
+        assert_eq!(&rebuilt, iim);
+    }
+    let copy = iim.clone();
+    assert_eq!(&copy, iim);
+    let _ = format!("{iim:?}");
+}
+
 /// Asks `xmp` for everything it gives, as [`xmp`] describes: each property
 /// looked up by its own name, every value at every depth through each
 /// getter, then a clone, a comparison and the `Debug` form.
@@ -332,7 +433,14 @@ fn read_typed(xmp: &Xmp) {
     if let Some(label) = xmp.label() {
         assert!(!label.is_empty() && label.trim_matches(' ') == label);
     }
-    let iptc = xmp.iptc_core();
+    read_iptc_core(xmp.iptc_core());
+}
+
+/// Asks `iptc` for every value, from a packet or a block, and checks what
+/// their docs promise: no text, list item, language or language
+/// alternative empty, every language finding its text, and a contact info
+/// with at least one part.
+fn read_iptc_core(iptc: &IptcCore) {
     let texts = [
         iptc.creator_job_title(),
         iptc.credit_line(),
@@ -503,6 +611,9 @@ fn read_metadata(metadata: &Metadata) {
     }
     if let Some(xmp) = metadata.xmp() {
         read_xmp(xmp);
+    }
+    if let Some(iim) = metadata.iim() {
+        read_iim(iim);
     }
     for time in [metadata.capture_time(), metadata.digitized_time()]
         .into_iter()

@@ -57,3 +57,17 @@ path = "fuzz_targets/xmp.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "iim"
+path = "fuzz_targets/iim.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "photoshop"
+path = "fuzz_targets/photoshop.rs"
+test = false
+doc = false
+bench = false

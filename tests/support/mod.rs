@@ -11,6 +11,7 @@
 
 pub mod arw;
 pub mod fixtures;
+pub mod iim_blocks;
 pub mod jpeg_builder;
 pub mod jpeg_files;
 pub mod jpeg_stub;
