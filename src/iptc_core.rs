@@ -769,7 +769,7 @@ fn strings(items: impl IntoIterator<Item = impl Into<String>>) -> Vec<String> {
 /// use raw_files::LanguageAlternative;
 ///
 /// let title = LanguageAlternative::new("Impression, Sunrise")
-///     .with_language("fr", "Impression, soleil levant");
+///     .with_text("fr", "Impression, soleil levant");
 /// assert_eq!(title.default_text(), "Impression, Sunrise");
 /// assert_eq!(title.text("FR"), Some("Impression, soleil levant"));
 /// assert_eq!(title.text("de"), None);
@@ -788,7 +788,7 @@ const DEFAULT_LANGUAGE: &str = "x-default";
 
 impl LanguageAlternative {
     /// One text, in the default language `x-default`. Add other
-    /// languages with [`with_language`](Self::with_language).
+    /// languages with [`with_text`](Self::with_text).
     pub fn new(default: impl Into<String>) -> Self {
         Self {
             items: vec![(DEFAULT_LANGUAGE.to_owned(), default.into())],
@@ -813,7 +813,7 @@ impl LanguageAlternative {
     /// takes the tag as now written; else after the others. `x-default`
     /// replaces the default text.
     #[must_use]
-    pub fn with_language(mut self, language: impl Into<String>, text: impl Into<String>) -> Self {
+    pub fn with_text(mut self, language: impl Into<String>, text: impl Into<String>) -> Self {
         let language = language.into();
         let text = text.into();
         match position(&self.items, &language) {
@@ -1002,7 +1002,7 @@ mod tests {
 
     #[test]
     fn a_language_alternative_finds_its_texts_without_case() {
-        let title = LanguageAlternative::new("Sunrise").with_language("fr", "Lever du soleil");
+        let title = LanguageAlternative::new("Sunrise").with_text("fr", "Lever du soleil");
         assert_eq!(title.default_text(), "Sunrise");
         assert_eq!(title.text("x-default"), Some("Sunrise"));
         assert_eq!(title.text("X-Default"), Some("Sunrise"));
@@ -1015,12 +1015,12 @@ mod tests {
     }
 
     #[test]
-    fn with_language_replaces_a_language_that_differs_by_case_in_place() {
+    fn with_text_replaces_a_language_that_differs_by_case_in_place() {
         let title = LanguageAlternative::new("Sunrise")
-            .with_language("fr", "Aube")
-            .with_language("de", "Sonnenaufgang")
-            .with_language("FR", "Lever du soleil")
-            .with_language("x-default", "Dawn");
+            .with_text("fr", "Aube")
+            .with_text("de", "Sonnenaufgang")
+            .with_text("FR", "Lever du soleil")
+            .with_text("x-default", "Dawn");
         let items: Vec<(&str, &str)> = title.iter().collect();
         assert_eq!(
             items,
@@ -1040,7 +1040,7 @@ mod tests {
         assert_eq!(alt.default_text(), "Aube");
         assert_eq!(alt.text("x-default"), None);
         // An x-default item later in the list is still the default.
-        let alt = alt.with_language("x-default", "Morning");
+        let alt = alt.with_text("x-default", "Morning");
         assert_eq!(alt.default_text(), "Morning");
     }
 
@@ -1057,8 +1057,8 @@ mod tests {
     #[test]
     fn the_iterator_runs_both_ways_and_knows_its_length() {
         let alt = LanguageAlternative::new("a")
-            .with_language("fr", "b")
-            .with_language("de", "c");
+            .with_text("fr", "b")
+            .with_text("de", "c");
         let mut iter = alt.iter();
         assert_eq!(iter.len(), 3);
         assert_eq!(iter.next_back(), Some(("de", "c")));
