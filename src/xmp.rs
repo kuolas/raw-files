@@ -58,7 +58,10 @@ use crate::xml;
 ///
 /// `Xmp::default()` is an empty packet. A caller's tests start from it
 /// and add properties with [`with_property`](Self::with_property), each
-/// replacing one of the same name.
+/// replacing one of the same name. `Xmp` has no `FromIterator` or
+/// `Extend`: it is a record, built as every record of raw-files is, and a
+/// repeated name would need a rule of its own, where the reader keeps the
+/// first and `with_property` replaces.
 ///
 /// # Examples
 ///

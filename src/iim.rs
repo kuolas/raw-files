@@ -63,6 +63,8 @@ const UTF8_DESIGNATION: [u8; 3] = [0x1B, 0x25, 0x47];
 ///
 /// `Iim::default()` is a block with no dataset. A caller's tests start
 /// from it and add datasets with [`with_dataset`](Self::with_dataset).
+/// `Iim` has no `FromIterator` or `Extend`, as [`Xmp`](crate::Xmp) has
+/// none: it is a record, built as every record of raw-files is.
 ///
 /// # Examples
 ///
