@@ -218,8 +218,9 @@ from it.
 - **Damage has two reaches.** XML that is not well-formed costs the
   packet: `Xmp::from_bytes` fails with `ErrorKind::Malformed`, and
   `Metadata::xmp` is `None` while the rest of the file stands. A
-  property whose RDF breaks XMP Part 1 §7 costs that property alone.
-  An IIM dataset past the block's end costs the block.
+  property whose RDF breaks XMP Part 1 §7 costs that property alone,
+  and an `rdf:Description` that breaks it costs the properties it
+  holds. An IIM dataset past the block's end costs the block.
 - **Every cap is in `Limits`.** The XML's depth, at 64 by default; the
   values one packet gives, at 10,000; the datasets one IIM block gives,
   at 1,000. A packet's or a sidecar's size is bounded by the cap on any

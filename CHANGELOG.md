@@ -509,8 +509,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `XmpArrayKind` orders as listed, and its `name` and `Display` give
     "Bag", "Seq" and "Alt", the RDF elements that write the arrays.
   - `Xmp` iterates, counts and looks a property up by namespace and
-    name, as `Entries` does. Every value can be built with `with_…`
-    methods, for a caller's tests.
+    name, as `Entries` does. Every value can be built without a packet,
+    for a caller's tests.
 - The module `namespaces` gives the URIs of seven XMP namespaces, those
   of the rating, the label, IPTC Core and two qualifiers, so that a
   lookup says what it looks for
@@ -527,7 +527,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   - XML that is not well-formed fails with `ErrorKind::Malformed`,
     whose message names what was found and where.
   - A property that breaks XMP Part 1's rules is left out, and the
-    others stand. A repeated property gives its first value.
+    others stand. An `rdf:Description` that breaks them itself costs
+    every property it holds. A repeated property gives its first value.
 - `Limits::max_xml_depth` caps how deep an XMP packet's XML nests, and
   `Limits::max_xmp_values` how many values one packet gives
   ([#237](https://github.com/kuolas/raw-files/issues/237)).
@@ -574,7 +575,7 @@ does. An entry that can break a caller opens with **Breaking:**.
     costs one read.
   - A packet over `Limits::max_value_bytes`, or one that does not parse,
     gives none, and the file opens. Its bytes stay readable from IFD0's
-    entry.
+    entry, through `CameraFile::read_value`, under a cap that holds them.
   - It is given apart from the Exif texts of `Metadata::authorship`.
 - `Metadata::xmp` gives a JPEG file's XMP packet too: its first APP1
   segment that starts with `http://ns.adobe.com/xap/1.0/` and a zero
@@ -657,7 +658,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `Iim::from_bytes` reads a block. A dataset past the end, a byte
     other than 0x1C where a dataset should start, or IIM's extended
     length, which no measured block uses, is damage and costs the
-    block. NUL padding after the last dataset ends it.
+    block. NUL bytes after the last dataset are padding, and any other
+    byte after them is damage too.
   - `Limits::max_iim_datasets` caps the datasets of one block, at 1,000
     by default, and `Options::iim_from_bytes` reads under other limits.
   - `Iim::with_dataset` adds a dataset, for a caller's tests.
@@ -702,7 +704,8 @@ does. An entry that can break a caller opens with **Breaking:**.
     alone, so a first list without a block does not hide the second's.
   - A block or a joined list over `Limits::max_value_bytes`, damaged
     resources before the block, and a damaged block give none, and the
-    file opens. A NEF's or ARW's block stays readable from IFD0's entry.
+    file opens. A NEF's or ARW's block stays readable from IFD0's entry,
+    through `CameraFile::read_value`, under a cap that holds it.
   - No committed or downloaded sample file holds a block, so the reader
     is checked on files built in the tests.
 
