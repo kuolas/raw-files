@@ -118,6 +118,8 @@ pub const APP0: u8 = 0xE0;
 pub const APP1: u8 = 0xE1;
 /// The marker of APP2, the MPF segment among others.
 pub const APP2: u8 = 0xE2;
+/// The marker of APP13, the segment of Photoshop's image resources.
+pub const APP13: u8 = 0xED;
 
 /// What a JFIF segment holds after its marker and length: `JFIF` and a
 /// zero byte, version 1.02, units 0 (none), a density of 1 by 1, and a
@@ -130,6 +132,10 @@ pub const EXIF_ID: [u8; 6] = *b"Exif\0\0";
 /// What an XMP segment's payload starts with: its namespace and a zero
 /// byte.
 pub const XMP_ID: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
+
+/// What the payload of a segment of Photoshop's image resources starts
+/// with: `Photoshop 3.0` and a zero byte.
+pub const PHOTOSHOP_ID: &[u8] = b"Photoshop 3.0\0";
 
 /// What an MPF segment's payload starts with: `MPF` and a zero byte.
 pub const MPF_ID: [u8; 4] = *b"MPF\0";
@@ -174,6 +180,8 @@ enum Report {
     Xmp,
     /// Where its payload lies.
     App2,
+    /// Where its image resources lie, after the Photoshop identifier.
+    Photoshop,
 }
 
 /// One part added before the main image.
@@ -299,6 +307,15 @@ impl JpegBuilder {
         let mut payload = XMP_ID.to_vec();
         payload.extend_from_slice(packet);
         self.add(APP1, payload, Report::Xmp)
+    }
+
+    /// Adds an APP13 segment holding [`PHOTOSHOP_ID`] and then
+    /// `resources`, Photoshop's image resources or a part of their list;
+    /// [`Built::photoshop_resources`] says where they landed.
+    pub fn photoshop(&mut self, resources: &[u8]) -> &mut Self {
+        let mut payload = PHOTOSHOP_ID.to_vec();
+        payload.extend_from_slice(resources);
+        self.add(APP13, payload, Report::Photoshop)
     }
 
     /// Adds an APP2 segment holding `payload` as it is;
@@ -453,6 +470,7 @@ impl JpegBuilder {
         let mut exif = Vec::new();
         let mut xmp = Vec::new();
         let mut app2 = Vec::new();
+        let mut photoshop = Vec::new();
         // Where the MPF segment's payload starts, written as zeros first.
         let mut mpf_payload_at = None;
         for part in &self.parts {
@@ -468,6 +486,9 @@ impl JpegBuilder {
                         Report::Exif => exif.push(payload_at + to_u64(EXIF_ID.len())..end),
                         Report::Xmp => xmp.push(payload_at + to_u64(XMP_ID.len())..end),
                         Report::App2 => app2.push(payload_at..end),
+                        Report::Photoshop => {
+                            photoshop.push(payload_at + to_u64(PHOTOSHOP_ID.len())..end);
+                        }
                     }
                 }
                 Part::Mpf => {
@@ -520,6 +541,7 @@ impl JpegBuilder {
             exif,
             xmp,
             app2,
+            photoshop,
             frame_header,
             image_end,
             after_eoi,
@@ -652,6 +674,7 @@ pub struct Built {
     exif: Vec<Range<u64>>,
     xmp: Vec<Range<u64>>,
     app2: Vec<Range<u64>>,
+    photoshop: Vec<Range<u64>>,
     frame_header: u64,
     image_end: u64,
     after_eoi: Vec<u64>,
@@ -679,6 +702,13 @@ impl Built {
     /// of the segment.
     pub fn app2_payload(&self, n: usize) -> Range<u64> {
         self.app2[n].clone()
+    }
+
+    /// Where the image resources of the `n`th segment added with
+    /// [`JpegBuilder::photoshop`] lie: from the byte after its identifier,
+    /// 14 bytes into the segment's payload, to the end of the segment.
+    pub fn photoshop_resources(&self, n: usize) -> Range<u64> {
+        self.photoshop[n].clone()
     }
 
     /// Where the main image's frame header starts: the `FF` of its marker.

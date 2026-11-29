@@ -15,11 +15,13 @@
 //!   candidate itself: `probe` reads the width and height from the frame
 //!   header in the bytes the tags give.
 //! - [`segments`] reads a JPEG file: it keeps the file's frame header, its
-//!   Exif segment, its XMP segment and its MPF segment, the parts a reader
-//!   of the file needs.
+//!   Exif segment, its XMP segment, its MPF segment and its segments of
+//!   Photoshop's image resources, the parts a reader of the file needs.
 //! - [`mpf::index`] reads the MPF segment's index: where the large
 //!   thumbnails the file holds after its first image lie, the first of
 //!   each class.
+//! - [`photoshop::iptc_block`] finds the IIM block among Photoshop's image
+//!   resources, once the segments that hold them are joined.
 //!
 //! [`probe`] and [`segments`] walk the segments in the same way, with
 //! `Walk`. It reads only inside the bytes it is given, and every step
@@ -35,6 +37,7 @@
 //! that repeat it (`docs/formats/xmp-and-iptc.md`, sections 2 and 9).
 
 pub(crate) mod mpf;
+pub(crate) mod photoshop;
 
 use std::io::{Read, Seek};
 use std::ops::Range;
@@ -61,6 +64,10 @@ const APP1: u8 = 0xE1;
 /// data.
 const APP2: u8 = 0xE2;
 
+/// The marker of an APP13 segment, which holds Photoshop's image resources
+/// or other application data.
+const APP13: u8 = 0xED;
+
 /// What the payload of an Exif segment starts with: `Exif`, then a zero
 /// byte and a zero byte of padding (CIPA DC-008 4.7.2.3 and Figure 36,
 /// p. 105).
@@ -71,6 +78,11 @@ const EXIF_ID: &[u8] = b"Exif\0\0";
 /// pp. 13 to 14). Extended XMP's segments start with another URI, so they
 /// are not taken for it.
 const XMP_ID: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
+
+/// What the payload of a segment of Photoshop's image resources starts
+/// with: `Photoshop 3.0` and a zero byte, 14 bytes, then the resources
+/// (XMP Part 3, Table 5, p. 13, and §3.1.3, p. 66).
+const PHOTOSHOP_ID: &[u8] = b"Photoshop 3.0\0";
 
 /// What the payload of an MPF segment starts with: `MPF` and a zero byte
 /// (CIPA DC-007 5.2.1 and Figure 4, pp. 10 to 11).
@@ -134,6 +146,12 @@ pub(crate) struct Segments {
     /// the end of the segment. The index's offsets count from the MP header
     /// (CIPA DC-007 5.2, p. 10).
     pub mpf: Option<Block>,
+    /// Where the image resources of each APP13 segment of Photoshop's lie,
+    /// in file order: from the byte after the segment's identifier, 14
+    /// bytes into its payload, to the end of the segment. A long list of
+    /// resources is split over several segments (XMP Part 3, p. 14), and
+    /// is read by joining them; empty when there is none.
+    pub photoshop: Vec<Range<u64>>,
 }
 
 /// Whether `code` is the code of a frame header (SOF) marker.
@@ -450,13 +468,13 @@ pub(crate) fn probe<R: Read + Seek>(
 }
 
 /// Walks the segments of the JPEG file in `src`, from SOI, and keeps its
-/// first frame header, its first Exif segment, its first XMP segment and
-/// its first MPF segment. A later Exif, XMP or MPF segment is skipped, as
-/// every other application segment is, Extended XMP's included: the first
-/// copy stands, as for Exif (ADR014, ADR024). What the walk found before it
-/// ended is kept, whatever ended
-/// it ([`Walk`]), the cap of `limits` included
-/// ([`Limits::max_jpeg_markers`]).
+/// first frame header, its first Exif segment, its first XMP segment, its
+/// first MPF segment and every segment of Photoshop's image resources,
+/// which a long list is split over. A later Exif, XMP or MPF segment is
+/// skipped, as every other application segment is, Extended XMP's
+/// included: the first copy stands, as for Exif (ADR014, ADR024). What
+/// the walk found before it ended is kept, whatever ended it ([`Walk`]),
+/// the cap of `limits` included ([`Limits::max_jpeg_markers`]).
 ///
 /// Returns `None` when the file does not start with SOI and a marker
 /// (`FF D8 FF`), a file shorter than those 3 bytes included: it is not a
@@ -494,6 +512,10 @@ pub(crate) fn segments<R: Read + Seek>(
             }
         } else if segment.marker == APP2 && found.mpf.is_none() {
             found.mpf = block_after(walk.source(), &segment, MPF_ID)?;
+        } else if segment.marker == APP13 {
+            found
+                .photoshop
+                .extend(after_id(walk.source(), &segment, PHOTOSHOP_ID)?);
         }
     }
     Ok(Some(found))
@@ -1093,6 +1115,7 @@ mod tests {
             exif: Some(exif_block(built, 0)),
             xmp: Some(built.xmp_packet(0)),
             mpf: Some(mpf_block(built, 0)),
+            photoshop: Vec::new(),
         }
     }
 
@@ -1183,6 +1206,7 @@ mod tests {
                 exif: Some(exif_block(&built, 0)),
                 xmp: None,
                 mpf: Some(mpf_block(&built, 0)),
+                photoshop: Vec::new(),
             }
         );
         // The fill bytes come before the markers, so each payload is still
@@ -1212,6 +1236,7 @@ mod tests {
                 exif: Some(exif_block(&built, 0)),
                 xmp: None,
                 mpf: Some(mpf_block(&built, 0)),
+                photoshop: Vec::new(),
             }
         );
         // They have no length and nothing to yield.
@@ -1234,6 +1259,7 @@ mod tests {
                     exif: Some(exif_block(&built, 0)),
                     xmp: None,
                     mpf: None,
+                    photoshop: Vec::new(),
                 },
                 "length {length}"
             );
@@ -1255,6 +1281,7 @@ mod tests {
                 exif: Some(exif_block(&built, 0)),
                 xmp: None,
                 mpf: Some(mpf_block(&built, 0)),
+                photoshop: Vec::new(),
             }
         );
     }
@@ -1277,6 +1304,7 @@ mod tests {
                     exif: None,
                     xmp: None,
                     mpf: mpf.clone(),
+                    photoshop: Vec::new(),
                 },
                 "cut at {cut}"
             );
@@ -1290,6 +1318,7 @@ mod tests {
                 exif: Some(exif_block(&built, 0)),
                 xmp: None,
                 mpf,
+                photoshop: Vec::new(),
             }
         );
     }
@@ -1331,6 +1360,7 @@ mod tests {
                 exif: None,
                 xmp: Some(built.xmp_packet(0)),
                 mpf: None,
+                photoshop: Vec::new(),
             }
         );
         // XMP first, then Exif: the Exif segment is the one taken.
@@ -1370,6 +1400,47 @@ mod tests {
         assert_eq!(found.xmp, Some(built.xmp_packet(0)));
         assert_ne!(built.xmp_packet(0), built.xmp_packet(1));
         assert_eq!(found.exif, Some(exif_block(&built, 0)));
+    }
+
+    #[test]
+    fn every_photoshop_segment_is_kept_in_file_order_before_or_after_app1() {
+        for photoshop_first in [false, true] {
+            let mut builder = JpegBuilder::new();
+            if photoshop_first {
+                builder.photoshop(b"first").exif(&TIFF).xmp("<x:xmpmeta/>");
+            } else {
+                builder.exif(&TIFF).xmp("<x:xmpmeta/>").photoshop(b"first");
+            }
+            builder.photoshop(b"second");
+            let built = builder.build();
+            let found = segments_of(&built.bytes);
+            assert_eq!(
+                found.photoshop,
+                [built.photoshop_resources(0), built.photoshop_resources(1)],
+                "{photoshop_first}"
+            );
+            let at = usize::try_from(found.photoshop[1].start).unwrap();
+            assert_eq!(&built.bytes[at..at + 6], b"second");
+            assert_eq!(found.exif, Some(exif_block(&built, 0)));
+            assert_eq!(found.xmp, Some(built.xmp_packet(0)));
+        }
+    }
+
+    #[test]
+    fn an_app13_segment_without_the_whole_photoshop_identifier_is_not_kept() {
+        let mut builder = JpegBuilder::new();
+        // The identifier without its zero, another program's, an APP1
+        // segment holding it, and the identifier alone, which is kept with
+        // no resource.
+        builder
+            .segment(0xED, b"Photoshop 3.08BIM")
+            .segment(0xED, b"Adobe_CM\0")
+            .segment(APP1, b"Photoshop 3.0\08BIM")
+            .photoshop(b"");
+        let built = builder.build();
+        let found = segments_of(&built.bytes);
+        assert_eq!(found.photoshop, [built.photoshop_resources(0)]);
+        assert!(found.photoshop[0].is_empty());
     }
 
     #[test]
@@ -1504,6 +1575,7 @@ mod tests {
                     exif: Some(exif_block(&built, 0)),
                     xmp: None,
                     mpf: None,
+                    photoshop: Vec::new(),
                 },
                 "marker {marker:02X}"
             );
@@ -1533,6 +1605,7 @@ mod tests {
                     exif: Some(exif_block(&built, 0)),
                     xmp: None,
                     mpf: None,
+                    photoshop: Vec::new(),
                 },
                 "{eoi:02X?}"
             );
@@ -1583,6 +1656,7 @@ mod tests {
                     exif: Some(exif_block(&built, 0)),
                     xmp: None,
                     mpf: None,
+                    photoshop: Vec::new(),
                 },
                 "{payload:02X?}"
             );
@@ -1767,6 +1841,7 @@ mod tests {
                 mpf: (cut >= built.app2_payload(0).end)
                     .then(|| whole.mpf.clone())
                     .flatten(),
+                photoshop: Vec::new(),
             });
             assert_eq!(found, expected, "cut at {cut}");
         }

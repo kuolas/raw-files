@@ -35,6 +35,7 @@ use crate::camera_settings::CameraSettings;
 use crate::datetime::DateTime;
 use crate::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
 use crate::geometry::Size;
+use crate::iim::Iim;
 use crate::location::Location;
 use crate::orientation::Orientation;
 use crate::rational::{Rational, SignedRational};
@@ -155,6 +156,7 @@ pub struct Metadata {
     pub(crate) authorship: Authorship,
     pub(crate) location: Option<Location>,
     pub(crate) xmp: Option<Xmp>,
+    pub(crate) iim: Option<Iim>,
     pub(crate) capture_time: Option<DateTime>,
     pub(crate) digitized_time: Option<DateTime>,
     pub(crate) orientation: Orientation,
@@ -334,6 +336,83 @@ impl Metadata {
     /// ```
     pub fn xmp(&self) -> Option<&Xmp> {
         self.xmp.as_ref()
+    }
+
+    /// The IPTC block the file embeds (see [`Iim`]): every dataset of the
+    /// Information Interchange Model it holds, and the IPTC Core values
+    /// among them, which [`Iim::iptc_core`] gives. Editors write it beside
+    /// the XMP packet.
+    ///
+    /// It is read when the file is opened, from:
+    ///
+    /// - in a NEF or ARW file, IFD0's tag 0x83BB, of type UNDEFINED, BYTE
+    ///   or LONG, its value read as bytes whatever the type; else
+    ///   resource 1028 of Photoshop's image resources in IFD0's tag 0x8649,
+    ///   of one of the same types. XMP Part 3 names the two tags (Table
+    ///   12) but not their types; the one measured file with 0x83BB writes
+    ///   it as LONG;
+    /// - in a JPEG file, resource 1028 of Photoshop's image resources in
+    ///   its APP13 segments whose payload starts with `Photoshop 3.0` and a
+    ///   zero byte. Their payloads are joined in file order first, since
+    ///   XMP Part 3 splits a long list of resources over several segments.
+    ///   The Exif segment's IFD0 tags are not read, as XMP Part 3 says it
+    ///   holds none.
+    ///
+    /// Where the resources hold resource 1028 twice, as a JPEG file holds
+    /// it when a program appended a segment with a list of its own, the
+    /// first stands, as for a second Exif or XMP segment. Where the joined
+    /// list gives none, each segment's list is walked alone, so a first
+    /// list without the block does not hide the second's. Photoshop's other
+    /// resources are not read, and nor is its MD5 digest of the block,
+    /// resource 1061.
+    ///
+    /// It is `None`:
+    ///
+    /// - when the file holds no block. A 0x83BB of another type, or so
+    ///   short that it is held in the entry itself, counts as none, and
+    ///   0x8649 is read in its place; so does a 0x8649 such as that;
+    /// - when the block, or the joined resources of a JPEG file, are longer
+    ///   than the cap on one value
+    ///   ([`Limits::max_value_bytes`](crate::Limits::max_value_bytes));
+    /// - when the resources before resource 1028 are damaged, so that it
+    ///   cannot be found;
+    /// - when the block is damaged, or holds more datasets than
+    ///   [`Limits::max_iim_datasets`](crate::Limits::max_iim_datasets), as
+    ///   [`Iim::from_bytes`] would refuse it. A NEF's or ARW's stays
+    ///   reachable as the bytes of its IFD0 entry, from
+    ///   [`CameraFile::entries`](crate::CameraFile::entries); a JPEG's is
+    ///   not reachable through raw-files.
+    ///
+    /// The block is given apart from the Exif texts and the XMP packet.
+    /// Nothing is merged. The Metadata Working Group's guidelines say to
+    /// prefer the packet's values, unless the block's MD5 digest shows that
+    /// a program unaware of XMP changed it.
+    ///
+    /// Or the block given to [`with_iim`](Self::with_iim).
+    ///
+    /// # Examples
+    ///
+    /// The keywords an editor gave a picture, from the block and from the
+    /// packet:
+    ///
+    /// ```no_run
+    /// use raw_files::CameraFile;
+    ///
+    /// # fn main() -> raw_files::Result<()> {
+    /// let file = CameraFile::open("photo.jpg")?;
+    /// let metadata = file.metadata();
+    /// if let Some(iim) = metadata.iim() {
+    ///     println!("IIM keywords: {}", iim.iptc_core().keywords().join(", "));
+    /// }
+    /// if let Some(xmp) = metadata.xmp() {
+    ///     println!("XMP keywords: {}", xmp.iptc_core().keywords().join(", "));
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[doc(alias = "IPTC")]
+    pub fn iim(&self) -> Option<&Iim> {
+        self.iim.as_ref()
     }
 
     /// When the picture was taken, as the camera's clock showed it: the
@@ -797,6 +876,14 @@ impl Metadata {
     #[must_use]
     pub fn with_xmp(mut self, xmp: Xmp) -> Self {
         self.xmp = Some(xmp);
+        self
+    }
+
+    /// Sets the IPTC block the file embeds, in place of any block set
+    /// before; [`iim`](Self::iim) reads it.
+    #[must_use]
+    pub fn with_iim(mut self, iim: Iim) -> Self {
+        self.iim = Some(iim);
         self
     }
 
@@ -1699,6 +1786,7 @@ mod tests {
             authorship: z9_authorship(),
             location: Some(z9_location()),
             xmp: Some(z9_xmp()),
+            iim: None,
             capture_time: DateTime::from_exif(b"2024:05:01 10:20:30", Some(b"85"), Some(b"+02:00")),
             digitized_time: DateTime::from_exif(
                 b"2024:05:01 10:20:31",
@@ -2092,6 +2180,7 @@ mod tests {
             Longitude::east(fraction(151, 1), fraction(12, 1), fraction(55_000, 1000)).unwrap(),
         );
         let xmp = Xmp::default().with_property(crate::namespaces::XMP, "Label", "Red");
+        let iim = Iim::default().with_dataset(2, 25, "harbor");
         // From the empty metadata, and from a full one whose every value
         // differs from the one set, so that a builder writing another
         // value, or clearing one, is caught: the Z 9's, which has no
@@ -2136,6 +2225,13 @@ mod tests {
                     start.clone().with_xmp(xmp.clone()),
                     Metadata {
                         xmp: Some(xmp.clone()),
+                        ..start.clone()
+                    },
+                ),
+                (
+                    start.clone().with_iim(iim.clone()),
+                    Metadata {
+                        iim: Some(iim.clone()),
                         ..start.clone()
                     },
                 ),

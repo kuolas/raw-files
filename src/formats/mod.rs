@@ -47,12 +47,13 @@ use std::ops::Range;
 use makernote::{Picture, Reader, points};
 
 use crate::container::Structure;
-use crate::container::jpeg::Segments;
-use crate::container::tiff::tags::{DNG_VERSION, MAKE, XMP};
-use crate::container::tiff::{Entry as TiffEntry, Ifd, Tree};
+use crate::container::jpeg::{Segments, photoshop};
+use crate::container::tiff::tags::{DNG_VERSION, IPTC, MAKE, PHOTOSHOP, XMP};
+use crate::container::tiff::{Entry as TiffEntry, FieldType, Ifd, Tree};
 use crate::entries::{Directory, Entries, Lookup};
 use crate::error::{Error, Result, skip_damage};
 use crate::format::Format;
+use crate::iim::Iim;
 use crate::io::Source;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
@@ -191,6 +192,9 @@ type PrivateIfd<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Ifd>>;
 ///   within `limits` ([`embedded_xmp`]). An entry of another type is
 ///   damage, and so is a value of four bytes or fewer, held in the entry
 ///   itself, too short for a packet: neither gives a packet.
+/// - **The IIM block** is IFD0's tag 0x83BB, else resource 1028 of
+///   Photoshop's image resources in IFD0's tag 0x8649, each of type
+///   UNDEFINED, BYTE or LONG ([`tiff_iim`]).
 /// - **The entries** are those of every directory of the tree, then the
 ///   MakerNote's ([`makernote::add_entries_of`]), then those of the
 ///   private directory. A MakerNote IFD or a private directory that cannot
@@ -223,6 +227,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
         Some(packet) => embedded_xmp(src, packet, limits)?,
         None => None,
     };
+    metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
     match &private {
         Lookup::Found(private) => {
             entries.push(Directory::Private, private);
@@ -269,6 +274,137 @@ fn embedded_xmp<R: Read + Seek>(
         return Ok(None);
     };
     skip_damage(Xmp::read(&bytes, limits))
+}
+
+/// The IIM block of a TIFF-based file whose IFD0 is `ifd0`: the value of
+/// its tag 0x83BB, else resource 1028 of Photoshop's image resources in
+/// its tag 0x8649 ([`resource_iim`]). XMP Part 3 names the two tags but not
+/// their types (Table 12, p. 19); the one measured file with 0x83BB writes
+/// it as LONG. So each is read as its bytes when it is of type UNDEFINED,
+/// BYTE or LONG, and is otherwise taken to be absent, as a value of four
+/// bytes or fewer, held in the entry itself, is: too short for a dataset.
+/// A 0x83BB of one of the three types is read even when it is damaged,
+/// without looking at 0x8649. `None` when neither gives a block, and when
+/// the bytes are damage:
+///
+/// - when they are longer than `limits`' cap on one value
+///   ([`Limits::max_value_bytes`]), before anything is read;
+/// - when they do not read as an IIM block within `limits`
+///   ([`Iim::read`]), or the resources before resource 1028 are damaged.
+///
+/// The bytes are read once ([`Source::bytes_once`]), as an XMP packet's
+/// are: a block among what the walk read costs no read.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn tiff_iim<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd0: &Ifd,
+    limits: &Limits,
+) -> Result<Option<Iim>> {
+    if let Some(block) = ifd0.entry(IPTC).and_then(block_range) {
+        let Some(bytes) = joined(src, &[block], limits)? else {
+            return Ok(None);
+        };
+        return skip_damage(Iim::read(&bytes, limits));
+    }
+    match ifd0.entry(PHOTOSHOP).and_then(block_range) {
+        Some(resources) => resource_iim(src, &[resources], limits),
+        None => Ok(None),
+    }
+}
+
+/// Where the bytes of `entry`'s value lie, when it is of type UNDEFINED,
+/// BYTE or LONG and is stored out of line, as one longer than four bytes
+/// always is. A LONG value's bytes are taken as the file stores them, in
+/// either byte order: they are a block of bytes that the writer called
+/// numbers.
+fn block_range(entry: &TiffEntry) -> Option<Range<u64>> {
+    if !matches!(
+        entry.field_type(),
+        FieldType::Undefined | FieldType::Byte | FieldType::Long
+    ) {
+        return None;
+    }
+    let start = entry.value_offset()?;
+    Some(start..start.checked_add(u64::from(entry.value_len()))?)
+}
+
+/// The IIM block of the resource list that `parts` hold, joined in their
+/// order: resource 1028, the first where the list holds two, found by
+/// [`photoshop::iptc_block`] and read within `limits`. `parts` are the one
+/// value of a TIFF file's tag 0x8649, or a JPEG file's APP13 segments of
+/// Photoshop's, which XMP Part 3 splits a long list over (p. 14).
+///
+/// Where the joined list gives no block, each part's own list is walked
+/// alone, in order, and the first block found stands. A program that
+/// appends a segment of its own writes a whole list there, as 11 measured
+/// files show, and a first list that ends in NUL padding, or without its
+/// last pad, would put the walk of the joined list out of step with the
+/// second.
+///
+/// `None` when there is no part or no resource 1028, when the joined parts
+/// are longer than the cap on one value ([`Limits::max_value_bytes`]),
+/// when the resources before resource 1028 are damaged, both joined and in
+/// each part, and when the block does not read ([`Iim::read`]).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn resource_iim<R: Read + Seek>(
+    src: &mut Source<R>,
+    parts: &[Range<u64>],
+    limits: &Limits,
+) -> Result<Option<Iim>> {
+    let Some(resources) = joined(src, parts, limits)? else {
+        return Ok(None);
+    };
+    if let Some(Some(block)) = skip_damage(photoshop::iptc_block(&resources))? {
+        return skip_damage(Iim::read(&resources[block], limits));
+    }
+    // Each part on its own, in order, the first block standing.
+    let mut start: usize = 0;
+    for part in parts {
+        let len = usize::try_from(part.end.saturating_sub(part.start)).unwrap_or(usize::MAX);
+        let end = start.saturating_add(len).min(resources.len());
+        let own = &resources[start..end];
+        if let Some(Some(block)) = skip_damage(photoshop::iptc_block(own))? {
+            return skip_damage(Iim::read(&own[block], limits));
+        }
+        start = end;
+    }
+    Ok(None)
+}
+
+/// The bytes at `parts`, joined in their order: `None` when together they
+/// are longer than `limits`' cap on one value ([`Limits::max_value_bytes`]),
+/// before anything is read, or when a part does not lie inside the file.
+/// Each part is read once ([`Source::bytes_once`]).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn joined<R: Read + Seek>(
+    src: &mut Source<R>,
+    parts: &[Range<u64>],
+    limits: &Limits,
+) -> Result<Option<Vec<u8>>> {
+    let total = parts.iter().try_fold(0_u64, |total, part| {
+        total.checked_add(part.end.saturating_sub(part.start))
+    });
+    if total.is_none_or(|total| total > limits.max_value_bytes()) {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    for part in parts {
+        let len = part.end.saturating_sub(part.start);
+        let Some(read) = skip_damage(src.bytes_once(part.start, len))? else {
+            return Ok(None);
+        };
+        bytes.extend(read);
+    }
+    Ok(Some(bytes))
 }
 
 /// Detects the format of the file in `src`, whose container read the

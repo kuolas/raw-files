@@ -41,6 +41,7 @@
 //! | Who made the picture, and what they wrote about it | [`Metadata::authorship`] | [`Authorship`] |
 //! | Where the picture was taken | [`Metadata::location`] | [`Location`] |
 //! | The XMP packet the file embeds | [`Metadata::xmp`] | [`Xmp`] |
+//! | The IPTC block the file embeds | [`Metadata::iim`] | [`Iim`] |
 //! | When it was taken | [`Metadata::capture_time`] | [`DateTime`] |
 //! | When it was stored as digital data | [`Metadata::digitized_time`] | [`DateTime`] |
 //! | How to turn it upright | [`Metadata::orientation`] | [`Orientation`] |

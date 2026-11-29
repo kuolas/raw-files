@@ -30,8 +30,9 @@ down to the values every part shares:
    `makernote/`, one per maker, each with the same entry points.
 3. **The containers**, in `src/container/`. They read a file's
    structure: the header and the directories (IFDs) of a TIFF file, the
-   marker segments of a JPEG file. They know no camera maker and no
-   format. Every read goes through `Source`, the one checked reader, in
+   marker segments of a JPEG file, and Photoshop's image resources,
+   which a JPEG file's APP13 segments hold. They know no camera maker
+   and no format. Every read goes through `Source`, the one checked reader, in
    `src/io.rs`. The XML reader, in `src/xml.rs`, reads the structure of
    an XMP packet already in memory, and knows nothing of XMP.
 4. **The values**: the other public types, such as `Metadata`,
@@ -62,7 +63,7 @@ adds a row.
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/formats/mod.rs` | The format table, one list per container; detection, where the first format that claims a file reads it into a `Parsed`; `parse_tiff`, the steps every TIFF-based format takes; and the read of the XMP packet a file embeds. | `container`, `io`, `format`, `preview`, `metadata`, `entries`, `limits`, `error`, `xmp`, `makernote/mod.rs` (for `Reader`, `Picture` and `add_entries_of`), `makernote/points/`, `tiff_metadata`, `tiff_previews` |
+| `src/formats/mod.rs` | The format table, one list per container; detection, where the first format that claims a file reads it into a `Parsed`; `parse_tiff`, the steps every TIFF-based format takes; and the reads of the XMP packet and the IIM block a file embeds, the latter through Photoshop's resources where a file keeps it there. | `container`, `io`, `format`, `preview`, `metadata`, `entries`, `limits`, `error`, `xmp`, `iim`, `makernote/mod.rs` (for `Reader`, `Picture` and `add_entries_of`), `makernote/points/`, `tiff_metadata`, `tiff_previews` |
 | `src/formats/tiff_previews.rs` | The preview finder the TIFF-based formats and the JPEG format share: which IFDs hold JPEG previews, each checked and measured from its own frame header. | `container`, `io`, `preview`, `orientation`, `error`, `geometry`, `limits` |
 | `src/formats/tiff_metadata.rs` | The metadata reader the TIFF-based formats and the JPEG reader share: it reads what the standard TIFF, Exif and GPS tags record. | `container`, `io`, `metadata`, `authorship`, `location`, `camera`, `camera_settings`, `datetime`, `geometry`, `rational`, `entries` (for `clean_text`), `error`, `tiff_previews` (for `orientation` and `is_raw`) |
 | `src/formats/makernote/mod.rs` | The MakerNote readers, one per maker, shared by every format whose files carry a MakerNote: the trait each implements (`Reader`), `Picture`, and the block and color temperature bound they share. | `container`, `io`, `limits`, `error`, `entries`, `metadata`, `tiff_metadata` (for `Standard`), `tiff_previews` (for `Candidate`) |
@@ -81,7 +82,7 @@ adds a row.
 | `src/formats/nef/previews.rs` | Where a NEF file keeps its previews, the shared finder over the whole tree with the MakerNote's preview as its one extra candidate, and the tests of what the reader finds there. | nothing outside its tests |
 | `src/formats/arw/mod.rs` | The Sony ARW reader, for SRF, SR2 and ARQ files too: its claim by Make, and its parse, the shared `parse_tiff` with the Sony MakerNote reader and SR2Private. | `formats/mod.rs` (for `parse_tiff`), `makernote/mod.rs` (for `Reader`), `makernote/sony.rs`, `container`, `io`, `format`, `entries`, `limits`, `error` |
 | `src/formats/arw/previews.rs` | Where a Sony file keeps its previews, the shared finder over the whole tree with no candidate of its own, and the tests of what the reader finds there. | nothing outside its tests |
-| `src/formats/jpeg/mod.rs` | The JPEG reader: its claim by the first frame header, its parse of the Exif segment, MakerNote, XMP packet, previews and entries, and the list of makers whose MakerNote it reads, one line each. | `makernote/mod.rs` (for `Reader` and `Picture`), `makernote/nikon/`, `makernote/sony.rs`, `tiff_metadata`, `tiff_previews`, `container`, `io`, `format`, `preview`, `metadata`, `camera_settings` (for `CameraSettings`, to clear the raw values), `entries`, `geometry`, `orientation`, `limits`, `error` |
+| `src/formats/jpeg/mod.rs` | The JPEG reader: its claim by the first frame header, its parse of the Exif segment, MakerNote, XMP packet, IIM block, previews and entries, and the list of makers whose MakerNote it reads, one line each. | `makernote/mod.rs` (for `Reader` and `Picture`), `makernote/nikon/`, `makernote/sony.rs`, `tiff_metadata`, `tiff_previews`, `container`, `io`, `format`, `preview`, `metadata`, `camera_settings` (for `CameraSettings`, to clear the raw values), `entries`, `geometry`, `orientation`, `limits`, `error` |
 
 ### The containers
 
@@ -98,7 +99,8 @@ adds a row.
 | `src/container/tiff/field_type.rs` | `FieldType`: the one table of the TIFF field types, each with its code, size and name. | — |
 | `src/container/tiff/walk.rs` | The IFD walk inside a block: it follows the links from IFD0 and returns every IFD it finds as a `Tree`, with each link it did not follow, bounded on any input. | `io`, `error`, `limits` |
 | `src/container/tiff/robustness.rs` | Tests only: the whole TIFF reader on truncated and corrupted files, which give an error or a tree within the limits, never a panic. | — |
-| `src/container/jpeg/mod.rs` | The JPEG container: one walk over a stream's marker segments, the probe that sizes a preview and the walk over a JPEG file, which keeps its first frame header and its first Exif, XMP and MPF segments. | `io`, `error`, `limits`, `container/tiff` (for `Block`) |
+| `src/container/jpeg/mod.rs` | The JPEG container: one walk over a stream's marker segments, the probe that sizes a preview and the walk over a JPEG file, which keeps its first frame header, its first Exif, XMP and MPF segments, and every APP13 segment of Photoshop's image resources. | `io`, `error`, `limits`, `container/tiff` (for `Block`) |
+| `src/container/jpeg/photoshop.rs` | Photoshop's image resources, which a JPEG file's APP13 segments and a TIFF file's tag 0x8649 hold: the walk over the list that finds resource 1028, the IIM block, the first where two are found, and passes every other resource by. | `error` |
 | `src/xml.rs` | The XML reader: the part of XML that XMP packets use, read into a tree of elements, attributes and text with each name's namespace resolved, iterative and bounded in depth. | `error`, `limits`, `namespaces` |
 | `src/container/jpeg/mpf.rs` | The MPF index of a JPEG file: where the large thumbnails the file holds after its first image lie, the first of each class. | `io`, `error`, `limits`, `container/tiff` |
 
@@ -118,7 +120,7 @@ adds a row.
 | `src/camera.rs` | `Camera` and `Make`: the camera body a picture was taken with, as the file names it, every value optional, built through `with_…` methods; and raw-files' table of bodies, with each one's name and, for some, its sensor format and whether it offers raw sizes. | `camera_settings` (for `ImageArea`) |
 | `src/camera_settings.rs` | `CameraSettings`, `WhiteBalance`, `WhiteBalanceFineTune`, `Flash`, `AfFineTune`, `Stabilization`, `Hdr`, `AutoHdr` and the setting enums: how the camera was set for a picture, every value optional. | `rational` |
 | `src/focus.rs` | `Focus`, `FocusPoints`, `FocusLayout` and `PlacedFocusLayout`, with their parts: where the camera's autofocus aimed, the points it used and the body's layout of points, in the table's frame and placed on the picture. | `geometry`, `value_error` |
-| `src/metadata.rs` | `Metadata`, `Exposure` and `Lens`: what the camera recorded about a picture, every value optional, each built without a file through `with_…` methods. | `authorship`, `camera`, `camera_settings`, `datetime`, `focus`, `geometry`, `location`, `orientation`, `rational`, `xmp` |
+| `src/metadata.rs` | `Metadata`, `Exposure` and `Lens`: what the camera recorded about a picture, every value optional, each built without a file through `with_…` methods. | `authorship`, `camera`, `camera_settings`, `datetime`, `focus`, `geometry`, `iim`, `location`, `orientation`, `rational`, `xmp` |
 | `src/preview.rs` | `Preview` and `PreviewFormat`: one preview in a file, with its byte range, size, format and orientation, and the choice among previews by size. | `geometry`, `orientation` |
 | `src/entries.rs` | `Directory`, `Entry`, `Value` and `Entries`: the raw view, every entry of every TIFF directory a file holds, as recorded, with its value decoded on request, and each directory left out as a `SkippedDirectory`. | `container`, `io`, `error`, `rational` |
 | `src/entries/display.rs` | `ValueDisplay`: the short form of a `Value` that `Value::display` gives, cut after a few values. | `entries` |
@@ -143,7 +145,7 @@ adds a row.
 | `tests/support/mod.rs` | For the integration tests: the module that gathers the helpers of `tests/support/`, with the size and fraction conversions that the tests of every format use. | the files of `tests/support/`, the library |
 | `tests/support/tiff_builder.rs` | The fixture builder: small TIFF files described in code, with any rule broken on purpose, in either byte order or both, for unit and integration tests. | — (`std` only) |
 | `tests/support/jpeg_stub.rs` | The stub JPEG: a small well-formed stream with a chosen frame header and no image, and the baseline stub that built files hold as previews, for unit and integration tests. | — (`std` only) |
-| `tests/support/jpeg_builder.rs` | The JPEG file builder: segments, Exif and XMP among them, the stub as main image, an MPF index and the images after it, with where each part landed. | `tests/support/jpeg_stub.rs`, `tests/support/tiff_builder.rs` (for `Order`) (`std` only) |
+| `tests/support/jpeg_builder.rs` | The JPEG file builder: segments, Exif, XMP and Photoshop's among them, the stub as main image, an MPF index and the images after it, with where each part landed. | `tests/support/jpeg_stub.rs`, `tests/support/tiff_builder.rs` (for `Order`) (`std` only) |
 | `tests/support/jpeg_files.rs` | Whole JPEG files: plain, Exif, padded, and Nikon and Sony camera layouts with their MakerNotes, for the JPEG reader's, robustness and fuzz-seed tests. | `tests/support/jpeg_builder.rs`, `tests/support/jpeg_stub.rs`, `tests/support/tiff_builder.rs`, `tests/support/nef.rs`, `tests/support/arw.rs` |
 | `tests/support/nef.rs` | For the integration tests: files laid out like the NEF files of a Z 9, D300, Z6III and D1H, and the Nikon MakerNote builder. | `tests/support/tiff_builder.rs`, `tests/support/jpeg_stub.rs` |
 | `tests/support/arw.rs` | For the integration tests: files laid out like each generation of Sony's RAW family, ARW 4 to the A100's ARW 1.0, with stub JPEGs. | `tests/support/tiff_builder.rs`, `tests/support/jpeg_stub.rs` |
@@ -156,6 +158,7 @@ adds a row.
 | `tests/jpeg_stub.rs` | Tests only: the stub JPEG, checked from outside the crate. | `tests/support` |
 | `tests/jpeg_builder.rs` | Tests only: the JPEG file builder, checked from outside the crate: its layout, the positions it reports and the MPF index it writes. | `tests/support` |
 | `tests/open.rs` | Tests only: opening files through the public API: detection, limits, errors, `Send`, and authorship, camera and location built by hand against what opening reads. | `tests/support` |
+| `tests/embedded_iim.rs` | Tests only: the IIM block a NEF, ARW or JPEG file embeds, through the public API: the two tags of a TIFF file and their types, a JPEG's APP13 segments joined, the first block standing, and what gives none. | `tests/support` |
 | `tests/embedded_xmp.rs` | Tests only: the XMP packet a NEF, ARW or JPEG file embeds, through the public API: where each holds it, what gives none, and how many reads it costs. | `tests/support` |
 | `tests/nef.rs` | Tests only: the NEF reader from outside the crate, on files built in code, the committed files of `tests/fixtures/` and the downloaded samples. | `tests/support`, `tests/fixtures`, the downloaded samples |
 | `tests/arw.rs` | Tests only: the ARW reader from outside the crate, on each Sony layout built in code and on the downloaded Sony samples. | `tests/support`, the downloaded samples |

@@ -46,7 +46,7 @@ use super::makernote::sony;
 use super::makernote::{Picture, Reader};
 use super::tiff_metadata::{self, RawStorage, Standard};
 use super::tiff_previews::{self, Candidate};
-use super::{FormatSpec, JPEG_UNCLAIMED, Parsed, embedded_xmp, make_starts_with};
+use super::{FormatSpec, JPEG_UNCLAIMED, Parsed, embedded_xmp, make_starts_with, resource_iim};
 use crate::camera_settings::CameraSettings;
 use crate::container::jpeg::{Frame, Segments, mpf};
 use crate::container::tiff::{Tree, walk};
@@ -122,7 +122,11 @@ fn claims<R: Read + Seek>(_: &mut Source<R>, segments: &Segments) -> Result<bool
 /// fit it, after the MakerNote is read and before the MPF list. The XMP
 /// packet is the first XMP segment's, read and parsed within `limits`
 /// ([`embedded_xmp`]); an XMP packet in the Exif segment's IFD0 is not
-/// read. [`previews`] checks the candidates.
+/// read. The IIM block is resource 1028 of Photoshop's image resources,
+/// the first, in the APP13 segments of Photoshop's joined in file order
+/// ([`resource_iim`]); IFD0's tags 0x83BB and 0x8649 in the Exif segment
+/// are not read, as XMP Part 3 says it holds neither (p. 75).
+/// [`previews`] checks the candidates.
 ///
 /// # Errors
 ///
@@ -165,6 +169,7 @@ fn parse<R: Read + Seek>(
         Some(packet) => embedded_xmp(src, packet.clone(), limits)?,
         None => None,
     };
+    metadata.iim = resource_iim(src, &segments.photoshop, limits)?;
     candidates.extend(
         makernote
             .as_ref()
