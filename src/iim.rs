@@ -52,11 +52,11 @@ const UTF8_DESIGNATION: [u8; 3] = [0x1B, 0x25, 0x47];
 /// A dataset is named by two numbers, written `record:number`: 2:25 is
 /// record 2's dataset 25, a keyword. Record 1, the envelope, says how
 /// the block is coded; record 2, the application record, holds what a
-/// photographer or an editor writes. [`dataset`](Self::dataset) looks one
-/// up by the two numbers, and [`all`](Self::all) gives every one of them,
-/// as keywords and creators repeat. [`iter`](Self::iter) gives every
-/// dataset, in the block's order, as [`Entries`](crate::Entries) gives a
-/// file's entries.
+/// photographer or an editor writes. [`dataset`](Self::dataset) gives the
+/// bytes of one by the two numbers, and [`all`](Self::all) those of every
+/// one of them, as keywords and creators repeat. [`iter`](Self::iter)
+/// gives every dataset, in the block's order, as
+/// [`Entries`](crate::Entries) gives a file's entries.
 ///
 /// The block is given apart from the file's Exif values and its XMP
 /// packet: raw-files merges nothing between them.
@@ -78,8 +78,8 @@ const UTF8_DESIGNATION: [u8; 3] = [0x1B, 0x25, 0x47];
 /// let iim = Iim::from_bytes(block)?;
 /// assert_eq!(iim.len(), 3);
 /// assert!(iim.is_utf8());
-/// assert_eq!(iim.dataset(2, 25).map(|d| d.bytes()), Some(&b"harbor"[..]));
-/// let keywords: Vec<&[u8]> = iim.all(2, 25).map(|d| d.bytes()).collect();
+/// assert_eq!(iim.dataset(2, 25), Some(&b"harbor"[..]));
+/// let keywords: Vec<&[u8]> = iim.all(2, 25).collect();
 /// assert_eq!(keywords, [&b"harbor"[..], &b"sunrise"[..]]);
 /// for dataset in &iim {
 ///     println!("{}:{} {} bytes", dataset.record(), dataset.number(), dataset.bytes().len());
@@ -232,24 +232,25 @@ impl Iim {
         self.datasets.is_empty()
     }
 
-    /// The first dataset numbered `number` in record `record`, such as
-    /// 2 and 5 for the object name, a title. `None` when the block holds
-    /// none.
+    /// The bytes of the first dataset numbered `number` in record
+    /// `record`, such as 2 and 5 for the object name, a title, as
+    /// recorded. `None` when the block holds none.
     ///
     /// Where the block repeats the dataset, as it repeats keywords, this
     /// is the first, as `http::HeaderMap::get` gives the first of several
     /// values; [`all`](Self::all) gives every one.
-    pub fn dataset(&self, record: u8, number: u8) -> Option<&IimDataset> {
+    pub fn dataset(&self, record: u8, number: u8) -> Option<&[u8]> {
         self.all(record, number).next()
     }
 
-    /// Every dataset numbered `number` in record `record`, in the block's
-    /// order; none when the block holds none. Keywords (2:25) and
-    /// creators (2:80) repeat, one dataset for each.
-    pub fn all(&self, record: u8, number: u8) -> impl Iterator<Item = &IimDataset> {
+    /// The bytes of every dataset numbered `number` in record `record`,
+    /// in the block's order; none when the block holds none. Keywords
+    /// (2:25) and creators (2:80) repeat, one dataset for each.
+    pub fn all(&self, record: u8, number: u8) -> impl Iterator<Item = &[u8]> {
         self.datasets
             .iter()
             .filter(move |dataset| dataset.record == record && dataset.number == number)
+            .map(IimDataset::bytes)
     }
 
     /// Whether the block declares its texts UTF-8: its dataset 1:90, the
@@ -260,8 +261,7 @@ impl Iim {
     /// by IIM, in a 7-bit or 8-bit set of ISO 646 or ISO 4873. Editors
     /// write UTF-8 to such blocks too.
     pub fn is_utf8(&self) -> bool {
-        self.dataset(1, 90)
-            .is_some_and(|dataset| dataset.bytes == UTF8_DESIGNATION)
+        self.dataset(1, 90) == Some(&UTF8_DESIGNATION[..])
     }
 
     /// The IPTC Photo Metadata Standard's Core properties this block
@@ -528,18 +528,12 @@ mod tests {
             .with_dataset(2, 5, "Title")
             .with_dataset(2, 25, "sunrise")
             .with_dataset(3, 25, "another record");
-        assert_eq!(
-            iim.dataset(2, 25).map(IimDataset::bytes),
-            Some(&b"harbor"[..])
-        );
-        let all: Vec<&[u8]> = iim.all(2, 25).map(IimDataset::bytes).collect();
+        assert_eq!(iim.dataset(2, 25), Some(&b"harbor"[..]));
+        let all: Vec<&[u8]> = iim.all(2, 25).collect();
         assert_eq!(all, [&b"harbor"[..], &b"sunrise"[..]]);
         assert_eq!(iim.dataset(2, 26), None);
         assert_eq!(iim.all(2, 26).count(), 0);
-        assert_eq!(
-            iim.dataset(3, 25).map(IimDataset::bytes),
-            Some(&b"another record"[..])
-        );
+        assert_eq!(iim.dataset(3, 25), Some(&b"another record"[..]));
     }
 
     #[test]
@@ -615,6 +609,6 @@ mod tests {
         let data = vec![b'x'; 0x7FFF];
         let bytes = dataset(2, 120, &data);
         let iim = Iim::from_bytes(&bytes).unwrap();
-        assert_eq!(iim.dataset(2, 120).map(|d| d.bytes().len()), Some(0x7FFF));
+        assert_eq!(iim.dataset(2, 120).map(<[u8]>::len), Some(0x7FFF));
     }
 }

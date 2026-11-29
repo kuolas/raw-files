@@ -646,8 +646,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   - Each dataset is an `IimDataset`: a record number, a dataset number
     and its bytes, as recorded.
   - `Iim` iterates and counts as `Entries` does. `dataset` gives the
-    first dataset of a record and number, and `all` every one, as
-    keywords repeat.
+    bytes of the first dataset of a record and number, and `all` those
+    of every one, as keywords repeat.
   - `Iim::is_utf8` says whether dataset 1:90 declares the block's texts
     UTF-8.
   - `Iim::from_bytes` reads a block. A dataset past the end, a byte

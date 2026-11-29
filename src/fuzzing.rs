@@ -27,7 +27,7 @@ use crate::datetime::DateTime;
 use crate::entries::{Entries, Entry, Value};
 use crate::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
 use crate::geometry::Size;
-use crate::iim::Iim;
+use crate::iim::{Iim, IimDataset};
 use crate::io::Source;
 use crate::iptc_core::IptcCore;
 use crate::limits::Limits;
@@ -341,12 +341,17 @@ fn read_iim(iim: &Iim) {
     assert_eq!(iim.iter().count(), iim.len());
     for dataset in iim {
         let (record, number) = (dataset.record(), dataset.number());
-        let first = iim.dataset(record, number).expect("a dataset finds itself");
-        assert_eq!(iim.all(record, number).next(), Some(first));
+        let matching = || {
+            iim.iter()
+                .filter(move |d| (d.record(), d.number()) == (record, number))
+                .map(IimDataset::bytes)
+        };
+        assert_eq!(iim.dataset(record, number), matching().next());
         assert!(
-            iim.all(record, number)
-                .all(|d| (d.record(), d.number()) == (record, number))
+            iim.dataset(record, number).is_some(),
+            "a dataset finds itself"
         );
+        assert!(iim.all(record, number).eq(matching()));
         let _ = dataset.bytes().len();
     }
     let iptc = iim.iptc_core();
