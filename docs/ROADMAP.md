@@ -149,19 +149,28 @@ format notes say what each file records
 [ARW](formats/arw/makernote-and-metadata.md#911-picture-style-and-processing),
 [JPEG](formats/jpeg/container-and-metadata.md#4-exif-the-app1-segment)).
 
-**What a photographer or a program adds** comes next
+**What a photographer or a program adds** is read too: the rating,
+the label, and the IPTC fields, such as the title, the keywords and the
+creators
 ([ADR024](architecture-decisions/adr024-xmp-and-iptc.md),
-[#237](https://github.com/kuolas/raw-files/issues/237)). That is the
-rating, the label, and the IPTC fields, such as the title, the keywords
-and the creator.
+[#237](https://github.com/kuolas/raw-files/issues/237)).
 
-- raw-files reads them from the XMP packet a file embeds and from its
-  older IPTC block, each given apart.
+- `Metadata::xmp` gives the XMP packet a file embeds, and
+  `Metadata::iim` its older IPTC block. Each is given apart: nothing is
+  merged between them, or with Exif's texts.
 - A caller hands in an XMP sidecar, by its path, its bytes or a
-  reader. raw-files gives every property it holds, by its namespace and
-  name. Opening a file still reads that file alone.
+  reader, through `Xmp::open`, `Xmp::from_bytes` or `Xmp::from_reader`.
+  Opening a file still reads that file alone.
+- An `Xmp` gives every property a packet holds, by its namespace and
+  name, with its structures, arrays and qualifiers. An `Iim` gives
+  every dataset of a block.
+- `Xmp::rating` and `Xmp::label` give the rating and the label.
+  `Xmp::iptc_core` and `Iim::iptc_core` each give the IPTC Core
+  properties, under the IPTC's names, as an `IptcCore`.
 
-The [XMP and IPTC notes](formats/xmp-and-iptc.md) say what files hold.
+The [XMP and IPTC notes](formats/xmp-and-iptc.md) say what files hold,
+and name what raw-files does not read
+([section 13](formats/xmp-and-iptc.md#13-named-gaps)).
 
 These groups of values follow, each read from the same directories:
 
@@ -272,14 +281,15 @@ release's changes.
   [Unreleased](../CHANGELOG.md#unreleased), among it the handle named
   `CameraFile`, the layout of a body's points placed on the picture,
   more capture settings
-  ([#214](https://github.com/kuolas/raw-files/issues/214)), and how the
+  ([#214](https://github.com/kuolas/raw-files/issues/214)), how the
   camera made its JPEG
-  ([#230](https://github.com/kuolas/raw-files/issues/230)).
+  ([#230](https://github.com/kuolas/raw-files/issues/230)), and the XMP
+  and IPTC fields
+  ([#237](https://github.com/kuolas/raw-files/issues/237)).
 - **Next**: more of full metadata, group by group
   ([#50](https://github.com/kuolas/raw-files/issues/50)), beginning with
-  the XMP and IPTC fields
-  ([#237](https://github.com/kuolas/raw-files/issues/237)). The values
-  only enciphered or encrypted blocks hold come last.
+  the lens by name. The values only enciphered or encrypted blocks hold
+  come last.
 
 ## Open questions
 
