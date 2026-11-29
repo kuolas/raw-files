@@ -197,7 +197,9 @@ impl Xmp {
     /// Damage has two reaches. XML that is not well-formed costs the
     /// whole packet, and this fails. A property whose RDF breaks XMP Part
     /// 1, §7, costs that property alone: it is left out, and the others
-    /// stand.
+    /// stand. A top-level `rdf:Description` that breaks §7.4 itself, with
+    /// text of its own, an `xml:lang` or an RDF attribute other than
+    /// `rdf:about` and `rdf:type`, costs every property it holds.
     ///
     /// # Errors
     ///
