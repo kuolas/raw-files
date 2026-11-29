@@ -34,7 +34,10 @@ hand for the two older layouts of the Nikon MakerNote
 ([test-data.md](test-data.md#6-early-coolpix-files-checked-by-hand)).
 Three of them joined the samples in November 2026; the other 44 are not
 downloaded. The tests download the eleven samples and check every
-preview, metadata value and focus point of each.
+preview, metadata value and focus point of each, the XMP packet among
+them. The XMP packets and IPTC blocks of camera and edited JPEGs are
+counted in the [XMP and IPTC notes](../xmp-and-iptc.md); no sample
+holds an IPTC block.
 [open-questions.md](open-questions.md) lists what is still unknown,
 among it the orientation of the small images on a portrait picture on a
 public file. What a Nikon JPEG records in a crop mode is known from

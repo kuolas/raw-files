@@ -6,10 +6,13 @@
 //! camera and when, the software that wrote the file, who made the picture
 //! and what they wrote about it, the exposure it chose, how the camera was
 //! set, the lens it was taken with, how large the image is, where the
-//! camera focused, and where the picture was taken. [`Metadata`] holds all
-//! of it, read when the file is opened; [`Camera`] holds the camera as the
-//! file names it, [`Authorship`] the texts on who made the picture,
-//! [`Location`] where it was taken, [`Exposure`] and [`Lens`] the
+//! camera focused, and where the picture was taken. A file may also hold
+//! an XMP packet and an IPTC block, which programs fill with a rating,
+//! keywords and the like.
+//! [`Metadata`] holds all of it, read when the file is opened; [`Camera`]
+//! holds the camera as the file names it, [`Authorship`] the texts on who
+//! made the picture, [`Location`] where it was taken, [`Xmp`] and [`Iim`]
+//! the packet and the block, [`Exposure`] and [`Lens`] the
 //! exposure and the lens as the file records them, fractions with the
 //! numerator and denominator it stored, [`CameraSettings`] the camera's
 //! settings, [`Focus`] where the camera's autofocus aimed, as the camera
@@ -23,8 +26,9 @@
 //!
 //! A program that uses raw-files can build these values for its own tests,
 //! without a camera file: [`Metadata`], [`Camera`], [`Authorship`],
-//! [`Exposure`], [`Lens`], [`CameraSettings`], [`FocusPoints`] and
-//! [`Location`] through their `with_…` methods, and a [`Focus`], a
+//! [`Exposure`], [`Lens`], [`CameraSettings`], [`FocusPoints`],
+//! [`Location`], [`Xmp`] and [`Iim`] through their `with_…` methods, and a
+//! [`Focus`], a
 //! [`FocusLayout`], a [`DateTime`], a [`Rational`] and a location's
 //! coordinates through their checked constructors.
 //! [`Metadata`]'s docs show how.

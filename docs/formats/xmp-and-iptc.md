@@ -11,8 +11,6 @@ sidecar, and the packet and the block a file embeds, as
 [ADR024](../architecture-decisions/adr024-xmp-and-iptc.md) decides.
 Its readers are written from this page and from the standards it cites
 ([ADR013](../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
-The XML reader, the XMP data model, the read of a file's packet and
-the typed values read from a packet are, and the IIM reader will be.
 
 Where this page says *my own* files, it is me, Alvaro Kuolas, who
 maintains raw-files, writing about my own cameras' files. They stay

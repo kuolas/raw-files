@@ -116,13 +116,13 @@ Linux and Windows alike.
   [`CameraFile::entries`](https://docs.rs/raw-files/latest/raw_files/struct.CameraFile.html#method.entries)
   lists the directories.
 - **XMP.** The XMP packet a NEF, ARW or JPEG file embeds, read when
-  the file is opened. And the XMP file an editor writes beside a picture, read by
-  its path, its bytes or a reader. raw-files gives every property a
-  packet holds, with its structures, arrays and qualifiers, each named by
-  its namespace and local name. The rating, the label and the IPTC's
-  Core properties, such as the keywords, the title and the creators,
-  come as typed values. raw-files never looks for a sidecar
-  itself: the caller names it, and
+  the file is opened, and the XMP sidecar an editor writes beside a
+  picture, read by its path, its bytes or a reader. raw-files gives
+  every property a packet holds, with its structures, arrays and
+  qualifiers, each named by its namespace and local name. The rating,
+  the label and the IPTC's Core properties, such as the keywords, the
+  title and the creators, come as typed values. raw-files never looks
+  for a sidecar itself: the caller names it, and
   [`Xmp::open`](https://docs.rs/raw-files/latest/raw_files/struct.Xmp.html#method.open)
   shows how under either name tools give it.
 - **IPTC.** The IPTC block, IIM, a NEF, ARW or JPEG file embeds, the
