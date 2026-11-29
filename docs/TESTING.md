@@ -79,8 +79,9 @@ never holds:
 - a text as a file records it: a make, a model, a software or a lens's
   name;
 - any of the texts on who made a picture, or the camera's owner, since
-  they name people, nor any XMP text, an IPTC Core value among them: an
-  XMP value is counted by its name alone, and a rating by its variant;
+  they name people, nor any XMP text or IIM dataset, an IPTC Core value
+  among them: an XMP value is counted by its name alone, a rating by its
+  variant, and an IIM dataset by its record and number;
 - a serial number, a capture time, an exposure or a lens's range;
 - a coordinate, an altitude, a GPS time or a map datum, since they name
   places;
