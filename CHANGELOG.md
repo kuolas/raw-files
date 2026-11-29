@@ -640,6 +640,23 @@ does. An entry that can break a caller opens with **Breaking:**.
     `Z` or `+hh:mm` its offset. A time written without one has none.
   - A truncated date, which XMP allows, gives `None`: a year, a month,
     a date alone, or a time to the minute. No measured file holds one.
+- `Iim` holds every dataset of an IPTC block, the older form of what
+  editors write beside XMP, in IIM 4.2's terms
+  ([#237](https://github.com/kuolas/raw-files/issues/237)).
+  - Each dataset is an `IimDataset`: a record number, a dataset number
+    and its bytes, as recorded.
+  - `Iim` iterates and counts as `Entries` does. `dataset` gives the
+    first dataset of a record and number, and `all` every one, as
+    keywords repeat.
+  - `Iim::is_utf8` says whether dataset 1:90 declares the block's texts
+    UTF-8.
+  - `Iim::from_bytes` reads a block. A dataset past the end, a byte
+    other than 0x1C where a dataset should start, or IIM's extended
+    length, which no measured block uses, is damage and costs the
+    block. NUL padding after the last dataset ends it.
+  - `Limits::max_iim_datasets` caps the datasets of one block, at 1,000
+    by default, and `Options::iim_from_bytes` reads under other limits.
+  - `Iim::with_dataset` adds a dataset, for a caller's tests.
 
 ### Changed
 

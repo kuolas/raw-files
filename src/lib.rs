@@ -410,6 +410,7 @@ mod formats;
 #[doc(hidden)]
 pub mod fuzzing;
 mod geometry;
+mod iim;
 mod io;
 mod iptc_core;
 // The stub JPEG and the JPEG file builder live with the integration tests
@@ -479,6 +480,7 @@ pub use focus::{
 };
 pub use format::Format;
 pub use geometry::{Point, Size};
+pub use iim::{Iim, IimDataset};
 pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageAlternativeIter};
 pub use limits::Limits;
 pub use location::{Altitude, Direction, Latitude, Location, Longitude, North};

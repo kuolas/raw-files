@@ -15,7 +15,8 @@
 /// A walk over a JPEG stream stops at its cap as at a damaged segment
 /// ([`max_jpeg_markers`](Self::max_jpeg_markers)). An XMP packet that
 /// crosses a cap is not read ([`max_xml_depth`](Self::max_xml_depth),
-/// [`max_xmp_values`](Self::max_xmp_values)).
+/// [`max_xmp_values`](Self::max_xmp_values)), and nor is an IIM block
+/// that crosses one ([`max_iim_datasets`](Self::max_iim_datasets)).
 ///
 /// Build it from [`Limits::default()`], or [`Limits::unlimited()`], and
 /// change a cap with its `with_…` method, such as
@@ -47,6 +48,7 @@ pub struct Limits {
     max_jpeg_markers: u32,
     max_xml_depth: u32,
     max_xmp_values: u32,
+    max_iim_datasets: u32,
 }
 
 impl Default for Limits {
@@ -60,6 +62,7 @@ impl Default for Limits {
             max_jpeg_markers: 1_024,
             max_xml_depth: 64,
             max_xmp_values: 10_000,
+            max_iim_datasets: 1_000,
         }
     }
 }
@@ -83,6 +86,7 @@ impl Limits {
             max_jpeg_markers: u32::MAX,
             max_xml_depth: u32::MAX,
             max_xmp_values: u32::MAX,
+            max_iim_datasets: u32::MAX,
         }
     }
 
@@ -153,6 +157,14 @@ impl Limits {
     #[must_use]
     pub fn with_max_xmp_values(mut self, n: u32) -> Self {
         self.max_xmp_values = n;
+        self
+    }
+
+    /// Sets how many datasets one IIM block may hold, in place of the cap
+    /// set before; [`max_iim_datasets`](Self::max_iim_datasets) reads it.
+    #[must_use]
+    pub fn with_max_iim_datasets(mut self, n: u32) -> Self {
+        self.max_iim_datasets = n;
         self
     }
 
@@ -280,6 +292,21 @@ impl Limits {
     pub fn max_xmp_values(self) -> u32 {
         self.max_xmp_values
     }
+
+    /// How many datasets one IIM block may hold at most.
+    ///
+    /// Each dataset counts as one, each repeated keyword or creator
+    /// included. A block that holds more is not read:
+    /// [`Iim::from_bytes`](crate::Iim::from_bytes) fails with
+    /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded).
+    ///
+    /// The cap bounds the memory the datasets take beside their bytes.
+    /// Without it, a block of a megabyte could give two hundred thousand
+    /// empty datasets. The default is the cap on one IFD's entries, well
+    /// above the 33 datasets of the largest block measured, an editor's.
+    pub fn max_iim_datasets(self) -> u32 {
+        self.max_iim_datasets
+    }
 }
 
 #[cfg(test)]
@@ -297,6 +324,7 @@ mod tests {
         assert_eq!(limits.max_jpeg_markers(), 1_024);
         assert_eq!(limits.max_xml_depth(), 64);
         assert_eq!(limits.max_xmp_values(), 10_000);
+        assert_eq!(limits.max_iim_datasets(), 1_000);
     }
 
     #[test]
@@ -322,6 +350,10 @@ mod tests {
         );
         assert_eq!(limits.max_xml_depth(), Limits::default().max_xml_depth());
         assert_eq!(limits.max_xmp_values(), Limits::default().max_xmp_values());
+        assert_eq!(
+            limits.max_iim_datasets(),
+            Limits::default().max_iim_datasets()
+        );
         assert_ne!(limits, Limits::default());
     }
 
@@ -345,6 +377,10 @@ mod tests {
         );
         assert_eq!(limits.max_xml_depth(), Limits::default().max_xml_depth());
         assert_eq!(limits.max_xmp_values(), Limits::default().max_xmp_values());
+        assert_eq!(
+            limits.max_iim_datasets(),
+            Limits::default().max_iim_datasets()
+        );
         assert_ne!(limits, Limits::default());
     }
 
@@ -371,6 +407,10 @@ mod tests {
         );
         assert_eq!(limits.max_xml_depth(), Limits::default().max_xml_depth());
         assert_eq!(limits.max_xmp_values(), Limits::default().max_xmp_values());
+        assert_eq!(
+            limits.max_iim_datasets(),
+            Limits::default().max_iim_datasets()
+        );
         assert_ne!(limits, Limits::default());
     }
 
@@ -394,6 +434,10 @@ mod tests {
         );
         assert_eq!(limits.max_xml_depth(), Limits::default().max_xml_depth());
         assert_eq!(limits.max_xmp_values(), Limits::default().max_xmp_values());
+        assert_eq!(
+            limits.max_iim_datasets(),
+            Limits::default().max_iim_datasets()
+        );
         assert_ne!(limits, Limits::default());
     }
 
@@ -417,6 +461,10 @@ mod tests {
         );
         assert_eq!(limits.max_xml_depth(), Limits::default().max_xml_depth());
         assert_eq!(limits.max_xmp_values(), Limits::default().max_xmp_values());
+        assert_eq!(
+            limits.max_iim_datasets(),
+            Limits::default().max_iim_datasets()
+        );
         assert_ne!(limits, Limits::default());
     }
 
@@ -440,11 +488,15 @@ mod tests {
         );
         assert_eq!(limits.max_xml_depth(), Limits::default().max_xml_depth());
         assert_eq!(limits.max_xmp_values(), Limits::default().max_xmp_values());
+        assert_eq!(
+            limits.max_iim_datasets(),
+            Limits::default().max_iim_datasets()
+        );
         assert_ne!(limits, Limits::default());
     }
 
     /// Whether `limits` holds the default of every cap but the two XMP
-    /// caps, which the caller checks.
+    /// caps and the IIM cap, which the caller checks.
     fn other_caps_are_the_defaults(limits: Limits) -> bool {
         let default = Limits::default();
         (
@@ -469,6 +521,10 @@ mod tests {
         let limits = Limits::default().with_max_xml_depth(7);
         assert_eq!(limits.max_xml_depth(), 7);
         assert_eq!(limits.max_xmp_values(), Limits::default().max_xmp_values());
+        assert_eq!(
+            limits.max_iim_datasets(),
+            Limits::default().max_iim_datasets()
+        );
         assert!(other_caps_are_the_defaults(limits));
         assert_ne!(limits, Limits::default());
     }
@@ -478,6 +534,20 @@ mod tests {
         let limits = Limits::default().with_max_xmp_values(7);
         assert_eq!(limits.max_xmp_values(), 7);
         assert_eq!(limits.max_xml_depth(), Limits::default().max_xml_depth());
+        assert_eq!(
+            limits.max_iim_datasets(),
+            Limits::default().max_iim_datasets()
+        );
+        assert!(other_caps_are_the_defaults(limits));
+        assert_ne!(limits, Limits::default());
+    }
+
+    #[test]
+    fn with_max_iim_datasets_changes_only_its_cap() {
+        let limits = Limits::default().with_max_iim_datasets(7);
+        assert_eq!(limits.max_iim_datasets(), 7);
+        assert_eq!(limits.max_xml_depth(), Limits::default().max_xml_depth());
+        assert_eq!(limits.max_xmp_values(), Limits::default().max_xmp_values());
         assert!(other_caps_are_the_defaults(limits));
         assert_ne!(limits, Limits::default());
     }
@@ -494,7 +564,8 @@ mod tests {
             .with_max_value_bytes(5)
             .with_max_jpeg_markers(6)
             .with_max_xml_depth(7)
-            .with_max_xmp_values(8);
+            .with_max_xmp_values(8)
+            .with_max_iim_datasets(9);
         assert_eq!(
             (
                 limits.max_ifds(),
@@ -504,9 +575,10 @@ mod tests {
                 limits.max_value_bytes(),
                 limits.max_jpeg_markers(),
                 limits.max_xml_depth(),
-                limits.max_xmp_values()
+                limits.max_xmp_values(),
+                limits.max_iim_datasets()
             ),
-            (1, 2, 3, 4, 5, 6, 7, 8)
+            (1, 2, 3, 4, 5, 6, 7, 8, 9)
         );
     }
 
@@ -530,5 +602,6 @@ mod tests {
         assert_eq!(limits.max_jpeg_markers(), u32::MAX);
         assert_eq!(limits.max_xml_depth(), u32::MAX);
         assert_eq!(limits.max_xmp_values(), u32::MAX);
+        assert_eq!(limits.max_iim_datasets(), u32::MAX);
     }
 }
