@@ -244,7 +244,10 @@ Before a release, go through three things.
    - there is no serde feature, because the crate has no dependencies,
      and the crate docs say so;
    - `Entries` has no `FromIterator` or `Extend`: an `Entry` comes only
-     from a file, as the crate docs say.
+     from a file, as the crate docs say;
+   - `Xmp` and `Iim` have no `FromIterator` or `Extend` either: each is
+     a record, built from `default()` with its `with_…` methods, as
+     their docs say.
 
    The items about macros, smart pointers and destructors have nothing to
    apply to yet.
