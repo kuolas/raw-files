@@ -108,11 +108,7 @@ pub(super) fn read(document: &Document<'_>, limits: &Limits) -> Result<Xmp> {
             walk.description(description)?;
         }
     }
-    Ok(Xmp {
-        properties: walk.properties,
-        toolkit: toolkit(rdf),
-        about: walk.about,
-    })
+    Ok(Xmp::assembled(walk.properties, toolkit(rdf), walk.about))
 }
 
 /// The `x:xmptk` attribute of the nearest `x:xmpmeta` element around

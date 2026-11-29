@@ -25,12 +25,14 @@
 //! Every value can be built without a packet, for a caller's tests, as
 //! every record of raw-files can.
 
+mod iptc_core;
 mod rdf;
 
 use std::io::Read;
 use std::path::Path;
 
 use crate::error::{Error, Result};
+use crate::iptc_core::{self as iptc, IptcCore};
 use crate::limits::Limits;
 use crate::rating::Rating;
 use crate::xml;
@@ -85,9 +87,36 @@ pub struct Xmp {
     properties: Vec<XmpProperty>,
     toolkit: Option<String>,
     about: Option<String>,
+    /// The IPTC Core values of `properties`, read from them whenever they
+    /// change, so that the two never disagree; `None` when there is none,
+    /// so that a packet without them stays small.
+    iptc_core: Option<Box<IptcCore>>,
 }
 
 impl Xmp {
+    /// The packet of `properties`, written by `toolkit` and describing
+    /// `about`, with its IPTC Core values read from the properties.
+    fn assembled(
+        properties: Vec<XmpProperty>,
+        toolkit: Option<String>,
+        about: Option<String>,
+    ) -> Xmp {
+        let mut xmp = Xmp {
+            properties,
+            toolkit,
+            about,
+            iptc_core: None,
+        };
+        xmp.read_iptc_core();
+        xmp
+    }
+
+    /// Reads the IPTC Core values of the properties again.
+    fn read_iptc_core(&mut self) {
+        let read = iptc_core::read(&self.properties);
+        self.iptc_core = (read != iptc::EMPTY).then(|| Box::new(read));
+    }
+
     /// Reads the XMP sidecar file at `path`, with the default [`Limits`].
     ///
     /// A sidecar is an XMP file beside a picture, which an editor writes
@@ -404,11 +433,56 @@ impl Xmp {
         )
     }
 
+    /// The IPTC Photo Metadata Standard's Core properties this packet
+    /// holds: the title, the keywords, the creators and the rest, under
+    /// the IPTC's names. Each of [`IptcCore`]'s getters names the property
+    /// it reads.
+    ///
+    /// The values come from this packet alone: they are not merged with
+    /// Exif's texts, an IIM block's or a sidecar's. A packet that holds
+    /// none of them, as every camera's does, gives an `IptcCore` with no
+    /// value.
+    ///
+    /// The values are read when the packet is, and again whenever
+    /// [`with_property`](Self::with_property) sets a property, so they
+    /// always agree with the properties.
+    ///
+    /// # Examples
+    ///
+    /// The creators and the copyright notice a darktable sidecar records:
+    ///
+    /// ```
+    /// use raw_files::Xmp;
+    ///
+    /// let sidecar = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+    ///  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    ///   <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">
+    ///    <dc:creator><rdf:Seq><rdf:li>Claude Monet</rdf:li></rdf:Seq></dc:creator>
+    ///    <dc:rights><rdf:Alt>
+    ///     <rdf:li xml:lang="x-default">Public domain</rdf:li>
+    ///    </rdf:Alt></dc:rights>
+    ///   </rdf:Description>
+    ///  </rdf:RDF>
+    /// </x:xmpmeta>"#;
+    /// let xmp = Xmp::from_bytes(sidecar.as_bytes())?;
+    /// let iptc = xmp.iptc_core();
+    /// assert_eq!(iptc.creators(), ["Claude Monet"]);
+    /// let notice = iptc.copyright_notice().map(|notice| notice.default_text());
+    /// assert_eq!(notice, Some("Public domain"));
+    /// # Ok::<(), raw_files::Error>(())
+    /// ```
+    #[doc(alias = "IPTC")]
+    pub fn iptc_core(&self) -> &IptcCore {
+        self.iptc_core.as_deref().unwrap_or(&iptc::EMPTY)
+    }
+
     /// Sets the property `name` of the namespace `namespace`, in place of
     /// one of the same namespace and name, which keeps its position; else
     /// after the others. A text may be given for a simple value.
     ///
     /// For a caller's tests, as the `with_…` methods of every record.
+    /// The typed values, such as [`iptc_core`](Self::iptc_core), follow
+    /// the property set.
     #[must_use]
     pub fn with_property(
         mut self,
@@ -420,6 +494,7 @@ impl Xmp {
             &mut self.properties,
             XmpProperty::new(namespace, name, value),
         );
+        self.read_iptc_core();
         self
     }
 
