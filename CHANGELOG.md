@@ -633,6 +633,13 @@ does. An entry that can break a caller opens with **Breaking:**.
   - It is read from the structure in any of XMP's three forms.
   - Each part is one text as recorded: the standard leaves how several
     addresses or numbers are separated to the program that shows them.
+- `IptcCore::date_created` gives when the picture was created, from
+  `photoshop:DateCreated`, as a `DateTime`
+  ([#237](https://github.com/kuolas/raw-files/issues/237)).
+  - A fraction of a second gives its subseconds with its digits, and
+    `Z` or `+hh:mm` its offset. A time written without one has none.
+  - A truncated date, which XMP allows, gives `None`: a year, a month,
+    a date alone, or a time to the minute. No measured file holds one.
 
 ### Changed
 

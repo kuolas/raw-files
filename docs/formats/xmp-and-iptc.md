@@ -12,8 +12,8 @@ file, as [ADR024](../architecture-decisions/adr024-xmp-and-iptc.md)
 decides.
 Its readers are written from this page and from the standards it cites
 ([ADR013](../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
-The XML reader, the XMP data model and the read of a file's packet
-are, and the others will be.
+The XML reader, the XMP data model, the read of a file's packet and
+the typed values read from a packet are, and the IIM reader will be.
 
 Where this page says *my own* files, it is me, Alvaro Kuolas, who
 maintains raw-files, writing about my own cameras' files. They stay
@@ -509,8 +509,8 @@ in short, on these files:
   `Xmp::open` reads it by its path, `Xmp::from_reader` from a reader.
 - **Every XMP property** is given in XMP Part 1's data model, as an
   `Xmp`. The rating and the label are typed values, `Xmp::rating` and
-  `Xmp::label`. So is IPTC Core from XMP, `Xmp::iptc_core`, but for the
-  date created. From IIM it will be, apart from XMP.
+  `Xmp::label`. So is IPTC Core from XMP, `Xmp::iptc_core`. From IIM
+  it will be, apart from XMP.
 - **The first copy stands** for a repeated property and an XMP segment,
   and will stand for a resource and a dataset.
 - **A packet that does not parse** costs only itself: the file opens,

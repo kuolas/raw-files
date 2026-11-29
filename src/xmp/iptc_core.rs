@@ -8,6 +8,7 @@
 //! carry `xml:lang`). Each value is read from its property alone, so a
 //! property in another form than the standard's costs only that value.
 
+use crate::datetime::DateTime;
 use crate::iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative};
 use crate::namespaces::{DC, IPTC_CORE, PHOTOSHOP, XMP_RIGHTS};
 use crate::xmp::{XmpArrayKind, XmpForm, XmpProperty, XmpValue, clean, find};
@@ -27,6 +28,9 @@ pub(super) fn read(properties: &[XmpProperty]) -> IptcCore {
         creator_contact_info: get(IPTC_CORE, "CreatorContactInfo").and_then(contact_info),
         creator_job_title: text(PHOTOSHOP, "AuthorsPosition"),
         credit_line: text(PHOTOSHOP, "Credit"),
+        date_created: get(PHOTOSHOP, "DateCreated")
+            .and_then(XmpValue::simple_text)
+            .and_then(DateTime::from_xmp),
         description_writer: text(PHOTOSHOP, "CaptionWriter"),
         headline: text(PHOTOSHOP, "Headline"),
         instructions: text(PHOTOSHOP, "Instructions"),
@@ -125,6 +129,7 @@ fn alternative(value: &XmpValue) -> Option<LanguageAlternative> {
 
 #[cfg(test)]
 mod tests {
+    use crate::datetime::DateTime;
     use crate::iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative};
     use crate::namespaces::{DC, IPTC_CORE};
     use crate::xmp::{Xmp, XmpArrayKind, XmpValue};
@@ -514,5 +519,22 @@ mod tests {
         let contact = nested.creator_contact_info().expect("the country");
         assert_eq!(contact.city(), None);
         assert_eq!(contact.country(), Some("France"));
+    }
+
+    #[test]
+    fn the_date_created_is_read_alone_to_the_second() {
+        let element = read("<photoshop:DateCreated>2026-11-28T09:30:00.25</photoshop:DateCreated>");
+        let time = DateTime::new(2026, 11, 28, 9, 30, 0)
+            .and_then(|time| time.with_subseconds(250_000_000, 2))
+            .expect("a time");
+        assert_eq!(element, IptcCore::default().with_date_created(time));
+        let truncated = read("<photoshop:DateCreated>2026-11-28</photoshop:DateCreated>");
+        assert_eq!(truncated.date_created(), None);
+        let array = read(
+            "<photoshop:DateCreated><rdf:Seq><rdf:li>2026-11-28T09:30:00</rdf:li></rdf:Seq>\
+             </photoshop:DateCreated><photoshop:City>Le Havre</photoshop:City>",
+        );
+        assert_eq!(array.date_created(), None);
+        assert_eq!(array.city(), Some("Le Havre"));
     }
 }
