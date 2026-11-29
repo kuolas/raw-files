@@ -24,6 +24,7 @@
 use std::fmt;
 
 use crate::value_error::ValueError;
+use crate::xmp::XML_WHITE_SPACE;
 
 /// The latest year a `DateTime` may have: the last that the four digits of
 /// its ISO 8601 form can show, and the last that the four digits of an Exif
@@ -444,6 +445,81 @@ impl DateTime {
         time.with_offset_minutes(0).ok()
     }
 
+    /// The time an XMP date gives (XMP Part 1, §8.2.1.2), when it holds a
+    /// date and a time to the second: `YYYY-MM-DDThh:mm:ss`, then a `.`
+    /// and one or more digits of a fraction of a second, or none, then `Z`
+    /// for UTC, `+hh:mm` or `-hh:mm`, or none.
+    ///
+    /// The text is trimmed of XML's white space at either end (spaces,
+    /// tabs and line breaks, which XML Schema ignores around a date), and
+    /// cut at its first NUL as [`from_exif`](Self::from_exif) cuts. The
+    /// fraction's
+    /// digits past the ninth are cut, not rounded. Returns `None` for a
+    /// truncated date, which XMP allows: a year alone, a year and a month,
+    /// a date alone, or a time to the minute. It returns `None` too for a
+    /// text in any other form, for a date and time that are not real by
+    /// the rules of [`new`](Self::new), and for an offset beyond the bound
+    /// of [`with_offset_minutes`](Self::with_offset_minutes): the text is
+    /// one value, and a part of it that cannot be read costs all of it.
+    pub(crate) fn from_xmp(text: &str) -> Option<Self> {
+        let text = text.trim_matches(XML_WHITE_SPACE);
+        let (head, rest) = cleaned(text.as_bytes()).split_first_chunk::<19>()?;
+        // The 19 bytes of `YYYY-MM-DDThh:mm:ss`, with the separators
+        // matched in place.
+        let &[
+            y0,
+            y1,
+            y2,
+            y3,
+            b'-',
+            mo0,
+            mo1,
+            b'-',
+            d0,
+            d1,
+            b'T',
+            h0,
+            h1,
+            b':',
+            mi0,
+            mi1,
+            b':',
+            s0,
+            s1,
+        ] = head
+        else {
+            return None;
+        };
+        let time = Self::new(
+            u16::from(two_digits(y0, y1)?) * 100 + u16::from(two_digits(y2, y3)?),
+            two_digits(mo0, mo1)?,
+            two_digits(d0, d1)?,
+            two_digits(h0, h1)?,
+            two_digits(mi0, mi1)?,
+            two_digits(s0, s1)?,
+        )
+        .ok()?;
+        let (time, zone) = match rest.strip_prefix(b".") {
+            Some(fraction) => {
+                let digits = fraction
+                    .iter()
+                    .position(|b| !b.is_ascii_digit())
+                    .unwrap_or(fraction.len());
+                let (digits, zone) = fraction.split_at(digits);
+                let (nanosecond, count) = parse_subsec(digits)?;
+                (time.with_subseconds(nanosecond, count).ok()?, zone)
+            }
+            None => (time, rest),
+        };
+        match zone {
+            [] => Some(time),
+            b"Z" => time.with_offset_minutes(0).ok(),
+            // Six bytes exactly, so that no space inside is trimmed away.
+            offset if offset.len() == 6 => time.with_offset_minutes(parse_offset(offset)?).ok(),
+            _ => None,
+        }
+    }
+
     /// The year, from 0 to 9999.
     pub fn year(&self) -> u16 {
         self.year
@@ -702,6 +778,68 @@ mod tests {
 
     /// The date and time every test starts from, with a NUL as in a file.
     const DATE: &[u8] = b"2022:01:31 10:20:30\0";
+
+    #[test]
+    fn each_form_of_an_xmp_date_gives_a_time_to_the_second_or_none() {
+        let base = DateTime::new(2026, 11, 27, 10, 20, 30).expect("a time");
+        let cases: [(&str, Option<DateTime>); 8] = [
+            ("2026", None),
+            ("2026-11", None),
+            ("2026-11-27", None),
+            ("2026-11-27T10:20", None),
+            ("2026-11-27T10:20:30", Some(base)),
+            (
+                "2026-11-27T10:20:30.25",
+                base.with_subseconds(250_000_000, 2).ok(),
+            ),
+            ("2026-11-27T10:20:30Z", base.with_offset_minutes(0).ok()),
+            (
+                "2026-11-27T10:20:30+01:00",
+                base.with_offset_minutes(60).ok(),
+            ),
+        ];
+        for (text, time) in cases {
+            assert_eq!(DateTime::from_xmp(text), time, "{text}");
+        }
+    }
+
+    #[test]
+    fn an_xmp_date_keeps_its_fraction_digits_and_its_offset_together() {
+        let time = DateTime::from_xmp("\n  2026-11-27T10:20:30.250-05:30\t\r\n").expect("a time");
+        assert_eq!(time.to_string(), "2026-11-27T10:20:30.250-05:30");
+        assert_eq!(time.subsecond_digits(), 3);
+        let long = DateTime::from_xmp("2026-11-27T10:20:30.1234567891Z").expect("a time");
+        assert_eq!(
+            (long.nanosecond(), long.subsecond_digits()),
+            (123_456_789, 9)
+        );
+        assert_eq!(long.offset_minutes(), Some(0));
+    }
+
+    #[test]
+    fn an_xmp_date_in_another_form_or_not_real_gives_none() {
+        for text in [
+            "2026-11-27T10:20Z",
+            "2026-11-27T10:20+01:00",
+            "2026-11-27 10:20:30",
+            "2026-11-27t10:20:30",
+            "2026:11:27T10:20:30",
+            "2026-11-27T10:20:30.",
+            "2026-11-27T10:20:30.5x",
+            "2026-11-27T10:20:30 +01:00",
+            "2026-11-27T10:20:30+0100",
+            "2026-11-27T10:20:30+15:00",
+            "2026-11-27T10:20:30+01:60",
+            "2026-11-27T10:20:30z",
+            "2026-13-27T10:20:30",
+            "2026-02-30T10:20:30",
+            "2026-11-27T24:00:00",
+            "2026-11-27T10:20:60",
+            "",
+        ] {
+            assert_eq!(DateTime::from_xmp(text), None, "{text:?}");
+        }
+    }
 
     /// The time read from the three texts, which the test expects to be
     /// accepted.

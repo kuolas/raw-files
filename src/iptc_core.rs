@@ -16,6 +16,8 @@
 
 use std::iter::FusedIterator;
 
+use crate::datetime::DateTime;
+
 /// The IPTC Photo Metadata Standard 2025.1's Core properties, from one
 /// source, under the IPTC's own names.
 ///
@@ -101,6 +103,7 @@ pub struct IptcCore {
     pub(crate) creator_contact_info: Option<CreatorContactInfo>,
     pub(crate) creator_job_title: Option<String>,
     pub(crate) credit_line: Option<String>,
+    pub(crate) date_created: Option<DateTime>,
     pub(crate) description_writer: Option<String>,
     pub(crate) headline: Option<String>,
     pub(crate) instructions: Option<String>,
@@ -130,6 +133,7 @@ pub(crate) static EMPTY: IptcCore = IptcCore {
     creator_contact_info: None,
     creator_job_title: None,
     credit_line: None,
+    date_created: None,
     description_writer: None,
     headline: None,
     instructions: None,
@@ -229,6 +233,31 @@ impl IptcCore {
     /// Credit.
     pub fn credit_line(&self) -> Option<&str> {
         self.credit_line.as_deref()
+    }
+
+    /// When the picture was created, which may differ from when the file
+    /// was, as for a scan of an old print: XMP's `photoshop:DateCreated`,
+    /// an XMP date. In IIM, datasets 2:55, Date Created, and 2:60, Time
+    /// Created.
+    ///
+    /// The date and the time are as written, to the second, with white
+    /// space at either end dropped. A fraction of
+    /// a second gives the [`DateTime`]'s subseconds, with its digits, up
+    /// to nine; `Z` gives an offset of zero, and `+hh:mm` or `-hh:mm`
+    /// that offset. A time written without an offset has none.
+    ///
+    /// `None` when:
+    ///
+    /// - the packet holds no `photoshop:DateCreated`, or its value is not
+    ///   simple text;
+    /// - the date is truncated, as XMP allows: a year alone, a year and a
+    ///   month, a date alone, or a time to the minute. No measured file
+    ///   holds one;
+    /// - the text is in any other form, such as one with a space in place
+    ///   of the `T`, or names a date or time that does not exist, or an
+    ///   offset more than 14 hours from UTC.
+    pub fn date_created(&self) -> Option<DateTime> {
+        self.date_created
     }
 
     /// Who wrote or edited the description: XMP's
@@ -411,6 +440,13 @@ impl IptcCore {
     #[must_use]
     pub fn with_credit_line(mut self, credit: impl Into<String>) -> Self {
         self.credit_line = Some(credit.into());
+        self
+    }
+
+    /// Sets the time that [`date_created`](Self::date_created) gives.
+    #[must_use]
+    pub fn with_date_created(mut self, time: DateTime) -> Self {
+        self.date_created = Some(time);
         self
     }
 
@@ -877,6 +913,7 @@ mod tests {
             .with_creator_contact_info(CreatorContactInfo::default().with_city("Giverny"))
             .with_creator_job_title("painter")
             .with_credit_line("credit")
+            .with_date_created(DateTime::new(1872, 11, 13, 7, 35, 0).expect("a time"))
             .with_description_writer("writer")
             .with_headline("headline")
             .with_instructions("instructions")
@@ -905,6 +942,10 @@ mod tests {
         );
         assert_eq!(iptc.creator_job_title(), Some("painter"));
         assert_eq!(iptc.credit_line(), Some("credit"));
+        assert_eq!(
+            iptc.date_created(),
+            DateTime::new(1872, 11, 13, 7, 35, 0).ok()
+        );
         assert_eq!(iptc.description_writer(), Some("writer"));
         assert_eq!(iptc.headline(), Some("headline"));
         assert_eq!(iptc.instructions(), Some("instructions"));

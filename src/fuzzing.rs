@@ -393,6 +393,9 @@ fn read_typed(xmp: &Xmp) {
         assert!(parts.iter().any(Option::is_some));
         assert!(parts.into_iter().flatten().all(|part| !part.is_empty()));
     }
+    if let Some(time) = iptc.date_created() {
+        let _ = time.to_string();
+    }
 }
 
 /// Asks `entry` for each of its values and its `Debug` form, as a caller
