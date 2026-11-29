@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! The seeds of the `open`, `jpeg_segments` and `xmp` fuzz targets,
-//! written from the integration tests' fixtures: the RAW files into
-//! `fuzz/seeds/open/`, the JPEG files into `fuzz/seeds/jpeg_segments/`,
-//! the XMP packets into `fuzz/seeds/xmp/`.
+//! The seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop`
+//! fuzz targets, written from the integration tests' fixtures: the RAW
+//! files into `fuzz/seeds/open/`, the JPEG files into
+//! `fuzz/seeds/jpeg_segments/`, the XMP packets into `fuzz/seeds/xmp/`,
+//! the IIM blocks into `fuzz/seeds/iim/` and the lists of Photoshop's
+//! image resources into `fuzz/seeds/photoshop/`.
 //!
 //! A fuzzer reaches the Nikon or Sony reader only by building a layout that
 //! the format detection accepts, which it does by luck. Likewise, it builds
@@ -24,9 +26,12 @@
 //!
 //! The `xmp` target starts from the packets of `tests/support/xmp_packets.rs`:
 //! one of each form a value takes, one of the XML features the reader
-//! reads, and three in the shapes measured files show.
+//! reads, and three in the shapes measured files show. The `iim` and
+//! `photoshop` targets start from the blocks and resource lists of
+//! `tests/support/iim_blocks.rs`.
 //!
-//! [`open_seeds`], [`jpeg_segments_seeds`] and [`xmp_seeds`] list them. The `open` target
+//! [`open_seeds`], [`jpeg_segments_seeds`], [`xmp_seeds`], [`iim_seeds`]
+//! and [`photoshop_seeds`] list them. The `open` target
 //! takes the `jpeg_segments` seeds too, as JPEG files are something it
 //! must open, and reaches the Nikon and Sony MakerNote readers through
 //! them.
@@ -36,8 +41,9 @@
 //! theirs. The ignored test `write_fuzz_seeds` regenerates the files after
 //! a fixture changes, and `the_open_fuzz_seeds_match_the_fixtures`,
 //! `the_jpeg_segments_fuzz_seeds_match_the_fixtures` and
-//! `the_xmp_fuzz_seeds_match_the_packets` fail when a file is missing or
-//! has gone stale.
+//! `the_xmp_fuzz_seeds_match_the_packets` and
+//! `the_iim_and_photoshop_fuzz_seeds_match_the_blocks` fail when a file
+//! is missing or has gone stale.
 
 mod support;
 
@@ -50,14 +56,15 @@ use support::fixtures::{
     D600_FRAME_4_JPEG, Z9_1X1, Z9_16X9_JPEG, Z9_DX, Z9_DX_JPEG, Z9_FX_JPEG, Z9_PINPOINT,
     Z9_PINPOINT_JPEG, d600_frame, read_fixture,
 };
+use support::jpeg_builder::JpegBuilder;
 use support::jpeg_files::{
     CAMERA_MAKE, ILCE7M3_MAIN, MAIN, Z9Mode, a100_jpeg, camera_jpeg, camera_jpeg_with_metadata,
     d1h_jpeg, d70_jpeg, d5300_jpeg, exif_jpeg, ilce7m3_jpeg, ilce7m4_jpeg, padded_jpeg, plain_jpeg,
     z9_jpeg,
 };
 use support::nef::{d1h_file, d1h_file_with, d300_file, z6iii_file, z9_file};
-use support::tiff_builder::{ORDERS, Order};
-use support::xmp_packets;
+use support::tiff_builder::{ORDERS, Order, TiffBuilder};
+use support::{iim_blocks, xmp_packets};
 
 /// A layout built in code, once: the stem and extension of its file names,
 /// and a builder for the fixture in a given byte order.
@@ -158,6 +165,7 @@ fn jpeg_segments_seeds() -> Vec<(String, Vec<u8>)> {
     ]);
     seeds.push(("plain.jpg".to_owned(), plain_jpeg().bytes));
     seeds.push(("padded.jpg".to_owned(), padded_jpeg().bytes));
+    seeds.push(("photoshop-split.jpg".to_owned(), photoshop_split_jpeg()));
     // Real files, so in one byte order only, and under the names they are
     // committed by.
     for name in [Z9_FX_JPEG, Z9_DX_JPEG, Z9_16X9_JPEG, Z9_PINPOINT_JPEG] {
@@ -170,6 +178,48 @@ fn jpeg_segments_seeds() -> Vec<(String, Vec<u8>)> {
         read_fixture(D600_FRAME_4_JPEG),
     ));
     seeds
+}
+
+/// A JPEG file whose list of Photoshop's image resources is split over two
+/// APP13 segments, the cut inside the block, with an Exif segment between
+/// them.
+fn photoshop_split_jpeg() -> Vec<u8> {
+    let resources = iim_blocks::resources_with_others();
+    let (first, second) = resources.split_at(resources.len() / 2);
+    let mut exif = TiffBuilder::new(Order::Little);
+    let ifd0 = exif.ifd();
+    exif.ascii(ifd0, 0x010F, "Canon");
+    let mut builder = JpegBuilder::new();
+    builder
+        .photoshop(first)
+        .exif(&exif.build().bytes)
+        .photoshop(second);
+    builder.build().bytes
+}
+
+/// The IIM blocks as starting inputs for the `iim` target: each file name
+/// with the block's bytes.
+fn iim_seeds() -> Vec<(String, Vec<u8>)> {
+    vec![
+        ("editor.iim".to_owned(), iim_blocks::editor()),
+        (
+            "every-core-dataset.iim".to_owned(),
+            iim_blocks::every_core_dataset(),
+        ),
+        ("latin1-padded.iim".to_owned(), iim_blocks::latin1_padded()),
+    ]
+}
+
+/// The resource lists as starting inputs for the `photoshop` target: each
+/// file name with the list's bytes.
+fn photoshop_seeds() -> Vec<(String, Vec<u8>)> {
+    vec![
+        (
+            "with-others.8bim".to_owned(),
+            iim_blocks::resources_with_others(),
+        ),
+        ("two-blocks.8bim".to_owned(), iim_blocks::two_blocks()),
+    ]
 }
 
 /// The XMP packets as starting inputs for the `xmp` target: each file
@@ -211,8 +261,9 @@ fn seeds_dir(target: &str) -> PathBuf {
 }
 
 /// Writes the fixtures to `fuzz/seeds/open/`, the JPEG files to
-/// `fuzz/seeds/jpeg_segments/` and the XMP packets to `fuzz/seeds/xmp/`,
-/// where the fuzz targets start from them.
+/// `fuzz/seeds/jpeg_segments/`, the XMP packets to `fuzz/seeds/xmp/`, the
+/// IIM blocks to `fuzz/seeds/iim/` and the resource lists to
+/// `fuzz/seeds/photoshop/`, where the fuzz targets start from them.
 /// Ignored, as it writes to the source tree; run it after changing a
 /// fixture: `cargo test write_fuzz_seeds -- --ignored`, which also writes
 /// the TIFF reader's seeds and the JPEG search's.
@@ -223,6 +274,8 @@ fn write_fuzz_seeds() {
         ("open", open_seeds()),
         ("jpeg_segments", jpeg_segments_seeds()),
         ("xmp", xmp_seeds()),
+        ("iim", iim_seeds()),
+        ("photoshop", photoshop_seeds()),
     ] {
         let dir = seeds_dir(target);
         std::fs::create_dir_all(&dir).unwrap();
@@ -279,6 +332,40 @@ fn the_jpeg_segments_fuzz_seeds_match_the_fixtures() {
 #[test]
 fn the_xmp_fuzz_seeds_match_the_packets() {
     assert_committed("xmp", xmp_seeds());
+}
+
+/// The committed seed files of the `iim` and `photoshop` targets hold the
+/// blocks' and the lists' bytes, so that a changed block cannot leave the
+/// fuzzer starting from a stale file.
+#[test]
+fn the_iim_and_photoshop_fuzz_seeds_match_the_blocks() {
+    assert_committed("iim", iim_seeds());
+    assert_committed("photoshop", photoshop_seeds());
+}
+
+/// Every IIM seed reads, with IPTC Core values, and every resource list
+/// gives a block, so that the fuzzers start from what the readers accept
+/// rather than from damage.
+#[test]
+fn every_iim_and_photoshop_seed_reads() {
+    for (name, bytes) in iim_seeds() {
+        let iim = raw_files::Iim::from_bytes(&bytes).unwrap_or_else(|err| panic!("{name}: {err}"));
+        assert!(!iim.is_empty(), "{name}");
+        assert_ne!(*iim.iptc_core(), raw_files::IptcCore::default(), "{name}");
+    }
+    // Each list wrapped in a JPEG's APP13 segment gives its first block.
+    for (name, bytes) in photoshop_seeds() {
+        let mut builder = JpegBuilder::new();
+        builder.photoshop(&bytes);
+        let jpeg = builder.build().bytes;
+        let file =
+            raw_files::CameraFile::from_bytes(&jpeg).unwrap_or_else(|err| panic!("{name}: {err}"));
+        assert!(file.metadata().iim().is_some(), "{name}");
+    }
+    let jpeg = photoshop_split_jpeg();
+    let file = raw_files::CameraFile::from_bytes(&jpeg).expect("a JPEG");
+    let iim = file.metadata().iim().expect("the split block");
+    assert_eq!(iim.iptc_core().creators(), ["Claude Monet"]);
 }
 
 /// Every XMP seed reads, with properties, so that the fuzzer starts from

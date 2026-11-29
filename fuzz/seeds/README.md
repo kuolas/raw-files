@@ -25,7 +25,9 @@ me, Alvaro Kuolas, who maintains raw-files, as
   [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they
   are: my own Z 9's three, and frame 4 of the session on which my own
   D600's autofocus points were measured, named
-  `nikon-d600-frame-04.jpg`.
+  `nikon-d600-frame-04.jpg`. `photoshop-split.jpg` holds a list of
+  Photoshop's image resources split over two APP13 segments, the cut
+  inside its IIM block, with the Exif segment between them.
 - `open/` seeds the `open` target with the integration tests' fixtures of
   the RAW formats, built in code by
   [`tests/support/nef.rs`](../../tests/support/nef.rs) and
@@ -46,6 +48,16 @@ me, Alvaro Kuolas, who maintains raw-files, as
   the shapes measured files show, with values written by hand. They are
   a Nikon Z 9's packet, a darktable sidecar, and a Lightroom packet from
   a JPEG file.
+- `iim/` seeds the `iim` target with the IIM blocks built in code by
+  [`tests/support/iim_blocks.rs`](../../tests/support/iim_blocks.rs): one
+  in the shape editors write, with the datasets measured blocks hold
+  most, one of every dataset IPTC Core reads, and one that declares no
+  character set, with a Latin-1 byte and NUL padding. The values are
+  written by hand.
+- `photoshop/` seeds the `photoshop` target with lists of Photoshop's
+  image resources built by the same file: a block among other
+  resources, one with a name of odd length, and two blocks one after
+  the other, as joined segments hold them.
 
 The files are generated from the fixtures in
 `src/container/tiff/robustness.rs`, the stubs in
@@ -54,8 +66,9 @@ code or committed in `tests/fixtures/`, through `tests/fuzz_seeds.rs`,
 never edited by hand, and a test for each folder
 (`the_fuzz_seeds_match_the_fixtures`, `the_jpeg_fuzz_seeds_match_the_stubs`,
 `the_jpeg_segments_fuzz_seeds_match_the_fixtures`,
-`the_open_fuzz_seeds_match_the_fixtures` and
-`the_xmp_fuzz_seeds_match_the_packets`) fails when a file is missing or
+`the_open_fuzz_seeds_match_the_fixtures`,
+`the_xmp_fuzz_seeds_match_the_packets` and
+`the_iim_and_photoshop_fuzz_seeds_match_the_blocks`) fails when a file is missing or
 differs from what it is generated from. `.gitattributes` keeps Git from
 changing their line ends on checkout, as it does to text files on
 Windows.
