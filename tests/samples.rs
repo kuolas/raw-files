@@ -117,3 +117,44 @@ fn a_files_tier_is_the_one_the_list_gives() {
     // A name the list does not hold counts as normal.
     assert_eq!(tier("not-listed.nef"), Tier::Normal);
 }
+
+#[test]
+fn each_iptc_core_value_given_is_named_once_in_order() {
+    use raw_files::{CreatorContactInfo, DateTime, IptcCore, LanguageAlternative};
+    use support::samples::{IPTC_CORE_NAMES, iptc_core_given};
+
+    let alt = || LanguageAlternative::new("text");
+    let each: [IptcCore; 25] = [
+        IptcCore::default().with_title(alt()),
+        IptcCore::default().with_description(alt()),
+        IptcCore::default().with_keywords(["a"]),
+        IptcCore::default().with_creators(["a"]),
+        IptcCore::default().with_copyright_notice(alt()),
+        IptcCore::default().with_creator_contact_info(CreatorContactInfo::default().with_city("a")),
+        IptcCore::default().with_creator_job_title("a"),
+        IptcCore::default().with_credit_line("a"),
+        IptcCore::default().with_date_created(DateTime::new(2026, 11, 29, 0, 0, 0).unwrap()),
+        IptcCore::default().with_description_writer("a"),
+        IptcCore::default().with_headline("a"),
+        IptcCore::default().with_instructions("a"),
+        IptcCore::default().with_intellectual_genre("a"),
+        IptcCore::default().with_job_id("a"),
+        IptcCore::default().with_rights_usage_terms(alt()),
+        IptcCore::default().with_scene_codes(["a"]),
+        IptcCore::default().with_source("a"),
+        IptcCore::default().with_subject_codes(["a"]),
+        IptcCore::default().with_sublocation("a"),
+        IptcCore::default().with_city("a"),
+        IptcCore::default().with_province_or_state("a"),
+        IptcCore::default().with_country("a"),
+        IptcCore::default().with_country_code("a"),
+        IptcCore::default().with_alt_text(alt()),
+        IptcCore::default().with_extended_description(alt()),
+    ];
+    for (iptc, name) in each.iter().zip(IPTC_CORE_NAMES) {
+        assert_eq!(iptc_core_given(iptc), [name]);
+    }
+    assert!(iptc_core_given(&IptcCore::default()).is_empty());
+    // An empty list counts as not given.
+    assert!(iptc_core_given(&IptcCore::default().with_keywords(Vec::<String>::new())).is_empty());
+}

@@ -145,7 +145,9 @@
 //!   raw-files does not give, by the message of the error that reading
 //!   or parsing it gives, the test finding a JPEG's XMP segment by a walk
 //!   of its own. How many raw files hold IFD0's 0x02BC of another type
-//!   than BYTE or UNDEFINED.
+//!   than BYTE or UNDEFINED. Of the packets given, how many give each
+//!   variant of the rating, or none, and how many give each IPTC Core
+//!   value, by its name: never a number of stars or a text.
 //! - **The focus point**: the files that have one, and how many of those
 //!   record that the camera confirmed focus, that it missed, or
 //!   neither. The points by origin: "Recorded" is a position the camera
@@ -186,6 +188,8 @@
 //! A file with a layout and none placed on the picture is one of the last
 //! four.
 
+mod support;
+
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::env;
@@ -198,8 +202,10 @@ use raw_files::{
     Altitude, Authorship, AutoHdrExposureDifference, Camera, CameraFile, DateTime, Direction,
     Directory, FieldType, FocusLayout, FocusOrigin, FocusPoints, Format, HdrExposureDifferential,
     HighDynamicRange, Latitude, Lens, Location, Longitude, Metadata, North, PictureStyle,
-    PlacedFocusLayout, Point, Rational, Size, Value, Xmp,
+    PlacedFocusLayout, Point, Rating, Rational, Size, Value, Xmp,
 };
+
+use support::samples::iptc_core_given;
 
 /// A file that counts the bytes its reads return, into a counter the caller
 /// keeps, so that the count is still there once the library owns the file.
@@ -1054,12 +1060,19 @@ impl EntriesTally {
 }
 
 /// The XMP packets the files embed, in counts: the files whose packet
-/// raw-files gives, and those that hold one it does not give, by why. No
-/// property's value is kept.
+/// raw-files gives, and those that hold one it does not give, by why; of
+/// the packets given, their ratings by variant and their IPTC Core values
+/// by name. No property's value is kept, nor a number of stars.
 #[derive(Default)]
 struct XmpTally {
     /// Files whose packet the metadata gives.
     given: usize,
+    /// Packets given, by their rating's variant: `rejected`, `unrated`,
+    /// `stars`, or `none` where the packet gives no rating.
+    ratings: BTreeMap<&'static str, usize>,
+    /// Packets given that give each IPTC Core value, by its name, as
+    /// `IptcCore`'s getter names it.
+    iptc_core: BTreeMap<&'static str, usize>,
     /// Files that hold a packet the metadata does not give, by the message
     /// of the error reading or parsing it gives, its offset left out.
     not_given: BTreeMap<String, usize>,
@@ -1074,8 +1087,9 @@ impl XmpTally {
     /// file's packet is its IFD0 0x02BC entry, a value of four bytes or
     /// fewer counted apart, since the reader does not parse it.
     fn record<R: Read + Seek>(&mut self, file: &CameraFile<R>, whole: Option<&[u8]>) {
-        if file.metadata().xmp().is_some() {
+        if let Some(xmp) = file.metadata().xmp() {
             self.given += 1;
+            self.record_typed(xmp);
             return;
         }
         let parsed = match whole {
@@ -1113,8 +1127,25 @@ impl XmpTally {
         *self.not_given.entry(message).or_default() += 1;
     }
 
+    /// Counts the rating's variant and the IPTC Core values of a packet
+    /// given.
+    fn record_typed(&mut self, xmp: &Xmp) {
+        let rating = match xmp.rating() {
+            Some(Rating::Rejected) => "rejected",
+            Some(Rating::Unrated) => "unrated",
+            Some(Rating::Stars(_)) => "stars",
+            None => "none",
+        };
+        *self.ratings.entry(rating).or_default() += 1;
+        for name in iptc_core_given(xmp.iptc_core()) {
+            *self.iptc_core.entry(name).or_default() += 1;
+        }
+    }
+
     fn print(&self) {
         println!("XMP packets given: {}", self.given);
+        println!("XMP ratings by variant: {:?}", self.ratings);
+        println!("XMP IPTC Core values given, by name: {:?}", self.iptc_core);
         println!("XMP packets not given, by why: {:?}", self.not_given);
         println!(
             "IFD0 0x02BC of a type other than BYTE or UNDEFINED: {}",
@@ -3796,6 +3827,8 @@ fn the_xmp_tally_counts_the_packets_given_and_why_others_are_not() {
         tally.record(&file, is_jpeg.then_some(&bytes[..]));
     }
     assert_eq!(tally.given, 2);
+    assert_eq!(tally.ratings, BTreeMap::from([("stars", 2)]));
+    assert!(tally.iptc_core.is_empty());
     assert_eq!(
         tally.not_given,
         BTreeMap::from([
@@ -3808,4 +3841,31 @@ fn the_xmp_tally_counts_the_packets_given_and_why_others_are_not() {
     let jpeg = jpeg_with_packet(Some(good));
     assert_eq!(first_xmp_packet(&jpeg), Some(good));
     assert_eq!(first_xmp_packet(&jpeg_with_packet(None)), None);
+}
+
+#[test]
+fn the_xmp_tally_counts_ratings_by_variant_and_iptc_core_values_by_name() {
+    use raw_files::namespaces::{DC, PHOTOSHOP, XMP};
+    let mut tally = XmpTally::default();
+    for xmp in [
+        Xmp::default().with_property(XMP, "Rating", "-1"),
+        Xmp::default().with_property(XMP, "Rating", "0"),
+        Xmp::default().with_property(XMP, "Rating", "0"),
+        Xmp::default()
+            .with_property(XMP, "Rating", "2.5")
+            .with_property(DC, "creator", "Claude Monet")
+            .with_property(PHOTOSHOP, "City", "Le Havre"),
+        Xmp::default().with_property(DC, "creator", "Berthe Morisot"),
+        Xmp::default().with_property(XMP, "Rating", "9"),
+    ] {
+        tally.record_typed(&xmp);
+    }
+    assert_eq!(
+        tally.ratings,
+        BTreeMap::from([("none", 2), ("rejected", 1), ("stars", 1), ("unrated", 2)])
+    );
+    assert_eq!(
+        tally.iptc_core,
+        BTreeMap::from([("city", 1), ("creators", 2)])
+    );
 }
