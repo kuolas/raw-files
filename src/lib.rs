@@ -64,15 +64,16 @@
 //! [`Xmp::open`] shows the two names tools give one. An [`Xmp`] holds
 //! every property of the packet, each an [`XmpValue`] named by its
 //! namespace URI and local name. [`namespaces`] gives the URIs of the
-//! rating's and IPTC Core's namespaces:
+//! rating's and IPTC Core's namespaces. [`Xmp::rating`] gives the
+//! rating as a [`Rating`], and [`Xmp::label`] the label:
 //!
 //! ```no_run
-//! use raw_files::{Xmp, XmpValue, namespaces};
+//! use raw_files::{Rating, Xmp, XmpValue, namespaces};
 //!
 //! # fn main() -> raw_files::Result<()> {
 //! let xmp = Xmp::open("DSC_0001.NEF.xmp")?;
-//! if let Some(rating) = xmp.property(namespaces::XMP, "Rating").and_then(XmpValue::text) {
-//!     println!("rated {rating}");
+//! if let Some(Rating::Stars(stars)) = xmp.rating() {
+//!     println!("rated {} stars", stars.to_f64());
 //! }
 //! if let Some(subject) = xmp.property(namespaces::DC, "subject") {
 //!     let keywords: Vec<&str> = subject.items().iter().filter_map(XmpValue::text).collect();
@@ -425,6 +426,7 @@ pub mod namespaces;
 mod options;
 mod orientation;
 mod preview;
+mod rating;
 mod rational;
 // The README's code samples, compiled by `cargo test` and run where they
 // open no file: only a doc-test build sees this module, so it is never part
@@ -480,6 +482,7 @@ pub use metadata::{Exposure, Lens, Metadata};
 pub use options::Options;
 pub use orientation::Orientation;
 pub use preview::{Preview, PreviewFormat};
+pub use rating::Rating;
 pub use rational::{Rational, SignedRational};
 pub use value_error::ValueError;
 pub use xmp::{Xmp, XmpArrayKind, XmpForm, XmpProperty, XmpValue};

@@ -314,9 +314,24 @@ fn read_xmp(xmp: &Xmp) {
         values.extend(value.items());
         values.extend(value.qualifiers().iter().map(XmpProperty::value));
     }
+    read_typed(xmp);
     let copy = xmp.clone();
     assert_eq!(&copy, xmp);
     let _ = format!("{xmp:?}");
+}
+
+/// Asks `xmp` for its typed values, and checks what their docs promise:
+/// stars above 0 and at most 5, and a label left cleaned and not empty.
+fn read_typed(xmp: &Xmp) {
+    if let Some(rating) = xmp.rating() {
+        let number = rating.to_f64();
+        if let crate::Rating::Stars(_) = rating {
+            assert!(number > 0.0 && number <= 5.0, "{rating:?}");
+        }
+    }
+    if let Some(label) = xmp.label() {
+        assert!(!label.is_empty() && label.trim_matches(' ') == label);
+    }
 }
 
 /// Asks `entry` for each of its values and its `Debug` form, as a caller

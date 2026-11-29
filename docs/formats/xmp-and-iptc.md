@@ -508,8 +508,8 @@ in short, on these files:
 - **A sidecar** is read only when a caller hands it in, by either name:
   `Xmp::open` reads it by its path, `Xmp::from_reader` from a reader.
 - **Every XMP property** is given in XMP Part 1's data model, as an
-  `Xmp`. The rating, the label and IPTC Core will be typed values, from
-  XMP and from IIM each apart.
+  `Xmp`. The rating and the label are typed values, `Xmp::rating` and
+  `Xmp::label`. IPTC Core will be too, from XMP and from IIM each apart.
 - **The first copy stands** for a repeated property and an XMP segment,
   and will stand for a resource and a dataset.
 - **A packet that does not parse** costs only itself: the file opens,

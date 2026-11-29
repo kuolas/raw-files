@@ -32,6 +32,7 @@ use std::path::Path;
 
 use crate::error::{Error, Result};
 use crate::limits::Limits;
+use crate::rating::Rating;
 use crate::xml;
 
 /// Every property of an XMP packet, in XMP Part 1's data model.
@@ -324,6 +325,85 @@ impl Xmp {
         self.about.as_deref()
     }
 
+    /// The rating a photographer gave the picture, from the property
+    /// `xmp:Rating` (XMP Part 1, §8.4).
+    ///
+    /// -1 is [`Rating::Rejected`], 0 [`Rating::Unrated`], and a number
+    /// above 0 and at most 5 [`Rating::Stars`], kept as written: `2.5` is
+    /// 25/10, `3` is 3/1 and `3.0` is 30/10. The text must be a plain
+    /// decimal, digits with or without a point and more digits. White
+    /// space at either end, such as the line breaks of a packet written
+    /// on several lines, is dropped.
+    ///
+    /// `None` when:
+    ///
+    /// - the packet holds no `xmp:Rating`. XMP Part 1 says to read a
+    ///   missing rating as 0; a caller that wants that writes
+    ///   `rating().unwrap_or(Rating::Unrated)`;
+    /// - the value is not simple text, or not a plain decimal: an
+    ///   exponent, a plus sign, a minus sign on any number but 1, or a
+    ///   space inside;
+    /// - the number is out of range: below -1, between -1 and 0, or above
+    ///   5. The Metadata Working Group advises a reader to clamp such a
+    ///   number into range; that is the caller's choice, from the
+    ///   property's text;
+    /// - the number has more than nine digits after the point, or is too
+    ///   long to keep as a [`Rational`](crate::Rational).
+    ///
+    /// The rating comes from this packet alone. IIM has no rating, and
+    /// raw-files merges nothing between a file's packet, a sidecar and
+    /// Exif: a caller holding both a sidecar and a file's packet chooses
+    /// between their ratings.
+    ///
+    /// # Examples
+    ///
+    /// Read the rating a sidecar records:
+    ///
+    /// ```
+    /// use raw_files::{Rating, Xmp};
+    ///
+    /// let sidecar = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+    ///  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    ///   <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+    ///     xmp:Rating="4"/>
+    ///  </rdf:RDF>
+    /// </x:xmpmeta>"#;
+    /// let xmp = Xmp::from_bytes(sidecar.as_bytes())?;
+    /// match xmp.rating() {
+    ///     Some(Rating::Rejected) => println!("rejected"),
+    ///     Some(Rating::Unrated) | None => println!("not rated"),
+    ///     Some(Rating::Stars(stars)) => println!("{} stars", stars.to_f64()),
+    /// }
+    /// assert_eq!(xmp.rating().map(Rating::to_f64), Some(4.0));
+    /// # Ok::<(), raw_files::Error>(())
+    /// ```
+    #[doc(alias = "stars")]
+    pub fn rating(&self) -> Option<Rating> {
+        let text = self
+            .property(crate::namespaces::XMP, "Rating")?
+            .simple_text()?;
+        Rating::from_xmp(text)
+    }
+
+    /// The label a photographer gave the picture, from the property
+    /// `xmp:Label` (XMP Part 1, §8.4), as written: often a color's name,
+    /// such as `Red`, which the editor that wrote it chose.
+    ///
+    /// The text is cleaned as every text of the metadata is: cut at the
+    /// first NUL, with spaces at either end dropped.
+    ///
+    /// `None` when the packet holds no `xmp:Label`, when its value is not
+    /// simple text, or when nothing is left once it is cleaned.
+    ///
+    /// The label comes from this packet alone: IIM has none, and nothing
+    /// is merged with a sidecar or Exif.
+    pub fn label(&self) -> Option<&str> {
+        clean(
+            self.property(crate::namespaces::XMP, "Label")?
+                .simple_text()?,
+        )
+    }
+
     /// Sets the property `name` of the namespace `namespace`, in place of
     /// one of the same namespace and name, which keeps its position; else
     /// after the others. A text may be given for a simple value.
@@ -563,6 +643,15 @@ impl XmpValue {
         }
     }
 
+    /// The text of a simple value; `None` for a URI, a structure or an
+    /// array.
+    pub(crate) fn simple_text(&self) -> Option<&str> {
+        match &self.form {
+            XmpForm::Simple(text) => Some(text),
+            _ => None,
+        }
+    }
+
     /// The fields of a structure, in the packet's order; empty for any
     /// other form. [`form`](Self::form) tells an empty structure from a
     /// value that is none.
@@ -687,6 +776,21 @@ pub enum XmpArrayKind {
     /// An alternative array, `rdf:Alt`: one of its items is chosen, as one
     /// of a text's languages. The first item is the default, where one is.
     Alternative,
+}
+
+/// XML's white space: what a packet may write around a number or a date
+/// in an element, which XML Schema ignores there.
+pub(crate) const XML_WHITE_SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
+
+/// `text` cleaned as every text of the metadata is: cut at the first NUL,
+/// with the spaces at either end dropped. `None` when nothing is left.
+pub(crate) fn clean(text: &str) -> Option<&str> {
+    let text = text
+        .split('\0')
+        .next()
+        .unwrap_or_default()
+        .trim_matches(' ');
+    (!text.is_empty()).then_some(text)
 }
 
 /// The value of the first of `properties` named `name` in the namespace
@@ -1012,6 +1116,73 @@ mod tests {
             .xmp_from_bytes(DARKTABLE.as_bytes())
             .expect_err("three levels");
         assert_eq!(err.kind(), crate::ErrorKind::LimitExceeded);
+    }
+
+    /// A packet whose one `rdf:Description` holds `attributes` and `body`.
+    fn packet(attributes: &str, body: &str) -> Xmp {
+        let text = format!(
+            "<x:xmpmeta xmlns:x='adobe:ns:meta/'>\
+             <rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>\
+             <rdf:Description rdf:about='' xmlns:xmp='http://ns.adobe.com/xap/1.0/' {attributes}>\
+             {body}</rdf:Description></rdf:RDF></x:xmpmeta>"
+        );
+        Xmp::from_bytes(text.as_bytes()).expect("a packet")
+    }
+
+    #[test]
+    fn the_rating_is_read_as_an_attribute_and_as_an_element() {
+        let stars = |n, d| {
+            Some(Rating::Stars(
+                crate::Rational::new(n, d).expect("a fraction"),
+            ))
+        };
+        assert_eq!(packet("xmp:Rating='2.5'", "").rating(), stars(25, 10));
+        assert_eq!(
+            packet("", "<xmp:Rating>-1</xmp:Rating>").rating(),
+            Some(Rating::Rejected)
+        );
+        assert_eq!(packet("xmp:Rating='0'", "").rating(), Some(Rating::Unrated));
+        assert_eq!(packet("", "").rating(), None);
+        assert_eq!(packet("xmp:Rating='6'", "").rating(), None);
+        assert_eq!(packet("xmp:Rating=''", "").rating(), None);
+    }
+
+    #[test]
+    fn a_rating_that_is_not_simple_text_gives_none() {
+        let uri = Xmp::default().with_property(XMP, "Rating", XmpValue::uri("3"));
+        assert_eq!(uri.rating(), None);
+        let array = Xmp::default().with_property(
+            XMP,
+            "Rating",
+            XmpValue::array(XmpArrayKind::Ordered, ["3".into()]),
+        );
+        assert_eq!(array.rating(), None);
+    }
+
+    #[test]
+    fn the_label_is_read_as_an_attribute_and_as_an_element_and_cleaned() {
+        assert_eq!(packet("xmp:Label='Red'", "").label(), Some("Red"));
+        assert_eq!(
+            packet("", "<xmp:Label>  Second pick </xmp:Label>").label(),
+            Some("Second pick")
+        );
+        assert_eq!(packet("xmp:Label='   '", "").label(), None);
+        assert_eq!(packet("", "").label(), None);
+        let cut = Xmp::default().with_property(XMP, "Label", "Blue\0junk");
+        assert_eq!(cut.label(), Some("Blue"));
+        let uri = Xmp::default().with_property(XMP, "Label", XmpValue::uri("Red"));
+        assert_eq!(uri.label(), None);
+    }
+
+    #[test]
+    fn a_damaged_rating_costs_only_itself() {
+        let xmp = packet("xmp:Rating='1e0' xmp:Label='Green'", "");
+        assert_eq!(xmp.rating(), None);
+        assert_eq!(xmp.label(), Some("Green"));
+        assert_eq!(
+            xmp.property(XMP, "Rating").and_then(XmpValue::text),
+            Some("1e0")
+        );
     }
 
     #[test]

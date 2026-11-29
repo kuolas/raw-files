@@ -583,6 +583,21 @@ does. An entry that can break a caller opens with **Breaking:**.
   - Extended XMP's segments are not joined to the packet.
   - A packet that does not parse gives none, and is not reachable
     through raw-files: a JPEG's segments are not entries.
+- `Xmp::rating` gives the rating a photographer gave the picture, from
+  `xmp:Rating`, as a `Rating`
+  ([#237](https://github.com/kuolas/raw-files/issues/237)).
+  - -1 is `Rating::Rejected`, 0 `Rating::Unrated`, and a number above
+    0 and at most 5 `Rating::Stars`, kept as written: `2.5` is 25/10.
+  - Any other text gives `None`, as does a missing rating, though XMP
+    says to read one as 0. Nothing is clamped into range.
+  - `Rating` has no order, since `3` and `3.0` are two values: a caller
+    sorts by `Rating::to_f64`. `Rating::stars` builds a number of stars,
+    and refuses one out of range with the new
+    `ValueError::StarsOutOfRange`.
+  - `Rating` is not `#[non_exhaustive]`: XMP allows these three cases
+    alone.
+- `Xmp::label` gives the label, from `xmp:Label`, cleaned as every text
+  is ([#237](https://github.com/kuolas/raw-files/issues/237)).
 
 ### Changed
 
