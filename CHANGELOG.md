@@ -895,6 +895,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   recorded. A JPEG still gives `None`, since it holds no raw data, and
   so do a TIFF image a Nikon body writes and a file whose MakerNote holds
   an entry too damaged to read.
+- `North` is no longer `#[non_exhaustive]`: Exif defines exactly two
+  references for a direction, true north and magnetic north, as it
+  defines exactly eight orientations. A match on it needs no wildcard
+  arm, and a wildcard arm written for 0.10.0 is now unreachable, which
+  the compiler warns of. A program built with warnings denied removes
+  the arm.
 
 ### Fixed
 

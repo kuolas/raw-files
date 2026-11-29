@@ -618,11 +618,11 @@ impl Direction {
 
 /// The north a [`Direction`] counts from: Exif's two, true and magnetic.
 ///
-/// `North` is `#[non_exhaustive]`, so match on it with a wildcard arm. It
-/// orders as its variants are listed, and a new variant is added after the
-/// existing ones, so an order once observed holds. Its
-/// [`name`](Self::name)s, which `Display` writes too, are "True north" and
-/// "Magnetic north".
+/// Exif defines these two references and no other, `T` and `M`, for each
+/// direction it records, so the enum is not marked `#[non_exhaustive]`: a
+/// match on it needs no wildcard arm. It orders as its variants are
+/// listed. Its [`name`](Self::name)s, which `Display` writes too, are
+/// "True north" and "Magnetic north".
 ///
 /// # Examples
 ///
@@ -633,7 +633,6 @@ impl Direction {
 /// assert_eq!(North::Magnetic.to_string(), "Magnetic north");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
 pub enum North {
     /// The geographic north pole, where the meridians meet: Exif's `T`.
     True,
