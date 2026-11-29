@@ -657,6 +657,30 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `Limits::max_iim_datasets` caps the datasets of one block, at 1,000
     by default, and `Options::iim_from_bytes` reads under other limits.
   - `Iim::with_dataset` adds a dataset, for a caller's tests.
+- `Iim::iptc_core` gives the IPTC Core properties an IIM block holds,
+  in the `IptcCore` that `Xmp::iptc_core` gives from a packet, each
+  from the dataset IPTC 2025.1 names for it
+  ([#237](https://github.com/kuolas/raw-files/issues/237)).
+  - A text is read as UTF-8, and bytes that are not UTF-8 become
+    U+FFFD, whether or not 1:90 declares UTF-8. It is cleaned as every
+    text is.
+  - The keywords, the creators and the subject codes are lists, one
+    dataset for each item; of any other repeated dataset, the first
+    stands.
+  - The title, the description and the copyright notice are each a
+    language alternative of one `x-default` text.
+  - The intellectual genre is the name after the colon of 2:04, and a
+    subject code the code after the first colon of 2:12, as IPTC
+    2025.1 writes them: `000:Actuality` gives `Actuality`, and
+    `IPTC:01002003` gives `01002003`.
+  - The date created needs 2:55, `CCYYMMDD`, and 2:60, `HHMMSS` with or
+    without an offset. A date in another form, such as the `CCYY-M-DD`
+    some editors write, gives none.
+  - The creator's contact info, the rights usage terms, the scene codes
+    and the two accessibility texts have no dataset, and are never
+    given.
+  - Nothing is merged with XMP or Exif, and Photoshop's MD5 digest of
+    the block is not checked.
 
 ### Changed
 

@@ -9,7 +9,8 @@
 //! XMP property, and most also have an older IIM dataset. [`IptcCore`]
 //! holds them under the IPTC's own names, from one source:
 //! [`Xmp::iptc_core`](crate::Xmp::iptc_core) gives them from an XMP
-//! packet or sidecar.
+//! packet or sidecar, and [`Iim::iptc_core`](crate::Iim::iptc_core) from
+//! an IIM block.
 //!
 //! [`LanguageAlternative`] holds a text in several languages, such as a
 //! title or a copyright notice.
@@ -22,22 +23,25 @@ use crate::datetime::DateTime;
 /// source, under the IPTC's own names.
 ///
 /// [`Xmp::iptc_core`](crate::Xmp::iptc_core) gives the values an XMP
-/// packet or sidecar holds. Each getter names its XMP property and the
+/// packet or sidecar holds, and [`Iim::iptc_core`](crate::Iim::iptc_core)
+/// those an IIM block holds. Each getter names its XMP property and the
 /// IIM dataset that holds the same value in an IIM block, and lists what
-/// gives `None` or nothing.
+/// gives `None` or nothing in a packet; `Iim::iptc_core` says how a
+/// block's datasets are read.
 ///
 /// Every value is optional, and a list may be empty. Cameras write none
 /// of them: an editor, or a photographer through one, writes them. A
 /// text is cleaned as every text of the metadata is: cut at the first
 /// NUL, with spaces at either end dropped. An empty text or list item
 /// is left out, and an empty language counts as none. No length limit
-/// applies beyond the cap on the packet.
+/// applies beyond the cap on the packet or the block.
 ///
 /// # One source, never merged
 ///
-/// The values come from the one packet they were read from. raw-files
-/// merges nothing between Exif, XMP and IIM: [`Authorship`] keeps Exif's
-/// texts, and a sidecar's values stay apart from a file's packet's. The
+/// The values come from the one packet or block they were read from.
+/// raw-files merges nothing between Exif, XMP and IIM: [`Authorship`]
+/// keeps Exif's texts, and a sidecar's values stay apart from a file's
+/// packet's. The
 /// Metadata Working Group's guidelines give a rule for a caller that
 /// wants one value. Where Exif and XMP both record the creator, the
 /// copyright notice or the description, prefer Exif's. Between XMP and
@@ -122,8 +126,8 @@ pub struct IptcCore {
     pub(crate) extended_description: Option<LanguageAlternative>,
 }
 
-/// The record with no value, which a packet without IPTC Core values
-/// gives by reference.
+/// The record with no value, which a packet or a block without IPTC Core
+/// values gives by reference.
 pub(crate) static EMPTY: IptcCore = IptcCore {
     title: None,
     description: None,
@@ -171,8 +175,9 @@ impl IptcCore {
         self.description.as_ref()
     }
 
-    /// The keywords, in the packet's order: XMP's `dc:subject`, an
-    /// unordered array of texts. In IIM, dataset 2:25, once per keyword.
+    /// The keywords, in the packet's or the block's order: XMP's
+    /// `dc:subject`, an unordered array of texts. In IIM, dataset 2:25,
+    /// once per keyword.
     ///
     /// Empty when the packet holds no `dc:subject`, or no text is left of
     /// it. An ordered array is read as well, and a single text is a list
@@ -238,7 +243,8 @@ impl IptcCore {
     /// When the picture was created, which may differ from when the file
     /// was, as for a scan of an old print: XMP's `photoshop:DateCreated`,
     /// an XMP date. In IIM, datasets 2:55, Date Created, and 2:60, Time
-    /// Created.
+    /// Created, both needed: `CCYYMMDD` and `HHMMSS`, with `+HHMM` or
+    /// `-HHMM` for the offset or none.
     ///
     /// The date and the time are as written, to the second, with white
     /// space at either end dropped. A fraction of
@@ -283,7 +289,9 @@ impl IptcCore {
 
     /// The picture's nature or genre, such as a profile or an interview,
     /// as a code or a text: XMP's `Iptc4xmpCore:IntellectualGenre`, a
-    /// text. In IIM, dataset 2:04, Object Attribute Reference.
+    /// text. In IIM, dataset 2:04, Object Attribute Reference, whose name
+    /// after a number and a colon is the genre: `000:Actuality` gives
+    /// `Actuality`.
     pub fn intellectual_genre(&self) -> Option<&str> {
         self.intellectual_genre.as_deref()
     }
@@ -321,7 +329,9 @@ impl IptcCore {
 
     /// The picture's subject, as codes of the IPTC Subject NewsCodes:
     /// XMP's `Iptc4xmpCore:SubjectCode`, an unordered array of texts. In
-    /// IIM, dataset 2:12, Subject Reference.
+    /// IIM, dataset 2:12, Subject Reference, once per code, whose field
+    /// after the first colon is the code: `IPTC:01002003` gives
+    /// `01002003`.
     ///
     /// Empty in the cases [`keywords`](Self::keywords) lists.
     pub fn subject_codes(&self) -> &[String] {

@@ -520,6 +520,54 @@ impl DateTime {
         }
     }
 
+    /// The time IIM's datasets 2:55, Date Created, and 2:60, Time Created,
+    /// give together (IIM 4.2, pp. 34 to 35): the date `CCYYMMDD`, and the
+    /// time `HHMMSS`, then `+HHMM` or `-HHMM`, or no offset.
+    ///
+    /// Each is cut at its first NUL and trimmed of the spaces at either
+    /// end, as [`from_exif`](Self::from_exif) does. Returns `None` for a
+    /// date or time in any other form, such as the `CCYY-M-DD` and
+    /// `HH:MM:SS-HH:MM` some editors write, for a month or day of `00`, which
+    /// IIM writes where it cannot be determined, for a date and time that
+    /// are not real by the rules of [`new`](Self::new), and for an offset
+    /// with minutes above 59 or beyond the bound of
+    /// [`with_offset_minutes`](Self::with_offset_minutes). The two are one
+    /// value, and a part that cannot be read costs all of it, as for an
+    /// XMP date.
+    pub(crate) fn from_iim(date: &[u8], time: &[u8]) -> Option<Self> {
+        let &[y0, y1, y2, y3, mo0, mo1, d0, d1] = cleaned(date) else {
+            return None;
+        };
+        let (clock, zone) = cleaned(time).split_first_chunk::<6>()?;
+        let &[h0, h1, mi0, mi1, s0, s1] = clock;
+        let time = Self::new(
+            u16::from(two_digits(y0, y1)?) * 100 + u16::from(two_digits(y2, y3)?),
+            two_digits(mo0, mo1)?,
+            two_digits(d0, d1)?,
+            two_digits(h0, h1)?,
+            two_digits(mi0, mi1)?,
+            two_digits(s0, s1)?,
+        )
+        .ok()?;
+        match *zone {
+            [] => Some(time),
+            [sign, oh0, oh1, om0, om1] => {
+                let sign = match sign {
+                    b'+' => 1,
+                    b'-' => -1,
+                    _ => return None,
+                };
+                let minutes = two_digits(om0, om1)?;
+                if minutes > 59 {
+                    return None;
+                }
+                let total = i16::from(two_digits(oh0, oh1)?) * 60 + i16::from(minutes);
+                time.with_offset_minutes(sign * total).ok()
+            }
+            _ => None,
+        }
+    }
+
     /// The year, from 0 to 9999.
     pub fn year(&self) -> u16 {
         self.year
@@ -838,6 +886,70 @@ mod tests {
             "",
         ] {
             assert_eq!(DateTime::from_xmp(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn an_iim_date_and_time_give_a_time_with_or_without_an_offset() {
+        let base = DateTime::new(1990, 1, 27, 13, 30, 15).expect("a time");
+        assert_eq!(DateTime::from_iim(b"19900127", b"133015"), Some(base));
+        // IIM's own example: Frankfurt time, an hour ahead of UTC.
+        let frankfurt = DateTime::from_iim(b"19900127", b"133015+0100").expect("a time");
+        assert_eq!(frankfurt, base.with_offset_minutes(60).unwrap());
+        assert_eq!(frankfurt.to_string(), "1990-01-27T13:30:15+01:00");
+        let west = DateTime::from_iim(b"19900127", b"133015-0530").expect("a time");
+        assert_eq!(west.offset_minutes(), Some(-330));
+        // Padding is cut, as in every text of a file.
+        assert_eq!(
+            DateTime::from_iim(b" 19900127\0", b"133015+0100 \0\0"),
+            Some(frankfurt)
+        );
+    }
+
+    #[test]
+    fn an_iim_date_or_time_in_another_form_or_not_real_gives_none() {
+        let good_date: &[u8] = b"19900127";
+        let good_time: &[u8] = b"133015";
+        for date in [
+            &b"1990-1-27"[..],
+            b"1990-01-27",
+            b"199001270",
+            b"1990012",
+            b"19900027",
+            b"19900100",
+            b"00000000",
+            b"19900230",
+            b"1990O127",
+            b"",
+        ] {
+            assert_eq!(
+                DateTime::from_iim(date, good_time),
+                None,
+                "{:?}",
+                String::from_utf8_lossy(date)
+            );
+        }
+        for time in [
+            &b"13:30:15-05:00"[..],
+            b"13:30:15",
+            b"1330",
+            b"13301",
+            b"133015+01",
+            b"133015+01:00",
+            b"133015 0100",
+            b"133015+0160",
+            b"133015+1500",
+            b"133015Z",
+            b"240000",
+            b"133060",
+            b"",
+        ] {
+            assert_eq!(
+                DateTime::from_iim(good_date, time),
+                None,
+                "{:?}",
+                String::from_utf8_lossy(time)
+            );
         }
     }
 
