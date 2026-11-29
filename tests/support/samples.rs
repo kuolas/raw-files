@@ -392,7 +392,9 @@ pub fn check(sample: &Sample, format: Format, folder: Folder) {
 /// points it holds ([`SamplePlacedLayout`]), `None` when the reader must
 /// give none. The XMP packet the file embeds is its property count, its
 /// namespaces, its rating and which IPTC Core values it gives
-/// ([`SampleXmp`]), `None` when the reader must give none.
+/// ([`SampleXmp`]), `None` when the reader must give none. The IPTC
+/// block is its dataset count ([`Iim::len`](raw_files::Iim::len)), `None`
+/// when the reader must give none, as for every sample file listed.
 ///
 /// The files are public, but the repository holds no camera's or lens's
 /// serial number, so a serial number is recorded by its shape alone and a
@@ -413,6 +415,7 @@ pub struct SampleMetadata {
     pub texts: &'static [Text],
     pub location: Option<&'static [LocationPart]>,
     pub xmp: Option<SampleXmp>,
+    pub iim: Option<usize>,
     pub capture_time: Option<&'static str>,
     pub digitized_time: Option<&'static str>,
     pub orientation: Orientation,
@@ -1112,6 +1115,11 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         metadata.xmp().map(SampleXmp::given),
         expected.xmp.map(SampleXmp::expected),
         "{label}: XMP packet"
+    );
+    assert_eq!(
+        metadata.iim().map(raw_files::Iim::len),
+        expected.iim,
+        "{label}: IPTC block"
     );
     assert_eq!(
         metadata

@@ -201,7 +201,7 @@ use std::rc::Rc;
 use raw_files::{
     Altitude, Authorship, AutoHdrExposureDifference, Camera, CameraFile, DateTime, Direction,
     Directory, FieldType, FocusLayout, FocusOrigin, FocusPoints, Format, HdrExposureDifferential,
-    HighDynamicRange, Latitude, Lens, Location, Longitude, Metadata, North, PictureStyle,
+    HighDynamicRange, Iim, Latitude, Lens, Location, Longitude, Metadata, North, PictureStyle,
     PlacedFocusLayout, Point, Rating, Rational, Size, Value, Xmp,
 };
 
@@ -1172,6 +1172,16 @@ fn without_offset(error: &raw_files::Error) -> String {
 /// is none.
 fn first_xmp_packet(bytes: &[u8]) -> Option<&[u8]> {
     const XMP_ID: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
+    first_segment(bytes, |code, payload| {
+        code == 0xE1 && payload.starts_with(XMP_ID)
+    })
+    .map(|payload| &payload[XMP_ID.len()..])
+}
+
+/// The payload of the first segment of the JPEG file `bytes` before the
+/// scan for which `wanted` holds, given the segment's marker code and its
+/// payload; `None` when there is none.
+fn first_segment(bytes: &[u8], wanted: impl Fn(u8, &[u8]) -> bool) -> Option<&[u8]> {
     let mut pos = 2;
     loop {
         if *bytes.get(pos)? != 0xFF {
@@ -1191,13 +1201,119 @@ fn first_xmp_packet(bytes: &[u8]) -> Option<&[u8]> {
                     return None;
                 }
                 let payload = &bytes[pos + 4..next];
-                if code == 0xE1 && payload.starts_with(XMP_ID) {
-                    return Some(&payload[XMP_ID.len()..]);
+                if wanted(code, payload) {
+                    return Some(payload);
                 }
                 pos = next;
             }
         }
     }
+}
+
+/// The IIM blocks the files embed, in counts: the files whose block
+/// raw-files gives, and those that hold one where raw-files looks and give
+/// none; of the blocks given, whether 1:90 declares UTF-8, how many hold
+/// each dataset, by record and number, the largest number of datasets one
+/// block holds, the IPTC Core values they give by name, and the blocks
+/// whose date and time created give no date. No dataset's bytes are kept.
+#[derive(Default)]
+struct IimTally {
+    /// Files whose block the metadata gives.
+    given: usize,
+    /// Blocks given whose 1:90 declares UTF-8.
+    utf8: usize,
+    /// Blocks given that hold each dataset, by `record:number`, a dataset
+    /// repeated in one block counted once.
+    datasets: BTreeMap<(u8, u8), usize>,
+    /// The most datasets one block given holds.
+    most_datasets: usize,
+    /// Blocks given that give each IPTC Core value, by its name.
+    iptc_core: BTreeMap<&'static str, usize>,
+    /// Blocks given that hold 2:55 and 2:60 and give no date created: a
+    /// form IIM does not define, or a date that does not exist.
+    dates_not_read: usize,
+    /// Raw files with IFD0's 0x83BB or 0x8649, and JPEG files with an APP13
+    /// segment of Photoshop's, whose metadata gives no block: a list
+    /// without resource 1028 among them.
+    not_given: usize,
+}
+
+impl IimTally {
+    /// Counts the block of `file`. For a JPEG file, `whole` is the file's
+    /// bytes, where the test looks for a Photoshop segment on its own; a raw
+    /// file's places are its IFD0 entries.
+    fn record<R: Read + Seek>(&mut self, file: &CameraFile<R>, whole: Option<&[u8]>) {
+        if let Some(iim) = file.metadata().iim() {
+            self.given += 1;
+            self.record_block(iim);
+            return;
+        }
+        let holds_one = match whole {
+            Some(bytes) => has_photoshop_segment(bytes),
+            None => [0x83BB, 0x8649]
+                .into_iter()
+                .any(|tag| file.entries().entry(Directory::Ifd(0), tag).is_some()),
+        };
+        if holds_one {
+            self.not_given += 1;
+        }
+    }
+
+    /// Counts what a block given holds.
+    fn record_block(&mut self, iim: &Iim) {
+        if iim.is_utf8() {
+            self.utf8 += 1;
+        }
+        let held: BTreeSet<(u8, u8)> = iim.iter().map(|d| (d.record(), d.number())).collect();
+        for key in held {
+            *self.datasets.entry(key).or_default() += 1;
+        }
+        self.most_datasets = self.most_datasets.max(iim.len());
+        let iptc = iim.iptc_core();
+        for name in iptc_core_given(iptc) {
+            *self.iptc_core.entry(name).or_default() += 1;
+        }
+        if iim.dataset(2, 55).is_some()
+            && iim.dataset(2, 60).is_some()
+            && iptc.date_created().is_none()
+        {
+            self.dates_not_read += 1;
+        }
+    }
+
+    fn print(&self) {
+        println!("IIM blocks given: {}", self.given);
+        println!("IIM blocks declaring UTF-8: {}", self.utf8);
+        let datasets: Vec<String> = self
+            .datasets
+            .iter()
+            .map(|((record, number), count)| format!("{record}:{number:02}: {count}"))
+            .collect();
+        println!(
+            "IIM blocks holding each dataset: {{{}}}",
+            datasets.join(", ")
+        );
+        println!("IIM datasets in the largest block: {}", self.most_datasets);
+        println!("IIM IPTC Core values given, by name: {:?}", self.iptc_core);
+        println!(
+            "IIM blocks whose date and time give no date: {}",
+            self.dates_not_read
+        );
+        println!(
+            "files holding a block where raw-files looks, none given: {}",
+            self.not_given
+        );
+    }
+}
+
+/// Whether the JPEG file `bytes` holds an APP13 segment whose payload
+/// starts with `Photoshop 3.0` and a zero byte, found by the test's own
+/// walk over the segments before the scan.
+fn has_photoshop_segment(bytes: &[u8]) -> bool {
+    first_segment(bytes, |code, payload| {
+        code == 0xED && payload.starts_with(b"Photoshop 3.0\0")
+    })
+    .is_some()
 }
 
 /// What the files say about where the camera focused, in counts: the
@@ -1626,6 +1742,7 @@ struct Tally {
     focus: FocusTally,
     entries: EntriesTally,
     xmp: XmpTally,
+    iim: IimTally,
     /// Files whose metadata gives an orientation other than their largest
     /// preview's: both come from the same tag, so this must stay zero.
     orientation_disagreements: usize,
@@ -1678,6 +1795,7 @@ impl Tally {
         println!("largest-preview orientations: {:?}", self.orientations);
         self.entries.print();
         self.xmp.print();
+        self.iim.print();
         println!(
             "files with a recorded make: {}, a recorded model: {}, software: {}, a serial number: {}",
             m.recorded_make, m.recorded_model, m.software, m.serial_number
@@ -2275,6 +2393,7 @@ fn check(path: &Path, tally: &mut Tally) {
     tally.entries.record(&camera_file);
     if format.is_raw() {
         tally.xmp.record(&camera_file, None);
+        tally.iim.record(&camera_file, None);
     }
     let Some(preview) = camera_file.largest_preview() else {
         tally.no_preview += 1;
@@ -2303,8 +2422,10 @@ fn check(path: &Path, tally: &mut Tally) {
             if !format.is_raw() {
                 if preview.byte_range().start == 0 {
                     tally.xmp.record(&camera_file, Some(&bytes));
+                    tally.iim.record(&camera_file, Some(&bytes));
                 } else if let Ok(whole) = fs::read(path) {
                     tally.xmp.record(&camera_file, Some(&whole));
+                    tally.iim.record(&camera_file, Some(&whole));
                 }
             }
             match wholeness(&bytes, preview.byte_len(), format) {
@@ -3868,4 +3989,70 @@ fn the_xmp_tally_counts_ratings_by_variant_and_iptc_core_values_by_name() {
         tally.iptc_core,
         BTreeMap::from([("city", 1), ("creators", 2)])
     );
+}
+
+/// A JPEG file whose APP13 segment of Photoshop's holds `resources`.
+fn jpeg_with_resources(resources: &[u8]) -> Vec<u8> {
+    let mut payload = b"Photoshop 3.0\0".to_vec();
+    payload.extend_from_slice(resources);
+    let mut bytes = vec![0xFF, 0xD8];
+    bytes.extend(segment(0xED, &payload));
+    bytes.extend(segment(0xC0, &[8, 0, 16, 0, 16, 1, 1, 0x11, 0]));
+    bytes.extend(segment(0xDA, &[1, 1, 0x00, 0, 63, 0]));
+    bytes.extend_from_slice(SCAN);
+    bytes.extend_from_slice(&[0xFF, 0xD9]);
+    bytes
+}
+
+#[test]
+fn the_iim_tally_counts_blocks_datasets_and_files_with_none_given() {
+    use support::iim_blocks::{dataset, resource};
+    let utf8_block = [
+        dataset(1, 90, b"\x1B\x25\x47"),
+        dataset(2, 25, b"harbor"),
+        dataset(2, 25, b"sunrise"),
+        dataset(2, 80, b"Claude Monet"),
+    ]
+    .concat();
+    // A date in a form IIM does not define.
+    let latin_block = [dataset(2, 55, b"1872-5-13"), dataset(2, 60, b"07:30:00")].concat();
+    let files = [
+        jpeg_with_resources(&resource(1028, b"", &utf8_block)),
+        jpeg_with_resources(&resource(1028, b"", &utf8_block)),
+        jpeg_with_resources(&resource(1028, b"", &latin_block)),
+        // A list without the block, and a damaged block.
+        jpeg_with_resources(&resource(1005, b"", &[0; 4])),
+        jpeg_with_resources(&resource(1028, b"", b"\x1D")),
+        jpeg_with_packet(None),
+    ];
+    let mut tally = IimTally::default();
+    for bytes in &files {
+        let file = CameraFile::from_reader(io::Cursor::new(bytes.clone())).unwrap();
+        tally.record(&file, Some(&bytes[..]));
+    }
+    assert_eq!(tally.given, 3);
+    assert_eq!(tally.utf8, 2);
+    assert_eq!(
+        tally.datasets,
+        BTreeMap::from([
+            ((1, 90), 2),
+            ((2, 25), 2),
+            ((2, 55), 1),
+            ((2, 60), 1),
+            ((2, 80), 2)
+        ])
+    );
+    assert_eq!(tally.most_datasets, 4);
+    assert_eq!(
+        tally.iptc_core,
+        BTreeMap::from([("creators", 2), ("keywords", 2)])
+    );
+    assert_eq!(tally.dates_not_read, 1);
+    assert_eq!(tally.not_given, 2);
+    // A raw file counts its IFD0 entries.
+    let mut raw = IimTally::default();
+    let file = CameraFile::from_reader(io::Cursor::new(nef_with_packet(1, XMP_PACKET.as_bytes())))
+        .unwrap();
+    raw.record(&file, None);
+    assert_eq!((raw.given, raw.not_given), (0, 0));
 }
