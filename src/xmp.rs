@@ -368,8 +368,8 @@ impl Xmp {
     /// `None` when:
     ///
     /// - the packet holds no `xmp:Rating`. XMP Part 1 says to read a
-    ///   missing rating as 0; a caller that wants that writes
-    ///   `rating().unwrap_or(Rating::Unrated)`;
+    ///   missing rating as 0, which is [`Rating::default`]; a caller that
+    ///   wants that writes `rating().unwrap_or_default()`;
     /// - the value is not simple text, or not a plain decimal: an
     ///   exponent, a plus sign, a minus sign on any number but 1, or a
     ///   space inside;
