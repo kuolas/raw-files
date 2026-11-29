@@ -506,6 +506,8 @@ does. An entry that can break a caller opens with **Breaking:**.
     `XmpArrayKind`.
   - `XmpForm` and `XmpArrayKind` are not `#[non_exhaustive]`: ISO
     16684-1 fixes both, so a match needs no wildcard arm.
+  - `XmpArrayKind` orders as listed, and its `name` and `Display` give
+    "Bag", "Seq" and "Alt", the RDF elements that write the arrays.
   - `Xmp` iterates, counts and looks a property up by namespace and
     name, as `Entries` does. Every value can be built with `with_…`
     methods, for a caller's tests.
