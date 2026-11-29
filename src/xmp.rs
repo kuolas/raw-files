@@ -425,8 +425,11 @@ impl Xmp {
     /// The text is cleaned as every text of the metadata is: cut at the
     /// first NUL, with spaces at either end dropped.
     ///
-    /// `None` when the packet holds no `xmp:Label`, when its value is not
-    /// simple text, or when nothing is left once it is cleaned.
+    /// `None` when:
+    ///
+    /// - the packet holds no `xmp:Label`;
+    /// - its value is not simple text;
+    /// - nothing is left once it is cleaned.
     ///
     /// The label comes from this packet alone: IIM has none, and nothing
     /// is merged with a sidecar or Exif.

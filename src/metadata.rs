@@ -369,8 +369,9 @@ impl Metadata {
     /// It is `None`:
     ///
     /// - when the file holds no block. A 0x83BB of another type, or so
-    ///   short that it is held in the entry itself, counts as none, and
-    ///   0x8649 is read in its place; so does a 0x8649 such as that;
+    ///   short that its value lies in the entry itself, counts as none,
+    ///   and 0x8649 is read in its place; a 0x8649 such as that counts as
+    ///   none too;
     /// - when the block, or the joined resources of a JPEG file, are longer
     ///   than the cap on one value
     ///   ([`Limits::max_value_bytes`](crate::Limits::max_value_bytes));

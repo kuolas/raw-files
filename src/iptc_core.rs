@@ -179,10 +179,13 @@ impl IptcCore {
     /// `dc:subject`, an unordered array of texts. In IIM, dataset 2:25,
     /// once per keyword.
     ///
-    /// Empty when the packet holds no `dc:subject`, or no text is left of
-    /// it. An ordered array is read as well, and a single text is a list
-    /// of one; an alternative array, a structure or a URI gives nothing.
-    /// An item that is not text, or is empty, is left out.
+    /// An ordered array is read as well, and a single text is a list of
+    /// one. An item that is not text, or is empty, is left out. Empty
+    /// when:
+    ///
+    /// - the packet holds no `dc:subject`;
+    /// - its value is an alternative array, a structure or a URI;
+    /// - no text is left of it.
     pub fn keywords(&self) -> &[String] {
         &self.keywords
     }
@@ -215,9 +218,13 @@ impl IptcCore {
     /// `Iptc4xmpCore:CreatorContactInfo`, a structure of eight texts.
     /// IIM has no dataset for it.
     ///
-    /// `None` when the packet holds no such property, when its value is
-    /// not a structure, or when none of the eight parts is left once
-    /// cleaned. [`CreatorContactInfo`] says which part is which.
+    /// `None` when:
+    ///
+    /// - the packet holds no such property;
+    /// - its value is not a structure;
+    /// - none of the eight parts is left once cleaned.
+    ///
+    /// [`CreatorContactInfo`] says which part is which.
     pub fn creator_contact_info(&self) -> Option<&CreatorContactInfo> {
         self.creator_contact_info.as_ref()
     }
@@ -226,9 +233,11 @@ impl IptcCore {
     /// [`creators`](Self::creators): XMP's `photoshop:AuthorsPosition`, a
     /// text. In IIM, dataset 2:85, By-line Title.
     ///
-    /// `None` when the packet holds no such property, when its value is
-    /// not simple text, or when nothing is left once it is cleaned; the
-    /// same holds for every text getter below.
+    /// `None` when, as for every text getter below:
+    ///
+    /// - the packet holds no such property;
+    /// - its value is not simple text;
+    /// - nothing is left once it is cleaned.
     pub fn creator_job_title(&self) -> Option<&str> {
         self.creator_job_title.as_deref()
     }
