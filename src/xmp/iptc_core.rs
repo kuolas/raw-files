@@ -8,7 +8,7 @@
 //! carry `xml:lang`). Each value is read from its property alone, so a
 //! property in another form than the standard's costs only that value.
 
-use crate::iptc_core::{IptcCore, LanguageAlternative};
+use crate::iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative};
 use crate::namespaces::{DC, IPTC_CORE, PHOTOSHOP, XMP_RIGHTS};
 use crate::xmp::{XmpArrayKind, XmpForm, XmpProperty, XmpValue, clean, find};
 
@@ -24,6 +24,7 @@ pub(super) fn read(properties: &[XmpProperty]) -> IptcCore {
         keywords: list(DC, "subject"),
         creators: list(DC, "creator"),
         copyright_notice: alternative(DC, "rights"),
+        creator_contact_info: get(IPTC_CORE, "CreatorContactInfo").and_then(contact_info),
         creator_job_title: text(PHOTOSHOP, "AuthorsPosition"),
         credit_line: text(PHOTOSHOP, "Credit"),
         description_writer: text(PHOTOSHOP, "CaptionWriter"),
@@ -71,6 +72,24 @@ fn list(value: &XmpValue) -> Vec<String> {
     }
 }
 
+/// The creator's contact info a structure gives, each part from its field
+/// in the IPTC Core namespace; `None` when no part is left, as for any
+/// other form, which has no field.
+fn contact_info(value: &XmpValue) -> Option<CreatorContactInfo> {
+    let part = |name: &str| value.field(IPTC_CORE, name).and_then(text);
+    let info = CreatorContactInfo {
+        address: part("CiAdrExtadr"),
+        city: part("CiAdrCity"),
+        province_or_state: part("CiAdrRegion"),
+        postal_code: part("CiAdrPcode"),
+        country: part("CiAdrCtry"),
+        phone: part("CiTelWork"),
+        email: part("CiEmailWork"),
+        web_url: part("CiUrlWork"),
+    };
+    (info != CreatorContactInfo::default()).then_some(info)
+}
+
 /// The language `value` sets, cleaned; `None` when it sets none or an
 /// empty one.
 fn language(value: &XmpValue) -> Option<&str> {
@@ -106,7 +125,7 @@ fn alternative(value: &XmpValue) -> Option<LanguageAlternative> {
 
 #[cfg(test)]
 mod tests {
-    use crate::iptc_core::{IptcCore, LanguageAlternative};
+    use crate::iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative};
     use crate::namespaces::{DC, IPTC_CORE};
     use crate::xmp::{Xmp, XmpArrayKind, XmpValue};
 
@@ -408,5 +427,92 @@ mod tests {
             packet("<dc:creator>Claude Monet</dc:creator>"),
             Xmp::default().with_property(DC, "creator", "Claude Monet")
         );
+    }
+
+    /// The eight parts of a contact info, as fields written as elements.
+    const PARTS: &str = "<Iptc4xmpCore:CiAdrExtadr>84 rue Claude Monet</Iptc4xmpCore:CiAdrExtadr>\
+        <Iptc4xmpCore:CiAdrCity>Giverny</Iptc4xmpCore:CiAdrCity>\
+        <Iptc4xmpCore:CiAdrRegion>Normandy</Iptc4xmpCore:CiAdrRegion>\
+        <Iptc4xmpCore:CiAdrPcode>27620</Iptc4xmpCore:CiAdrPcode>\
+        <Iptc4xmpCore:CiAdrCtry>France</Iptc4xmpCore:CiAdrCtry>\
+        <Iptc4xmpCore:CiTelWork>+33 2 00 00 00 00</Iptc4xmpCore:CiTelWork>\
+        <Iptc4xmpCore:CiEmailWork>claude@example.com</Iptc4xmpCore:CiEmailWork>\
+        <Iptc4xmpCore:CiUrlWork>https://example.com/</Iptc4xmpCore:CiUrlWork>";
+
+    fn every_part() -> CreatorContactInfo {
+        CreatorContactInfo::default()
+            .with_address("84 rue Claude Monet")
+            .with_city("Giverny")
+            .with_province_or_state("Normandy")
+            .with_postal_code("27620")
+            .with_country("France")
+            .with_phone("+33 2 00 00 00 00")
+            .with_email("claude@example.com")
+            .with_web_url("https://example.com/")
+    }
+
+    #[test]
+    fn the_contact_info_is_read_in_each_of_the_three_forms_of_a_structure() {
+        let description = read(&format!(
+            "<Iptc4xmpCore:CreatorContactInfo><rdf:Description>{PARTS}</rdf:Description>\
+             </Iptc4xmpCore:CreatorContactInfo>"
+        ));
+        let resource = read(&format!(
+            "<Iptc4xmpCore:CreatorContactInfo rdf:parseType='Resource'>{PARTS}\
+             </Iptc4xmpCore:CreatorContactInfo>"
+        ));
+        let attributes = read(
+            "<Iptc4xmpCore:CreatorContactInfo Iptc4xmpCore:CiAdrExtadr='84 rue Claude Monet' \
+             Iptc4xmpCore:CiAdrCity='Giverny' Iptc4xmpCore:CiAdrRegion='Normandy' \
+             Iptc4xmpCore:CiAdrPcode='27620' Iptc4xmpCore:CiAdrCtry='France' \
+             Iptc4xmpCore:CiTelWork='+33 2 00 00 00 00' \
+             Iptc4xmpCore:CiEmailWork='claude@example.com' \
+             Iptc4xmpCore:CiUrlWork='https://example.com/'/>",
+        );
+        for iptc in [&description, &resource, &attributes] {
+            assert_eq!(iptc.creator_contact_info(), Some(&every_part()));
+            assert_eq!(
+                iptc,
+                &IptcCore::default().with_creator_contact_info(every_part())
+            );
+        }
+    }
+
+    #[test]
+    fn a_contact_info_keeps_each_part_as_one_text() {
+        let iptc = read(
+            "<Iptc4xmpCore:CreatorContactInfo rdf:parseType='Resource'>\
+             <Iptc4xmpCore:CiEmailWork> a@example.com, b@example.com </Iptc4xmpCore:CiEmailWork>\
+             <Iptc4xmpCore:CiAdrExtadr>1 Main Street\nFloor 2</Iptc4xmpCore:CiAdrExtadr>\
+             </Iptc4xmpCore:CreatorContactInfo>",
+        );
+        let contact = iptc.creator_contact_info().expect("contact info");
+        assert_eq!(contact.email(), Some("a@example.com, b@example.com"));
+        assert_eq!(contact.address(), Some("1 Main Street\nFloor 2"));
+        assert_eq!(contact.city(), None);
+    }
+
+    #[test]
+    fn a_contact_info_with_no_part_left_or_in_another_form_gives_none() {
+        let blank = read(
+            "<Iptc4xmpCore:CreatorContactInfo rdf:parseType='Resource'>\
+             <Iptc4xmpCore:CiAdrCity>  </Iptc4xmpCore:CiAdrCity>\
+             <dc:format>image/jpeg</dc:format>\
+             </Iptc4xmpCore:CreatorContactInfo>",
+        );
+        assert_eq!(blank.creator_contact_info(), None);
+        let text =
+            read("<Iptc4xmpCore:CreatorContactInfo>Giverny</Iptc4xmpCore:CreatorContactInfo>");
+        assert_eq!(text.creator_contact_info(), None);
+        // A part that is not text costs that part alone.
+        let nested = read(
+            "<Iptc4xmpCore:CreatorContactInfo rdf:parseType='Resource'>\
+             <Iptc4xmpCore:CiAdrCity><rdf:Bag><rdf:li>Giverny</rdf:li></rdf:Bag></Iptc4xmpCore:CiAdrCity>\
+             <Iptc4xmpCore:CiAdrCtry>France</Iptc4xmpCore:CiAdrCtry>\
+             </Iptc4xmpCore:CreatorContactInfo>",
+        );
+        let contact = nested.creator_contact_info().expect("the country");
+        assert_eq!(contact.city(), None);
+        assert_eq!(contact.country(), Some("France"));
     }
 }

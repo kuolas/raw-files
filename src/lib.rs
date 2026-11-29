@@ -479,7 +479,7 @@ pub use focus::{
 };
 pub use format::Format;
 pub use geometry::{Point, Size};
-pub use iptc_core::{IptcCore, LanguageAlternative, LanguageAlternativeIter};
+pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageAlternativeIter};
 pub use limits::Limits;
 pub use location::{Altitude, Direction, Latitude, Location, Longitude, North};
 pub use metadata::{Exposure, Lens, Metadata};

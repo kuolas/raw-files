@@ -510,8 +510,7 @@ in short, on these files:
 - **Every XMP property** is given in XMP Part 1's data model, as an
   `Xmp`. The rating and the label are typed values, `Xmp::rating` and
   `Xmp::label`. So is IPTC Core from XMP, `Xmp::iptc_core`, but for the
-  creator's contact info and the date created. From IIM it will be, apart
-  from XMP.
+  date created. From IIM it will be, apart from XMP.
 - **The first copy stands** for a repeated property and an XMP segment,
   and will stand for a resource and a dataset.
 - **A packet that does not parse** costs only itself: the file opens,

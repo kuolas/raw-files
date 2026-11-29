@@ -378,6 +378,21 @@ fn read_typed(xmp: &Xmp) {
             assert!(alternative.text(language).is_some());
         }
     }
+    if let Some(contact) = iptc.creator_contact_info() {
+        let parts = [
+            contact.address(),
+            contact.city(),
+            contact.province_or_state(),
+            contact.postal_code(),
+            contact.country(),
+            contact.phone(),
+            contact.email(),
+            contact.web_url(),
+        ];
+        // At least one part, and no part empty.
+        assert!(parts.iter().any(Option::is_some));
+        assert!(parts.into_iter().flatten().all(|part| !part.is_empty()));
+    }
 }
 
 /// Asks `entry` for each of its values and its `Debug` form, as a caller

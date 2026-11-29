@@ -98,6 +98,7 @@ pub struct IptcCore {
     pub(crate) keywords: Vec<String>,
     pub(crate) creators: Vec<String>,
     pub(crate) copyright_notice: Option<LanguageAlternative>,
+    pub(crate) creator_contact_info: Option<CreatorContactInfo>,
     pub(crate) creator_job_title: Option<String>,
     pub(crate) credit_line: Option<String>,
     pub(crate) description_writer: Option<String>,
@@ -126,6 +127,7 @@ pub(crate) static EMPTY: IptcCore = IptcCore {
     keywords: Vec::new(),
     creators: Vec::new(),
     copyright_notice: None,
+    creator_contact_info: None,
     creator_job_title: None,
     credit_line: None,
     description_writer: None,
@@ -197,6 +199,18 @@ impl IptcCore {
     /// stays apart.
     pub fn copyright_notice(&self) -> Option<&LanguageAlternative> {
         self.copyright_notice.as_ref()
+    }
+
+    /// How to reach the creator, the first of
+    /// [`creators`](Self::creators): XMP's
+    /// `Iptc4xmpCore:CreatorContactInfo`, a structure of eight texts.
+    /// IIM has no dataset for it.
+    ///
+    /// `None` when the packet holds no such property, when its value is
+    /// not a structure, or when none of the eight parts is left once
+    /// cleaned. [`CreatorContactInfo`] says which part is which.
+    pub fn creator_contact_info(&self) -> Option<&CreatorContactInfo> {
+        self.creator_contact_info.as_ref()
     }
 
     /// The job title of the creator, the first of
@@ -376,6 +390,14 @@ impl IptcCore {
         self
     }
 
+    /// Sets the contact info that
+    /// [`creator_contact_info`](Self::creator_contact_info) gives.
+    #[must_use]
+    pub fn with_creator_contact_info(mut self, info: CreatorContactInfo) -> Self {
+        self.creator_contact_info = Some(info);
+        self
+    }
+
     /// Sets the job title that
     /// [`creator_job_title`](Self::creator_job_title) gives.
     #[must_use]
@@ -514,6 +536,153 @@ impl IptcCore {
     #[must_use]
     pub fn with_extended_description(mut self, text: LanguageAlternative) -> Self {
         self.extended_description = Some(text);
+        self
+    }
+}
+
+/// How to reach the creator of a picture: the IPTC's Contact Information
+/// structure (IPTC Photo Metadata Standard 2025.1, §8.1), as
+/// [`IptcCore::creator_contact_info`] gives it.
+///
+/// Each part is one text, as recorded, from one field of the structure,
+/// in the IPTC Core namespace. The standard lets a part hold several
+/// addresses, numbers or URLs, and leaves how they are separated to the
+/// program that shows them, so raw-files does not split them. Each text
+/// is cleaned as every text of the metadata is, and a part with nothing
+/// left is `None`.
+///
+/// A structure may be written in any of XMP Part 1's three forms: an
+/// `rdf:Description` inside the property, `rdf:parseType="Resource"`, or
+/// its fields as attributes of the property. All three give the same
+/// value.
+///
+/// `CreatorContactInfo::default()` holds no part. A caller's tests set
+/// the parts they need with the `with_…` methods.
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::{CreatorContactInfo, IptcCore};
+///
+/// let contact = CreatorContactInfo::default()
+///     .with_city("Giverny")
+///     .with_country("France")
+///     .with_web_url("https://example.com/");
+/// let iptc = IptcCore::default().with_creator_contact_info(contact);
+/// let contact = iptc.creator_contact_info().expect("contact info");
+/// assert_eq!(contact.city(), Some("Giverny"));
+/// assert_eq!(contact.email(), None);
+/// ```
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct CreatorContactInfo {
+    pub(crate) address: Option<String>,
+    pub(crate) city: Option<String>,
+    pub(crate) province_or_state: Option<String>,
+    pub(crate) postal_code: Option<String>,
+    pub(crate) country: Option<String>,
+    pub(crate) phone: Option<String>,
+    pub(crate) email: Option<String>,
+    pub(crate) web_url: Option<String>,
+}
+
+impl CreatorContactInfo {
+    /// The street address, possibly on several lines: the field
+    /// `CiAdrExtadr`.
+    pub fn address(&self) -> Option<&str> {
+        self.address.as_deref()
+    }
+
+    /// The city: the field `CiAdrCity`.
+    pub fn city(&self) -> Option<&str> {
+        self.city.as_deref()
+    }
+
+    /// The province or state, which the standard calls the region: the
+    /// field `CiAdrRegion`.
+    pub fn province_or_state(&self) -> Option<&str> {
+        self.province_or_state.as_deref()
+    }
+
+    /// The postal code: the field `CiAdrPcode`.
+    pub fn postal_code(&self) -> Option<&str> {
+        self.postal_code.as_deref()
+    }
+
+    /// The country, by its name: the field `CiAdrCtry`.
+    pub fn country(&self) -> Option<&str> {
+        self.country.as_deref()
+    }
+
+    /// The phone number, or numbers: the field `CiTelWork`.
+    pub fn phone(&self) -> Option<&str> {
+        self.phone.as_deref()
+    }
+
+    /// The email address, or addresses: the field `CiEmailWork`.
+    pub fn email(&self) -> Option<&str> {
+        self.email.as_deref()
+    }
+
+    /// The web address, or addresses: the field `CiUrlWork`.
+    pub fn web_url(&self) -> Option<&str> {
+        self.web_url.as_deref()
+    }
+
+    /// Sets the address that [`address`](Self::address) gives.
+    #[must_use]
+    pub fn with_address(mut self, address: impl Into<String>) -> Self {
+        self.address = Some(address.into());
+        self
+    }
+
+    /// Sets the city that [`city`](Self::city) gives.
+    #[must_use]
+    pub fn with_city(mut self, city: impl Into<String>) -> Self {
+        self.city = Some(city.into());
+        self
+    }
+
+    /// Sets the province or state that
+    /// [`province_or_state`](Self::province_or_state) gives.
+    #[must_use]
+    pub fn with_province_or_state(mut self, province: impl Into<String>) -> Self {
+        self.province_or_state = Some(province.into());
+        self
+    }
+
+    /// Sets the postal code that [`postal_code`](Self::postal_code)
+    /// gives.
+    #[must_use]
+    pub fn with_postal_code(mut self, code: impl Into<String>) -> Self {
+        self.postal_code = Some(code.into());
+        self
+    }
+
+    /// Sets the country that [`country`](Self::country) gives.
+    #[must_use]
+    pub fn with_country(mut self, country: impl Into<String>) -> Self {
+        self.country = Some(country.into());
+        self
+    }
+
+    /// Sets the phone number that [`phone`](Self::phone) gives.
+    #[must_use]
+    pub fn with_phone(mut self, phone: impl Into<String>) -> Self {
+        self.phone = Some(phone.into());
+        self
+    }
+
+    /// Sets the email address that [`email`](Self::email) gives.
+    #[must_use]
+    pub fn with_email(mut self, email: impl Into<String>) -> Self {
+        self.email = Some(email.into());
+        self
+    }
+
+    /// Sets the web address that [`web_url`](Self::web_url) gives.
+    #[must_use]
+    pub fn with_web_url(mut self, url: impl Into<String>) -> Self {
+        self.web_url = Some(url.into());
         self
     }
 }
@@ -705,6 +874,7 @@ mod tests {
             .with_keywords(["a", "b"])
             .with_creators(vec![String::from("Claude Monet")])
             .with_copyright_notice(alt("notice"))
+            .with_creator_contact_info(CreatorContactInfo::default().with_city("Giverny"))
             .with_creator_job_title("painter")
             .with_credit_line("credit")
             .with_description_writer("writer")
@@ -728,6 +898,11 @@ mod tests {
         assert_eq!(iptc.keywords(), ["a", "b"]);
         assert_eq!(iptc.creators(), ["Claude Monet"]);
         assert_eq!(iptc.copyright_notice(), Some(&alt("notice")));
+        assert_eq!(
+            iptc.creator_contact_info()
+                .and_then(CreatorContactInfo::city),
+            Some("Giverny")
+        );
         assert_eq!(iptc.creator_job_title(), Some("painter"));
         assert_eq!(iptc.credit_line(), Some("credit"));
         assert_eq!(iptc.description_writer(), Some("writer"));
@@ -750,6 +925,28 @@ mod tests {
         let iptc = iptc.with_keywords(["c"]).with_city("Paris");
         assert_eq!(iptc.keywords(), ["c"]);
         assert_eq!(iptc.city(), Some("Paris"));
+    }
+
+    #[test]
+    fn each_contact_info_with_method_sets_what_its_getter_gives() {
+        let contact = CreatorContactInfo::default()
+            .with_address("84 rue Claude Monet")
+            .with_city("Giverny")
+            .with_province_or_state("Normandy")
+            .with_postal_code("27620")
+            .with_country("France")
+            .with_phone("+33 2 00 00 00 00")
+            .with_email("claude@example.com")
+            .with_web_url("https://example.com/");
+        assert_eq!(contact.address(), Some("84 rue Claude Monet"));
+        assert_eq!(contact.city(), Some("Giverny"));
+        assert_eq!(contact.province_or_state(), Some("Normandy"));
+        assert_eq!(contact.postal_code(), Some("27620"));
+        assert_eq!(contact.country(), Some("France"));
+        assert_eq!(contact.phone(), Some("+33 2 00 00 00 00"));
+        assert_eq!(contact.email(), Some("claude@example.com"));
+        assert_eq!(contact.web_url(), Some("https://example.com/"));
+        assert_eq!(CreatorContactInfo::default().city(), None);
     }
 
     #[test]
