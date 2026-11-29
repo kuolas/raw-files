@@ -103,6 +103,9 @@ pub enum ValueError {
     /// A point's number is 0, or not above the number of the point before
     /// it.
     PointNumbersNotRising,
+    /// The number of stars is 0, or above 5: a rating gives a picture
+    /// more than 0 and at most 5 stars.
+    StarsOutOfRange,
 }
 
 impl fmt::Display for ValueError {
@@ -136,6 +139,7 @@ impl fmt::Display for ValueError {
             Self::PointNumbersNotRising => {
                 "a point's number is 0 or not above the number before it"
             }
+            Self::StarsOutOfRange => "the number of stars is not above 0 and at most 5",
         })
     }
 }
@@ -152,7 +156,7 @@ mod tests {
     const _: () = assert_traits::<ValueError>();
 
     /// Every variant, in the order they are declared.
-    const ALL: [ValueError; 23] = [
+    const ALL: [ValueError; 24] = [
         ValueError::ZeroDenominator,
         ValueError::YearOutOfRange,
         ValueError::MonthOutOfRange,
@@ -176,6 +180,7 @@ mod tests {
         ValueError::PointIndexOutOfRange,
         ValueError::NoPoints,
         ValueError::PointNumbersNotRising,
+        ValueError::StarsOutOfRange,
     ];
 
     #[test]
