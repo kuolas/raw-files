@@ -598,6 +598,34 @@ does. An entry that can break a caller opens with **Breaking:**.
     alone.
 - `Xmp::label` gives the label, from `xmp:Label`, cleaned as every text
   is ([#237](https://github.com/kuolas/raw-files/issues/237)).
+- `Xmp::iptc_core` gives the IPTC Photo Metadata Standard 2025.1's Core
+  properties a packet holds, as an `IptcCore`, under the IPTC's names
+  ([#237](https://github.com/kuolas/raw-files/issues/237)).
+  - Its texts: the creator's job title, the credit line, the description
+    writer, the headline, the instructions, the intellectual genre, the
+    job ID, the source, the sublocation, the city, the province or
+    state, the country and the country code.
+  - Its lists: the keywords, the creators, the scene codes and the
+    subject codes. A list written as one text is a list of one.
+  - Its language alternatives, each a `LanguageAlternative`: the title,
+    the description, the copyright notice, the rights usage terms, and
+    the two accessibility texts. A text is found by its language without
+    regard to case, and `default_text` gives the `x-default` text, else
+    the first. It iterates as `(language, text)` pairs, through
+    `LanguageAlternativeIter`.
+  - Texts are cleaned as every text is, and an empty text or item is
+    left out. An item with no language takes its array's, as XML's
+    `xml:lang` is inherited. A value in another form than the
+    standard's costs only itself.
+  - The values come from the packet alone. Nothing is merged with
+    Exif's texts in `Metadata::authorship`. The docs give the Metadata
+    Working Group's rule for a caller that wants one value.
+  - `Xmp::with_property` reads them again, so they never disagree with
+    the properties. `IptcCore` and `LanguageAlternative` have `with_…`
+    methods for a caller's tests.
+  - No committed or downloaded sample file holds an IPTC Core value, so
+    the reader is checked on packets built in the tests, in the shapes
+    of a darktable sidecar and a Lightroom packet among others.
 
 ### Changed
 

@@ -332,6 +332,52 @@ fn read_typed(xmp: &Xmp) {
     if let Some(label) = xmp.label() {
         assert!(!label.is_empty() && label.trim_matches(' ') == label);
     }
+    let iptc = xmp.iptc_core();
+    let texts = [
+        iptc.creator_job_title(),
+        iptc.credit_line(),
+        iptc.description_writer(),
+        iptc.headline(),
+        iptc.instructions(),
+        iptc.intellectual_genre(),
+        iptc.job_id(),
+        iptc.source(),
+        iptc.sublocation(),
+        iptc.city(),
+        iptc.province_or_state(),
+        iptc.country(),
+        iptc.country_code(),
+    ];
+    let lists = [
+        iptc.keywords(),
+        iptc.creators(),
+        iptc.scene_codes(),
+        iptc.subject_codes(),
+    ];
+    for text in texts
+        .into_iter()
+        .flatten()
+        .chain(lists.into_iter().flatten().map(String::as_str))
+    {
+        assert!(!text.is_empty());
+    }
+    let alternatives = [
+        iptc.title(),
+        iptc.description(),
+        iptc.copyright_notice(),
+        iptc.rights_usage_terms(),
+        iptc.alt_text(),
+        iptc.extended_description(),
+    ];
+    for alternative in alternatives.into_iter().flatten() {
+        // Never empty, and every language finds a text.
+        assert!(alternative.iter().len() > 0);
+        let _ = alternative.default_text();
+        for (language, text) in alternative {
+            assert!(!language.is_empty() && !text.is_empty());
+            assert!(alternative.text(language).is_some());
+        }
+    }
 }
 
 /// Asks `entry` for each of its values and its `Debug` form, as a caller

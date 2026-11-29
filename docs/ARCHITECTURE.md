@@ -54,7 +54,7 @@ adds a row.
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `authorship`, `camera`, `camera_settings`, `datetime`, `entries`, `error`, `file`, `focus`, `format`, `geometry`, `limits`, `location`, `metadata`, `options`, `orientation`, `preview`, `rating`, `rational`, `tags`, `value_error`, `namespaces`, `xmp` |
+| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `authorship`, `camera`, `camera_settings`, `datetime`, `entries`, `error`, `file`, `focus`, `format`, `geometry`, `iptc_core`, `limits`, `location`, `metadata`, `options`, `orientation`, `preview`, `rating`, `rational`, `tags`, `value_error`, `namespaces`, `xmp` |
 | `src/options.rs` | `Options`: how a file is opened, or an XMP sidecar read, and under which `Limits`. | `file`, `limits`, `error`, `xmp` |
 | `src/file.rs` | `CameraFile`: the file handle, giving the format, the previews, the metadata and the entries, and reading a preview's bytes or an entry's value. | `container`, `formats`, `io`, `options`, `preview`, `metadata`, `entries`, `format`, `limits`, `error`, `geometry` |
 
@@ -125,7 +125,9 @@ adds a row.
 | `src/entries/names.rs` | The name of an entry's tag, from the table of `tags` for its kind of directory. | `entries`, `tags` |
 | `src/entries/skipped.rs` | `SkippedDirectory`: a directory a file links to that could not be read, with the link and the cause; and what a reader found where one of its own links leads. | `entries`, `error` |
 | `src/tags.rs` | `tags`: a constant for each tag `Entry::name` has a name for, one module per kind of directory, each row giving the constant and its name at once. | — |
-| `src/xmp.rs` | `Xmp`, `XmpProperty`, `XmpValue`, `XmpForm` and `XmpArrayKind`: every property of an XMP packet in XMP Part 1's data model, each named by namespace URI and local name, built through `with_…` methods or read from a packet's bytes; the rating and the label read from it. | `namespaces`, `rating`, `xml`, `xmp/rdf.rs`, `error`, `limits` |
+| `src/xmp.rs` | `Xmp`, `XmpProperty`, `XmpValue`, `XmpForm` and `XmpArrayKind`: every property of an XMP packet in XMP Part 1's data model, each named by namespace URI and local name, built through `with_…` methods or read from a packet's bytes; the rating and the label read from it, and its IPTC Core values kept beside its properties. | `namespaces`, `rating`, `iptc_core`, `xml`, `xmp/rdf.rs`, `xmp/iptc_core.rs`, `error`, `limits` |
+| `src/iptc_core.rs` | `IptcCore`, `LanguageAlternative` and its iterator: the IPTC Photo Metadata Standard's Core properties under the IPTC's names, from one source, each built through `with_…` methods. | — |
+| `src/xmp/iptc_core.rs` | IPTC Core's values read from a packet's properties, each from its property alone: a text, a list or a language alternative. | `xmp`, `iptc_core`, `namespaces` |
 | `src/rating.rs` | `Rating`: the rating XMP records, rejected, unrated or a number of stars kept as written, and its read from `xmp:Rating`'s text. | `rational`, `value_error` |
 | `src/xmp/rdf.rs` | The RDF walk: the properties of a packet read from the XML reader's tree by XMP Part 1's rules, a property that breaks them left out, every value counted against the cap. | `xmp`, `xml`, `namespaces`, `error`, `limits` |
 | `src/namespaces.rs` | `namespaces`: the URIs of the XMP namespaces of the rating, the label, IPTC Core and the qualifiers `xml:lang` and `rdf:type`, one constant each, cited to its standard. | — |

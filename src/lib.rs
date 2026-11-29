@@ -65,19 +65,21 @@
 //! every property of the packet, each an [`XmpValue`] named by its
 //! namespace URI and local name. [`namespaces`] gives the URIs of the
 //! rating's and IPTC Core's namespaces. [`Xmp::rating`] gives the
-//! rating as a [`Rating`], and [`Xmp::label`] the label:
+//! rating as a [`Rating`], [`Xmp::label`] the label, and
+//! [`Xmp::iptc_core`] the IPTC's Core properties as an [`IptcCore`],
+//! such as the keywords and the title:
 //!
 //! ```no_run
-//! use raw_files::{Rating, Xmp, XmpValue, namespaces};
+//! use raw_files::{Rating, Xmp};
 //!
 //! # fn main() -> raw_files::Result<()> {
 //! let xmp = Xmp::open("DSC_0001.NEF.xmp")?;
 //! if let Some(Rating::Stars(stars)) = xmp.rating() {
 //!     println!("rated {} stars", stars.to_f64());
 //! }
-//! if let Some(subject) = xmp.property(namespaces::DC, "subject") {
-//!     let keywords: Vec<&str> = subject.items().iter().filter_map(XmpValue::text).collect();
-//!     println!("keywords: {}", keywords.join(", "));
+//! println!("keywords: {}", xmp.iptc_core().keywords().join(", "));
+//! if let Some(title) = xmp.iptc_core().title() {
+//!     println!("title: {}", title.default_text());
 //! }
 //! # Ok(())
 //! # }
@@ -409,6 +411,7 @@ mod formats;
 pub mod fuzzing;
 mod geometry;
 mod io;
+mod iptc_core;
 // The stub JPEG and the JPEG file builder live with the integration tests
 // and are shared with the unit tests, as the TIFF fixture builder below is.
 #[cfg(test)]
@@ -476,6 +479,7 @@ pub use focus::{
 };
 pub use format::Format;
 pub use geometry::{Point, Size};
+pub use iptc_core::{IptcCore, LanguageAlternative, LanguageAlternativeIter};
 pub use limits::Limits;
 pub use location::{Altitude, Direction, Latitude, Location, Longitude, North};
 pub use metadata::{Exposure, Lens, Metadata};
