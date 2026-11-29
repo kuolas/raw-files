@@ -54,8 +54,8 @@ adds a row.
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `authorship`, `camera`, `camera_settings`, `datetime`, `entries`, `error`, `file`, `focus`, `format`, `geometry`, `iptc_core`, `limits`, `location`, `metadata`, `options`, `orientation`, `preview`, `rating`, `rational`, `tags`, `value_error`, `namespaces`, `xmp` |
-| `src/options.rs` | `Options`: how a file is opened, or an XMP sidecar read, and under which `Limits`. | `file`, `limits`, `error`, `xmp` |
+| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `authorship`, `camera`, `camera_settings`, `datetime`, `entries`, `error`, `file`, `focus`, `format`, `geometry`, `iim`, `iptc_core`, `limits`, `location`, `metadata`, `options`, `orientation`, `preview`, `rating`, `rational`, `tags`, `value_error`, `namespaces`, `xmp` |
+| `src/options.rs` | `Options`: how a file is opened, or an XMP sidecar or an IIM block read, and under which `Limits`. | `file`, `limits`, `error`, `xmp`, `iim` |
 | `src/file.rs` | `CameraFile`: the file handle, giving the format, the previews, the metadata and the entries, and reading a preview's bytes or an entry's value. | `container`, `formats`, `io`, `options`, `preview`, `metadata`, `entries`, `format`, `limits`, `error`, `geometry` |
 
 ### The format readers
@@ -126,6 +126,7 @@ adds a row.
 | `src/entries/skipped.rs` | `SkippedDirectory`: a directory a file links to that could not be read, with the link and the cause; and what a reader found where one of its own links leads. | `entries`, `error` |
 | `src/tags.rs` | `tags`: a constant for each tag `Entry::name` has a name for, one module per kind of directory, each row giving the constant and its name at once. | — |
 | `src/xmp.rs` | `Xmp`, `XmpProperty`, `XmpValue`, `XmpForm` and `XmpArrayKind`: every property of an XMP packet in XMP Part 1's data model, each named by namespace URI and local name, built through `with_…` methods or read from a packet's bytes; the rating and the label read from it, and its IPTC Core values kept beside its properties. | `namespaces`, `rating`, `iptc_core`, `xml`, `xmp/rdf.rs`, `xmp/iptc_core.rs`, `error`, `limits` |
+| `src/iim.rs` | `Iim` and `IimDataset`: every dataset of an IPTC block, IIM 4.2's record, dataset number and bytes, in the block's order, read from the block's bytes or built through `with_dataset`. | `error`, `limits` |
 | `src/iptc_core.rs` | `IptcCore`, `CreatorContactInfo`, `LanguageAlternative` and its iterator: the IPTC Photo Metadata Standard's Core properties under the IPTC's names, from one source, each built through `with_…` methods. | `datetime` |
 | `src/xmp/iptc_core.rs` | IPTC Core's values read from a packet's properties, each from its property alone: a text, a list, a language alternative, the contact info's structure or a date. | `xmp`, `iptc_core`, `datetime`, `namespaces` |
 | `src/rating.rs` | `Rating`: the rating XMP records, rejected, unrated or a number of stars kept as written, and its read from `xmp:Rating`'s text. | `rational`, `value_error` |

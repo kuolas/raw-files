@@ -8,11 +8,12 @@ use std::path::Path;
 
 use crate::error::Result;
 use crate::file::CameraFile;
+use crate::iim::Iim;
 use crate::limits::Limits;
 use crate::xmp::Xmp;
 
 /// How to open a camera file, a RAW file or a JPEG, or read an XMP
-/// sidecar: today, with which [`Limits`].
+/// sidecar or an IIM block: today, with which [`Limits`].
 ///
 /// The defaults suit untrusted files, and opening with them is what
 /// [`CameraFile::open`], [`CameraFile::from_bytes`] and
@@ -130,6 +131,17 @@ impl Options {
     /// As for [`Xmp::from_reader`], with these options' limits.
     pub fn xmp_from_reader(&self, reader: impl Read) -> Result<Xmp> {
         Xmp::read_from(reader, &self.limits)
+    }
+
+    /// Reads an IIM block from `bytes` under these options' limits.
+    ///
+    /// See [`Iim::from_bytes`], which this is with the default options.
+    ///
+    /// # Errors
+    ///
+    /// As for [`Iim::from_bytes`], with these options' limits.
+    pub fn iim_from_bytes(&self, bytes: &[u8]) -> Result<Iim> {
+        Iim::read(bytes, &self.limits)
     }
 }
 
