@@ -28,6 +28,7 @@
 mod iptc_core;
 mod rdf;
 
+use std::fmt;
 use std::io::Read;
 use std::path::Path;
 
@@ -803,7 +804,7 @@ impl From<String> for XmpValue {
 /// # Examples
 ///
 /// ```
-/// use raw_files::{XmpForm, XmpValue};
+/// use raw_files::{XmpArrayKind, XmpForm, XmpValue};
 ///
 /// /// A short description of a value's form, as a viewer's tree shows it.
 /// fn describe(value: &XmpValue) -> String {
@@ -811,12 +812,14 @@ impl From<String> for XmpValue {
 ///         XmpForm::Simple(text) => format!("\"{text}\""),
 ///         XmpForm::Uri(uri) => format!("<{uri}>"),
 ///         XmpForm::Structure(fields) => format!("{} fields", fields.len()),
-///         XmpForm::Array { kind, items } => format!("{kind:?} of {}", items.len()),
+///         XmpForm::Array { kind, items } => format!("{kind} of {}", items.len()),
 ///     }
 /// }
 ///
 /// assert_eq!(describe(&"3".into()), "\"3\"");
 /// assert_eq!(describe(&XmpValue::uri("https://example.com/")), "<https://example.com/>");
+/// let keywords = XmpValue::array(XmpArrayKind::Unordered, ["harbor".into()]);
+/// assert_eq!(describe(&keywords), "Bag of 1");
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum XmpForm {
@@ -839,8 +842,26 @@ pub enum XmpForm {
 /// Part 1, §6.3.4).
 ///
 /// XMP Part 1 defines these three kinds and no other, so the enum is not
-/// marked `#[non_exhaustive]`: a match on it needs no wildcard arm.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// marked `#[non_exhaustive]`: a match on it needs no wildcard arm. It
+/// orders as its variants are listed. Its [`name`](Self::name)s, which
+/// `Display` writes too, are the local names of the RDF elements a packet
+/// writes the arrays with, `rdf:Bag`, `rdf:Seq` and `rdf:Alt`: "Bag",
+/// "Seq" and "Alt".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::{XmpArrayKind, XmpForm, XmpValue};
+///
+/// let keywords = XmpValue::array(XmpArrayKind::Unordered, ["harbor".into()]);
+/// if let XmpForm::Array { kind, items } = keywords.form() {
+///     assert_eq!(*kind, XmpArrayKind::Unordered);
+///     println!("{kind} of {} items", items.len());
+/// }
+/// assert_eq!(XmpArrayKind::Unordered.name(), "Bag");
+/// assert_eq!(XmpArrayKind::Alternative.to_string(), "Alt");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum XmpArrayKind {
     /// An unordered array, `rdf:Bag`: the order of its items means
     /// nothing, as for keywords.
@@ -851,6 +872,25 @@ pub enum XmpArrayKind {
     /// An alternative array, `rdf:Alt`: one of its items is chosen, as one
     /// of a text's languages. The first item is the default, where one is.
     Alternative,
+}
+
+impl XmpArrayKind {
+    /// The kind's name, the RDF element a packet writes the array with:
+    /// "Bag", "Seq" or "Alt".
+    pub fn name(self) -> &'static str {
+        match self {
+            XmpArrayKind::Unordered => "Bag",
+            XmpArrayKind::Ordered => "Seq",
+            XmpArrayKind::Alternative => "Alt",
+        }
+    }
+}
+
+impl fmt::Display for XmpArrayKind {
+    /// Writes [`name`](XmpArrayKind::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
 }
 
 /// XML's white space: what a packet may write around a number or a date
@@ -964,6 +1004,24 @@ mod tests {
             }
             other => panic!("not an array: {other:?}"),
         }
+    }
+
+    #[test]
+    fn an_array_kind_is_named_after_its_rdf_element_and_orders_as_listed() {
+        let kinds = [
+            XmpArrayKind::Unordered,
+            XmpArrayKind::Ordered,
+            XmpArrayKind::Alternative,
+        ];
+        let names: Vec<String> = kinds.iter().map(ToString::to_string).collect();
+        assert_eq!(names, ["Bag", "Seq", "Alt"]);
+        assert!(
+            kinds
+                .iter()
+                .zip(&names)
+                .all(|(kind, name)| kind.name() == name)
+        );
+        assert!(kinds.windows(2).all(|pair| pair[0] < pair[1]));
     }
 
     #[test]
