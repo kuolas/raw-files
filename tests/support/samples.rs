@@ -610,21 +610,21 @@ pub struct SamplePlacedLayout {
 /// fine-tuning ([`SampleFineTune`]), its preset slot and its kind of
 /// fluorescent lamp. Then the exposure program, the metering mode, the
 /// flash ([`SampleFlash`]), the shutter used, whether Sony's electronic
-/// front curtain setting was on, the image area, the raw image size, the
-/// color space; the AF-area mode, `None` when the file names none in a code
-/// raw-files knows, whether or not it gives focus points; the focus mode;
-/// AF fine-tune, whether it was on and then its value, `None` when off; the
-/// stabilization, whether it was on and then its mode, `None` when the file
-/// records none; whether auto ISO was on; the exposure fine-tuning, its
-/// numerator and denominator as stored; the release mode; the bracketing;
-/// whether daylight saving time was on; the raw bit depth and compression;
-/// the JPEG quality and compression; Exif's six values of how the camera
-/// processed the picture: the directions of contrast, saturation and
-/// sharpness, the scene capture type, whether the process was custom, and
-/// the gain control; the maker's picture style
-/// ([`SamplePictureStyle`]); the dynamic range optimization; the high
-/// dynamic range setting ([`SampleHighDynamicRange`]); the high ISO,
-/// long exposure and multi-frame noise reductions; the vignetting and
+/// front curtain setting was on, the image area, whether Sony's APS-C
+/// capture setting was on, the raw image size, the color space; the AF-area
+/// mode, `None` when the file names none in a code raw-files knows, whether
+/// or not it gives focus points; the focus mode; AF fine-tune, whether it
+/// was on and then its value, `None` when off; the stabilization, whether
+/// it was on and then its mode, `None` when the file records none; whether
+/// auto ISO was on; the exposure fine-tuning, its numerator and denominator
+/// as stored; the release mode; the bracketing; whether daylight saving
+/// time was on; the raw bit depth and compression; the JPEG quality and
+/// compression; Exif's six values of how the camera processed the picture:
+/// the directions of contrast, saturation and sharpness, the scene capture
+/// type, whether the process was custom, and the gain control; the maker's
+/// picture style ([`SamplePictureStyle`]); the dynamic range optimization;
+/// the high dynamic range setting ([`SampleHighDynamicRange`]); the high
+/// ISO, long exposure and multi-frame noise reductions; the vignetting and
 /// distortion corrections and the chromatic aberration compensation; and
 /// the scene ([`SampleScene`]).
 ///
@@ -642,6 +642,7 @@ pub struct SampleSettings {
     pub shutter: Option<Shutter>,
     pub electronic_front_curtain_setting: Option<bool>,
     pub image_area: Option<ImageArea>,
+    pub aps_c_capture_setting: Option<bool>,
     pub raw_image_size: Option<RawImageSize>,
     pub color_space: Option<ColorSpace>,
     pub focus_area_mode: Option<FocusAreaMode>,
@@ -1374,6 +1375,11 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         settings.image_area(),
         expected.image_area,
         "{label}: image area"
+    );
+    assert_eq!(
+        settings.aps_c_capture_setting(),
+        expected.aps_c_capture_setting,
+        "{label}: APS-C capture setting"
     );
     assert_eq!(
         settings.raw_image_size(),

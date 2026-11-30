@@ -449,7 +449,8 @@ type Shifts = ((i32, i32), (i32, i32));
 /// library gives the kind, such as "Aperture priority". The flash is
 /// counted by whether it fired too. A setting the library names no kinds
 /// of is counted by what sets it apart instead: the electronic front
-/// curtain setting by whether it was on, and the fine-tuning by its pair
+/// curtain setting by whether it was on, the APS-C capture setting by the
+/// body, whether it was on and the raw width, and the fine-tuning by its pair
 /// of shifts, since a shift is a step the camera's menu offers, not a
 /// value of one picture. The color temperature, a number, is given as the
 /// lowest and the highest any file records. Like every other count, these
@@ -498,6 +499,10 @@ struct SettingsTally {
     electronic_front_curtain_on: usize,
     image_area: usize,
     image_areas: BTreeMap<&'static str, usize>,
+    /// Files with an APS-C capture setting, by the Model, whether it was
+    /// on, and the raw data's width, so that a setting that does not
+    /// follow the body's APS-C width shows.
+    aps_c_capture: BTreeMap<(String, bool, Option<u32>), usize>,
     /// Files whose image area came from raw-files' table of bodies, not
     /// from a crop code ([`SettingsTally::record_table`]).
     image_area_from_table: usize,
@@ -775,6 +780,14 @@ impl SettingsTally {
         }
         if let Some(area) = settings.image_area() {
             count(&mut self.image_area, &mut self.image_areas, area.name());
+        }
+        if let Some(on) = settings.aps_c_capture_setting() {
+            let model = metadata.camera().recorded_model().unwrap_or("?");
+            let width = metadata.raw_size().map(|size| size.width);
+            *self
+                .aps_c_capture
+                .entry((model.to_owned(), on, width))
+                .or_default() += 1;
         }
         if let Some(size) = settings.raw_image_size() {
             count(
@@ -2192,6 +2205,29 @@ impl Tally {
             "files with an image area: {}, of which from the table of bodies: {}, by area: {:?}",
             s.image_area, s.image_area_from_table, s.image_areas
         );
+        // Each body's files by the setting and the raw width, such as
+        // `ILCE-7S off 4240: 3`; a JPEG has no raw width.
+        let aps_c: Vec<String> = s
+            .aps_c_capture
+            .iter()
+            .map(|((model, on, width), count)| {
+                let width = width.map_or("no raw".to_owned(), |width| width.to_string());
+                format!(
+                    "{model} {} {width}: {count}",
+                    if *on { "on" } else { "off" }
+                )
+            })
+            .collect();
+        println!(
+            "files with an APS-C capture setting: {}, of which on: {}, by body, setting and raw width: {{{}}}",
+            s.aps_c_capture.values().sum::<usize>(),
+            s.aps_c_capture
+                .iter()
+                .filter(|((_, on, _), _)| *on)
+                .map(|(_, count)| count)
+                .sum::<usize>(),
+            aps_c.join(", ")
+        );
         println!(
             "files with a raw image size: {}, of which from the table of bodies: {}, by size: {:?}",
             s.raw_image_size, s.raw_image_size_from_table, s.raw_image_sizes
@@ -2874,6 +2910,50 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
             "some {format} files' placed layout, scaled onto their largest preview, lies outside it"
         );
     }
+}
+
+#[test]
+fn the_settings_tally_counts_the_aps_c_capture_setting_by_body_and_raw_width() {
+    use raw_files::{Camera, CameraSettings};
+
+    // Two raw files of one body with the setting off, one of them cropped,
+    // one with it on, a JPEG, and a file with no setting.
+    let file = |model: &str, on: Option<bool>, width: Option<u32>| {
+        let mut settings = CameraSettings::default();
+        if let Some(on) = on {
+            settings = settings.with_aps_c_capture_setting(on);
+        }
+        let mut metadata = Metadata::default()
+            .with_camera(Camera::default().with_recorded_model(model))
+            .with_camera_settings(settings);
+        if let Some(width) = width {
+            metadata = metadata.with_raw_size(Size {
+                width,
+                height: 2832,
+            });
+        }
+        metadata
+    };
+    let mut tally = SettingsTally::default();
+    for metadata in [
+        file("ILCE-7S", Some(false), Some(4240)),
+        file("ILCE-7S", Some(false), Some(4240)),
+        file("ILCE-7S", Some(false), Some(2816)),
+        file("ILCE-7M2", Some(true), Some(3936)),
+        file("ILCE-7M2", Some(false), None),
+        file("ILCE-9", None, Some(6000)),
+    ] {
+        tally.record(&metadata);
+    }
+    assert_eq!(
+        tally.aps_c_capture,
+        BTreeMap::from([
+            (("ILCE-7M2".to_owned(), false, None), 1),
+            (("ILCE-7M2".to_owned(), true, Some(3936)), 1),
+            (("ILCE-7S".to_owned(), false, Some(2816)), 1),
+            (("ILCE-7S".to_owned(), false, Some(4240)), 2),
+        ])
+    );
 }
 
 #[test]
