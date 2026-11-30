@@ -26,6 +26,12 @@ their own, which are checked either way.
 `scripts/fetch-samples.sh nef` (or `arw`, or `jpeg`) fetches the files
 of one format only.
 
+One of those tests is a unit test inside the library, in
+`src/formats/makernote/nikon/lens_data.rs`: it checks the lens's
+identifier that each Nikon sample gives, which no public method gives
+yet, so the integration tests cannot see it. It finds the files and
+skips or fails as they do.
+
 Three environment variables change what the script and the tests do:
 
 | Variable | What it does |

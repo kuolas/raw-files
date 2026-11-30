@@ -649,3 +649,170 @@ mod tests {
         );
     }
 }
+
+/// The lens each Nikon sample file of `tests/samples.tsv` gives, read
+/// from the file as it was downloaded. The identifier has no public
+/// getter, so the integration tests cannot see it: these tests open the
+/// samples from inside the library, as the focus tables' tests open their
+/// frames.
+#[cfg(test)]
+mod samples {
+    use std::env;
+    use std::path::{Path, PathBuf};
+
+    use super::*;
+    use crate::entries::Directory;
+    use crate::file::CameraFile;
+    use LensIdentifier::{NikonF, NikonZ};
+
+    /// A firmware version, as the samples hold them.
+    const fn firmware(major: u8, minor: u8) -> Option<FirmwareVersion> {
+        Some(FirmwareVersion { major, minor })
+    }
+
+    /// A row of [`SAMPLES`]: a file's name, its LensData's version, and
+    /// the identifier and the firmware it gives.
+    type Row = (
+        &'static str,
+        Option<&'static [u8; 4]>,
+        Option<LensIdentifier>,
+        Option<FirmwareVersion>,
+    );
+
+    /// Each Nikon sample file: its name in `raw-samples/`, its LensData's
+    /// version, the identifier and the firmware it gives. Every version
+    /// the samples hold is here: 0100, 0101, 0201, 0203, 0204, 0401, an
+    /// F-mount and a Z lens at 0800, an F-mount lens behind the FTZ
+    /// adapter at 0801, and Z lenses at 0802. The bodies before the D100,
+    /// the Coolpix bodies and the camera JPEGs of the E series record no
+    /// LensData, and the Nikon 1 J1's 0401 holds no identity.
+    #[rustfmt::skip]
+    const SAMPLES: [Row; 40] = [
+        ("nikon-z9-lossless.nef", Some(b"0802"), Some(NikonZ(2)), firmware(1, 0)),
+        ("nikon-z9-he-star.nef", Some(b"0802"), Some(NikonZ(2)), firmware(1, 0)),
+        ("nikon-z9-he.nef", Some(b"0802"), Some(NikonZ(2)), firmware(1, 0)),
+        ("nikon-d1h-12bit-uncompressed.nef", None, None, None),
+        ("nikon-d1x-12bit-lossy.nef", None, None, None),
+        ("nikon-d1x-12bit-uncompressed.nef", None, None, None),
+        ("nikon-d100-12bit-uncompressed.nef", Some(b"0100"), Some(NikonF([105, 72, 92, 142, 48, 60, 111, 6])), None),
+        ("nikon-d70-12bit-lossy.nef", Some(b"0101"), Some(NikonF([118, 88, 80, 80, 20, 20, 122, 2])), None),
+        ("nikon-d200-12bit-lossy.nef", Some(b"0201"), Some(NikonF([139, 64, 45, 128, 44, 60, 253, 14])), None),
+        ("nikon-d300-12bit-lossy.nef", Some(b"0203"), Some(NikonF([127, 64, 45, 92, 44, 52, 132, 6])), None),
+        ("nikon-d700-12bit-lossy.nef", Some(b"0203"), Some(NikonF([169, 76, 49, 49, 20, 20, 196, 6])), None),
+        ("nikon-d7000-12bit-lossy.nef", Some(b"0204"), Some(NikonF([176, 76, 80, 80, 20, 20, 178, 6])), None),
+        ("nikon-d750-12bit-lossy.nef", Some(b"0204"), Some(NikonF([232, 76, 68, 68, 20, 20, 223, 14])), None),
+        ("nikon-d810-12bit-small.nef", Some(b"0204"), Some(NikonF([160, 84, 80, 80, 12, 12, 162, 6])), None),
+        ("nikon-d850-12bit-lossless-small.nef", Some(b"0204"), Some(NikonF([145, 84, 68, 68, 12, 12, 75, 6])), None),
+        ("nikon-d780-12bit-lossy.nef", Some(b"0800"), Some(NikonF([170, 60, 55, 110, 48, 48, 172, 14])), None),
+        ("nikon-z6-12bit-small.nef", Some(b"0800"), Some(NikonZ(1)), firmware(1, 0)),
+        ("nikon-zf-14bit.nef", Some(b"0802"), Some(NikonZ(0xE002)), firmware(1, 0)),
+        ("nikon-z6iii-14bit-3x2.nef", Some(b"0802"), Some(NikonZ(18)), firmware(1, 0)),
+        ("nikon-z6iii-14bit-16x9.nef", Some(b"0802"), Some(NikonZ(18)), firmware(1, 0)),
+        ("nikon-z6iii-14bit-1x1.nef", Some(b"0802"), Some(NikonZ(18)), firmware(1, 0)),
+        ("nikon-coolpix-a-14bit-lossy.nef", None, None, None),
+        ("nikon-coolpix-p7800-12bit.nrw", None, None, None),
+        ("nikon-e5700-12bit-uncompressed.nef", None, None, None),
+        ("nikon-1-j1-12bit-lossy.nef", Some(b"0401"), None, None),
+        ("nikon-d5600-12bit-lossy.nef", Some(b"0204"), Some(NikonF([142, 72, 43, 92, 36, 48, 75, 14])), None),
+        ("nikon-z5ii-14bit-1x1.nef", Some(b"0802"), Some(NikonZ(1)), firmware(1, 1)),
+        ("nikon-z5ii-14bit-16x9.nef", Some(b"0802"), Some(NikonZ(1)), firmware(1, 1)),
+        ("nikon-z50ii-14bit-1x1.nef", Some(b"0802"), Some(NikonZ(11)), firmware(1, 1)),
+        ("nikon-z50ii-14bit-16x9.nef", Some(b"0802"), Some(NikonZ(11)), firmware(1, 1)),
+        ("nikon-z6iii-14bit-1x1-he-star.nef", Some(b"0802"), Some(NikonZ(18)), firmware(1, 0)),
+        ("nikon-z6iii-14bit-16x9-he-star.nef", Some(b"0802"), Some(NikonZ(18)), firmware(1, 0)),
+        ("nikon-d5-14bit-lossy.nef", Some(b"0204"), Some(NikonF([146, 72, 36, 55, 36, 36, 148, 6])), None),
+        ("nikon-z30-12bit-lossless.nef", Some(b"0802"), Some(NikonZ(11)), firmware(1, 1)),
+        ("nikon-zfc-12bit-lossless.nef", Some(b"0801"), Some(NikonF([127, 64, 45, 92, 44, 52, 132, 6])), None),
+        ("nikon-d5300.jpg", Some(b"0204"), Some(NikonF([160, 64, 45, 83, 44, 60, 202, 142])), None),
+        ("nikon-d70.jpg", Some(b"0101"), Some(NikonF([104, 66, 60, 96, 42, 60, 110, 6])), None),
+        ("nikon-e800.jpg", None, None, None),
+        ("nikon-e900.jpg", None, None, None),
+        ("nikon-e950.jpg", None, None, None),
+    ];
+
+    /// The path of the downloaded sample `name`, found as the integration
+    /// tests find it (`tests/support/samples.rs`): in `RAW_FILES_SAMPLES`,
+    /// or in `raw-samples` at the crate's root. `None`, with a note, when
+    /// it has not been downloaded, unless `RAW_FILES_REQUIRE_SAMPLES=1`
+    /// asks for the samples ([`required`]): then a missing file fails.
+    /// Every Nikon sample is of the normal tier, which that switch
+    /// requires whatever `RAW_FILES_LARGE` says.
+    fn sample(name: &str) -> Option<PathBuf> {
+        let dir = match env::var_os("RAW_FILES_SAMPLES") {
+            Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+            _ => Path::new(env!("CARGO_MANIFEST_DIR")).join("raw-samples"),
+        };
+        let path = dir.join(name);
+        if path.is_file() {
+            return Some(path);
+        }
+        let note = format!(
+            "sample file {} is missing; scripts/fetch-samples.sh downloads it",
+            path.display()
+        );
+        assert!(
+            !required(),
+            "{note}, and RAW_FILES_REQUIRE_SAMPLES=1 requires it"
+        );
+        eprintln!("skipped: {note}");
+        None
+    }
+
+    /// Whether `RAW_FILES_REQUIRE_SAMPLES` asks for the samples, read as
+    /// the integration tests read it: unset or empty is no, `1` is yes,
+    /// and any other value is a mistake, which fails rather than lets a
+    /// run meant to require the samples pass without them.
+    fn required() -> bool {
+        match env::var_os("RAW_FILES_REQUIRE_SAMPLES") {
+            None => false,
+            Some(value) if value.is_empty() => false,
+            Some(value) if value == "1" => true,
+            Some(value) => {
+                panic!("RAW_FILES_REQUIRE_SAMPLES is {value:?}; set it to 1, or leave it unset")
+            }
+        }
+    }
+
+    #[test]
+    fn the_sample_files_give_their_lens() {
+        for (name, version, identifier, firmware) in SAMPLES {
+            let Some(path) = sample(name) else {
+                continue;
+            };
+            let file = CameraFile::open(&path).unwrap();
+            let recorded = file
+                .entries()
+                .entry(Directory::MakerNote, LENS_DATA)
+                .map(|entry| file.read_value(&entry).unwrap());
+            let head = recorded
+                .as_ref()
+                .and_then(|value| value.bytes()?.first_chunk::<4>());
+            assert_eq!(head, version, "{name}: the version");
+            let lens = &file.metadata().lens;
+            assert_eq!(lens.identifier, identifier, "{name}: the identifier");
+            assert_eq!(lens.firmware(), firmware, "{name}: the firmware");
+        }
+    }
+
+    /// The table lists every Nikon file of `tests/samples.tsv`, in its
+    /// order. The list is checked only in the repository: the packaged
+    /// crate leaves `tests/` out but for three builders. The skip is keyed
+    /// on `fuzz/Cargo.toml`, as the focus tables' frames are, so that in
+    /// the repository a missing list fails rather than skips.
+    #[test]
+    fn every_nikon_sample_has_a_row() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        if !root.join("fuzz/Cargo.toml").is_file() {
+            eprintln!("skipped: the list of samples is not in the packaged crate");
+            return;
+        }
+        let list = std::fs::read_to_string(root.join("tests/samples.tsv")).unwrap();
+        let listed: Vec<&str> = list
+            .lines()
+            .filter_map(|line| line.split('\t').nth(3))
+            .filter(|name| name.starts_with("nikon"))
+            .collect();
+        let rows: Vec<&str> = SAMPLES.iter().map(|row| row.0).collect();
+        assert_eq!(rows, listed);
+    }
+}
