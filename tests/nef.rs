@@ -1180,6 +1180,8 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         // raw-files has no table of the Z 9's points.
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
         // From the Exif IFD: aperture priority, matrix metering, a Flash of
         // 0, no flash fired and no mode recorded, and auto white balance.
         // From the MakerNote: the color temperature auto white balance
@@ -1297,6 +1299,8 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
         // As the DX shot, stripped the same way.
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
@@ -1400,6 +1404,8 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
         // As the other two shots, but spot metering, Exif's MeteringMode 3,
         // and the image area of no crop.
         settings: SampleSettings {
@@ -1522,6 +1528,8 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
             frame: (6016, 4016),
             points: 39,
         }),
+        shutter_count: false,
+        mechanical_shutter_count: false,
         // From the Exif IFD: aperture priority, matrix metering, auto white
         // balance, and a Flash of 16, the flash off by the camera's setting
         // and not fired. From the MakerNote: the fine-tuning 0x000B
@@ -3443,6 +3451,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4650),
@@ -3553,6 +3563,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4630),
@@ -3663,6 +3675,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4630),
@@ -3762,6 +3776,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // no AFInfo2: AFInfo holds a point number only
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Daylight),
             color_temperature: None,
@@ -3843,6 +3859,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // no AFInfo2: AFInfo holds a point number only
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3924,6 +3942,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // no AFInfo2: AFInfo holds a point number only
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Flash),
             color_temperature: None,
@@ -4005,6 +4025,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // no AFInfo2: AFInfo holds a point number only
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Shade),
             color_temperature: None,
@@ -4095,6 +4117,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // no AFInfo2: AFInfo holds a point number only
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4185,6 +4209,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // no AFInfo2: AFInfo holds a point number only
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4278,6 +4304,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // FocusMode MANUAL, and a zero frame
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4380,6 +4408,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // a viewfinder shot that names a point: no table for this body
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4490,6 +4520,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4592,6 +4624,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // a viewfinder shot that names a point: no table for this body
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4694,6 +4728,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // a viewfinder shot that names a point: no table for this body
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4796,6 +4832,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // FocusMode MANUAL, and a zero frame
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Daylight),
             color_temperature: None,
@@ -4898,6 +4936,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // a viewfinder shot that names a point: no table for this body
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4420),
@@ -5008,6 +5048,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(3050),
@@ -5118,6 +5160,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(5750),
@@ -5228,6 +5272,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4910),
@@ -5338,6 +5384,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4830),
@@ -5448,6 +5496,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4870),
@@ -5550,6 +5600,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5641,6 +5693,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // no AFInfo2: AFInfo holds a point number only
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5732,6 +5786,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // no AFInfo2: AFInfo holds a point number only
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5825,6 +5881,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // version 0200: a point number only
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5935,6 +5993,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -6037,6 +6097,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // auto-area mode: a mask of points only, zero frame
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4820),
@@ -6139,6 +6201,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // auto-area mode: a mask of points only, zero frame
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4720),
@@ -6249,6 +6313,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(6590),
@@ -6359,6 +6425,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(7000),
@@ -6469,6 +6537,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4820),
@@ -6579,6 +6649,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4740),
@@ -6689,6 +6761,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: false,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(6020),
@@ -6799,6 +6873,8 @@ const METADATA: &[SampleMetadata] = &[
         }),
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(5240),
@@ -6901,6 +6977,8 @@ const METADATA: &[SampleMetadata] = &[
         focus: None, // FocusMode MANUAL; AFInfo2 records a position, (2520, 1856) and 288 by 319, which the rule discards
         focus_layout: None,
         placed_focus_layout: None,
+        shutter_count: true,
+        mechanical_shutter_count: true,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Daylight),
             color_temperature: None,

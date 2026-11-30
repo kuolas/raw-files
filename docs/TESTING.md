@@ -115,7 +115,13 @@ prints every total first, then fails when:
 - a file does not open, or has no preview;
 - a file's largest preview is not a whole JPEG;
 - a value of a file's entries cannot be read;
-- the metadata or the focus point of a file breaks one of the checks.
+- the metadata or the focus point of a file breaks one of the checks;
+- a camera's shutter count or mechanical shutter's count, over at
+  least 21 files, falls in capture order on more than one step in 100.
+  The order is by the time the camera's clock showed, so a camera
+  whose clock was set back during its files may fail it, and so may two
+  bodies of one model that record no serial number, as most Sony
+  bodies, since they count as one camera.
 
 A failure says which check failed, and never names a file. The module
 docs of [`tests/local_corpus.rs`](../tests/local_corpus.rs) say what
