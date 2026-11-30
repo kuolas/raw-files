@@ -831,7 +831,14 @@ values' range says degrees Celsius.
 - **The battery level**, 0x9406 byte 7. Read on the ILCE-7M2, as
   recorded. It falls 608 times and rises 39 times, at battery changes.
   It never moves by more than 1 within a minute. It reaches 108, so it
-  behaves as a percentage but is not bounded by 100.
+  behaves as a percentage but is not bounded by 100. It is 0 on 16 of
+  my files, the 8 pictures of one session, each an ARW and its JPEG.
+  The picture before them, three weeks earlier, holds 19, so the 0
+  reads as a battery run down, and raw-files gives it.
+  The record's first byte, as stored, is 0x08 on every ILCE-7M2 file:
+  the 5,135 of mine, of firmware 4.01, and the 3 public ones, of 1.21
+  and 2.00, which hold 46 to 94. raw-files reads the level where the
+  record starts with that byte, on any firmware (ADR025).
 - **Not read**:
   - the battery temperature, byte 5: 69 to 114 on my files, in no unit
     the camera's temperature fits;

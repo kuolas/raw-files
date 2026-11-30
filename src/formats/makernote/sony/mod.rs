@@ -13,10 +13,10 @@
 //! its place (ADR025), [`record_9401`] whether auto ISO was on from
 //! another, at the place its version gives on a body whose files check
 //! it, [`lens`] the lens's number and firmware, where two records
-//! agree, and [`state`] the temperature around the camera and the
-//! camera's own, from two more. FileFormat (0xB000) and SonyModelID
-//! (0xB001) are not read, and the lens's model and range come from the
-//! standard tags.
+//! agree, and [`state`] the temperature around the camera, the camera's
+//! own and the battery level, from three more. FileFormat (0xB000) and
+//! SonyModelID (0xB001) are not read, and the lens's model and range
+//! come from the standard tags.
 //!
 //! The parts, in the order a file is read:
 //!
@@ -26,8 +26,8 @@
 //!   ([`camera_settings`]), the focus point ([`focus`]), the shutter
 //!   count, the shutter used and the APS-C capture setting
 //!   ([`record_9050`]), auto ISO ([`record_9401`]), the lens's
-//!   identifier and firmware ([`lens`]), and the temperatures
-//!   ([`state`]);
+//!   identifier and firmware ([`lens`]), and the temperatures and the
+//!   battery level ([`state`]);
 //! - [`MakerNote::add_entries`] lists the IFD's entries in the raw view.
 //!
 //! The three are the Sony reader's side of the MakerNote readers' trait
@@ -468,7 +468,8 @@ impl Reader for MakerNote {
     /// - **the temperature around the camera**, from the enciphered
     ///   0x9402, on the bodies whose files check it, where the record's
     ///   focus mode agrees with the plain one, and **the camera's own**,
-    ///   from 0x9403, on the ILCE-7M2 ([`state::read`]).
+    ///   from 0x9403, and **the battery level**, from 0x9406, both on the
+    ///   ILCE-7M2 ([`state::read`]).
     ///
     /// The other values are the standard tags' alone.
     ///
@@ -505,6 +506,7 @@ impl Reader for MakerNote {
         let state = state::read(src, &self.ifd, model, cipher)?;
         metadata.camera_state.ambient_temperature = state.ambient_temperature;
         metadata.camera_state.camera_temperature = state.camera_temperature;
+        metadata.camera_state.battery_level = state.battery_level;
         metadata.camera_settings.shutter = fields.electronic_release.and_then(|electronic| {
             shutter(
                 electronic,
@@ -4641,6 +4643,77 @@ mod tests {
         stored[5] = 31;
         assert_eq!(
             records_state_of("ILCE-7M2", None, &[(0x9403, &stored)], Cipher::None),
+            CameraState::default()
+        );
+    }
+
+    /// A 0x9406 record of 64 bytes, all 0x11 but `level` at byte 7,
+    /// enciphered, whose first byte as stored is `first`.
+    fn record_9406(first: u8, level: u8) -> Vec<u8> {
+        let mut plain = vec![0x11; 64];
+        plain[7] = level;
+        let mut record = cipher::encipher(&plain);
+        record[0] = first;
+        record
+    }
+
+    /// The battery level of a file of the body `model` whose 0x9406 is
+    /// `record`, read under Sony's cipher.
+    fn battery_level_of(model: &str, record: &[u8]) -> Option<u32> {
+        records_state_of(model, None, &[(0x9406, record)], Cipher::Sony).battery_level()
+    }
+
+    #[test]
+    fn the_battery_level_is_read_on_the_ilce_7m2_as_stored() {
+        // A level, an empty battery, and one above 100, which is kept.
+        for level in [57, 0, 108, 255] {
+            assert_eq!(
+                battery_level_of("ILCE-7M2", &record_9406(0x08, level)),
+                Some(u32::from(level)),
+                "{level}"
+            );
+        }
+        // The record gives the battery level alone.
+        assert_eq!(
+            records_state_of(
+                "ILCE-7M2",
+                None,
+                &[(0x9406, &record_9406(0x08, 57))],
+                Cipher::Sony
+            ),
+            CameraState::default().with_battery_level(57)
+        );
+    }
+
+    #[test]
+    fn a_0x9406_of_another_body_or_layout_gives_no_battery_level() {
+        let sound = record_9406(0x08, 57);
+        // Bodies that write the same first byte, or another.
+        for model in ["ILCE-7", "ILCE-7S", "ILCE-7M3", "ILCE-6700", "?"] {
+            assert_eq!(battery_level_of(model, &sound), None, "{model}");
+        }
+        // The first bytes of the later bodies' records, the second of
+        // them the other layout's, and a record enciphered twice.
+        for first in [0x1b, 0x40] {
+            assert_eq!(
+                battery_level_of("ILCE-7M2", &record_9406(first, 57)),
+                None,
+                "{first:#04x}"
+            );
+        }
+        assert_eq!(
+            battery_level_of("ILCE-7M2", &cipher::encipher(&sound)),
+            None
+        );
+        // A record that ends before the level, and one that holds it.
+        assert_eq!(battery_level_of("ILCE-7M2", &sound[..7]), None);
+        assert_eq!(battery_level_of("ILCE-7M2", &sound[..8]), Some(57));
+        // Under any cipher but Sony's, even where the stored byte, read
+        // as it is, is a level.
+        let mut stored = sound.clone();
+        stored[7] = 57;
+        assert_eq!(
+            records_state_of("ILCE-7M2", None, &[(0x9406, &stored)], Cipher::None),
             CameraState::default()
         );
     }

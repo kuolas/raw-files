@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! The camera's state that Sony's enciphered records hold: the
-//! temperature around the camera, from 0x9402, and the camera's own, from
-//! 0x9403.
+//! temperature around the camera, from 0x9402, the camera's own, from
+//! 0x9403, and the battery level, from 0x9406.
 //!
-//! Both are MakerNote records Sony enciphers ([`cipher`]). Each value is
-//! one byte, at a place the documentation gives for every body. A wrong
-//! place gives a wrong value, never an error, so a value is read only on
-//! a body whose files check it (ADR025):
+//! All three are MakerNote records Sony enciphers ([`cipher`]). Each
+//! value is one byte, at a place the documentation gives for every body.
+//! A wrong place gives a wrong value, never an error, so a value is read
+//! only on a body whose files check it (ADR025):
 //!
 //! - **the ambient temperature**, byte 4 of 0x9402, signed. The record
 //!   also holds the focus mode, at byte 22, which the plain tag 0x201B
@@ -17,7 +17,13 @@
 //! - **the camera's temperature**, byte 5 of 0x9403, signed. Nothing in
 //!   the file repeats it, so it is read only where the files show how it
 //!   behaves: on the ILCE-7M2, where it never moves by more than 2
-//!   within a minute over 5,135 files of one camera.
+//!   within a minute over 5,135 files of one camera;
+//! - **the battery level**, byte 7 of 0x9406. Nothing repeats it
+//!   either. On the same files it falls from picture to picture, rises
+//!   when the battery is changed, and never moves by more than 1 within
+//!   a minute. It reaches 108, so it is given as stored, not as a
+//!   percentage. The newest bodies write another layout, which the
+//!   documentation gives no body for.
 //!
 //! Each record is read only where its first byte, as stored, is the one
 //! the body's measured files write. That byte stands in for the
@@ -120,8 +126,12 @@ fn ambient_first_byte(model: &str) -> Option<u8> {
         .map(|&(first, _)| first)
 }
 
-/// The one body whose files show how the camera's temperature behaves,
-/// by the Model its Exif records.
+/// The Sony MakerNote tag of the record that holds the battery level:
+/// UNDEFINED bytes, enciphered.
+const TAG_9406: u16 = 0x9406;
+
+/// The one body whose files show how the camera's temperature and the
+/// battery level behave, by the Model its Exif records.
 const ILCE_7M2: &str = "ILCE-7M2";
 
 /// The first byte of the ILCE-7M2's 0x9403, as its measured files store
@@ -150,6 +160,18 @@ const CAMERA_AT: usize = 5;
 /// Every measured record of the ILCE-7M2 holds 1,000 bytes.
 const HEAD_9403: u32 = 6;
 
+/// The first byte of the ILCE-7M2's 0x9406, as its measured files store
+/// it, at firmware 1.21, 2.00 and 4.01. The newest bodies' other layout
+/// starts with another.
+const FIRST_9406: u8 = 0x08;
+
+/// Where 0x9406 holds the battery level.
+const BATTERY_AT: usize = 7;
+
+/// How many bytes of 0x9406 are read: through the battery level. Every
+/// measured record holds 64 bytes.
+const HEAD_9406: u32 = 8;
+
 /// The values read from a file's records, each `None` where the file
 /// gives none.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -158,6 +180,8 @@ pub(super) struct State {
     pub(super) ambient_temperature: Option<i32>,
     /// The camera's own temperature, in degrees Celsius.
     pub(super) camera_temperature: Option<i32>,
+    /// The battery level, as stored.
+    pub(super) battery_level: Option<u32>,
 }
 
 /// The camera's state that the enciphered records of `ifd`, a Sony
@@ -186,6 +210,7 @@ pub(super) fn read<R: Read + Seek>(
     Ok(State {
         ambient_temperature: ambient_temperature(src, ifd, model, cipher)?,
         camera_temperature: camera_temperature(src, ifd, model, cipher)?,
+        battery_level: battery_level(src, ifd, model, cipher)?,
     })
 }
 
@@ -263,6 +288,23 @@ fn camera_temperature<R: Read + Seek>(
         .map(|&stored| i32::from(i8::from_le_bytes([stored]))))
 }
 
+/// The battery level that `ifd`'s 0x9406 holds, on the ILCE-7M2, as
+/// stored.
+fn battery_level<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    model: &str,
+    cipher: Cipher,
+) -> Result<Option<u32>> {
+    if model != ILCE_7M2 {
+        return Ok(None);
+    }
+    let Some(record) = record(src, ifd, TAG_9406, HEAD_9406, FIRST_9406, cipher)? else {
+        return Ok(None);
+    };
+    Ok(record.get(BATTERY_AT).map(|&level| u32::from(level)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -287,13 +329,17 @@ mod tests {
             assert!(at < HEAD_9402 as usize);
         }
         assert!(CAMERA_AT < HEAD_9403 as usize);
+        assert!(BATTERY_AT < HEAD_9406 as usize);
     }
 
     #[test]
     fn no_listed_first_byte_is_one_the_cipher_leaves_as_it_is() {
         // A record enciphered twice shows another first byte only where
         // the cipher changes that byte.
-        let firsts = AMBIENT.iter().map(|&(first, _)| first).chain([FIRST_9403]);
+        let firsts = AMBIENT
+            .iter()
+            .map(|&(first, _)| first)
+            .chain([FIRST_9403, FIRST_9406]);
         for first in firsts {
             assert_ne!(
                 super::super::cipher::encipher(&[first]),

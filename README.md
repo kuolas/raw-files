@@ -35,7 +35,8 @@ Linux and Windows alike.
     and the mechanical shutter's count on Nikon's newer bodies and
     Sony's newest;
   - the temperature around the camera, on Sony files of the bodies
-    whose files check it, and the camera's own on the ILCE-7M2;
+    whose files check it, and the camera's own and the battery level
+    on the ILCE-7M2;
   - the exposure, with the focal length in 35 mm terms and the subject
     distance;
   - the orientation;

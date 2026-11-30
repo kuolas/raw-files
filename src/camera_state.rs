@@ -3,8 +3,8 @@
 //! The state the camera was in when it took a picture.
 //!
 //! Besides how it was set, a camera records the state it was in for each
-//! picture, such as how many times it had released its shutter and how
-//! warm it was.
+//! picture, such as how many times it had released its shutter, how
+//! warm it was and how full its battery.
 //! [`CameraState`] holds these values, and
 //! [`Metadata::camera_state`](crate::Metadata::camera_state) gives them
 //! for a file. They are neither the camera's identity, which
@@ -15,7 +15,8 @@
 ///
 /// - how many times it had released its shutter, and how many of those
 ///   releases were its mechanical shutter's;
-/// - the temperature around it and its own, on some Sony bodies.
+/// - the temperature around it and its own, on some Sony bodies;
+/// - the battery level, on the ILCE-7M2.
 ///
 /// Every value is `None` when the file does not record it or records it
 /// in a way that cannot be read. Each getter says which files give it.
@@ -62,6 +63,7 @@ pub struct CameraState {
     pub(crate) mechanical_shutter_count: Option<u32>,
     pub(crate) ambient_temperature: Option<i32>,
     pub(crate) camera_temperature: Option<i32>,
+    pub(crate) battery_level: Option<u32>,
 }
 
 impl CameraState {
@@ -173,6 +175,26 @@ impl CameraState {
         self.camera_temperature
     }
 
+    /// The battery's level, as recorded, on an ILCE-7M2 file.
+    ///
+    /// It is the number that Sony's enciphered record 0x9406 holds,
+    /// deciphered. It behaves as a percentage of a full battery, but is
+    /// not held to 100. Over 5,135 files of one ILCE-7M2 it falls from
+    /// picture to picture and rises when the battery is changed, never
+    /// moves by more than 1 within a minute, and reaches 108. ExifTool's
+    /// tag documentation names the value and no unit. The number is
+    /// given as stored, not cut at 100. A 0 is given too: the files that
+    /// hold it follow, three weeks on, a picture whose level was 19.
+    ///
+    /// `None` on every other body. Nothing in a file can check this
+    /// value, so it is read only where enough files show how it behaves:
+    /// so far, the ILCE-7M2's. The newest bodies' record has another
+    /// layout, which holds 0 at this place. `None` too for a record that
+    /// starts with another byte than the ILCE-7M2's measured files write.
+    pub fn battery_level(&self) -> Option<u32> {
+        self.battery_level
+    }
+
     /// Sets the shutter count, in place of any set before;
     /// [`shutter_count`](Self::shutter_count) reads it.
     #[must_use]
@@ -207,6 +229,15 @@ impl CameraState {
         self.camera_temperature = Some(celsius);
         self
     }
+
+    /// Sets the battery's level, in place of any set before;
+    /// [`battery_level`](Self::battery_level) reads it. The number is
+    /// kept as given, above 100 too.
+    #[must_use]
+    pub fn with_battery_level(mut self, level: u32) -> Self {
+        self.battery_level = Some(level);
+        self
+    }
 }
 
 #[cfg(test)]
@@ -220,6 +251,7 @@ mod tests {
         assert_eq!(state.mechanical_shutter_count(), None);
         assert_eq!(state.ambient_temperature(), None);
         assert_eq!(state.camera_temperature(), None);
+        assert_eq!(state.battery_level(), None);
     }
 
     #[test]
@@ -258,5 +290,19 @@ mod tests {
             .with_ambient_temperature(22);
         assert_eq!(state.ambient_temperature(), Some(22));
         assert_eq!(state.camera_temperature(), Some(31));
+    }
+
+    #[test]
+    fn the_battery_level_is_set_alone_and_kept_above_100() {
+        let empty = CameraState::default();
+        assert_eq!(
+            empty.clone().with_battery_level(108),
+            CameraState {
+                battery_level: Some(108),
+                ..empty.clone()
+            }
+        );
+        let state = empty.with_battery_level(108).with_battery_level(0);
+        assert_eq!(state.battery_level(), Some(0));
     }
 }

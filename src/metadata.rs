@@ -2154,6 +2154,7 @@ mod tests {
             mechanical_shutter_count: Some(10_002),
             ambient_temperature: Some(21),
             camera_temperature: Some(33),
+            battery_level: Some(87),
         }
     }
 
@@ -2755,6 +2756,7 @@ mod tests {
             .with_mechanical_shutter_count(10_002)
             .with_ambient_temperature(21)
             .with_camera_temperature(33)
+            .with_battery_level(87)
     }
 
     /// [`z9_authorship`] built through the seven builders.
