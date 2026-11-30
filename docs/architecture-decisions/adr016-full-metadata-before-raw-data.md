@@ -91,7 +91,8 @@ its first files.
   under [ADR013](adr013-clean-room-and-third-party-code.md), and how a
   value read through it is checked against the files. Until then such a
   value is `None`, and the format notes say where it is kept and which
-  files lack it.
+  files lack it. [ADR025](adr025-enciphered-and-encrypted-blocks.md) is
+  that decision.
 - **Each group is planned on its own**, with an issue of its own and the
   questions it raises settled there.
 
@@ -129,7 +130,8 @@ Rejected:
   - the packet a file embeds is read when the file is opened, wherever
     in the file it lies.
 - How an enciphered or encrypted block is read: that is the decision the
-  second point above calls for.
+  second point above calls for,
+  [ADR025](adr025-enciphered-and-encrypted-blocks.md).
 - Where a table of lenses comes from
   ([ADR013](adr013-clean-room-and-third-party-code.md)).
 - The order of the groups within full metadata, and the order of the
@@ -146,7 +148,8 @@ Rejected:
 - The API grows by many values, each optional, which can be added
   without breaking callers.
 - The values only enciphered or encrypted blocks record stay `None`
-  until the decision on reading them allows them.
+  until the decision on reading them allows them
+  ([ADR025](adr025-enciphered-and-encrypted-blocks.md)).
 - Some values name a person or a place: the artist, the copyright, the
   comments and the GPS position. The API gives them as recorded. The
   local corpus test prints counts only, never such a value.
