@@ -1591,8 +1591,11 @@ const LARGE_SAMPLES: &[Sample] = &[
 /// ILCE-1, the ILCE-7SM3 and the ILCE-7RM3's pixel-shift ARW and ARQ, and
 /// otherwise the electronic front curtain or the mechanical shutter by the
 /// setting, mechanical on the ILCE-7S alone. The ILCE-6700's layout d
-/// holds no shutter words. No file gives the image area or the raw image
-/// size, which Sony records only in enciphered blocks or, for the raw
+/// holds no shutter words. The APS-C capture setting is off on the
+/// SLT-A99 and the ILCE-7S, the two full-frame bodies of layout a among
+/// the samples, the ILCE-7S's file cropped to the APS-C size though it is,
+/// and given by no other file. No file gives the image area or the raw
+/// image size, which Sony records only in enciphered blocks or, for the raw
 /// size, in a code that does not tell APS-C from medium.
 const METADATA: &[SampleMetadata] = &[
     // SLT-A55 (raw.pixls.us 964)
@@ -1658,6 +1661,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: None,
@@ -1758,6 +1762,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 1
@@ -1858,6 +1863,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 1
@@ -1947,6 +1953,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: None,
@@ -2039,6 +2046,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: None,
@@ -2147,6 +2155,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // 0x201C 0
@@ -2255,6 +2264,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // 0x201C 0
@@ -2347,6 +2357,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Mechanical),
             electronic_front_curtain_setting: Some(false),
             image_area: None,
+            aps_c_capture_setting: Some(false),
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 1
@@ -2436,6 +2447,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: None,
@@ -2520,6 +2532,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: None,
             focus_area_mode: None,
@@ -2609,6 +2622,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: None,
@@ -2712,6 +2726,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(false),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Zone), // 0x201C 11
@@ -2820,6 +2835,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(false),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Zone), // 0x201C 11
@@ -2909,6 +2925,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::AdobeRgb),
             focus_area_mode: None,
@@ -3017,6 +3034,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 3
@@ -3117,6 +3135,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: Some(false),
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 9, spot on an SLT body
@@ -3217,6 +3236,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: None,
@@ -3328,6 +3348,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: Some(false),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Dynamic), // 0x201C 12
@@ -3436,6 +3457,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: Some(false),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // 0x201C 0
@@ -3536,6 +3558,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: None,
@@ -3625,6 +3648,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::AdobeRgb),
             focus_area_mode: None,
@@ -3733,6 +3757,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // 0x201C 0
@@ -3841,6 +3866,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // 0x201C 0
@@ -3949,6 +3975,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // 0x201C 0
@@ -4057,6 +4084,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // 0x201C 0
@@ -4165,6 +4193,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // 0x201C 0
@@ -4273,6 +4302,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // 0x201C 0
@@ -4373,6 +4403,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(false),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Dynamic), // 0x201C 12
@@ -4473,6 +4504,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(false),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Dynamic), // 0x201C 12
@@ -4581,6 +4613,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(false),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 3
@@ -4692,6 +4725,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 3
@@ -4803,6 +4837,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 3
@@ -4914,6 +4949,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 3
@@ -5025,6 +5061,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 3
@@ -5136,6 +5173,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 3
@@ -5249,6 +5287,7 @@ const LARGE_METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 3

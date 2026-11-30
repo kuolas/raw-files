@@ -1216,6 +1216,7 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::ApsC),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 193, detection 2
@@ -1323,6 +1324,7 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::Square),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 193, detection 2
@@ -1429,6 +1431,7 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Pinpoint), // code 192, detection 1
@@ -1567,6 +1570,7 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 0, detection 0
@@ -3477,6 +3481,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 193, detection 2
@@ -3589,6 +3594,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 193, detection 2
@@ -3701,6 +3707,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 193, detection 2
@@ -3790,6 +3797,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: None,
             focus_area_mode: Some(FocusAreaMode::Dynamic), // AFInfo 1
@@ -3873,6 +3881,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: None,
             focus_area_mode: Some(FocusAreaMode::Dynamic), // AFInfo 1
@@ -3956,6 +3965,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: None,
             focus_area_mode: Some(FocusAreaMode::Single), // AFInfo 0
@@ -4048,6 +4058,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: None,
             focus_area_mode: Some(FocusAreaMode::Single), // AFInfo 0
@@ -4140,6 +4151,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: None,
             focus_area_mode: Some(FocusAreaMode::Dynamic), // AFInfo 1
@@ -4232,6 +4244,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::AdobeRgb),
             focus_area_mode: Some(FocusAreaMode::Single), // AFInfo 0
@@ -4330,6 +4343,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 0, detection 0
@@ -4434,6 +4448,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::AdobeRgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // code 8, detection 0
@@ -4546,6 +4561,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 1, detection 1
@@ -4650,6 +4666,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Tracking), // code 9, detection 0
@@ -4754,6 +4771,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Small),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 0, detection 0
@@ -4858,6 +4876,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Mechanical),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Small),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 0, detection 0
@@ -4962,6 +4981,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Mechanical),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // code 8, detection 0
@@ -5074,6 +5094,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Small),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 193, detection 2
@@ -5186,6 +5207,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Mechanical),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Zone), // code 196, detection 2
@@ -5298,6 +5320,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::ApsC),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Pinpoint), // code 192, detection 2
@@ -5410,6 +5433,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::Wide),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Pinpoint), // code 192, detection 2
@@ -5522,6 +5546,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::Square),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Pinpoint), // code 192, detection 2
@@ -5626,6 +5651,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::AdobeRgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 1, detection 1
@@ -5719,6 +5745,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: None,
             focus_area_mode: Some(FocusAreaMode::Single), // AFInfo 0
@@ -5809,6 +5836,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: None,
             focus_area_mode: Some(FocusAreaMode::Single), // AFInfo 0
@@ -5907,6 +5935,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: None,
             image_area: None,
+            aps_c_capture_setting: None,
             raw_image_size: None,
             color_space: Some(ColorSpace::AdobeRgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 128
@@ -6019,6 +6048,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::ApsC),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Zone), // code 2, detection 1
@@ -6123,6 +6153,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Mechanical),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::Square),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // code 197, detection 2
@@ -6227,6 +6258,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Mechanical),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::Wide),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // code 197, detection 2
@@ -6339,6 +6371,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::ApsCSquare),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Tracking), // code 207, detection 2
@@ -6451,6 +6484,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::ApsCWide),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Tracking), // code 207, detection 2
@@ -6563,6 +6597,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::Square),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Pinpoint), // code 192, detection 2
@@ -6675,6 +6710,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::Wide),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Pinpoint), // code 192, detection 2
@@ -6787,6 +6823,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: None,
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Zone), // code 2, detection 1
@@ -6899,6 +6936,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::ApsC),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::AdobeRgb),
             focus_area_mode: Some(FocusAreaMode::Auto), // code 199, detection 2
@@ -7003,6 +7041,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: None,
             image_area: Some(ImageArea::ApsC),
+            aps_c_capture_setting: None,
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // code 193, detection 2
