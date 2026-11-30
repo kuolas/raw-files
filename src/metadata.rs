@@ -5,20 +5,20 @@
 //! Besides the image, a camera records how the picture was taken: by which
 //! camera and when, the software that wrote the file, who made the picture
 //! and what they wrote about it, the exposure it chose, how the camera was
-//! set, the lens it was taken with, how large the image is, where the
-//! camera focused, and where the picture was taken. A file may also hold
-//! an XMP packet and an IPTC block, which programs fill with a rating,
-//! keywords and the like.
+//! set and the state it was in, the lens it was taken with, how large the
+//! image is, where the camera focused, and where the picture was taken. A
+//! file may also hold an XMP packet and an IPTC block, which programs fill
+//! with a rating, keywords and the like.
 //! [`Metadata`] holds all of it, read when the file is opened; [`Camera`]
 //! holds the camera as the file names it, [`Authorship`] the texts on who
 //! made the picture, [`Location`] where it was taken, [`Xmp`] and [`Iim`]
 //! the packet and the block, [`Exposure`] and [`Lens`] the
 //! exposure and the lens as the file records them, fractions with the
 //! numerator and denominator it stored, [`CameraSettings`] the camera's
-//! settings, [`Focus`] where the camera's autofocus aimed, as the camera
-//! recorded it, [`FocusPoints`] the autofocus points it used, and
-//! [`FocusLayout`] every autofocus point of the body, where raw-files has
-//! its table of them.
+//! settings, [`CameraState`] the state it was in, [`Focus`] where the
+//! camera's autofocus aimed, as the camera recorded it, [`FocusPoints`]
+//! the autofocus points it used, and [`FocusLayout`] every autofocus point
+//! of the body, where raw-files has its table of them.
 //!
 //! Every value is optional. A file may not record it, or may record it in a
 //! way that cannot be read, such as a tag of the wrong type; either way the
@@ -26,8 +26,9 @@
 //!
 //! A program that uses raw-files can build these values for its own tests,
 //! without a camera file: [`Metadata`], [`Camera`], [`Authorship`],
-//! [`Exposure`], [`Lens`], [`CameraSettings`], [`FocusPoints`],
-//! [`Location`], [`Xmp`] and [`Iim`] through their `with_…` methods, and a
+//! [`Exposure`], [`Lens`], [`CameraSettings`], [`CameraState`],
+//! [`FocusPoints`], [`Location`], [`Xmp`] and [`Iim`] through their
+//! `with_…` methods, and a
 //! [`Focus`], a
 //! [`FocusLayout`], a [`DateTime`], a [`Rational`] and a location's
 //! coordinates through their checked constructors.
@@ -38,6 +39,7 @@ use std::hash::{Hash, Hasher};
 use crate::authorship::Authorship;
 use crate::camera::Camera;
 use crate::camera_settings::CameraSettings;
+use crate::camera_state::CameraState;
 use crate::datetime::DateTime;
 use crate::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
 use crate::geometry::Size;
@@ -168,6 +170,7 @@ pub struct Metadata {
     pub(crate) orientation: Orientation,
     pub(crate) exposure: Exposure,
     pub(crate) camera_settings: CameraSettings,
+    pub(crate) camera_state: CameraState,
     pub(crate) lens: Lens,
     pub(crate) raw_size: Option<Size>,
     pub(crate) image_size: Option<Size>,
@@ -507,6 +510,13 @@ impl Metadata {
     /// [`with_camera_settings`](Self::with_camera_settings).
     pub fn camera_settings(&self) -> &CameraSettings {
         &self.camera_settings
+    }
+
+    /// The state the camera was in when it took the picture, such as how
+    /// many times it had released its shutter (see [`CameraState`]).
+    /// Always present, though each of its values is optional.
+    pub fn camera_state(&self) -> &CameraState {
+        &self.camera_state
     }
 
     /// The lens the picture was taken with. Always present, though each of
@@ -931,6 +941,14 @@ impl Metadata {
     #[must_use]
     pub fn with_camera_settings(mut self, settings: CameraSettings) -> Self {
         self.camera_settings = settings;
+        self
+    }
+
+    /// Sets the camera's state, in place of the one it had;
+    /// [`camera_state`](Self::camera_state) reads it.
+    #[must_use]
+    pub fn with_camera_state(mut self, state: CameraState) -> Self {
+        self.camera_state = state;
         self
     }
 
@@ -2118,6 +2136,14 @@ mod tests {
         }
     }
 
+    /// The state of the Z 9 that took the picture, every value set.
+    fn z9_camera_state() -> CameraState {
+        CameraState {
+            shutter_count: Some(12_345),
+            mechanical_shutter_count: Some(10_002),
+        }
+    }
+
     /// The metadata of a Z 9 picture, every value set but the layout of the
     /// body's autofocus points, which a Z 9 has none of, and each one
     /// different from the others, so that a getter reading the wrong value
@@ -2139,6 +2165,7 @@ mod tests {
             orientation: Orientation::Rotate90,
             exposure: z9_exposure(),
             camera_settings: z9_camera_settings(),
+            camera_state: z9_camera_state(),
             lens: Lens::default().with_recorded_model("NIKKOR Z 14-30mm f/4 S"),
             raw_size: Some(Size {
                 width: 8_280,
@@ -2222,6 +2249,7 @@ mod tests {
         assert_eq!(metadata.orientation(), Orientation::NoTransforms);
         assert_eq!(metadata.exposure(), &Exposure::default());
         assert_eq!(metadata.camera_settings(), &CameraSettings::default());
+        assert_eq!(metadata.camera_state(), &CameraState::default());
         assert_eq!(metadata.lens(), &Lens::default());
         assert_eq!(metadata.raw_size(), None);
         assert_eq!(metadata.image_size(), None);
@@ -2246,6 +2274,7 @@ mod tests {
         assert_eq!(metadata.orientation(), Orientation::Rotate90);
         assert_eq!(metadata.exposure(), &z9_exposure());
         assert_eq!(metadata.camera_settings(), &z9_camera_settings());
+        assert_eq!(metadata.camera_state(), &z9_camera_state());
         assert_eq!(
             metadata.lens().recorded_model(),
             Some("NIKKOR Z 14-30mm f/4 S")
@@ -2526,6 +2555,7 @@ mod tests {
             ..Camera::default()
         };
         let settings = CameraSettings::default().with_color_space(ColorSpace::Srgb);
+        let state = CameraState::default().with_shutter_count(1);
         let authorship = Authorship::default().with_artist("Berthe Morisot");
         let location = Location::new(
             Latitude::south(fraction(33, 1), fraction(51, 1), fraction(31_000, 1000)).unwrap(),
@@ -2623,6 +2653,13 @@ mod tests {
                     },
                 ),
                 (
+                    start.clone().with_camera_state(state.clone()),
+                    Metadata {
+                        camera_state: state.clone(),
+                        ..start.clone()
+                    },
+                ),
+                (
                     start.clone().with_lens(z_lens()),
                     Metadata {
                         lens: z_lens(),
@@ -2691,10 +2728,18 @@ mod tests {
             .with_orientation(Orientation::Rotate90)
             .with_exposure(z9_exposure_built())
             .with_camera_settings(z9_camera_settings())
+            .with_camera_state(z9_camera_state_built())
             .with_lens(lens)
             .with_raw_size(size(8_280, 5_520))
             .with_image_size(size(8_256, 5_504))
             .with_focus(z9_focus())
+    }
+
+    /// [`z9_camera_state`] built through the two builders.
+    fn z9_camera_state_built() -> CameraState {
+        CameraState::default()
+            .with_shutter_count(12_345)
+            .with_mechanical_shutter_count(10_002)
     }
 
     /// [`z9_authorship`] built through the seven builders.
@@ -2788,6 +2833,7 @@ mod tests {
             .with_camera_settings(
                 CameraSettings::default().with_raw_image_size(RawImageSize::Small),
             )
+            .with_camera_state(CameraState::default().with_mechanical_shutter_count(1))
             .with_lens(Lens::default().with_recorded_model("A"))
             .with_raw_size(size(1, 1))
             .with_image_size(size(1, 1))
@@ -2811,6 +2857,7 @@ mod tests {
             .with_orientation(z9.orientation)
             .with_exposure(z9.exposure.clone())
             .with_camera_settings(z9.camera_settings.clone())
+            .with_camera_state(z9.camera_state.clone())
             .with_lens(z9.lens.clone())
             .with_raw_size(z9.raw_size.unwrap())
             .with_image_size(z9.image_size.unwrap())

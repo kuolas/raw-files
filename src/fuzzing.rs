@@ -680,6 +680,8 @@ fn read_metadata(metadata: &Metadata) {
     }
     let _ = metadata.raw_size();
     let _ = metadata.image_size();
+    let state = metadata.camera_state();
+    let _ = (state.shutter_count(), state.mechanical_shutter_count());
     let settings = metadata.camera_settings();
     if let Some(flash) = settings.flash() {
         let _ = (

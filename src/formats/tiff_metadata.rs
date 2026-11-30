@@ -51,6 +51,7 @@ use crate::camera_settings::{
     FluorescentLamp, GainControl, MeteringMode, RawCompression, Saturation, SceneCaptureType,
     Sharpness, WhiteBalance, WhiteBalanceMode,
 };
+use crate::camera_state::CameraState;
 use crate::container::tiff::tags::COLOR_SPACE;
 use crate::container::tiff::{First, Ifd, Rule, Text, Tree};
 use crate::datetime::DateTime;
@@ -334,6 +335,8 @@ pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<S
         orientation: tiff_previews::orientation(tree),
         exposure,
         camera_settings,
+        // No standard tag records the camera's state.
+        camera_state: CameraState::default(),
         lens,
         raw_size,
         image_size: default_crop.or(raw_size),
