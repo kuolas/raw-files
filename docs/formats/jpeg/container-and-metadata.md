@@ -1170,7 +1170,7 @@ As in the raw files, these records are plain UNDEFINED entries to a
 TIFF reader. `CameraFile::read_value` gives their bytes as recorded,
 and no entry is marked
 ([ADR023](../../architecture-decisions/adr023-every-entry-a-file-records.md)).
-`CameraFile::read_deciphered_value` will give a record deciphered, by
+`CameraFile::read_deciphered_value` gives a record deciphered, by
 the rules of the raw files' notes
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 **[F]**

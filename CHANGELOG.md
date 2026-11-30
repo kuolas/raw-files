@@ -708,6 +708,23 @@ does. An entry that can break a caller opens with **Breaking:**.
     through `CameraFile::read_value`, under a cap that holds it.
   - No committed or downloaded sample file holds a block, so the reader
     is checked on files built in the tests.
+- `CameraFile::read_deciphered_value` gives a MakerNote record that its
+  maker hides, deciphered, in a NEF, ARW or JPEG file
+  ([#247](https://github.com/kuolas/raw-files/issues/247)).
+  `CameraFile::read_value` still gives its bytes as recorded, and no
+  entry is marked.
+  - Sony's 0x2010, 0x900B, 0x9050, 0x9400 to 0x9406, 0x940A, 0x940C,
+    0x940E and 0x9416 are deciphered by its substitution cipher, which
+    has no key.
+  - Nikon's ShotInfo, ColorBalance and LensData are decrypted at the
+    versions that encrypt them. The key is found when the file is
+    opened, through two tables measured on files or from values the
+    file records in the clear. On every file measured, opening reads no
+    block more for it.
+  - Any other entry gives `None`, and so does one of Nikon's records at
+    a plain version or with no version. A Nikon version whose
+    encryption is not known, or a file that gives no key, gives an
+    error of kind `Unsupported`, which no file gave before.
 
 ### Changed
 

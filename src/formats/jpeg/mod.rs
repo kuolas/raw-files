@@ -43,7 +43,7 @@ use std::io::{Read, Seek};
 
 use super::makernote::nikon;
 use super::makernote::sony;
-use super::makernote::{Picture, Reader};
+use super::makernote::{Cipher, Picture, Reader};
 use super::tiff_metadata::{self, RawStorage, Standard};
 use super::tiff_previews::{self, Candidate};
 use super::{FormatSpec, JPEG_UNCLAIMED, Parsed, embedded_xmp, make_starts_with, resource_iim};
@@ -117,6 +117,9 @@ fn claims<R: Read + Seek>(_: &mut Source<R>, segments: &Segments) -> Result<bool
 /// - **The entries** are those of the Exif segment's tree, then those of
 ///   the MakerNote's directories ([`MakerNote::add_entries`]), then the MP
 ///   Index IFD's.
+/// - **The cipher** of the records the MakerNote hides is its maker's,
+///   with Nikon's key found from the file ([`MakerNote::cipher`]), read
+///   from the standard tags' values as in a raw file.
 ///
 /// [`metadata`] sets the picture's size and keeps the focus points that
 /// fit it, after the MakerNote is read and before the MPF list. The XMP
@@ -158,6 +161,10 @@ fn parse<R: Read + Seek>(
             lookup(src, tree, limits)?,
         ),
         None => (Standard::default(), Vec::new(), Lookup::Absent),
+    };
+    let cipher = match &makernote {
+        Lookup::Found(makernote) => makernote.cipher(src, &standard.metadata)?,
+        Lookup::Skipped(_) | Lookup::Absent => Cipher::None,
     };
     let mut metadata = metadata(
         src,
@@ -203,6 +210,7 @@ fn parse<R: Read + Seek>(
         previews,
         metadata,
         entries,
+        cipher,
     })
 }
 
@@ -340,6 +348,15 @@ trait MakerNote<R> {
     /// Adds the MakerNote's directories to `entries`
     /// ([`Reader::add_entries`]).
     fn add_entries(&self, entries: &mut Entries);
+
+    /// How the records the MakerNote hides are read back, with what the
+    /// file gives to decipher them, read from `src` and from `standard`
+    /// ([`Reader::cipher`]).
+    ///
+    /// # Errors
+    ///
+    /// `Io` when the reader fails.
+    fn cipher(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher>;
 }
 
 impl<M: Reader, R: Read + Seek> MakerNote<R> for M {
@@ -353,6 +370,10 @@ impl<M: Reader, R: Read + Seek> MakerNote<R> for M {
 
     fn add_entries(&self, entries: &mut Entries) {
         Reader::add_entries(self, entries);
+    }
+
+    fn cipher(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher> {
+        Reader::cipher(self, src, standard)
     }
 }
 

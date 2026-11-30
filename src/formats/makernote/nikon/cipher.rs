@@ -56,7 +56,7 @@ use crate::rational::Rational;
 /// The key of a file's encrypted records: the stream's step a, and its
 /// first byte x₀.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::formats) struct Key {
+pub(crate) struct Key {
     /// The step, a: the first table's entry for the serial number's low
     /// byte. It stays the same for the whole record.
     a: u8,
@@ -73,7 +73,6 @@ impl Key {
     /// encryption starts, or encrypts it: the cipher is its own inverse.
     /// The bytes before `from` are left as they are, and so is a record
     /// that ends before it.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing decrypts a record yet"))]
     pub(in crate::formats) fn apply(self, record: &mut [u8], from: usize) {
         let Some(encrypted) = record.get_mut(from..) else {
             return;
@@ -369,14 +368,12 @@ fn version(record: &[u8]) -> Option<u16> {
 /// Whether the MakerNote entry of tag `tag` is one of the three records
 /// Nikon encrypts, at most of their versions: ShotInfo, ColorBalance or
 /// LensData.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing decrypts a record yet"))]
 pub(in crate::formats) fn is_record(tag: u16) -> bool {
     matches!(tag, SHOT_INFO | COLOR_BALANCE | LENS_DATA)
 }
 
 /// Whether and where a record is encrypted, by its version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing decrypts a record yet"))]
 pub(in crate::formats) enum Encryption {
     /// A plain version: the record is stored as it is.
     Plain,
@@ -399,7 +396,6 @@ pub(in crate::formats) enum Encryption {
 /// they cite, and no file confirms them, since those files' white balance
 /// levels could not be compared. At 0601 and 0800 to 0803 no source gives
 /// a start.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing decrypts a record yet"))]
 pub(in crate::formats) fn encryption(tag: u16, record: &[u8]) -> Option<Encryption> {
     if !is_record(tag) {
         return None;
@@ -429,7 +425,6 @@ pub(in crate::formats) fn encryption(tag: u16, record: &[u8]) -> Option<Encrypti
 /// # Errors
 ///
 /// `Io` when the reader fails.
-#[expect(dead_code, reason = "nothing finds a key yet")]
 pub(in crate::formats) fn read_key<R: Read + Seek>(
     src: &mut Source<R>,
     makernote: &MakerNote,

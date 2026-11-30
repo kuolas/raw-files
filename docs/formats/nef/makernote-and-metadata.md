@@ -3226,10 +3226,14 @@ version at its start ([section 4](#4-encrypted-blocks)).
 `CameraFile::read_value` gives their bytes as recorded, and no entry is
 marked
 ([ADR023](../../architecture-decisions/adr023-every-entry-a-file-records.md)).
-A second read, `CameraFile::read_deciphered_value`, will give a record
+A second read, `CameraFile::read_deciphered_value`, gives a record
 decrypted
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
-By the rule of section 4, on these files, public / mine: **[F]**
+It gives no value for a record at a plain version or with no version,
+and an error of kind `Unsupported` at a version whose encryption is not
+known: 0601 and 0800 to 0803 of ColorBalance, and any version no file
+here holds. By the rule of section 4, on these files, public / mine:
+**[F]**
 
 | Record | Plain versions | Encrypted versions | No version |
 |---|---|---|---|
@@ -3240,7 +3244,7 @@ By the rule of section 4, on these files, public / mine: **[F]**
 ### 12.5 What the view leaves out
 
 - **What the encrypted records hold and the typed values will not
-  read.** `CameraFile::read_deciphered_value` will give each record
+  read.** `CameraFile::read_deciphered_value` gives each record
   decrypted. Each value below is a named gap
   ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)),
   counted on the files of [section 7](#7-lensdata-and-shotinfo), public /

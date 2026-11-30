@@ -31,10 +31,6 @@
 /// be or assumed to be by the published documentation, and deciphered on
 /// every file measured (section 4). Other 0x94xx tags are not listed: no
 /// documentation gives what they hold.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "nothing deciphers a record yet")
-)]
 pub(in crate::formats) fn is_enciphered(tag: u16) -> bool {
     matches!(
         tag,
@@ -43,10 +39,6 @@ pub(in crate::formats) fn is_enciphered(tag: u16) -> bool {
 }
 
 /// Deciphers `record`, the bytes of an enciphered record, in place.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "nothing deciphers a record yet")
-)]
 pub(in crate::formats) fn decipher(record: &mut [u8]) {
     for byte in record {
         *byte = INVERSE[usize::from(*byte)];

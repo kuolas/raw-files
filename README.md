@@ -114,7 +114,9 @@ Linux and Windows alike.
   count, and the name a published standard gives its tag. Its value is
   read when asked for, and has a short form to print.
   [`CameraFile::entries`](https://docs.rs/raw-files/latest/raw_files/struct.CameraFile.html#method.entries)
-  lists the directories.
+  lists the directories. The MakerNote records Sony enciphers and
+  Nikon encrypts are read deciphered by a second read,
+  [`CameraFile::read_deciphered_value`](https://docs.rs/raw-files/latest/raw_files/struct.CameraFile.html#method.read_deciphered_value).
 - **XMP.** The XMP packet a NEF, ARW or JPEG file embeds, read when
   the file is opened, and the XMP sidecar an editor writes beside a
   picture, read by its path, its bytes or a reader. raw-files gives

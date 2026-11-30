@@ -2853,7 +2853,7 @@ The MakerNote records that the substitution cipher of
 UNDEFINED entries to a TIFF reader. `CameraFile::read_value` gives
 their bytes as recorded, and no entry is marked
 ([ADR023](../../architecture-decisions/adr023-every-entry-a-file-records.md)).
-A second read, `CameraFile::read_deciphered_value`, will give a record
+A second read, `CameraFile::read_deciphered_value`, gives a record
 deciphered
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 Sony enciphers them by tag, on every body that writes them, so no

@@ -11,10 +11,10 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::container::Structure;
-use crate::entries::{Entries, Entry, Value};
+use crate::entries::{Directory, Entries, Entry, FieldType, Value};
 use crate::error::{Error, Result};
 use crate::format::Format;
-use crate::formats;
+use crate::formats::{self, Cipher};
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::limits::Limits;
@@ -91,6 +91,10 @@ pub struct CameraFile<R> {
     previews: Vec<Preview>,
     metadata: Metadata,
     entries: Entries,
+    /// How the records the file's MakerNote hides are read back, found
+    /// when the file was opened; see
+    /// [`read_deciphered_value`](Self::read_deciphered_value).
+    cipher: Cipher,
     limits: Limits,
 }
 
@@ -189,6 +193,7 @@ impl<R: Read + Seek> CameraFile<R> {
             mut previews,
             metadata,
             entries,
+            cipher,
         } = parsed;
         preview::sort(&mut previews);
         Self {
@@ -197,6 +202,7 @@ impl<R: Read + Seek> CameraFile<R> {
             previews,
             metadata,
             entries,
+            cipher,
             limits,
         }
     }
@@ -406,6 +412,87 @@ impl<R: Read + Seek> CameraFile<R> {
         entry.read(&mut self.source(), self.limits.max_value_bytes())
     }
 
+    /// Reads the value of `entry` deciphered, when it is a record that a
+    /// camera maker hides: the whole record, its plain head included, as
+    /// the camera wrote it before it was enciphered, in the variant
+    /// [`read_value`](Self::read_value) gives.
+    ///
+    /// Two makers hide the bytes of a few MakerNote records, which
+    /// [`read_value`](Self::read_value) gives as the file records them:
+    ///
+    /// - Sony enciphers 0x2010, 0x900B, 0x9050, 0x9400 to 0x9406, 0x940A,
+    ///   0x940C, 0x940E and 0x9416, byte by byte, with no key.
+    /// - Nikon encrypts ShotInfo (0x0091), ColorBalance (0x0097) and
+    ///   LensData (0x0098) at most of their versions, the four ASCII digits
+    ///   each starts with. The key was found when the file was opened, from
+    ///   the file: from its serial number and shutter count, through two
+    ///   tables measured on files, or from values the file records in the
+    ///   clear and the record repeats. ColorBalance's versions 0205 and 0225
+    ///   to 0228 are decrypted from the byte the published documentation
+    ///   gives, which no file has confirmed.
+    ///
+    /// The same holds in a JPEG file's MakerNote. Nothing marks such an
+    /// entry among the [`entries`](Self::entries): this read tells which
+    /// ones are. What a deciphered record's bytes mean depends on the body
+    /// and the version; [`metadata`](Self::metadata) gives the values
+    /// raw-files reads from them.
+    ///
+    /// `Ok(None)` when the entry is not a hidden record: an entry outside
+    /// the MakerNote IFD, under any other tag, of a type other than
+    /// UNDEFINED or BYTE, or one of Nikon's records at a version it does
+    /// not encrypt. Nothing is read from the file for an entry outside the
+    /// MakerNote IFD, under any other tag or of another type. In a file
+    /// that gives a key, a record that ends before the byte its version is
+    /// encrypted from is given as it is: nothing of it was encrypted.
+    ///
+    /// # Errors
+    ///
+    /// - [`Unsupported`](crate::ErrorKind::Unsupported) if the record is
+    ///   hidden and raw-files cannot decipher it: a Nikon record at a
+    ///   version whose encryption is not known, such as one no measured
+    ///   file holds, or in a file that gives no key.
+    /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded),
+    ///   [`Malformed`](crate::ErrorKind::Malformed) and
+    ///   [`Io`](crate::ErrorKind::Io) as for [`read_value`](Self::read_value).
+    ///
+    /// # Examples
+    ///
+    /// Print each record a file hides, deciphered, or why it could not be:
+    ///
+    /// ```no_run
+    /// use raw_files::{CameraFile, ErrorKind};
+    ///
+    /// fn main() -> raw_files::Result<()> {
+    ///     let file = CameraFile::open("DSC_0001.NEF")?;
+    ///     for entry in file.entries() {
+    ///         match file.read_deciphered_value(entry) {
+    ///             Ok(Some(value)) => println!("0x{:04X} {}", entry.tag(), value.display()),
+    ///             Ok(None) => {}
+    ///             Err(err) if err.kind() == ErrorKind::Unsupported => {
+    ///                 println!("0x{:04X} not deciphered: {err}", entry.tag());
+    ///             }
+    ///             Err(err) => return Err(err),
+    ///         }
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn read_deciphered_value(&self, entry: &Entry) -> Result<Option<Value>> {
+        // A record is bytes: an entry of another type is none, and is
+        // not read, whatever its length.
+        if entry.directory() != Directory::MakerNote
+            || !matches!(entry.field_type(), FieldType::Byte | FieldType::Undefined)
+            || !self.cipher.hides(entry.tag())
+        {
+            return Ok(None);
+        }
+        let mut value = self.read_value(entry)?;
+        let (Value::Byte(record) | Value::Undefined(record)) = &mut value else {
+            return Ok(None);
+        };
+        Ok(self.cipher.decipher(entry.tag(), record)?.then_some(value))
+    }
+
     /// The largest preview, the last of [`previews`](Self::previews), or
     /// `None` when there are none.
     pub fn largest_preview(&self) -> Option<Preview> {
@@ -558,6 +645,7 @@ mod tests {
             previews,
             metadata: Metadata::default(),
             entries: Entries::new(),
+            cipher: Cipher::None,
         };
         CameraFile::from_parts(Source::new(reader).unwrap(), Format::Nef, parsed, limits)
     }
@@ -645,6 +733,7 @@ mod tests {
             previews: Vec::new(),
             metadata: metadata.clone(),
             entries: Entries::new(),
+            cipher: Cipher::None,
         };
         let file = CameraFile::from_parts(
             Source::new(Cursor::new(bytes)).unwrap(),
