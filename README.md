@@ -30,7 +30,8 @@ Linux and Windows alike.
     too, the altitude, the GPS time, the direction the camera faced and
     the map datum;
   - the lens, and the version of a Nikon Z lens's firmware;
-  - the exposure, with the focal length in 35 mm terms;
+  - the exposure, with the focal length in 35 mm terms and the subject
+    distance;
   - the orientation;
   - the sizes of the raw data and of the visible image.
 - **Camera settings.**

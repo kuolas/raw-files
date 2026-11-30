@@ -32,7 +32,7 @@ use crate::io::Source;
 use crate::iptc_core::IptcCore;
 use crate::limits::Limits;
 use crate::location::Location;
-use crate::metadata::Metadata;
+use crate::metadata::{Metadata, SubjectDistance};
 use crate::options::Options;
 use crate::rational::{Rational, SignedRational};
 use crate::xmp::{Xmp, XmpForm, XmpProperty, XmpValue};
@@ -655,6 +655,12 @@ fn read_metadata(metadata: &Metadata) {
         let _ = bias.to_string();
         let _ = bias.reduced();
         let _ = bias.to_f64();
+    }
+    if let Some(distance) = exposure.subject_distance() {
+        let _ = distance.to_meters();
+        if let SubjectDistance::Meters(meters) = distance {
+            fractions.push(Some(meters));
+        }
     }
     let lens = metadata.lens();
     let _ = lens.recorded_make();

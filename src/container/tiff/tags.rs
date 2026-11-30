@@ -270,6 +270,12 @@ pub(crate) const FLASH: u16 = crate::tags::exif::FLASH;
 /// equivalent.
 pub(crate) const FOCAL_LENGTH: u16 = crate::tags::exif::FOCAL_LENGTH;
 
+/// How far away the subject was, in meters, as a fraction of type
+/// RATIONAL (SubjectDistance), read from the Exif IFD. A numerator of
+/// 0xFFFFFFFF means infinity and one of 0 a distance not known (CIPA
+/// DC-008-2026, 4.6.6.7.18, p. 60).
+pub(crate) const SUBJECT_DISTANCE: u16 = crate::tags::exif::SUBJECT_DISTANCE;
+
 /// A comment on the picture (UserComment), read from the Exif IFD: of
 /// type UNDEFINED, 8 bytes naming the characters that follow, then the
 /// text.
