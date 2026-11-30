@@ -1660,10 +1660,13 @@ fn check_picture_style(
 /// What a sample file of `tests/samples.tsv` must give as its entries:
 /// each directory, in the order the reader found it, by the name the
 /// library gives it, with the number of its entries listed and the number
-/// left out.
+/// left out; and of the MakerNote records its maker hides, how many the
+/// second read gives deciphered and how many it cannot decipher
+/// ([`CameraFile::read_deciphered_value`]).
 pub struct SampleEntries {
     pub file: &'static str,
     pub directories: &'static [(&'static str, usize, u32)],
+    pub deciphered: (usize, usize),
 }
 
 /// A directory left out, as a sample's expectation gives it: the directory
@@ -1778,6 +1781,113 @@ pub fn check_entries(expected: &SampleEntries) {
     if let Some(serial) = entries.entry(Directory::Exif, 0xA431) {
         assert_eq!(serial.field_type(), FieldType::Ascii, "{label}: serial");
         assert!(serial.count() > 0, "{label}: serial");
+    }
+
+    let (mut deciphered, mut unsupported) = (0, 0);
+    for entry in entries {
+        match file.read_deciphered_value(entry) {
+            Ok(Some(value)) => {
+                deciphered += 1;
+                check_deciphered(&file, entry, &value, label);
+            }
+            Ok(None) => {}
+            Err(err) if err.kind() == ErrorKind::Unsupported => unsupported += 1,
+            Err(err) => panic!("{label}: {entry:?}: {err}"),
+        }
+    }
+    assert_eq!(
+        (deciphered, unsupported),
+        expected.deciphered,
+        "{label}: records deciphered, and not"
+    );
+}
+
+/// Checks a record of `file` that the second read gave deciphered,
+/// `value`, against a plain value of the same file where one repeats a
+/// field of it:
+///
+/// - Nikon's LensData at a version that holds a lens's identity, as the
+///   NEF notes place it (section 7): its four range bytes are within one
+///   step of the range 0x0084 gives, a focal length f stored as
+///   24 · log2(f / 5) and an f-number A as 24 · log2(A). A Z lens's record
+///   holds zeros there, and is not checked.
+/// - Sony's 0x9400: its orientation equals IFD0's, at the place the ARW
+///   notes give for the layout its first byte as stored names
+///   (section 4).
+///
+/// It also checks that the record keeps its length and its stored head.
+fn check_deciphered<R: std::io::Read + std::io::Seek>(
+    file: &CameraFile<R>,
+    entry: &raw_files::Entry,
+    value: &raw_files::Value,
+    label: &str,
+) {
+    let stored = file.read_value(entry).unwrap();
+    let (Some(stored), Some(plain)) = (stored.bytes(), value.bytes()) else {
+        panic!("{label}: {entry:?}: a record of bytes");
+    };
+    assert_eq!(plain.len(), stored.len(), "{label}: {entry:?}");
+    let entries = file.entries();
+    match entry.tag() {
+        0x0098 => {
+            assert_eq!(plain.get(..4), stored.get(..4), "{label}: the version");
+            let identity = match &plain[..4] {
+                b"0201" | b"0202" | b"0203" => 11,
+                b"0204" => 12,
+                b"0800" | b"0801" | b"0802" => 13,
+                _ => return,
+            };
+            let range = &plain[identity + 2..identity + 6];
+            let Some(lens) = entries.entry(Directory::MakerNote, 0x0084) else {
+                return;
+            };
+            let raw_files::Value::Rational(values) = file.read_value(&lens).unwrap() else {
+                panic!("{label}: 0x0084 of another type");
+            };
+            if range.iter().all(|&b| b == 0) || values.iter().any(|v| v.numerator == 0) {
+                return;
+            }
+            for (i, (value, &byte)) in values.iter().zip(range).enumerate() {
+                let value = f64::from(value.numerator) / f64::from(value.denominator);
+                let expected = if i < 2 {
+                    24.0 * (value / 5.0).log2()
+                } else {
+                    24.0 * value.log2()
+                };
+                assert!(
+                    (f64::from(byte) - expected).abs() <= 1.0,
+                    "{label}: LensData's range byte {i}, {byte}, against {expected:.2}"
+                );
+            }
+        }
+        0x9400 => {
+            let model = file.metadata().camera().recorded_model();
+            let at = match stored[0] {
+                0x07 | 0x09 | 0x0A => 40,
+                0x0C => 36,
+                // The ILCE-7M5's places after byte 30 lie one byte earlier.
+                0x23 | 0x24 | 0x26 | 0x28 | 0x31 | 0x32 | 0x33 | 0x41 | 0x43
+                    if model == Some("ILCE-7M5") =>
+                {
+                    40
+                }
+                0x23 | 0x24 | 0x26 | 0x28 | 0x31 | 0x32 | 0x33 | 0x41 | 0x43 => 41,
+                _ => return,
+            };
+            let orientation = entries
+                .entry(Directory::Ifd(0), 0x0112)
+                .and_then(|entry| match file.read_value(&entry).ok()? {
+                    raw_files::Value::Short(values) => values.first().copied(),
+                    _ => None,
+                })
+                .expect("IFD0's orientation");
+            assert_eq!(
+                plain.get(at).map(|&b| u16::from(b)),
+                Some(orientation),
+                "{label}: 0x9400's orientation"
+            );
+        }
+        _ => {}
     }
 }
 

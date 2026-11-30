@@ -578,9 +578,11 @@ the fields b and c share. On a body that passes, these fields are read:
   15.
 
 **0x9400.** Its orientation equals IFD0's on every file, 188 public
-and 5,137 of mine (two of them from a DSC-HX20V),
-in each of its three layouts. The ILCE-7M5's places after byte 30 lie
-one byte earlier, as the documentation says. On my ILCE-7M2 (layout c):
+and 5,137 of mine (two of them from a DSC-HX20V), in each of its three
+layouts: at byte 40 in 9400a, 36 in 9400b and 41 in 9400c, as the
+documentation gives them. [S][1] The ILCE-7M5's places after byte 30
+lie one byte earlier, as the documentation says. On my ILCE-7M2
+(layout c):
 
 - **The frame number**, byte 18. It rises by one between shots under
   1.5 s apart: 566 times, and 19 times otherwise. It is 0 or 1 when they
