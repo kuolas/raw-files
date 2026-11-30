@@ -819,6 +819,13 @@ does. An entry that can break a caller opens with **Breaking:**.
     body's files show how it behaves.
   - Each record must start with the byte its body's measured files
     write, which stands in for the firmware.
+- `CameraState::battery_level` gives the battery's level on ILCE-7M2
+  files, and `with_battery_level` sets one
+  ([#247](https://github.com/kuolas/raw-files/issues/247)). It is the
+  number the enciphered record 0x9406 holds, as stored. It behaves as
+  a percentage, but reaches 108 on the files measured, so it is not
+  cut at 100. Other bodies give `None`: no file can check the value,
+  and only the ILCE-7M2's files show how it behaves.
 
 ### Changed
 
