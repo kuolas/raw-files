@@ -8,7 +8,9 @@ entries. The second, x_0, comes from the shutter count through another.
 No file carries either table. This page holds raw-files' own copy of
 both. It gives the procedure that measures an entry, what it measured,
 and every entry, each with its count of files. The tables in the code
-will be written from this page alone.
+are written from this page alone, in
+[`src/formats/makernote/nikon/cipher.rs`](../../../src/formats/makernote/nikon/cipher.rs),
+and a test checks them against it.
 
 Every entry is measured on files, never transcribed from another
 project's table. That is the decision of
@@ -31,9 +33,10 @@ A file states its own key in the clear, twice over on most bodies:
    rounded. A byte within one step of the plain value fits. On a Nikon 1
    body, LensData's lens model text against Exif's LensModel takes their
    place.
-2. **ShotInfo against IFD0's Software.** From version 0210, ShotInfo's
-   bytes 4 to 7 hold the firmware's version, such as `1.01`, which
-   Software holds as `Ver.1.01`.
+2. **ShotInfo against IFD0's Software.** From version 0210, ShotInfo
+   holds the firmware's version from byte 4, as Software holds it after
+   `Ver.`: `1.01` at bytes 4 to 7 for `Ver.1.01`, or `05.30` at bytes 4
+   to 8 for a Z 9's `Ver.05.30`.
 
 For each file:
 
@@ -48,7 +51,7 @@ For each file:
 An entry is accepted when every file that names it gives the same
 value. The first table's index is a serial number's low byte. So an
 entry seen only on files of mine stays off this page and out of the
-code. My files will be read by their own key instead. The second
+code. My files are read by their own key instead. The second
 table's index says nothing about a camera, so it is given whole
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 
@@ -97,7 +100,7 @@ A file of a body not yet measured can fill an entry of the first table.
 Run the procedure of section 1 on a public file: the key it gives fills
 entry s. If that entry already holds a value, the two must be equal. A
 different value is a fault in the procedure or in the file, and enters
-nothing. Until an entry is filled, raw-files will read such a file by its
+nothing. Until an entry is filled, raw-files reads such a file by its
 own key.
 
 ## 4. The tables

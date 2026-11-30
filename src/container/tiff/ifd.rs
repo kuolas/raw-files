@@ -515,6 +515,32 @@ impl Ifd {
         Ok(Some(bytes))
     }
 
+    /// The first `len` bytes of tag `tag`'s value, or the whole value when
+    /// it is shorter, when its type is UNDEFINED or BYTE: the head of a
+    /// record, such as a version and the few bytes after it. `None` when
+    /// the tag is missing or has another type.
+    ///
+    /// At most `len` bytes are read and allocated, and never more than the
+    /// cap the IFD was read under: the head of a value longer than the cap
+    /// is read, cut at the cap.
+    ///
+    /// # Errors
+    ///
+    /// `Io` if the reader fails: the value lies inside the file, as every
+    /// kept entry's does, so nothing else can go wrong.
+    pub(crate) fn head<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        tag: u16,
+        len: u32,
+    ) -> Result<Option<Vec<u8>>> {
+        let Some(entry) = self.entry_of_type(tag, &[FieldType::Undefined, FieldType::Byte]) else {
+            return Ok(None);
+        };
+        let cap = u32::try_from(self.value_cap).unwrap_or(u32::MAX);
+        skip_damage(entry.read_head(src, len.min(cap)))
+    }
+
     /// The value of the tag `rule` names, in the rule's shape, when its
     /// entry has one of the rule's types and a count the shape takes.
     /// `None` when the tag is missing, has another type or another count,
@@ -682,6 +708,21 @@ impl Entry {
     /// As for [`read`](Self::read), but never `LimitExceeded`.
     fn read_first<R: Read + Seek>(&self, src: &mut Source<R>) -> Result<Vec<u8>> {
         let len = self.field_type.size().min(self.len);
+        match self.value {
+            Value::Inline(field) => Ok(held(field, len)),
+            Value::At(at) => src.bytes(at, u64::from(len)),
+        }
+    }
+
+    /// The first `len` bytes of the entry's value, or all of them when it
+    /// is shorter, from `src`, the source its IFD was read from: at most
+    /// `len` bytes, never refused for a cap.
+    ///
+    /// # Errors
+    ///
+    /// As for [`read`](Self::read), but never `LimitExceeded`.
+    fn read_head<R: Read + Seek>(&self, src: &mut Source<R>, len: u32) -> Result<Vec<u8>> {
+        let len = len.min(self.len);
         match self.value {
             Value::Inline(field) => Ok(held(field, len)),
             Value::At(at) => src.bytes(at, u64::from(len)),
@@ -2509,6 +2550,53 @@ mod tests {
                 Some(&b"Z \xC3\xA9t"[..])
             );
             assert_eq!(text(src, 0x0007, either), None, "{order:?}");
+        }
+    }
+
+    #[test]
+    fn head_reads_the_first_bytes_alone_up_to_the_cap() {
+        for order in ORDERS {
+            // A record of 1000 bytes, far over a cap of 16 bytes, one of
+            // three bytes held in the entry, one of ten bytes stored out of
+            // line, a BYTE record and a LONG.
+            let record: Vec<u8> = (0..1000_u32).map(|v| (v % 251) as u8).collect();
+            let mut builder = TiffBuilder::new(order);
+            let ifd = builder.ifd();
+            builder
+                .raw(ifd, 0x0001, UNDEFINED, 1000, RawValue::Offset(1024))
+                .raw(ifd, 0x0002, UNDEFINED, 3, RawValue::Inline([7, 8, 9, 10]))
+                .raw(ifd, 0x0003, LONG, 1, RawValue::Inline(order.u32(5)))
+                .raw(ifd, 0x0005, BYTE, 2, RawValue::Inline([1, 2, 3, 4]))
+                .raw(ifd, 0x0006, UNDEFINED, 10, RawValue::Offset(2048));
+            builder.blob_at(2048, &record[100..110]);
+            builder.blob_at(1024, &record);
+            let built = builder.build();
+            let limits = Limits::default().with_max_value_bytes(16);
+            let (mut src, ifd, _) = read_with(order, &built, ifd, &limits);
+            let src = &mut src;
+            assert_eq!(ifd.invalid_entries(), 0, "{order:?}");
+
+            assert_eq!(
+                ifd.head(src, 0x0001, 8).unwrap().as_deref(),
+                Some(&record[..8])
+            );
+            // A head longer than the cap is cut at the cap.
+            assert_eq!(
+                ifd.head(src, 0x0001, 4000).unwrap().as_deref(),
+                Some(&record[..16])
+            );
+            // A head longer than the value is the whole value, held in the
+            // entry or stored out of line, and nothing after it.
+            assert_eq!(ifd.head(src, 0x0005, 8).unwrap(), Some(vec![1, 2]));
+            assert_eq!(
+                ifd.head(src, 0x0006, 4000).unwrap().as_deref(),
+                Some(&record[100..110])
+            );
+            assert_eq!(ifd.head(src, 0x0002, 8).unwrap(), Some(vec![7, 8, 9]));
+            assert_eq!(ifd.head(src, 0x0002, 2).unwrap(), Some(vec![7, 8]));
+            // Another type, or no such tag: none.
+            assert_eq!(ifd.head(src, 0x0003, 8).unwrap(), None, "{order:?}");
+            assert_eq!(ifd.head(src, 0x0004, 8).unwrap(), None, "{order:?}");
         }
     }
 
