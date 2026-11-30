@@ -11,7 +11,7 @@
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-29
-- Revision: 2, 2026-11-30
+- Revision: 3, 2026-11-30
 - Issue: #247
 
 ## Context
@@ -77,6 +77,11 @@ We measured what the files show, on the public samples of
   decoding of these blocks, run as a reader to compare with, is wrong
   on some files ([ADR011](adr011-metadata-from-standard-tags.md)). A
   wrong place gives a wrong value, never an error.
+- Nikon's ShotInfo keeps its version across firmware. The Z 9's is
+  0805 at firmware 1.00 and at 5.30, though it grew by 1,246 bytes
+  between them. An offset in the record's head gives the place of the
+  camera's angles, and follows them as the record grows
+  ([NEF notes §7](../formats/nef/makernote-and-metadata.md#7-lensdata-and-shotinfo)).
 
 Nikon stated in April 2005 that NEF is a proprietary format, and
 offered its SDK to "bona fide" developers. Adobe then said it feared a
@@ -126,6 +131,14 @@ with no Cargo feature.
     Exif's, and Nikon's LensData its identity against the plain range.
     A firmware that moves the field read but not the field checked
     would still give a wrong value;
+  - where nothing in the file can check the value read, the record's
+    own version stands in for the firmware. The value is read where
+    the record carries the version that the body's measured files
+    write, on any firmware. Nikon's ShotInfo starts with its version,
+    and each of Sony's records with a byte that the body's files all
+    write. The camera's angles, its temperature and its battery level
+    are read this way. A firmware that keeps the version and moves the
+    field would give a wrong value;
   - a check counts only where a wrong place fails it on the same files.
     An upright file cannot tell one orientation record from another,
     and a byte that never changes "changes slowly";
@@ -177,9 +190,14 @@ We rejected:
   documentation places it and no file contradicts it. A wrong place
   gives a wrong value silently.
 - **A gate of the measured firmware versions** for a record that
-  checks itself in every file. The measured files hold one or two
-  versions of most bodies, so most owners' current firmware would give
-  no value.
+  checks itself in every file, or that carries its own version. The
+  measured files hold one or two versions of most bodies, so most
+  owners' current firmware would give no value. The Z 9's files hold
+  two of its many versions.
+- **A Nikon file's roll checked against its own orientation**, to
+  stand in for the firmware. An upright file passes at a wrong place.
+  A file shot with the camera's rotation setting off records an
+  upright orientation whatever its roll, and would give none.
 - **The documented assignment of layouts to bodies alone.** Seven Sony
   bodies whose every file fails the layout the documentation leaves them
   pass another one on every file.
@@ -217,12 +235,14 @@ We rejected:
 - A Nikon record of a version no measured file holds gives none of its
   values, and the second read gives `Unsupported`.
 - A body no measured file holds gives none of a checked layout's
-  values, until a file of it is measured. Nor does a firmware no
-  measured file holds, unless each file checks its own record. A body whose files are all
-  upright gives no camera angles.
-- A wrong documented place still gives a wrong value on a body or
-  firmware that no measured file shows. The checks narrow this to the
-  bodies they cover.
+  values, until a file of it is measured. A firmware no measured file
+  holds gives them only where each file checks its own record, or
+  where the record carries the version measured for the body. A body
+  whose files are all upright gives no camera angles.
+- A wrong place still gives a wrong value on a firmware that no
+  measured file shows, where it moves the field read and neither the
+  file's own check nor the record's version shows it. The checks
+  narrow this to the bodies they cover.
 - Values that fail their check are named gaps in the notes, counted on
   the files that hold them
   ([NEF notes §12.5](../formats/nef/makernote-and-metadata.md#125-what-the-view-leaves-out),
