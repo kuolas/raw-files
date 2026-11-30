@@ -29,7 +29,7 @@ use std::ops::RangeInclusive;
 use super::LENS_DATA;
 use super::cipher::{Key, version};
 use crate::formats::makernote::Cipher;
-use crate::metadata::LensIdentifier;
+use crate::metadata::{FirmwareVersion, LensIdentifier};
 use crate::rational::Rational;
 
 /// What the file records in the clear that a LensData read through a
@@ -45,9 +45,20 @@ pub(super) struct Plain {
     pub(super) focal_length: Option<Rational>,
 }
 
-/// The identifier of the lens that `record`, a LensData read whole,
-/// names, decrypted with `key` where its version is encrypted, and
-/// checked against `plain`:
+/// What raw-files reads of a LensData: the lens's identifier and, for a
+/// Z lens, its firmware's version.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct LensData {
+    /// The lens's identifier.
+    pub(super) identifier: Option<LensIdentifier>,
+    /// The version of a Z lens's firmware, bytes 52 and 53 of an 08xx
+    /// record.
+    pub(super) firmware: Option<FirmwareVersion>,
+}
+
+/// What `record`, a LensData read whole, gives of the lens, decrypted
+/// with `key` where its version is encrypted, and checked against
+/// `plain`:
 ///
 /// - **An F-mount lens**: its seven identity bytes and `plain`'s lens
 ///   type byte ([`LensIdentifier::NikonF`]), at every version that holds
@@ -59,22 +70,25 @@ pub(super) struct Plain {
 ///   its identity gives none. A plain version, read with no key, needs
 ///   none.
 /// - **A Z-mount lens**, at 08xx when the mount bit says Z-mount: its
-///   lens number ([`LensIdentifier::NikonZ`]). The F-mount identity must
-///   be zero, and the focal length at byte 60 must equal Exif's where
+///   lens number ([`LensIdentifier::NikonZ`]) and its firmware's version,
+///   the 16-bit little-endian number at bytes 52 and 53, its high byte
+///   the major number, as the NEF notes read it. The F-mount identity
+///   must be zero, and the focal length at byte 60 must equal Exif's where
 ///   Exif records one. Behind a teleconverter, which no measured file
 ///   shows, Exif may record the longer focal length, and the lens then
 ///   gives none.
 ///
-/// `None` when the record is encrypted and `key` is `None`, at a version
+/// Nothing when the record is encrypted and `key` is `None`, at a version
 /// whose encryption or layout is not known, for a record too short for
 /// its layout, when the check fails, for an identity of zeros or a lens
 /// number of zero, which a lens without a CPU leaves, and for an F-mount
 /// identity without a lens type byte.
-pub(super) fn identifier(
-    mut record: Vec<u8>,
-    key: Option<Key>,
-    plain: &Plain,
-) -> Option<LensIdentifier> {
+pub(super) fn read(record: Vec<u8>, key: Option<Key>, plain: &Plain) -> LensData {
+    lens(record, key, plain).unwrap_or_default()
+}
+
+/// What [`read`] gives, `None` where it gives nothing.
+fn lens(mut record: Vec<u8>, key: Option<Key>, plain: &Plain) -> Option<LensData> {
     // The same decryption the raw view's second read gives: a plain
     // version is left as it is.
     let decrypted = Cipher::Nikon(key).decipher(LENS_DATA, &mut record).ok()?;
@@ -82,7 +96,15 @@ pub(super) fn identifier(
     if is_z_era(version) && !is_f_mount(&record)? {
         return z_lens(&record, plain);
     }
-    f_mount_lens(&record, identity_at(version)?, decrypted, plain)
+    Some(LensData {
+        identifier: Some(f_mount_lens(
+            &record,
+            identity_at(version)?,
+            decrypted,
+            plain,
+        )?),
+        firmware: None,
+    })
 }
 
 /// Whether `version` is one of the 08xx versions, whose mount bit says
@@ -111,7 +133,7 @@ pub(super) fn identity_at(version: u16) -> Option<usize> {
 }
 
 /// The F-mount lens whose identity starts at `at` in `record`, decrypted
-/// through the key when `decrypted`, as [`identifier`] gives it.
+/// through the key when `decrypted`, as [`read`] gives it.
 fn f_mount_lens(
     record: &[u8],
     at: usize,
@@ -147,9 +169,9 @@ fn f_mount_lens(
     ]))
 }
 
-/// The Z-mount lens an 08xx `record`, decrypted, names, as [`identifier`]
-/// gives it.
-fn z_lens(record: &[u8], plain: &Plain) -> Option<LensIdentifier> {
+/// The Z-mount lens an 08xx `record`, decrypted, names, and its
+/// firmware's version, as [`read`] gives them.
+fn z_lens(record: &[u8], plain: &Plain) -> Option<LensData> {
     let at = identity_at(800)?;
     if record.get(at..at + 7)? != [0; 7] {
         return None;
@@ -161,7 +183,14 @@ fn z_lens(record: &[u8], plain: &Plain) -> Option<LensIdentifier> {
     {
         return None;
     }
-    (number != 0).then_some(LensIdentifier::NikonZ(number))
+    if number == 0 {
+        return None;
+    }
+    let [minor, major] = little_endian(record, 52)?.to_le_bytes();
+    Some(LensData {
+        identifier: Some(LensIdentifier::NikonZ(number)),
+        firmware: Some(FirmwareVersion { major, minor }),
+    })
 }
 
 /// The 16-bit little-endian number at `at` in `record`; `None` when the
@@ -198,6 +227,11 @@ mod tests {
     use super::*;
     use crate::testing::fraction;
     use crate::tiff_builder::Order;
+
+    /// The identifier [`read`] gives.
+    fn identifier(record: Vec<u8>, key: Option<Key>, plain: &Plain) -> Option<LensIdentifier> {
+        read(record, key, plain).identifier
+    }
 
     /// A made-up key, as a camera would encrypt with.
     const KEY: Key = Key::new(77, 5);
@@ -256,9 +290,13 @@ mod tests {
         record
     }
 
+    /// A Z lens's firmware as LensData stores it, 1.02.
+    const FIRMWARE: u16 = 0x0102;
+
     /// An 08xx LensData, 108 bytes: an F-mount lens's identity when
     /// `f_mount`, else a Z lens of number `number` at focal length
-    /// `focal_length`; encrypted under [`KEY`].
+    /// `focal_length`, with the firmware [`FIRMWARE`]; encrypted under
+    /// [`KEY`].
     fn z_era(version: &[u8; 4], f_mount: bool, number: u16, focal_length: u16) -> Vec<u8> {
         let mut record = vec![0; 108];
         record[..4].copy_from_slice(version);
@@ -267,6 +305,7 @@ mod tests {
             record[95] = 1;
         } else {
             record[48..50].copy_from_slice(&number.to_le_bytes());
+            record[52..54].copy_from_slice(&FIRMWARE.to_le_bytes());
             record[60..62].copy_from_slice(&focal_length.to_le_bytes());
         }
         KEY.apply(&mut record, 4);
@@ -457,6 +496,35 @@ mod tests {
     }
 
     #[test]
+    fn a_z_lens_gives_its_firmware_high_byte_first() {
+        let lens = read(z_era(b"0802", false, 0x0123, 50), Some(KEY), &recorded());
+        assert_eq!(
+            lens,
+            LensData {
+                identifier: Some(LensIdentifier::NikonZ(0x0123)),
+                firmware: Some(FirmwareVersion { major: 1, minor: 2 }),
+            }
+        );
+        // An F-mount lens gives none, whatever bytes 52 and 53 hold.
+        let mut f_mount = vec![0; 108];
+        f_mount[..4].copy_from_slice(b"0802");
+        f_mount[13..20].copy_from_slice(&IDENTITY);
+        f_mount[52..54].copy_from_slice(&FIRMWARE.to_le_bytes());
+        f_mount[95] = 1;
+        KEY.apply(&mut f_mount, 4);
+        let lens = read(f_mount, Some(KEY), &recorded());
+        assert_eq!(lens.identifier, Some(F_MOUNT));
+        assert_eq!(lens.firmware, None);
+        // A Z record that fails its check gives neither.
+        let lens = read(z_era(b"0802", false, 0x0123, 35), Some(KEY), &recorded());
+        assert_eq!(lens, LensData::default());
+        assert_eq!(
+            read(z_era(b"0802", false, 0, 50), Some(KEY), &recorded()),
+            LensData::default()
+        );
+    }
+
+    #[test]
     fn zeros_and_a_missing_lens_type_give_none() {
         let zeros = record(b"0204", 33, 12, [0; 7], true);
         assert_eq!(identifier(zeros, Some(KEY), &recorded()), None);
@@ -552,5 +620,32 @@ mod tests {
                 .rational(ifd, LENS, &[(24, 1), (70, 1), (28, 10), (28, 10)]);
         });
         assert_eq!(as_bytes.lens.identifier, Some(F_MOUNT));
+    }
+
+    #[test]
+    fn the_file_gives_a_z_lens_and_its_firmware_through_the_tables() {
+        // A made-up serial number whose low byte, 2, names the first
+        // table's entry 109, and a shutter count of 0, whose entry of the
+        // second is 167: the key the tables give.
+        let key = Key::new(109, 167);
+        let mut lens = vec![0; 108];
+        lens[..4].copy_from_slice(b"0801");
+        lens[48..50].copy_from_slice(&0x0123_u16.to_le_bytes());
+        lens[52..54].copy_from_slice(&FIRMWARE.to_le_bytes());
+        key.apply(&mut lens, 4);
+        let metadata = makernote_metadata(Order::Big, |inner, ifd| {
+            inner
+                .ascii(ifd, SERIAL_NUMBER, "1026")
+                .long(ifd, SHUTTER_COUNT, &[0])
+                .undefined(ifd, LENS_DATA, &lens);
+        });
+        assert_eq!(
+            metadata.lens.identifier,
+            Some(LensIdentifier::NikonZ(0x0123))
+        );
+        assert_eq!(
+            metadata.lens().firmware(),
+            Some(FirmwareVersion { major: 1, minor: 2 })
+        );
     }
 }

@@ -628,8 +628,8 @@ Neither is needed for previews or for decoding. Full metadata will
 read what they hold, value by value, where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 raw-files reads the lens's identifier from LensData, which it keeps
-inside the library for the lens's name to come; "read" below says what
-else it will read. Every count below is public / mine unless it says otherwise, measured
+inside the library for the lens's name to come, and a Z lens's
+firmware; "read" below says what else it will read. Every count below is public / mine unless it says otherwise, measured
 on 2026-11-29 through each file's key
 ([section 5](#5-the-decryption-algorithm)). **[F]**
 
@@ -690,11 +690,12 @@ of my files and 7 fixtures). The identifier is one of two:
   gives none. Every file measured with an encrypted LensData records
   0x0084: 252 public files and 341 of mine.
 - **A Z lens**: the lens number at bytes 48 and 49 of an 08xx record
-  whose mount bit is clear. It is read only where the F-mount identity
-  is zero, and where the focal length at byte 60 equals Exif's, if Exif
+  whose mount bit is clear, and with it the lens's firmware,
+  `Lens::firmware`. Both are read only where the F-mount identity is
+  zero, and where the focal length at byte 60 equals Exif's, if Exif
   records one. Behind a teleconverter, Exif may record the longer focal
   length; no file measured shows a Z lens behind one, so whether such a
-  lens passes is a named gap: it would give none, never a wrong one.
+  lens passes is a named gap: they would give none, never a wrong one.
 
 An identity of zeros, which a lens without a CPU leaves, gives none,
 and so does a Z lens number of zero. Every other identity on the files

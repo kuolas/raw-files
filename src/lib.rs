@@ -488,7 +488,7 @@ pub use iim::{Iim, IimDataset};
 pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageAlternativeIter};
 pub use limits::Limits;
 pub use location::{Altitude, Direction, Latitude, Location, Longitude, North};
-pub use metadata::{Exposure, Lens, Metadata};
+pub use metadata::{Exposure, FirmwareVersion, Lens, Metadata};
 pub use options::Options;
 pub use orientation::Orientation;
 pub use preview::{Preview, PreviewFormat};

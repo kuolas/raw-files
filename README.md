@@ -29,7 +29,7 @@ Linux and Windows alike.
   - where it was taken: the latitude and longitude, in decimal degrees
     too, the altitude, the GPS time, the direction the camera faced and
     the map datum;
-  - the lens;
+  - the lens, and the version of a Nikon Z lens's firmware;
   - the exposure, with the focal length in 35 mm terms;
   - the orientation;
   - the sizes of the raw data and of the visible image.
