@@ -6,10 +6,11 @@
 //! The MakerNote is a directory of Sony's tags, an IFD like the file's
 //! own. raw-files reads it for what no standard tag records and Sony keeps
 //! in plain tags: the point where the camera focused (ADR012), and the
-//! camera settings that only the MakerNote records (ADR011). Nothing is
-//! deciphered: Sony enciphers several tags' values, and none of them is
-//! read. FileFormat (0xB000), SonyModelID (0xB001) and the lens tags are
-//! not read either, since the standard tags give the camera and the lens.
+//! camera settings that only the MakerNote records (ADR011). Sony
+//! enciphers several tags' values. [`cipher`] deciphers them, and no value
+//! is read from them yet. FileFormat (0xB000), SonyModelID (0xB001) and
+//! the lens tags are not read, since the standard tags give the camera
+//! and the lens.
 //!
 //! The parts, in the order a file is read:
 //!
@@ -52,6 +53,8 @@
 //! focus tag records (section 9.6) and each settings tag (sections 9.7 and
 //! 9.10). A sample cited here by number is the file of that
 //! number on raw.pixls.us.
+
+pub(in crate::formats) mod cipher;
 
 use std::io::{Read, Seek};
 
