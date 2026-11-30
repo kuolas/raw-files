@@ -736,11 +736,11 @@ allocations. [S][1][3][7] Its versions and lengths are in
   file cannot tell the candidate places apart, so a place is read only
   where files not upright single it out (ADR025):
 
-| Body | Offset at | Files, public and mine | Portraits agreeing | Documented |
-|---|---|---|---|---|
-| Z 9 | byte 132 | 2,593 | 458 of 458; the offset at 136 fails all 458 | yes |
-| D7200 | byte 132 | 10,594 | 768 of 768 | no |
-| Z 30 | byte 152 | 4 | 2 of 2; the offsets at 156 and 160 fail both | no |
+| Body | ShotInfo | Offset at | Files, public and mine | Portraits agreeing | Documented |
+|---|---|---|---|---|---|
+| Z 9 | 0805 | byte 132 | 2,593 | 458 of 458; the offset at 136 fails all 458 | yes |
+| D7200 | 0236 | byte 132 | 10,594 | 768 of 768 | no |
+| Z 30 | 0807 | byte 152 | 4 | 2 of 2; the offsets at 156 and 160 fail both | no |
 
 - On every other body the files are upright, and up to three places
   agree on them. Where the documentation gives a place, the body is a
@@ -756,6 +756,53 @@ allocations. [S][1][3][7] Its versions and lengths are in
 - The pitch and yaw are read beside the checked roll. The
   documentation gives them no range: read as signed, the Z 9's pitch
   lies beyond ±90 degrees on 1,022 of its 2,593 files.
+
+  Measured again on 2026-11-30, file by file, public / mine: on the
+  D7200's 4 / 10,590 files that hold the record, the Z 9's 3 / 2,590
+  and the Z 30's 4 / 0.
+  - **Each number is unsigned**, from 0 up to 360 degrees, as the
+    documentation types it. A camera tilted a little one way records a
+    pitch near 0, and the other way one near 360. The Z 9's pitch lies
+    above 180 degrees on 986 of its 2,593 files.
+  - **The roll** is near 90 where IFD0's orientation is 8: on 675 D7200
+    files, 456 Z 9 files and the Z 30's 2. It is near 270 where the
+    orientation is 6: on 93 D7200 files and 2 Z 9 files. So the picture
+    turned counterclockwise by the roll stands upright.
+  - **The D7200 records the roll alone.** Its pitch and yaw are
+    `FFFFFFFF` on every file.
+  - **The version and the offset's place hold from one firmware to the
+    next.** The D7200's ShotInfo is 0236 at firmware 1.01, 1.02 and
+    1.03, in four lengths from 13,676 to 13,864 bytes. Turned files
+    single the place out at each: 15, 100 and 653 files. The Z 9's is
+    0805 at firmware 1.00, 62,151 bytes on the 3 public files, and at
+    5.30, 63,397 bytes on my NEFs and 35,785 on my JPEGs. The public
+    files are upright, and hold level angles at the same place. The
+    offset follows the record: 60,139 at 1.00, and 60,709 and 33,097
+    at 5.30.
+  - **506 of my D7200 JPEGs hold a ShotInfo of 148 bytes**, whose
+    offset is 0. They hold no record.
+
+  raw-files reads the angles on the three bodies, where ShotInfo
+  carries the version the table gives, on any firmware. The version
+  stands in for the firmware
+  ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)):
+  a firmware that kept the version and moved the offset's place would
+  give wrong angles. Each file must also hold:
+  - an offset that lies after its own place, and points at twelve
+    bytes inside ShotInfo;
+  - three numbers that are not all zero;
+  - a roll under 360 degrees. A pitch or a yaw of 360 degrees or more
+    is none on its own.
+
+  The roll is not checked against the file's own orientation. A file
+  shot with the camera's rotation setting off records orientation 1
+  whatever its roll. Each angle is given as stored: the 32-bit number
+  over 65,536.
+
+  Only ShotInfo's head and the twelve bytes are read and decrypted.
+  On every file measured, they lie in 64 KiB blocks that opening the
+  file had already read: the 11 public files, my 2,590 Z 9 files and
+  my 10,590 D7200 files.
 - **Diffraction compensation and the other menu settings**: the
   settings' layouts change with each body and firmware, and wait for
   their own checks.
@@ -3235,7 +3282,8 @@ with StripOffsets. **[F]**
   the cap on one value, though the MakerNote entry's 993,826 bytes come
   within 6% of it
   ([ADR023](../../architecture-decisions/adr023-every-entry-a-file-records.md)).
-  ShotInfo is 63,397 bytes on every Z 9 file, and the XMP packet 32,768.
+  ShotInfo is 63,397 bytes on every Z 9 NEF of mine, and the XMP packet
+  32,768.
 - **The largest arrays** are IFD0's XMP (34,816 BYTEs) and a SubIFD's
   StripOffsets (1,231 LONGs). No RATIONAL entry has more than 6 values,
   no ASCII entry more than 65 bytes.
@@ -3304,6 +3352,7 @@ here holds. By the rule of section 4, on these files, public / mine:
 | ColorBalance's white balance levels | 0x0097 | 262 / 30,941 | raw-development values, which wait with raw sensor data; 0x000C gives the levels in the clear |
 | The focus distance | LensData byte 9 (0101 to 0203), 10 (0204), 11 and 78 (08xx) | 252 / 30,939 | no scale is documented, and no file holds Exif's SubjectDistance to check it |
 | The camera's roll, pitch and yaw, on bodies other than the Z 9, D7200 and Z 30 | ShotInfo's orientation record, from version 0231 | 144 / 0 | every file of those bodies is upright, so no file singles the place out ([section 7](#7-lensdata-and-shotinfo)) |
+| The D7200's pitch and yaw | the second and third number of ShotInfo's orientation record | 4 / 10,590 | `FFFFFFFF` on every file: the body records the roll alone |
 | The Nikon 1's lens model text | LensData 0401 at byte 394, 0402 at 395, 0403 at 684 | 15 / 0 | a copy of Exif's LensModel on 14 files; on a V1 behind the FT1 adapter it names the adapter, where Exif names the lens |
 | ShotInfo's firmware version | ShotInfo bytes 4 to 7, or 4 to 8, from 0210 | 228 / 30,524 | a copy of IFD0's Software |
 | ShotInfo's shutter count | ShotInfo, at a place that changes with the body | 247 / 30,909 | a copy of 0x00A7 |

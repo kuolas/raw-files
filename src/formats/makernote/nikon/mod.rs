@@ -27,6 +27,8 @@
 //!   ColorBalance and LensData, and decrypts them;
 //! - [`lens_data`] reads the lens's identifier and a Z lens's firmware
 //!   from LensData, through that key;
+//! - [`shot_info`] reads the camera's roll, pitch and yaw from ShotInfo,
+//!   through that key;
 //! - [`add_entries`](super::Reader::add_entries) lists both IFDs' entries
 //!   in the raw view, as the directories `MakerNote` and
 //!   `MakerNoteSub(0x0011)`.
@@ -48,6 +50,7 @@ mod lens_data;
 mod metadata;
 mod picture_control;
 mod settings;
+mod shot_info;
 #[cfg(test)]
 mod testing;
 
@@ -72,6 +75,7 @@ use crop::{CropHiSpeed, crop_hi_speed, in_crop, placed, placed_layout};
 use lens_data::{LensData, Plain};
 use metadata::{CropArea, crop_area, iso, lens_range, serial_number, world_time};
 use settings::{FromStandardTags, camera_settings};
+use shot_info::Angles;
 
 /// The Nikon MakerNote tag that records the ISO the picture was taken at
 /// (ISO): two SHORTs, the second of them the ISO.
@@ -455,6 +459,10 @@ mod rules {
 ///   opened, and checked against the range 0x0084 records and Exif's
 ///   focal length, with the lens type byte of 0x0083 as the identifier's
 ///   last byte ([`lens_data::read`]). Nothing standard records either.
+/// - **The camera's roll, pitch and yaw**, from ShotInfo's orientation
+///   record, decrypted with `key`, on the bodies whose files single out
+///   its place ([`shot_info::read`]). Only the record's head and the
+///   record are read. Nothing standard records them.
 /// - **The camera settings** that only the MakerNote records, and its white
 ///   balance setting, finer than Exif's, in place of the mode the Exif tags
 ///   gave when it names one ([`camera_settings`]). The color space is read
@@ -543,6 +551,11 @@ fn metadata<R: Read + Seek>(
         metadata.lens.identifier = identifier;
         metadata.lens.firmware = firmware;
     }
+    let model = metadata.camera.recorded_model.as_deref();
+    let Angles { roll, pitch, yaw } = shot_info::read(src, ifd, model, key)?;
+    metadata.camera_state.roll = roll;
+    metadata.camera_state.pitch = pitch;
+    metadata.camera_state.yaw = yaw;
     // An offset belongs to a time: without a capture or digitized time,
     // WorldTime gives nothing.
     if let Some(offset) = world_time(makernote) {
@@ -651,7 +664,7 @@ fn focus(
 mod tests {
     use super::testing::{
         ORDERS, Z9, af_info2, entry_at, exif_file, expected, jpeg_metadata_of, makernote_metadata,
-        metadata_of, nikon_file, retyped, tags_block, whole,
+        metadata_of, nikon_file, read_file, retyped, shot_info, tags_block, whole,
     };
     use super::*;
     use crate::camera_state::CameraState;
@@ -660,6 +673,7 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::formats::tiff_metadata;
     use crate::limits::Limits;
+    use crate::rational::Rational;
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{Order, UNDEFINED};
     use std::io::Cursor;
@@ -756,6 +770,116 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The camera's state that [`metadata`](fn@metadata) gives for a
+    /// file in byte order `order` of the body `model` whose MakerNote
+    /// holds `record` as its ShotInfo, read as `picture` with `key`.
+    fn state_with_shot_info(
+        order: Order,
+        model: &str,
+        record: &[u8],
+        picture: Picture,
+        key: Option<Key>,
+    ) -> CameraState {
+        let block = tags_block(order, |inner, ifd| {
+            inner.undefined(ifd, SHOT_INFO, record);
+        })
+        .0;
+        let (mut src, makernote, mut standard) =
+            read_file(exif_file(order, &block, whole(&block), |_, _| {}));
+        standard.metadata.camera.recorded_model = Some(model.to_owned());
+        metadata(&mut src, &makernote, standard, picture, key)
+            .unwrap()
+            .camera_state
+    }
+
+    #[test]
+    fn the_cameras_angles_are_read_from_shot_info_in_a_raw_file_and_a_jpeg() {
+        // 90.5, 358.25 and 271 degrees, each over 65,536, at the place a
+        // Z 9's offset points at.
+        let key = Key::new(0x1B, 0x4E);
+        let numbers = [5_931_008, 23_478_272, 17_760_256];
+        let record = shot_info(key, b"0805", 3000, (132, 2500), (2500, numbers));
+        let [roll, pitch, yaw] = numbers.map(|numerator| Rational {
+            numerator,
+            denominator: 65_536,
+        });
+        let expected = CameraState::default()
+            .with_roll(roll)
+            .with_pitch(pitch)
+            .with_yaw(yaw);
+        for order in ORDERS {
+            for picture in [Picture::Raw, Picture::Jpeg] {
+                assert_eq!(
+                    state_with_shot_info(order, "NIKON Z 9", &record, picture, Some(key)),
+                    expected,
+                    "{order:?}, {picture:?}"
+                );
+                // Another body, and a file that gives no key.
+                assert_eq!(
+                    state_with_shot_info(order, "NIKON Z 8", &record, picture, Some(key)),
+                    CameraState::default(),
+                    "{order:?}, {picture:?}"
+                );
+                assert_eq!(
+                    state_with_shot_info(order, "NIKON Z 9", &record, picture, None),
+                    CameraState::default(),
+                    "{order:?}, {picture:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_reader_failure_while_reading_the_angles_is_an_error() {
+        // The block placed so that ShotInfo's head lies before FAR and
+        // the orientation record, 500 bytes before its end, from FAR on:
+        // the value's byte 1000 is at FAR.
+        let order = Order::Little;
+        let key = Key::new(0x1B, 0x4E);
+        let numbers = [5_931_008, 23_478_272, 17_760_256];
+        let record = shot_info(key, b"0805", 3000, (132, 2500), (2500, numbers));
+        let block = tags_block(order, |inner, ifd| {
+            inner.undefined(ifd, SHOT_INFO, &record);
+        })
+        .0;
+        let at = FAR - (whole(&block) - 2000);
+        let bytes = nikon_file(order, at, &block, 0, |builder, exif| {
+            entry_at(builder, exif, MAKER_NOTE, UNDEFINED, at, whole(&block));
+        });
+        // The file is sound, for a reader that does not fail.
+        let (mut src, makernote, mut standard) = read_file(bytes.clone());
+        standard.metadata.camera.recorded_model = Some("NIKON Z 9".to_owned());
+        let state = metadata(&mut src, &makernote, standard, Picture::Raw, Some(key))
+            .unwrap()
+            .camera_state;
+        assert!(state.roll.is_some() && state.pitch.is_some() && state.yaw.is_some());
+
+        // The same file behind a reader that fails from FAR on, as a
+        // format's reader has it before it calls `metadata`.
+        let failing = |bytes: Vec<u8>| {
+            let limits = Limits::default();
+            let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
+            let file_block = tiff::Block::file(src.len());
+            let tree = walk(&mut src, &file_block, &limits).unwrap();
+            let makernote = read(&mut src, &tree, &limits)
+                .unwrap()
+                .expect("a MakerNote");
+            let mut standard = tiff_metadata::read(&mut src, &tree).unwrap();
+            standard.metadata.camera.recorded_model = Some("NIKON Z 9".to_owned());
+            (src, makernote, standard)
+        };
+        let (mut src, makernote, standard) = failing(bytes.clone());
+        let err = metadata(&mut src, &makernote, standard, Picture::Raw, Some(key))
+            .expect_err("the read fails");
+        assert_eq!(err.kind(), ErrorKind::Io, "{err:?}");
+        // Without a key the record is not read, and nothing fails.
+        let (mut src, makernote, standard) = failing(bytes);
+        let state = metadata(&mut src, &makernote, standard, Picture::Raw, None)
+            .unwrap()
+            .camera_state;
+        assert_eq!(state, CameraState::default());
     }
 
     #[test]

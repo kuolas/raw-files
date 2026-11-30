@@ -541,6 +541,39 @@ impl Ifd {
         skip_damage(entry.read_head(src, len.min(cap)))
     }
 
+    /// The `len` bytes of tag `tag`'s value from its byte `at` on, when
+    /// its type is UNDEFINED or BYTE: a part of a record, such as a field
+    /// that an offset in the record's head points at. `None` when the tag
+    /// is missing or has another type, and when the value ends before the
+    /// part does.
+    ///
+    /// Only those `len` bytes are read and allocated, wherever in the
+    /// value they lie, and never more than the cap the IFD was read
+    /// under: a part longer than the cap is `None`, since a part cut
+    /// short is not the part asked for.
+    ///
+    /// # Errors
+    ///
+    /// `Io` if the reader fails: the part lies inside the value, which
+    /// lies inside the file, as every kept entry's does, so nothing else
+    /// can go wrong.
+    pub(crate) fn part<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        tag: u16,
+        at: u32,
+        len: u32,
+    ) -> Result<Option<Vec<u8>>> {
+        let Some(entry) = self.entry_of_type(tag, &[FieldType::Undefined, FieldType::Byte]) else {
+            return Ok(None);
+        };
+        let within_value = at.checked_add(len).is_some_and(|end| end <= entry.len);
+        if !within_value || u64::from(len) > self.value_cap {
+            return Ok(None);
+        }
+        skip_damage(entry.read_part(src, at, len))
+    }
+
     /// The value of the tag `rule` names, in the rule's shape, when its
     /// entry has one of the rule's types and a count the shape takes.
     /// `None` when the tag is missing, has another type or another count,
@@ -726,6 +759,25 @@ impl Entry {
         match self.value {
             Value::Inline(field) => Ok(held(field, len)),
             Value::At(at) => src.bytes(at, u64::from(len)),
+        }
+    }
+
+    /// The `len` bytes of the entry's value from its byte `at` on, from
+    /// `src`, the source its IFD was read from. The caller has checked
+    /// that the value holds them: `at + len` is at most its length.
+    ///
+    /// # Errors
+    ///
+    /// As for [`read`](Self::read), but never `LimitExceeded`.
+    fn read_part<R: Read + Seek>(&self, src: &mut Source<R>, at: u32, len: u32) -> Result<Vec<u8>> {
+        match self.value {
+            Value::Inline(field) => {
+                let mut bytes = held(field, at.saturating_add(len));
+                // At most 4 for an inline value, so this only shortens.
+                bytes.drain(..usize::try_from(at).unwrap_or(usize::MAX).min(bytes.len()));
+                Ok(bytes)
+            }
+            Value::At(start) => src.bytes(start + u64::from(at), u64::from(len)),
         }
     }
 
@@ -2597,6 +2649,71 @@ mod tests {
             // Another type, or no such tag: none.
             assert_eq!(ifd.head(src, 0x0003, 8).unwrap(), None, "{order:?}");
             assert_eq!(ifd.head(src, 0x0004, 8).unwrap(), None, "{order:?}");
+        }
+    }
+
+    #[test]
+    fn part_reads_the_bytes_asked_for_alone_wherever_they_lie() {
+        for order in ORDERS {
+            // The fixture of the test of `head` above: a record of 1000
+            // bytes, far over a cap of 16 bytes, one of three bytes held
+            // in the entry, a LONG, a BYTE record and one of ten bytes
+            // stored out of line.
+            let record: Vec<u8> = (0..1000_u32).map(|v| (v % 251) as u8).collect();
+            let mut builder = TiffBuilder::new(order);
+            let ifd = builder.ifd();
+            builder
+                .raw(ifd, 0x0001, UNDEFINED, 1000, RawValue::Offset(1024))
+                .raw(ifd, 0x0002, UNDEFINED, 3, RawValue::Inline([7, 8, 9, 10]))
+                .raw(ifd, 0x0003, LONG, 1, RawValue::Inline(order.u32(5)))
+                .raw(ifd, 0x0005, BYTE, 2, RawValue::Inline([1, 2, 3, 4]))
+                .raw(ifd, 0x0006, UNDEFINED, 10, RawValue::Offset(2048));
+            builder.blob_at(2048, &record[100..110]);
+            builder.blob_at(1024, &record);
+            let built = builder.build();
+            let limits = Limits::default().with_max_value_bytes(16);
+            let (mut src, ifd, _) = read_with(order, &built, ifd, &limits);
+            let src = &mut src;
+            assert_eq!(ifd.invalid_entries(), 0, "{order:?}");
+
+            // A part far past the cap, which bounds its length alone.
+            assert_eq!(
+                ifd.part(src, 0x0001, 900, 12).unwrap().as_deref(),
+                Some(&record[900..912])
+            );
+            assert_eq!(
+                ifd.part(src, 0x0001, 0, 16).unwrap().as_deref(),
+                Some(&record[..16])
+            );
+            // The value's last bytes, and a part of no bytes at its end.
+            assert_eq!(
+                ifd.part(src, 0x0001, 988, 12).unwrap().as_deref(),
+                Some(&record[988..])
+            );
+            assert_eq!(ifd.part(src, 0x0001, 1000, 0).unwrap(), Some(vec![]));
+            // A part that ends after the value, or starts after it, and
+            // one whose end does not fit in 32 bits: none.
+            assert_eq!(ifd.part(src, 0x0001, 989, 12).unwrap(), None, "{order:?}");
+            assert_eq!(ifd.part(src, 0x0001, 1001, 0).unwrap(), None, "{order:?}");
+            assert_eq!(
+                ifd.part(src, 0x0001, u32::MAX, 12).unwrap(),
+                None,
+                "{order:?}"
+            );
+            // A part longer than the cap: none, not a part cut short.
+            assert_eq!(ifd.part(src, 0x0001, 0, 17).unwrap(), None, "{order:?}");
+            // A value held in the entry, or stored out of line and short.
+            assert_eq!(ifd.part(src, 0x0002, 1, 2).unwrap(), Some(vec![8, 9]));
+            assert_eq!(ifd.part(src, 0x0002, 0, 3).unwrap(), Some(vec![7, 8, 9]));
+            assert_eq!(ifd.part(src, 0x0002, 1, 3).unwrap(), None, "{order:?}");
+            assert_eq!(ifd.part(src, 0x0005, 1, 1).unwrap(), Some(vec![2]));
+            assert_eq!(
+                ifd.part(src, 0x0006, 4, 6).unwrap().as_deref(),
+                Some(&record[104..110])
+            );
+            // Another type, or no such tag: none.
+            assert_eq!(ifd.part(src, 0x0003, 0, 4).unwrap(), None, "{order:?}");
+            assert_eq!(ifd.part(src, 0x0004, 0, 4).unwrap(), None, "{order:?}");
         }
     }
 

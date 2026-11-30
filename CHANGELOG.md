@@ -826,6 +826,23 @@ does. An entry that can break a caller opens with **Breaking:**.
   a percentage, but reaches 108 on the files measured, so it is not
   cut at 100. Other bodies give `None`: no file can check the value,
   and only the ILCE-7M2's files show how it behaves.
+- `CameraState::roll`, `CameraState::pitch` and `CameraState::yaw`
+  give how the camera was held, on Nikon files, with `with_roll`,
+  `with_pitch` and `with_yaw` to build them
+  ([#247](https://github.com/kuolas/raw-files/issues/247)). Each is an
+  angle in degrees, from 0 up to 360, as a `Rational`: the 32-bit
+  number the file stores, over 65,536.
+  - They are read from the encrypted ShotInfo, on the D7200, the Z 9
+    and the Z 30. These are the bodies whose files single out the
+    record's place: a picture taken with the camera turned a quarter
+    turn records a roll near 90 or 270 there, as its orientation says.
+  - Turning the picture counterclockwise by the roll sets it upright.
+    A camera held almost level records a roll near 0 or near 360, so a
+    caller folds the number before it levels a picture.
+  - Only the roll is checked. The pitch and the yaw are read beside
+    it, and the D7200 records neither.
+  - Opening a file reads no more for them: on every file measured, the
+    bytes lie in blocks that opening had already read.
 
 ### Changed
 

@@ -4,19 +4,22 @@
 //!
 //! Besides how it was set, a camera records the state it was in for each
 //! picture, such as how many times it had released its shutter, how
-//! warm it was and how full its battery.
+//! warm it was, how full its battery and how it was held.
 //! [`CameraState`] holds these values, and
 //! [`Metadata::camera_state`](crate::Metadata::camera_state) gives them
 //! for a file. They are neither the camera's identity, which
 //! [`Camera`](crate::Camera) holds, nor a setting the photographer made,
 //! which [`CameraSettings`](crate::CameraSettings) holds.
 
+use crate::rational::Rational;
+
 /// The state the camera was in when it took the picture:
 ///
 /// - how many times it had released its shutter, and how many of those
 ///   releases were its mechanical shutter's;
 /// - the temperature around it and its own, on some Sony bodies;
-/// - the battery level, on the ILCE-7M2.
+/// - the battery level, on the ILCE-7M2;
+/// - how it was held, as its roll, pitch and yaw, on some Nikon bodies.
 ///
 /// Every value is `None` when the file does not record it or records it
 /// in a way that cannot be read. Each getter says which files give it.
@@ -64,6 +67,9 @@ pub struct CameraState {
     pub(crate) ambient_temperature: Option<i32>,
     pub(crate) camera_temperature: Option<i32>,
     pub(crate) battery_level: Option<u32>,
+    pub(crate) roll: Option<Rational>,
+    pub(crate) pitch: Option<Rational>,
+    pub(crate) yaw: Option<Rational>,
 }
 
 impl CameraState {
@@ -195,6 +201,89 @@ impl CameraState {
         self.battery_level
     }
 
+    /// How far the camera was turned about the axis of its lens, in
+    /// degrees, on a Nikon file: from 0, held level, up to 360.
+    ///
+    /// It is the first number of the orientation record in Nikon's
+    /// encrypted ShotInfo, decrypted, as stored: a 32-bit number over
+    /// 65,536. [`Rational::to_f64`] gives the degrees. It is read on the
+    /// D7200, the Z 9 and the Z 30, the bodies whose files single out the
+    /// record's place, as the
+    /// [NEF notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#7-lensdata-and-shotinfo)
+    /// describe.
+    ///
+    /// Turning the picture counterclockwise by the roll sets it upright.
+    /// A camera turned a quarter turn records a roll near 90 where the
+    /// picture's [`Orientation`](crate::Orientation) is `Rotate270`, and
+    /// near 270 where it is `Rotate90`: the measured files check the
+    /// roll at these two turns. A camera held almost level records a
+    /// roll near 0 or near 360, so a caller that levels a picture folds
+    /// the number first:
+    ///
+    /// ```
+    /// use raw_files::{CameraState, Rational};
+    ///
+    /// # fn main() -> Result<(), raw_files::ValueError> {
+    /// // 358.5 degrees as stored: a turn of 1.5 degrees the other way.
+    /// let stored = Rational::new(23_494_656, 65_536)?;
+    /// let state = CameraState::default().with_roll(stored);
+    /// let degrees = state.roll().map(Rational::to_f64);
+    /// let fold = |turn: f64| if turn > 180.0 { turn - 360.0 } else { turn };
+    /// assert_eq!(degrees.map(fold), Some(-1.5));
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// The orientation and the roll are recorded apart. A file shot with
+    /// the camera's rotation setting off records an upright orientation
+    /// whatever its roll.
+    ///
+    /// `None` where the file records no roll that raw-files reads:
+    ///
+    /// - a file of another maker's camera;
+    /// - a Nikon body other than the three, whose measured files are all
+    ///   upright, or record nothing there;
+    /// - a file that gives no key to decrypt ShotInfo with;
+    /// - a ShotInfo of another version than the body's measured files
+    ///   write, or one that holds no orientation record, as some D7200
+    ///   JPEGs' does;
+    /// - a record whose three numbers are all zero, or whose roll is 360
+    ///   degrees or more.
+    pub fn roll(&self) -> Option<Rational> {
+        self.roll
+    }
+
+    /// How far the camera was tilted up or down, in degrees, on a Nikon
+    /// file: from 0, held level, up to 360.
+    ///
+    /// It is the second number of the record that [`roll`](Self::roll)
+    /// describes, as stored: a 32-bit number over 65,536. A camera
+    /// tilted a little one way records a pitch near 0, and the other way
+    /// one near 360, to fold as the roll is. ExifTool's tag
+    /// documentation calls it the upward tilt. No measured file checks
+    /// which way it runs: only the roll is checked, and the pitch is
+    /// read beside it.
+    ///
+    /// `None` where the file gives no [`roll`](Self::roll), and on the
+    /// D7200, which records the roll alone.
+    pub fn pitch(&self) -> Option<Rational> {
+        self.pitch
+    }
+
+    /// The camera's yaw, in degrees, on a Nikon file: from 0 up to 360.
+    ///
+    /// It is the third number of the record that [`roll`](Self::roll)
+    /// describes, as stored: a 32-bit number over 65,536. ExifTool's tag
+    /// documentation describes it as the camera's yaw when it is held in
+    /// portrait orientation. No measured file checks what it measures:
+    /// only the roll is checked, and the yaw is read beside it.
+    ///
+    /// `None` where the file gives no [`roll`](Self::roll), and on the
+    /// D7200, which records the roll alone.
+    pub fn yaw(&self) -> Option<Rational> {
+        self.yaw
+    }
+
     /// Sets the shutter count, in place of any set before;
     /// [`shutter_count`](Self::shutter_count) reads it.
     #[must_use]
@@ -238,6 +327,30 @@ impl CameraState {
         self.battery_level = Some(level);
         self
     }
+
+    /// Sets the camera's roll, in degrees, in place of any set before;
+    /// [`roll`](Self::roll) reads it. The fraction is kept as given.
+    #[must_use]
+    pub fn with_roll(mut self, degrees: Rational) -> Self {
+        self.roll = Some(degrees);
+        self
+    }
+
+    /// Sets the camera's pitch, in degrees, in place of any set before;
+    /// [`pitch`](Self::pitch) reads it. The fraction is kept as given.
+    #[must_use]
+    pub fn with_pitch(mut self, degrees: Rational) -> Self {
+        self.pitch = Some(degrees);
+        self
+    }
+
+    /// Sets the camera's yaw, in degrees, in place of any set before;
+    /// [`yaw`](Self::yaw) reads it. The fraction is kept as given.
+    #[must_use]
+    pub fn with_yaw(mut self, degrees: Rational) -> Self {
+        self.yaw = Some(degrees);
+        self
+    }
 }
 
 #[cfg(test)]
@@ -252,6 +365,9 @@ mod tests {
         assert_eq!(state.ambient_temperature(), None);
         assert_eq!(state.camera_temperature(), None);
         assert_eq!(state.battery_level(), None);
+        assert_eq!(state.roll(), None);
+        assert_eq!(state.pitch(), None);
+        assert_eq!(state.yaw(), None);
     }
 
     #[test]
@@ -304,5 +420,48 @@ mod tests {
         );
         let state = empty.with_battery_level(108).with_battery_level(0);
         assert_eq!(state.battery_level(), Some(0));
+    }
+
+    #[test]
+    fn each_angle_is_set_alone_and_kept_as_given() {
+        let degrees = |numerator| Rational {
+            numerator,
+            denominator: 65_536,
+        };
+        let empty = CameraState::default();
+        assert_eq!(
+            empty.clone().with_roll(degrees(1)),
+            CameraState {
+                roll: Some(degrees(1)),
+                ..empty.clone()
+            }
+        );
+        assert_eq!(
+            empty.clone().with_pitch(degrees(2)),
+            CameraState {
+                pitch: Some(degrees(2)),
+                ..empty.clone()
+            }
+        );
+        assert_eq!(
+            empty.clone().with_yaw(degrees(3)),
+            CameraState {
+                yaw: Some(degrees(3)),
+                ..empty.clone()
+            }
+        );
+        // Not reduced, and no range asked of it: 720/2 stays 720/2.
+        let half_turns = Rational {
+            numerator: 720,
+            denominator: 2,
+        };
+        let state = empty
+            .with_roll(degrees(1))
+            .with_pitch(degrees(2))
+            .with_yaw(degrees(3))
+            .with_roll(half_turns);
+        assert_eq!(state.roll(), Some(half_turns));
+        assert_eq!(state.pitch(), Some(degrees(2)));
+        assert_eq!(state.yaw(), Some(degrees(3)));
     }
 }

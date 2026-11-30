@@ -7,7 +7,7 @@
 use std::io::Cursor;
 
 use super::block::{HEADER_AT, MakerNote, read};
-use super::cipher::read_key;
+use super::cipher::{Key, read_key};
 use super::{AF_INFO2, CROP_HI_SPEED, FOCUS_MODE, PREVIEW_IFD, Picture, metadata};
 use crate::container::tiff::tags::{
     IMAGE_LENGTH, IMAGE_WIDTH, JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE,
@@ -352,6 +352,29 @@ pub(super) fn jpeg_metadata_of(bytes: Vec<u8>, [width, height]: [u32; 2]) -> Met
     standard.metadata.image_size = Some(Size { width, height });
     let key = read_key(&mut src, &makernote, &standard.metadata).unwrap();
     metadata(&mut src, &makernote, standard, Picture::Jpeg, key).unwrap()
+}
+
+/// A ShotInfo of `len` bytes at `version`, as a camera stores it,
+/// encrypted with `key` after the version. Decrypted, it is all 0xEE,
+/// which is no angle wherever it is read, but the offset `offset` at
+/// `place` and the three `numbers` of the orientation record at
+/// `record_at`, each a 32-bit little-endian number.
+pub(super) fn shot_info(
+    key: Key,
+    version: &[u8; 4],
+    len: usize,
+    (place, offset): (usize, u32),
+    (record_at, numbers): (usize, [u32; 3]),
+) -> Vec<u8> {
+    let mut record = vec![0xEE; len];
+    record[..4].copy_from_slice(version);
+    record[place..place + 4].copy_from_slice(&offset.to_le_bytes());
+    for (i, number) in numbers.into_iter().enumerate() {
+        let at = record_at + 4 * i;
+        record[at..at + 4].copy_from_slice(&number.to_le_bytes());
+    }
+    key.apply(&mut record, 4);
+    record
 }
 
 /// A made-up serial number of seven digits, as the bodies from the

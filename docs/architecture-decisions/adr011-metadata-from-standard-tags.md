@@ -568,7 +568,8 @@ block records is read where the files check it, as
   - Sony's shutter count, from 0x9050, at the place its layout gives;
   - Sony's shutter used, its APS-C setting, and whether ISO was
     automatic;
-  - the camera's roll, pitch and yaw, from Nikon's ShotInfo;
+  - the camera's roll, pitch and yaw, from Nikon's ShotInfo, each an
+    angle in degrees as stored;
   - the ambient and camera temperatures and the battery level, from
     Sony's blocks, as recorded;
   - a picture's frame number in a burst and the shots since power-up,
