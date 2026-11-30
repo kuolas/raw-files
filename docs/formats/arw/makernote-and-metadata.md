@@ -786,7 +786,10 @@ gives none.
 
 **0x940E, the AF micro adjustment.** It is documented at byte 80 on the
 SLT bodies and 381 on the ILCA bodies. No plain tag of theirs holds it,
-so no file can check it, and it is not read.
+so no file can check it, and it is not read. Counted on 2026-11-30, 9
+public files of those bodies hold the record, one each of the SLT-A37,
+A57, A58, A65V, A77V and A99V and the ILCA-68, 77M2 and 99M2, and none of
+mine.
 
 ## 5. SR2Private and the SR2SubIFD
 
