@@ -733,6 +733,14 @@ does. An entry that can break a caller opens with **Breaking:**.
     F-mount lens is recorded there, and the focal length it records
     equals Exif's, where Exif records one. A Z lens behind a
     teleconverter, which no measured file shows, may fail that check.
+  - An E-mount lens on a Sony body gives it, from the enciphered record
+    0x940C. It is read only where the lens number that record holds
+    equals the one a second record, 0x9050 or 0x9416, names for an
+    E-mount lens. Of the 142 public files with an E-mount lens, 87 give
+    it, on 37 bodies. On the others nothing confirms the number: the
+    records hold 0 or differ, as on most of the ILCE-7RM2's and on every
+    ILCE-7M5's and ILCE-1M2's, or a body writes no second record that
+    names a lens, as the ILCE-7RM4A does.
   - The file stores the version as a 16-bit number. Its high byte is
     read as the major number and its low byte as the minor, as stored.
     No documentation says which is which, so `FirmwareVersion` has no

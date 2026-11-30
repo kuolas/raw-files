@@ -657,12 +657,10 @@ mod tests {
 /// frames.
 #[cfg(test)]
 mod samples {
-    use std::env;
-    use std::path::{Path, PathBuf};
-
     use super::*;
     use crate::entries::Directory;
     use crate::file::CameraFile;
+    use crate::testing::{listed_samples, sample};
     use LensIdentifier::{NikonF, NikonZ};
 
     /// A firmware version, as the samples hold them.
@@ -730,53 +728,11 @@ mod samples {
         ("nikon-e950.jpg", None, None, None),
     ];
 
-    /// The path of the downloaded sample `name`, found as the integration
-    /// tests find it (`tests/support/samples.rs`): in `RAW_FILES_SAMPLES`,
-    /// or in `raw-samples` at the crate's root. `None`, with a note, when
-    /// it has not been downloaded, unless `RAW_FILES_REQUIRE_SAMPLES=1`
-    /// asks for the samples ([`required`]): then a missing file fails.
-    /// Every Nikon sample is of the normal tier, which that switch
-    /// requires whatever `RAW_FILES_LARGE` says.
-    fn sample(name: &str) -> Option<PathBuf> {
-        let dir = match env::var_os("RAW_FILES_SAMPLES") {
-            Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-            _ => Path::new(env!("CARGO_MANIFEST_DIR")).join("raw-samples"),
-        };
-        let path = dir.join(name);
-        if path.is_file() {
-            return Some(path);
-        }
-        let note = format!(
-            "sample file {} is missing; scripts/fetch-samples.sh downloads it",
-            path.display()
-        );
-        assert!(
-            !required(),
-            "{note}, and RAW_FILES_REQUIRE_SAMPLES=1 requires it"
-        );
-        eprintln!("skipped: {note}");
-        None
-    }
-
-    /// Whether `RAW_FILES_REQUIRE_SAMPLES` asks for the samples, read as
-    /// the integration tests read it: unset or empty is no, `1` is yes,
-    /// and any other value is a mistake, which fails rather than lets a
-    /// run meant to require the samples pass without them.
-    fn required() -> bool {
-        match env::var_os("RAW_FILES_REQUIRE_SAMPLES") {
-            None => false,
-            Some(value) if value.is_empty() => false,
-            Some(value) if value == "1" => true,
-            Some(value) => {
-                panic!("RAW_FILES_REQUIRE_SAMPLES is {value:?}; set it to 1, or leave it unset")
-            }
-        }
-    }
-
     #[test]
     fn the_sample_files_give_their_lens() {
         for (name, version, identifier, firmware) in SAMPLES {
-            let Some(path) = sample(name) else {
+            // Every Nikon sample is of the normal tier.
+            let Some(path) = sample(name, false) else {
                 continue;
             };
             let file = CameraFile::open(&path).unwrap();
@@ -795,24 +751,17 @@ mod samples {
     }
 
     /// The table lists every Nikon file of `tests/samples.tsv`, in its
-    /// order. The list is checked only in the repository: the packaged
-    /// crate leaves `tests/` out but for three builders. The skip is keyed
-    /// on `fuzz/Cargo.toml`, as the focus tables' frames are, so that in
-    /// the repository a missing list fails rather than skips.
+    /// order, each of the normal tier, which the test above takes it for,
+    /// checked only in the repository ([`listed_samples`]).
     #[test]
     fn every_nikon_sample_has_a_row() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        if !root.join("fuzz/Cargo.toml").is_file() {
-            eprintln!("skipped: the list of samples is not in the packaged crate");
+        let Some(listed) = listed_samples("nikon") else {
             return;
-        }
-        let list = std::fs::read_to_string(root.join("tests/samples.tsv")).unwrap();
-        let listed: Vec<&str> = list
-            .lines()
-            .filter_map(|line| line.split('\t').nth(3))
-            .filter(|name| name.starts_with("nikon"))
+        };
+        let rows: Vec<(String, bool)> = SAMPLES
+            .iter()
+            .map(|row| (row.0.to_owned(), false))
             .collect();
-        let rows: Vec<&str> = SAMPLES.iter().map(|row| row.0).collect();
         assert_eq!(rows, listed);
     }
 }

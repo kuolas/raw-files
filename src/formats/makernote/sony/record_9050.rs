@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Sony's enciphered record 0x9050, and the values read from it: the
-//! shutter count, the shutter used and the APS-C capture setting.
+//! shutter count, the shutter used, the APS-C capture setting and the
+//! E-mount lens's number.
 //!
 //! 0x9050 is one of the MakerNote records Sony enciphers ([`cipher`]).
 //! Among other fields, it holds how many exposures the camera has made,
@@ -52,8 +53,15 @@
 //!   has no such setting, though most hold a 1 there. Layout b holds the
 //!   setting at one of five documented places, 276 among them, which the
 //!   documentation names for no body, and c and d hold none. No measured
-//!   raw of those bodies holds it on, and a cropped ILCE-7S raw holds it
-//!   off.
+//!   raw of the five bodies read holds it on, and a cropped ILCE-7S raw
+//!   holds it off;
+//! - **the E-mount lens's number**, a little-endian 16-bit number at byte
+//!   263 in layouts a and b, where byte 261, the lens's mount, is 2 for
+//!   E-mount. Layout c holds no lens, so it is read only on the bodies the
+//!   documentation gives b. The number is a claim the lens reader checks
+//!   against 0x940C's, a second record ([`lens`]).
+//!
+//! [`lens`]: super::lens
 //!
 //! [`cipher`]: super::cipher
 
@@ -69,12 +77,20 @@ use crate::rational::Rational;
 const TAG: u16 = 0x9050;
 
 /// Where a body's 0x9050 puts its fields: the layout its files pass.
+/// Layouts b and c hold the exposure time, the count and the shutter's
+/// words at the same places, so no file tells them apart, and only the
+/// documentation says which a body writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Layout {
     /// Layout a, of the older bodies.
     A,
-    /// Layout b or c: the two hold the fields read here at the same
-    /// places.
+    /// Layout b, as the documentation gives it to the body, whose files
+    /// pass b or c: its fields that c does not hold, the lens's, are read
+    /// too.
+    B,
+    /// Layout b or c, for a body the documentation gives c, or gives a
+    /// though its files pass b or c: only the fields the two share are
+    /// read.
     BOrC,
     /// Layout d, of the newest bodies, whose count is the mechanical
     /// shutter's.
@@ -82,7 +98,8 @@ enum Layout {
 }
 
 /// Each body's layout, by the Model its Exif records, in the order of
-/// the ARW notes' table (section 4). A body not listed gives no count.
+/// the ARW notes' table (section 4), the bodies documented as c set apart
+/// from b. A body not listed gives no value.
 const LAYOUTS: &[(&str, Layout)] = &[
     // Layout a.
     ("ILCA-68", Layout::A),
@@ -113,23 +130,24 @@ const LAYOUTS: &[(&str, Layout)] = &[
     ("SLT-A77V", Layout::A),
     ("SLT-A99V", Layout::A),
     ("UMC-R10C", Layout::A),
-    // Layout b or c, as documented.
-    ("ILCA-99M2", Layout::BOrC),
+    // Layout b, as documented.
+    ("ILCA-99M2", Layout::B),
+    ("ILCE-6100", Layout::B),
+    ("ILCE-6300", Layout::B),
+    ("ILCE-6400", Layout::B),
+    ("ILCE-6500", Layout::B),
+    ("ILCE-6600", Layout::B),
+    ("ILCE-7C", Layout::B),
+    ("ILCE-7M3", Layout::B),
+    ("ILCE-7RM2", Layout::B),
+    ("ILCE-7RM3", Layout::B),
+    ("ILCE-7RM4", Layout::B),
+    ("ILCE-7SM2", Layout::B),
+    ("ILCE-9", Layout::B),
+    ("ILCE-9M2", Layout::B),
+    // Layout b or c: c as documented.
     ("ILCE-1", Layout::BOrC),
-    ("ILCE-6100", Layout::BOrC),
-    ("ILCE-6300", Layout::BOrC),
-    ("ILCE-6400", Layout::BOrC),
-    ("ILCE-6500", Layout::BOrC),
-    ("ILCE-6600", Layout::BOrC),
-    ("ILCE-7C", Layout::BOrC),
-    ("ILCE-7M3", Layout::BOrC),
-    ("ILCE-7RM2", Layout::BOrC),
-    ("ILCE-7RM3", Layout::BOrC),
-    ("ILCE-7RM4", Layout::BOrC),
-    ("ILCE-7SM2", Layout::BOrC),
     ("ILCE-7SM3", Layout::BOrC),
-    ("ILCE-9", Layout::BOrC),
-    ("ILCE-9M2", Layout::BOrC),
     ("ILME-FX3", Layout::BOrC),
     // Layout b or c, though the documentation gives layout a.
     ("ILCE-6400A", Layout::BOrC),
@@ -163,30 +181,37 @@ fn layout(model: &str) -> Option<Layout> {
 }
 
 /// Where a layout puts the fields read: the exposure time, a
-/// little-endian 16-bit number, the count, and the shutter's three words,
-/// which layout d does not hold.
+/// little-endian 16-bit number, the count, the shutter's three words,
+/// which layout d does not hold, and the lens's mount, which only a and
+/// b hold, its number two bytes after it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Places {
     exposure_time: usize,
     count: usize,
     shutter: Option<usize>,
+    lens_mount: Option<usize>,
 }
 
 impl Layout {
     /// The places of `self`'s fields, as the documentation gives them.
     fn places(self) -> Places {
-        let (exposure_time, count, shutter) = match self {
-            Layout::A => (58, 50, Some(32)),
-            Layout::BOrC => (70, 58, Some(38)),
-            Layout::D => (26, 10, None),
+        let (exposure_time, count, shutter, lens_mount) = match self {
+            Layout::A => (58, 50, Some(32), Some(261)),
+            Layout::B => (70, 58, Some(38), Some(261)),
+            Layout::BOrC => (70, 58, Some(38), None),
+            Layout::D => (26, 10, None, None),
         };
         Places {
             exposure_time,
             count,
             shutter,
+            lens_mount,
         }
     }
 }
+
+/// The lens mount byte's value for an E-mount lens.
+const E_MOUNT: u8 = 2;
 
 /// How many bytes of the record are read: up to the end of the latest
 /// field read, the APS-C capture setting. Every measured record of a
@@ -235,6 +260,9 @@ pub(super) struct Fields {
     /// Whether the APS-C capture setting was on, on the bodies
     /// [`APS_C_CAPTURE`] lists.
     pub(super) aps_c_capture: Option<bool>,
+    /// The number of the E-mount lens the record names, never 0: a claim
+    /// to check against another record before it is read as the lens's.
+    pub(super) e_mount_lens: Option<u16>,
 }
 
 /// The values of the 0x9050 that `ifd`, a Sony MakerNote IFD, holds, in
@@ -284,6 +312,7 @@ pub(super) fn read<R: Read + Seek>(
         aps_c_capture: model
             .filter(|model| APS_C_CAPTURE.contains(model))
             .and_then(|_| aps_c_capture(&record)),
+        e_mount_lens: places.lens_mount.and_then(|at| e_mount_lens(&record, at)),
     })
 }
 
@@ -298,7 +327,7 @@ fn count(record: &[u8], layout: Layout, at: usize) -> Option<Count> {
     }
     let value = u32::from_le_bytes([low, middle, high, 0]);
     Some(match layout {
-        Layout::A | Layout::BOrC => Count::Exposures(value),
+        Layout::A | Layout::B | Layout::BOrC => Count::Exposures(value),
         Layout::D => Count::Mechanical(value),
     })
 }
@@ -322,4 +351,15 @@ fn aps_c_capture(record: &[u8]) -> Option<bool> {
         1 => Some(true),
         _ => None,
     }
+}
+
+/// The E-mount lens's number `record` holds two bytes after `at`, the
+/// lens mount's place, when the mount is E-mount and the number not 0.
+/// `None` otherwise, and when the record is too short for them.
+fn e_mount_lens(record: &[u8], at: usize) -> Option<u16> {
+    let &[mount, _, low, high] = record.get(at..at + 4)? else {
+        return None;
+    };
+    let number = u16::from_le_bytes([low, high]);
+    (mount == E_MOUNT && number != 0).then_some(number)
 }
