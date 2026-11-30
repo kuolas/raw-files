@@ -454,34 +454,43 @@ In order of authority: [S]
 
 Three MakerNote blocks are encrypted. The four-byte ASCII version at the
 start of each is never encrypted, and the version selects both whether
-decryption applies and where it starts. [S][1][3][5][7]
+decryption applies and where it starts. [S][1][3][5][7] Measured on
+2026-11-29 over the public samples and my own files, public / mine. A
+start is confirmed where the decrypted bytes hold a plain tag's value
+of the same file. **[F]**
 
-| Tag | Encrypted when | Decrypt from byte |
-|---|---|---|
-| 0x0097 ColorBalance | version 02xx (0100, 0102, 0103 are plain) | 4 for versions 0205, 0219 and 0221 to 0224; 284 for the other 02xx versions, including 0220 (ExifTool's ColorBalanceUnknown1, whose white balance it does not decode) |
-| 0x0098 LensData | version 0201 and later (0201 to 0204, 04xx, 08xx) | 4 |
-| 0x0091 ShotInfo | versions 02xx and 08xx | 4 |
+| Tag | Plain versions | Encrypted versions | Decrypt from byte |
+|---|---|---|---|
+| 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 files; 14 public Coolpix files hold a block whose first bytes are not digits | 02xx (0204 to 0246) and 08xx (0800 to 0811): 247 / 30,909 | 4; confirmed by the firmware's version at bytes 4 to 7, from 0210 on |
+| 0x0097 ColorBalance | 0100, 0102, 0103; and the Coolpix 0500 and 0502, whose white balance lies as recorded: 10 / 0 | 0204 to 0228, 0400 to 0405, 0800 to 0803: 262 / 30,941 | 284 at 0204, 0206 to 0217 and 0220; 4 at 0218, 0219, 0221 to 0224 and 0400 to 0405; confirmed by 0x000C's levels on 28,424 files. Not confirmed, where 0x000C's levels are not in 1/256 steps and were not compared: 0205 (4, as the sources give [S]), 0225 to 0228 (284 [S]); and 0601 and 08xx, whose start no source gives |
+| 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | 4; confirmed by the lens's range on every file that records one |
+
+The notes once called the Coolpix 0500 and 0502 encrypted. Their
+white balance lies at byte 5 or 6 as recorded, so they are plain. The
+COOLPIX A's 0601 gives no key, so whether it is encrypted is not
+known; it is counted with the encrypted versions. **[F]**
 
 0x00A8 FlashInfo and 0x00B7 AFInfo2 are not encrypted. [S][5] Encrypted
-ColorBalance first appeared on the D2X, D2Hs and D50 in 2005. [S][18] The
-0x0097 variants of the Nikon 1 (04xx) and Coolpix (05xx, 06xx) are
-encrypted but not decoded by the surveyed projects. [S][3][7]
+ColorBalance first appeared on the D2X, D2Hs and D50 in 2005. [S][18]
 
-Z-series ColorBalance (version 0800) is encrypted and no surveyed project
-maps its white balance offsets. [S][3][7] This does not matter in practice;
-see [section 6](#6-white-balance).
+Z-series ColorBalance (versions 0800 to 0803) is encrypted, and no
+surveyed project maps its white balance offsets. [S][3][7] This does
+not matter in practice; see [section 6](#6-white-balance).
 
 ## 5. The decryption algorithm
 
 The cipher is a small stream cipher over the block's bytes. It is symmetric
 (the same routine encrypts and decrypts) and three independent
-implementations describe it the same way. [S][3][6][7]
+implementations describe it the same way. [S][3][6][7] It holds on every
+measured file. **[F]**
 
 Inputs, all from the same file's MakerNote:
 
 - the serial number (tag 0x001D) as a decimal integer;
 - the shutter count (tag 0x00A7) as four bytes;
-- two fixed 256-byte substitution tables, T0 and T1, listed below.
+- two fixed tables of 256 entries each, T0 and T1, which no file
+  carries. raw-files measured its own copy of both on files:
+  [key-tables.md](key-tables.md).
 
 The keystream:
 
@@ -499,24 +508,31 @@ The keystream:
    The byte at offset n of the range is then decrypted with x_(n+1), so a
    block of which only a later part is needed can start there. [S][3]
 
-Where the tables live (cite only; do not copy them): ExifTool's
-`Nikon.pm` (the array named `@xlat`) [3], exiv2's `nikonmn_int.cpp` and
-`makernote_int.cpp` [6], LibRaw's `nikon.cpp` [7], and dcraw's `dcraw.c`
-[10]. All of these are under licenses incompatible with that of raw-files, or
-ambiguous in dcraw's case; see [Open questions](#11-open-questions).
+**The key is in the file.** The pair (a, x_0) is all a reader needs.
+Most files state it in the clear: LensData's range repeats the plain tag
+0x0084, and ShotInfo's firmware version repeats IFD0's Software. Of the
+65,536 possible pairs, exactly one fits on 259 of the 263 public files
+with an encrypted record and on 30,939 of my 30,941. Where both ways
+apply they give the same pair, on 140 public files and 30,517 of mine.
+[key-tables.md](key-tables.md) gives the procedure and what it measured.
+**[F]**
 
-Consequences for the parser:
+Consequences for the parser
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)):
 
 - The shutter count (0x00A7) sits after the encrypted blocks in IFD order.
   Parse the whole MakerNote IFD first, then decrypt. [S][7]
-- A wrong key produces garbage silently, never an error. Check decrypted
-  values for plausibility (for example white balance multipliers in a sane
-  range) and treat failure as "value absent". [I]
-- If the serial or shutter count is missing, skip decryption and carry on.
-  [I]
+- A wrong key produces garbage silently, never an error. A key from the
+  tables is checked against the file's own plain values where it states
+  them; a key they contradict gives no value. [I]
+- A file whose serial number names an empty entry of T0 will be read by its
+  own key, found as the tables were. A file that gives neither has no
+  encrypted value: one public file, and two of mine. **[F]**
 - rawspeed gives no white balance from a 0x0097 block that is too short.
   It needs at least 80 bytes at version 0100, 26 at 0103, 564 at 0204
-  and 284 at 0205. [S][8]
+  and 284 at 0205. [S][8] Version 0103 is 140 bytes on all three public
+  D70 and D70s files. Its four values at byte 20 end at byte 28, so the
+  26 is too short for them. **[F]**
 - dcraw decrypts a 324-byte part of ColorBalance, at versions 0200 to
   0216 only. [S][10] LibRaw also decrypts LensData above version 0200, and
   ShotInfo from version 0208. [S][7]
@@ -538,6 +554,19 @@ different key for a serial that contains letters. All four agree for
 all-digit serials. Which behavior is correct for a real body with a
 lettered serial is not settled. [S][I] The D200 and D40X are said to
 need 0x60. [S][3]
+
+The files settle part of it. Two public D200 files record an empty
+serial number, and one D50 file a letter and digits. Each file's own
+key is found as in [section 5](#5-the-decryption-algorithm):
+**[F]**
+
+- On the D50, a equals T0's entry 34, the 0x22 the first two rows give.
+- On the D200, a equals T0's entry 142. Entry 96, the 0x60 others give,
+  is not measured, so whether it holds the same value is open.
+
+raw-files needs no rule here: a file whose serial number is not all
+digits will be read by its own key
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 
 ## 6. White balance
 
@@ -595,26 +624,96 @@ full metadata reads these multipliers, and raw decoding uses them.
 
 ## 7. LensData and ShotInfo
 
-Neither is needed for previews, for the metadata raw-files reads from
-the plain tags or for decoding: full metadata reads what they hold once
-a decision on the tables allows it. They are documented here so that
-nobody decrypts them by accident.
+Neither is needed for previews or for decoding. Full metadata will
+read what they hold, value by value, where the files check it
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+raw-files reads none of it yet: "read" below says what it will read.
+Every count below is public / mine unless it says otherwise, measured
+on 2026-11-29 through each file's key
+([section 5](#5-the-decryption-algorithm)). **[F]**
 
-**LensData (0x0098).** A version-prefixed block (0100 is 9 bytes, 0101 and
-0201 to 0203 are 15, 0204 is 16, 0400 to 0403 are 459 to 879, 0800 and 0801
-are 58, 0802 is 108). It is encrypted from version 0201. Decrypted, older
-versions hold a lens ID, F-stops, min and max focal length and min and max
-aperture; focal lengths are 5 * 2^(b/24) mm and apertures 2^(b/24) for a
-stored byte b. Z bodies use little-endian u16 fields instead. [S][1][7]
+**LensData (0x0098).** A version-prefixed block, encrypted from version
+0201. Its lengths, as the files hold them (they replace the lengths
+these notes once gave):
+
+| Version | Bytes | Files | Bodies |
+|---|---|---|---|
+| 0100 | 20 | 1 / 0 | D100 |
+| 0101 | 31 | 5 / 0 | D2H, D70, D70s |
+| 0201 | 31 | 8 / 0 | D200, D2Hs, D2X, D2Xs, D50 |
+| 0202 | 32 | 4 / 0 | D40, D40X, D60, D80 |
+| 0203 | 32 | 20 / 0 | D3, D300, D3X, D700 |
+| 0204 | 33; 34 on the D600 and D610, 35 on the D3200, 36 on one D800E file, 41 on the Df | 118 / 28,338 | the DSLRs from the D90 and D300S to the D850 |
+| 0401, 0402 | 590 | 9 / 0 | Nikon 1 |
+| 0403 | 879 | 6 / 0 | Nikon 1 |
+| 0800, 0801, 0802 | 108 | 97 / 2,601 | the D6, the D780 and the Z bodies |
+
+Decrypted, the older versions hold a lens's identity in seven bytes.
+They are the lens number, the f-stops, the shortest and longest focal
+length, their apertures and the MCU version. Focal lengths are
+5 · 2^(b/24) mm and apertures 2^(b/24) for a stored byte b. [S][1][7]
+The 08xx versions hold the same seven bytes at byte 13 for an F-mount
+lens. They hold a Z lens's fields as little-endian u16 values from
+byte 48. Each field's
+check:
+
+| Field | Where | Check | Result |
+|---|---|---|---|
+| The range | the identity's four range bytes | equals 0x0084 within one step | agrees on 163 / 30,932; zero in both on 9 / 7 |
+| An F-mount lens in an 08xx record | 08xx, byte 13 on; bit 0 of byte 95 | the range as above, the Z fields zero | 16 / 2,599 |
+| A Z lens | 08xx: the lens number at 48, the focal length at 60, bit 0 of byte 95 clear | byte 60 equals Exif's focal length; the old layout zero | 81 / 0 |
+| A Nikon 1 lens's model text | 0401 at byte 394, 0402 at 395, 0403 at 684 | equals Exif's LensModel | 14 of 15 public files; one 0401 file differs |
+| The lens's firmware | 08xx bytes 52 and 53 | the layout's checks above; one value per lens on every file | 0x0100 or 0x0101 on 81 / 0 |
+| The focus distance | byte 9 (0101 to 0203), 10 (0204), 11 and 78 (08xx) | none: no file holds Exif's SubjectDistance, and no scale is documented | a named gap ([section 12.5](#125-what-the-view-leaves-out)) |
+
+The lens's firmware is read as two numbers from the documented
+little-endian value, the high byte first: 1.00 and 1.01. Which byte is
+the major number is not documented. [I]
 
 **ShotInfo (0x0091).** Model-specific tables selected by version (and
-sometimes by block size). It holds roll, pitch and yaw as fixed-point
-numbers, at offsets that depend on the version. This is the only
-orientation-like data in the MakerNote, and it is angle data, not the
-Exif Orientation value. ExifTool leaves a ShotInfo above 64 KB, seen on
-the Z 6III, out of an Exif segment it writes. That is a size limit, not
-a sign of a corrupt block: the block can be that large, so cap
-allocations. [S][1][3][7]
+sometimes by block size). ExifTool leaves a ShotInfo above 64 KB, seen
+on the Z 6III, out of an Exif segment it writes. That is a size limit,
+not a sign of a corrupt block: the block can be that large, so cap
+allocations. [S][1][3][7] Its versions and lengths are in
+[section 12.4](#124-the-encrypted-records). What the files check:
+
+- **The firmware's version**, at bytes 4 to 7 from 0210: its digits end
+  Software's on 228 / 30,524 files. It repeats Software, so it is not
+  read.
+- **The shutter count**, which 0x00A7 gives in the clear on every
+  release. ShotInfo's copy lies at one place on 31 of 60 pairs of body
+  and version, and is not read.
+- **The camera's roll, pitch and yaw**: three 32-bit little-endian
+  fixed-point numbers, the value / 65,536 degrees. [S][1] A 32-bit
+  offset in ShotInfo gives the record's place. The roll's quarter
+  turn is checked against IFD0's orientation. Nikon writes orientation
+  1 for an upside-down frame: one D7200 file has roll 180. An upright
+  file cannot tell the candidate places apart, so a place is read only
+  where files not upright single it out (ADR025):
+
+| Body | Offset at | Files, public and mine | Portraits agreeing | Documented |
+|---|---|---|---|---|
+| Z 9 | byte 132 | 2,593 | 458 of 458; the offset at 136 fails all 458 | yes |
+| D7200 | byte 132 | 10,594 | 768 of 768 | no |
+| Z 30 | byte 152 | 4 | 2 of 2; the offsets at 156 and 160 fail both | no |
+
+- On every other body the files are upright, and up to three places
+  agree on them. Where the documentation gives a place, the body is a
+  named gap, "documented place, upright files only":
+  - the D500, D850 and D7500 (160);
+  - the D780 and D6 (156);
+  - the D810 and Z 8 (132);
+  - the Z 6II and Z 7II (136 and 152);
+  - the Z 6III (136).
+- The D4S's documented record, at byte 13579, is all zero on its 7
+  files: a gap.
+- An all-zero record gives no angle.
+- The pitch and yaw are read beside the checked roll. The
+  documentation gives them no range: read as signed, the Z 9's pitch
+  lies beyond ±90 degrees on 1,022 of its 2,593 files.
+- **Diffraction compensation and the other menu settings**: the
+  settings' layouts change with each body and firmware, and wait for
+  their own checks.
 
 ## 8. Viewer metadata
 
@@ -2822,12 +2921,12 @@ MakerNote out of the critical path:
    return "absent" rather than an error for a MakerNote that does not parse.
    [I]
 3. **Do not implement decryption for the plain metadata.** The fields
-   above need no key, the substitution tables have no settled provenance
-   yet ([section 11](#11-open-questions)), and white balance for every
-   body of interest is available in plain form (0x000C). Defer 0x0097,
-   0x0098 and 0x0091 to full metadata, which reads what they hold,
-   0x0097's white balance multipliers among it, once a decision on the
-   tables allows it; raw decoding uses those multipliers, where older
+   above need no key, and white balance for every body of interest is
+   available in plain form (0x000C). 0x0097, 0x0098 and 0x0091 belong
+   to full metadata, which will read what they hold where the files
+   check it
+   ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+   Raw decoding uses 0x0097's white balance multipliers, where older
    bodies record them only there. [I]
 4. **Output size policy:** report the CropArea rectangle if present and
    plausible (inside the raw IFD dimensions); otherwise report the stored
@@ -2843,17 +2942,15 @@ MakerNote out of the critical path:
 
 ## 11. Open questions
 
-1. **Provenance of the decryption tables.** The two 256-byte tables are
-   published in GPL, LGPL, CDDL and Artistic projects and in dcraw, whose
-   header states that all of its code outside a single restricted (Foveon)
-   block is free for all uses; dcraw's license is nevertheless described as
-   ambiguous for the whole file elsewhere on this page. That is an input to
-   the decision, not legal advice. raw-files needs an independent derivation,
-   a source it can use, or a recorded legal decision, before any
-   capability touches encrypted blocks, full metadata the first. [10]
-2. **Non-numeric serial handling.** Which of the four conventions in
-   [section 5.1](#51-non-numeric-serial-numbers) is correct for a real
-   lettered serial. Checking a D50-family and a D200 sample would settle it.
+1. **Provenance of the decryption tables.** Answered: raw-files
+   measures its own on files, since each file states its key in the
+   clear ([key-tables.md](key-tables.md),
+   [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+   **[F]**
+2. **Non-numeric serial handling.** Answered: no convention is needed.
+   A file whose serial number is not all digits will be read by its own
+   key. The D50 and D200 files show which entry each key matches
+   ([section 5.1](#51-non-numeric-serial-numbers)). **[F]**
 3. **ColorBalance version 08xx (Z bodies).** Whether any Z body lacks
    0x000C, and whether the encrypted block holds anything useful.
 4. **BlackLevel (0x003D) channel order.** Whether the four values are in
@@ -3121,21 +3218,40 @@ to it and the cause (`Entries::skipped_directories`). On the NEF files:
 
 ShotInfo, ColorBalance and LensData are plain UNDEFINED entries to a
 TIFF reader; whether each is encrypted depends on the four-digit
-version at its start ([section 4](#4-encrypted-blocks)). The view gives
-their bytes as recorded and does not mark them
+version at its start ([section 4](#4-encrypted-blocks)).
+`CameraFile::read_value` gives their bytes as recorded, and no entry is
+marked
 ([ADR023](../../architecture-decisions/adr023-every-entry-a-file-records.md)).
-By the rule of section 4, on these files: **[F]**
+A second read, `CameraFile::read_deciphered_value`, will give a record
+decrypted
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+By the rule of section 4, on these files, public / mine: **[F]**
 
-| Record | Plain versions | Encrypted versions | Files with no version |
+| Record | Plain versions | Encrypted versions | No version |
 |---|---|---|---|
-| 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 31 public files | 02xx (0204 to 0246) and 08xx (0800 to 0811): 272 public files and all 11,376 of mine (0805 on every Z 9 file) | 13 public |
-| 0x0097 ColorBalance | 0100, 0102, 0103: 7 public files | 0204 to 0228, 0400 to 0405, 0500, 0502, 0601, 0800 to 0803: 295 public files and all of mine (0803 on every Z 9 file) | none |
-| 0x0098 LensData | 0100, 0101: 7 public files | 0201 to 0204, 0401 to 0403, 0800 to 0802: 288 public files and all of mine (0802 on every Z 9 file) | none |
+| 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 | 02xx (0204 to 0246) and 08xx (0800 to 0811): 247 / 30,909 | 14 / 0, Coolpix bodies |
+| 0x0097 ColorBalance | 0100, 0102, 0103, 0500, 0502: 10 / 0 | 0204 to 0228, 0400 to 0405, 0800 to 0803: 262 / 30,941; 0601 is not known | none |
+| 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | none |
 
 ### 12.5 What the view leaves out
 
-- **The content of the encrypted records**: their bytes only, until a
-  decision allows decrypting them (ADR016).
+- **What the encrypted records hold and the typed values will not
+  read.** `CameraFile::read_deciphered_value` will give each record
+  decrypted. Each value below is a named gap
+  ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)),
+  counted on the files of [section 7](#7-lensdata-and-shotinfo), public /
+  mine **[F]**:
+
+| Value | Where | Files, public / mine | Why it waits |
+|---|---|---|---|
+| A file with no key | ColorBalance, the only encrypted record these files hold | 1 / 2 | its serial number names an empty entry of the first key table, and no plain value gives its own key |
+| ColorBalance's white balance levels | 0x0097 | 262 / 30,941 | raw-development values, which wait with raw sensor data; 0x000C gives the levels in the clear |
+| The focus distance | LensData byte 9 (0101 to 0203), 10 (0204), 11 and 78 (08xx) | 252 / 30,939 | no scale is documented, and no file holds Exif's SubjectDistance to check it |
+| The camera's roll, pitch and yaw, on bodies other than the Z 9, D7200 and Z 30 | ShotInfo's orientation record, from version 0231 | 144 / 0 | every file of those bodies is upright, so no file singles the place out ([section 7](#7-lensdata-and-shotinfo)) |
+| ShotInfo's firmware version | ShotInfo bytes 4 to 7, from 0210 | 228 / 30,524 | a copy of IFD0's Software |
+| ShotInfo's shutter count | ShotInfo, at a place that changes with the body | 247 / 30,909 | a copy of 0x00A7 |
+| The D800's sequence number | ShotInfo byte 1308 | 8 / 0 | 0 on every file |
+| The menu and custom settings, diffraction compensation among them | ShotInfo, one layout per body and firmware | 247 / 30,909 | each layout needs its own check (ADR025) |
 - **The XMP packet** (IFD0 0x02BC, on 227 public files, the clone's 204
   and 23 fixtures, and 10,876 of mine) and **the ICC profile** (0x8773, 2 public files): their bytes
   only. raw-files reads the packet apart from the view, into
@@ -3174,7 +3290,7 @@ By the rule of section 4, on these files: **[F]**
 
 | Value | Where | Files, public / mine | Why it waits |
 |---|---|---|---|
-| Diffraction compensation | the menu settings of the encrypted ShotInfo, where the documentation places it [S][1]; no plain tag | none | it waits with the encrypted records (ADR016) |
+| Diffraction compensation | the menu settings of the encrypted ShotInfo, where the documentation places it [S][1]; no plain tag | none | it waits for the menu settings' own checks (ADR025) |
 | A Picture Control's number, and its bytes beside the documented fields | 0x0023 and 0x00BD: the bytes before the adjustment kind, and bytes 55, 56 and 75 to 107 of the 108-byte record | 262 / 48,428 | not documented; section 8.11 says what the files show |
 | A Picture Control of another version | 0x0023 | 0 / 0 | no file shows which layout it takes |
 | HDR's second level, and its "auto" | byte 7 of 0x0035 at 0100 and 0101; byte 4's code 48 | 10 / 14; 0 / 0 | the documentation does not say what the second level adds; 48 names neither on nor off |
