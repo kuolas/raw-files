@@ -461,7 +461,7 @@ of the same file. **[F]**
 
 | Tag | Plain versions | Encrypted versions | Decrypt from byte |
 |---|---|---|---|
-| 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 files; 14 public Coolpix files hold a block whose first bytes are not digits | 02xx (0204 to 0246) and 08xx (0800 to 0811): 247 / 30,909 | 4; confirmed by the firmware's version at bytes 4 to 7, from 0210 on |
+| 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 files; 14 public Coolpix files hold a block whose first bytes are not digits | 02xx (0204 to 0246) and 08xx (0800 to 0811): 247 / 30,909 | 4; confirmed by the firmware's version from byte 4, from 0210 on |
 | 0x0097 ColorBalance | 0100, 0102, 0103; and the Coolpix 0500 and 0502, whose white balance lies as recorded: 10 / 0 | 0204 to 0228, 0400 to 0405, 0800 to 0803: 262 / 30,941 | 284 at 0204, 0206 to 0217 and 0220; 4 at 0218, 0219, 0221 to 0224 and 0400 to 0405; confirmed by 0x000C's levels on 28,424 files. Not confirmed, where 0x000C's levels are not in 1/256 steps and were not compared: 0205 (4, as the sources give [S]), 0225 to 0228 (284 [S]); and 0601 and 08xx, whose start no source gives |
 | 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | 4; confirmed by the lens's range on every file that records one |
 
@@ -525,7 +525,7 @@ Consequences for the parser
 - A wrong key produces garbage silently, never an error. A key from the
   tables is checked against the file's own plain values where it states
   them; a key they contradict gives no value. [I]
-- A file whose serial number names an empty entry of T0 will be read by its
+- A file whose serial number names an empty entry of T0 is read by its
   own key, found as the tables were. A file that gives neither has no
   encrypted value: one public file, and two of mine. **[F]**
 - rawspeed gives no white balance from a 0x0097 block that is too short.
@@ -565,7 +565,7 @@ key is found as in [section 5](#5-the-decryption-algorithm):
   is not measured, so whether it holds the same value is open.
 
 raw-files needs no rule here: a file whose serial number is not all
-digits will be read by its own key
+digits is read by its own key
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 
 ## 6. White balance
@@ -652,6 +652,9 @@ Decrypted, the older versions hold a lens's identity in seven bytes.
 They are the lens number, the f-stops, the shortest and longest focal
 length, their apertures and the MCU version. Focal lengths are
 5 · 2^(b/24) mm and apertures 2^(b/24) for a stored byte b. [S][1][7]
+The seven bytes start at byte 6 at version 0100, at byte 11 from 0101
+to 0203, and at byte 12 at 0204. [S][1] The range check below confirms
+each encrypted version's place. **[F]**
 The 08xx versions hold the same seven bytes at byte 13 for an F-mount
 lens. They hold a Z lens's fields as little-endian u16 values from
 byte 48. Each field's
@@ -677,9 +680,10 @@ not a sign of a corrupt block: the block can be that large, so cap
 allocations. [S][1][3][7] Its versions and lengths are in
 [section 12.4](#124-the-encrypted-records). What the files check:
 
-- **The firmware's version**, at bytes 4 to 7 from 0210: its digits end
-  Software's on 228 / 30,524 files. It repeats Software, so it is not
-  read.
+- **The firmware's version**, from byte 4 from 0210: four characters,
+  such as `1.01`, or five where Software gives five, such as a Z 9's
+  `Ver.05.30`. Its digits end Software's on 228 / 30,524 files. It
+  repeats Software, so it is not read.
 - **The shutter count**, which 0x00A7 gives in the clear on every
   release. ShotInfo's copy lies at one place on 31 of 60 pairs of body
   and version, and is not read.
@@ -3248,7 +3252,7 @@ By the rule of section 4, on these files, public / mine: **[F]**
 | ColorBalance's white balance levels | 0x0097 | 262 / 30,941 | raw-development values, which wait with raw sensor data; 0x000C gives the levels in the clear |
 | The focus distance | LensData byte 9 (0101 to 0203), 10 (0204), 11 and 78 (08xx) | 252 / 30,939 | no scale is documented, and no file holds Exif's SubjectDistance to check it |
 | The camera's roll, pitch and yaw, on bodies other than the Z 9, D7200 and Z 30 | ShotInfo's orientation record, from version 0231 | 144 / 0 | every file of those bodies is upright, so no file singles the place out ([section 7](#7-lensdata-and-shotinfo)) |
-| ShotInfo's firmware version | ShotInfo bytes 4 to 7, from 0210 | 228 / 30,524 | a copy of IFD0's Software |
+| ShotInfo's firmware version | ShotInfo bytes 4 to 7, or 4 to 8, from 0210 | 228 / 30,524 | a copy of IFD0's Software |
 | ShotInfo's shutter count | ShotInfo, at a place that changes with the body | 247 / 30,909 | a copy of 0x00A7 |
 | The D800's sequence number | ShotInfo byte 1308 | 8 / 0 | 0 on every file |
 | The menu and custom settings, diffraction compensation among them | ShotInfo, one layout per body and firmware | 247 / 30,909 | each layout needs its own check (ADR025) |

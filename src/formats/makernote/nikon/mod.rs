@@ -23,6 +23,8 @@
 //!   point and the points it names;
 //! - [`crop`] reads CropHiSpeed, and places a focus point on a crop or
 //!   from the body's table;
+//! - [`cipher`] finds the key of the encrypted records, ShotInfo,
+//!   ColorBalance and LensData, and decrypts them;
 //! - [`add_entries`](super::Reader::add_entries) lists both IFDs' entries
 //!   in the raw view, as the directories `MakerNote` and
 //!   `MakerNoteSub(0x0011)`.
@@ -38,6 +40,7 @@
 
 mod af_info2;
 mod block;
+pub(in crate::formats) mod cipher;
 mod crop;
 mod metadata;
 mod picture_control;
@@ -248,6 +251,12 @@ const SHOOTING_MODE: u16 = 0x0089;
 /// spaces, as [`VARI_PROGRAM`]. No measured file holds both.
 const COOLPIX_SCENE_MODE: u16 = 0x008F;
 
+/// The Nikon MakerNote tag that records how the picture was shot
+/// (ShotInfo): an UNDEFINED record that starts with its version, four
+/// ASCII digits, in a layout each body and version sets. It is encrypted
+/// after the version at most versions ([`cipher`]).
+const SHOT_INFO: u16 = 0x0091;
+
 /// The Nikon MakerNote tag that records how the raw data is compressed
 /// (NEFCompression): one SHORT, a code of Nikon's own. The bodies before
 /// the Z bodies write it, and the Z fc and the Z 30; the other Z bodies
@@ -258,6 +267,23 @@ const NEF_COMPRESSION: u16 = 0x0093;
 /// reduction ran on the picture (NoiseReduction): ASCII text, `FPNR`
 /// where it ran and `OFF` where it did not.
 const NOISE_REDUCTION: u16 = 0x0095;
+
+/// The Nikon MakerNote tag that records the white balance's levels and
+/// more of the color (ColorBalance): an UNDEFINED record that starts with
+/// its version, four ASCII digits. It is encrypted from a byte its version
+/// gives at most versions ([`cipher`]).
+const COLOR_BALANCE: u16 = 0x0097;
+
+/// The Nikon MakerNote tag that records the lens's identity and state
+/// (LensData): an UNDEFINED record that starts with its version, four
+/// ASCII digits. It is encrypted after the version from version 0201
+/// ([`cipher`]).
+const LENS_DATA: u16 = 0x0098;
+
+/// The Nikon MakerNote tag that records how many pictures the camera has
+/// taken (ShutterCount): one LONG. With the serial number, it gives the
+/// key of the encrypted records ([`cipher`]).
+const SHUTTER_COUNT: u16 = 0x00A7;
 
 /// The Nikon MakerNote tag that records the scene mode on the DSLR and Z
 /// bodies (0x00AB, which ExifTool's documentation calls VariProgram):
@@ -345,6 +371,7 @@ mod rules {
         Rule::new(super::CROP_AREA, &[FieldType::Short, FieldType::Long]);
     pub(super) const COLOR_TEMPERATURE: Held<[u32; 1]> = Held::new(super::COLOR_TEMPERATURE, SHORT);
     pub(super) const LENS: Rule<[Rational; 4]> = Rule::new(super::LENS, &[FieldType::Rational]);
+    pub(super) const SHUTTER_COUNT: Held<[u32; 1]> = Held::new(super::SHUTTER_COUNT, LONG);
     pub(super) const AF_INFO: Held<[u8; 4]> = Held::new(super::AF_INFO, &[FieldType::Undefined]);
     pub(super) const SHOOTING_MODE: Held<[u32; 1]> = Held::new(super::SHOOTING_MODE, SHORT);
     pub(super) const AF_TUNE: Held<[u8; 4]> = Held::new(super::AF_TUNE, &[FieldType::Undefined]);
