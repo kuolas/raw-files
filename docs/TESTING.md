@@ -45,9 +45,10 @@ and runs none of them.
 | `write_fuzz_seeds`, in `src/container/tiff/robustness.rs` | Writes the seeds of the `tiff_walk` fuzz target again | `cargo test write_fuzz_seeds -- --ignored` |
 | `write_fuzz_seeds`, in `src/container/jpeg/mod.rs` | Writes the seeds of the `jpeg_probe` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
+| `write_fuzz_seeds`, in `src/formats/makernote/nikon/cipher.rs` | Writes the seeds of the `decipher` fuzz target again | The same command |
 
-The three seed writers run after a fixture, a stub or a packet changes; the
-command, from the repository root, runs all three.
+The four seed writers run after a fixture, a stub, a packet or a record
+changes; the command, from the repository root, runs all four.
 [`fuzz/seeds/README.md`](../fuzz/seeds/README.md) says what the seeds
 are.
 
@@ -152,17 +153,18 @@ rustup toolchain install nightly
 cargo install cargo-fuzz
 ```
 
-There are five targets:
+There are eight targets:
 
 | Target | What it reads | Its seeds |
 |---|---|---|
 | `tiff_walk` | The input as a TIFF file: the header, the walk, and every value of every IFD found | `fuzz/seeds/tiff_walk` |
 | `jpeg_probe` | The search for a JPEG preview's frame header | `fuzz/seeds/jpeg_probe` |
 | `jpeg_segments` | The input as a JPEG file: the walk over its segments, the TIFF structure of its Exif segment with every value in it, the index of its MPF segment, and its segments of Photoshop's image resources joined and walked | `fuzz/seeds/jpeg_segments` |
-| `open` | The input opened as a caller would: its metadata, its focus points and layout placed on a preview, every preview, and every entry of its directories with its value | `fuzz/seeds/open`, `fuzz/seeds/tiff_walk` and `fuzz/seeds/jpeg_segments` |
+| `open` | The input opened as a caller would: its metadata, its focus points and layout placed on a preview, every preview, and every entry of its directories with its value, deciphered where its maker hides it | `fuzz/seeds/open`, `fuzz/seeds/tiff_walk` and `fuzz/seeds/jpeg_segments` |
 | `xmp` | The input as an XMP packet: the XML reader, the RDF walk, and every value at every depth through each getter | `fuzz/seeds/xmp` |
 | `iim` | The input as an IIM block: the dataset reader, every dataset looked up, and every IPTC Core value | `fuzz/seeds/iim` |
 | `photoshop` | The input as a list of Photoshop's image resources: the walk that finds the IIM block, then the block read as `iim` reads one | `fuzz/seeds/photoshop` |
+| `decipher` | The input deciphered whole by Sony's cipher, then split into a Nikon file's clues and records: the key searched for, and each record decrypted with it | `fuzz/seeds/decipher` |
 
 The seeds are a few valid files, committed in
 [`fuzz/seeds/`](../fuzz/seeds/README.md), which says what each folder

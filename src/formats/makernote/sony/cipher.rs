@@ -45,6 +45,16 @@ pub(in crate::formats) fn decipher(record: &mut [u8]) {
     }
 }
 
+/// Deciphers `data` as one record, and checks that enciphering it again
+/// by the rule gives `data` back: the fuzz target's Sony part.
+#[cfg(any(test, fuzzing))]
+pub(in crate::formats) fn fuzz(data: &[u8]) {
+    let mut record = data.to_vec();
+    decipher(&mut record);
+    let again: Vec<u8> = record.iter().map(|&b| stored(b)).collect();
+    assert_eq!(again, data, "enciphering a deciphered record gives it back");
+}
+
 /// The plain byte of each stored byte, by the stored byte.
 static INVERSE: [u8; 256] = inverse();
 
