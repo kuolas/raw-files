@@ -60,7 +60,7 @@ use crate::formats::tiff_previews;
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::location::{Altitude, Direction, Latitude, Location, Longitude, North};
-use crate::metadata::{Exposure, Lens, Metadata};
+use crate::metadata::{Exposure, Lens, Metadata, SubjectDistance};
 use crate::rational::{Rational, SignedRational};
 
 /// The rules of the standard tags this reader reads: each tag's number,
@@ -126,6 +126,8 @@ mod rules {
         Rule::new(tags::EXPOSURE_TIME, RATIONAL);
     pub(super) const F_NUMBER: Rule<First<Rational>> = Rule::new(tags::F_NUMBER, RATIONAL);
     pub(super) const FOCAL_LENGTH: Rule<First<Rational>> = Rule::new(tags::FOCAL_LENGTH, RATIONAL);
+    pub(super) const SUBJECT_DISTANCE: Rule<First<Rational>> =
+        Rule::new(tags::SUBJECT_DISTANCE, RATIONAL);
     pub(super) const EXPOSURE_BIAS_VALUE: Rule<First<SignedRational>> =
         Rule::new(tags::EXPOSURE_BIAS_VALUE, &[FieldType::SRational]);
     pub(super) const FOCAL_LENGTH_IN_35MM_FILM: Held<[u32; 1]> =
@@ -630,7 +632,8 @@ fn exif_time<R: Read + Seek>(
 /// - the exposure time, the f-number and the focal length, as [`rational`]
 ///   reads them, and the exposure bias, as [`signed_rational`] reads it;
 /// - the focal length in 35 mm terms, as [`focal_length_in_35mm_film`]
-///   reads it.
+///   reads it;
+/// - the subject distance, as [`subject_distance`] reads it.
 ///
 /// # Errors
 ///
@@ -643,7 +646,26 @@ fn exposure<R: Read + Seek>(src: &mut Source<R>, exif: &Ifd) -> Result<Exposure>
         focal_length: rational(src, exif, rules::FOCAL_LENGTH)?,
         focal_length_in_35mm_film: focal_length_in_35mm_film(exif),
         exposure_bias: signed_rational(src, exif, rules::EXPOSURE_BIAS_VALUE)?,
+        subject_distance: subject_distance(src, exif)?,
     })
+}
+
+/// How far away the subject was, from the Exif IFD `exif`'s
+/// SubjectDistance, of type RATIONAL, its first fraction read whatever
+/// the count, as the exposure's other fractions are
+/// ([`SubjectDistance::from_exif`]). Its numerator alone says infinity,
+/// so it is not read through [`rational`], which drops a zero
+/// denominator first.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn subject_distance<R: Read + Seek>(
+    src: &mut Source<R>,
+    exif: &Ifd,
+) -> Result<Option<SubjectDistance>> {
+    let recorded = exif.get(src, rules::SUBJECT_DISTANCE)?;
+    Ok(recorded.and_then(SubjectDistance::from_exif))
 }
 
 /// The focal length in 35 mm terms, in whole millimeters, from the Exif
@@ -1590,6 +1612,7 @@ mod tests {
             focal_length: Some(fraction(180, 10)),
             focal_length_in_35mm_film: Some(18),
             exposure_bias: Some(signed_fraction(0, 6)),
+            subject_distance: None,
         }
     }
 
@@ -3275,13 +3298,41 @@ mod tests {
     }
 
     #[test]
+    fn the_subject_distance_is_read_as_exif_defines_it() {
+        let distance = |value: (u32, u32)| {
+            exposure(|builder, exif| {
+                builder.rational(exif, SUBJECT_DISTANCE, &[value]);
+            })
+            .subject_distance
+        };
+        assert_eq!(
+            distance((25, 10)),
+            Some(SubjectDistance::Meters(fraction(25, 10)))
+        );
+        // A numerator of 0xFFFFFFFF is infinity, whatever the denominator.
+        assert_eq!(distance((u32::MAX, 1)), Some(SubjectDistance::Infinity));
+        assert_eq!(distance((u32::MAX, 0)), Some(SubjectDistance::Infinity));
+        // A numerator of 0 is a distance not known, and a denominator of 0
+        // no distance either.
+        assert_eq!(distance((0, 1)), None);
+        assert_eq!(distance((25, 0)), None);
+        // Of another type than RATIONAL, or missing: none.
+        let signed = exposure(|builder, exif| {
+            builder.srational(exif, SUBJECT_DISTANCE, &[(25, 10)]);
+        });
+        assert_eq!(signed.subject_distance, None);
+        assert_eq!(exposure(|_, _| {}).subject_distance, None);
+    }
+
+    #[test]
     fn a_fraction_with_several_values_gives_its_first() {
         let read = exposure(|builder, exif| {
             builder
                 .rational(exif, EXPOSURE_TIME, &[(1, 50), (1, 100)])
                 .rational(exif, F_NUMBER, &[(56, 10), (80, 10)])
                 .rational(exif, FOCAL_LENGTH, &[(180, 10), (500, 10)])
-                .srational(exif, EXPOSURE_BIAS_VALUE, &[(-3, 10), (0, 6)]);
+                .srational(exif, EXPOSURE_BIAS_VALUE, &[(-3, 10), (0, 6)])
+                .rational(exif, SUBJECT_DISTANCE, &[(25, 10), (u32::MAX, 1)]);
         });
         assert_eq!(
             read,
@@ -3292,6 +3343,7 @@ mod tests {
                 focal_length: Some(fraction(180, 10)),
                 focal_length_in_35mm_film: None,
                 exposure_bias: Some(signed_fraction(-3, 10)),
+                subject_distance: Some(SubjectDistance::Meters(fraction(25, 10))),
             }
         );
     }

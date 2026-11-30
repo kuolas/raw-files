@@ -1361,6 +1361,7 @@ of ExifTool's code is in raw-files.
 | Raw image size | none | 0x202E Quality, its first value | 20 files, of the ILCE-7RM3, the RX100M6 and every later body; APS-C and medium cannot be told apart |
 | Color space | Exif 0xA001 ColorSpace and the Interoperability IFD's InteropIndex | none plain on the ARW bodies | Exif on every file |
 | Focal length in 35 mm terms | Exif 0xA405 FocalLengthIn35mmFilm | none | every file but the F828's and the R1's |
+| Subject distance | Exif 0x9206 SubjectDistance | none read | on no file |
 | Software | IFD0 0x0131 Software | none | every file but the F828's and the R1's |
 
 The standard tags: [P][30] (4.6.5.4.4, p. 42; 4.6.6.2.1, p. 47;
@@ -1526,6 +1527,12 @@ block (0x0114) says Adobe RGB too, agreeing with `R03` **[S]**.
 in millimeters, and 0 means unknown. [P][30] (4.6.6.7.39, p. 70) It is
 on every file but the F828's and the R1's, and is 0 on the ILCE-7S
 with its manual lens (file 1582) **[F]**.
+
+**Subject distance.** Exif 0x9206 SubjectDistance is one RATIONAL in
+meters: a numerator of 0xFFFFFFFF means infinity, and one of 0 a
+distance not known. [P][30] (4.6.6.7.18, p. 60) raw-files reads it by
+that text, checked on files built in its tests: no Sony file measured
+records it **[F]**.
 
 **Software and firmware.** IFD0's Software is on every file but the
 F828's and the R1's, and holds the body's own name and its firmware

@@ -1007,8 +1007,8 @@ impl Metadata {
 }
 
 /// The exposure of a picture: its sensitivity, how long and how wide the
-/// lens was open, at what focal length, also in 35 mm terms, and the
-/// compensation chosen.
+/// lens was open, at what focal length, also in 35 mm terms, the
+/// compensation chosen, and how far away the subject was.
 ///
 /// Every value is `None` when the file does not record it or records it in
 /// a way that cannot be read. A zero ISO, exposure time, f-number, focal
@@ -1058,6 +1058,7 @@ pub struct Exposure {
     pub(crate) focal_length: Option<Rational>,
     pub(crate) focal_length_in_35mm_film: Option<u32>,
     pub(crate) exposure_bias: Option<SignedRational>,
+    pub(crate) subject_distance: Option<SubjectDistance>,
 }
 
 impl Exposure {
@@ -1119,6 +1120,18 @@ impl Exposure {
         self.exposure_bias
     }
 
+    /// How far away the subject was: Exif's SubjectDistance, a distance
+    /// in meters as stored, such as 25/10 for 2.5 m, or infinity.
+    ///
+    /// Exif writes a numerator of 0 for a distance the camera did not
+    /// know, and the readers give `None`, as they do for a denominator of
+    /// 0. A numerator of 0xFFFFFFFF is infinity, whatever the
+    /// denominator, as Exif defines it. No Nikon or Sony file measured
+    /// records the tag.
+    pub fn subject_distance(&self) -> Option<SubjectDistance> {
+        self.subject_distance
+    }
+
     /// Sets the ISO sensitivity, in place of any set before;
     /// [`iso`](Self::iso) reads it.
     #[must_use]
@@ -1167,6 +1180,76 @@ impl Exposure {
     pub fn with_exposure_bias(mut self, ev: SignedRational) -> Self {
         self.exposure_bias = Some(ev);
         self
+    }
+
+    /// Sets how far away the subject was, in place of any distance set
+    /// before; [`subject_distance`](Self::subject_distance) reads it.
+    #[must_use]
+    pub fn with_subject_distance(mut self, distance: SubjectDistance) -> Self {
+        self.subject_distance = Some(distance);
+        self
+    }
+}
+
+/// How far away the subject of a picture was, as Exif's SubjectDistance
+/// records it: a distance in meters, or infinity.
+///
+/// A distance the camera did not know is no `SubjectDistance`: the
+/// readers give `None` for it. Exif defines these two cases and no other,
+/// so the enum is exhaustive.
+///
+/// [`Meters`](Self::Meters) holds the fraction as stored, so `25/10` and
+/// `5/2` are not equal, as for every [`Rational`], and the enum has no
+/// order. A caller sorts by [`to_meters`](Self::to_meters). A value built
+/// in a test may hold any fraction, a zero among them; the readers never
+/// give a zero numerator or denominator.
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::{Rational, SubjectDistance};
+///
+/// # fn main() -> Result<(), raw_files::ValueError> {
+/// let near = SubjectDistance::Meters(Rational::new(25, 10)?);
+/// let text = match near {
+///     SubjectDistance::Meters(meters) => format!("{} m", meters.to_f64()),
+///     SubjectDistance::Infinity => "infinity".to_string(),
+/// };
+/// assert_eq!(text, "2.5 m");
+/// assert!(near.to_meters() < SubjectDistance::Infinity.to_meters());
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SubjectDistance {
+    /// A distance in meters, as stored, such as `25/10` for 2.5 m.
+    Meters(Rational),
+    /// Infinity: Exif's numerator of 0xFFFFFFFF.
+    Infinity,
+}
+
+impl SubjectDistance {
+    /// The distance in meters, as a floating-point number to sort or
+    /// compare by: [`f64::INFINITY`] for [`Infinity`](Self::Infinity).
+    /// The fraction of a value built with a zero denominator gives what
+    /// [`Rational::to_f64`] gives for it.
+    pub fn to_meters(self) -> f64 {
+        match self {
+            Self::Meters(meters) => meters.to_f64(),
+            Self::Infinity => f64::INFINITY,
+        }
+    }
+
+    /// The distance Exif's SubjectDistance `recorded` gives: infinity
+    /// for a numerator of 0xFFFFFFFF, whatever the denominator, then
+    /// `None` for a numerator or a denominator of 0, then the distance
+    /// in meters (CIPA DC-008-2026, 4.6.6.7.18, p. 60). The standard tests
+    /// the numerator alone, so infinity comes first.
+    pub(crate) fn from_exif(recorded: Rational) -> Option<Self> {
+        if recorded.numerator == u32::MAX {
+            return Some(Self::Infinity);
+        }
+        Rational::known(recorded.numerator, recorded.denominator).map(Self::Meters)
     }
 }
 
@@ -1560,8 +1643,8 @@ mod tests {
     use crate::testing::{point, size, z9_focus, z9_focus_from};
 
     /// An exposure of 1/320 s at f/9, 14 mm, 14 mm in 35 mm terms too on a
-    /// full-frame body, and ISO 64, with -2/3 EV of compensation, as a
-    /// camera stores it.
+    /// full-frame body, and ISO 64, with -2/3 EV of compensation and a
+    /// subject 2.5 m away, as a camera stores it.
     fn z9_exposure() -> Exposure {
         Exposure {
             iso: Some(64),
@@ -1573,6 +1656,7 @@ mod tests {
                 numerator: -4,
                 denominator: 6,
             }),
+            subject_distance: Some(SubjectDistance::Meters(fraction(25, 10))),
         }
     }
 
@@ -1585,6 +1669,7 @@ mod tests {
         assert_eq!(exposure.focal_length(), None);
         assert_eq!(exposure.focal_length_in_35mm_film(), None);
         assert_eq!(exposure.exposure_bias(), None);
+        assert_eq!(exposure.subject_distance(), None);
     }
 
     #[test]
@@ -1601,6 +1686,10 @@ mod tests {
                 numerator: -4,
                 denominator: 6,
             })
+        );
+        assert_eq!(
+            exposure.subject_distance(),
+            Some(SubjectDistance::Meters(fraction(25, 10)))
         );
     }
 
@@ -1707,6 +1796,42 @@ mod tests {
         );
         // As stored, not reduced: 140/10 is not 14/1.
         assert_ne!(lens.min_focal_length(), Some(fraction(14, 1)));
+    }
+
+    #[test]
+    fn exif_says_infinity_by_the_numerator_alone() {
+        let recorded = |numerator, denominator| {
+            SubjectDistance::from_exif(Rational {
+                numerator,
+                denominator,
+            })
+        };
+        assert_eq!(recorded(u32::MAX, 1), Some(SubjectDistance::Infinity));
+        assert_eq!(recorded(u32::MAX, 0), Some(SubjectDistance::Infinity));
+        assert_eq!(recorded(u32::MAX, 100), Some(SubjectDistance::Infinity));
+        assert_eq!(recorded(0, 1), None);
+        assert_eq!(recorded(0, 0), None);
+        assert_eq!(recorded(25, 0), None);
+        assert_eq!(
+            recorded(25, 10),
+            Some(SubjectDistance::Meters(fraction(25, 10)))
+        );
+        // One below infinity is a distance.
+        assert_eq!(
+            recorded(u32::MAX - 1, 1),
+            Some(SubjectDistance::Meters(fraction(u32::MAX - 1, 1)))
+        );
+    }
+
+    #[test]
+    fn a_subject_distance_gives_its_meters_to_sort_by() {
+        assert_eq!(SubjectDistance::Meters(fraction(25, 10)).to_meters(), 2.5);
+        assert_eq!(SubjectDistance::Infinity.to_meters(), f64::INFINITY);
+        // As stored, so equal distances stored apart are not equal.
+        let a = SubjectDistance::Meters(fraction(25, 10));
+        let b = SubjectDistance::Meters(fraction(5, 2));
+        assert_ne!(a, b);
+        assert_eq!(a.to_meters(), b.to_meters());
     }
 
     #[test]
@@ -2366,6 +2491,15 @@ mod tests {
                         ..start.clone()
                     },
                 ),
+                (
+                    start
+                        .clone()
+                        .with_subject_distance(SubjectDistance::Infinity),
+                    Exposure {
+                        subject_distance: Some(SubjectDistance::Infinity),
+                        ..start.clone()
+                    },
+                ),
             ];
             for (place, (built, expected)) in cases.into_iter().enumerate() {
                 assert_eq!(built, expected, "builder {place} from {start:?}");
@@ -2575,7 +2709,7 @@ mod tests {
             .with_comment("Painted from a window")
     }
 
-    /// [`z9_exposure`] built through the six builders.
+    /// [`z9_exposure`] built through the seven builders.
     fn z9_exposure_built() -> Exposure {
         Exposure::default()
             .with_iso(64)
@@ -2587,6 +2721,7 @@ mod tests {
                 numerator: -4,
                 denominator: 6,
             })
+            .with_subject_distance(SubjectDistance::Meters(fraction(25, 10)))
     }
 
     #[test]
@@ -2616,8 +2751,9 @@ mod tests {
             .with_exposure_bias(SignedRational {
                 numerator: 1,
                 denominator: 1,
-            });
-        // The Z 9's values, each set after a value of 1.
+            })
+            .with_subject_distance(SubjectDistance::Infinity);
+        // The Z 9's values, each set after a value of 1, or infinity.
         let exposure = exposure
             .with_iso(64)
             .with_exposure_time(fraction(10, 3200))
@@ -2627,7 +2763,8 @@ mod tests {
             .with_exposure_bias(SignedRational {
                 numerator: -4,
                 denominator: 6,
-            });
+            })
+            .with_subject_distance(SubjectDistance::Meters(fraction(25, 10)));
         assert_eq!(exposure, z9_exposure());
 
         let earlier = Metadata::default()

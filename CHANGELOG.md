@@ -738,6 +738,19 @@ does. An entry that can break a caller opens with **Breaking:**.
     No documentation says which is which, so `FirmwareVersion` has no
     text form of its own, and a caller prints it as it needs.
   - Versions order by the major number, then the minor.
+- `Exposure::subject_distance` gives how far away the subject was,
+  from Exif's SubjectDistance, as a new `SubjectDistance`: a distance
+  in meters as stored, or infinity
+  ([#247](https://github.com/kuolas/raw-files/issues/247)).
+  - Exif says infinity by a numerator of 0xFFFFFFFF, whatever the
+    denominator, so the reader tests the numerator first. A numerator
+    of 0, a distance the camera did not know, gives `None`, and so does
+    a denominator of 0.
+  - `SubjectDistance::to_meters` gives a number to sort by, infinity
+    for `Infinity`.
+  - No Nikon or Sony file measured records the tag, so the reader is
+    checked on files built in the tests. The focus distance Nikon's
+    LensData holds is not read: no documentation gives its scale.
 
 ### Changed
 

@@ -194,6 +194,7 @@ in IFD0's Software [P][3]:
 | Exposure mode | 0xA402 ExposureMode, SHORT | 0 auto exposure, 1 manual exposure, 2 auto bracket; others reserved | 4.6.6.7.36, p. 69 |
 | White balance | 0xA403 WhiteBalance, SHORT | 0 auto, 1 manual | 4.6.6.7.37, p. 69 |
 | Focal length in 35 mm terms | 0xA405 FocalLengthIn35mmFilm, SHORT, in millimeters | 0 unknown | 4.6.6.7.39, p. 70 |
+| Subject distance | 0x9206 SubjectDistance, RATIONAL, in meters | a numerator of 0 unknown, of 0xFFFFFFFF infinity | 4.6.6.7.18, p. 60 |
 | Color space | 0xA001 ColorSpace, SHORT | 1 sRGB, 0xFFFF uncalibrated: any color space but sRGB | 4.6.6.2.1, p. 47 |
 | Software | IFD0 0x0131 Software, ASCII or UTF-8 | the name and version of the software or firmware that generated the image | 4.6.5.4.4, p. 42 |
 

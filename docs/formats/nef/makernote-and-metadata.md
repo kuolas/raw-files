@@ -1501,6 +1501,7 @@ ExifTool decodes from a block the script does not read, it is tagged
 | Raw image size | none | 0x003E ImageSizeRAW | the D750, D810, D5600 and every later body (22 files) |
 | Color space | Exif 0xA001 ColorSpace | 0x001E ColorSpace | Exif on no NEF file and on both JPEGs; 0x001E on the D200 and every later body but the Coolpix P7800 (28 NEF files and the D5300 JPEG) |
 | Focal length in 35 mm terms | Exif 0xA405 FocalLengthIn35mmFilm | none | Exif on every file but the D1H's, the D1X's and the E5700's |
+| Subject distance | Exif 0x9206 SubjectDistance | none read: LensData's focus distance has no documented scale ([section 12.5](#125-what-the-view-leaves-out)) | on no file |
 | Software | IFD0 0x0131 Software | ShotInfo's FirmwareVersion, encrypted | IFD0 on every file |
 
 The standard tags: [P][23] (4.6.5.4.4, p. 42; 4.6.6.2.1, p. 47;
@@ -1689,6 +1690,12 @@ the Coolpix E5700 and P7800 record a color space nowhere in plain form
 one SHORT in millimeters. [P][23] (4.6.6.7.39, p. 70) It is on every
 file but the D1H's, the D1X's and the E5700's, and is never 0 on a
 Nikon file **[F]**.
+
+**Subject distance.** Exif 0x9206 SubjectDistance is one RATIONAL in
+meters: a numerator of 0xFFFFFFFF means infinity, and one of 0 a
+distance not known. [P][23] (4.6.6.7.18, p. 60) raw-files reads it by
+that text, checked on files built in its tests: no Nikon file measured
+records it **[F]**.
 
 **Software and firmware.** IFD0's Software (0x0131) is on every
 checked file, and on all of them it is the body's firmware version
