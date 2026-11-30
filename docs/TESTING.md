@@ -88,7 +88,10 @@ never holds:
   places;
 - where a focus point lies, how large its area is, or its number;
 - an entry's value, or its tag, but where a directory is named by one,
-  such as `MakerNote 0x0011`.
+  such as `MakerNote 0x0011`, and the tags of the MakerNote records a
+  maker hides, counted by the second read: those deciphered by tag, and
+  those it cannot decipher by tag and the four digits of their version,
+  such as `0x0097 0800`, which name a layout and no camera.
 
 So the whole output can go into an issue. It does show, as totals,
 which makers' cameras the folder holds, the sizes of their pictures and

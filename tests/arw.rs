@@ -5340,6 +5340,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 33, 0),
             ("Private", 10, 0),
         ],
+        deciphered: (1, 0),
     },
     SampleEntries {
         file: "sony-ilce-7rm2-compressed.arw",
@@ -5352,6 +5353,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 96, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-ilce-7rm2-uncompressed.arw",
@@ -5364,6 +5366,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 96, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-dsc-f828.srf",
@@ -5373,6 +5376,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("IFD1", 6, 0),
             ("MakerNote", 1, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "sony-nex-5.arw",
@@ -5385,6 +5389,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 34, 0),
             ("Private", 10, 0),
         ],
+        deciphered: (1, 0),
     },
     SampleEntries {
         file: "sony-ilce-9-compressed.arw",
@@ -5397,6 +5402,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 99, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-ilce-9-uncompressed.arw",
@@ -5409,6 +5415,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 99, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-ilce-7s.arw",
@@ -5421,6 +5428,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 93, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-dslr-a200.arw",
@@ -5433,6 +5441,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 21, 5),
             ("Private", 9, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "sony-dslr-a100.arw",
@@ -5443,6 +5452,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("Interop", 2, 0),
             ("MakerNote", 28, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "sony-dslr-a700.arw",
@@ -5455,6 +5465,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 23, 5),
             ("Private", 9, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "sony-dsc-rx100m6-1x1.arw",
@@ -5467,6 +5478,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 98, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (10, 0),
     },
     SampleEntries {
         file: "sony-dsc-rx100m6-16x9.arw",
@@ -5479,6 +5491,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 98, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (10, 0),
     },
     SampleEntries {
         file: "sony-dsc-r1.sr2",
@@ -5491,6 +5504,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 19, 0),
             ("Private", 6, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "sony-ilce-7rm3-pixel-shift.arw",
@@ -5503,6 +5517,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 101, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-ilce-7rm3.arq",
@@ -5515,6 +5530,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 101, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-slt-a99.arw",
@@ -5528,6 +5544,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 89, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "hasselblad-lunar.arw",
@@ -5540,6 +5557,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 76, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-ilce-1-lossless.arw",
@@ -5554,6 +5572,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 105, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7sm3.arw",
@@ -5567,6 +5586,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 104, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-dsc-rx100.arw",
@@ -5579,6 +5599,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 78, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (10, 0),
     },
     SampleEntries {
         file: "sony-dslr-a900.arw",
@@ -5591,6 +5612,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 28, 5),
             ("Private", 10, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "sony-ilce-6700-lossless.arw",
@@ -5604,6 +5626,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 111, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7m4-lossless-l.arw",
@@ -5617,6 +5640,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 112, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7m4-lossless-m.arw",
@@ -5630,6 +5654,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 112, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7m4-lossless-s.arw",
@@ -5643,6 +5668,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 112, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7m4-uncompressed-apsc.arw",
@@ -5656,6 +5682,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 112, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7m4-compressed-apsc.arw",
@@ -5669,6 +5696,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 112, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-9m3-compressed.arw",
@@ -5682,6 +5710,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 115, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-9m3-lossless-s.arw",
@@ -5695,6 +5724,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 115, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-1m2-lossy-apsc.arw",
@@ -5709,6 +5739,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 116, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7m5-compressed-hq.arw",
@@ -5722,6 +5753,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 116, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7m5-compressed.arw",
@@ -5735,6 +5767,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 116, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7m5-lossless-apsc.arw",
@@ -5748,6 +5781,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 116, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7m5-compressed-hq-apsc.arw",
@@ -5761,6 +5795,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 116, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
     SampleEntries {
         file: "sony-ilce-7m5-compressed-apsc.arw",
@@ -5774,6 +5809,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 116, 0),
             ("Private", 9, 0),
         ],
+        deciphered: (11, 0),
     },
 ];
 

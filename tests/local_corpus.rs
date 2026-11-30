@@ -1306,6 +1306,75 @@ impl IimTally {
     }
 }
 
+/// The MakerNote records a maker hides, read by the raw view's second
+/// read, in counts: the records deciphered, by tag; those it cannot
+/// decipher, by tag and the version their first four bytes give; and any
+/// other error, by tag and kind. No record's bytes are kept.
+#[derive(Default)]
+struct DecipheredTally {
+    /// Records the second read gives deciphered, by tag.
+    deciphered: BTreeMap<u16, usize>,
+    /// Records it cannot decipher, an error of kind `Unsupported`, by tag
+    /// and version.
+    unsupported: BTreeMap<(u16, String), usize>,
+    /// Records whose second read fails otherwise, by tag and error kind.
+    failed: BTreeMap<(u16, String), usize>,
+}
+
+impl DecipheredTally {
+    /// Counts the records of `file`'s MakerNote.
+    fn record<R: Read + Seek>(&mut self, file: &CameraFile<R>) {
+        for entry in file.entries().in_directory(Directory::MakerNote) {
+            match file.read_deciphered_value(entry) {
+                Ok(Some(_)) => *self.deciphered.entry(entry.tag()).or_default() += 1,
+                Ok(None) => {}
+                Err(err) if err.kind() == raw_files::ErrorKind::Unsupported => {
+                    let version = file
+                        .read_value(entry)
+                        .ok()
+                        .and_then(|value| {
+                            let head = value.bytes()?.get(..4)?.to_vec();
+                            String::from_utf8(head).ok()
+                        })
+                        .unwrap_or_default();
+                    *self.unsupported.entry((entry.tag(), version)).or_default() += 1;
+                }
+                Err(err) => {
+                    let key = (entry.tag(), err.kind().to_string());
+                    *self.failed.entry(key).or_default() += 1;
+                }
+            }
+        }
+    }
+
+    fn print(&self) {
+        let deciphered: Vec<String> = self
+            .deciphered
+            .iter()
+            .map(|(tag, count)| format!("{tag:#06X}: {count}"))
+            .collect();
+        println!("records deciphered, by tag: {{{}}}", deciphered.join(", "));
+        let unsupported: Vec<String> = self
+            .unsupported
+            .iter()
+            .map(|((tag, version), count)| format!("{tag:#06X} {version}: {count}"))
+            .collect();
+        println!(
+            "records not deciphered, by tag and version: {{{}}}",
+            unsupported.join(", ")
+        );
+        let failed: Vec<String> = self
+            .failed
+            .iter()
+            .map(|((tag, kind), count)| format!("{tag:#06X} {kind}: {count}"))
+            .collect();
+        println!(
+            "records whose deciphered read failed otherwise: {{{}}}",
+            failed.join(", ")
+        );
+    }
+}
+
 /// Whether the JPEG file `bytes` holds an APP13 segment whose payload
 /// starts with `Photoshop 3.0` and a zero byte, found by the test's own
 /// walk over the segments before the scan.
@@ -1743,6 +1812,7 @@ struct Tally {
     entries: EntriesTally,
     xmp: XmpTally,
     iim: IimTally,
+    deciphered: DecipheredTally,
     /// Files whose metadata gives an orientation other than their largest
     /// preview's: both come from the same tag, so this must stay zero.
     orientation_disagreements: usize,
@@ -1796,6 +1866,7 @@ impl Tally {
         self.entries.print();
         self.xmp.print();
         self.iim.print();
+        self.deciphered.print();
         println!(
             "files with a recorded make: {}, a recorded model: {}, software: {}, a serial number: {}",
             m.recorded_make, m.recorded_model, m.software, m.serial_number
@@ -2395,8 +2466,11 @@ fn check(path: &Path, tally: &mut Tally) {
         tally.xmp.record(&camera_file, None);
         tally.iim.record(&camera_file, None);
     }
+    // The records a maker hides are read last, at each way out, so that
+    // reading them adds nothing to the bytes counted for the preview.
     let Some(preview) = camera_file.largest_preview() else {
         tally.no_preview += 1;
+        tally.deciphered.record(&camera_file);
         return;
     };
     if preview.orientation() != camera_file.metadata().orientation() {
@@ -2437,6 +2511,7 @@ fn check(path: &Path, tally: &mut Tally) {
         }
         Err(error) => {
             tally.fail(error.kind());
+            tally.deciphered.record(&camera_file);
             return;
         }
     }
@@ -2445,6 +2520,7 @@ fn check(path: &Path, tally: &mut Tally) {
             .shares
             .push(100.0 * bytes_read.get() as f64 / metadata.len() as f64);
     }
+    tally.deciphered.record(&camera_file);
 }
 
 #[test]
@@ -4055,4 +4131,43 @@ fn the_iim_tally_counts_blocks_datasets_and_files_with_none_given() {
         .unwrap();
     raw.record(&file, None);
     assert_eq!((raw.given, raw.not_given), (0, 0));
+}
+
+#[test]
+fn the_deciphered_tally_counts_records_by_tag_and_version() {
+    use support::nef::nikon_makernote_with;
+    use support::tiff_builder::{Order, TiffBuilder};
+    // A Sony file whose 0x9050 and 0x9400 are enciphered records, and a
+    // plain tag; a Nikon file whose ColorBalance is at 0800, whose start
+    // is not known, and whose LensData is at a plain version.
+    let mut sony = TiffBuilder::new(Order::Little);
+    let (ifd0, exif, makernote) = (sony.ifd(), sony.ifd(), sony.ifd());
+    sony.ascii(ifd0, 0x010F, "SONY");
+    sony.exif(ifd0, exif);
+    sony.undefined(makernote, 0x9050, &[0; 8])
+        .undefined(makernote, 0x9400, &[0; 8])
+        .byte(makernote, 0x201B, &[3]);
+    sony.undefined_ifd(exif, 0x927C, makernote);
+    let (block, _) = nikon_makernote_with(Order::Big, [0x02, 0x11], None, |inner, ifd| {
+        inner
+            .undefined(ifd, 0x0097, b"0800 colors")
+            .undefined(ifd, 0x0098, b"0101 a lens");
+    });
+    let mut nikon = TiffBuilder::new(Order::Big);
+    let (ifd0, exif) = (nikon.ifd(), nikon.ifd());
+    nikon.ascii(ifd0, 0x010F, "NIKON CORPORATION");
+    nikon.exif(ifd0, exif);
+    let blob = nikon.blob(&block);
+    nikon.undefined_blob(exif, 0x927C, blob);
+
+    let mut tally = DecipheredTally::default();
+    for bytes in [sony.build().bytes, nikon.build().bytes] {
+        tally.record(&CameraFile::from_bytes(&bytes).unwrap());
+    }
+    assert_eq!(tally.deciphered, BTreeMap::from([(0x9050, 1), (0x9400, 1)]));
+    assert_eq!(
+        tally.unsupported,
+        BTreeMap::from([((0x0097, "0800".to_owned()), 1)])
+    );
+    assert!(tally.failed.is_empty());
 }

@@ -4716,6 +4716,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 102, 0),
             ("MP Index", 3, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-ilce-7rm2.jpg",
@@ -4727,6 +4728,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 97, 0),
             ("MP Index", 3, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-dsc-rx100m4.jpg",
@@ -4738,6 +4740,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 93, 0),
             ("MP Index", 3, 0),
         ],
+        deciphered: (10, 0),
     },
     SampleEntries {
         file: "sony-ilce-6000.jpg",
@@ -4749,6 +4752,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 93, 1),
             ("MP Index", 3, 0),
         ],
+        deciphered: (12, 0),
     },
     SampleEntries {
         file: "sony-dslr-a100.jpg",
@@ -4759,6 +4763,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("Interop", 2, 0),
             ("MakerNote", 28, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "nikon-d5300.jpg",
@@ -4771,6 +4776,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 58, 0),
             ("MP Index", 3, 0),
         ],
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-d70.jpg",
@@ -4781,6 +4787,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 42, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "nikon-e800.jpg",
@@ -4791,6 +4798,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("Interop", 2, 0),
             ("MakerNote", 11, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "nikon-e900.jpg",
@@ -4800,6 +4808,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("IFD1", 6, 0),
             ("MakerNote", 5, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "nikon-e950.jpg",
@@ -4810,6 +4819,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("Interop", 2, 0),
             ("MakerNote", 11, 0),
         ],
+        deciphered: (0, 0),
     },
     SampleEntries {
         file: "canon-powershot-g7x.jpg",
@@ -4821,6 +4831,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("GPS", 1, 0),
             ("MP Index", 3, 0),
         ],
+        deciphered: (0, 0),
     },
 ];
 
