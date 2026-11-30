@@ -214,8 +214,13 @@ impl Reader for MakerNote {
         src: &mut Source<R>,
         standard: Standard,
         picture: Picture,
+        cipher: Cipher,
     ) -> Result<Metadata> {
-        super::metadata(src, self, standard, picture)
+        let key = match cipher {
+            Cipher::Nikon(key) => key,
+            Cipher::None | Cipher::Sony => None,
+        };
+        super::metadata(src, self, standard, picture, key)
     }
 
     /// Where the MakerNote's preview JPEG is, as a candidate for the shared
@@ -513,7 +518,7 @@ mod tests {
                 "{order:?}"
             );
             let standard = tiff_metadata::read(&mut src, &tree).unwrap();
-            let metadata = metadata(&mut src, &makernote, standard, Picture::Raw).unwrap();
+            let metadata = metadata(&mut src, &makernote, standard, Picture::Raw, None).unwrap();
             assert_eq!(
                 metadata.camera.serial_number.as_deref(),
                 Some(SERIAL),
@@ -647,7 +652,7 @@ mod tests {
             assert_eq!(found, Some(expected), "{order:?}");
             let start = usize::try_from(expected.offset).unwrap();
             assert_eq!(bytes[start..start + 3], [0xFF, 0xD8, 0xFF], "{order:?}");
-            let metadata = metadata(&mut src, &makernote, standard, Picture::Raw).unwrap();
+            let metadata = metadata(&mut src, &makernote, standard, Picture::Raw, None).unwrap();
             assert_eq!(metadata.exposure.iso, Some(200), "{order:?}");
         }
     }
@@ -677,7 +682,7 @@ mod tests {
                 "{order:?}"
             );
             let standard = tiff_metadata::read(&mut src, &tree).unwrap();
-            let metadata = metadata(&mut src, &makernote, standard, Picture::Raw).unwrap();
+            let metadata = metadata(&mut src, &makernote, standard, Picture::Raw, None).unwrap();
             assert_eq!(metadata.exposure.iso, Some(200), "{order:?}");
         }
     }
@@ -878,7 +883,7 @@ mod tests {
             let (mut src, makernote, standard) = read_file(bytes);
             let expected = standard.metadata.clone();
             let metadata = makernote
-                .metadata(&mut src, standard, Picture::Jpeg)
+                .metadata(&mut src, standard, Picture::Jpeg, Cipher::Nikon(None))
                 .unwrap();
             assert_eq!(metadata.exposure.iso, iso, "{header:?}");
             if iso.is_none() {
@@ -906,7 +911,7 @@ mod tests {
             let (mut src, makernote, standard) = read_file(bytes);
             let found = makernote.preview_candidate();
             assert_eq!(found, None, "{order:?}");
-            let metadata = metadata(&mut src, &makernote, standard, Picture::Raw).unwrap();
+            let metadata = metadata(&mut src, &makernote, standard, Picture::Raw, None).unwrap();
             assert_eq!(metadata.exposure.iso, Some(200), "{order:?}");
         }
     }

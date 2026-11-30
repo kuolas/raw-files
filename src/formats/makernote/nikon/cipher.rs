@@ -46,6 +46,7 @@ use std::io::{Read, Seek};
 use std::ops::RangeInclusive;
 
 use super::block::MakerNote;
+use super::lens_data::{identity_at, stored_range};
 use super::metadata::{lens_range, serial_number};
 use super::{COLOR_BALANCE, LENS_DATA, SHOT_INFO, rules};
 use crate::error::Result;
@@ -69,6 +70,13 @@ pub(crate) struct Key {
 const COUNTER: u8 = 0x60;
 
 impl Key {
+    /// The key of step `a` and first byte `x0`: a key the tests encrypt
+    /// with, as a camera would.
+    #[cfg(test)]
+    pub(in crate::formats) const fn new(a: u8, x0: u8) -> Self {
+        Self { a, x0 }
+    }
+
     /// Decrypts `record` in place from its byte `from`, where its
     /// encryption starts, or encrypts it: the cipher is its own inverse.
     /// The bytes before `from` are left as they are, and so is a record
@@ -259,23 +267,20 @@ fn fitting(record: &[u8], constraints: &[Constraint]) -> Vec<Key> {
 }
 
 /// The record and constraints of LensData's range: its four range bytes,
-/// each within one step of 0x0084's value. A focal length f is stored as
-/// 24 · log2(f / 5) and an f-number A as 24 · log2(A). `None` when the
-/// record or the range is missing, when a value of the range is zero or
-/// unknown, or at a version whose identity has no known place.
+/// each within one step of 0x0084's value ([`stored_range`]). `None` when
+/// the record or the range is missing, when a value of the range is zero
+/// or unknown, at a plain version, or at a version whose identity has no
+/// known place ([`identity_at`]).
 fn range_way<'a>(clues: &Clues<'a>) -> Option<(&'a [u8], Vec<Constraint>)> {
     let record = clues.lens_data?;
+    // A plain version's bytes give no key.
+    if !matches!(encryption(LENS_DATA, record)?, Encryption::From(_)) {
+        return None;
+    }
     let identity = version(record).and_then(identity_at)?;
     let mut constraints = Vec::new();
     for (i, value) in clues.lens_range.iter().enumerate() {
-        let value = value.filter(|value| value.numerator != 0)?;
-        let value = f64::from(value.numerator) / f64::from(value.denominator);
-        let stored = if i < 2 {
-            24.0 * (value / 5.0).log2()
-        } else {
-            24.0 * value.log2()
-        };
-        let plain = within_one_step(stored)?;
+        let plain = stored_range((*value)?, i < 2)?;
         // The identity's range follows the lens number and the f-stops.
         constraints.push(Constraint {
             at: identity + 2 + i,
@@ -283,28 +288,6 @@ fn range_way<'a>(clues: &Clues<'a>) -> Option<(&'a [u8], Vec<Constraint>)> {
         });
     }
     Some((record, constraints))
-}
-
-/// The bytes within one step of `stored`, at most three; `None` when none
-/// is a byte.
-fn within_one_step(stored: f64) -> Option<RangeInclusive<u8>> {
-    let low = (stored - 1.0).ceil().max(0.0);
-    let high = (stored + 1.0).floor().min(255.0);
-    // Both are whole numbers from 0 to 255 here, or `high` is below `low`.
-    (low <= high).then_some((low as u8)..=(high as u8))
-}
-
-/// Where the lens's identity starts in an encrypted LensData of
-/// `version`: the lens number, the f-stops, the four bytes of the range
-/// and the MCU version, seven bytes (NEF notes, section 7). `None` at the
-/// versions that hold none, or are plain.
-fn identity_at(version: u16) -> Option<usize> {
-    match version {
-        201..=203 => Some(11),
-        204 => Some(12),
-        800..=802 => Some(13),
-        _ => None,
-    }
 }
 
 /// The record and constraints of ShotInfo's firmware version, from its
@@ -327,9 +310,9 @@ fn firmware_way<'a>(clues: &Clues<'a>) -> Option<(&'a [u8], Vec<Constraint>)> {
 
 /// The record and constraints of a Nikon 1's lens model text, at the
 /// place its version holds it: 394 at 0401, 395 at 0402, 684 at 0403.
-/// `None` otherwise. A Nikon 1 behind the FT1 adapter holds an F-mount
-/// lens's text elsewhere, and Exif's LensModel names the adapter, so it
-/// gives no key this way.
+/// `None` otherwise. A Nikon 1 behind the FT1 adapter may hold the
+/// adapter's name, `FT1`, at that place, where Exif's LensModel names
+/// the F-mount lens, so it gives no key this way.
 fn lens_model_way<'a>(clues: &Clues<'a>) -> Option<(&'a [u8], Vec<Constraint>)> {
     let record = clues.lens_data?;
     let model = clues.lens_model.filter(|model| !model.is_empty())?;
@@ -356,7 +339,7 @@ fn exactly(at: usize, text: &str) -> Vec<Constraint> {
 
 /// A record's version, its first four bytes read as a decimal number, such
 /// as 204 for `0204`; `None` unless they are four ASCII digits.
-fn version(record: &[u8]) -> Option<u16> {
+pub(super) fn version(record: &[u8]) -> Option<u16> {
     let digits = record.get(..4)?;
     digits.iter().try_fold(0_u16, |version, &digit| {
         digit

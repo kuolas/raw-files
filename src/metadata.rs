@@ -33,6 +33,8 @@
 //! coordinates through their checked constructors.
 //! [`Metadata`]'s docs show how.
 
+use std::hash::{Hash, Hasher};
+
 use crate::authorship::Authorship;
 use crate::camera::Camera;
 use crate::camera_settings::CameraSettings;
@@ -1242,7 +1244,9 @@ impl Exposure {
 /// # Ok(())
 /// # }
 /// ```
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+///
+/// Two lenses are equal when every getter gives the same value for both.
+#[derive(Clone, Debug, Default)]
 pub struct Lens {
     pub(crate) recorded_make: Option<String>,
     pub(crate) recorded_model: Option<String>,
@@ -1251,9 +1255,84 @@ pub struct Lens {
     pub(crate) max_focal_length: Option<Rational>,
     pub(crate) f_number_at_min_focal_length: Option<Rational>,
     pub(crate) f_number_at_max_focal_length: Option<Rational>,
+    /// The identifier the file records for the lens, which the lens's
+    /// name will be looked up by. No getter gives it yet, so equality and
+    /// the hash leave it out: a caller can build every lens it compares
+    /// with.
+    pub(crate) identifier: Option<LensIdentifier>,
+}
+
+impl PartialEq for Lens {
+    fn eq(&self, other: &Self) -> bool {
+        self.public_values() == other.public_values()
+    }
+}
+
+impl Eq for Lens {}
+
+impl Hash for Lens {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.public_values().hash(state);
+    }
+}
+
+/// The values of a [`Lens`] that its getters give, in the order of its
+/// fields: what equality and the hash compare.
+type PublicLensValues<'a> = (
+    &'a Option<String>,
+    &'a Option<String>,
+    &'a Option<String>,
+    [Option<Rational>; 4],
+);
+
+/// The identifier a file records for its lens: the bytes the maker's
+/// MakerNote uses to say which lens it was, which a table of lenses is
+/// keyed by. Each variant is one maker's and mount's identifier, as the
+/// NEF notes describe it (`docs/formats/nef/makernote-and-metadata.md`,
+/// section 7).
+///
+/// Crate-internal: the lens's name read from it waits for a table of
+/// raw-files' own, and until then nothing public gives the identifier.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum LensIdentifier {
+    /// An F-mount lens on a Nikon body: LensData's seven identity bytes,
+    /// the lens number, the f-stops, the shortest and longest focal
+    /// length, the f-number at each and the MCU version, then the lens
+    /// type byte of MakerNote tag 0x0083.
+    NikonF([u8; 8]),
+    /// A Z-mount lens on a Nikon body: the lens number LensData 08xx
+    /// records at its bytes 48 and 49.
+    NikonZ(u16),
 }
 
 impl Lens {
+    /// The values its getters give, which equality and the hash compare.
+    /// It destructures the lens whole, so that a field added later must
+    /// be named here, as compared or as left out.
+    fn public_values(&self) -> PublicLensValues<'_> {
+        let Self {
+            recorded_make,
+            recorded_model,
+            serial_number,
+            min_focal_length,
+            max_focal_length,
+            f_number_at_min_focal_length,
+            f_number_at_max_focal_length,
+            identifier: _,
+        } = self;
+        (
+            recorded_make,
+            recorded_model,
+            serial_number,
+            [
+                *min_focal_length,
+                *max_focal_length,
+                *f_number_at_min_focal_length,
+                *f_number_at_max_focal_length,
+            ],
+        )
+    }
+
     /// Whether the lens has a range: whether any of its four fractions, the
     /// shortest and longest focal length and the f-number at each, is
     /// known.
@@ -1486,6 +1565,47 @@ mod tests {
             max_focal_length: Some(fraction(300, 10)),
             f_number_at_min_focal_length: Some(fraction(400, 100)),
             f_number_at_max_focal_length: Some(fraction(400, 100)),
+            identifier: None,
+        }
+    }
+
+    /// The hash of `value`, by std's default hasher.
+    fn hash_of(value: &impl Hash) -> u64 {
+        let mut hasher = std::hash::DefaultHasher::new();
+        value.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    #[test]
+    fn a_lens_is_compared_by_its_getters_alone() {
+        // The identifier, which no getter gives, plays no part.
+        let identified = Lens {
+            identifier: Some(LensIdentifier::NikonZ(0x0123)),
+            ..z_lens()
+        };
+        assert_eq!(identified, z_lens());
+        assert_eq!(hash_of(&identified), hash_of(&z_lens()));
+        let other = Lens {
+            identifier: Some(LensIdentifier::NikonF([1, 2, 3, 4, 5, 6, 7, 8])),
+            ..Lens::default()
+        };
+        assert_eq!(other, Lens::default());
+        assert_eq!(hash_of(&other), hash_of(&Lens::default()));
+        // Every value a getter gives does.
+        let lenses = [
+            z_lens(),
+            z_lens().with_recorded_make("x"),
+            z_lens().with_recorded_model("x"),
+            z_lens().with_serial_number("x"),
+            z_lens().with_min_focal_length(fraction(1, 1)),
+            z_lens().with_max_focal_length(fraction(1, 1)),
+            z_lens().with_f_number_at_min_focal_length(fraction(1, 1)),
+            z_lens().with_f_number_at_max_focal_length(fraction(1, 1)),
+        ];
+        for (i, a) in lenses.iter().enumerate() {
+            for (j, b) in lenses.iter().enumerate() {
+                assert_eq!(a == b, i == j, "{i} {j}");
+            }
         }
     }
 

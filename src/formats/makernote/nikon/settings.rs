@@ -2209,7 +2209,7 @@ mod tests {
                 .unwrap()
                 .expect("a MakerNote");
             let standard = tiff_metadata::read(&mut src, &tree).unwrap();
-            let read = metadata(&mut src, &makernote, standard, Picture::Raw).unwrap();
+            let read = metadata(&mut src, &makernote, standard, Picture::Raw, None).unwrap();
             assert_eq!(read.camera_settings.white_balance.fine_tune, None, "{what}");
         }
     }
@@ -2925,7 +2925,7 @@ mod tests {
             let (mut src, makernote, mut standard) =
                 read_file(exif_file(order, &block, whole(&block), |_, _| {}));
             standard.raw_storage.compression = Some(34713);
-            let read = metadata(&mut src, &makernote, standard, Picture::Jpeg).unwrap();
+            let read = metadata(&mut src, &makernote, standard, Picture::Jpeg, None).unwrap();
             assert_eq!(read.camera_settings.raw_compression, None, "{order:?}");
         }
     }
@@ -4195,8 +4195,8 @@ mod tests {
                 .unwrap()
                 .expect("a MakerNote");
             let standard = tiff_metadata::read(&mut src, &tree).unwrap();
-            let err =
-                metadata(&mut src, &makernote, standard, Picture::Raw).expect_err("the read fails");
+            let err = metadata(&mut src, &makernote, standard, Picture::Raw, None)
+                .expect_err("the read fails");
             assert_eq!(err.kind(), ErrorKind::Io, "{len}: {err:?}");
         }
     }

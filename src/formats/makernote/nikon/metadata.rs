@@ -1334,7 +1334,7 @@ mod tests {
                 .unwrap()
                 .expect("a MakerNote");
             let standard = tiff_metadata::read(&mut src, &tree).unwrap();
-            let read = metadata(&mut src, &makernote, standard, Picture::Raw)
+            let read = metadata(&mut src, &makernote, standard, Picture::Raw, None)
                 .unwrap_or_else(|err| panic!("{name}: {err:?}"));
             assert!(check(&read), "{name}");
         }

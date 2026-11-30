@@ -104,7 +104,9 @@ pub(in crate::formats) trait Reader: Sized {
     /// The metadata of the file whose MakerNote this is: what the standard
     /// tags gave, `standard`, with what the MakerNote records that they
     /// lack, read from `src`. `picture` says what kind of picture the file
-    /// holds.
+    /// holds, and `cipher` how the records the MakerNote hides are read
+    /// back, as [`cipher`](Self::cipher) found it when the file was opened:
+    /// a value read through it needs no second search for Nikon's key.
     ///
     /// # Errors
     ///
@@ -114,6 +116,7 @@ pub(in crate::formats) trait Reader: Sized {
         src: &mut Source<R>,
         standard: Standard,
         picture: Picture,
+        cipher: Cipher,
     ) -> Result<Metadata>;
 
     /// Where the MakerNote's own preview is, as a candidate for the shared

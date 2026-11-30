@@ -231,7 +231,10 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     let (mut metadata, cipher) = match &makernote {
         Lookup::Found(makernote) => {
             let cipher = makernote.cipher(src, &standard.metadata)?;
-            (makernote.metadata(src, standard, Picture::Raw)?, cipher)
+            (
+                makernote.metadata(src, standard, Picture::Raw, cipher)?,
+                cipher,
+            )
         }
         Lookup::Skipped(_) | Lookup::Absent => (standard.metadata, Cipher::None),
     };
