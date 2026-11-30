@@ -48,6 +48,7 @@
 //! | How to turn it upright | [`Metadata::orientation`] | [`Orientation`] |
 //! | The exposure | [`Metadata::exposure`] | [`Exposure`] |
 //! | How the camera was set | [`Metadata::camera_settings`] | [`CameraSettings`] |
+//! | The state it was in, such as its shutter count | [`Metadata::camera_state`] | [`CameraState`] |
 //! | The lens | [`Metadata::lens`] | [`Lens`] |
 //! | The size of the raw data | [`Metadata::raw_size`] | [`Size`] |
 //! | The size of the visible image | [`Metadata::image_size`] | [`Size`] |
@@ -400,6 +401,7 @@
 mod authorship;
 mod camera;
 mod camera_settings;
+mod camera_state;
 mod container;
 mod datetime;
 mod entries;
@@ -475,6 +477,7 @@ pub use camera_settings::{
     Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, Stabilization, StabilizationMode,
     VignetteControl, VignettingCorrection, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
+pub use camera_state::CameraState;
 pub use datetime::DateTime;
 pub use entries::{Directory, Entries, Entry, FieldType, SkippedDirectory, Value, ValueDisplay};
 pub use error::{Error, ErrorKind, Result};

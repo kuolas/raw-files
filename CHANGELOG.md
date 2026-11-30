@@ -751,6 +751,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   - No Nikon or Sony file measured records the tag, so the reader is
     checked on files built in the tests. The focus distance Nikon's
     LensData holds is not read: no documentation gives its scale.
+- `Metadata::camera_state` gives a new `CameraState`, the state the
+  camera was in when it took the picture
+  ([#247](https://github.com/kuolas/raw-files/issues/247)). It holds
+  what is neither the camera's identity, which `Camera` holds, nor a
+  setting the photographer made, which `CameraSettings` holds.
 
 ### Changed
 
