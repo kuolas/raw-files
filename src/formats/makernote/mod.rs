@@ -49,7 +49,7 @@ use std::ops::Range;
 use crate::container::tiff::tags::MAKER_NOTE;
 use crate::container::tiff::{Block, Entry, Ifd, Tree, ifd_in};
 use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
-use crate::error::{ErrorKind, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::formats::tiff_metadata::Standard;
 use crate::formats::tiff_previews::Candidate;
 use crate::io::{ByteOrder, Source};
@@ -59,6 +59,8 @@ use crate::metadata::Metadata;
 pub(in crate::formats) mod nikon;
 pub(in crate::formats) mod points;
 pub(in crate::formats) mod sony;
+
+use nikon::cipher::Encryption;
 
 /// A maker's MakerNote, read once per file by that maker's reader: what
 /// every format asks of it, in the same words whatever the maker.
@@ -124,6 +126,17 @@ pub(in crate::formats) trait Reader: Sized {
     /// Adds the MakerNote's directories to `entries`, the MakerNote IFD
     /// first.
     fn add_entries(&self, entries: &mut Entries);
+
+    /// How the records this MakerNote's maker enciphers are read back,
+    /// with what the file gives to decipher them: Nikon's key, read from
+    /// `src` and from `standard`, the metadata of the standard tags. Read
+    /// once, when the file is opened, for the raw view's second read
+    /// ([`Cipher::decipher`]).
+    ///
+    /// # Errors
+    ///
+    /// `Io` when the reader fails.
+    fn cipher<R: Read + Seek>(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher>;
 }
 
 /// Adds to `entries` what the MakerNote that `M` looked up gives the raw
@@ -153,6 +166,80 @@ pub(in crate::formats) enum Picture {
     /// A crop that the MakerNote does not locate is placed on those pixels
     /// (ADR015).
     Jpeg,
+}
+
+/// How the records that a file's MakerNote hides are read back: whose
+/// cipher they are in, and what the file gives to decipher them.
+///
+/// A file's handle keeps it from when the file is opened, so that the raw
+/// view's second read
+/// ([`CameraFile::read_deciphered_value`](crate::CameraFile::read_deciphered_value))
+/// reads only the record. Sony's cipher has no key; Nikon's key is found
+/// once, from the file, as it is opened.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Cipher {
+    /// No MakerNote raw-files reads, or a Nikon MakerNote of the
+    /// short-header layout, whose tags are numbered in a scheme of their
+    /// own: none of its entries is a hidden record.
+    #[default]
+    None,
+    /// Sony's substitution cipher ([`sony::cipher`]).
+    Sony,
+    /// Nikon's stream cipher, with the file's key; `None` when the file
+    /// gives no key ([`nikon::cipher`]).
+    Nikon(Option<nikon::cipher::Key>),
+}
+
+impl Cipher {
+    /// Whether the MakerNote entry of tag `tag` may be a record this
+    /// cipher hides: one of Sony's enciphered records, or one of Nikon's
+    /// three, whose version says whether it is encrypted.
+    pub(crate) fn hides(self, tag: u16) -> bool {
+        match self {
+            Self::None => false,
+            Self::Sony => sony::cipher::is_enciphered(tag),
+            Self::Nikon(_) => nikon::cipher::is_record(tag),
+        }
+    }
+
+    /// Deciphers `record`, the value of the MakerNote entry of tag `tag`,
+    /// in place. `true` when it was deciphered, which leaves a Nikon
+    /// record that ends before its encryption starts as it is; `false`
+    /// when it was not hidden, at a plain version of Nikon's, or under a
+    /// tag this cipher hides nothing in.
+    ///
+    /// # Errors
+    ///
+    /// `Unsupported` when the record is Nikon's at a version whose
+    /// encryption is not known, or at an encrypted version in a file that
+    /// gives no key. `record` is then left as it was.
+    pub(crate) fn decipher(self, tag: u16, record: &mut [u8]) -> Result<bool> {
+        match self {
+            Self::None => Ok(false),
+            Self::Sony => {
+                if !sony::cipher::is_enciphered(tag) {
+                    return Ok(false);
+                }
+                sony::cipher::decipher(record);
+                Ok(true)
+            }
+            Self::Nikon(key) => match nikon::cipher::encryption(tag, record) {
+                None | Some(Encryption::Plain) => Ok(false),
+                Some(Encryption::Unknown) => Err(Error::unsupported(
+                    "the record's version is not one whose encryption raw-files knows",
+                )),
+                Some(Encryption::From(start)) => {
+                    let Some(key) = key else {
+                        return Err(Error::unsupported(
+                            "the file gives no key to decrypt the record",
+                        ));
+                    };
+                    key.apply(record, start);
+                    Ok(true)
+                }
+            },
+        }
+    }
 }
 
 /// A MakerNote's block as the Exif IFD records it: where the block's bytes

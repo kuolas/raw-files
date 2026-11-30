@@ -28,6 +28,7 @@
 //! | Every entry of the file's TIFF directories | [`CameraFile::entries`] | [`Entries`] of [`Entry`] |
 //! | One entry, by its directory and a tag of [`tags`] | [`Entries::entry`] | [`Entry`] |
 //! | One entry's value | [`CameraFile::read_value`] | [`Value`] |
+//! | A MakerNote record a maker hides, deciphered | [`CameraFile::read_deciphered_value`] | [`Value`] |
 //! | A value's short form, to print | [`Value::display`] | [`ValueDisplay`] |
 //! | The directories left out, which could not be read | [`Entries::skipped_directories`] | [`SkippedDirectory`] |
 //!
@@ -377,7 +378,9 @@
 //!   frame header, a few blocks through a cache rather than the whole file.
 //!   A preview's bytes are read only when asked for. Listing the entries
 //!   reads nothing more, and [`CameraFile::read_value`] reads a value each time
-//!   it is asked for.
+//!   it is asked for. On a Nikon file, opening also reads the few bytes
+//!   that give the key of its encrypted records, which lay in blocks it
+//!   had read already on every file measured.
 //! - **Pure Rust, with no dependencies outside the standard library.** The
 //!   crate forbids `unsafe` code.
 //! - **No serde feature,** since it would be a dependency. A caller that

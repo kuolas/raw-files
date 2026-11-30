@@ -56,11 +56,11 @@
 
 use std::io::{Read, Seek};
 
-use super::{PREVIEW_IFD, rules};
+use super::{PREVIEW_IFD, cipher, rules};
 use crate::container::tiff::{Block, Ifd, Tree, ifd_in, parse_header};
 use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
 use crate::error::{ErrorKind, Result, skip_damage};
-use crate::formats::makernote::{MakerNoteBlock, Picture, Reader};
+use crate::formats::makernote::{Cipher, MakerNoteBlock, Picture, Reader};
 use crate::formats::tiff_metadata::Standard;
 use crate::formats::tiff_previews::{self, Candidate};
 use crate::io::{ByteOrder, Source};
@@ -249,6 +249,17 @@ impl Reader for MakerNote {
                 Lookup::Absent => {}
             }
         }
+    }
+
+    /// Nikon's cipher, with the file's key, found as the file is opened
+    /// ([`cipher::read_key`]). A MakerNote of the short-header layout
+    /// numbers its tags in a scheme of its own, so none of its entries is
+    /// an encrypted record.
+    fn cipher<R: Read + Seek>(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher> {
+        if self.tagged().is_none() {
+            return Ok(Cipher::None);
+        }
+        Ok(Cipher::Nikon(cipher::read_key(src, self, standard)?))
     }
 }
 

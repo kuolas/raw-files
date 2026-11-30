@@ -134,7 +134,8 @@ pub enum ErrorKind {
     UnknownFormat,
     /// The file was recognized, but this variant of its format, or this
     /// feature of it, is not supported. This version of raw-files returns
-    /// it for no file.
+    /// it for a record a camera maker enciphers that it cannot decipher
+    /// ([`CameraFile::read_deciphered_value`](crate::CameraFile::read_deciphered_value)).
     Unsupported,
     /// The file contradicts itself or its format.
     Malformed,
@@ -193,8 +194,7 @@ impl Error {
     }
 }
 
-// The constructors the rest of the crate builds errors with. No format
-// module reports `Unsupported`, so only the tests build that error.
+// The constructors the rest of the crate builds errors with.
 impl Error {
     /// The file contradicts itself or its format at byte `offset`.
     pub(crate) fn malformed(message: impl Into<Cow<'static, str>>, offset: u64) -> Self {
@@ -207,7 +207,6 @@ impl Error {
     }
 
     /// The file is recognized, but this variant or feature is not supported.
-    #[cfg(test)]
     pub(crate) fn unsupported(message: impl Into<Cow<'static, str>>) -> Self {
         Self::new(ErrorKind::Unsupported, message.into(), None, None)
     }

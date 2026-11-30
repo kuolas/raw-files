@@ -44,6 +44,7 @@ mod tiff_previews;
 use std::io::{Read, Seek};
 use std::ops::Range;
 
+pub(crate) use makernote::Cipher;
 use makernote::{Picture, Reader, points};
 
 use crate::container::Structure;
@@ -72,6 +73,9 @@ pub(crate) struct Parsed {
     /// Every entry of every directory the reader walked, listed from the
     /// same tree, which is walked once.
     pub entries: Entries,
+    /// How the records the file's MakerNote hides are read back, with
+    /// what the file gives to decipher them.
+    pub cipher: Cipher,
 }
 
 /// One format the crate can detect, as two functions over `S`. `S` is the
@@ -199,6 +203,9 @@ type PrivateIfd<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Ifd>>;
 ///   MakerNote's ([`makernote::add_entries_of`]), then those of the
 ///   private directory. A MakerNote IFD or a private directory that cannot
 ///   be read is listed as skipped, in the same order.
+/// - **The cipher** of the records the MakerNote hides is its maker's,
+///   with Nikon's key found from the file ([`Reader::cipher`]). It is read
+///   before the MakerNote's metadata, from the standard tags' values.
 ///
 /// # Errors
 ///
@@ -219,9 +226,12 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     let standard = tiff_metadata::read(src, tree)?;
     let mut entries = Entries::of_tree(tree);
     makernote::add_entries_of(&makernote, &mut entries);
-    let mut metadata = match &makernote {
-        Lookup::Found(makernote) => makernote.metadata(src, standard, Picture::Raw)?,
-        Lookup::Skipped(_) | Lookup::Absent => standard.metadata,
+    let (mut metadata, cipher) = match &makernote {
+        Lookup::Found(makernote) => {
+            let cipher = makernote.cipher(src, &standard.metadata)?;
+            (makernote.metadata(src, standard, Picture::Raw)?, cipher)
+        }
+        Lookup::Skipped(_) | Lookup::Absent => (standard.metadata, Cipher::None),
     };
     metadata.xmp = match tree.ifd0().entry(XMP).and_then(TiffEntry::byte_range) {
         Some(packet) => embedded_xmp(src, packet, limits)?,
@@ -239,6 +249,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
         previews,
         metadata,
         entries,
+        cipher,
     })
 }
 
@@ -578,6 +589,7 @@ mod tests {
             )],
             metadata: Metadata::default(),
             entries: Entries::new(),
+            cipher: Cipher::None,
         }
     }
 

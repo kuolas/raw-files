@@ -27,7 +27,9 @@ down to the values every part shares:
    and JPEG share the preview finder and the reader of the standard
    tags, and NEF and ARW share `parse_tiff`. The readers of the
    MakerNote, where each maker records data of its own, are in
-   `makernote/`, one per maker, each with the same entry points.
+   `makernote/`, one per maker, each with the same entry points. The
+   ciphers of the records a maker hides are beside its reader, in
+   `makernote/sony/cipher.rs` and `makernote/nikon/cipher.rs`.
 3. **The containers**, in `src/container/`. They read a file's
    structure: the header and the directories (IFDs) of a TIFF file, the
    marker segments of a JPEG file, and Photoshop's image resources,
@@ -57,7 +59,7 @@ adds a row.
 |---|---|---|
 | `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `authorship`, `camera`, `camera_settings`, `datetime`, `entries`, `error`, `file`, `focus`, `format`, `geometry`, `iim`, `iptc_core`, `limits`, `location`, `metadata`, `options`, `orientation`, `preview`, `rating`, `rational`, `tags`, `value_error`, `namespaces`, `xmp` |
 | `src/options.rs` | `Options`: how a file is opened, or an XMP sidecar or an IIM block read, and under which `Limits`. | `file`, `limits`, `error`, `xmp`, `iim` |
-| `src/file.rs` | `CameraFile`: the file handle, giving the format, the previews, the metadata and the entries, and reading a preview's bytes or an entry's value. | `container`, `formats`, `io`, `options`, `preview`, `metadata`, `entries`, `format`, `limits`, `error`, `geometry` |
+| `src/file.rs` | `CameraFile`: the file handle, giving the format, the previews, the metadata and the entries, and reading a preview's bytes or an entry's value, deciphered where its maker hides it through the cipher the MakerNote reader found. | `container`, `formats`, `io`, `options`, `preview`, `metadata`, `entries`, `format`, `limits`, `error`, `geometry` |
 
 ### The format readers
 
@@ -66,7 +68,7 @@ adds a row.
 | `src/formats/mod.rs` | The format table, one list per container; detection, where the first format that claims a file reads it into a `Parsed`; `parse_tiff`, the steps every TIFF-based format takes; and the reads of the XMP packet and the IIM block a file embeds, the latter through Photoshop's resources where a file keeps it there. | `container`, `io`, `format`, `preview`, `metadata`, `entries`, `limits`, `error`, `xmp`, `iim`, `makernote/mod.rs` (for `Reader`, `Picture` and `add_entries_of`), `makernote/points/`, `tiff_metadata`, `tiff_previews` |
 | `src/formats/tiff_previews.rs` | The preview finder the TIFF-based formats and the JPEG format share: which IFDs hold JPEG previews, each checked and measured from its own frame header. | `container`, `io`, `preview`, `orientation`, `error`, `geometry`, `limits` |
 | `src/formats/tiff_metadata.rs` | The metadata reader the TIFF-based formats and the JPEG reader share: it reads what the standard TIFF, Exif and GPS tags record. | `container`, `io`, `metadata`, `authorship`, `location`, `camera`, `camera_settings`, `datetime`, `geometry`, `rational`, `entries` (for `clean_text`), `error`, `tiff_previews` (for `orientation` and `is_raw`) |
-| `src/formats/makernote/mod.rs` | The MakerNote readers, one per maker, shared by every format whose files carry a MakerNote: the trait each implements (`Reader`), `Picture`, and the block and color temperature bound they share. | `container`, `io`, `limits`, `error`, `entries`, `metadata`, `tiff_metadata` (for `Standard`), `tiff_previews` (for `Candidate`) |
+| `src/formats/makernote/mod.rs` | The MakerNote readers, one per maker, shared by every format whose files carry a MakerNote: the trait each implements (`Reader`), `Picture`, the block and color temperature bound they share, and `Cipher`, which says how the records a file's MakerNote hides are deciphered, read when the file is opened and kept by the handle. | `container`, `io`, `limits`, `error`, `entries`, `metadata`, `tiff_metadata` (for `Standard`), `tiff_previews` (for `Candidate`) |
 | `src/formats/makernote/nikon/mod.rs` | The Nikon MakerNote reader's `metadata`, which its side of the `Reader` trait calls, and the rules of the tags its parts read; a short-header MakerNote's tags have none. | the files of `makernote/nikon/`, `makernote/mod.rs` (for `Picture`), `makernote/points/`, `camera` (for the body's facts), `camera_settings` (for `FocusMode`), `container` (for the rules), `error`, `focus`, `geometry`, `io`, `metadata`, `rational` (for the rules), `tiff_metadata` (for what it read) |
 | `src/formats/makernote/nikon/block.rs` | The Nikon MakerNote's block, read once per file into a `MakerNote`, which implements the `Reader` trait: its layout, told by its first bytes, its MakerNote IFD, its PreviewIFD and the PreviewIFD's JPEG as a candidate preview. | `makernote/nikon/mod.rs` (for `metadata` and the rules), `makernote/mod.rs`, `container`, `entries`, `error`, `io`, `limits`, `metadata`, `tiff_metadata` (for `Standard`), `tiff_previews` (for `Candidate`) |
 | `src/formats/makernote/nikon/metadata.rs` | What the Nikon MakerNote records of the picture beside the standard tags: CropArea, the serial number, the ISO, the lens's range and WorldTime. | `makernote/nikon/mod.rs` (for the rules), `makernote/nikon/block.rs`, `error`, `geometry`, `io`, `rational`, `tiff_metadata` (for its test of a crop and its text rule) |
@@ -162,6 +164,7 @@ adds a row.
 | `tests/jpeg_builder.rs` | Tests only: the JPEG file builder, checked from outside the crate: its layout, the positions it reports and the MPF index it writes. | `tests/support` |
 | `tests/open.rs` | Tests only: opening files through the public API: detection, limits, errors, `Send`, and authorship, camera and location built by hand against what opening reads. | `tests/support` |
 | `tests/embedded_iim.rs` | Tests only: the IIM block a NEF, ARW or JPEG file embeds, through the public API: the two tags of a TIFF file and their types, a JPEG's APP13 segments joined, the first block standing, and what gives none. | `tests/support` |
+| `tests/deciphered.rs` | Tests only: the MakerNote records a maker hides, given deciphered by the raw view's second read through the public API: Sony's and Nikon's ciphers in a raw file and a JPEG, enciphered in the test by the notes' rules, Nikon's key through the tables, from the file or not at all, and the entries that are no such record. | `tests/support` |
 | `tests/embedded_xmp.rs` | Tests only: the XMP packet a NEF, ARW or JPEG file embeds, through the public API: where each holds it, what gives none, and how many reads it costs. | `tests/support` |
 | `tests/nef.rs` | Tests only: the NEF reader from outside the crate, on files built in code, the committed files of `tests/fixtures/` and the downloaded samples. | `tests/support`, `tests/fixtures`, the downloaded samples |
 | `tests/arw.rs` | Tests only: the ARW reader from outside the crate, on each Sony layout built in code and on the downloaded Sony samples. | `tests/support`, the downloaded samples |

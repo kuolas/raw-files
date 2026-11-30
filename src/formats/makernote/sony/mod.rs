@@ -58,7 +58,7 @@ pub(in crate::formats) mod cipher;
 
 use std::io::{Read, Seek};
 
-use super::{MakerNoteBlock, Picture, Reader, checked_color_temperature};
+use super::{Cipher, MakerNoteBlock, Picture, Reader, checked_color_temperature};
 use crate::camera_settings::{
     AutoHdr, AutoHdrExposureDifference, Bracketing, CameraSettings, CreativeLook, CreativeStyle,
     DRangeOptimizer, DistortionCorrection, DynamicRangeOptimization, FlashSource, FocusAreaMode,
@@ -460,6 +460,11 @@ impl Reader for MakerNote {
     /// (ADR023).
     fn add_entries(&self, entries: &mut Entries) {
         entries.push(Directory::MakerNote, &self.ifd);
+    }
+
+    /// Sony's cipher, which needs nothing from the file: it has no key.
+    fn cipher<R: Read + Seek>(&self, _: &mut Source<R>, _: &Metadata) -> Result<Cipher> {
+        Ok(Cipher::Sony)
     }
 }
 
