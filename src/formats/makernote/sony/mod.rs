@@ -8,8 +8,9 @@
 //! in plain tags the point where the camera focused (ADR012) and the
 //! camera settings that only the MakerNote records (ADR011). It
 //! enciphers several tags' values, which [`cipher`] deciphers.
-//! [`record_9050`] reads the shutter count and the shutter used from one
-//! of them, where the body's files check its place (ADR025). FileFormat (0xB000),
+//! [`record_9050`] reads the shutter count, the shutter used and the
+//! APS-C capture setting from one of them, where the body's files check
+//! its place (ADR025). FileFormat (0xB000),
 //! SonyModelID (0xB001) and the lens tags are not read, since the
 //! standard tags give the camera and the lens.
 //!
@@ -19,7 +20,8 @@
 //!   ([`ifd_start`]), and reads its IFD once, into a [`MakerNote`];
 //! - [`MakerNote::metadata`] reads the camera settings
 //!   ([`camera_settings`]), the focus point ([`focus`]), and the shutter
-//!   count and the shutter used ([`record_9050`]);
+//!   count, the shutter used and the APS-C capture setting
+//!   ([`record_9050`]);
 //! - [`MakerNote::add_entries`] lists the IFD's entries in the raw view.
 //!
 //! The three are the Sony reader's side of the MakerNote readers' trait
@@ -439,7 +441,9 @@ impl Reader for MakerNote {
     ///   mechanical shutter alone, and fills that count instead;
     /// - **the shutter used**, from the same record's shutter words and
     ///   the electronic front curtain setting read with the settings
-    ///   ([`shutter`]).
+    ///   ([`shutter`]);
+    /// - **the APS-C capture setting**, from the same record, on the
+    ///   full-frame bodies of its first layout.
     ///
     /// The other values are the standard tags' alone.
     ///
@@ -467,6 +471,7 @@ impl Reader for MakerNote {
         let family = metadata.camera.recorded_model.as_deref().map(family);
         metadata.camera_settings =
             camera_settings(src, self, metadata.camera_settings, family, picture)?;
+        metadata.camera_settings.aps_c_capture_setting = fields.aps_c_capture;
         metadata.camera_settings.shutter = fields.electronic_release.and_then(|electronic| {
             shutter(
                 electronic,
@@ -696,12 +701,12 @@ fn area<R: Read + Seek>(src: &mut Source<R>, makernote: &MakerNote) -> Result<Op
 ///
 /// The shutter used, the image area and the raw image size stay as
 /// `settings` has them, `None`. [`MakerNote::metadata`] reads the shutter
-/// used from an enciphered record. Sony records the image area only in
-/// enciphered blocks, and gives an APS-C raw the raw size code of a medium
-/// one. The exposure program, the metering mode and the color space are
-/// the Exif tags' alone. Neither 0xB054 nor 0x0112, which
-/// ExifTool's documentation names for the white balance, is read: on the
-/// files checked, neither records the setting.
+/// used and the APS-C capture setting from an enciphered record. Sony
+/// records no image area, only that setting, and gives an APS-C raw the raw
+/// size code of a medium one. The exposure program, the metering mode and
+/// the color space are the Exif tags' alone. Neither 0xB054 nor 0x0112,
+/// which ExifTool's documentation names for the white balance, is read: on
+/// the files checked, neither records the setting.
 ///
 /// # Errors
 ///
@@ -4046,6 +4051,12 @@ mod tests {
     /// MakerNote holds `record` as its 0x9050 and, if any, `setting` as its
     /// ElectronicFrontCurtainShutter.
     fn shutter_of(model: &str, record: &[u8], setting: Option<u32>) -> Option<Shutter> {
+        settings_9050_of(model, record, setting).shutter()
+    }
+
+    /// The camera settings that [`MakerNote::metadata`] gives for the file
+    /// [`shutter_of`] describes.
+    fn settings_9050_of(model: &str, record: &[u8], setting: Option<u32>) -> CameraSettings {
         let (mut src, makernote) = focus_file(Order::Little, b"", |builder, ifd| {
             builder.undefined(ifd, 0x9050, record);
             if let Some(code) = setting {
@@ -4062,7 +4073,7 @@ mod tests {
             .metadata(&mut src, standard, Picture::Raw, Cipher::Sony)
             .unwrap()
             .camera_settings()
-            .shutter()
+            .clone()
     }
 
     /// Three zero words: a silent, electronic release.
@@ -4149,6 +4160,72 @@ mod tests {
         assert_eq!(shutter_of("ILCE-9M3", &record, Some(1)), None);
         let record = shutter_9050(false, [0xFF; 6]);
         assert_eq!(shutter_of("ILCE-9", &record, Some(1)), None);
+    }
+
+    /// [`plain_9050`]'s record for a body of layout `a` or of b or c,
+    /// with `byte` at 276, enciphered as a camera writes it.
+    fn aps_c_9050(layout_a: bool, byte: u8) -> Vec<u8> {
+        let (time_at, count_at) = if layout_a { (58, 50) } else { (70, 58) };
+        let mut plain = plain_9050(time_at, count_at, COUNT);
+        plain[276] = byte;
+        cipher::encipher(&plain)
+    }
+
+    /// The APS-C capture setting the file [`settings_9050_of`] describes
+    /// gives.
+    fn aps_c_of(model: &str, record: &[u8]) -> Option<bool> {
+        settings_9050_of(model, record, None).aps_c_capture_setting()
+    }
+
+    #[test]
+    fn byte_276_is_the_aps_c_capture_setting_of_the_full_frame_bodies_of_layout_a() {
+        for model in ["ILCE-7", "ILCE-7M2", "ILCE-7R", "ILCE-7S", "SLT-A99V"] {
+            for (byte, expected) in [(0, Some(false)), (1, Some(true)), (2, None), (0x11, None)] {
+                assert_eq!(
+                    aps_c_of(model, &aps_c_9050(true, byte)),
+                    expected,
+                    "{model}, {byte}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn other_bodies_give_no_aps_c_capture_setting() {
+        // An APS-C body of layout a, a body of layout b as documented, one
+        // of layout c, one documented as a that passes b or c, one of
+        // layout d, and a body with no checked layout.
+        for (model, layout_a) in [
+            ("ILCE-6000", true),
+            ("SLT-A77V", true),
+            ("ILCE-7M3", false),
+            ("ILCE-1", false),
+            ("ILCE-7M4", false),
+            ("ILCE-9M3", false),
+        ] {
+            assert_eq!(aps_c_of(model, &aps_c_9050(layout_a, 1)), None, "{model}");
+        }
+        let mut plain = plain_9050(26, 10, COUNT);
+        plain[276] = 1;
+        assert_eq!(aps_c_of("ILCE-6700", &cipher::encipher(&plain)), None);
+    }
+
+    #[test]
+    fn a_record_too_short_or_that_does_not_check_gives_no_aps_c_capture_setting() {
+        // A record that ends before byte 276 still gives its count.
+        let record = aps_c_9050(true, 1);
+        let settings = settings_9050_of("ILCE-7M2", &record[..276], None);
+        assert_eq!(settings.aps_c_capture_setting(), None);
+        assert_eq!(aps_c_of("ILCE-7M2", &record[..277]), Some(true));
+        assert_eq!(
+            sony_state_of("ILCE-7M2", &record[..276]),
+            CameraState::default().with_shutter_count(12_345)
+        );
+        // An exposure time that disagrees with Exif's.
+        let mut plain = plain_9050(58, 50, COUNT);
+        plain[276] = 1;
+        plain[58..60].copy_from_slice(&[0x00, 0x10]);
+        assert_eq!(aps_c_of("ILCE-7M2", &cipher::encipher(&plain)), None);
     }
 
     /// The storage of raw data compressed under `compression`, in one

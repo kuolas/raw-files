@@ -283,7 +283,10 @@ block records is read where the files check it, as
   0x9400 records its documented shutter type, it says mechanical only
   with the setting off, on every file measured. The setting is also a
   value of its own. Sony's APS-C byte is its menu setting, a value
-  of its own, never taken for the image area.
+  of its own, never taken for the image area. It is read on the
+  full-frame bodies of 0x9050's layout a alone: an APS-C body has no
+  such setting, though most hold a 1 there, and layout b gives five
+  places for it and names no body for each.
 - **The image area** is Nikon's crop code, CropHiSpeed's first value,
   in words that fit any maker: full frame, APS-C, 1:1, 16:9, 5:4, 1.3x
   and 2.7x crops, and the APS-C forms of 1:1 and 16:9. "Off" does not
@@ -292,7 +295,8 @@ block records is read where the files check it, as
   body the table lacks gives none. The 3:2 crop and the movie codes give
   none, except two that DX bodies write on stills
   ([NEF notes §10](../formats/nef/makernote-and-metadata.md#10-recommendation-for-raw-files)).
-  Sony's is none, since its APS-C mode is not recorded in plain form.
+  Sony's is none: it records its APS-C capture setting, not the area
+  the picture uses.
 - **The raw image size** (large, medium or small) is Nikon's
   ImageSizeRAW on a raw file. Where a raw file records none and the
   table says the body offers no raw sizes, it is large. A JPEG gives

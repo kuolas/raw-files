@@ -550,8 +550,8 @@ with the electronic shutter, so it holds no count. [F]
 
 Each value of these blocks will be read only where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
-raw-files reads the shutter count and the shutter used; "read" below
-says what it reads or will read.
+raw-files reads the shutter count, the shutter used and the APS-C
+capture setting; "read" below says what it reads or will read.
 A layout of many fields is accepted on a body when its checkable fields
 agree on every file of the body. A check counts only where a wrong
 place fails it. Measured on 2026-11-29 over the public samples and my
@@ -617,6 +617,22 @@ the fields b and c share. On a body that passes, these fields are read:
   have it at 0 and 1. Read as a setting of its own; Sony's image area
   stays none. On the bodies documented as a that pass b or c, it is not
   read: c has no such byte.
+
+  Measured again on 2026-11-30 by body, raw-files reads it on the five
+  full-frame bodies of layout a alone: the ILCE-7, 7M2, 7R and 7S and
+  the SLT-A99V. Their raws all hold 0, 5,135 of mine among them, the
+  cropped ILCE-7S file too; no raw holds 1. The ILCE-7M2 manual offers
+  On, Auto and Off, and the documentation lists 0 and 1 alone, so what
+  Auto writes is open. It is not read:
+  - on the APS-C bodies of layout a, which have no such setting: 1 on
+    most bodies from the NEX-5R and the SLT-A58 on, and 0 on the
+    NEX-5N, 7 and F3, the Lunar, the SLT-A37, A57, A65V and A77V and
+    the ILCE-3500;
+  - on layout b, where the documentation gives it at 276, 491, 494, 538
+    and 540 and names no body for each. The one file holding a 1, the
+    ILCE-7M3 JPEG, holds it at 494 too, which is 0 on the body's raws,
+    so no file singles out a place. 0x9416 lists five places the same
+    way.
 - **The lens's mount and E-mount number**, bytes 261 to 266. Where two
   blocks hold the E-mount number, they agree on 98 of 135 public files.
   0x9050 and 0x9405 agree with 0x940C on 55, and 0x9416 on 43. An
@@ -1537,7 +1553,9 @@ the ILCE-7M4's, ILCE-1M2's and ILCE-7M5's APS-C files (6933, 6936, 7835,
 body's APS-C size and its M size alike; "off" on the other files it
 decodes, but also on the ILCE-7S's APS-C file (1582), whose 2816 × 1872
 raw is its APS-C crop. So the enciphered flag, as ExifTool reads it,
-fails on one of the seven APS-C files.
+fails on one of the seven APS-C files. raw-files reads it as the menu
+setting, never as the image area, and only on the bodies of
+[section 4](#what-the-deciphered-blocks-hold).
 
 **Raw image size.** 0x202E Quality, two SHORTs, gives the kind of raw
 in its first value (1 RAW, 2 S-size RAW, 3 M-size RAW, 4 compressed RAW,
@@ -2564,7 +2582,8 @@ points specific to Sony metadata:
 ## 12. Recommendation for raw-files
 
 **The metadata raw-files reads needs no decryption, and deciphering
-only for the shutter count and the shutter used**
+only for the shutter count, the shutter used and the APS-C capture
+setting**
 ([section 4](#shutter-count-full-metadata)).
 
 raw-files decided this in [ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md), which
@@ -2621,7 +2640,7 @@ For the camera settings of [section 9.7](#97-camera-settings),
 [ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)
 decides what this list recommends: read the Exif tags first and the
 plain MakerNote tags where Exif has no value, and decipher only for
-the shutter used [I]:
+the shutter used and the APS-C capture setting [I]:
 
 - the exposure program, the metering mode and the focal length in
   35 mm terms from Exif alone. The MakerNote only repeats the first
@@ -2653,6 +2672,9 @@ the shutter used [I]:
 - the shutter used from 0x9050's shutter words, at the place of the
   body's layout: zero words are the electronic shutter, and other words
   the electronic front curtain or the mechanical shutter as 0x201A says
+  ([section 4](#what-the-deciphered-blocks-hold));
+- the APS-C capture setting from 0x9050's byte 276, on the full-frame
+  bodies of layout a alone, as a setting and never as the image area
   ([section 4](#what-the-deciphered-blocks-hold));
 - the color space from Exif's ColorSpace, with an InteropIndex of
   `R03` naming Adobe RGB when ColorSpace is 65535;
@@ -2695,8 +2717,8 @@ It reads contrast, saturation, sharpness, the scene capture type,
 custom rendering and gain control from Exif alone.
 
 The raw image size stays unread, because 0x202E cannot tell an APS-C
-raw from a medium one; and APS-C mode, because only enciphered blocks
-hold it. The A100's Minolta-format IFD stays unread
+raw from a medium one; and the image area, because Sony records only
+the APS-C capture setting. The A100's Minolta-format IFD stays unread
 too, so its white balance comes from Exif alone. The AF micro
 adjustment and the ISO setting stay unread, so a Sony file's AF
 fine-tune and auto ISO are `None` ([section 14.5](#145-what-the-view-leaves-out)).

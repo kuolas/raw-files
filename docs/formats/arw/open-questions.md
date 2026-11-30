@@ -205,9 +205,12 @@ checked.
   bodies (ILCE-7RM4, ILCE-9M2)
   ([makernote-and-metadata.md](makernote-and-metadata.md)).
 - **APS-C mode marker.** Whether any tag other than the smaller raw size
-  (and 0x202E = 3) marks Super 35 capture on ILCE bodies, for example in
-  the enciphered blocks
-  ([makernote-and-metadata.md](makernote-and-metadata.md)).
+  (and 0x202E = 3) marks Super 35 capture on ILCE bodies. The enciphered
+  0x9050's byte 276 is the APS-C capture setting on the full-frame
+  bodies of layout a, not the area captured: a cropped ILCE-7S raw holds
+  it off. What the menu's Auto setting writes there, and which of the
+  five documented places layout b and 0x9416 use on each body, are open
+  ([makernote-and-metadata.md](makernote-and-metadata.md#what-the-deciphered-blocks-hold)).
 - **0x9050 layouts of the ILCE-9M3 and ILCE-1M2.** No layout's exposure
   time and f-number agree with Exif's on their files, and file 7835's
   block is mostly `FF`. The ILCE-6700 passes layout d. It matters to
