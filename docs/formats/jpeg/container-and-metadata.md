@@ -1167,9 +1167,12 @@ camera's JPEG of a Nikon body is among them. **[F]**
 ### 14.4 The encrypted and enciphered records
 
 As in the raw files, these records are plain UNDEFINED entries to a
-TIFF reader; the view gives their bytes as recorded and does not mark
-them
+TIFF reader. `CameraFile::read_value` gives their bytes as recorded,
+and no entry is marked
 ([ADR023](../../architecture-decisions/adr023-every-entry-a-file-records.md)).
+`CameraFile::read_deciphered_value` will give a record deciphered, by
+the rules of the raw files' notes
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 **[F]**
 
 - **Nikon's ShotInfo, ColorBalance and LensData**, encrypted by their
@@ -1201,8 +1204,10 @@ them
 - **Nikon's short-header layout in a big-endian Exif segment**
   ([NEF notes](../nef/makernote-and-metadata.md#in-a-jpeg-file)),
   which raw-files leaves unread; no such file is known.
-- **The content of the encrypted and enciphered records**: their bytes
-  only, until a decision allows reading them (ADR016).
+- **What the encrypted and enciphered records hold** beyond the values
+  the raw files' notes mark as checked. Each is a named gap
+  ([NEF notes §12.5](../nef/makernote-and-metadata.md#125-what-the-view-leaves-out),
+  [ARW notes §14.5](../arw/makernote-and-metadata.md#145-what-the-view-leaves-out)).
 
 ## Sources
 

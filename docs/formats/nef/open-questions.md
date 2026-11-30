@@ -18,20 +18,18 @@ affects, and test-data.md describes the sample set that would answer Part 2.
    - the symbol lists of the six NEF Huffman tables
      ([raw-data.md](raw-data.md)). Their structure, the counts per code
      length, is already documented.
-   - the two 256-byte substitution tables used by the MakerNote cipher
-     ([makernote-and-metadata.md](makernote-and-metadata.md)).
 
-   The tables of autofocus points and the per-body facts, the CFA phase,
-   the crop trims and the levels, are settled (Part 5). The options for
-   the rest are:
+   The tables of autofocus points and the per-body facts are settled
+   (Part 5): the CFA phase, the crop trims and the levels. So are the
+   MakerNote cipher's two tables. The options for the rest are:
    - (a) treat them as format facts, transcribed from two independent sources
      with provenance recorded;
    - (b) derive them from sample files;
    - (c) a clean-room process, in which the person who reads the copyleft
      source is not the person who writes the code.
 
-   The decision on the Huffman and substitution tables needs to be
-   recorded in an ADR before the first of them enters raw-files.
+   The decision on the Huffman tables needs to be recorded in an ADR
+   before the first of them enters raw-files.
 2. **HE / HE\*.** The recommendation is to detect these files and return an
    "unsupported" error ([raw-data.md](raw-data.md)). Implementing a decoder
    would touch the JPEG XS patent pool. That is a legal question, not an
@@ -40,16 +38,7 @@ affects, and test-data.md describes the sample set that would answer Part 2.
    whose MakerNote byte order differs from the file's. Previews and
    metadata tolerate it (Part 5); the question is whether to reject it for
    raw decoding, as rawler does.
-4. **Serial-number parsing for decryption.** Implementations give
-   different keys when the serial contains non-digits:
-   - dcraw counts each non-digit as the digit its character code gives
-     modulo 10, and its key byte is the low byte of that number.
-   - LibRaw's key byte is 34 on D50-family bodies and 96 on the others,
-     as ExifTool's and exiv2's is (0x22 and 0x60).
-
-   One behavior should be picked and tested
-   ([makernote-and-metadata.md](makernote-and-metadata.md)).
-5. **Strictness on corrupt data.** Implementations differ in three places
+4. **Strictness on corrupt data.** Implementations differ in three places
    ([raw-data.md](raw-data.md)):
    - what a value past the curve's end decodes to;
    - whether a curve whose anchor points do not tile the range decodes at
@@ -266,6 +255,20 @@ details are in
 Each of these was a decision for the maintainers in Part 1, or, where
 it says so, a question of Part 2. A decision record or the code of
 raw-files has answered it; each names what did.
+
+- **The MakerNote cipher's two tables**
+  ([makernote-and-metadata.md](makernote-and-metadata.md#5-the-decryption-algorithm)):
+  raw-files measures its own on files. Each file states its key in the
+  clear. The second table is held whole, and every entry of the first
+  that public files show. No other
+  project's table was read or compared
+  ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md),
+  [key-tables.md](key-tables.md)).
+- **Serial numbers that are not all digits**, once Part 1's question on
+  which key byte to take: no rule is needed. Such a file will be read by its
+  own key, found as the tables were
+  ([makernote-and-metadata.md §5.1](makernote-and-metadata.md#51-non-numeric-serial-numbers),
+  [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 
 - **Tables of autofocus points**, which turn the point number of a DSLR
   shot through the viewfinder, a Nikon 1 shot or a Z body's auto-area
