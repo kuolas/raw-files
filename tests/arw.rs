@@ -1594,9 +1594,14 @@ const LARGE_SAMPLES: &[Sample] = &[
 /// holds no shutter words. The APS-C capture setting is off on the
 /// SLT-A99 and the ILCE-7S, the two full-frame bodies of layout a among
 /// the samples, the ILCE-7S's file cropped to the APS-C size though it is,
-/// and given by no other file. No file gives the image area or the raw
-/// image size, which Sony records only in enciphered blocks or, for the raw
-/// size, in a code that does not tell APS-C from medium.
+/// and given by no other file. Auto ISO was generated from each file's
+/// 0x9401, deciphered by the same tool, at the place the record's version
+/// gives: off on the ILCE-7S and the ILCE-7RM3's pixel-shift frame, whose
+/// set ISO agrees with Exif's, and on on the ILCE-6700, whose Exif ISO lies
+/// between its bounds; no other file writes a version that is read. No file
+/// gives the image area or the raw image size, which Sony records only in
+/// enciphered blocks or, for the raw size, in a code that does not tell APS-C
+/// from medium.
 const METADATA: &[SampleMetadata] = &[
     // SLT-A55 (raw.pixls.us 964)
     SampleMetadata {
@@ -2364,7 +2369,7 @@ const METADATA: &[SampleMetadata] = &[
             af_fine_tune: None,
             focus_mode: Some(FocusMode::Manual),
             stabilization: Some((false, None)),
-            auto_iso: None,
+            auto_iso: Some(false),
             exposure_fine_tune: None,
             release_mode: Some(ReleaseMode::Single),
             bracketing: Some(Bracketing::Off),
@@ -3041,7 +3046,7 @@ const METADATA: &[SampleMetadata] = &[
             af_fine_tune: None,
             focus_mode: Some(FocusMode::Single),
             stabilization: Some((false, None)),
-            auto_iso: None,
+            auto_iso: Some(false),
             exposure_fine_tune: Some((0, 6)),
             release_mode: None,
             bracketing: None,
@@ -3764,7 +3769,7 @@ const METADATA: &[SampleMetadata] = &[
             af_fine_tune: None,
             focus_mode: Some(FocusMode::Single),
             stabilization: Some((true, None)),
-            auto_iso: None,
+            auto_iso: Some(true),
             exposure_fine_tune: Some((0, 6)),
             release_mode: Some(ReleaseMode::Single),
             bracketing: Some(Bracketing::Off),
@@ -5294,7 +5299,7 @@ const LARGE_METADATA: &[SampleMetadata] = &[
             af_fine_tune: None,
             focus_mode: Some(FocusMode::Single),
             stabilization: Some((false, None)),
-            auto_iso: None,
+            auto_iso: Some(false),
             exposure_fine_tune: Some((0, 6)),
             release_mode: None,
             bracketing: None,

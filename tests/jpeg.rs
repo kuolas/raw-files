@@ -3651,9 +3651,12 @@ fn every_jpeg_sample_opens_with_its_previews() {
 /// give the electronic front curtain as the shutter used: their 0x9050,
 /// deciphered by a tool written apart from the reader, holds shutter words
 /// that are not zero, at their layout's place, beside an exposure time that
-/// agrees with Exif's. The RX100M4's layout is not checked. The settings
-/// only a MakerNote records are `None` on the Canon file, since the reader
-/// reads no Canon MakerNote.
+/// agrees with Exif's. The RX100M4's layout is not checked. The ILCE-7M3
+/// gives auto ISO off: its 0x9401, deciphered by the same tool, holds at
+/// its version's place a set ISO that agrees with Exif's ISO 320; no other
+/// Sony file writes a version that is read. The settings only a MakerNote
+/// records are `None` on the Canon file, since the reader reads no Canon
+/// MakerNote.
 const METADATA: &[SampleMetadata] = &[
     // ILCE-7M3 (Wikimedia Commons Acanthodactylus_erythrurus_2025.jpg)
     SampleMetadata {
@@ -3732,7 +3735,7 @@ const METADATA: &[SampleMetadata] = &[
             af_fine_tune: None,
             focus_mode: Some(FocusMode::Continuous),
             stabilization: Some((true, None)),
-            auto_iso: None,
+            auto_iso: Some(false),
             exposure_fine_tune: Some((0, 6)),
             release_mode: Some(ReleaseMode::Single),
             bracketing: Some(Bracketing::Off),

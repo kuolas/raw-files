@@ -236,8 +236,8 @@ use std::rc::Rc;
 use raw_files::{
     Altitude, Authorship, AutoHdrExposureDifference, Camera, CameraFile, DateTime, Direction,
     Directory, FieldType, FocusLayout, FocusOrigin, FocusPoints, Format, HdrExposureDifferential,
-    HighDynamicRange, Iim, Latitude, Lens, Location, Longitude, Metadata, North, PictureStyle,
-    PlacedFocusLayout, Point, Rating, Rational, Size, Value, Xmp,
+    HighDynamicRange, Iim, Latitude, Lens, Location, Longitude, Make, Metadata, North,
+    PictureStyle, PlacedFocusLayout, Point, Rating, Rational, Size, Value, Xmp,
 };
 
 use support::samples::iptc_core_given;
@@ -450,11 +450,12 @@ type Shifts = ((i32, i32), (i32, i32));
 /// counted by whether it fired too. A setting the library names no kinds
 /// of is counted by what sets it apart instead: the electronic front
 /// curtain setting by whether it was on, the APS-C capture setting by the
-/// body, whether it was on and the raw width, and the fine-tuning by its pair
-/// of shifts, since a shift is a step the camera's menu offers, not a
-/// value of one picture. The color temperature, a number, is given as the
-/// lowest and the highest any file records. Like every other count, these
-/// are totals over the files, tied to no file.
+/// body, whether it was on and the raw width, Sony's auto ISO by the body
+/// and whether it was on, and the fine-tuning by its pair of shifts, since a
+/// shift is a step the camera's menu offers, not a value of one picture. The
+/// color temperature, a number, is given as the lowest and the highest any
+/// file records. Like every other count, these are totals over the files, tied
+/// to no file.
 #[derive(Default)]
 struct SettingsTally {
     exposure_program: usize,
@@ -529,6 +530,10 @@ struct SettingsTally {
     /// Files with auto ISO, of which `auto_iso_on` had it on.
     auto_iso: usize,
     auto_iso_on: usize,
+    /// Sony's files with auto ISO, by the Model and whether it was on, so
+    /// that the bodies that give it show against those the reader lists
+    /// with each version of the record.
+    sony_auto_iso: BTreeMap<(String, bool), usize>,
     /// Files with an exposure fine-tuning, of which
     /// `exposure_fine_tune_not_zero` record one other than zero.
     exposure_fine_tune: usize,
@@ -828,6 +833,13 @@ impl SettingsTally {
         if let Some(on) = settings.auto_iso() {
             self.auto_iso += 1;
             self.auto_iso_on += usize::from(on);
+            if metadata.camera().make() == Some(Make::Sony) {
+                let model = metadata.camera().recorded_model().unwrap_or("?");
+                *self
+                    .sony_auto_iso
+                    .entry((model.to_owned(), on))
+                    .or_default() += 1;
+            }
         }
         if let Some(fine_tune) = settings.exposure_fine_tune() {
             self.exposure_fine_tune += 1;
@@ -2262,6 +2274,19 @@ impl Tally {
             "files with auto ISO: {}, of which on: {}",
             s.auto_iso, s.auto_iso_on
         );
+        // Each Sony body's files by the setting, such as `ILCE-7M2 on: 2`.
+        let sony: Vec<String> = s
+            .sony_auto_iso
+            .iter()
+            .map(|((model, on), count)| {
+                format!("{model} {}: {count}", if *on { "on" } else { "off" })
+            })
+            .collect();
+        println!(
+            "Sony files with auto ISO: {}, by body and setting: {{{}}}",
+            s.sony_auto_iso.values().sum::<usize>(),
+            sony.join(", ")
+        );
         println!(
             "files with an exposure fine-tuning: {}, of which not zero: {}",
             s.exposure_fine_tune, s.exposure_fine_tune_not_zero
@@ -2952,6 +2977,47 @@ fn the_settings_tally_counts_the_aps_c_capture_setting_by_body_and_raw_width() {
             (("ILCE-7M2".to_owned(), true, Some(3936)), 1),
             (("ILCE-7S".to_owned(), false, Some(2816)), 1),
             (("ILCE-7S".to_owned(), false, Some(4240)), 2),
+        ])
+    );
+}
+
+#[test]
+fn the_settings_tally_counts_sonys_auto_iso_by_body() {
+    use raw_files::{Camera, CameraSettings};
+
+    // Sony files of two bodies, with auto ISO on and off, one with none,
+    // and a Nikon file, counted in the total alone.
+    let file = |make: &str, model: &str, on: Option<bool>| {
+        let mut settings = CameraSettings::default();
+        if let Some(on) = on {
+            settings = settings.with_auto_iso(on);
+        }
+        Metadata::default()
+            .with_camera(
+                Camera::default()
+                    .with_recorded_make(make)
+                    .with_recorded_model(model),
+            )
+            .with_camera_settings(settings)
+    };
+    let mut tally = SettingsTally::default();
+    for metadata in [
+        file("SONY", "ILCE-7M2", Some(true)),
+        file("SONY", "ILCE-7M2", Some(true)),
+        file("SONY", "ILCE-7M2", Some(false)),
+        file("SONY", "ILCE-6700", Some(true)),
+        file("SONY", "ILCE-9", None),
+        file("NIKON CORPORATION", "NIKON Z 9", Some(true)),
+    ] {
+        tally.record(&metadata);
+    }
+    assert_eq!((tally.auto_iso, tally.auto_iso_on), (5, 4));
+    assert_eq!(
+        tally.sony_auto_iso,
+        BTreeMap::from([
+            (("ILCE-6700".to_owned(), true), 1),
+            (("ILCE-7M2".to_owned(), false), 1),
+            (("ILCE-7M2".to_owned(), true), 2),
         ])
     );
 }
