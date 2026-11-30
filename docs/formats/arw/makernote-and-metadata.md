@@ -550,8 +550,8 @@ with the electronic shutter, so it holds no count. [F]
 
 Each value of these blocks will be read only where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
-raw-files reads the shutter count; "read" below says what it reads or
-will read.
+raw-files reads the shutter count and the shutter used; "read" below
+says what it reads or will read.
 A layout of many fields is accepted on a body when its checkable fields
 agree on every file of the body. A check counts only where a wrong
 place fails it. Measured on 2026-11-29 over the public samples and my
@@ -585,7 +585,32 @@ the fields b and c share. On a body that passes, these fields are read:
 - **The shutter used**, three 16-bit words at byte 32 (a) or 38 (b, c):
   all zero is the electronic shutter. No file of a body without one
   holds zeros, my ILCE-7M2's 5,135 among them. The zeros occur on bodies
-  with silent shooting. The 9050d bodies record no such words.
+  with silent shooting. The 9050d bodies record no such words. On the
+  bodies documented as a that pass b or c, the words were measured
+  again at 38 on 2026-11-30, the first count having read them at 32:
+  they are zero only on the ILME-FX30's one file. On those bodies
+  0x9400c's byte (below) checks them on the ILCE-6400A, 7RM3A and 7RM4A and the
+  ZV-E10, whose set words come with 54 or 55; the ILCE-7M4, 7RM5 and
+  ILME-FX30 hold none of the values below, and their words are read by
+  the layout rule alone, as fields b and c share.
+
+  0x9400c's shutter type checks the words where it holds a value the
+  documentation lists, 7 for electronic and 23 for mechanical, at
+  byte 307, 313 or 319 by body; the documentation names no body for
+  each place, so the byte itself is not read. Zero words go with 7 on
+  3 public files, and set words with 23 on 5. The words do not tell the
+  mechanical shutter from the electronic front curtain; 0x201A, the
+  front curtain setting, does. Wherever that byte holds a value with
+  set words, it is 23 with the setting off, and 54 or 55, values the
+  documentation does not list, with the setting on, never 23: on 40
+  public files and all 5,135 of mine. Zero words also go with a 6, not
+  listed either, on 7 public files.
+
+  So raw-files reads zero words as the electronic shutter, and set
+  words as the electronic front curtain where 0x201A is on, the
+  mechanical shutter where it is off, and none where the file records
+  no setting, as on the NEX-5N, 7 and F3, the Lunar and the SLT-A37,
+  A57, A65V and A77V.
 - **The APS-C setting**, byte 276 of a and b: 1 is on. It is the menu
   setting, not the area captured. An ILCE-7S file cropped to the APS-C
   width, 2,768 pixels, has it at 0. The APS-C ILCE-6400A's two files
@@ -1486,19 +1511,21 @@ later body, and on four JPEGs
 | 0 | the ILCE-7S, RX100M6, ILCE-1, ILCE-7SM3, ILCE-9M3 and ILCE-1M2 (files 1582, 3012, 3015, 4466, 5418, 7361, 7364, 7835) and the RX100M4 JPEG |
 
 It is the menu setting, not the shutter used. ExifTool decodes from the
-enciphered 0x9050 block (its Tag9050a, b and c tables, "Shutter":
-three numbers, `0 0 0` for a silent, electronic release) whether the
-release was electronic, on 18 files **[S]**. On four of them 0x201A
-contradicts it: the ILCE-1 and ILCE-7SM3 (files 4466, 5418) have the
-setting off and released electronically, and the ILCE-7RM3's
-pixel-shift ARW and its ARQ (files 3251, 3255) have it on and released
-electronically. The other 14 have non-zero numbers, a release with the
-mechanical shutter or the front curtain, which the numbers do not tell
-apart [I], so on them the shutter used is not known either. On the RX100M6 and the RX100M4 JPEG ExifTool decodes a
-ShutterType of 23, "mechanical", from the enciphered 0x9400 block (its
-Tag9400c table) **[S]**. On the A-mount DSLRs, the NEX-5, the SLT-A55V,
-the RX100, the Lunar, the R1 and the F828, nothing records the shutter
-or its setting in plain form.
+enciphered 0x9050 block (its Tag9050a, b and c tables, "Shutter": three
+numbers, `0 0 0` for a silent, electronic release) whether the release
+was electronic, on 18 files **[S]**. On four of them 0x201A contradicts
+it: the ILCE-1 and ILCE-7SM3 (files 4466, 5418) have the setting off and
+released electronically, and the ILCE-7RM3's pixel-shift ARW and its ARQ
+(files 3251, 3255) have it on and released electronically. The other 14
+have non-zero numbers, a release with the mechanical shutter or the
+front curtain, which the numbers do not tell apart [I]. raw-files tells
+the two apart by the setting, as the enciphered 0x9400's shutter type
+does on every file measured
+([section 4](#what-the-deciphered-blocks-hold)). On the RX100M6 and the
+RX100M4 JPEG ExifTool decodes a ShutterType of 23, "mechanical", from the
+enciphered 0x9400 block (its Tag9400c table) **[S]**. On the A-mount
+DSLRs, the NEX-5, the SLT-A55V, the RX100, the Lunar, the R1 and the
+F828, nothing records the shutter or its setting in plain form.
 
 **Image area (APS-C mode).** A full-frame body can record only the
 center of its sensor, the APS-C or Super 35 mm area. Nothing plain marks
@@ -2537,7 +2564,7 @@ points specific to Sony metadata:
 ## 12. Recommendation for raw-files
 
 **The metadata raw-files reads needs no decryption, and deciphering
-only for the shutter count**
+only for the shutter count and the shutter used**
 ([section 4](#shutter-count-full-metadata)).
 
 raw-files decided this in [ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md), which
@@ -2593,7 +2620,8 @@ focus mode, and 0x201C gives the AF-area mode.
 For the camera settings of [section 9.7](#97-camera-settings),
 [ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)
 decides what this list recommends: read the Exif tags first and the
-plain MakerNote tags where Exif has no value, and decipher nothing [I]:
+plain MakerNote tags where Exif has no value, and decipher only for
+the shutter used [I]:
 
 - the exposure program, the metering mode and the focal length in
   35 mm terms from Exif alone. The MakerNote only repeats the first
@@ -2618,10 +2646,14 @@ plain MakerNote tags where Exif has no value, and decipher nothing [I]:
 - the fine-tuning from 0x2014, each value signed as its axis is named,
   positive towards blue and towards magenta, so the amber-blue value is
   turned around;
-- the electronic front curtain setting from 0x201A, as a setting and
-  never as the shutter used, which it contradicts on four of the 18
-  files where an enciphered block shows whether the release was
+- the electronic front curtain setting from 0x201A, as a setting.
+  Alone it is not the shutter used, which it contradicts on four of the
+  18 files where an enciphered block shows whether the release was
   electronic;
+- the shutter used from 0x9050's shutter words, at the place of the
+  body's layout: zero words are the electronic shutter, and other words
+  the electronic front curtain or the mechanical shutter as 0x201A says
+  ([section 4](#what-the-deciphered-blocks-hold));
 - the color space from Exif's ColorSpace, with an InteropIndex of
   `R03` naming Adobe RGB when ColorSpace is 65535;
 - the software from IFD0;
@@ -2663,8 +2695,8 @@ It reads contrast, saturation, sharpness, the scene capture type,
 custom rendering and gain control from Exif alone.
 
 The raw image size stays unread, because 0x202E cannot tell an APS-C
-raw from a medium one; and the shutter used and APS-C mode, because only
-enciphered blocks hold them. The A100's Minolta-format IFD stays unread
+raw from a medium one; and APS-C mode, because only enciphered blocks
+hold it. The A100's Minolta-format IFD stays unread
 too, so its white balance comes from Exif alone. The AF micro
 adjustment and the ISO setting stay unread, so a Sony file's AF
 fine-tune and auto ISO are `None` ([section 14.5](#145-what-the-view-leaves-out)).

@@ -86,8 +86,9 @@ Linux and Windows alike.
     mode, the camera's own text, such as `PORTRAIT` or `AUTO`, and on
     Sony files the Scene Selection, such as Intelligent Auto;
   - [`CameraSettings`](https://docs.rs/raw-files/latest/raw_files/struct.CameraSettings.html)
-    says which a maker's files leave out: Sony's give no shutter, image
-    area or raw image size.
+    says which a maker's files leave out: Sony's give no image area or
+    raw image size, and the shutter only on the bodies whose files check
+    the enciphered record that holds it.
 - **The focus point.** Where the camera focused, ready to place on any
   preview.
   - Nikon mirrorless bodies, Nikon DSLRs in live view and Sony bodies
