@@ -753,15 +753,81 @@ of its own, which says which of the documented codes it takes
 **Temperatures and the battery.** The documentation names no unit; the
 values' range says degrees Celsius.
 
-- **The ambient temperature**, 0x9402 byte 4, signed. Read on the
-  bodies whose 0x9402 focus mode, byte 22, equals 0x201B on every file:
-  163 / 5,135 files. It differs on 16 public files of the DSC compacts
-  and the SLT-A58, A99V, ILCA-68 and 77M2. A 0 is no value: on my
-  ILCE-7M2 it falls from 25 to 0 between neighboring files.
+- **The ambient temperature**, 0x9402 byte 4, signed. The record also
+  holds the focus mode, at byte 22 under a high bit that is not part
+  of it, and the plain tag 0x201B repeats it. The two agree on 163 /
+  5,135 files. They differ on 16 public files, of the DSC compacts and
+  the SLT-A58, A99V, ILCA-68 and 77M2. A 0 is no value: on my ILCE-7M2
+  it falls from 25 to 0 between neighboring files.
+
+  Measured again on 2026-11-30 by body, raw-files reads it on 54
+  bodies. On each, the two focus modes agree on every measured file,
+  on one at least at a mode other than 0: a zero equal to a zero
+  singles out no place. The record's second byte is 1 on every such
+  file. Each body writes one first byte, as stored, on every file that
+  holds a record:
+
+  | First byte | Bodies |
+  |---|---|
+  | 0x20 | ILCE-6000, 6001 |
+  | 0x24 | ILCE-7M5 |
+  | 0x28 | ILCE-9 |
+  | 0x30 | ILCE-7, 7R |
+  | 0x39 | ILCE-6700, 7CM2, ZV-E1 |
+  | 0x4c | ILME-FX2 |
+  | 0x51 | ILCE-7C, ZV-1, ZV-1M2, ZV-E10 |
+  | 0x5c | ILCE-7RM5, ILME-FX30 |
+  | 0x5d | ILCE-1 |
+  | 0x6a | ILCE-7M4 |
+  | 0x6c | DSC-RX100M5A, RX100M6, ILCE-7M3, 7RM3, 7RM3A |
+  | 0x70 | ILCE-3000, NEX-3N, 5R, 5T, 6 |
+  | 0x87 | DSC-RX1RM3 |
+  | 0x88 | ILCE-5000 |
+  | 0x92 | ILCE-6500 |
+  | 0x95 | DSC-RX0M2, RX100M7, RX100M7A, ILCE-6100, 6400, 6400A, 6600, 7RM4, 7RM4A, 9M2 |
+  | 0xa0 | DSC-HX95, HX99 |
+  | 0xbb | ILCE-6300, 7RM2 |
+  | 0xc5 | ILCE-1M2, ZV-E10M2 |
+  | 0xd3 | ILCE-7SM3, ILME-FX3 |
+  | 0xd7 | ILCE-5100, 7M2, QX1, UMC-R10C |
+  | 0xec | DSC-RX10M4 |
+
+  A file gives its temperature where its record starts with its body's
+  byte, holds 1 as its second byte, and holds the file's own focus
+  mode. No firmware is named: the first byte stands in for it
+  ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+  A record enciphered twice shows another first byte, and gives none.
+  In manual focus both modes are 0, which the cipher leaves as it is,
+  so the first byte alone tells such a record.
+
+  On those bodies, public / mine:
+  - 128 / 1,881 files give a temperature, from 10 to 40 degrees, on 52
+    of the bodies;
+  - 4 / 3,254 hold 0: two ILCE-7M2 files, the ILME-FX3's and the
+    ILME-FX30's, and mine. Each of mine is in manual focus, in a record
+    whose third byte is 0 where the others hold 0xFF;
+  - 7 / 0 hold a record of zeros, all of the ILCE-7RM2.
+
+  The other bodies give none:
+  - the 14 whose focus modes differ: the DSC-RX0, RX1, RX10, RX10M2,
+    RX10M3, RX100M2, RX100M3, RX100M4, RX100M5 and RX1RM2, the ILCA-68
+    and 77M2, and the SLT-A58 and A99V;
+  - the 8 that record no 0x201B: the DSC-RX100, the NEX-5N, 7 and F3,
+    and the SLT-A37, A57, A65V and A77V;
+  - the 6 whose 23 files are all in manual focus: the DSC-RX1R, the
+    ILCE-3500, 7CR, 7S, 7SM2 and 9M3. Of them, the ILCE-7CR's 9 files
+    hold 25 and the ILCE-9M3's 9 hold 27 to 29;
+  - the ILCA-99M2, whose one file agrees on the focus mode. Its second
+    byte is 0x42, and its byte 4 holds −116, no temperature.
 - **The camera's temperature**, 0x9403 byte 5, signed. Read on the
   ILCE-7M2, whose files run from 14 to 42 and never move by more than 2
-  within a minute. A single field gives no layout to check. On the
-  ILCE-7C and 9M2 the byte holds -125 and -121.
+  within a minute. A single field gives no layout to check, and no
+  plain tag repeats it. The record's first byte, as stored, is 0x1B on
+  every ILCE-7M2 file: the 5,135 of mine, of firmware 4.01, and the 3
+  public ones, of 1.21 and 2.00, which hold 13 to 26. raw-files reads
+  the temperature where the record starts with that byte, on any
+  firmware (ADR025). On the ILCE-7C and 9M2 the byte holds -125 and
+  -121.
 - **The battery level**, 0x9406 byte 7. Read on the ILCE-7M2, as
   recorded. It falls 608 times and rises 39 times, at battery changes.
   It never moves by more than 1 within a minute. It reaches 108, so it
@@ -3086,8 +3152,8 @@ Every one of my 500 files has each of them but 0x9416 and 0x900B.
     measured file shows, and where a 0 has no bounds (2 / 376 files);
   - the frame number and the shots since power-up, the camera's
     temperature and the battery level on every body but the ILCE-7M2;
-  - the ambient temperature on the bodies whose 0x9402 focus mode
-    differs from 0x201B (16 public files);
+  - the ambient temperature on the 29 bodies whose 0x9402 does not
+    check: 48 public files;
   - the APS-C setting on the bodies documented as a that pass b or c;
   - the lens's firmware on the bodies where 0x940C's lens number
     differs from 0x9050's on some file;
