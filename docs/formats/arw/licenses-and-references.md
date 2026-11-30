@@ -286,8 +286,8 @@ formula, so no table needs to be copied.
 | Data | In the file? | Where it is published | Position for raw-files |
 |---|---|---|---|
 | ARW1 prefix code (A100, and the ARW1 streams of the A200 class) | No | As an 18-entry table in dcraw, LibRaw and rawkit; as a rule in rawspeed and rawler | Reduces to a short rule, described in [raw-data.md](raw-data.md); checked on files 2346 and 2271 **[F]**. No table needed |
-| Inverse of the MakerNote cipher (blocks 0x2010, 0x9050, 0x94xx) | No | As a table in LibRaw, ExifTool and metadata-extractor; as the formula in exiv2 and rawler | Computable from the formula b³ mod 249 (see [makernote-and-metadata.md](makernote-and-metadata.md)); checked on the shutter counts of 14 files: 6929, 6930, 6931, 6933, 6936, 1541, 1542, 1310, 1311 and 8846 to 8850 **[F]**. No table needed |
-| SR2 and SRF keystream | The key is; the algorithm is not | dcraw, LibRaw, rawspeed, ExifTool | A formula with two constants, described in full in [makernote-and-metadata.md](makernote-and-metadata.md); checked on 34 files **[F]** |
+| Inverse of the MakerNote cipher (blocks 0x2010, 0x9050, 0x94xx) | No | As a table in LibRaw, ExifTool and metadata-extractor; as the formula in exiv2 and rawler | Computable from the formula b³ mod 249 (see [makernote-and-metadata.md](makernote-and-metadata.md)); checked on every enciphered block of the public samples and of my own files, against plain tags of the same file **[F]**. No table needed ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)) |
+| SR2 and SRF keystream | The key is; the algorithm is not | dcraw, LibRaw, rawspeed, ExifTool | A formula with two constants, described in full in [makernote-and-metadata.md](makernote-and-metadata.md); it decrypts the SR2SubIFD of every public file that has one, 207, into a sound directory **[F]**. No table needed |
 | cRAW tone curve | Yes, four knots in tag 0x7010 | Nowhere as a table: a rule gives it | No table |
 | Lossless JPEG Huffman tables | Yes, a DHT segment in every tile | ITU-T T.81 | No table |
 | Per-body crops, black and white levels, CFA pattern | Mostly (DefaultCrop, 0x7038, 0x7310, 0x787F, 0xC61D, CFAPattern); older bodies need fallbacks | rawspeed's `cameras.xml`, dcraw and LibRaw | Derive from samples (option (b) below) |
@@ -303,8 +303,11 @@ Per-body values take option (b), checked against the files in
 ([open-questions.md](open-questions.md#5-questions-settled-by-a-decision-or-by-the-code)).
 For the rest of ARW we suggest [I]:
 
-- no table at all for the ARW1 code, the cipher inverse and the keystream,
-  since each is a rule or a formula that the code computes;
+- no table at all for the ARW1 code, the cipher inverse and the
+  keystream. Each is a rule or a formula that the code will compute. For
+  the cipher and the keystream,
+  [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)
+  records it;
 - no color matrices until work on the developed image starts and
   where they may come from is decided;
 - for the ARW 6.0 curve, no decision until section 4.3's questions are

@@ -174,11 +174,14 @@ and name what raw-files does not read
 
 These groups of values follow, each read from the same directories:
 
+- what a maker records only in enciphered or encrypted blocks, the
+  shutter count and the camera's state among them
+  ([#247](https://github.com/kuolas/raw-files/issues/247)). A decision
+  record settles how they will be read: each value where the files
+  check it
+  ([ADR025](architecture-decisions/adr025-enciphered-and-encrypted-blocks.md));
 - the lens by name;
-- what editing software, such as Nikon's, writes into the file;
-- what a maker records only in enciphered or encrypted blocks. Reading
-  these needs a decision of its own first, and they are given only as
-  their bytes until then.
+- what editing software, such as Nikon's, writes into the file.
 
 ### Focus points
 
@@ -288,8 +291,9 @@ release's changes.
   ([#237](https://github.com/kuolas/raw-files/issues/237)).
 - **Next**: more of full metadata, group by group
   ([#50](https://github.com/kuolas/raw-files/issues/50)), beginning with
-  the lens by name. The values only enciphered or encrypted blocks hold
-  come last.
+  the values only enciphered or encrypted blocks hold
+  ([#247](https://github.com/kuolas/raw-files/issues/247)), then the
+  lens by name.
 
 ## Open questions
 

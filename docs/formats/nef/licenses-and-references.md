@@ -176,7 +176,7 @@ copyleft projects.
 | Data | Where it is published | Why it is awkward |
 |---|---|---|
 | The symbol lists of the six Huffman tables used by compressed NEF (the counts per code length are given in [raw-data.md](raw-data.md)) | dcraw, LibRaw, rawspeed, rawler | Fixed in every decoder, not stored in the file; short numeric data repeated across projects |
-| The two 256-byte substitution tables for MakerNote decryption | dcraw, LibRaw, ExifTool, exiv2 | Same: short, fixed, repeated; needed only for encrypted metadata |
+| The two 256-byte substitution tables for MakerNote decryption | dcraw, LibRaw, ExifTool, exiv2 | Same: short, fixed, repeated; needed only for encrypted metadata. Settled: raw-files measures its own on files ([key-tables.md](key-tables.md), [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)) |
 | Per-body tables: CFA phase, crop trims, white levels, black levels | rawspeed's `cameras.xml`, dcraw and LibRaw `identify` | Large collections; much can be derived from sample files |
 
 Whether a short numeric table that a file format requires is protected is
@@ -196,11 +196,14 @@ unsettled. Three options, to be decided by the maintainers:
 
 Per-body values take (b), which also keeps them small and verifiable
 ([open-questions.md](open-questions.md#5-questions-settled-by-a-decision-or-by-the-code)).
-We suggest a decision between (a) and (c) before any Huffman or
-decryption table is committed. Until that decision is recorded in an ADR,
-we suggest committing neither table. Raw sensor data and the encrypted
-part of full metadata need them; previews and the metadata raw-files
-reads from the plain tags need neither. [I]
+The decryption tables take (b) too. Each file states its own key in
+the clear, so every entry is measured on files. No other project's
+table was read or compared
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md),
+[key-tables.md](key-tables.md)). **[F]** We suggest a decision between
+(a) and (c) before any Huffman table is committed, and committing none
+until it is recorded in an ADR. Raw sensor data needs it; previews and
+metadata do not. [I]
 
 ### 4.3 Out of scope: HE and HE*
 
@@ -230,8 +233,8 @@ cite them; do not copy their tables or prose.
 - Current availability and terms of Nikon's RAW SDK.
 - Whether an open specification of any part of the MakerNote exists
   outside community reverse engineering.
-- The provenance policy for the Huffman symbol lists and the decryption
-  tables (section 4.2).
+- The provenance policy for the Huffman symbol lists (section 4.2). The
+  decryption tables are settled: they are measured on files.
 - The legal position of HE and HE* beyond what is reported in forums and
   press releases.
 

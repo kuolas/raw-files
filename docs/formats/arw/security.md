@@ -476,7 +476,8 @@ A15. **SRF key chain: never hard-code 200896 without bounds (when
 
 A16. **Enciphered MakerNote blocks (0x2010, 0x9050, 0x94xx) (when
      relevant).** Full metadata needs them, for values such as the shutter
-     count and the aspect ratio, once a decision on the cipher allows it.
+     count, read where the files check them
+     ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
      When they are read: pick the layout only from checked data, require
      every fixed offset to be inside the block before reading, and treat a
      short or unknown block as absent. Layout selection is fragile: the A7

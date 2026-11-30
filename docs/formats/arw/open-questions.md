@@ -22,9 +22,9 @@ that would answer Part 2.
    advice. Unlike NEF, most items reduce to a rule or a formula:
    - the ARW1 prefix code, published as an 18-entry table in dcraw, LibRaw
      and rawkit, reduces to a short rule, checked on files 2346 and 2271;
-   - the inverse of the MakerNote cipher is computable from b³ mod 249
-     (full metadata needs it, for what the enciphered tags hold);
-   - the SR2 keystream is a formula with two constants.
+   - the inverse of the MakerNote cipher is computable from b³ mod 249,
+     and the SR2 keystream is a formula with two constants. Both are
+     settled (Part 5).
 
    What remains:
    - color matrices: every decoder uses Adobe-derived per-body matrices,
@@ -63,18 +63,7 @@ that would answer Part 2.
    ([licenses-and-references.md](licenses-and-references.md)). These are
    legal questions, not engineering ones, and the same posture as NEF
    HE/HE\*.
-3. **Decryption and anti-circumvention.** Full metadata meets this
-   question first, for the encrypted SRF MakerNote IFDs and the
-   enciphered tags. Raw sensor data needs the SR2 keystream for the
-   levels and white balance of older files and for Sony's white level on
-   all of them; the key is stored in the file. Does decrypting it count
-   as circumventing a technological measure under DMCA-like laws? The
-   question is untested; open decoders have done it for about twenty
-   years and no action against them was found
-   ([licenses-and-references.md](licenses-and-references.md),
-   [raw-data.md](raw-data.md)). Previews and the metadata raw-files reads
-   need no decryption.
-4. **Scope for SRF, ARQ and the A100.** The one preview walk covers all of
+3. **Scope for SRF, ARQ and the A100.** The one preview walk covers all of
    them. For raw data
    ([raw-data.md](raw-data.md),
    [makernote-and-metadata.md](makernote-and-metadata.md)):
@@ -90,7 +79,7 @@ that would answer Part 2.
    rest return a typed unsupported error, is to be decided. The pages
    suggest SRF and ARQ later, and the MRW block and SRF key chain behind
    "unsupported" until there is demand.
-5. **Strictness and output where implementations disagree.** One
+4. **Strictness and output where implementations disagree.** One
    behavior should be picked and tested for each
    ([raw-data.md](raw-data.md),
    [makernote-and-metadata.md](makernote-and-metadata.md)):
@@ -219,11 +208,11 @@ checked.
   (and 0x202E = 3) marks Super 35 capture on ILCE bodies, for example in
   the enciphered blocks
   ([makernote-and-metadata.md](makernote-and-metadata.md)).
-- **0x9050 layouts of the ILCE-9M3, ILCE-6700 and ILCE-1M2.** The values at
-  the documented offsets are not plausible shutter counts in files 7361,
-  7364 and 6736, and file 7835's block is mostly `FF` (219 of 256 bytes,
-  `FF` at the count offsets). It matters to full metadata, for the
-  shutter count ([makernote-and-metadata.md](makernote-and-metadata.md)).
+- **0x9050 layouts of the ILCE-9M3 and ILCE-1M2.** No layout's exposure
+  time and f-number agree with Exif's on their files, and file 7835's
+  block is mostly `FF`. The ILCE-6700 passes layout d. It matters to
+  full metadata, for the shutter count
+  ([makernote-and-metadata.md](makernote-and-metadata.md#what-the-deciphered-blocks-hold)).
 - **Focus point.** What no sample shows yet
   ([makernote-and-metadata.md](makernote-and-metadata.md#96-focus-point),
   its section 13):
@@ -421,6 +410,14 @@ SHA-256 are in [test-data.md](test-data.md#files-checked).
 
 Each of these was a decision for the maintainers in Part 1. A decision
 record or the code of raw-files has answered it; each names what did.
+
+- **The MakerNote cipher and the SR2 keystream**, and whether to
+  decrypt at all. The code will compute the inverse of the substitution
+  and the keystream from their rules, with no table. It will read the
+  enciphered blocks in its default build. The record states what was
+  checked of patents and of the makers' terms, and is not legal advice
+  ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+  The SR2SubIFD and the SRF chain wait with raw sensor data.
 
 - **Tables of autofocus points**, which turn the point number that the
   A-mount, NEX and early ILCE bodies record into a position
