@@ -1,0 +1,223 @@
+# ADR025: Enciphered and encrypted blocks
+
+- Status: Accepted
+- Builds on: [ADR011](adr011-metadata-from-standard-tags.md), metadata
+  from the standard tags;
+  [ADR013](adr013-clean-room-and-third-party-code.md), the clean room;
+  [ADR016](adr016-full-metadata-before-raw-data.md), full metadata
+  before raw data;
+  [ADR017](adr017-per-body-tables-measured-by-the-project.md),
+  per-body tables measured by the project;
+  [ADR023](adr023-every-entry-a-file-records.md), every entry a file
+  records
+- Date: 2026-11-29
+- Issue: #247
+
+## Context
+
+Some MakerNote records hide their bytes. A TIFF reader sees each as a
+plain UNDEFINED entry, and the raw view gives its bytes as recorded
+([ADR023](adr023-every-entry-a-file-records.md)). The format notes use
+two words for two kinds of scheme:
+
+- **Enciphered**: Sony's MakerNote blocks 0x2010, 0x900B, 0x9050 and
+  the 0x94xx tags. Each byte below 249 is replaced by its cube modulo
+  249, and the bytes 249 to 255 stay as they are. There is no key
+  ([ARW notes §4](../formats/arw/makernote-and-metadata.md#4-the-makernote-substitution-cipher)).
+- **Encrypted**: Nikon's ShotInfo (0x0091), ColorBalance (0x0097) and
+  LensData (0x0098), at most versions. A stream of bytes is XOR-ed
+  with the record from a byte its version gives. Its key is two bytes,
+  taken from the serial number and the shutter count through two
+  tables of 256 entries each
+  ([NEF notes §5](../formats/nef/makernote-and-metadata.md#5-the-decryption-algorithm)).
+  Sony's SR2SubIFD is encrypted too, by a keystream whose key the file
+  stores beside it.
+
+Some values are recorded only there:
+
+- Sony's shutter count, the shutter used and the APS-C setting;
+- the identity of the lens on most Nikon DSLRs, which group 3 of
+  [ADR016](adr016-full-metadata-before-raw-data.md) needs to name it;
+- the camera's roll, pitch and yaw, its temperatures and battery
+  level, and a picture's place in a burst;
+- the lens's firmware, whether Sony's ISO was automatic, its AF micro
+  adjustment, and
+  Nikon's menu and custom settings.
+
+[ADR016](adr016-full-metadata-before-raw-data.md) makes these blocks
+part of full metadata, once a decision of their own allows it. That
+decision settles where each table comes from, and how a value read
+through a cipher is checked.
+[ADR013](adr013-clean-room-and-third-party-code.md) and
+[ADR017](adr017-per-body-tables-measured-by-the-project.md) call for
+that decision too. Nikon's two tables are published only in other
+readers' source, under licenses raw-files cannot take.
+
+We measured what the files show, on the public samples of
+[raw.pixls.us](https://raw.pixls.us/) and on my own files
+([NEF notes §5](../formats/nef/makernote-and-metadata.md#5-the-decryption-algorithm),
+[ARW notes §4](../formats/arw/makernote-and-metadata.md#4-the-makernote-substitution-cipher)):
+
+- Sony's rule deciphers every enciphered block. Fields of the
+  deciphered blocks equal plain tags of the same file, such as the
+  orientation, the exposure time and the lens. The SR2SubIFD's
+  keystream gives a sound directory on every one of the 207 public
+  files that hold one.
+- A Nikon file states its own key in the clear. LensData holds the
+  lens's range, which the plain tag 0x0084 repeats. From version 0210,
+  ShotInfo holds the firmware's version, which IFD0's Software repeats.
+  Of the 65,536 possible keys, exactly one fits on 259 of 263 public
+  files with an encrypted record, and on 30,939 of 30,941 of mine.
+- Each such file gives one entry of each table: its serial number and
+  shutter count name the entry, and its key gives the value. No entry
+  ever shows two values. The second table is whole, and 67 entries of
+  the first are seen on public files.
+- A field's documented place can be wrong for a body. ExifTool's
+  decoding of these blocks, run as a reader to compare with, is wrong
+  on some files ([ADR011](adr011-metadata-from-standard-tags.md)). A
+  wrong place gives a wrong value, never an error.
+
+Nikon stated in April 2005 that NEF is a proprietary format, and
+offered its SDK to "bona fide" developers. Adobe then said it feared a
+suit under the DMCA, and the two announced an agreement in September
+of that year. We found no suit against any open reader, which have
+decrypted these blocks for about twenty years. Three web searches found
+no patent on either maker's cipher. This is what was checked, and it
+is not legal advice. Whether decrypting circumvents a technological
+measure is untested.
+
+## Decision
+
+We will read the enciphered and encrypted blocks, in the default build,
+with no Cargo feature.
+
+- **Sony's two ciphers are computed.** The code builds the inverse of
+  the substitution from its rule, and computes the SR2SubIFD's keystream
+  from its rule. No table of either enters the code.
+- **Nikon's two tables are raw-files' own, measured on files.** Each
+  file's key is solved from values it states in the clear. Its serial
+  number and shutter count name the two entries the key fills.
+  The code holds the second table whole, and every entry of the first
+  that a public file shows. The
+  [key tables](../formats/nef/key-tables.md) give each entry with its
+  count of files, and the procedure that measured it.
+- **An entry of the first table only my bodies show stays out**, of
+  the code and of the notes. Its index is the low byte of a serial
+  number, which stays private. The second table's index is the shutter
+  count's four bytes XOR-ed together, which names no camera. My files are read by the next point's fallback.
+- **A file whose entry is missing gives its own key**, solved from its
+  own plain values as the tables were. Where the tables and the file
+  both give a key, they must agree. Where neither gives one, the file's
+  encrypted values are `None`, a named and counted gap.
+- **A value is read only when files check it.** Published
+  documentation gives its place, and the measured files check it:
+  - a value that stands alone equals a plain value of the same file on
+    every file holding both. Or it behaves as its meaning says, such as
+    a count that rises in capture order;
+  - a layout of many fields is accepted for a body and firmware when
+    its checkable fields agree on every measured file of both. The documentation may give that layout for other bodies
+    only. Its other
+    documented fields are then read by the rule of
+    [ADR011](adr011-metadata-from-standard-tags.md) for documented codes;
+  - a check counts only where a wrong place fails it on the same files.
+    An upright file cannot tell one orientation record from another,
+    and a byte that never changes "changes slowly";
+  - a value or layout with no such check stays unread, a named and
+    counted gap. So does a value whose key the file's own plain values
+    contradict.
+- **A scale may be measured.** Where the documentation names a field
+  but not its scale, such as Sony's exposure time, a scale measured on
+  files may serve as its check. It reads only the values measured files
+  show, as the first key table holds only measured entries. The notes
+  give the files behind each scale.
+- **A copy is not read.** Where a plain tag gives a value, the plain tag
+  stays its source. The notes name each block's copy and the tag it
+  repeats.
+- **The raw view gains a second read.** `CameraFile::read_value` stays
+  as it is, the bytes as recorded.
+  `CameraFile::read_deciphered_value` gives an enciphered or encrypted
+  record deciphered or decrypted, its plain head included:
+  - `Ok(None)` for an entry that is no such record, a Nikon record at a
+    plain version included;
+  - an error of kind `Unsupported` for a record raw-files cannot
+    decipher: a Nikon version not measured, or a file that gives no key.
+
+  No entry is marked as enciphered, so
+  [ADR023](adr023-every-entry-a-file-records.md)'s "not marked" stands.
+  The name follows the family's word order, as `read_value` and
+  `read_preview` do.
+
+We rejected:
+
+- **An opt-in Cargo feature**, as HE has. The lens's name on most Nikon
+  DSLRs would need it, and HE's feature rests on a patent pool with
+  published terms. No patent was found on either cipher.
+- **Sony's blocks only.** It undoes
+  [ADR016](adr016-full-metadata-before-raw-data.md)'s goal, and Nikon's
+  lens identity is in its encrypted LensData.
+- **Holding the blocks until legal advice.** Nothing found calls for it,
+  and the record states what was checked.
+- **No table, every key solved from its file.** It loses every file
+  with no known plain value: 4 public files and 2 of mine. It also
+  ignores a second table that the files give whole.
+- **Both tables transcribed from other readers' source** as format
+  facts. [ADR013](adr013-clean-room-and-third-party-code.md) and
+  [ADR017](adr017-per-body-tables-measured-by-the-project.md) let no
+  other project's table in on its license alone.
+- **Filling the first table before reading.** Its 256 entries would
+  need files of about 1,500 bodies.
+- **The rule for documented codes alone**, a value read where the
+  documentation places it and no file contradicts it. A wrong place
+  gives a wrong value silently.
+- **The documented assignment of layouts to bodies alone.** Seven Sony
+  bodies whose every file fails the layout the documentation leaves them
+  pass another one on every file.
+- **Every field of a layout checked on its own.** Most fields of a
+  menu layout have no plain copy, so nearly all would stay gaps.
+- **A mark on the entry**, such as `Entry::is_enciphered()`. Opening a
+  file would then read each Nikon record's version.
+- **`read_value` giving the deciphered bytes.** It would break "as the
+  file records it".
+
+## What this decision does not cover
+
+- **Sony's SR2SubIFD and the SRF files' MakerNote chain.** Their
+  documented entries are all raw-development values, and listing the
+  SR2SubIFD would read 12 to 62 KB more whenever an ARW is opened. Both
+  wait with raw sensor data, as named gaps.
+- **The raw-development values of the blocks**, such as ColorBalance's
+  levels and Sony's correction parameters. They wait with raw sensor
+  data.
+- **Nikon's menu and custom settings**, a table per body. They are read
+  once their layouts are checked as this record asks, in work of their
+  own.
+- **A lens's name.** The blocks give the lens's identity; a name needs a
+  table of lenses, which [ADR016](adr016-full-metadata-before-raw-data.md)
+  leaves to a decision of its own.
+- **Filling the first table from more public files.** Each new file
+  with an empty entry is read by its own key until then.
+
+## Consequences
+
+- A Nikon file whose serial number names an empty entry, and whose own
+  plain values give no key, gives `None` for every encrypted value. On
+  the measured files that is one public file, and two JPEGs of mine
+  that hold ColorBalance alone.
+- A Nikon record of a version no measured file holds gives none of its
+  values, and the second read gives `Unsupported`.
+- A body or firmware no measured file holds gives none of a checked
+  layout's values, until a file of it is measured. A body whose files are all
+  upright gives no camera angles.
+- A wrong documented place still gives a wrong value on a body or
+  firmware that no measured file shows. The checks narrow this to the
+  bodies they cover.
+- Values that fail their check are named gaps in the notes, counted on
+  the files that hold them
+  ([NEF notes §12.5](../formats/nef/makernote-and-metadata.md#125-what-the-view-leaves-out),
+  [ARW notes §14.5](../formats/arw/makernote-and-metadata.md#145-what-the-view-leaves-out)).
+- The first table grows only from public files. Each new entry needs
+  the procedure run on a new body's file.
+- A caller who needs the raw bytes still has them, from
+  `CameraFile::read_value`.
+- If a maker's terms or a court later rule against decrypting, the
+  readers of these blocks come out together, with the values they give.

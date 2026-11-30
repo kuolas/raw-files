@@ -61,7 +61,8 @@ The data tables a decoder needs, such as the Huffman symbol lists of NEF's
 compression and the substitution tables of its encrypted blocks, are
 published only in those decoders' source and are neither plainly facts nor
 plainly expression. The format notes call for a decision of their own
-before any such table is committed.
+before any such table is committed. For the ciphers' tables,
+[ADR025](adr025-enciphered-and-encrypted-blocks.md) is that decision.
 
 ## Decision
 

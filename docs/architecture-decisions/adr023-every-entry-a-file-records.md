@@ -282,7 +282,9 @@ Rejected:
 - Deciphering or decrypting a record, and so marking one as enciphered:
   that waits for the decision on reading enciphered and encrypted
   blocks, with which [ADR011](adr011-metadata-from-standard-tags.md) is
-  revised.
+  revised. [ADR025](adr025-enciphered-and-encrypted-blocks.md) is that
+  decision: a second read gives a record deciphered, and no entry is
+  marked.
 - Parsing XMP and IPTC. The record on XMP and IPTC reads a file's
   packet and block as values of their own, not as entries
   ([ADR024](adr024-xmp-and-iptc.md)).
@@ -299,6 +301,8 @@ Rejected:
   ([NEF notes](../formats/nef/makernote-and-metadata.md#in-a-jpeg-file)).
 - Sony's SR2SubIFD, which is encrypted as a whole, and the MakerNote
   chain of SRF files, which needs a key read from an enciphered record.
+  Both wait with raw sensor data
+  ([ADR025](adr025-enciphered-and-encrypted-blocks.md)).
 - Which typed values accept a UTF-8 entry beside an ASCII one:
   [ADR011](adr011-metadata-from-standard-tags.md) decides it, text by
   text, as Exif 3.1 gives each.
