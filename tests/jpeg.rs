@@ -3626,25 +3626,29 @@ fn every_jpeg_sample_opens_with_its_previews() {
 /// `tests/samples.tsv`, its serial numbers by their shape alone (see
 /// [`SampleMetadata`]): the standard tags first (ADR011), then the Nikon
 /// MakerNote, read by IFD0's Make, for what they lack, the D5300's serial
-/// number, lens range and offset from UTC and the D70's ISO and lens
-/// range; no raw size, and the frame header's size as the image size
-/// (ADR014). The focus point is the one Sony's MakerNote records, as
-/// recorded, on the ILCE-7M3, off center in a frame of its picture's size,
-/// and on the ILCE-7RM2, at the center; where there is none, a comment
-/// says why. The camera settings are those the Exif IFD records, with,
-/// on the Nikon and Sony files, those their MakerNote records: every file
-/// gives sRGB, from its Exif ColorSpace; the G7 X records no
-/// ExposureProgram and the D5300 the ExposureProgram 0, "not defined", so
-/// neither gives an exposure program; the D5300 gives the fine-tuning
-/// `0, 0` of its 0x000B, while the D70's 0x000B holds one value, which
-/// gives none; and neither Nikon file gives a raw image size, since a JPEG
-/// holds no raw data. The Sony files but the DSLR-A100's give the
-/// fine-tuning `0, 0` and the electronic front curtain setting their
-/// MakerNote records, off on the RX100M4 and on on the others, and the
-/// white balance mode of its WhiteBalance, shade on the RX100M4, as Exif
-/// says too, and auto on the others; the DSLR-A100's MakerNote records
-/// none of them. The settings only a MakerNote records are `None` on the
-/// Canon file, since the reader reads no Canon MakerNote.
+/// number, lens range and offset from UTC and the D70's ISO and lens range;
+/// no raw size, and the frame header's size as the image size (ADR014). The
+/// focus point is the one Sony's MakerNote records, as recorded, on the
+/// ILCE-7M3, off center in a frame of its picture's size, and on the
+/// ILCE-7RM2, at the center; where there is none, a comment says why. The
+/// camera settings are those the Exif IFD records, with, on the Nikon and
+/// Sony files, those their MakerNote records: every file gives sRGB, from
+/// its Exif ColorSpace; the G7 X records no ExposureProgram and the D5300
+/// the ExposureProgram 0, "not defined", so neither gives an exposure
+/// program; the D5300 gives the fine-tuning `0, 0` of its 0x000B, while the
+/// D70's 0x000B holds one value, which gives none; and neither Nikon file
+/// gives a raw image size, since a JPEG holds no raw data. The Sony files
+/// but the DSLR-A100's give the fine-tuning `0, 0` and the electronic front
+/// curtain setting their MakerNote records, off on the RX100M4 and on on
+/// the others, and the white balance mode of its WhiteBalance, shade on the
+/// RX100M4, as Exif says too, and auto on the others; the DSLR-A100's
+/// MakerNote records none of them. The ILCE-6000, ILCE-7M3 and ILCE-7RM2
+/// give the electronic front curtain as the shutter used: their 0x9050,
+/// deciphered by a tool written apart from the reader, holds shutter words
+/// that are not zero, at their layout's place, beside an exposure time that
+/// agrees with Exif's. The RX100M4's layout is not checked. The settings
+/// only a MakerNote records are `None` on the Canon file, since the reader
+/// reads no Canon MakerNote.
 const METADATA: &[SampleMetadata] = &[
     // ILCE-7M3 (Wikimedia Commons Acanthodactylus_erythrurus_2025.jpg)
     SampleMetadata {
@@ -3713,7 +3717,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -3821,7 +3825,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -4021,7 +4025,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,

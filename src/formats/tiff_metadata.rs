@@ -871,9 +871,9 @@ fn camera_settings<R: Read + Seek>(
         flash: exif.held(rules::FLASH).and_then(|[bits]| flash(bits)),
         // Only a maker's MakerNote records these. Nikon's reader fills all
         // but the electronic front curtain setting, which Nikon does not
-        // record. Sony's reader fills that setting alone: Sony records the
-        // others only in enciphered blocks or, for the raw size, in a code
-        // that does not tell APS-C from medium.
+        // record. Sony's reader fills that setting and the shutter, from an
+        // enciphered record: Sony records no image area, and its raw size
+        // in a code that does not tell APS-C from medium.
         shutter: None,
         electronic_front_curtain_setting: None,
         image_area: None,

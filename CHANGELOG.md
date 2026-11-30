@@ -964,6 +964,22 @@ does. An entry that can break a caller opens with **Breaking:**.
   recorded. A JPEG still gives `None`, since it holds no raw data, and
   so do a TIFF image a Nikon body writes and a file whose MakerNote holds
   an entry too damaged to read.
+- `CameraSettings::shutter` now gives the shutter a Sony body used
+  ([#247](https://github.com/kuolas/raw-files/issues/247)). Sony
+  records it only in the enciphered record 0x9050, which is read on the
+  52 bodies whose files check its layout a, b or c, where the file's
+  own record checks its exposure time against Exif's. Such a file gave
+  `None` before.
+  - Three zero words in the record give `Electronic`, whatever the
+    electronic front curtain setting.
+  - Any other words give `ElectronicFrontCurtain` where the setting is
+    on and `Mechanical` where it is off. Where the enciphered 0x9400
+    holds a shutter type that ExifTool's documentation names, it says
+    mechanical with the setting off, and never with it on, on every
+    file measured.
+  - Older bodies that record no setting, such as the NEX-7, give `None`
+    for such a release, and so do the ILCE-6700, 7CM2, 7CR and ZV-E1,
+    whose record holds no such words, and the compacts.
 - `North` is no longer `#[non_exhaustive]`: Exif defines exactly two
   references for a direction, true north and magnetic north, as it
   defines exactly eight orientations. A match on it needs no wildcard

@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 11, 2026-11-29
+- Revision: 12, 2026-11-30
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -276,9 +276,13 @@ block records is read where the files check it, as
 - **The shutter used** is Nikon's ShutterMode, whose auto codes give
   the shutter the camera chose; a movie code gives none. Sony's comes
   from the enciphered 0x9050's shutter words, on the bodies whose layout
-  passes its check: all zero is the electronic shutter. Sony's
-  electronic front curtain setting is a value of its own, never taken
-  for the shutter used. Sony's APS-C byte is its menu setting, a value
+  passes its check: all zero is the electronic shutter. Other words end
+  the exposure with the mechanical shutter, and Sony's electronic front
+  curtain setting says what started it: on is the electronic front
+  curtain, off the mechanical shutter, and no setting gives none. Where
+  0x9400 records its documented shutter type, it says mechanical only
+  with the setting off, on every file measured. The setting is also a
+  value of its own. Sony's APS-C byte is its menu setting, a value
   of its own, never taken for the image area.
 - **The image area** is Nikon's crop code, CropHiSpeed's first value,
   in words that fit any maker: full frame, APS-C, 1:1, 16:9, 5:4, 1.3x
@@ -609,10 +613,17 @@ Rejected:
   would have to handle it. A code can be named later, without breaking
   callers, once its meaning is known by the rule above. The same holds for
   ExifTool's "bulb" program, which Exif does not define.
-- **Sony's electronic front curtain setting as the shutter used.** It
-  contradicts the enciphered record of the release, as ExifTool decodes
-  it, on four of the 18 files that have one. On the other 14 that
-  record does not say which shutter was used.
+- **Sony's electronic front curtain setting alone as the shutter
+  used.** It contradicts the enciphered record of the release, as
+  ExifTool decodes it, on four of the 18 files that have one: the
+  release was electronic with the setting on or off.
+- **Sony's shutter words that are not zero as the mechanical shutter.**
+  The electronic front curtain setting, on by default, starts most of
+  those exposures electronically, and 0x9400's shutter type never says
+  mechanical with it on.
+- **Sony's zero shutter words alone read**, other words giving none.
+  Most files would give no shutter, though the setting tells the two
+  shutters apart.
 - **Mapping Nikon's white balance texts by their first letters.** A
   text such as `COOL WHT FL` shows that they cannot be predicted.
 - **Nikon's preset texts looked up in the table**, `PRESET1` to

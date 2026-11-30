@@ -66,7 +66,8 @@
 //!   Sony cameras, gives the white balance setting in place of Exif's,
 //!   with its fine-tuning and the color temperature of a chosen color
 //!   temperature or a custom white balance; the electronic front curtain
-//!   setting, which only Sony records; the focus mode, the AF-area mode,
+//!   setting, which only Sony records; the shutter used, from a record
+//!   Sony enciphers, with that setting; the focus mode, the AF-area mode,
 //!   the stabilization, without a mode, the exposure fine-tuning, the
 //!   release mode and bracketing, the flash's source when it is external
 //!   and its compensation, the JPEG quality, the Creative Style or
@@ -83,10 +84,10 @@
 //! holds no raw size, it gives large for a body the table says offers no
 //! raw sizes.
 //!
-//! On Sony files seven settings are `None`:
+//! On Sony files six settings are `None`:
 //!
-//! - the shutter and the image area: Sony records them only in enciphered
-//!   blocks, which raw-files does not read;
+//! - the image area: Sony records it only in enciphered blocks, which
+//!   raw-files does not read;
 //! - the raw image size: Sony's tag gives an APS-C raw the code of a
 //!   medium one;
 //! - AF fine-tune and auto ISO: Sony keeps its AF micro adjustment and
@@ -131,10 +132,11 @@ use crate::rational::{Rational, SignedRational};
 /// uncompressed raw's compression that the standard tags of a raw
 /// file's raw data record. The others, which only a maker's
 /// MakerNote or its own codes record, it gives from Nikon's MakerNote and
-/// Sony's, each those its MakerNote records in plain tags, and from each
-/// maker's compression codes; the shutter, the image area, the raw image
-/// size, AF fine-tune, auto ISO, daylight saving time and the JPEG
-/// compression are `None` for every Sony file; the electronic front
+/// Sony's, each those its MakerNote records in plain tags, from each
+/// maker's compression codes, and Sony's shutter used from a record Sony
+/// enciphers; the image area, the raw image size, AF fine-tune, auto ISO,
+/// daylight saving time and the JPEG compression are `None` for every
+/// Sony file; the electronic front
 /// curtain setting, the multi-frame noise reduction and the chromatic
 /// aberration compensation for every Nikon file. A Nikon file's long
 /// exposure noise reduction is never `Some(false)`. Each getter says
@@ -289,10 +291,24 @@ impl CameraSettings {
     /// Read from Nikon's MakerNote, its ShutterMode, which the Nikon 1 J1,
     /// the D850, the D780 and the Z bodies checked record; no checked DSLR
     /// older than the D850 does. A code for a movie's shutter, or one no
-    /// checked file holds, gives `None`. A Sony body records it only in an
-    /// enciphered block, which raw-files does not read. Its
+    /// checked file holds, gives `None`.
+    ///
+    /// A Sony body records it only in a block of its MakerNote that Sony
+    /// enciphers, whose layout goes with the body. raw-files reads it on
+    /// the 52 bodies whose files check that layout, from the NEX-5N to the
+    /// ILCE-7RM5, where the file's own block agrees with its Exif exposure
+    /// time. The block says whether the release was
+    /// [`Electronic`](Shutter::Electronic). Any other release ended the
+    /// exposure with the mechanical shutter, and the
     /// [`electronic_front_curtain_setting`](Self::electronic_front_curtain_setting)
-    /// is a setting, not the shutter used.
+    /// says what started it:
+    /// [`ElectronicFrontCurtain`](Shutter::ElectronicFrontCurtain) when on,
+    /// [`Mechanical`](Shutter::Mechanical) when off. Some older bodies,
+    /// such as the NEX-7 and the SLT-A77V, record no setting, and give
+    /// `None` for such a release. The newest bodies' block, such as the
+    /// ILCE-6700's, records no release, and the compacts' layout is not
+    /// checked: both give `None`. The setting alone is not the shutter used: a body may
+    /// release silently with it on or off.
     pub fn shutter(&self) -> Option<Shutter> {
         self.shutter
     }

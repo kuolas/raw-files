@@ -40,10 +40,12 @@ where. What a file shows is tagged **[F]**.
 | The raw data | Files of the CI set, with scripts kept outside the repository: the cRAW blocks of 15 files, ARW1 on two, the other layouts on one each, the tile headers of four lossless Bayer files and of the M and S files, and the SRF key chain of one | [raw-data.md](raw-data.md); the checks: [research-record.md, "Cross-checks made"](research-record.md#cross-checks-made) |
 
 A topic the table does not list is checked only where its page tags a
-fact **[F]**. The deciphering and the decoding of the last two rows are
-not in raw-files yet; the deciphering will be
-([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)). The previews, the metadata and the focus point it reads
-need none of them, and it walks SR2Private as a plain directory. On
+fact **[F]**. raw-files deciphers the MakerNote's records for the values
+the files check, the shutter count and the shutter used among them
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+The SR2 keystream and the decoding of the raw data are not in raw-files
+yet. The previews and the focus point need neither, and it walks
+SR2Private as a plain directory. On
 those rows,
 **no pixel output was compared with a reference decoder**. "Checked"
 there means that the data decode consistently with the description,
@@ -132,8 +134,9 @@ Sources give the URL and SHA-256 of the files it cites, and
   the crop tags come from IFD0, the Exif IFD and the raw SubIFD. The tags
   raw-files reads from the MakerNote are in
   [makernote-and-metadata.md, section 9](makernote-and-metadata.md#9-viewer-metadata).
-  The previews and the metadata raw-files reads need **no decryption and
-  no deciphering** on any checked file [F].
+  The previews need **no decryption and no deciphering** on any checked
+  file, and the metadata only the MakerNote cipher, for the values only
+  enciphered records hold [F].
 - **The focus point is plain too.** FocusLocation (0x2027) gives the
   frame and the center of the focus area on every checked body from the
   ILCE-7RM2 (2015) on, and FocusFrameSize (0x2037) the area's size from

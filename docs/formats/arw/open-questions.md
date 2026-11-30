@@ -211,7 +211,7 @@ checked.
 - **0x9050 layouts of the ILCE-9M3 and ILCE-1M2.** No layout's exposure
   time and f-number agree with Exif's on their files, and file 7835's
   block is mostly `FF`. The ILCE-6700 passes layout d. It matters to
-  full metadata, for the shutter count
+  full metadata, for the shutter count and the shutter used
   ([makernote-and-metadata.md](makernote-and-metadata.md#what-the-deciphered-blocks-hold)).
 - **Focus point.** What no sample shows yet
   ([makernote-and-metadata.md](makernote-and-metadata.md#96-focus-point),

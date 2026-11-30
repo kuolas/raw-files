@@ -178,7 +178,8 @@ the shutter counts
 [#247](https://github.com/kuolas/raw-files/issues/247)). Nikon records
 them in plain tags. Sony records its count only in an enciphered
 record, read where the files check it
-([ADR025](architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+([ADR025](architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)),
+and the shutter used comes from the same record.
 
 These groups of values follow, each read from the same directories:
 

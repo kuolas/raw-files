@@ -18,8 +18,8 @@ use raw_files::{
     ErrorKind, Exposure, ExposureProgram, FlashMode, FocusAreaMode, FocusMode, FocusOrigin, Format,
     GainControl, HighIsoNoiseReduction, JpegQuality, Lens, LensCompensation, Limits, Make,
     Metadata, MeteringMode, Options, Orientation, Point, PreviewFormat, RawCompression,
-    ReleaseMode, Saturation, SceneCaptureType, SceneSelection, Sharpness, SignedRational, Size,
-    WhiteBalanceMode,
+    ReleaseMode, Saturation, SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational,
+    Size, WhiteBalanceMode,
 };
 use support::arw::{
     A100_JPEG, A100_RAW_AS_COUNT, A100_TAG_SIZE, ARW4_FOCUS_CENTER, ARW4_FOCUS_FRAME,
@@ -1584,9 +1584,16 @@ const LARGE_SAMPLES: &[Sample] = &[
 /// A200, A700 and A900, the SLT-A55, the NEX-5, the DSC-F828 and the
 /// DSC-R1 record none. The electronic front
 /// curtain setting is the MakerNote's on the SLT-A99, the ILCE-7S and every
-/// later body. No file gives the shutter used, the image area or the raw
-/// image size, which Sony records only in enciphered blocks or, for the
-/// raw size, in a code that does not tell APS-C from medium.
+/// later body. The shutter used was generated from each file's 0x9050,
+/// deciphered by a tool written apart from the reader, on the bodies the
+/// ARW notes give layout a, b or c and where its exposure time agrees with
+/// Exif's: electronic where the three shutter words are zero, as on the
+/// ILCE-1, the ILCE-7SM3 and the ILCE-7RM3's pixel-shift ARW and ARQ, and
+/// otherwise the electronic front curtain or the mechanical shutter by the
+/// setting, mechanical on the ILCE-7S alone. The ILCE-6700's layout d
+/// holds no shutter words. No file gives the image area or the raw image
+/// size, which Sony records only in enciphered blocks or, for the raw
+/// size, in a code that does not tell APS-C from medium.
 const METADATA: &[SampleMetadata] = &[
     // SLT-A55 (raw.pixls.us 964)
     SampleMetadata {
@@ -1748,7 +1755,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -1848,7 +1855,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -2137,7 +2144,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((-20, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -2245,7 +2252,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((-20, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -2337,7 +2344,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::Mechanical),
             electronic_front_curtain_setting: Some(false),
             image_area: None,
             raw_image_size: None,
@@ -3007,7 +3014,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -3107,7 +3114,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((-7, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -3318,7 +3325,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: Some(false),
             image_area: None,
             raw_image_size: None,
@@ -3426,7 +3433,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: Some(false),
             image_area: None,
             raw_image_size: None,
@@ -3831,7 +3838,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -3939,7 +3946,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -4047,7 +4054,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -4155,7 +4162,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -4263,7 +4270,7 @@ const METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,
@@ -5239,7 +5246,7 @@ const LARGE_METADATA: &[SampleMetadata] = &[
                 sync: None,
                 compensation: Some((0, 10)),
             }),
-            shutter: None,
+            shutter: Some(Shutter::Electronic),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
             raw_image_size: None,

@@ -8,8 +8,8 @@
 //! in plain tags the point where the camera focused (ADR012) and the
 //! camera settings that only the MakerNote records (ADR011). It
 //! enciphers several tags' values, which [`cipher`] deciphers.
-//! [`record_9050`] reads the shutter count from one of them, where the
-//! body's files check its place (ADR025). FileFormat (0xB000),
+//! [`record_9050`] reads the shutter count and the shutter used from one
+//! of them, where the body's files check its place (ADR025). FileFormat (0xB000),
 //! SonyModelID (0xB001) and the lens tags are not read, since the
 //! standard tags give the camera and the lens.
 //!
@@ -18,8 +18,8 @@
 //! - [`MakerNote::lookup`] tells the block's layout by its first bytes
 //!   ([`ifd_start`]), and reads its IFD once, into a [`MakerNote`];
 //! - [`MakerNote::metadata`] reads the camera settings
-//!   ([`camera_settings`]), the focus point ([`focus`]) and the shutter
-//!   count ([`record_9050`]);
+//!   ([`camera_settings`]), the focus point ([`focus`]), and the shutter
+//!   count and the shutter used ([`record_9050`]);
 //! - [`MakerNote::add_entries`] lists the IFD's entries in the raw view.
 //!
 //! The three are the Sony reader's side of the MakerNote readers' trait
@@ -68,7 +68,7 @@ use crate::camera_settings::{
     AutoHdr, AutoHdrExposureDifference, Bracketing, CameraSettings, CreativeLook, CreativeStyle,
     DRangeOptimizer, DistortionCorrection, DynamicRangeOptimization, FlashSource, FocusAreaMode,
     FocusMode, HighDynamicRange, HighIsoNoiseReduction, JpegQuality, LensCompensation,
-    PictureStyle, RawCompression, ReleaseMode, Scene, SceneSelection, Stabilization,
+    PictureStyle, RawCompression, ReleaseMode, Scene, SceneSelection, Shutter, Stabilization,
     VignettingCorrection, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 use crate::container::tiff::{Ifd, Rule, Tree};
@@ -112,9 +112,11 @@ pub(in crate::formats) const FLASH_ACTION: u16 = 0x2017;
 
 /// The Sony MakerNote tag that records the electronic front curtain
 /// setting (ElectronicFrontCurtainShutter): one LONG, 0 off and 1 on. It is
-/// the menu setting, not the shutter used: on four samples it contradicts
-/// the release an enciphered block records, as ExifTool, run on the files
-/// as a reader to compare with, decodes it.
+/// the menu setting, not the shutter used: on four samples the release was
+/// electronic, as the enciphered 0x9050 records ([`record_9050`]), with
+/// the setting on or off. With a release that 0x9050 says was not
+/// electronic, it tells the electronic front curtain from the mechanical
+/// shutter ([`shutter`]).
 pub(in crate::formats) const ELECTRONIC_FRONT_CURTAIN: u16 = 0x201A;
 
 /// The Sony MakerNote tag that records how the camera focused
@@ -433,8 +435,11 @@ impl Reader for MakerNote {
     /// - **the shutter count**, from the enciphered 0x9050, deciphered by
     ///   `cipher`, at the place the layout of the body the Model names
     ///   gives, where the record's exposure time agrees with Exif's
-    ///   ([`record_9050::count`]). The newest layout counts the
-    ///   mechanical shutter alone, and fills that count instead.
+    ///   ([`record_9050::read`]). The newest layout counts the
+    ///   mechanical shutter alone, and fills that count instead;
+    /// - **the shutter used**, from the same record's shutter words and
+    ///   the electronic front curtain setting read with the settings
+    ///   ([`shutter`]).
     ///
     /// The other values are the standard tags' alone.
     ///
@@ -451,7 +456,8 @@ impl Reader for MakerNote {
         let mut metadata = standard.metadata;
         let model = metadata.camera.recorded_model.as_deref();
         let exposure_time = metadata.exposure.exposure_time;
-        match record_9050::count(src, &self.ifd, model, exposure_time, cipher)? {
+        let fields = record_9050::read(src, &self.ifd, model, exposure_time, cipher)?;
+        match fields.count {
             Some(Count::Exposures(count)) => metadata.camera_state.shutter_count = Some(count),
             Some(Count::Mechanical(count)) => {
                 metadata.camera_state.mechanical_shutter_count = Some(count);
@@ -461,6 +467,12 @@ impl Reader for MakerNote {
         let family = metadata.camera.recorded_model.as_deref().map(family);
         metadata.camera_settings =
             camera_settings(src, self, metadata.camera_settings, family, picture)?;
+        metadata.camera_settings.shutter = fields.electronic_release.and_then(|electronic| {
+            shutter(
+                electronic,
+                metadata.camera_settings.electronic_front_curtain_setting,
+            )
+        });
         if picture == Picture::Raw
             && let Some(compression) = raw_compression(standard.raw_storage, metadata.raw_size)
         {
@@ -683,7 +695,8 @@ fn area<R: Read + Seek>(src: &mut Source<R>, makernote: &MakerNote) -> Result<Op
 ///   ([`scene_selection`]), in a raw file and a JPEG alike.
 ///
 /// The shutter used, the image area and the raw image size stay as
-/// `settings` has them, `None`. Sony records the first two only in
+/// `settings` has them, `None`. [`MakerNote::metadata`] reads the shutter
+/// used from an enciphered record. Sony records the image area only in
 /// enciphered blocks, and gives an APS-C raw the raw size code of a medium
 /// one. The exposure program, the metering mode and the color space are
 /// the Exif tags' alone. Neither 0xB054 nor 0x0112, which
@@ -1297,6 +1310,31 @@ fn electronic_front_curtain_setting(code: u32) -> Option<bool> {
         1 => Some(true),
         _ => None,
     }
+}
+
+/// The shutter used, from whether 0x9050 says the release was
+/// `electronic` and from the electronic front curtain `setting`
+/// ([`electronic_front_curtain_setting`]).
+///
+/// An electronic release is [`Shutter::Electronic`], whatever the
+/// setting: the camera may release silently with it on or off. Any other
+/// release used the mechanical shutter to end the exposure, and the
+/// setting says what started it: [`Shutter::ElectronicFrontCurtain`] when
+/// on, [`Shutter::Mechanical`] when off, and `None` when the file records
+/// no setting. Where 0x9400 records its documented shutter type, it says
+/// mechanical only when the setting is off, on every measured file, and
+/// holds another code when the setting is on (ARW notes, section 4).
+fn shutter(electronic: bool, setting: Option<bool>) -> Option<Shutter> {
+    if electronic {
+        return Some(Shutter::Electronic);
+    }
+    setting.map(|on| {
+        if on {
+            Shutter::ElectronicFrontCurtain
+        } else {
+            Shutter::Mechanical
+        }
+    })
 }
 
 /// A family of Sony bodies, whose AF-area codes are a list of their own in
@@ -3624,8 +3662,9 @@ mod tests {
     #[test]
     fn the_settings_the_makernote_does_not_record_are_the_standard_tags() {
         // The exposure program, the metering mode, the flash and the
-        // color space stay as Exif gave them; and the shutter, the image
-        // area and the raw image size stay `None`, whatever Quality2 says:
+        // color space stay as Exif gave them; and with no 0x9050 the
+        // shutter, and the image area and the raw image size, stay
+        // `None`, whatever Quality2 says:
         // its first value gives an APS-C raw the code of a medium one, and
         // only its second, the JPEG's step, is read.
         for order in ORDERS {
@@ -3990,6 +4029,126 @@ mod tests {
             ),
             CameraState::default()
         );
+    }
+
+    /// [`plain_9050`]'s record for a body of layout a, b or c, with
+    /// `words` as the shutter's three words, at byte 32 in layout a and
+    /// 38 in b and c, enciphered as a camera writes it.
+    fn shutter_9050(layout_a: bool, words: [u8; 6]) -> Vec<u8> {
+        let (time_at, count_at, words_at) = if layout_a { (58, 50, 32) } else { (70, 58, 38) };
+        let mut plain = plain_9050(time_at, count_at, COUNT);
+        plain[words_at..words_at + 6].copy_from_slice(&words);
+        cipher::encipher(&plain)
+    }
+
+    /// The shutter that [`MakerNote::metadata`] gives for a little-endian
+    /// file of the body `model` whose Exif records [`EXIF_TIME`], and whose
+    /// MakerNote holds `record` as its 0x9050 and, if any, `setting` as its
+    /// ElectronicFrontCurtainShutter.
+    fn shutter_of(model: &str, record: &[u8], setting: Option<u32>) -> Option<Shutter> {
+        let (mut src, makernote) = focus_file(Order::Little, b"", |builder, ifd| {
+            builder.undefined(ifd, 0x9050, record);
+            if let Some(code) = setting {
+                builder.long(ifd, ELECTRONIC_FRONT_CURTAIN, &[code]);
+            }
+        });
+        let standard = Standard {
+            metadata: Metadata::default()
+                .with_camera(Camera::default().with_recorded_model(model))
+                .with_exposure(Exposure::default().with_exposure_time(EXIF_TIME)),
+            ..Standard::default()
+        };
+        makernote
+            .metadata(&mut src, standard, Picture::Raw, Cipher::Sony)
+            .unwrap()
+            .camera_settings()
+            .shutter()
+    }
+
+    /// Three zero words: a silent, electronic release.
+    const ZERO_WORDS: [u8; 6] = [0; 6];
+
+    /// Three words of a release that was not electronic, as an ILCE-7M2
+    /// records them.
+    const SET_WORDS: [u8; 6] = [0x5A, 0x0B, 0xDA, 0x14, 0xDF, 0x19];
+
+    #[test]
+    fn three_zero_words_are_the_electronic_shutter_whatever_the_setting() {
+        // Layout a, b as documented, and b or c on a body documented as a.
+        for (model, layout_a) in [("ILCE-7M2", true), ("ILCE-9", false), ("ILCE-7M4", false)] {
+            let record = shutter_9050(layout_a, ZERO_WORDS);
+            for setting in [Some(1), Some(0), None] {
+                assert_eq!(
+                    shutter_of(model, &record, setting),
+                    Some(Shutter::Electronic),
+                    "{model}, {setting:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn other_words_are_the_front_curtain_or_the_mechanical_shutter_by_the_setting() {
+        for (model, layout_a) in [("ILCE-7M2", true), ("ILCE-9", false), ("ILCE-7M4", false)] {
+            let record = shutter_9050(layout_a, SET_WORDS);
+            for (setting, expected) in [
+                (Some(1), Some(Shutter::ElectronicFrontCurtain)),
+                (Some(0), Some(Shutter::Mechanical)),
+                // No setting recorded, or one of a code no file holds.
+                (None, None),
+                (Some(2), None),
+            ] {
+                assert_eq!(
+                    shutter_of(model, &record, setting),
+                    expected,
+                    "{model}, {setting:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_words_are_read_at_the_place_of_the_bodys_layout() {
+        // Zero words at the other layout's place, set ones at the body's.
+        let mut plain = plain_9050(58, 50, COUNT);
+        plain[32..38].copy_from_slice(&SET_WORDS);
+        plain[38..44].copy_from_slice(&ZERO_WORDS);
+        let record = cipher::encipher(&plain);
+        assert_eq!(
+            shutter_of("ILCE-7M2", &record, Some(0)),
+            Some(Shutter::Mechanical)
+        );
+        let mut plain = plain_9050(70, 58, COUNT);
+        plain[32..38].copy_from_slice(&ZERO_WORDS);
+        plain[38..44].copy_from_slice(&SET_WORDS);
+        let record = cipher::encipher(&plain);
+        assert_eq!(
+            shutter_of("ILCE-9", &record, Some(0)),
+            Some(Shutter::Mechanical)
+        );
+    }
+
+    #[test]
+    fn layout_d_and_a_record_that_does_not_check_give_no_shutter() {
+        // Layout d holds no words: zeros where a, b and c hold them change
+        // nothing.
+        let mut plain = plain_9050(26, 10, COUNT);
+        plain[32..44].fill(0);
+        let record = cipher::encipher(&plain);
+        assert_eq!(shutter_of("ILCE-6700", &record, Some(1)), None);
+        // A record whose exposure time disagrees with Exif's, a body with
+        // no checked layout, and words all FF.
+        let mut plain = plain_9050(70, 58, COUNT);
+        plain[38..44].fill(0);
+        plain[70..72].copy_from_slice(&[0x00, 0x10]);
+        assert_eq!(
+            shutter_of("ILCE-9", &cipher::encipher(&plain), Some(1)),
+            None
+        );
+        let record = shutter_9050(false, ZERO_WORDS);
+        assert_eq!(shutter_of("ILCE-9M3", &record, Some(1)), None);
+        let record = shutter_9050(false, [0xFF; 6]);
+        assert_eq!(shutter_of("ILCE-9", &record, Some(1)), None);
     }
 
     /// The storage of raw data compressed under `compression`, in one

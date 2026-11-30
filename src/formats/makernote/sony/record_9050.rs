@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Sony's enciphered record 0x9050, and the shutter count read from it.
+//! Sony's enciphered record 0x9050, and the values read from it: the
+//! shutter count and the shutter used.
 //!
 //! 0x9050 is one of the MakerNote records Sony enciphers ([`cipher`]).
-//! Among other fields, it holds how many exposures the camera has made.
-//! Its fields lie at places that go with the body, in four documented
+//! Among other fields, it holds how many exposures the camera has made,
+//! and whether the release was electronic. Its fields lie at places that
+//! go with the body, in four documented
 //! layouts, a to d. A wrong place gives a wrong value, never an error, so
 //! a field is read only on a body whose files check its layout (ADR025):
 //!
@@ -25,17 +27,26 @@
 //!
 //! Each file's record checks itself too: its exposure time, one of the
 //! two fields its body's files were checked by, must agree with Exif's
-//! ([`agrees`]). A record that does not gives no count. So does one
-//! enciphered twice, as in a file that ExifTool 9.04 to 9.10 rewrote, and
-//! one from a firmware that moved the exposure time. The check stands in
-//! for the firmware, which [`LAYOUTS`] does not name (ADR025): a firmware
-//! that moved the count but not the exposure time would still give a
-//! wrong count.
+//! ([`agrees`]). A record that does not gives none of its values. So does
+//! one enciphered twice, as in a file that ExifTool 9.04 to 9.10
+//! rewrote, and one from a firmware that moved the exposure time. The
+//! check stands in for the firmware, which [`LAYOUTS`] does not name
+//! (ADR025): a firmware that moved a field read but not the exposure time
+//! would still give a wrong value.
 //!
-//! The count is the low 24 bits of a little-endian 32-bit number: at
-//! byte 50 in layout a, 58 in b and c, and 10 in d, where it counts the
-//! mechanical shutter's releases alone. The documentation says that it
-//! runs modulo 65536 on some bodies.
+//! The values ([`Fields`]):
+//!
+//! - **the count**, the low 24 bits of a little-endian 32-bit number: at
+//!   byte 50 in layout a, 58 in b and c, and 10 in d, where it counts the
+//!   mechanical shutter's releases alone. The documentation says that it
+//!   runs modulo 65536 on some bodies;
+//! - **whether the release was electronic**: three little-endian 16-bit
+//!   words at byte 32 in layout a and 38 in b and c, all zero for a
+//!   silent, electronic release. Layout d holds no such words. Other
+//!   words do not tell the mechanical shutter from the electronic front
+//!   curtain. On every file where 0x9400 holds its documented shutter
+//!   type, 7 for electronic and 23 for mechanical, the words agree with
+//!   it: zero with 7 and set with 23.
 //!
 //! [`cipher`]: super::cipher
 
@@ -137,25 +148,28 @@ fn layout(model: &str) -> Option<Layout> {
         .map(|&(_, layout)| layout)
 }
 
-/// Where a layout puts the two fields read: the exposure time, a
-/// little-endian 16-bit number, and the count.
+/// Where a layout puts the fields read: the exposure time, a
+/// little-endian 16-bit number, the count, and the shutter's three words,
+/// which layout d does not hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Places {
     exposure_time: usize,
     count: usize,
+    shutter: Option<usize>,
 }
 
 impl Layout {
     /// The places of `self`'s fields, as the documentation gives them.
     fn places(self) -> Places {
-        let (exposure_time, count) = match self {
-            Layout::A => (58, 50),
-            Layout::BOrC => (70, 58),
-            Layout::D => (26, 10),
+        let (exposure_time, count, shutter) = match self {
+            Layout::A => (58, 50, Some(32)),
+            Layout::BOrC => (70, 58, Some(38)),
+            Layout::D => (26, 10, None),
         };
         Places {
             exposure_time,
             count,
+            shutter,
         }
     }
 }
@@ -192,53 +206,89 @@ pub(super) enum Count {
     Mechanical(u32),
 }
 
-/// The count of the 0x9050 that `ifd`, a Sony MakerNote IFD, holds, in
+/// The values read from a body's 0x9050, each `None` where the record
+/// holds none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Fields {
+    /// The count, and which one.
+    pub(super) count: Option<Count>,
+    /// Whether the release was electronic: `Some(true)` when the
+    /// shutter's three words are all zero, `Some(false)` when they are
+    /// not, which leaves the mechanical shutter and the electronic front
+    /// curtain apart from each other untold.
+    pub(super) electronic_release: Option<bool>,
+}
+
+/// The values of the 0x9050 that `ifd`, a Sony MakerNote IFD, holds, in
 /// the file of the body whose Model is `model` and whose Exif records the
 /// exposure time `exposure_time`, deciphered by `cipher`.
 ///
-/// `None` when the body's layout is not known ([`LAYOUTS`]), when there is
-/// no 0x9050 of type UNDEFINED or BYTE, or one too short for the fields
-/// read, or when `cipher` is not Sony's. `None` when the record's exposure
-/// time does not agree with Exif's ([`agrees`]), or Exif records none.
-/// `None` too when the count's three bytes are all `FF`, as in a record
-/// mostly filled with them, which holds no count.
+/// None of them when the body's layout is not known ([`LAYOUTS`]), when
+/// there is no 0x9050 of type UNDEFINED or BYTE, or one too short for its
+/// exposure time, or when `cipher` is not Sony's. None either when the
+/// record's exposure time does not agree with Exif's ([`agrees`]), or
+/// Exif records none. A record too short for a field gives no value of
+/// it. A field whose bytes are all `FF`, as in a record mostly filled
+/// with them, holds no value.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
-pub(super) fn count<R: Read + Seek>(
+pub(super) fn read<R: Read + Seek>(
     src: &mut Source<R>,
     ifd: &Ifd,
     model: Option<&str>,
     exposure_time: Option<Rational>,
     cipher: Cipher,
-) -> Result<Option<Count>> {
+) -> Result<Fields> {
     let (Some(layout), Some(exposure_time)) = (model.and_then(layout), exposure_time) else {
-        return Ok(None);
+        return Ok(Fields::default());
     };
     let Some(mut record) = ifd.head(src, TAG, HEAD)? else {
-        return Ok(None);
+        return Ok(Fields::default());
     };
     if !cipher.decipher(TAG, &mut record)? {
-        return Ok(None);
+        return Ok(Fields::default());
     }
     let places = layout.places();
     let Some(&[time_low, time_high]) = record.get(places.exposure_time..places.exposure_time + 2)
     else {
-        return Ok(None);
+        return Ok(Fields::default());
     };
     if !agrees(u16::from_le_bytes([time_low, time_high]), exposure_time) {
-        return Ok(None);
+        return Ok(Fields::default());
     }
-    let Some(&[low, middle, high]) = record.get(places.count..places.count + 3) else {
-        return Ok(None);
+    Ok(Fields {
+        count: count(&record, layout, places.count),
+        electronic_release: places
+            .shutter
+            .and_then(|at| electronic_release(&record, at)),
+    })
+}
+
+/// The count `record` holds at `at`, the place of `layout`'s; `None` when
+/// the record is too short for it, or its three bytes are all `FF`.
+fn count(record: &[u8], layout: Layout, at: usize) -> Option<Count> {
+    let &[low, middle, high] = record.get(at..at + 3)? else {
+        return None;
     };
     if [low, middle, high] == [0xFF; 3] {
-        return Ok(None);
+        return None;
     }
     let value = u32::from_le_bytes([low, middle, high, 0]);
-    Ok(Some(match layout {
+    Some(match layout {
         Layout::A | Layout::BOrC => Count::Exposures(value),
         Layout::D => Count::Mechanical(value),
-    }))
+    })
+}
+
+/// Whether the shutter's three words that `record` holds at `at` say the
+/// release was electronic: `Some(true)` when all three are zero. `None`
+/// when the record is too short for them, or all six bytes are `FF`.
+fn electronic_release(record: &[u8], at: usize) -> Option<bool> {
+    let words = record.get(at..at + 6)?;
+    if words.iter().all(|&byte| byte == 0xFF) {
+        return None;
+    }
+    Some(words.iter().all(|&byte| byte == 0))
 }
