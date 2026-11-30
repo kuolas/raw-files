@@ -242,6 +242,16 @@ impl Cipher {
     }
 }
 
+/// Deciphers `data` by each maker's cipher, as the fuzz target of the
+/// ciphers does: whole as a Sony record ([`sony::cipher::fuzz`]), and
+/// split into a Nikon file's clues and records
+/// ([`nikon::cipher::fuzz`]).
+#[cfg(any(test, fuzzing))]
+pub(crate) fn fuzz_ciphers(data: &[u8]) {
+    sony::cipher::fuzz(data);
+    nikon::cipher::fuzz(data);
+}
+
 /// A MakerNote's block as the Exif IFD records it: where the block's bytes
 /// lie, and the Exif IFD whose MakerNote it is.
 ///

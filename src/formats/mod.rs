@@ -45,6 +45,8 @@ use std::io::{Read, Seek};
 use std::ops::Range;
 
 pub(crate) use makernote::Cipher;
+#[cfg(any(test, fuzzing))]
+pub(crate) use makernote::fuzz_ciphers;
 use makernote::{Picture, Reader, points};
 
 use crate::container::Structure;

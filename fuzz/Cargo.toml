@@ -71,3 +71,10 @@ path = "fuzz_targets/photoshop.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "decipher"
+path = "fuzz_targets/decipher.rs"
+test = false
+doc = false
+bench = false

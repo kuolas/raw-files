@@ -218,7 +218,7 @@ pub fn jpeg_segments(data: &[u8]) {
 /// and the layout placed on the picture each placed on it, the smallest
 /// preview at least 1 by 1, the bytes of every
 /// preview, read into one buffer, and every entry, with its value read
-/// and formatted.
+/// and formatted, and deciphered where its maker hides it.
 ///
 /// Whatever `data` holds, this must return, never panic, and do so in
 /// bounded time and memory. What it reads is thrown away: an error is an
@@ -272,7 +272,24 @@ pub fn open(data: &[u8]) {
         if let Ok(value) = file.read_value(entry) {
             read_value(&value);
         }
+        if let Ok(Some(value)) = file.read_deciphered_value(entry) {
+            read_value(&value);
+        }
     }
+}
+
+/// Deciphers `data` as the MakerNote records a maker hides: whole by
+/// Sony's cipher, then split into a Nikon file's serial number, shutter
+/// count, range, lens model, Software and three records, whose key is
+/// searched for, and each record decrypted with the key found
+/// (`formats::makernote::nikon::cipher::fuzz` says how the input is
+/// split).
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory. A deciphered Sony record enciphered again
+/// must be `data`, and a Nikon record decrypted twice must be the record.
+pub fn decipher(data: &[u8]) {
+    crate::formats::fuzz_ciphers(data);
 }
 
 /// Reads `data` as an XMP packet with the default limits, as a caller

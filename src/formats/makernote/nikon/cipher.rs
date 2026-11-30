@@ -413,6 +413,79 @@ pub(in crate::formats) fn encryption(tag: u16, record: &[u8]) -> Option<Encrypti
     Some(encryption)
 }
 
+/// Searches for a key in the clues `data` holds, then decrypts each of
+/// its records with the key found: the fuzz target's Nikon part.
+///
+/// `data` is a list of fields, each a 16-bit big-endian length and that
+/// many bytes, the last cut short where `data` ends: the serial number,
+/// the shutter count (four big-endian bytes), LensData, the range (four
+/// fractions of two 16-bit big-endian numbers each), the lens model,
+/// ShotInfo, Software, then ColorBalance. A field missing, or of the wrong
+/// length, is `None`.
+///
+/// Whatever `data` holds, this must return, never panic. A record
+/// decrypted twice must be the record, its head untouched.
+#[cfg(any(test, fuzzing))]
+pub(in crate::formats) fn fuzz(data: &[u8]) {
+    use super::super::Cipher;
+
+    let mut fields = Vec::new();
+    let mut rest = data;
+    while let [high, low, after @ ..] = rest {
+        let len = usize::from(u16::from_be_bytes([*high, *low])).min(after.len());
+        let (field, next) = after.split_at(len);
+        fields.push(field);
+        rest = next;
+    }
+    let field = |i: usize| fields.get(i).copied();
+    let text = |i: usize| field(i).and_then(|bytes| std::str::from_utf8(bytes).ok());
+    let number = |bytes: &[u8]| u32::from(u16::from_be_bytes([bytes[0], bytes[1]]));
+    let lens_range = field(3)
+        .and_then(|bytes| <&[u8; 16]>::try_from(bytes).ok())
+        .map_or([None; 4], |bytes| {
+            let (pairs, _) = bytes.as_chunks::<4>();
+            let mut range = [None; 4];
+            for (value, pair) in range.iter_mut().zip(pairs) {
+                *value = Rational::known(number(&pair[..2]), number(&pair[2..]));
+            }
+            range
+        });
+    let clues = Clues {
+        serial_number: text(0),
+        shutter_count: field(1)
+            .and_then(|bytes| <[u8; 4]>::try_from(bytes).ok())
+            .map(u32::from_be_bytes),
+        lens_data: field(2),
+        lens_range,
+        lens_model: text(4),
+        shot_info: field(5),
+        software: text(6),
+    };
+    let key = Key::find(&clues);
+    let records = [
+        (LENS_DATA, field(2)),
+        (SHOT_INFO, field(5)),
+        (COLOR_BALANCE, field(7)),
+    ];
+    for (tag, record) in records {
+        let Some(record) = record else {
+            continue;
+        };
+        let mut copy = record.to_vec();
+        match Cipher::Nikon(key).decipher(tag, &mut copy) {
+            Ok(true) => {
+                let Some(Encryption::From(from)) = encryption(tag, record) else {
+                    panic!("deciphered at no start");
+                };
+                assert_eq!(copy.get(..from), record.get(..from), "the head is kept");
+                Cipher::Nikon(key).decipher(tag, &mut copy).unwrap();
+                assert_eq!(copy, record, "decrypting twice gives the record");
+            }
+            Ok(false) | Err(_) => assert_eq!(copy, record, "left as it was"),
+        }
+    }
+}
+
 /// The key of the file whose MakerNote is `makernote` and whose standard
 /// tags gave `standard`, read from `src`: the [`Clues`] it records, and
 /// [`Key::find`]. `None` when it gives none, and for a MakerNote of the
@@ -949,6 +1022,156 @@ mod tests {
             .collect();
         assert_eq!(second, SECOND);
         assert!(FIRST.iter().flatten().all(|a| a % 2 == 1));
+    }
+
+    /// One field of the fuzz target's input: its 16-bit big-endian length,
+    /// then its bytes.
+    fn field(bytes: &[u8]) -> Vec<u8> {
+        let mut field = u16::try_from(bytes.len()).unwrap().to_be_bytes().to_vec();
+        field.extend_from_slice(bytes);
+        field
+    }
+
+    /// The fuzz target's range field: [`range`]'s four fractions, each two
+    /// 16-bit big-endian numbers.
+    fn range_field() -> Vec<u8> {
+        range()
+            .iter()
+            .flatten()
+            .flat_map(|value| {
+                let numerator = u16::try_from(value.numerator).unwrap();
+                let denominator = u16::try_from(value.denominator).unwrap();
+                [numerator.to_be_bytes(), denominator.to_be_bytes()].concat()
+            })
+            .collect()
+    }
+
+    /// The seeds of the `decipher` fuzz target, in the input's form that
+    /// [`fuzz`] reads: the clues and records of a Nikon file whose key the
+    /// tables give, one whose key only its own values give, a Nikon 1's,
+    /// one whose tables and values give two keys, and an enciphered Sony
+    /// record, which the Nikon part reads as fields too.
+    fn seeds() -> Vec<(&'static str, Vec<u8>)> {
+        let mut color: Vec<u8> = (0..600_u32).map(|v| (v * 5 % 256) as u8).collect();
+        color[..4].copy_from_slice(b"0204");
+        let nikon = |serial: &str, key: Key, lens: Vec<u8>, model: &str| -> Vec<u8> {
+            let mut color = color.clone();
+            key.apply(&mut color, 284);
+            [
+                field(serial.as_bytes()),
+                field(&[0, 0, 0, 0]),
+                field(&lens),
+                field(&range_field()),
+                field(model.as_bytes()),
+                field(&shot_info(key)),
+                field(b"Ver.1.01"),
+                field(&color),
+            ]
+            .concat()
+        };
+        let mut z = vec![0; 108];
+        z[..4].copy_from_slice(b"0801");
+        z[13..20].copy_from_slice(&[0x8A, 0x48, 54, 91, 36, 36, 0x06]);
+        MADE_UP.apply(&mut z, FROM);
+        let model = "1 NIKKOR VR 10-30mm f/3.5-5.6";
+        let mut nikon_1 = vec![0; 879];
+        nikon_1[..4].copy_from_slice(b"0403");
+        nikon_1[684..684 + model.len()].copy_from_slice(model.as_bytes());
+        MADE_UP.apply(&mut nikon_1, FROM);
+        let sony: Vec<u8> = (0..64_u32)
+            .map(|b| if b >= 249 { b } else { b * b * b % 249 })
+            .map(|b| u8::try_from(b).unwrap())
+            .collect();
+        vec![
+            (
+                "nikon-tables.bin",
+                nikon(IN_TABLE, TABLE_KEY, lens_data(b"0204", 12, TABLE_KEY), ""),
+            ),
+            ("nikon-own-key.bin", nikon(NOT_IN_TABLE, MADE_UP, z, "")),
+            ("nikon-1.bin", nikon(NOT_IN_TABLE, MADE_UP, nikon_1, model)),
+            (
+                "nikon-two-keys.bin",
+                nikon(IN_TABLE, MADE_UP, lens_data(b"0204", 12, MADE_UP), ""),
+            ),
+            ("sony.bin", sony),
+        ]
+    }
+
+    /// Where the seed files live, under the crate's root.
+    fn seeds_dir() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fuzz/seeds/decipher")
+    }
+
+    #[test]
+    fn the_fuzz_entry_holds_on_its_seeds() {
+        for (name, seed) in seeds() {
+            crate::formats::fuzz_ciphers(&seed);
+            // Each seed cut short anywhere holds too.
+            for len in (0..seed.len()).step_by(7) {
+                crate::formats::fuzz_ciphers(&seed[..len]);
+            }
+            // The three Nikon files whose key is found decrypt their records.
+            if name != "sony.bin" && name != "nikon-two-keys.bin" {
+                let mut fields = Vec::new();
+                let mut rest = &seed[..];
+                while let [high, low, after @ ..] = rest {
+                    let len = usize::from(u16::from_be_bytes([*high, *low]));
+                    fields.push(&after[..len]);
+                    rest = &after[len..];
+                }
+                let clues = Clues {
+                    serial_number: std::str::from_utf8(fields[0]).ok(),
+                    shutter_count: Some(0),
+                    lens_data: Some(fields[2]),
+                    lens_range: range(),
+                    lens_model: std::str::from_utf8(fields[4])
+                        .ok()
+                        .filter(|m| !m.is_empty()),
+                    shot_info: Some(fields[5]),
+                    software: Some("Ver.1.01"),
+                };
+                assert!(Key::find(&clues).is_some(), "{name}");
+            }
+        }
+    }
+
+    /// Writes the seeds to `fuzz/seeds/decipher/`, where the fuzz target
+    /// starts from them. Ignored, as it writes to the source tree; run it
+    /// after changing a seed: `cargo test write_fuzz_seeds -- --ignored`,
+    /// which writes the other targets' seeds too.
+    #[test]
+    #[ignore = "writes the seed files; run it to regenerate them"]
+    fn write_fuzz_seeds() {
+        let dir = seeds_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, bytes) in seeds() {
+            std::fs::write(dir.join(name), bytes).unwrap();
+        }
+    }
+
+    /// The committed seed files hold the seeds' bytes. Skipped where
+    /// `fuzz/Cargo.toml` is missing, as in the packaged crate; with it,
+    /// every seed file must exist and match.
+    #[test]
+    fn the_decipher_fuzz_seeds_match_the_records() {
+        let fuzz_manifest =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fuzz/Cargo.toml");
+        if !fuzz_manifest.is_file() {
+            eprintln!(
+                "skipped: {} does not exist, as in the packaged crate",
+                fuzz_manifest.display()
+            );
+            return;
+        }
+        let dir = seeds_dir();
+        for (name, bytes) in seeds() {
+            let committed = std::fs::read(dir.join(name)).ok();
+            assert!(
+                committed.as_deref() == Some(&bytes[..]),
+                "fuzz/seeds/decipher/{name} is missing or differs from its records: \
+                 regenerate it with `cargo test write_fuzz_seeds -- --ignored`"
+            );
+        }
     }
 
     #[test]

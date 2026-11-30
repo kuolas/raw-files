@@ -54,6 +54,14 @@ me, Alvaro Kuolas, who maintains raw-files, as
   most, one of every dataset IPTC Core reads, and one that declares no
   character set, with a Latin-1 byte and NUL padding. The values are
   written by hand.
+- `decipher/` seeds the `decipher` target with records built in code
+  by the unit tests of
+  [`src/formats/makernote/nikon/cipher.rs`](../../src/formats/makernote/nikon/cipher.rs),
+  each with a made-up serial number: the clues and encrypted records of
+  a Nikon file whose key the tables give, one whose key only its own
+  values give, a Nikon 1's, and one whose tables and values give two
+  keys, in the fields the target splits its input into; and a Sony
+  record enciphered whole.
 - `photoshop/` seeds the `photoshop` target with lists of Photoshop's
   image resources built by the same file: a block among other
   resources, one with a name of odd length, and two blocks one after
