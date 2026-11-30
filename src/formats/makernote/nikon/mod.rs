@@ -25,6 +25,8 @@
 //!   from the body's table;
 //! - [`cipher`] finds the key of the encrypted records, ShotInfo,
 //!   ColorBalance and LensData, and decrypts them;
+//! - [`lens_data`] reads the lens's identifier from LensData, through
+//!   that key;
 //! - [`add_entries`](super::Reader::add_entries) lists both IFDs' entries
 //!   in the raw view, as the directories `MakerNote` and
 //!   `MakerNoteSub(0x0011)`.
@@ -42,6 +44,7 @@ mod af_info2;
 mod block;
 pub(in crate::formats) mod cipher;
 mod crop;
+mod lens_data;
 mod metadata;
 mod picture_control;
 mod settings;
@@ -64,7 +67,9 @@ use crate::geometry::Size;
 use crate::io::Source;
 use crate::metadata::Metadata;
 use af_info2::af_info2_record;
+use cipher::Key;
 use crop::{CropHiSpeed, crop_hi_speed, in_crop, placed, placed_layout};
+use lens_data::Plain;
 use metadata::{CropArea, crop_area, iso, lens_range, serial_number, world_time};
 use settings::{FromStandardTags, camera_settings};
 
@@ -225,6 +230,12 @@ const COLOR_TEMPERATURE: u16 = 0x004F;
 /// not known.
 const COMPRESSION_RECORD: u16 = 0x0051;
 
+/// The Nikon MakerNote tag that records the lens's type (LensType): one
+/// BYTE of bits, such as whether the lens has a CPU and is of type D or
+/// G. It is the last byte of an F-mount lens's identifier
+/// ([`lens_data`]), and is read for nothing else.
+const LENS_TYPE: u16 = 0x0083;
+
 /// The Nikon MakerNote tag that records the lens's range (Lens): its
 /// shortest and longest focal length and the f-number at each, as four
 /// RATIONALs in the order of the Exif LensSpecification.
@@ -276,8 +287,8 @@ const COLOR_BALANCE: u16 = 0x0097;
 
 /// The Nikon MakerNote tag that records the lens's identity and state
 /// (LensData): an UNDEFINED record that starts with its version, four
-/// ASCII digits. It is encrypted after the version from version 0201
-/// ([`cipher`]).
+/// ASCII digits, read as BYTE too, as the key's search reads it. It is
+/// encrypted after the version from version 0201 ([`cipher`]).
 const LENS_DATA: u16 = 0x0098;
 
 /// The Nikon MakerNote tag that records how many pictures the camera has
@@ -370,6 +381,7 @@ mod rules {
     pub(super) const CROP_AREA: Rule<[u32; 4]> =
         Rule::new(super::CROP_AREA, &[FieldType::Short, FieldType::Long]);
     pub(super) const COLOR_TEMPERATURE: Held<[u32; 1]> = Held::new(super::COLOR_TEMPERATURE, SHORT);
+    pub(super) const LENS_TYPE: Held<[u8; 1]> = Held::new(super::LENS_TYPE, &[FieldType::Byte]);
     pub(super) const LENS: Rule<[Rational; 4]> = Rule::new(super::LENS, &[FieldType::Rational]);
     pub(super) const SHUTTER_COUNT: Held<[u32; 1]> = Held::new(super::SHUTTER_COUNT, LONG);
     pub(super) const AF_INFO: Held<[u8; 4]> = Held::new(super::AF_INFO, &[FieldType::Undefined]);
@@ -382,6 +394,8 @@ mod rules {
     pub(super) const AF_INFO2: Rule<Vec<u8>> = Rule::new(super::AF_INFO2, &[FieldType::Undefined]);
     pub(super) const NEF_COMPRESSION: Held<[u32; 1]> = Held::new(super::NEF_COMPRESSION, SHORT);
     pub(super) const NOISE_REDUCTION: Rule<Text> = Rule::new(super::NOISE_REDUCTION, ASCII);
+    pub(super) const LENS_DATA: Rule<Vec<u8>> =
+        Rule::new(super::LENS_DATA, &[FieldType::Undefined, FieldType::Byte]);
     pub(super) const COOLPIX_SCENE_MODE: Rule<Text> = Rule::new(super::COOLPIX_SCENE_MODE, ASCII);
     pub(super) const VARI_PROGRAM: Rule<Text> = Rule::new(super::VARI_PROGRAM, ASCII);
     pub(super) const COMPRESSION_RECORD: Rule<Vec<u8>> =
@@ -424,6 +438,11 @@ mod rules {
 ///   firmware as their software, so the zone of the camera's clock is the
 ///   zone of that time too (`docs/formats/jpeg/container-and-metadata.md`,
 ///   section 4).
+/// - **The lens's identifier**, from LensData read whole, decrypted with
+///   `key`, the file's key found when it was opened, and checked against
+///   the range 0x0084 records and Exif's focal length, with the lens type
+///   byte of 0x0083 as its last byte ([`lens_data::identifier`]). Nothing
+///   standard records it.
 /// - **The camera settings** that only the MakerNote records, and its white
 ///   balance setting, finer than Exif's, in place of the mode the Exif tags
 ///   gave when it names one ([`camera_settings`]). The color space is read
@@ -467,6 +486,7 @@ fn metadata<R: Read + Seek>(
     makernote: &MakerNote,
     standard: Standard,
     picture: Picture,
+    key: Option<Key>,
 ) -> Result<Metadata> {
     let Standard {
         mut metadata,
@@ -490,9 +510,21 @@ fn metadata<R: Read + Seek>(
     if metadata.exposure.iso.is_none() {
         metadata.exposure.iso = iso(makernote);
     }
+    let plain_range = lens_range(src, makernote)?;
     if !metadata.lens.has_range() {
-        metadata.lens.set_range(lens_range(src, makernote)?);
+        metadata.lens.set_range(plain_range);
     }
+    metadata.lens.identifier = match ifd.get(src, rules::LENS_DATA)? {
+        Some(record) => {
+            let plain = Plain {
+                range: plain_range,
+                lens_type: ifd.held(rules::LENS_TYPE).map(|[lens_type]| lens_type),
+                focal_length: metadata.exposure.focal_length,
+            };
+            lens_data::identifier(record, key, &plain)
+        }
+        None => None,
+    };
     // An offset belongs to a time: without a capture or digitized time,
     // WorldTime gives nothing.
     if let Some(offset) = world_time(makernote) {
@@ -639,8 +671,8 @@ mod tests {
             .unwrap()
             .expect("a MakerNote");
         let standard = tiff_metadata::read(&mut src, &tree).unwrap();
-        let err =
-            metadata(&mut src, &makernote, standard, Picture::Raw).expect_err("the read fails");
+        let err = metadata(&mut src, &makernote, standard, Picture::Raw, None)
+            .expect_err("the read fails");
         assert_eq!(err.kind(), ErrorKind::Io, "{err:?}");
     }
 }

@@ -436,6 +436,7 @@ impl Reader for MakerNote {
         src: &mut Source<R>,
         standard: Standard,
         picture: Picture,
+        _cipher: Cipher,
     ) -> Result<Metadata> {
         let mut metadata = standard.metadata;
         let family = metadata.camera.recorded_model.as_deref().map(family);
@@ -3206,7 +3207,7 @@ mod tests {
                 ..Standard::default()
             };
             let found = makernote
-                .metadata(&mut src, standard, Picture::Raw)
+                .metadata(&mut src, standard, Picture::Raw, Cipher::Sony)
                 .unwrap();
             assert_eq!(
                 found.camera_settings.focus_area_mode,
@@ -3259,7 +3260,7 @@ mod tests {
                 ..Standard::default()
             };
             let found = makernote
-                .metadata(&mut src, standard, Picture::Raw)
+                .metadata(&mut src, standard, Picture::Raw, Cipher::Sony)
                 .unwrap();
             assert_eq!(
                 found.camera_settings.focus_mode,
@@ -3712,7 +3713,9 @@ mod tests {
                     metadata: standard.clone(),
                     ..Standard::default()
                 };
-                makernote.metadata(src, standard, picture).unwrap()
+                makernote
+                    .metadata(src, standard, picture, Cipher::Sony)
+                    .unwrap()
             };
             let found = read(&mut src, Picture::Raw);
             // The same for a JPEG's picture, but for the high ISO noise
@@ -4018,7 +4021,9 @@ mod tests {
                     raw_storage: stored(7, 1_000_000),
                     ..Standard::default()
                 };
-                makernote.metadata(src, standard, picture).unwrap()
+                makernote
+                    .metadata(src, standard, picture, Cipher::Sony)
+                    .unwrap()
             };
             assert_eq!(
                 read(&mut src, Picture::Raw).camera_settings.raw_compression,

@@ -7,6 +7,7 @@
 use std::io::Cursor;
 
 use super::block::{HEADER_AT, MakerNote, read};
+use super::cipher::read_key;
 use super::{AF_INFO2, CROP_HI_SPEED, FOCUS_MODE, PREVIEW_IFD, Picture, metadata};
 use crate::container::tiff::tags::{
     IMAGE_LENGTH, IMAGE_WIDTH, JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE,
@@ -327,26 +328,30 @@ pub(super) fn read_file(bytes: Vec<u8>) -> (Source<Cursor<Vec<u8>>>, MakerNote, 
 
 /// The metadata of the file `bytes`, a raw file: what the standard
 /// tags give, with what [`metadata`] adds from the file's MakerNote,
-/// which must be read.
+/// which must be read, with the key the file gives found first, as the
+/// format's reader finds it ([`read_key`]).
 ///
 /// [`metadata`]: fn@super::metadata
 pub(super) fn metadata_of(bytes: Vec<u8>) -> Metadata {
     let (mut src, makernote, standard) = read_file(bytes);
-    metadata(&mut src, &makernote, standard, Picture::Raw).unwrap()
+    let key = read_key(&mut src, &makernote, &standard.metadata).unwrap();
+    metadata(&mut src, &makernote, standard, Picture::Raw, key).unwrap()
 }
 
 /// The metadata of the file `bytes` read as a JPEG whose frame header
 /// gives `pixels`: what the standard tags give, with no raw size and
 /// `pixels` as the image size, as the JPEG reader builds it, then what
 /// [`metadata`] adds from the file's MakerNote, which must be read,
-/// for a JPEG's picture. The file must hold no raw data.
+/// for a JPEG's picture, with the key found first as in
+/// [`metadata_of`]. The file must hold no raw data.
 ///
 /// [`metadata`]: fn@super::metadata
 pub(super) fn jpeg_metadata_of(bytes: Vec<u8>, [width, height]: [u32; 2]) -> Metadata {
     let (mut src, makernote, mut standard) = read_file(bytes);
     assert_eq!(standard.metadata.raw_size, None);
     standard.metadata.image_size = Some(Size { width, height });
-    metadata(&mut src, &makernote, standard, Picture::Jpeg).unwrap()
+    let key = read_key(&mut src, &makernote, &standard.metadata).unwrap();
+    metadata(&mut src, &makernote, standard, Picture::Jpeg, key).unwrap()
 }
 
 /// A made-up serial number of seven digits, as the bodies from the

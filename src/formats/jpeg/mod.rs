@@ -170,6 +170,7 @@ fn parse<R: Read + Seek>(
         src,
         standard,
         makernote.as_ref().found().map(Box::as_ref),
+        cipher,
         size,
     )?;
     metadata.xmp = match &segments.xmp {
@@ -215,7 +216,8 @@ fn parse<R: Read + Seek>(
 }
 
 /// The metadata of a JPEG file whose picture is `size`: `standard`, with
-/// the values `makernote` adds, read from `src`. `standard` is what the
+/// the values `makernote` adds, read from `src`, the records it hides read
+/// back by `cipher`. `standard` is what the
 /// shared reader read from the Exif segment's tree, or the default when
 /// there is none.
 ///
@@ -260,6 +262,7 @@ fn metadata<R: Read + Seek>(
     src: &mut Source<R>,
     standard: Standard,
     makernote: Option<&dyn MakerNote<R>>,
+    cipher: Cipher,
     size: Size,
 ) -> Result<Metadata> {
     let standard = Standard {
@@ -278,7 +281,7 @@ fn metadata<R: Read + Seek>(
         ..standard
     };
     let mut metadata = match makernote {
-        Some(makernote) => makernote.metadata(src, standard)?,
+        Some(makernote) => makernote.metadata(src, standard, cipher)?,
         None => standard.metadata,
     };
     metadata.focus_points = metadata
@@ -333,13 +336,14 @@ fn previews<R: Read + Seek>(
 /// cannot be held so, since its methods are generic over the source.
 trait MakerNote<R> {
     /// `standard`, with the values the MakerNote adds, read from `src` by
-    /// its maker's reader for a JPEG's picture
-    /// ([`Reader::metadata`], [`Picture::Jpeg`]).
+    /// its maker's reader for a JPEG's picture, with the records it hides
+    /// read back by `cipher` ([`Reader::metadata`], [`Picture::Jpeg`]).
     ///
     /// # Errors
     ///
     /// `Io` when the reader fails.
-    fn metadata(&self, src: &mut Source<R>, standard: Standard) -> Result<Metadata>;
+    fn metadata(&self, src: &mut Source<R>, standard: Standard, cipher: Cipher)
+    -> Result<Metadata>;
 
     /// Where the MakerNote's preview is, as a candidate for the shared
     /// finder ([`Reader::preview_candidate`]).
@@ -360,8 +364,13 @@ trait MakerNote<R> {
 }
 
 impl<M: Reader, R: Read + Seek> MakerNote<R> for M {
-    fn metadata(&self, src: &mut Source<R>, standard: Standard) -> Result<Metadata> {
-        Reader::metadata(self, src, standard, Picture::Jpeg)
+    fn metadata(
+        &self,
+        src: &mut Source<R>,
+        standard: Standard,
+        cipher: Cipher,
+    ) -> Result<Metadata> {
+        Reader::metadata(self, src, standard, Picture::Jpeg, cipher)
     }
 
     fn preview_candidate(&self) -> Option<Candidate> {

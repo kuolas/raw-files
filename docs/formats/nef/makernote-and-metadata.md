@@ -627,8 +627,9 @@ full metadata reads these multipliers, and raw decoding uses them.
 Neither is needed for previews or for decoding. Full metadata will
 read what they hold, value by value, where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
-raw-files reads none of it yet: "read" below says what it will read.
-Every count below is public / mine unless it says otherwise, measured
+raw-files reads the lens's identifier from LensData, which it keeps
+inside the library for the lens's name to come; "read" below says what
+else it will read. Every count below is public / mine unless it says otherwise, measured
 on 2026-11-29 through each file's key
 ([section 5](#5-the-decryption-algorithm)). **[F]**
 
@@ -672,6 +673,43 @@ check:
 The lens's firmware is read as two numbers from the documented
 little-endian value, the high byte first: 1.00 and 1.01. Which byte is
 the major number is not documented. [I]
+
+**The lens's identifier.** raw-files reads it when the file is opened,
+from LensData read whole, decrypted with the file's key
+([section 5](#5-the-decryption-algorithm)). Reading the whole record,
+at most 879 bytes inside the MakerNote, read no block that opening did
+not already read, on every file measured on 2026-11-30 (284 public, 352
+of my files and 7 fixtures). The identifier is one of two:
+
+- **An F-mount lens**: the seven identity bytes and the lens type byte
+  of 0x0083, at 0100 to 0204, and at 08xx where the mount bit is set.
+  It is read only where each value of the range 0x0084 records lies
+  within one step of the identity's byte for it; a value no byte can
+  hold, such as an f-number below 1, disagrees. An identity read
+  through the key needs at least one value to check: without 0x0084 it
+  gives none. Every file measured with an encrypted LensData records
+  0x0084: 252 public files and 341 of mine.
+- **A Z lens**: the lens number at bytes 48 and 49 of an 08xx record
+  whose mount bit is clear. It is read only where the F-mount identity
+  is zero, and where the focal length at byte 60 equals Exif's, if Exif
+  records one. Behind a teleconverter, Exif may record the longer focal
+  length; no file measured shows a Z lens behind one, so whether such a
+  lens passes is a named gap: it would give none, never a wrong one.
+
+An identity of zeros, which a lens without a CPU leaves, gives none,
+and so does a Z lens number of zero. Every other identity on the files
+measured on 2026-11-30 passes its check: an F-mount identifier on 161
+public files, a Z one on 81, none on the 9 public files whose identity
+is zero. On the 352 of my files measured, no identity fails its check:
+each that gives none holds zeros. **[F]**
+
+The Nikon 1's lens model text is not read. All 15 public Nikon 1
+files record Exif's LensModel. On 14 of them the text at its place is
+the same, so it is a copy. On the fifteenth, a V1 behind the FT1
+adapter, the text at its place is `FT1`, the adapter, while Exif's
+LensModel names the F-mount lens, which LensData holds again at byte
+522. Exif never says less. The text serves to find the key
+([section 5](#5-the-decryption-algorithm)). **[F]**
 
 **ShotInfo (0x0091).** Model-specific tables selected by version (and
 sometimes by block size). ExifTool leaves a ShotInfo above 64 KB, seen
@@ -3256,6 +3294,7 @@ here holds. By the rule of section 4, on these files, public / mine:
 | ColorBalance's white balance levels | 0x0097 | 262 / 30,941 | raw-development values, which wait with raw sensor data; 0x000C gives the levels in the clear |
 | The focus distance | LensData byte 9 (0101 to 0203), 10 (0204), 11 and 78 (08xx) | 252 / 30,939 | no scale is documented, and no file holds Exif's SubjectDistance to check it |
 | The camera's roll, pitch and yaw, on bodies other than the Z 9, D7200 and Z 30 | ShotInfo's orientation record, from version 0231 | 144 / 0 | every file of those bodies is upright, so no file singles the place out ([section 7](#7-lensdata-and-shotinfo)) |
+| The Nikon 1's lens model text | LensData 0401 at byte 394, 0402 at 395, 0403 at 684 | 15 / 0 | a copy of Exif's LensModel on 14 files; on a V1 behind the FT1 adapter it names the adapter, where Exif names the lens |
 | ShotInfo's firmware version | ShotInfo bytes 4 to 7, or 4 to 8, from 0210 | 228 / 30,524 | a copy of IFD0's Software |
 | ShotInfo's shutter count | ShotInfo, at a place that changes with the body | 247 / 30,909 | a copy of 0x00A7 |
 | The D800's sequence number | ShotInfo byte 1308 | 8 / 0 | 0 on every file |
