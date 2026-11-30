@@ -11,6 +11,7 @@
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-29
+- Revision: 2, 2026-11-30
 - Issue: #247
 
 ## Context
@@ -119,6 +120,12 @@ with no Cargo feature.
     only. Its other
     documented fields are then read by the rule of
     [ADR011](adr011-metadata-from-standard-tags.md) for documented codes;
+  - where each file checks its own record as it is read, that check
+    stands in for the firmware: a firmware no measured file holds is
+    read, file by file. Sony's 0x9050 checks its exposure time against
+    Exif's, and Nikon's LensData its identity against the plain range.
+    A firmware that moves the field read but not the field checked
+    would still give a wrong value;
   - a check counts only where a wrong place fails it on the same files.
     An upright file cannot tell one orientation record from another,
     and a byte that never changes "changes slowly";
@@ -169,6 +176,10 @@ We rejected:
 - **The rule for documented codes alone**, a value read where the
   documentation places it and no file contradicts it. A wrong place
   gives a wrong value silently.
+- **A gate of the measured firmware versions** for a record that
+  checks itself in every file. The measured files hold one or two
+  versions of most bodies, so most owners' current firmware would give
+  no value.
 - **The documented assignment of layouts to bodies alone.** Seven Sony
   bodies whose every file fails the layout the documentation leaves them
   pass another one on every file.
@@ -205,8 +216,9 @@ We rejected:
   that hold ColorBalance alone.
 - A Nikon record of a version no measured file holds gives none of its
   values, and the second read gives `Unsupported`.
-- A body or firmware no measured file holds gives none of a checked
-  layout's values, until a file of it is measured. A body whose files are all
+- A body no measured file holds gives none of a checked layout's
+  values, until a file of it is measured. Nor does a firmware no
+  measured file holds, unless each file checks its own record. A body whose files are all
   upright gives no camera angles.
 - A wrong documented place still gives a wrong value on a body or
   firmware that no measured file shows. The checks narrow this to the

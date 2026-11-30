@@ -69,7 +69,31 @@ impl CameraState {
     /// counts the electronic shutter's releases too: the Z 8 and Z 9 have
     /// no other shutter.
     ///
-    /// `None` where the file records no count that raw-files reads.
+    /// A Sony file gives the count that its enciphered record 0x9050
+    /// holds, deciphered. It is read on the 52 bodies whose files check
+    /// the record's layout, which the
+    /// [ARW notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#what-the-deciphered-blocks-hold)
+    /// list, and only where the record's exposure time agrees with Exif's.
+    /// Sony counts exposures: the three pictures of a white balance or DRO
+    /// bracket, made from one exposure, share one count. ExifTool's tag
+    /// documentation says that the count runs modulo 65536 on some bodies.
+    /// The count can fall from one picture to the next: it does twice in
+    /// 5,135 files of one ILCE-7M2.
+    ///
+    /// `None` where the file records no count that raw-files reads:
+    ///
+    /// - a Nikon body that records none, such as the D100;
+    /// - a Sony body whose files pass no layout of 0x9050, such as the
+    ///   compacts, or whose files have not been measured;
+    /// - the ILCE-6700, 7CM2, 7CR and ZV-E1, whose 0x9050 counts the
+    ///   mechanical shutter alone, which
+    ///   [`mechanical_shutter_count`](Self::mechanical_shutter_count)
+    ///   gives;
+    /// - a Sony file whose record's exposure time does not agree with
+    ///   Exif's, as in a file whose records a program enciphered twice,
+    ///   or whose Exif records no exposure time;
+    /// - a count whose three bytes are all `FF`, as on a record mostly
+    ///   filled with them.
     pub fn shutter_count(&self) -> Option<u32> {
         self.shutter_count
     }
@@ -82,9 +106,16 @@ impl CameraState {
     /// bodies record it. It is 0 on the Z 8 and Z 9, which have no
     /// mechanical shutter.
     ///
-    /// `None` where the file records no count that raw-files reads, as on
-    /// a Nikon body that records only the
+    /// A Sony file gives it on the ILCE-6700, 7CM2, 7CR and ZV-E1: their
+    /// enciphered record 0x9050 counts the mechanical shutter's releases
+    /// alone, as ExifTool's tag documentation says. They give no
     /// [`shutter_count`](Self::shutter_count).
+    ///
+    /// `None` where the file records no count that raw-files reads: on
+    /// every other Sony body, on a Nikon body that records only the
+    /// [`shutter_count`](Self::shutter_count), on a Sony record whose
+    /// exposure time does not agree with Exif's, and on a count whose
+    /// three bytes are all `FF`.
     pub fn mechanical_shutter_count(&self) -> Option<u32> {
         self.mechanical_shutter_count
     }

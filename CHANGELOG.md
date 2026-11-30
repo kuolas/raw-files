@@ -764,6 +764,14 @@ does. An entry that can break a caller opens with **Breaking:**.
     mirrorless body measured but the D1 family and the D100. The second
     is on the Z bodies, the D6, D780 and D850 and some Nikon 1 bodies,
     and is 0 on the Z 8 and Z 9, which have no mechanical shutter.
+  - Sony's files give the count that the enciphered record 0x9050
+    holds, on the 52 bodies whose files check its layout a, b or c. Each
+    file's record must check itself too: its exposure time must agree
+    with Exif's within a third of a stop, or the file gives no count.
+    Sony counts exposures: the three pictures of a white balance or DRO
+    bracket share one count. The ILCE-6700, 7CM2, 7CR and ZV-E1 count
+    the mechanical shutter's releases alone, and give that count
+    instead. Other bodies give none, the compacts among them.
 
 ### Changed
 

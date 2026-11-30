@@ -45,6 +45,12 @@ pub(in crate::formats) fn decipher(record: &mut [u8]) {
     }
 }
 
+/// Enciphers `plain` by the rule, as a camera writes a record.
+#[cfg(test)]
+pub(super) fn encipher(plain: &[u8]) -> Vec<u8> {
+    plain.iter().map(|&b| stored(b)).collect()
+}
+
 /// Deciphers `data` as one record, and checks that enciphering it again
 /// by the rule gives `data` back: the fuzz target's Sony part.
 #[cfg(any(test, fuzzing))]
@@ -86,11 +92,6 @@ const fn stored(plain: u8) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Enciphers `plain` by the rule, as a camera writes a record.
-    fn encipher(plain: &[u8]) -> Vec<u8> {
-        plain.iter().map(|&b| stored(b)).collect()
-    }
 
     #[test]
     fn the_spot_values_of_the_notes_decipher_as_they_give() {
