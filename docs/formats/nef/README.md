@@ -36,7 +36,7 @@ is tagged **[F]**.
 | The directories a file holds | Counted on the same kinds of file | [makernote-and-metadata.md, section 12](makernote-and-metadata.md#12-the-directories-a-file-holds) |
 | The XMP packet and the IPTC block | Counted on the NEF and NRW files of raw.pixls.us and on my own. Each property and dataset of IPTC Core is marked as observed on files or documented only. The tests check each sample's packet: its property count, its namespaces, its rating and its IPTC Core values. No committed or downloaded sample holds an IPTC block or an IPTC Core value, so the tests check those on files built in the tests | [The XMP and IPTC notes](../xmp-and-iptc.md), which give the counts; where the packet lies: [makernote-and-metadata.md, section 12.5](makernote-and-metadata.md#125-what-the-view-leaves-out) |
 | The raw data | Only the raw IFD's tags, the compression tags and the first bytes of the Z 9's strip; no strip was decoded | [raw-data.md](raw-data.md#how-to-read-this-page) |
-| The encrypted blocks and their decryption, the white balance multipliers, LensData and ShotInfo | Not checked: from the sources alone | [makernote-and-metadata.md, sections 4 to 7](makernote-and-metadata.md#4-encrypted-blocks) |
+| The encrypted blocks and their decryption, LensData and ShotInfo | Measured on the NEF and NRW files of raw.pixls.us and on my own: each file's key, Nikon's two key tables, where each record starts to be encrypted, and each field's check. The white balance multipliers are from the sources alone | [makernote-and-metadata.md, sections 4 to 7](makernote-and-metadata.md#4-encrypted-blocks); the tables: [key-tables.md](key-tables.md) |
 
 A topic the table does not list is checked only where its page tags a
 fact **[F]**. Byte offsets and formulas taken from other projects'
@@ -52,6 +52,7 @@ done and what it could not reach.
 |---|---|
 | [container-and-previews.md](container-and-previews.md) | The TIFF structure of a NEF, where the embedded JPEGs are, and how to pick the largest (previews) |
 | [makernote-and-metadata.md](makernote-and-metadata.md) | The Nikon MakerNote, its encrypted blocks, and orientation, date, camera and size (metadata) and the focus point (focus points) |
+| [key-tables.md](key-tables.md) | Nikon's two key tables for the encrypted records, the procedure that measured them, and every entry with its count of files (full metadata) |
 | [autofocus-points.md](autofocus-points.md) | The procedure by which a body's autofocus points are measured, and the record of each body measured, the D600 first (focus points) |
 | [raw-data.md](raw-data.md) | How the sensor data is stored: Huffman compression, packed layouts, small raws, HE/HE\* (raw sensor data) |
 | [security.md](security.md) | Past vulnerabilities in NEF parsers and the checklist that follows from them |
@@ -142,8 +143,9 @@ lists them with their SHA-256.
   - [makernote-and-metadata.md](makernote-and-metadata.md), the key tags and
     what each records, the camera settings, and the encrypted blocks with
     what they hold.
-  - [open-questions.md](open-questions.md), for what must be decided before
-    an encrypted block is read.
+  - [key-tables.md](key-tables.md) and
+    [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md),
+    for how an encrypted block will be read.
 - **Focus points:**
   - [makernote-and-metadata.md](makernote-and-metadata.md), the focus
     point section, with what the samples cover and what they do not.
@@ -159,7 +161,8 @@ lists them with their SHA-256.
 raw-files is MIT OR Apache-2.0 ([ADR002](../../architecture-decisions/adr002-license-mit-or-apache-2.md)).
 These pages restate algorithms in their own words, as prose, numbered
 steps, tables and formulas, never as another program's code or
-structure. They copy no code and no wholesale data tables (such as
-Huffman symbol lists or decryption tables); individual facts such as tag
+structure. They copy no code and no wholesale data tables, such as
+Huffman symbol lists or decryption tables. raw-files measures its
+decryption tables on files instead. Individual facts such as tag
 IDs, value meanings and per-body values are cited to their source. Keep
 it that way when extending them.
