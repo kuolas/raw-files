@@ -3,16 +3,19 @@
 //! The state the camera was in when it took a picture.
 //!
 //! Besides how it was set, a camera records the state it was in for each
-//! picture, such as how many times it had released its shutter.
+//! picture, such as how many times it had released its shutter and how
+//! warm it was.
 //! [`CameraState`] holds these values, and
 //! [`Metadata::camera_state`](crate::Metadata::camera_state) gives them
 //! for a file. They are neither the camera's identity, which
 //! [`Camera`](crate::Camera) holds, nor a setting the photographer made,
 //! which [`CameraSettings`](crate::CameraSettings) holds.
 
-/// The state the camera was in when it took the picture: how many times
-/// it had released its shutter, and how many of those releases were its
-/// mechanical shutter's.
+/// The state the camera was in when it took the picture:
+///
+/// - how many times it had released its shutter, and how many of those
+///   releases were its mechanical shutter's;
+/// - the temperature around it and its own, on some Sony bodies.
 ///
 /// Every value is `None` when the file does not record it or records it
 /// in a way that cannot be read. Each getter says which files give it.
@@ -57,6 +60,8 @@
 pub struct CameraState {
     pub(crate) shutter_count: Option<u32>,
     pub(crate) mechanical_shutter_count: Option<u32>,
+    pub(crate) ambient_temperature: Option<i32>,
+    pub(crate) camera_temperature: Option<i32>,
 }
 
 impl CameraState {
@@ -120,6 +125,54 @@ impl CameraState {
         self.mechanical_shutter_count
     }
 
+    /// The temperature around the camera, in degrees Celsius, on a Sony
+    /// file.
+    ///
+    /// It is the whole number of degrees that Sony's enciphered record
+    /// 0x9402 holds, deciphered, and it can be below zero. ExifTool's tag
+    /// documentation names the value and no unit: the values measured,
+    /// from 10 to 40, say degrees Celsius. It is read on the 54 bodies
+    /// whose files check the record, which the
+    /// [ARW notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#what-the-deciphered-blocks-hold)
+    /// list, and only where the record's focus mode agrees with the
+    /// focus mode the file records in the clear.
+    ///
+    /// `None` where the file records no temperature that raw-files reads:
+    ///
+    /// - a file of another maker's camera;
+    /// - a Sony body whose files do not check the record, such as the
+    ///   SLT bodies, or whose files have not been measured;
+    /// - a record that holds 0, which the camera writes where it has no
+    ///   reading. A temperature of 0 degrees cannot be told from it;
+    /// - a record whose focus mode does not agree with the file's own,
+    ///   or a file that records no focus mode in the clear;
+    /// - a record that starts with another byte than the body's measured
+    ///   files write, as one that a program enciphered twice.
+    pub fn ambient_temperature(&self) -> Option<i32> {
+        self.ambient_temperature
+    }
+
+    /// The camera's own temperature, in degrees Celsius, on an ILCE-7M2
+    /// file.
+    ///
+    /// It is the whole number of degrees that Sony's enciphered record
+    /// 0x9403 holds, deciphered. ExifTool's tag documentation names the
+    /// value and no unit: the values measured say degrees Celsius. On
+    /// 5,135 files of one ILCE-7M2 it runs from 14 to 42, and never moves
+    /// by more than 2 within a minute.
+    /// [`ambient_temperature`](Self::ambient_temperature) gives the
+    /// temperature around the camera.
+    ///
+    /// `None` on every other body. Nothing in a file can check this
+    /// value, so it is read only where enough files show how it behaves:
+    /// so far, the ILCE-7M2's. Some bodies hold a number there that is no
+    /// temperature, such as −125 on the ILCE-7C. `None` too for a record
+    /// that starts with another byte than the ILCE-7M2's measured files
+    /// write.
+    pub fn camera_temperature(&self) -> Option<i32> {
+        self.camera_temperature
+    }
+
     /// Sets the shutter count, in place of any set before;
     /// [`shutter_count`](Self::shutter_count) reads it.
     #[must_use]
@@ -136,6 +189,24 @@ impl CameraState {
         self.mechanical_shutter_count = Some(count);
         self
     }
+
+    /// Sets the temperature around the camera, in degrees Celsius, in
+    /// place of any set before;
+    /// [`ambient_temperature`](Self::ambient_temperature) reads it.
+    #[must_use]
+    pub fn with_ambient_temperature(mut self, celsius: i32) -> Self {
+        self.ambient_temperature = Some(celsius);
+        self
+    }
+
+    /// Sets the camera's own temperature, in degrees Celsius, in place of
+    /// any set before; [`camera_temperature`](Self::camera_temperature)
+    /// reads it.
+    #[must_use]
+    pub fn with_camera_temperature(mut self, celsius: i32) -> Self {
+        self.camera_temperature = Some(celsius);
+        self
+    }
 }
 
 #[cfg(test)]
@@ -147,6 +218,8 @@ mod tests {
         let state = CameraState::default();
         assert_eq!(state.shutter_count(), None);
         assert_eq!(state.mechanical_shutter_count(), None);
+        assert_eq!(state.ambient_temperature(), None);
+        assert_eq!(state.camera_temperature(), None);
     }
 
     #[test]
@@ -160,5 +233,30 @@ mod tests {
         let state = state.with_mechanical_shutter_count(4);
         assert_eq!(state.shutter_count(), Some(8));
         assert_eq!(state.mechanical_shutter_count(), Some(4));
+    }
+
+    #[test]
+    fn each_temperature_is_set_alone_and_may_be_below_zero() {
+        let empty = CameraState::default();
+        assert_eq!(
+            empty.clone().with_ambient_temperature(-5),
+            CameraState {
+                ambient_temperature: Some(-5),
+                ..empty.clone()
+            }
+        );
+        assert_eq!(
+            empty.clone().with_camera_temperature(31),
+            CameraState {
+                camera_temperature: Some(31),
+                ..empty.clone()
+            }
+        );
+        let state = empty
+            .with_ambient_temperature(-5)
+            .with_camera_temperature(31)
+            .with_ambient_temperature(22);
+        assert_eq!(state.ambient_temperature(), Some(22));
+        assert_eq!(state.camera_temperature(), Some(31));
     }
 }

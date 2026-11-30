@@ -804,6 +804,21 @@ does. An entry that can break a caller opens with **Breaking:**.
     bracket share one count. The ILCE-6700, 7CM2, 7CR and ZV-E1 count
     the mechanical shutter's releases alone, and give that count
     instead. Other bodies give none, the compacts among them.
+- `CameraState::ambient_temperature` gives the temperature around the
+  camera and `CameraState::camera_temperature` the camera's own, on
+  Sony files, with `with_ambient_temperature` and
+  `with_camera_temperature` to build them
+  ([#247](https://github.com/kuolas/raw-files/issues/247)). Each is a
+  whole number of degrees Celsius, which can be below zero.
+  - The ambient temperature is read from the enciphered record 0x9402,
+    on the 54 bodies whose files check it. The record's own focus mode
+    must agree with the one the file records in the clear. A 0 is no
+    reading, and gives `None`.
+  - The camera's temperature is read from the enciphered record
+    0x9403, on the ILCE-7M2 alone. No file can check it, and only that
+    body's files show how it behaves.
+  - Each record must start with the byte its body's measured files
+    write, which stands in for the firmware.
 
 ### Changed
 

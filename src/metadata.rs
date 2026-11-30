@@ -2152,6 +2152,8 @@ mod tests {
         CameraState {
             shutter_count: Some(12_345),
             mechanical_shutter_count: Some(10_002),
+            ambient_temperature: Some(21),
+            camera_temperature: Some(33),
         }
     }
 
@@ -2746,11 +2748,13 @@ mod tests {
             .with_focus(z9_focus())
     }
 
-    /// [`z9_camera_state`] built through the two builders.
+    /// [`z9_camera_state`] built through its builders.
     fn z9_camera_state_built() -> CameraState {
         CameraState::default()
             .with_shutter_count(12_345)
             .with_mechanical_shutter_count(10_002)
+            .with_ambient_temperature(21)
+            .with_camera_temperature(33)
     }
 
     /// [`z9_authorship`] built through the seven builders.
