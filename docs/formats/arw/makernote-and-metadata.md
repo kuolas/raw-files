@@ -375,17 +375,19 @@ This page calls the first "enciphered" (ExifTool's word) and the second
 
 | Scheme | Applies to | Key | Needed for |
 |---|---|---|---|
-| Byte substitution, b³ mod 249 | MakerNote 0x2010, 0x900B, 0x9050 and the 0x94xx tags | none | full metadata, once a decision on the cipher allows it: shutter count, aspect ratio, LensType2, MakerNote orientation, the shutter used and the APS-C mode |
-| XOR keystream | the SR2SubIFD (every ARW 2.x to 6.0 and SR2), SRF's MakerNote IFDs and SRF pixel data | 32 bits from the file | full metadata, once a decision on the keystream allows it: what SRF's MakerNote IFDs and the SR2SubIFD hold; raw data, for white balance, black and white level on files before ARW 2.3.3 and for the SR2SubIFD's own white level on every file |
+| Byte substitution, b³ mod 249 | MakerNote 0x2010, 0x900B, 0x9050 and the 0x94xx tags | none | full metadata, value by value where the files check it ([section 4](#4-the-makernote-substitution-cipher), [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)): the shutter count and the shutter used, the APS-C setting, auto ISO, the frame number and the shots since power-up, temperatures and the battery level, the lens's firmware |
+| XOR keystream | the SR2SubIFD (every ARW 2.x to 6.0 and SR2), SRF's MakerNote IFDs and SRF pixel data | 32 bits from the file | raw data: what SRF's MakerNote IFDs and the SR2SubIFD hold are raw-development values, the white balance, black and white level on files before ARW 2.3.3 and the SR2SubIFD's own white level on every file ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)) |
 
-Both were checked on the samples:
+Both were checked on files, on 2026-11-29: [F]
 
-- The substitution cipher yields shutter counts in 0x9050 that increase in
-  capture order on four bodies
-  ([section 4](#4-the-makernote-substitution-cipher)). [F]
-- The keystream decrypts the SR2SubIFD of every sample that has one (the
-  R1's SR2 and all 33 ARW and ARQ files from the A200 to the ILCE-7M5) into
-  a valid IFD of 101 to 232 entries, with every entry type valid. [F]
+- The substitution cipher deciphers every enciphered block of the
+  public samples and of my files. Fields of the deciphered blocks equal
+  plain tags of the same file
+  ([section 4](#what-the-deciphered-blocks-hold)).
+- The keystream decrypts the SR2SubIFD of all 207 public files that
+  have one. Each gives a sound IFD of 101 to 232 entries, every entry
+  type valid. Its documented entries are all raw-development values, so
+  it waits with raw sensor data ([section 14.5](#145-what-the-view-leaves-out)).
 
 ## 4. The MakerNote substitution cipher
 
@@ -484,23 +486,26 @@ undecoded. [F] For the newest bodies the projects also disagree on the
 
 0x9050 holds the shutter count in the low 24 bits of a little-endian
 integer. It is at byte 0x32 in 9050a, 0x3A in 9050b and 9050c, and 0x0A in
-9050d, where it counts mechanical actuations only. [S][2] These offsets
-rest on ExifTool alone: LibRaw reports a different counter, from per-body
-offsets between 0x19F and 0x1CD. [S][9] Checked: [F]
+9050d, where it counts mechanical actuations only. The documentation
+adds that the count runs modulo 65536 on some models. [S][2] LibRaw
+reports a different counter, from per-body offsets between 0x19F and
+0x1CD. [S][9]
 
-- ILCE-7M4 (6929, 6930, 6931, 6933, 6936), at 0x3A: 16904, 16905, 16906,
-  16908, 16911;
-- ILCE-9 (1541, 1542), at 0x3A: 942, 945;
-- ILCE-7RM2 (1310, 1311), at 0x3A: 9482, 9486;
-- ILCE-7M5 (8846 to 8850), at 0x0A: 662, 665, 669, 671, 673. These blocks
-  start with at least eight zero bytes, as the 9050d rule expects.
+Checked on 2026-11-29, at the layout each body passes
+([below](#what-the-deciphered-blocks-hold)). On every public camera
+with two or more files, the count never falls in capture order. On
+the ILCE-1, 7SM3 and 9M2 it stays the same across their files. On my ILCE-7M2 it falls 5 times in 5,135 files:
 
-The ILCE-1M2 file 7835 has a 0x9050 block that is mostly `FF` (219 of 256
-bytes, `FF` at the count offsets), probably because it was shot with the
-electronic shutter, so it holds no count; it does not start with five zero
-bytes, so ExifTool decodes no layout for it. On
-the ILCE-9M3 (7361, 7364) and ILCE-6700 (6736) the deciphered values at
-0x0A, 0x32 and 0x3A are not plausible counts (34, 4096, 65536; 2, 649). [F]
+- three times between two files taken in the same second;
+- once by 7, after 18 days;
+- once by 2, after 159 seconds.
+
+At the wrong place (0x3A) it falls 834 times, some of them by
+millions. [F]
+
+The ILCE-1M2 file 7835 has a 0x9050 block that is mostly `FF`: 219 of
+256 bytes, `FF` at the count offsets among them. It was probably shot
+with the electronic shutter, so it holds no count. [F]
 
 ### Other traps
 
@@ -515,6 +520,143 @@ the ILCE-9M3 (7361, 7364) and ILCE-6700 (6736) the deciphered values at
   offset inside these blocks as fragile.
 - **0x2010 is gone** from the ILCE-7SM3 on (file 5418 and every later
   sample), and 0x9416 replaces 0x9405 from the same body. [S][2][F]
+
+### What the deciphered blocks hold
+
+Each value of these blocks will be read only where the files check it
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+raw-files reads none of them yet: "read" below says what it will read.
+A layout of many fields is accepted on a body when its checkable fields
+agree on every file of the body. A check counts only where a wrong
+place fails it. Measured on 2026-11-29 over the public samples and my
+ILCE-7M2's files, public / mine: 5,135 of its files hold 0x9050 and
+0x9400. [F]
+
+**0x9050, by body.** Its exposure time and f-number are checked against
+Exif's, within a third of a stop. Exif gives the nominal value, "1/30"
+for an exposure of 1/36 s, and the block the exact one. The
+documentation names the two fields but not their scale. The scales are
+raw-files' own, measured on the public files, for a stored 16-bit value
+v:
+
+- the exposure time is 2^(16 − v/256) seconds;
+- the f-number is 2^((v/256 − 16)/2). A value of 4,096, f/1, stands for
+  a lens that gives none.
+
+| Layout passed | Bodies |
+|---|---|
+| a | ILCA-68, ILCA-77M2, ILCE-3000, 3500, 5000, 5100, 6000, 6001, 7, 7M2, 7R, 7S, QX1, Lunar, NEX-3N, 5N, 5R, 5T, 6, 7, F3, SLT-A37, A57, A58, A65V, A77V, A99V, UMC-R10C |
+| b or c, as documented | ILCA-99M2, ILCE-1, 6100, 6300, 6400, 6500, 6600, 7C, 7M3, 7RM2, 7RM3, 7RM4, 7SM2, 7SM3, 9, 9M2, ILME-FX3 |
+| b or c, documented as a | ILCE-6400A, 7M4, 7RM3A, 7RM4A, 7RM5, ILME-FX30, ZV-E10: every file fails a and passes b and c |
+| d | ILCE-6700, 7CM2, 7CR, ZV-E1 |
+| none | the DSC compacts, ZV-1, ZV-1M2, ILCE-9M3 and ILCE-1M2; the ILCE-7M5, ILME-FX2 and ZV-E10M2 agree at d on the exposure time and differ on the f-number on every file (the ILCE-7M5 holds 8 for f/2.8) |
+
+b and c have the same exposure, f-number and count places, so no file
+tells them apart. A body documented as a but passing b or c reads only
+the fields b and c share. On a body that passes, these fields are read:
+
+- **The shutter count**, as [above](#shutter-count-full-metadata).
+- **The shutter used**, three 16-bit words at byte 32 (a) or 38 (b, c):
+  all zero is the electronic shutter. No file of a body without one
+  holds zeros, my ILCE-7M2's 5,135 among them. The zeros occur on bodies
+  with silent shooting. The 9050d bodies record no such words.
+- **The APS-C setting**, byte 276 of a and b: 1 is on. It is the menu
+  setting, not the area captured. An ILCE-7S file cropped to the APS-C
+  width, 2,768 pixels, has it at 0. The APS-C ILCE-6400A's two files
+  have it at 0 and 1. Read as a setting of its own; Sony's image area
+  stays none. On the bodies documented as a that pass b or c, it is not
+  read: c has no such byte.
+- **The lens's mount and E-mount number**, bytes 261 to 266. Where two
+  blocks hold the E-mount number, they agree on 98 of 135 public files.
+  0x9050 and 0x9405 agree with 0x940C on 55, and 0x9416 on 43. An
+  A-mount number equals the plain 0xB027 on all 10 files. They differ
+  on the ILCE-7RM2, 7RM3, 6400A, 1M2, 7RM5, ZV-E1 and ILME-FX2, where
+  the lens number waits for a check of its own.
+- **Not read: the internal serial number** (byte 124 or 240 in a, 136 in
+  b and c, 56 in d). It is not Exif's BodySerialNumber: equal on 0 of
+  the 20 files holding both; its hex digits lie inside Exif's text on
+  15.
+
+**0x9400.** Its orientation equals IFD0's on every file, 188 public
+and 5,137 of mine (two of them from a DSC-HX20V),
+in each of its three layouts. The ILCE-7M5's places after byte 30 lie
+one byte earlier, as the documentation says. On my ILCE-7M2 (layout c):
+
+- **The frame number**, byte 18. It rises by one between shots under
+  1.5 s apart: 566 times, and 19 times otherwise. It is 0 or 1 when they
+  are over 5 s apart, 1,790 times. Read on the ILCE-7M2 alone.
+- **The shots since power-up**, byte 10. It rises by one from shot to
+  shot, 715 times within 1.5 s and 1,530 times further apart, and starts
+  again at power-on, 260 times. Read on the ILCE-7M2 alone. The
+  documentation says it is valid "only for some models", and the
+  ILCE-7M3, 7RM3, 7SM3 and 9M2 hold 18,197 to 106,457.
+- **Not read**:
+  - the file number at byte 26, which repeats the frame number on every
+    file;
+  - the sequence length at byte 22, which changes 3 times in 5,135 files
+    while the frame number steps 566 times;
+  - layouts a and b, which hold only zeros on their single public files.
+
+**0x9401, auto ISO.** The documentation lists 19 places for its ISO
+record and names no body. The record's version, its first byte as
+enciphered, selects the place. A setting byte v other than 0 is ISO
+100 · 2^((v − 11)/3), a scale measured on the files. A 0 is auto ISO,
+with its bounds two and four bytes later. The set value repeats Exif's
+ISO, so only whether ISO is automatic is read. A version passes where
+exactly one place agrees with Exif's ISO on every file with a set byte,
+across at least two ISO values:
+
+| Version | Place | Bodies |
+|---|---|---|
+| 0x37 | 994 | ILCE-6700, 7CM2, 7CR, ZV-E1 |
+| 0x4a | 1767 | ILCE-7M3, 7RM3, 7RM3A |
+| 0x65 | 1590 | DSC-RX100M3, ILCE-5100, 7S, QX1, UMC-R10C |
+| 0x86 | 1437 | ILCE-6100, 6400, 6400A, 6600 |
+| 0xcf | 1612 | ILCE-7M2 |
+
+The other versions are gaps, for one of these reasons:
+
+- one ISO value or one file only;
+- two places tying;
+- a place that differs: 0x50 (the ILCE-7C, ZV-1, ZV-1M2 and ZV-E10),
+  0xa7 (the ILCE-7M4) and 0xc6 (the ILCE-1M2);
+- zeros only.
+
+**Temperatures and the battery.** The documentation names no unit; the
+values' range says degrees Celsius.
+
+- **The ambient temperature**, 0x9402 byte 4, signed. Read on the
+  bodies whose 0x9402 focus mode, byte 22, equals 0x201B on every file:
+  163 / 5,135 files. It differs on 16 public files of the DSC compacts
+  and the SLT-A58, A99V, ILCA-68 and 77M2. A 0 is no value: on my
+  ILCE-7M2 it falls from 25 to 0 between neighboring files.
+- **The camera's temperature**, 0x9403 byte 5, signed. Read on the
+  ILCE-7M2, whose files run from 14 to 42 and never move by more than 2
+  within a minute. A single field gives no layout to check. On the
+  ILCE-7C and 9M2 the byte holds -125 and -121.
+- **The battery level**, 0x9406 byte 7. Read on the ILCE-7M2, as
+  recorded. It falls 608 times and rises 39 times, at battery changes.
+  It never moves by more than 1 within a minute. It reaches 108, so it
+  behaves as a percentage but is not bounded by 100.
+- **Not read**:
+  - the battery temperature, byte 5: 69 to 114 on my files, in no unit
+    the camera's temperature fits;
+  - the grip's two levels, bytes 6 and 8: 0 on every file;
+  - every other body's battery level. Byte 7 is 0 on all nine bodies
+    whose block starts with 4. The documentation does not say which
+    bodies take its second layout.
+
+**0x940C, the lens's firmware.** 0x940C's layout is checked by its lens
+number, byte 9, against 0x9050's and 0x9405's. It agrees on every file
+with an E-mount lens on 30 public bodies, and on my ILCE-7M2's 1,881.
+My other 3,254 files hold no lens number, behind a manual lens.
+On those bodies bytes 20 and 21 are read as two numbers, from the
+little-endian value, the high byte first: 3.00 on my lens. Which byte
+is the major number is not documented. [I]
+
+**0x940E, the AF micro adjustment.** It is documented at byte 80 on the
+SLT bodies and 381 on the ILCA bodies. No plain tag of theirs holds it,
+so no file can check it, and it is not read.
 
 ## 5. SR2Private and the SR2SubIFD
 
@@ -2498,8 +2640,10 @@ fine-tune and auto ISO are `None` ([section 14.5](#145-what-the-view-leaves-out)
    otherwise from the decrypted SR2SubIFD; the white level 0x787F exists
    only in the SR2SubIFD. [F][I]
 2. Read 0x7010 SonyToneCurve (plain) for cRAW. [S]
-3. Raw sensor data needs no substitution cipher; full metadata reads what
-   the enciphered tags hold once a decision on the cipher allows it. [I]
+3. Raw sensor data needs no substitution cipher. Full metadata will read
+   what the enciphered tags hold, where the files check it
+   ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+   [I]
 4. Treat the A100's MRW block and the SRF key chain as optional, behind
    typed "unsupported" errors until there is demand. [I]
 
@@ -2706,9 +2850,12 @@ On the ARW-family files: **[F]**
 
 The MakerNote records that the substitution cipher of
 [section 4](#4-the-makernote-substitution-cipher) enciphers are plain
-UNDEFINED entries to a TIFF reader. The view gives their bytes as
-recorded and does not mark them
+UNDEFINED entries to a TIFF reader. `CameraFile::read_value` gives
+their bytes as recorded, and no entry is marked
 ([ADR023](../../architecture-decisions/adr023-every-entry-a-file-records.md)).
+A second read, `CameraFile::read_deciphered_value`, will give a record
+deciphered
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 Sony enciphers them by tag, on every body that writes them, so no
 version needs reading; by the tags of sections 2 and 4, on these files:
 **[F]**
@@ -2737,12 +2884,18 @@ Every one of my 500 files has each of them but 0x9416 and 0x900B.
 - **The SR2SubIFD**, behind SR2Private's 0x7200 and 0x7201, is
   encrypted as a whole, so no entry of it can be listed: 741 files,
   11,932 to 62,112 bytes (56,958 the median), none past the end of the
-  file. The view gives SR2Private's entries that locate it, and the
-  block waits for the decision on decrypting (ADR016). **[F]**
+  file. The view gives SR2Private's entries that locate it. The
+  keystream decrypts it on all 207 public files that hold one. Its
+  documented entries are all raw-development values, so it waits with
+  raw sensor data. Listing it would read 12 to 62 KB more whenever an
+  ARW is opened
+  ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+  **[F]**
 - **The SRF chain** of the DSC-F828's SRF files: its IFDs after the
-  first, SRF1 to SRF6, are encrypted with a chain of keys that starts
-  at a fixed place in the MakerNote
-  ([section 10](#10-a100-sr2-and-srf)), and wait with the SR2SubIFD.
+  first, SRF1 to SRF6, are encrypted with a chain of keys. The chain
+  starts at a fixed place in the MakerNote
+  ([section 10](#10-a100-sr2-and-srf)). They wait with the SR2SubIFD,
+  for raw sensor data.
 - **The DSLR-A100's Minolta blocks**: the MRW block 0xC634 points to and
   the Minolta-format IFD of MakerNote tag 0xB028 are not TIFF
   directories the view walks: the 0xB028 entry's bytes only, and of the
@@ -2752,8 +2905,29 @@ Every one of my 500 files has each of them but 0x9416 and 0x900B.
   only. raw-files reads the packet apart from the view, into
   `Metadata::xmp`, and the IPTC entry, into `Metadata::iim`, as the
   [XMP and IPTC notes](../xmp-and-iptc.md) describe them. **[F]**
-- **The content of the enciphered records**: their bytes only, until a
-  decision allows deciphering them (ADR016).
+- **What the enciphered records hold and the typed values will not
+  read**, each a named gap
+  ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)),
+  with the reasons and counts of
+  [section 4](#what-the-deciphered-blocks-hold):
+  - 0x9050 on the bodies that pass no layout: the DSC compacts, ZV-1,
+    ZV-1M2, ILCE-9M3, ILCE-1M2, ILCE-7M5, ILME-FX2 and ZV-E10M2;
+  - the internal serial number, which is not Exif's;
+  - the lens number where the blocks disagree, on the ILCE-7RM2, 7RM3,
+    6400A, 1M2, 7RM5, ZV-E1 and ILME-FX2;
+  - auto ISO on the 0x9401 versions that do not pass;
+  - the frame number and the shots since power-up, the camera's
+    temperature and the battery level on every body but the ILCE-7M2;
+  - the ambient temperature on the bodies whose 0x9402 focus mode
+    differs from 0x201B (16 public files);
+  - the APS-C setting on the bodies documented as a that pass b or c;
+  - the lens's firmware on the bodies where 0x940C's lens number
+    differs from 0x9050's on some file;
+  - the sequence length and the file number of 0x9400;
+  - the battery temperature and the grip's levels of 0x9406;
+  - the AF micro adjustment of 0x940E;
+  - Sony's correction parameters and the levels of the raw-development
+    records, which wait with raw sensor data.
 
 The capture settings of
 [section 9.10](#910-more-capture-settings) leave out these plain values,
@@ -2801,14 +2975,15 @@ values too. Counted on 2026-11-24, public files / my ILCE-7M2's
     and A900's CameraInfo, the AF micro adjustment.
   - Each layout needs a reading of its own, and no later body writes
     either block. None of my ILCE-7M2 files has them.
-- **What only enciphered blocks hold.** ExifTool decodes the ISO
-  setting and auto ISO's bounds from the enciphered 0x9401 (its ISOInfo
-  table) [S][1]. It decodes the AF micro adjustment from the enciphered
-  0x940E, for the SLT bodies alone. It documents neither in a plain
-  tag of the later SLT, ILCA and E-mount bodies.
-  - So a Sony file's auto ISO and AF fine-tune are `None`.
-  - Whether any plain tag changes between ISO AUTO and a fixed ISO is
-    open: no frame was shot to set the two apart.
+- **What only enciphered blocks hold.** The documentation places the
+  ISO setting and auto ISO's bounds in the enciphered 0x9401, its
+  ISOInfo table [S][1]. It places the AF micro adjustment in the
+  enciphered 0x940E, for the SLT and ILCA bodies. It documents neither in
+  a plain tag of the later SLT, ILCA and E-mount bodies.
+  - Auto ISO will be read from 0x9401 on the versions that pass their check
+    ([section 4](#what-the-deciphered-blocks-hold)); elsewhere it is
+    `None`.
+  - The AF fine-tune is `None`: no file can check 0x940E's place.
 
 ## Sources
 
