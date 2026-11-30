@@ -2,10 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 10, 2026-11-27
+- Revision: 11, 2026-11-29
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
-  processing #230; XMP and IPTC #237
+  processing #230; XMP and IPTC #237; enciphered and encrypted blocks
+  #247
 
 ## Context
 
@@ -43,8 +44,12 @@ In short:
   "uncalibrated".
 - Plain MakerNote tags record the white balance setting, its color
   temperature and its fine-tuning, the shutter and the image area. Sony
-  records the shutter used and APS-C mode only in enciphered blocks, as
-  ExifTool, run on the files as a reader to compare with, decodes them.
+  records the shutter used and APS-C mode only in enciphered blocks.
+- Enciphered and encrypted blocks record values nothing else does: a
+  shutter count, the camera's state and angles, the lens's firmware,
+  Sony's auto ISO. Where a value read through a cipher is checked, and
+  where its tables come from, is
+  [ADR025](adr025-enciphered-and-encrypted-blocks.md)'s decision.
 - Plain MakerNote tags also record more of how the camera was set:
   - the focus mode, the AF-area mode and AF fine-tune;
   - vibration reduction, auto ISO and the exposure fine-tuning;
@@ -99,7 +104,9 @@ In short:
 
 We will read the metadata, the camera's settings among it, from the
 standard tags. A maker's plain MakerNote tags are read only where
-nothing standard records a value. Nothing is deciphered or decrypted.
+nothing standard records a value. What only an enciphered or encrypted
+block records is read where the files check it, as
+[ADR025](adr025-enciphered-and-encrypted-blocks.md) decides.
 
 - **Read when the file is opened.** `open` reads the metadata together
   with the file's structure, and `CameraFile::metadata` returns it without
@@ -267,10 +274,12 @@ nothing standard records a value. Nothing is deciphered or decrypted.
   value and Sony's amber-blue value around. The single value the oldest
   Nikon bodies write gives none, since no file shows its axis or sign.
 - **The shutter used** is Nikon's ShutterMode, whose auto codes give
-  the shutter the camera chose; a movie code gives none. Sony's is
-  none, since only an enciphered block records it. Sony's electronic
-  front curtain setting is a value of its own, never taken for the
-  shutter used.
+  the shutter the camera chose; a movie code gives none. Sony's comes
+  from the enciphered 0x9050's shutter words, on the bodies whose layout
+  passes its check: all zero is the electronic shutter. Sony's
+  electronic front curtain setting is a value of its own, never taken
+  for the shutter used. Sony's APS-C byte is its menu setting, a value
+  of its own, never taken for the image area.
 - **The image area** is Nikon's crop code, CropHiSpeed's first value,
   in words that fit any maker: full frame, APS-C, 1:1, 16:9, 5:4, 1.3x
   and 2.7x crops, and the APS-C forms of 1:1 and 16:9. "Off" does not
@@ -533,6 +542,29 @@ nothing standard records a value. Nothing is deciphered or decrypted.
   ([ADR023](adr023-every-entry-a-file-records.md)). Tests on public
   sample files check them by presence and shape only. Tests on my own
   files print counts only.
+- **The shutter counts are Nikon's plain tags**, 0x00A7 and, on the Z
+  bodies, the mechanical shutter's 0x0037, where Sony's comes from an
+  enciphered block.
+- **The body's state is a record of its own**, `CameraState`, reached
+  by `Metadata::camera_state()`. It holds what is neither the camera's
+  identity nor a setting the photographer made. That is the shutter
+  counts, the temperatures, the battery level and the camera's angles.
+- **What the enciphered and encrypted blocks give**, each where the
+  files check it. The format notes count it body by body
+  ([NEF notes §7](../formats/nef/makernote-and-metadata.md#7-lensdata-and-shotinfo),
+  [ARW notes §4](../formats/arw/makernote-and-metadata.md#what-the-deciphered-blocks-hold)):
+  - Sony's shutter count, from 0x9050, at the place its layout gives;
+  - Sony's shutter used, its APS-C setting, and whether ISO was
+    automatic;
+  - the camera's roll, pitch and yaw, from Nikon's ShotInfo;
+  - the ambient and camera temperatures and the battery level, from
+    Sony's blocks, as recorded;
+  - a picture's frame number in a burst and the shots since power-up,
+    from Sony's 0x9400;
+  - the lens's firmware, as two numbers;
+  - the lens's identity, inside raw-files, for the lens's name.
+- **The subject distance is Exif's SubjectDistance.** The blocks'
+  focus distance has no documented scale, so it is not read.
 
 Rejected:
 
@@ -563,14 +595,15 @@ Rejected:
   readers do. A leading space is padding too. The longest measured
   value has 65 bytes, so a text past 255 bytes is taken for damage,
   except a description or a comment, which are free text.
-- **Deciphering Sony's enciphered block** for older serial numbers. Its
-  tables have no settled provenance.
-- **Deciphering the Sony blocks that record the shutter used and APS-C
-  mode, or decrypting Nikon's ShotInfo** for its firmware and image
-  area. Their tables have no settled provenance. And what ExifTool, run
-  as a reader to compare with, decodes from them is wrong on some
-  files: ShotInfo's image area contradicts the crop code on two of four
-  Nikon files, and the APS-C flag is wrong on one Sony file.
+- **Sony's internal serial number** as the serial number of bodies
+  that write none in Exif. It is not Exif's serial number: the two are
+  equal on none of the 20 files that hold both.
+- **Nikon's ShotInfo for the firmware and the image area, and Sony's
+  APS-C byte as the image area.** The firmware repeats Software.
+  ShotInfo's image area, as ExifTool decodes it when run as a reader to
+  compare with, contradicts the crop code on two of four Nikon files.
+  Sony's byte is the APS-C menu setting, not the area captured: a file
+  cropped to the APS-C width can hold 0.
 - **A variant holding a code no table names** (an `Unknown(u16)`). A
   caller could do nothing with the number but print it, and every match
   would have to handle it. A code can be named later, without breaking
@@ -794,7 +827,8 @@ Rejected:
   getters, until a caller needs a conversion feature.
 - A viewer gets most of the camera's settings from the NEF, ARW and
   JPEG files of the bodies checked. What only an enciphered block
-  records stays `None`, and so does what an older body does not record.
+  records is `None` on a body whose files do not check it. So is what
+  an older body does not record.
   The notes list both by body
   ([NEF notes §8.7](../formats/nef/makernote-and-metadata.md#87-camera-settings),
   [ARW notes §9.7](../formats/arw/makernote-and-metadata.md#97-camera-settings)).
@@ -812,8 +846,8 @@ Rejected:
   tests, and on nothing else: if its documented meaning is wrong,
   nothing shows it until a file holds it.
 - Some settings stay `None`:
-  - Sony's AF micro adjustment and ISO setting: in no plain tag on
-    later bodies, and in plain blocks not read on the older ones;
+  - Sony's AF micro adjustment, which no file can check, and its ISO
+    setting beyond whether ISO is automatic, a copy of Exif's ISO;
   - a code of a list, or a record version, of which no measured file
     holds anything;
   - a code a measured value contradicts;
@@ -838,8 +872,8 @@ Rejected:
 - Some processing values stay `None`, each a named gap in the notes
   ([NEF notes §12.5](../formats/nef/makernote-and-metadata.md#125-what-the-view-leaves-out),
   [ARW notes §14.5](../formats/arw/makernote-and-metadata.md#145-what-the-view-leaves-out)):
-  - Nikon's diffraction compensation, which only an encrypted record
-    holds;
+  - Nikon's diffraction compensation, which only an encrypted record's
+    menu settings hold, read once their layouts are checked;
   - Sony's zone matching, which is 0 on every measured file;
   - the plain values this record does not list, such as Nikon's
     multiple exposure and Sony's picture effect.
