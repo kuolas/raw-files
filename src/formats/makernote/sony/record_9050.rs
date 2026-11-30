@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Sony's enciphered record 0x9050, and the values read from it: the
-//! shutter count and the shutter used.
+//! shutter count, the shutter used and the APS-C capture setting.
 //!
 //! 0x9050 is one of the MakerNote records Sony enciphers ([`cipher`]).
 //! Among other fields, it holds how many exposures the camera has made,
@@ -46,7 +46,14 @@
 //!   words do not tell the mechanical shutter from the electronic front
 //!   curtain. On every file where 0x9400 holds its documented shutter
 //!   type, 7 for electronic and 23 for mechanical, the words agree with
-//!   it: zero with 7 and set with 23.
+//!   it: zero with 7 and set with 23;
+//! - **the APS-C capture setting**, byte 276, 0 off and 1 on, read only on
+//!   the full-frame bodies of layout a ([`APS_C_CAPTURE`]). An APS-C body
+//!   has no such setting, though most hold a 1 there. Layout b holds the
+//!   setting at one of five documented places, 276 among them, which the
+//!   documentation names for no body, and c and d hold none. No measured
+//!   raw of those bodies holds it on, and a cropped ILCE-7S raw holds it
+//!   off.
 //!
 //! [`cipher`]: super::cipher
 
@@ -139,6 +146,13 @@ const LAYOUTS: &[(&str, Layout)] = &[
     ("ZV-E1", Layout::D),
 ];
 
+/// The full-frame bodies of layout a, whose byte 276 is the APS-C capture
+/// setting, by the Model their Exif records.
+const APS_C_CAPTURE: &[&str] = &["ILCE-7", "ILCE-7M2", "ILCE-7R", "ILCE-7S", "SLT-A99V"];
+
+/// The place of the APS-C capture setting in layout a.
+const APS_C_CAPTURE_AT: usize = 276;
+
 /// The layout of the body whose Model is `model`; `None` for a body
 /// [`LAYOUTS`] does not list.
 fn layout(model: &str) -> Option<Layout> {
@@ -175,8 +189,9 @@ impl Layout {
 }
 
 /// How many bytes of the record are read: up to the end of the latest
-/// field read, layout b and c's exposure time.
-const HEAD: u32 = 72;
+/// field read, the APS-C capture setting. Every measured record of a
+/// body of layout a or b holds 944 bytes or more.
+const HEAD: u32 = 277;
 
 /// Whether `stored`, an exposure time as 0x9050 stores it, agrees with
 /// `exif`, Exif's ExposureTime, within a third of a stop.
@@ -217,6 +232,9 @@ pub(super) struct Fields {
     /// not, which leaves the mechanical shutter and the electronic front
     /// curtain apart from each other untold.
     pub(super) electronic_release: Option<bool>,
+    /// Whether the APS-C capture setting was on, on the bodies
+    /// [`APS_C_CAPTURE`] lists.
+    pub(super) aps_c_capture: Option<bool>,
 }
 
 /// The values of the 0x9050 that `ifd`, a Sony MakerNote IFD, holds, in
@@ -263,6 +281,9 @@ pub(super) fn read<R: Read + Seek>(
         electronic_release: places
             .shutter
             .and_then(|at| electronic_release(&record, at)),
+        aps_c_capture: model
+            .filter(|model| APS_C_CAPTURE.contains(model))
+            .and_then(|_| aps_c_capture(&record)),
     })
 }
 
@@ -291,4 +312,14 @@ fn electronic_release(record: &[u8], at: usize) -> Option<bool> {
         return None;
     }
     Some(words.iter().all(|&byte| byte == 0))
+}
+
+/// The APS-C capture setting `record` holds: 0 off and 1 on. `None` for
+/// any other value, and when the record is too short for it.
+fn aps_c_capture(record: &[u8]) -> Option<bool> {
+    match record.get(APS_C_CAPTURE_AT)? {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    }
 }

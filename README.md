@@ -47,7 +47,8 @@ Linux and Windows alike.
     how its output was controlled and its sync, and on Sony files
     whether it was an external flash;
   - the shutter;
-  - Sony's electronic front curtain setting;
+  - Sony's electronic front curtain setting, and the APS-C capture
+    setting of its first full-frame bodies;
   - the image area and the raw image size; for a Nikon body raw-files'
     table of bodies holds, the table gives the image area where the file
     records the crop as off or not at all, and the raw size where a raw

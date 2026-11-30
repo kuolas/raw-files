@@ -4,19 +4,18 @@
 //!
 //! Beside the exposure, a viewer's information panel shows how the camera
 //! was set for the shot: the white balance, the exposure program, the
-//! metering mode, the flash, the shutter, the image area, the raw image
-//! size, the color space, the focus mode, the AF-area mode, AF fine-tune,
-//! the stabilization, auto ISO, the exposure fine-tuning, the release
-//! mode, bracketing, whether the clock was on daylight saving time, the
-//! raw data's bit depth and compression, the JPEG quality and compression,
-//! and how the camera processed the picture: the directions of contrast,
-//! saturation and sharpness, the scene capture type, custom rendering,
-//! gain control, the maker's picture style, its dynamic range
-//! optimization and its high dynamic range setting, the high ISO, long
-//! exposure and multi-frame noise reductions, its vignetting and
-//! distortion corrections, its chromatic aberration compensation, and
-//! the scene it was set for.
-//! [`CameraSettings`] holds them all, and
+//! metering mode, the flash, the shutter, the image area, the APS-C capture
+//! setting, the raw image size, the color space, the focus mode, the
+//! AF-area mode, AF fine-tune, the stabilization, auto ISO, the exposure
+//! fine-tuning, the release mode, bracketing, whether the clock was on
+//! daylight saving time, the raw data's bit depth and compression, the JPEG
+//! quality and compression, and how the camera processed the picture: the
+//! directions of contrast, saturation and sharpness, the scene capture
+//! type, custom rendering, gain control, the maker's picture style, its
+//! dynamic range optimization and its high dynamic range setting, the high
+//! ISO, long exposure and multi-frame noise reductions, its vignetting and
+//! distortion corrections, its chromatic aberration compensation, and the
+//! scene it was set for. [`CameraSettings`] holds them all, and
 //! [`Metadata::camera_settings`](crate::Metadata::camera_settings) gives
 //! them for a file. [`WhiteBalance`], [`WhiteBalanceFineTune`], [`Flash`],
 //! [`AfFineTune`], [`Stabilization`], [`Hdr`] and [`AutoHdr`] hold the
@@ -26,13 +25,13 @@
 //! maker's own words instead: [`PictureStyle`] holds Nikon's
 //! [`PictureControl`], Sony's [`CreativeStyle`] or its [`CreativeLook`],
 //! each under its own name, [`DynamicRangeOptimization`] holds Nikon's
-//! [`ActiveDLighting`] or Sony's [`DRangeOptimizer`],
-//! [`HighDynamicRange`] Nikon's [`Hdr`] or Sony's [`AutoHdr`],
-//! [`VignettingCorrection`] Nikon's [`VignetteControl`] or Sony's shading
-//! compensation, and [`DistortionCorrection`] Nikon's
-//! [`AutoDistortionControl`] or Sony's distortion compensation, each of
-//! Sony's a [`LensCompensation`]; and [`Scene`] holds Nikon's scene mode,
-//! its own text, or Sony's [`SceneSelection`].
+//! [`ActiveDLighting`] or Sony's [`DRangeOptimizer`], [`HighDynamicRange`]
+//! Nikon's [`Hdr`] or Sony's [`AutoHdr`], [`VignettingCorrection`] Nikon's
+//! [`VignetteControl`] or Sony's shading compensation, and
+//! [`DistortionCorrection`] Nikon's [`AutoDistortionControl`] or Sony's
+//! distortion compensation, each of Sony's a [`LensCompensation`]; and
+//! [`Scene`] holds Nikon's scene mode, its own text, or Sony's
+//! [`SceneSelection`].
 //!
 //! Every value is optional. A file may not record it, or may record it in
 //! a way that cannot be read, such as a code no variant names; either way
@@ -63,20 +62,21 @@
 //!   exposure noise reduction ran, which says it was on; vignette
 //!   control; auto distortion control; and the scene mode.
 //! - Sony's MakerNote, in ARW files and their family and in the JPEGs of
-//!   Sony cameras, gives the white balance setting in place of Exif's,
-//!   with its fine-tuning and the color temperature of a chosen color
+//!   Sony cameras, gives the white balance setting in place of Exif's, with
+//!   its fine-tuning and the color temperature of a chosen color
 //!   temperature or a custom white balance; the electronic front curtain
-//!   setting, which only Sony records; the shutter used, from a record
-//!   Sony enciphers, with that setting; the focus mode, the AF-area mode,
-//!   the stabilization, without a mode, the exposure fine-tuning, the
-//!   release mode and bracketing, the flash's source when it is external
-//!   and its compensation, the JPEG quality, the Creative Style or
-//!   Creative Look, Sony's picture style, the D-Range Optimizer, Auto HDR,
-//!   the high ISO noise reduction, which a raw file's 0 does not give, the
-//!   long exposure and multi-frame noise reductions, the shading,
+//!   setting, which only Sony records; the shutter used, from a record Sony
+//!   enciphers, with that setting, and the APS-C capture setting of its
+//!   first full-frame bodies, from the same record; the focus mode, the
+//!   AF-area mode, the stabilization, without a mode, the exposure
+//!   fine-tuning, the release mode and bracketing, the flash's source when
+//!   it is external and its compensation, the JPEG quality, the Creative
+//!   Style or Creative Look, Sony's picture style, the D-Range Optimizer,
+//!   Auto HDR, the high ISO noise reduction, which a raw file's 0 does not
+//!   give, the long exposure and multi-frame noise reductions, the shading,
 //!   distortion and chromatic aberration compensations, and the Scene
-//!   Selection. A Sony raw file says how a compressed raw is compressed
-//!   in codes of Sony's own.
+//!   Selection. A Sony raw file says how a compressed raw is compressed in
+//!   codes of Sony's own.
 //!
 //! Where a Nikon MakerNote records its crop as "off", or holds no crop,
 //! raw-files gives the body's sensor format from a table of its own, for
@@ -86,8 +86,8 @@
 //!
 //! On Sony files six settings are `None`:
 //!
-//! - the image area: Sony records it only in enciphered blocks, which
-//!   raw-files does not read;
+//! - the image area: Sony records its APS-C capture setting, not the area
+//!   the picture uses;
 //! - the raw image size: Sony's tag gives an APS-C raw the code of a
 //!   medium one;
 //! - AF fine-tune and auto ISO: Sony keeps its AF micro adjustment and
@@ -124,23 +124,23 @@ use crate::rational::{Rational, SignedRational};
 /// a way that cannot be read, such as a code that no variant names. A
 /// damaged value costs only itself.
 /// [`Metadata::camera_settings`](crate::Metadata::camera_settings) gives
-/// the values a file's standard Exif tags record: the exposure program,
-/// the metering mode, the flash, the white balance mode and its kind of
+/// the values a file's standard Exif tags record: the exposure program, the
+/// metering mode, the flash, the white balance mode and its kind of
 /// fluorescent lamp, the color space and exposure bracketing, the
 /// directions of contrast, saturation and sharpness, the scene capture
 /// type, custom rendering and gain control, and the raw bit depth and an
-/// uncompressed raw's compression that the standard tags of a raw
-/// file's raw data record. The others, which only a maker's
-/// MakerNote or its own codes record, it gives from Nikon's MakerNote and
-/// Sony's, each those its MakerNote records in plain tags, from each
-/// maker's compression codes, and Sony's shutter used from a record Sony
+/// uncompressed raw's compression that the standard tags of a raw file's
+/// raw data record. The others, which only a maker's MakerNote or its own
+/// codes record, it gives from Nikon's MakerNote and Sony's, each those its
+/// MakerNote records in plain tags, from each maker's compression codes,
+/// and Sony's shutter used and APS-C capture setting from a record Sony
 /// enciphers; the image area, the raw image size, AF fine-tune, auto ISO,
-/// daylight saving time and the JPEG compression are `None` for every
-/// Sony file; the electronic front
-/// curtain setting, the multi-frame noise reduction and the chromatic
-/// aberration compensation for every Nikon file. A Nikon file's long
-/// exposure noise reduction is never `Some(false)`. Each getter says
-/// where its value comes from.
+/// daylight saving time and the JPEG compression are `None` for every Sony
+/// file; the APS-C capture setting and the electronic front curtain
+/// setting, the multi-frame noise reduction and the chromatic aberration
+/// compensation for every Nikon file. A Nikon file's long exposure noise
+/// reduction is never `Some(false)`. Each getter says where its value comes
+/// from.
 ///
 /// `CameraSettings::default()` is the empty record, with every value
 /// `None` and an empty [`WhiteBalance`]. A caller's tests start from it and
@@ -214,6 +214,7 @@ pub struct CameraSettings {
     pub(crate) shutter: Option<Shutter>,
     pub(crate) electronic_front_curtain_setting: Option<bool>,
     pub(crate) image_area: Option<ImageArea>,
+    pub(crate) aps_c_capture_setting: Option<bool>,
     pub(crate) raw_image_size: Option<RawImageSize>,
     pub(crate) color_space: Option<ColorSpace>,
     pub(crate) focus_mode: Option<FocusMode>,
@@ -359,10 +360,38 @@ impl CameraSettings {
     ///   2.7x crops, which no file checked holds, a movie's crop other
     ///   than the two [`ImageArea`] lists, or a code nothing names;
     /// - the file is a Sony body's, whatever the body: Sony records its
-    ///   APS-C mode only in an enciphered block, which raw-files does not
-    ///   read.
+    ///   APS-C capture setting, which
+    ///   [`aps_c_capture_setting`](Self::aps_c_capture_setting) gives, but
+    ///   not the area the picture uses. A cropped ILCE-7S raw holds the
+    ///   setting off.
     pub fn image_area(&self) -> Option<ImageArea> {
         self.image_area
+    }
+
+    /// Whether Sony's APS-C capture setting was on: `Some(true)` when on,
+    /// `Some(false)` when off. A full-frame body set to it records the
+    /// center of its sensor, the APS-C area.
+    ///
+    /// It is the menu setting, not the area the picture uses, which
+    /// [`image_area`](Self::image_area) would give. Sony's menu also
+    /// offers an automatic setting, which crops when an APS-C lens is
+    /// mounted, and the documentation lists no value for it. A cropped
+    /// ILCE-7S raw holds the setting off.
+    ///
+    /// Read from a block of Sony's MakerNote that Sony enciphers, on the
+    /// five full-frame bodies of its first layout whose files check that
+    /// layout: the ILCE-7, ILCE-7M2, ILCE-7R, ILCE-7S and SLT-A99V. The
+    /// block must also agree with the file's Exif exposure time. 0 is off
+    /// and 1 on, as ExifTool's documentation lists them; any other value
+    /// gives `None`. No raw file of those bodies measured holds it on.
+    ///
+    /// `None` for every other body. An APS-C body has no such setting,
+    /// though most hold a 1 at the same place, and the later bodies'
+    /// blocks hold it at one of several places, which the documentation
+    /// names for no body. Only Sony records it, so a file of any other
+    /// maker gives `None`.
+    pub fn aps_c_capture_setting(&self) -> Option<bool> {
+        self.aps_c_capture_setting
     }
 
     /// The raw size the camera was set to: large, medium or small. The
@@ -1850,6 +1879,15 @@ impl CameraSettings {
     #[must_use]
     pub fn with_image_area(mut self, area: ImageArea) -> Self {
         self.image_area = Some(area);
+        self
+    }
+
+    /// Sets whether the APS-C capture setting was on, in place of any value
+    /// set before;
+    /// [`aps_c_capture_setting`](Self::aps_c_capture_setting) reads it.
+    #[must_use]
+    pub fn with_aps_c_capture_setting(mut self, on: bool) -> Self {
+        self.aps_c_capture_setting = Some(on);
         self
     }
 
@@ -3394,7 +3432,8 @@ impl fmt::Display for Shutter {
 /// it gives the body's sensor format, [`FullFrame`](Self::FullFrame) or
 /// [`ApsC`](Self::ApsC) ([`CameraSettings::image_area`]). Its 3:2 crop and
 /// its other movie crops have no variant either. A Sony body records its
-/// APS-C mode only in an enciphered block, which raw-files does not read.
+/// APS-C capture setting, not the area the picture uses
+/// ([`CameraSettings::aps_c_capture_setting`]).
 ///
 /// `ImageArea` is `#[non_exhaustive]`, so match on it with a wildcard arm. It
 /// orders as its variants are listed, and a new variant is added after the
@@ -6802,6 +6841,7 @@ mod tests {
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: Some(ImageArea::FullFrame),
+            aps_c_capture_setting: Some(true),
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::AdobeRgb),
             focus_mode: Some(FocusMode::Continuous),
@@ -7189,6 +7229,13 @@ mod tests {
                     start.clone().with_image_area(ImageArea::ApsCWide),
                     CameraSettings {
                         image_area: Some(ImageArea::ApsCWide),
+                        ..start.clone()
+                    },
+                ),
+                (
+                    start.clone().with_aps_c_capture_setting(false),
+                    CameraSettings {
+                        aps_c_capture_setting: Some(false),
                         ..start.clone()
                     },
                 ),
@@ -7967,6 +8014,7 @@ mod tests {
             .with_shutter(Shutter::ElectronicFrontCurtain)
             .with_electronic_front_curtain_setting(true)
             .with_image_area(ImageArea::FullFrame)
+            .with_aps_c_capture_setting(true)
             .with_raw_image_size(RawImageSize::Large)
             .with_color_space(ColorSpace::AdobeRgb)
             .with_focus_mode(FocusMode::Continuous)
@@ -8038,6 +8086,7 @@ mod tests {
             .with_shutter(Shutter::Mechanical)
             .with_electronic_front_curtain_setting(false)
             .with_image_area(ImageArea::Crop2_7x)
+            .with_aps_c_capture_setting(false)
             .with_raw_image_size(RawImageSize::Medium)
             .with_color_space(ColorSpace::Srgb)
             .with_focus_mode(FocusMode::Single)
@@ -8080,6 +8129,7 @@ mod tests {
             .with_shutter(Shutter::ElectronicFrontCurtain)
             .with_electronic_front_curtain_setting(true)
             .with_image_area(ImageArea::FullFrame)
+            .with_aps_c_capture_setting(true)
             .with_raw_image_size(RawImageSize::Large)
             .with_color_space(ColorSpace::AdobeRgb)
             .with_focus_mode(FocusMode::Continuous)

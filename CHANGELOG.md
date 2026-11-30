@@ -751,6 +751,21 @@ does. An entry that can break a caller opens with **Breaking:**.
   - No Nikon or Sony file measured records the tag, so the reader is
     checked on files built in the tests. The focus distance Nikon's
     LensData holds is not read: no documentation gives its scale.
+- `CameraSettings::aps_c_capture_setting` gives whether Sony's APS-C
+  capture setting was on, with `with_aps_c_capture_setting` to build
+  one ([#247](https://github.com/kuolas/raw-files/issues/247)). A
+  full-frame body set to it records the APS-C area of its sensor.
+  - It is the menu setting, not the area the picture uses:
+    `CameraSettings::image_area` stays `None` for Sony. A cropped
+    ILCE-7S raw holds the setting off, and the menu's automatic setting
+    has no documented value.
+  - It is read from the enciphered record 0x9050, on the ILCE-7,
+    ILCE-7M2, ILCE-7R, ILCE-7S and SLT-A99V alone, where the file's own
+    record agrees with its Exif exposure time. No raw of those bodies
+    measured holds it on.
+  - Other bodies give `None`. An APS-C body has no such setting, and
+    the later bodies' record holds it at one of several places that the
+    documentation names for no body.
 - `Metadata::camera_state` gives a new `CameraState`, the state the
   camera was in when it took the picture
   ([#247](https://github.com/kuolas/raw-files/issues/247)). It holds
