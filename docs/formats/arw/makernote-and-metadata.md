@@ -551,8 +551,8 @@ with the electronic shutter, so it holds no count. [F]
 Each value of these blocks will be read only where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 raw-files reads the shutter count, the shutter used, the APS-C capture
-setting, and the lens's number and firmware; "read" below says what it
-reads or will read.
+setting, whether auto ISO was on, and the lens's number and firmware;
+"read" below says what it reads or will read.
 A layout of many fields is accepted on a body when its checkable fields
 agree on every file of the body. A check counts only where a wrong
 place fails it. Measured on 2026-11-29 over the public samples and my
@@ -722,6 +722,33 @@ The other versions are gaps, for one of these reasons:
 - a place that differs: 0x50 (the ILCE-7C, ZV-1, ZV-1M2 and ZV-E10),
   0xa7 (the ILCE-7M4) and 0xc6 (the ILCE-1M2);
 - zeros only.
+
+raw-files reads auto ISO at the five versions that pass, on the bodies
+the table gives each. Another body gives none, even at one of these
+versions: one version may sit at different places on different bodies.
+Under 0x50, the ZV-1's file agrees at place 1758, and the files of the
+ILCE-7C, ZV-1M2 and ZV-E10 at no documented place. Each body writes one
+version on every measured file, and a 0x4a record enciphered twice shows
+0x65, a version of other bodies. Each file's record checks itself as it
+is read:
+
+- a set byte reads as off where its ISO agrees with Exif's within a
+  sixth of a stop;
+- a 0 reads as on where both bounds are set and Exif's ISO lies between
+  them, a sixth of a stop either way.
+
+Measured on 2026-11-30 at those versions, public / mine, every set byte
+agrees, 35 / 347 files, and every 0 with bounds holds Exif's ISO
+between them, 10 / 4,412.
+
+A 0 whose bounds are both 0 gives none: 2 / 376 files, the ILCE-QX1's
+and an ILCE-6400A's, and my ILCE-7M2's. Sony's plain 0xB041,
+ExposureMode, puts 375 of them in Auto, with 0xB052, IntelligentAuto,
+on, 1 in Landscape and 2 in Twilight Portrait. Every file with a set
+byte or with bounds is in P, A, S or M. These auto and scene modes
+record no bounds. Reading them as auto ISO by 0xB041 waits for a rule
+of its own, which says which of the documented codes it takes
+([#255](https://github.com/kuolas/raw-files/issues/255)).
 
 **Temperatures and the battery.** The documentation names no unit; the
 values' range says degrees Celsius.
@@ -2680,7 +2707,7 @@ For the camera settings of [section 9.7](#97-camera-settings),
 [ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)
 decides what this list recommends: read the Exif tags first and the
 plain MakerNote tags where Exif has no value, and decipher only for
-the shutter used and the APS-C capture setting [I]:
+the shutter used, the APS-C capture setting and auto ISO [I]:
 
 - the exposure program, the metering mode and the focal length in
   35 mm terms from Exif alone. The MakerNote only repeats the first
@@ -2715,6 +2742,9 @@ the shutter used and the APS-C capture setting [I]:
   ([section 4](#what-the-deciphered-blocks-hold));
 - the APS-C capture setting from 0x9050's byte 276, on the full-frame
   bodies of layout a alone, as a setting and never as the image area
+  ([section 4](#what-the-deciphered-blocks-hold));
+- auto ISO from 0x9401's setting byte, at the place its version gives,
+  where the byte agrees with Exif's ISO, or its bounds hold Exif's ISO
   ([section 4](#what-the-deciphered-blocks-hold));
 - the color space from Exif's ColorSpace, with an InteropIndex of
   `R03` naming Adobe RGB when ColorSpace is 65535;
@@ -2760,8 +2790,10 @@ The raw image size stays unread, because 0x202E cannot tell an APS-C
 raw from a medium one; and the image area, because Sony records only
 the APS-C capture setting. The A100's Minolta-format IFD stays unread
 too, so its white balance comes from Exif alone. The AF micro
-adjustment and the ISO setting stay unread, so a Sony file's AF
-fine-tune and auto ISO are `None` ([section 14.5](#145-what-the-view-leaves-out)).
+adjustment stays unread, so a Sony file's AF fine-tune is `None`
+([section 14.5](#145-what-the-view-leaves-out)). Auto ISO comes from the
+enciphered 0x9401, where the record checks
+([section 4](#what-the-deciphered-blocks-hold)).
 
 **Raw sensor data needs the SR2 keystream for older files.**
 
@@ -3047,7 +3079,8 @@ Every one of my 500 files has each of them but 0x9416 and 0x900B.
   - the internal serial number, which is not Exif's;
   - the lens number where the blocks disagree, on the ILCE-7RM2, 7RM3,
     6400A, 1M2, 7RM5, ZV-E1 and ILME-FX2;
-  - auto ISO on the 0x9401 versions that do not pass;
+  - auto ISO on the 0x9401 versions that do not pass, on bodies no
+    measured file shows, and where a 0 has no bounds (2 / 376 files);
   - the frame number and the shots since power-up, the camera's
     temperature and the battery level on every body but the ILCE-7M2;
   - the ambient temperature on the bodies whose 0x9402 focus mode
@@ -3112,7 +3145,8 @@ values too. Counted on 2026-11-24, public files / my ILCE-7M2's
   ISOInfo table [S][1]. It places the AF micro adjustment in the
   enciphered 0x940E, for the SLT and ILCA bodies. It documents neither in
   a plain tag of the later SLT, ILCA and E-mount bodies.
-  - Auto ISO will be read from 0x9401 on the versions that pass their check
+  - Auto ISO is read from 0x9401 on the versions that pass their check,
+    where the file's record checks too
     ([section 4](#what-the-deciphered-blocks-hold)); elsewhere it is
     `None`.
   - The AF fine-tune is `None`: no file can check 0x940E's place.

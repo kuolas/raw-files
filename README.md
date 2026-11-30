@@ -57,7 +57,9 @@ Linux and Windows alike.
   - the color space;
   - the focus mode;
   - the AF-area mode, whether or not the file gives a focus point;
-  - AF fine-tune and whether auto ISO was on, on Nikon files;
+  - AF fine-tune, on Nikon files;
+  - whether auto ISO was on, on Nikon files and those of some Sony
+    bodies;
   - the stabilization, with its mode on Nikon files;
   - the exposure fine-tuning;
   - the release mode, and whether the picture is one of a bracketed
