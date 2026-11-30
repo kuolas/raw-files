@@ -725,6 +725,19 @@ does. An entry that can break a caller opens with **Breaking:**.
     a plain version or with no version. A Nikon version whose
     encryption is not known, or a file that gives no key, gives an
     error of kind `Unsupported`, which no file gave before.
+- `Lens::firmware` gives the version of the lens's firmware, a new
+  `FirmwareVersion` of two numbers, such as 1 and 1 for 1.01
+  ([#247](https://github.com/kuolas/raw-files/issues/247)).
+  - A Nikon Z lens on a Nikon body gives it, from Nikon's LensData,
+    decrypted. It is read only where the record's own check passes: no
+    F-mount lens is recorded there, and the focal length it records
+    equals Exif's, where Exif records one. A Z lens behind a
+    teleconverter, which no measured file shows, may fail that check.
+  - The file stores the version as a 16-bit number. Its high byte is
+    read as the major number and its low byte as the minor, as stored.
+    No documentation says which is which, so `FirmwareVersion` has no
+    text form of its own, and a caller prints it as it needs.
+  - Versions order by the major number, then the minor.
 
 ### Changed
 

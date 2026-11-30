@@ -25,8 +25,8 @@
 //!   from the body's table;
 //! - [`cipher`] finds the key of the encrypted records, ShotInfo,
 //!   ColorBalance and LensData, and decrypts them;
-//! - [`lens_data`] reads the lens's identifier from LensData, through
-//!   that key;
+//! - [`lens_data`] reads the lens's identifier and a Z lens's firmware
+//!   from LensData, through that key;
 //! - [`add_entries`](super::Reader::add_entries) lists both IFDs' entries
 //!   in the raw view, as the directories `MakerNote` and
 //!   `MakerNoteSub(0x0011)`.
@@ -69,7 +69,7 @@ use crate::metadata::Metadata;
 use af_info2::af_info2_record;
 use cipher::Key;
 use crop::{CropHiSpeed, crop_hi_speed, in_crop, placed, placed_layout};
-use lens_data::Plain;
+use lens_data::{LensData, Plain};
 use metadata::{CropArea, crop_area, iso, lens_range, serial_number, world_time};
 use settings::{FromStandardTags, camera_settings};
 
@@ -438,11 +438,11 @@ mod rules {
 ///   firmware as their software, so the zone of the camera's clock is the
 ///   zone of that time too (`docs/formats/jpeg/container-and-metadata.md`,
 ///   section 4).
-/// - **The lens's identifier**, from LensData read whole, decrypted with
-///   `key`, the file's key found when it was opened, and checked against
-///   the range 0x0084 records and Exif's focal length, with the lens type
-///   byte of 0x0083 as its last byte ([`lens_data::identifier`]). Nothing
-///   standard records it.
+/// - **The lens's identifier, and a Z lens's firmware**, from LensData
+///   read whole, decrypted with `key`, the file's key found when it was
+///   opened, and checked against the range 0x0084 records and Exif's
+///   focal length, with the lens type byte of 0x0083 as the identifier's
+///   last byte ([`lens_data::read`]). Nothing standard records either.
 /// - **The camera settings** that only the MakerNote records, and its white
 ///   balance setting, finer than Exif's, in place of the mode the Exif tags
 ///   gave when it names one ([`camera_settings`]). The color space is read
@@ -514,17 +514,19 @@ fn metadata<R: Read + Seek>(
     if !metadata.lens.has_range() {
         metadata.lens.set_range(plain_range);
     }
-    metadata.lens.identifier = match ifd.get(src, rules::LENS_DATA)? {
-        Some(record) => {
-            let plain = Plain {
-                range: plain_range,
-                lens_type: ifd.held(rules::LENS_TYPE).map(|[lens_type]| lens_type),
-                focal_length: metadata.exposure.focal_length,
-            };
-            lens_data::identifier(record, key, &plain)
-        }
-        None => None,
-    };
+    if let Some(record) = ifd.get(src, rules::LENS_DATA)? {
+        let plain = Plain {
+            range: plain_range,
+            lens_type: ifd.held(rules::LENS_TYPE).map(|[lens_type]| lens_type),
+            focal_length: metadata.exposure.focal_length,
+        };
+        let LensData {
+            identifier,
+            firmware,
+        } = lens_data::read(record, key, &plain);
+        metadata.lens.identifier = identifier;
+        metadata.lens.firmware = firmware;
+    }
     // An offset belongs to a time: without a capture or digitized time,
     // WorldTime gives nothing.
     if let Some(offset) = world_time(makernote) {

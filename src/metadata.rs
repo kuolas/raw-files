@@ -1171,8 +1171,9 @@ impl Exposure {
 }
 
 /// The lens a picture was taken with, as the file describes it: its maker
-/// and model as the file records them, its serial number, and its range of
-/// focal lengths with the widest aperture at each end.
+/// and model as the file records them, its serial number, its range of
+/// focal lengths with the widest aperture at each end, and its firmware's
+/// version.
 ///
 /// A prime lens has the same shortest and longest focal length. A camera
 /// with a fixed lens may describe it by its ranges alone, with no model.
@@ -1255,6 +1256,7 @@ pub struct Lens {
     pub(crate) max_focal_length: Option<Rational>,
     pub(crate) f_number_at_min_focal_length: Option<Rational>,
     pub(crate) f_number_at_max_focal_length: Option<Rational>,
+    pub(crate) firmware: Option<FirmwareVersion>,
     /// The identifier the file records for the lens, which the lens's
     /// name will be looked up by. No getter gives it yet, so equality and
     /// the hash leave it out: a caller can build every lens it compares
@@ -1283,6 +1285,7 @@ type PublicLensValues<'a> = (
     &'a Option<String>,
     &'a Option<String>,
     [Option<Rational>; 4],
+    Option<FirmwareVersion>,
 );
 
 /// The identifier a file records for its lens: the bytes the maker's
@@ -1318,6 +1321,7 @@ impl Lens {
             max_focal_length,
             f_number_at_min_focal_length,
             f_number_at_max_focal_length,
+            firmware,
             identifier: _,
         } = self;
         (
@@ -1330,6 +1334,7 @@ impl Lens {
                 *f_number_at_min_focal_length,
                 *f_number_at_max_focal_length,
             ],
+            *firmware,
         )
     }
 
@@ -1423,6 +1428,16 @@ impl Lens {
         self.f_number_at_max_focal_length
     }
 
+    /// The version of the lens's firmware, as the lens reports it to the
+    /// camera, such as 1.01.
+    ///
+    /// Only a Nikon Z lens on a Nikon body gives one, from Nikon's
+    /// LensData, decrypted, where the record checks
+    /// ([`FirmwareVersion`] says how its two numbers are read).
+    pub fn firmware(&self) -> Option<FirmwareVersion> {
+        self.firmware
+    }
+
     /// Sets the lens's maker as the file records it, in place of any set
     /// before; [`recorded_make`](Self::recorded_make) reads it.
     #[must_use]
@@ -1485,6 +1500,51 @@ impl Lens {
         self.f_number_at_max_focal_length = Some(f_number);
         self
     }
+
+    /// Sets the version of the lens's firmware, in place of any set before;
+    /// [`firmware`](Self::firmware) reads it.
+    #[must_use]
+    pub fn with_firmware(mut self, firmware: FirmwareVersion) -> Self {
+        self.firmware = Some(firmware);
+        self
+    }
+}
+
+/// The version of a piece of firmware, such as a lens's: two numbers, the
+/// major and the minor, such as 1 and 1 for the version a person reads as
+/// 1.01.
+///
+/// A file stores the version as a 16-bit number, and raw-files reads its
+/// high byte as the major number and its low byte as the minor, as
+/// stored. The files hold 0x0100 and 0x0101 for Nikon's lenses, and no
+/// documentation says which byte is which, nor whether a minor number of
+/// 10 is stored as 0x0A or as 0x10, so `FirmwareVersion` has no text form
+/// of its own.
+///
+/// Versions order by the major number, then the minor, so 1.01 comes
+/// before 1.10 and 2.00. A version has no empty state, so there is no
+/// `default()`.
+///
+/// # Examples
+///
+/// A lens's firmware printed as its maker writes it, the minor number in
+/// two digits:
+///
+/// ```
+/// use raw_files::{FirmwareVersion, Lens};
+///
+/// let lens = Lens::default().with_firmware(FirmwareVersion { major: 1, minor: 1 });
+/// if let Some(FirmwareVersion { major, minor }) = lens.firmware() {
+///     assert_eq!(format!("{major}.{minor:02}"), "1.01");
+/// }
+/// assert!(FirmwareVersion { major: 1, minor: 1 } < FirmwareVersion { major: 1, minor: 10 });
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct FirmwareVersion {
+    /// The major number, the high byte as stored.
+    pub major: u8,
+    /// The minor number, the low byte as stored.
+    pub minor: u8,
 }
 
 #[cfg(test)]
@@ -1565,6 +1625,7 @@ mod tests {
             max_focal_length: Some(fraction(300, 10)),
             f_number_at_min_focal_length: Some(fraction(400, 100)),
             f_number_at_max_focal_length: Some(fraction(400, 100)),
+            firmware: Some(FirmwareVersion { major: 1, minor: 1 }),
             identifier: None,
         }
     }
@@ -1601,6 +1662,7 @@ mod tests {
             z_lens().with_max_focal_length(fraction(1, 1)),
             z_lens().with_f_number_at_min_focal_length(fraction(1, 1)),
             z_lens().with_f_number_at_max_focal_length(fraction(1, 1)),
+            z_lens().with_firmware(FirmwareVersion { major: 2, minor: 0 }),
         ];
         for (i, a) in lenses.iter().enumerate() {
             for (j, b) in lenses.iter().enumerate() {
@@ -1619,6 +1681,7 @@ mod tests {
         assert_eq!(lens.max_focal_length(), None);
         assert_eq!(lens.f_number_at_min_focal_length(), None);
         assert_eq!(lens.f_number_at_max_focal_length(), None);
+        assert_eq!(lens.firmware(), None);
         assert!(!lens.has_range());
     }
 
@@ -1638,8 +1701,27 @@ mod tests {
             lens.f_number_at_max_focal_length(),
             Some(fraction(400, 100))
         );
+        assert_eq!(
+            lens.firmware(),
+            Some(FirmwareVersion { major: 1, minor: 1 })
+        );
         // As stored, not reduced: 140/10 is not 14/1.
         assert_ne!(lens.min_focal_length(), Some(fraction(14, 1)));
+    }
+
+    #[test]
+    fn firmware_versions_order_by_major_then_minor() {
+        let version = |major, minor| FirmwareVersion { major, minor };
+        let ordered = [
+            version(0, 255),
+            version(1, 0),
+            version(1, 1),
+            version(1, 10),
+            version(2, 0),
+        ];
+        for pair in ordered.windows(2) {
+            assert!(pair[0] < pair[1], "{pair:?}");
+        }
     }
 
     #[test]
@@ -1759,6 +1841,15 @@ mod tests {
                         ..start.clone()
                     },
                 ),
+                (
+                    start
+                        .clone()
+                        .with_firmware(FirmwareVersion { major: 2, minor: 0 }),
+                    Lens {
+                        firmware: Some(FirmwareVersion { major: 2, minor: 0 }),
+                        ..start.clone()
+                    },
+                ),
             ];
             for (place, (built, expected)) in cases.into_iter().enumerate() {
                 assert_eq!(built, expected, "builder {place} from {start:?}");
@@ -1815,7 +1906,8 @@ mod tests {
             .with_min_focal_length(one)
             .with_max_focal_length(one)
             .with_f_number_at_min_focal_length(one)
-            .with_f_number_at_max_focal_length(one);
+            .with_f_number_at_max_focal_length(one)
+            .with_firmware(FirmwareVersion { major: 9, minor: 9 });
         // The Z lens's values, each set after an earlier one.
         let lens = lens
             .with_recorded_make("Nikon")
@@ -1824,7 +1916,8 @@ mod tests {
             .with_min_focal_length(fraction(140, 10))
             .with_max_focal_length(fraction(300, 10))
             .with_f_number_at_min_focal_length(fraction(400, 100))
-            .with_f_number_at_max_focal_length(fraction(400, 100));
+            .with_f_number_at_max_focal_length(fraction(400, 100))
+            .with_firmware(FirmwareVersion { major: 1, minor: 1 });
         assert_eq!(lens, z_lens());
     }
 
