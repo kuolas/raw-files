@@ -684,6 +684,13 @@ fn read_metadata(metadata: &Metadata) {
     let _ = (state.shutter_count(), state.mechanical_shutter_count());
     let _ = (state.ambient_temperature(), state.camera_temperature());
     let _ = state.battery_level();
+    for angle in [state.roll(), state.pitch(), state.yaw()]
+        .into_iter()
+        .flatten()
+    {
+        let _ = angle.to_string();
+        let _ = angle.to_f64();
+    }
     let settings = metadata.camera_settings();
     if let Some(flash) = settings.flash() {
         let _ = (

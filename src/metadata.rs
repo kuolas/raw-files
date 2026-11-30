@@ -2155,6 +2155,9 @@ mod tests {
             ambient_temperature: Some(21),
             camera_temperature: Some(33),
             battery_level: Some(87),
+            roll: Some(fraction(5_931_008, 65_536)),
+            pitch: Some(fraction(23_478_272, 65_536)),
+            yaw: Some(fraction(17_760_256, 65_536)),
         }
     }
 
@@ -2757,6 +2760,9 @@ mod tests {
             .with_ambient_temperature(21)
             .with_camera_temperature(33)
             .with_battery_level(87)
+            .with_roll(fraction(5_931_008, 65_536))
+            .with_pitch(fraction(23_478_272, 65_536))
+            .with_yaw(fraction(17_760_256, 65_536))
     }
 
     /// [`z9_authorship`] built through the seven builders.

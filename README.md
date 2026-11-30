@@ -37,6 +37,8 @@ Linux and Windows alike.
   - the temperature around the camera, on Sony files of the bodies
     whose files check it, and the camera's own and the battery level
     on the ILCE-7M2;
+  - how the camera was held, as its roll, pitch and yaw, on Nikon D7200,
+    Z 9 and Z 30 files;
   - the exposure, with the focal length in 35 mm terms and the subject
     distance;
   - the orientation;

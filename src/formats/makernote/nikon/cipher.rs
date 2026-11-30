@@ -94,6 +94,20 @@ impl Key {
         }
     }
 
+    /// Decrypts `part` in place, or encrypts it: the bytes from byte `at`
+    /// on of a record whose encryption starts at its byte `from`. It
+    /// gives what [`apply`](Self::apply) gives for those bytes of the
+    /// whole record, without the bytes before them. A byte of `part`
+    /// that lies before `from` is left as it is.
+    pub(in crate::formats) fn apply_at(self, part: &mut [u8], from: usize, at: usize) {
+        for (position, byte) in (at..).zip(part) {
+            if position >= from {
+                let n = u64::try_from(position - from).unwrap_or(u64::MAX);
+                *byte ^= self.stream(n.wrapping_add(1));
+            }
+        }
+    }
+
     /// The stream's byte for the `n`-th byte of the encrypted part, n
     /// from 1: xₙ = x₀ + a · (n · c₀ + n · (n − 1) / 2), modulo 256, the
     /// steps summed (NEF notes, section 5, step 5).
@@ -701,6 +715,26 @@ mod tests {
                 assert_eq!(key.stream(n), record[FROM + n as usize - 1], "{key:?} {n}");
             }
         }
+    }
+
+    #[test]
+    fn a_part_is_decrypted_as_it_is_in_the_whole_record() {
+        // A record longer than the stream's period of 256 bytes, so that
+        // a part far in is not a part near the start.
+        let plain: Vec<u8> = (0..3000_u32).map(|v| (v % 251) as u8).collect();
+        for key in [Key::new(0x1B, 0x4E), Key::new(0xC1, 0x00), Key::new(0, 7)] {
+            for from in [4, 284] {
+                let mut record = plain.clone();
+                key.apply(&mut record, from);
+                for (at, len) in [(0, 12), (from - 2, 9), (from, 1), (1500, 12), (2988, 12)] {
+                    let mut part = record[at..at + len].to_vec();
+                    key.apply_at(&mut part, from, at);
+                    assert_eq!(part, plain[at..at + len], "{key:?}, {from}, {at}");
+                }
+            }
+        }
+        // Nothing to decrypt.
+        Key::new(0x1B, 0x4E).apply_at(&mut [], 4, 100);
     }
 
     #[test]
