@@ -394,7 +394,11 @@ pub fn check(sample: &Sample, format: Format, folder: Folder) {
 /// namespaces, its rating and which IPTC Core values it gives
 /// ([`SampleXmp`]), `None` when the reader must give none. The IPTC
 /// block is its dataset count ([`Iim::len`](raw_files::Iim::len)), `None`
-/// when the reader must give none, as for every sample file listed.
+/// when the reader must give none, as for every sample file listed. The
+/// shutter count and the mechanical shutter's count are whether the
+/// reader must give each
+/// ([`CameraState`](raw_files::CameraState)), not the count: the rows
+/// record by presence what the files record.
 ///
 /// The files are public, but the repository holds no camera's or lens's
 /// serial number, so a serial number is recorded by its shape alone and a
@@ -431,6 +435,8 @@ pub struct SampleMetadata {
     pub focus: Option<SampleFocus>,
     pub focus_layout: Option<&'static str>,
     pub placed_focus_layout: Option<SamplePlacedLayout>,
+    pub shutter_count: bool,
+    pub mechanical_shutter_count: bool,
     pub settings: SampleSettings,
 }
 
@@ -1173,6 +1179,17 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         "{label}: exposure bias"
     );
 
+    let state = metadata.camera_state();
+    assert_eq!(
+        state.shutter_count().is_some(),
+        expected.shutter_count,
+        "{label}: shutter count"
+    );
+    assert_eq!(
+        state.mechanical_shutter_count().is_some(),
+        expected.mechanical_shutter_count,
+        "{label}: mechanical shutter count"
+    );
     let lens = metadata.lens();
     let lens = (
         lens.recorded_make(),
