@@ -550,8 +550,9 @@ with the electronic shutter, so it holds no count. [F]
 
 Each value of these blocks will be read only where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
-raw-files reads the shutter count, the shutter used and the APS-C
-capture setting; "read" below says what it reads or will read.
+raw-files reads the shutter count, the shutter used, the APS-C capture
+setting, and the lens's number and firmware; "read" below says what it
+reads or will read.
 A layout of many fields is accepted on a body when its checkable fields
 agree on every file of the body. A check counts only where a wrong
 place fails it. Measured on 2026-11-29 over the public samples and my
@@ -572,14 +573,17 @@ v:
 | Layout passed | Bodies |
 |---|---|
 | a | ILCA-68, ILCA-77M2, ILCE-3000, 3500, 5000, 5100, 6000, 6001, 7, 7M2, 7R, 7S, QX1, Lunar, NEX-3N, 5N, 5R, 5T, 6, 7, F3, SLT-A37, A57, A58, A65V, A77V, A99V, UMC-R10C |
-| b or c, as documented | ILCA-99M2, ILCE-1, 6100, 6300, 6400, 6500, 6600, 7C, 7M3, 7RM2, 7RM3, 7RM4, 7SM2, 7SM3, 9, 9M2, ILME-FX3 |
+| b or c, documented as b | ILCA-99M2, ILCE-6100, 6300, 6400, 6500, 6600, 7C, 7M3, 7RM2, 7RM3, 7RM4, 7SM2, 9, 9M2 |
+| b or c, documented as c | ILCE-1, 7SM3, ILME-FX3 |
 | b or c, documented as a | ILCE-6400A, 7M4, 7RM3A, 7RM4A, 7RM5, ILME-FX30, ZV-E10: every file fails a and passes b and c |
 | d | ILCE-6700, 7CM2, 7CR, ZV-E1 |
 | none | the DSC compacts, ZV-1, ZV-1M2, ILCE-9M3 and ILCE-1M2; the ILCE-7M5, ILME-FX2 and ZV-E10M2 agree at d on the exposure time and differ on the f-number on every file (the ILCE-7M5 holds 8 for f/2.8) |
 
 b and c have the same exposure, f-number and count places, so no file
-tells them apart. A body documented as a but passing b or c reads only
-the fields b and c share. On a body that passes, these fields are read:
+tells them apart. A body documented as a or c but passing b or c reads
+only the fields b and c share, which hold no lens: the documentation
+alone gives b to the bodies whose 0x9050 lens bytes are read. On a body
+that passes, these fields are read:
 
 - **The shutter count**, as [above](#shutter-count-full-metadata).
 - **The shutter used**, three 16-bit words at byte 32 (a) or 38 (b, c):
@@ -639,6 +643,34 @@ the fields b and c share. On a body that passes, these fields are read:
   A-mount number equals the plain 0xB027 on all 10 files. They differ
   on the ILCE-7RM2, 7RM3, 6400A, 1M2, 7RM5, ZV-E1 and ILME-FX2, where
   the lens number waits for a check of its own.
+
+  raw-files keeps the E-mount number inside the library, for the lens's
+  name to come. It reads it file by file, where 0x940C's number, not 0,
+  equals a second record's for an E-mount lens. That record is 0x9050,
+  on the bodies of layouts a and b as documented: byte 261 holds 2 and
+  the number is at 263. Else it is 0x9416: byte 74 holds 2 and the
+  number is at 75. Measured
+  on 2026-11-30, where both records name a lens, 0x9050 agrees with
+  0x940C on all 44 public files and all 1,881 of mine, and 0x9416 on 43
+  of 48 public files, all but the ILME-FX2's five. So 87 of the 142
+  public files with an E-mount lens give its number, on 37 bodies. The
+  others give none:
+  - the ILCE-7RM2's 0x940C holds 0 on 7 of its 8 files, and the NEX-3N's
+    and NEX-6's on theirs;
+  - the ILCE-7RM3's four pixel-shift frames hold 0 in 0x9050;
+  - 0x9416 holds 0, or another mount, on the ILCE-1M2, 7M5, 7RM5 and
+    ZV-E1, and differs on the ILME-FX2. The documentation gives the
+    ILCE-7M5's 0x9416 other places;
+  - the ILCE-6400A, 7RM3A and 7RM4A and the ZV-E10 are read as b or c,
+    whose shared fields hold no lens, and write no 0x9416. Layout c holds
+    no lens, so the bodies documented as c are read through 0x9416
+    alone;
+  - the NEX-3, NEX-5 and NEX-C3 write no 0x940C.
+
+  A lens of another mount is kept as the plain 0xB027's number, unless
+  it is 65535, which E-mount bodies record for every E-mount lens: an
+  A-mount lens's, or an adapter's, such as one public file's Canon EF
+  number.
 - **Not read: the internal serial number** (byte 124 or 240 in a, 136 in
   b and c, 56 in d). It is not Exif's BodySerialNumber: equal on 0 of
   the 20 files holding both; its hex digits lie inside Exif's text on
@@ -721,7 +753,9 @@ with an E-mount lens on 30 public bodies, and on my ILCE-7M2's 1,881.
 My other 3,254 files hold no lens number, behind a manual lens.
 On those bodies bytes 20 and 21 are read as two numbers, from the
 little-endian value, the high byte first: 3.00 on my lens. Which byte
-is the major number is not documented. [I]
+is the major number is not documented. [I] raw-files reads the firmware
+file by file, where it reads the lens's number (above); a value of 0
+gives none.
 
 **0x940E, the AF micro adjustment.** It is documented at byte 80 on the
 SLT bodies and 381 on the ILCA bodies. No plain tag of theirs holds it,
@@ -1239,7 +1273,10 @@ in the samples marks APS-C mode except the smaller size. [F]
 - **MakerNote 0xB02A LensSpec** holds a flags byte, the focal and aperture
   range in BCD, and a second flags byte. [S][1][9]
 - E-mount lens IDs (LensType2) live only in enciphered blocks: 0x9050,
-  0x940C and 0x9416. [S][16]
+  0x940C and 0x9416. [S][16] raw-files keeps the number, and the
+  A-mount number of 0xB027, inside the library for the lens's name to
+  come, where the records agree
+  ([section 4](#what-the-deciphered-blocks-hold)).
 - ExifTool's composite LensID combines LensType, LensType2 and LensSpec. Its
   lens table is not something to copy. [S][4]
 
@@ -2582,21 +2619,23 @@ points specific to Sony metadata:
 ## 12. Recommendation for raw-files
 
 **The metadata raw-files reads needs no decryption, and deciphering
-only for the shutter count, the shutter used and the APS-C capture
-setting**
+only for the shutter count, the shutter used, the APS-C capture
+setting, and the lens's number and firmware**
 ([section 4](#shutter-count-full-metadata)).
 
-raw-files decided this in [ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md), which
-differs from the list below in three points. It reads Sony's MakerNote
-only for the focus point and the camera settings, never for the lens,
-so the lens comes from the Exif tags alone (items 2 and 5): LensSpec adds
-no range the Exif tags lack and is the 35 mm equivalent on the RX100
-family ([section 9.5](#95-lens)), and ModelID waits for a caller who
-needs it. And the image size is the DefaultCrop when it lies inside the
-stored size, else the stored size, without SonyCrop or 0x7038 (item 3).
-Text is also trimmed of spaces at both ends, not only trailing ones as
-in [section 9.3](#93-make-model-and-modelid), and a value over 255 bytes
-is taken for damage.
+raw-files decided this in
+[ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md),
+which differs from the list below in three points. It reads Sony's
+MakerNote only for the focus point, the camera settings, and the lens's
+number and firmware, never for the lens's model or range, so those come
+from the Exif tags alone (items 2 and 5): LensSpec adds no range the
+Exif tags lack and is the 35 mm equivalent on the RX100 family
+([section 9.5](#95-lens)), and ModelID waits for a caller who needs it. And the
+image size is the DefaultCrop when it lies inside the stored size, else
+the stored size, without SonyCrop or 0x7038 (item 3). Text is also
+trimmed of spaces at both ends, not only trailing ones as in
+[section 9.3](#93-make-model-and-modelid), and a value over 255 bytes is taken
+for damage.
 
 The focus point is decided in
 [ADR012](../../architecture-decisions/adr012-focus-points-as-the-camera-records-them.md),
@@ -2608,7 +2647,8 @@ declared length are read, and the tags read are FocusLocation,
 FocusLocation2 when FocusLocation gives nothing (absent, or not four
 SHORTs), FocusFrameSize and
 FocusMode ([section 9.6](#96-focus-point)). Nothing is deciphered for
-them, and 0xB000, 0xB001 and the lens tags stay unread. The capture settings of
+them, and 0xB000 and 0xB001 stay unread, as does 0xB02A; 0xB027 is
+read only for the lens's number. The capture settings of
 [section 9.10](#910-more-capture-settings) add 0x0102, 0x0104, 0x2017,
 0x202D, 0x202E, 0xB026, 0xB047 and 0xB049. FocusMode also gives the
 focus mode, and 0x201C gives the AF-area mode.

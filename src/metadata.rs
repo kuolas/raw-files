@@ -1392,8 +1392,8 @@ type PublicLensValues<'a> = (
 /// The identifier a file records for its lens: the bytes the maker's
 /// MakerNote uses to say which lens it was, which a table of lenses is
 /// keyed by. Each variant is one maker's and mount's identifier, as the
-/// NEF notes describe it (`docs/formats/nef/makernote-and-metadata.md`,
-/// section 7).
+/// NEF and ARW notes describe it (`docs/formats/nef/makernote-and-metadata.md`,
+/// section 7; `docs/formats/arw/makernote-and-metadata.md`, section 4).
 ///
 /// Crate-internal: the lens's name read from it waits for a table of
 /// raw-files' own, and until then nothing public gives the identifier.
@@ -1407,6 +1407,15 @@ pub(crate) enum LensIdentifier {
     /// A Z-mount lens on a Nikon body: the lens number LensData 08xx
     /// records at its bytes 48 and 49.
     NikonZ(u16),
+    /// An E-mount lens on a Sony body: the lens number Sony's enciphered
+    /// 0x940C records at its bytes 9 and 10, where a second record,
+    /// 0x9050 or 0x9416, names the same number for an E-mount lens.
+    SonyE(u16),
+    /// A lens a Sony body names by MakerNote tag 0xB027, LensType: an
+    /// A-mount lens, or one behind an adapter that reports such a number.
+    /// 65535, which E-mount bodies record for every E-mount lens, gives
+    /// none.
+    SonyA(u32),
 }
 
 impl Lens {
@@ -1532,9 +1541,11 @@ impl Lens {
     /// The version of the lens's firmware, as the lens reports it to the
     /// camera, such as 1.01.
     ///
-    /// Only a Nikon Z lens on a Nikon body gives one, from Nikon's
-    /// LensData, decrypted, where the record checks
-    /// ([`FirmwareVersion`] says how its two numbers are read).
+    /// A Nikon Z lens on a Nikon body gives one, from Nikon's LensData,
+    /// decrypted, where the record checks. So does an E-mount lens on a
+    /// Sony body, from a record Sony enciphers, 0x940C, where the lens
+    /// number it records agrees with a second record's. No other lens
+    /// gives one ([`FirmwareVersion`] says how its two numbers are read).
     pub fn firmware(&self) -> Option<FirmwareVersion> {
         self.firmware
     }
@@ -1616,11 +1627,11 @@ impl Lens {
 /// 1.01.
 ///
 /// A file stores the version as a 16-bit number, and raw-files reads its
-/// high byte as the major number and its low byte as the minor, as
-/// stored. The files hold 0x0100 and 0x0101 for Nikon's lenses, and no
-/// documentation says which byte is which, nor whether a minor number of
-/// 10 is stored as 0x0A or as 0x10, so `FirmwareVersion` has no text form
-/// of its own.
+/// high byte as the major number and its low byte as the minor, as stored.
+/// The files hold 0x0100 and 0x0101 for Nikon's lenses, and 0x0100 to
+/// 0x0500 for Sony's, and no documentation says which byte is which, nor
+/// whether a minor number of 10 is stored as 0x0A or as 0x10, so
+/// `FirmwareVersion` has no text form of its own.
 ///
 /// Versions order by the major number, then the minor, so 1.01 comes
 /// before 1.10 and 2.00. A version has no empty state, so there is no
