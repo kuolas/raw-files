@@ -186,8 +186,17 @@ does. An entry that can break a caller opens with **Breaking:**.
   ([#214](https://github.com/kuolas/raw-files/issues/214)). Nikon files
   give it from bit 5 of their MakerNote's ShootingMode, but the D70's,
   whose bit 5 has another meaning; the Coolpix bodies from their
-  ISOSelection text, `AUTO` or `MANUAL`. Sony files give none: they
-  record the ISO setting only in enciphered or unread blocks.
+  ISOSelection text, `AUTO` or `MANUAL`. Sony files give it from the
+  ISO setting of the enciphered record 0x9401
+  ([#247](https://github.com/kuolas/raw-files/issues/247)), at the five
+  record versions whose files check the setting's place, on the 17
+  bodies whose measured files write them. Each file's record must check
+  itself too: a set ISO must agree with Exif's, and under auto ISO
+  Exif's ISO must lie between the bounds the photographer gave it.
+  Other files give none: the other versions and bodies, a zero setting
+  with no bounds, as the camera's auto and scene modes record it, and
+  the older bodies, which record the ISO setting in a plain block whose
+  layout raw-files does not read.
 - `CameraSettings::exposure_fine_tune` gives the photographer's
   fine-tuning of the camera's metering, in EV as recorded, and
   `with_exposure_fine_tune` sets it

@@ -68,12 +68,13 @@
 //!   setting, which only Sony records; the shutter used, from a record Sony
 //!   enciphers, with that setting, and the APS-C capture setting of its
 //!   first full-frame bodies, from the same record; the focus mode, the
-//!   AF-area mode, the stabilization, without a mode, the exposure
-//!   fine-tuning, the release mode and bracketing, the flash's source when
-//!   it is external and its compensation, the JPEG quality, the Creative
-//!   Style or Creative Look, Sony's picture style, the D-Range Optimizer,
-//!   Auto HDR, the high ISO noise reduction, which a raw file's 0 does not
-//!   give, the long exposure and multi-frame noise reductions, the shading,
+//!   AF-area mode, the stabilization, without a mode, auto ISO, from
+//!   another enciphered record, on the bodies whose record checks, the
+//!   exposure fine-tuning, the release mode and bracketing, the flash's source
+//!   when it is external and its compensation, the JPEG quality, the Creative
+//!   Style or Creative Look, Sony's picture style, the D-Range Optimizer, Auto
+//!   HDR, the high ISO noise reduction, which a raw file's 0 does not give,
+//!   the long exposure and multi-frame noise reductions, the shading,
 //!   distortion and chromatic aberration compensations, and the Scene
 //!   Selection. A Sony raw file says how a compressed raw is compressed in
 //!   codes of Sony's own.
@@ -84,14 +85,14 @@
 //! holds no raw size, it gives large for a body the table says offers no
 //! raw sizes.
 //!
-//! On Sony files six settings are `None`:
+//! On Sony files five settings are `None`:
 //!
 //! - the image area: Sony records its APS-C capture setting, not the area
 //!   the picture uses;
 //! - the raw image size: Sony's tag gives an APS-C raw the code of a
 //!   medium one;
-//! - AF fine-tune and auto ISO: Sony keeps its AF micro adjustment and
-//!   ISO setting in enciphered or unread blocks;
+//! - AF fine-tune: Sony keeps its AF micro adjustment in blocks raw-files
+//!   does not read, or in an enciphered one that no file can check;
 //! - daylight saving time: Sony records none in a plain tag;
 //! - the JPEG compression: it is a setting of Nikon's alone.
 //!
@@ -133,14 +134,14 @@ use crate::rational::{Rational, SignedRational};
 /// raw data record. The others, which only a maker's MakerNote or its own
 /// codes record, it gives from Nikon's MakerNote and Sony's, each those its
 /// MakerNote records in plain tags, from each maker's compression codes,
-/// and Sony's shutter used and APS-C capture setting from a record Sony
-/// enciphers; the image area, the raw image size, AF fine-tune, auto ISO,
-/// daylight saving time and the JPEG compression are `None` for every Sony
-/// file; the APS-C capture setting and the electronic front curtain
-/// setting, the multi-frame noise reduction and the chromatic aberration
-/// compensation for every Nikon file. A Nikon file's long exposure noise
-/// reduction is never `Some(false)`. Each getter says where its value comes
-/// from.
+/// Sony's shutter used and APS-C capture setting from a record Sony
+/// enciphers, and auto ISO from another; the image area, the raw image
+/// size, AF fine-tune, daylight saving time and the JPEG compression are
+/// `None` for every Sony file; the APS-C capture setting and the electronic
+/// front curtain setting, the multi-frame noise reduction and the chromatic
+/// aberration compensation for every Nikon file. A Nikon file's long exposure
+/// noise reduction is never `Some(false)`. Each getter says where its value
+/// comes from.
 ///
 /// `CameraSettings::default()` is the empty record, with every value
 /// `None` and an empty [`WhiteBalance`]. A caller's tests start from it and
@@ -645,13 +646,21 @@ impl CameraSettings {
     /// The ISO the camera took the picture at is
     /// [`Exposure::iso`](crate::Exposure::iso), whichever chose it.
     ///
-    /// Read from Nikon's MakerNote:
+    /// Read from the MakerNote:
     ///
-    /// - bit 5 of its ShootingMode, which every Nikon DSLR checked but the
-    ///   D1 bodies, the D100 and the D2H records as one SHORT, as do the
-    ///   Nikon 1 and Z bodies and the Coolpix A;
-    /// - on the other Coolpix bodies, which record no ShootingMode, the
-    ///   text of ISOSelection, `AUTO` or `MANUAL`.
+    /// - bit 5 of Nikon's ShootingMode, which every Nikon DSLR checked but
+    ///   the D1 bodies, the D100 and the D2H records as one SHORT, as do
+    ///   the Nikon 1 and Z bodies and the Coolpix A;
+    /// - on Nikon's other Coolpix bodies, which record no ShootingMode,
+    ///   the text of ISOSelection, `AUTO` or `MANUAL`;
+    /// - Sony's ISO setting, in a block Sony enciphers, at the place the
+    ///   block's version gives, on the versions whose files check that
+    ///   place, and on the 17 bodies whose measured files write one of
+    ///   them, the ILCE-7S, ILCE-7M2, ILCE-7M3 and ILCE-6700 among them.
+    ///   Another body gives `None`, whatever its version. A set ISO
+    ///   reads as off only where it agrees with the file's Exif ISO, and
+    ///   auto ISO as on only where the Exif ISO lies between the bounds
+    ///   the photographer gave it.
     ///
     /// `None` when:
     ///
@@ -660,9 +669,15 @@ impl CameraSettings {
     /// - ShootingMode is not one SHORT and the file records no
     ///   ISOSelection, as on the D1 bodies, the D100 and the D2H, which
     ///   write ShootingMode as one BYTE, which is not read;
-    /// - the file is a Sony body's: the E-mount bodies record the ISO
-    ///   setting only in enciphered blocks, and the A-mount bodies in a
-    ///   plain block whose layout raw-files does not read.
+    /// - a Sony file records no Model, or holds no such block, or one too
+    ///   short for the setting's place, or of a version not listed for the
+    ///   body, or one that does not check: its set ISO disagrees with
+    ///   Exif's, Exif records none, or 0, auto ISO's bounds do not hold
+    ///   Exif's ISO, or auto ISO has no bounds, as the camera's auto and
+    ///   scene modes record it;
+    /// - the file is of an older Sony body, a DSLR, one of the first SLT
+    ///   bodies or the NEX-3, NEX-5 or NEX-C3, which record the ISO
+    ///   setting in a plain block whose layout raw-files does not read.
     ///
     /// # Examples
     ///

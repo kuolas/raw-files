@@ -10,9 +10,11 @@
 //! enciphers several tags' values, which [`cipher`] deciphers.
 //! [`record_9050`] reads the shutter count, the shutter used and the
 //! APS-C capture setting from one of them, where the body's files check
-//! its place (ADR025), and [`lens`] the lens's number and firmware, where
-//! two records agree. FileFormat (0xB000) and SonyModelID (0xB001) are
-//! not read, and the lens's model and range come from the standard tags.
+//! its place (ADR025), [`record_9401`] whether auto ISO was on from
+//! another, at the place its version gives on a body whose files check
+//! it, and [`lens`] the lens's number and firmware, where two records
+//! agree. FileFormat (0xB000) and SonyModelID (0xB001) are not read, and
+//! the lens's model and range come from the standard tags.
 //!
 //! The parts, in the order a file is read:
 //!
@@ -21,7 +23,8 @@
 //! - [`MakerNote::metadata`] reads the camera settings
 //!   ([`camera_settings`]), the focus point ([`focus`]), the shutter
 //!   count, the shutter used and the APS-C capture setting
-//!   ([`record_9050`]), and the lens's identifier and firmware ([`lens`]);
+//!   ([`record_9050`]), auto ISO ([`record_9401`]), and the lens's
+//!   identifier and firmware ([`lens`]);
 //! - [`MakerNote::add_entries`] lists the IFD's entries in the raw view.
 //!
 //! The three are the Sony reader's side of the MakerNote readers' trait
@@ -61,6 +64,7 @@
 pub(in crate::formats) mod cipher;
 mod lens;
 mod record_9050;
+mod record_9401;
 
 use std::io::{Read, Seek};
 
@@ -450,6 +454,10 @@ impl Reader for MakerNote {
     ///   ([`shutter`]);
     /// - **the APS-C capture setting**, from the same record, on the
     ///   full-frame bodies of its first layout;
+    /// - **whether auto ISO was on**, from the enciphered 0x9401, at the
+    ///   place its version gives, on the bodies whose files write that
+    ///   version, where the record agrees with Exif's ISO
+    ///   ([`record_9401::read`]);
     /// - **the lens's identifier and firmware**, an E-mount lens's from
     ///   0x940C where 0x9050's or 0x9416's lens number agrees, an
     ///   A-mount lens's identifier from 0xB027 ([`lens::read`]).
@@ -481,6 +489,8 @@ impl Reader for MakerNote {
         metadata.camera_settings =
             camera_settings(src, self, metadata.camera_settings, family, picture)?;
         metadata.camera_settings.aps_c_capture_setting = fields.aps_c_capture;
+        metadata.camera_settings.auto_iso =
+            record_9401::read(src, &self.ifd, model, metadata.exposure.iso, cipher)?;
         let lens = lens::read(src, &self.ifd, cipher, fields.e_mount_lens)?;
         metadata.lens.identifier = lens.identifier;
         metadata.lens.firmware = lens.firmware;
@@ -4238,6 +4248,162 @@ mod tests {
         plain[276] = 1;
         plain[58..60].copy_from_slice(&[0x00, 0x10]);
         assert_eq!(aps_c_of("ILCE-7M2", &cipher::encipher(&plain)), None);
+    }
+
+    /// A 0x9401 record of 4,096 bytes, all 0x11 but `setting` at `at`
+    /// and `bounds` two and four bytes on, enciphered, whose first byte
+    /// as stored is `version`.
+    fn record_9401(version: u8, at: usize, setting: u8, bounds: [u8; 2]) -> Vec<u8> {
+        let mut plain = vec![0x11; 4096];
+        plain[at] = setting;
+        plain[at + 2] = bounds[0];
+        plain[at + 4] = bounds[1];
+        let mut record = cipher::encipher(&plain);
+        record[0] = version;
+        record
+    }
+
+    /// Whether auto ISO was on, as [`MakerNote::metadata`] gives it for a
+    /// little-endian file of the body `model` whose Exif records the ISO
+    /// `iso`, if any, and whose MakerNote holds `record` as its 0x9401,
+    /// read under `cipher`.
+    fn auto_iso_of(model: &str, iso: Option<u32>, record: &[u8], cipher: Cipher) -> Option<bool> {
+        let (mut src, makernote) = focus_file(Order::Little, b"", |builder, ifd| {
+            builder.undefined(ifd, 0x9401, record);
+        });
+        let mut exposure = Exposure::default();
+        if let Some(iso) = iso {
+            exposure = exposure.with_iso(iso);
+        }
+        let standard = Standard {
+            metadata: Metadata::default()
+                .with_camera(Camera::default().with_recorded_model(model))
+                .with_exposure(exposure),
+            ..Standard::default()
+        };
+        makernote
+            .metadata(&mut src, standard, Picture::Raw, cipher)
+            .unwrap()
+            .camera_settings()
+            .auto_iso()
+    }
+
+    /// Each version 0x9401 is read at, the place of its setting byte, and
+    /// a body that writes it.
+    const ISO_VERSIONS: [(u8, usize, &str); 5] = [
+        (0x37, 994, "ILCE-6700"),
+        (0x4a, 1767, "ILCE-7M3"),
+        (0x65, 1590, "ILCE-7S"),
+        (0x86, 1437, "ILCE-6400"),
+        (0xcf, 1612, "ILCE-7M2"),
+    ];
+
+    #[test]
+    fn the_iso_setting_at_its_versions_place_says_whether_auto_iso_was_on() {
+        for (version, at, model) in ISO_VERSIONS {
+            // ISO 400 set, with bounds left behind from auto ISO.
+            let set = record_9401(version, at, 17, [11, 29]);
+            assert_eq!(
+                auto_iso_of(model, Some(400), &set, Cipher::Sony),
+                Some(false),
+                "{model}"
+            );
+            // Auto ISO between ISO 100 and 6400, which chose ISO 800.
+            let auto = record_9401(version, at, 0, [11, 29]);
+            assert_eq!(
+                auto_iso_of(model, Some(800), &auto, Cipher::Sony),
+                Some(true),
+                "{model}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_version_is_read_only_on_the_bodies_that_write_it() {
+        // An ILCE-7M2's record, read on a body that writes another
+        // version, on one no measured file shows, and on a Model of no
+        // Sony body.
+        let record = record_9401(0xcf, 1612, 17, [0, 0]);
+        for model in ["ILCE-7M3", "ILCE-9M3", "?"] {
+            assert_eq!(
+                auto_iso_of(model, Some(400), &record, Cipher::Sony),
+                None,
+                "{model}"
+            );
+        }
+        // Each version's place, on a body of another version.
+        let record = record_9401(0x65, 1590, 17, [0, 0]);
+        assert_eq!(
+            auto_iso_of("ILCE-7M2", Some(400), &record, Cipher::Sony),
+            None
+        );
+    }
+
+    #[test]
+    fn a_0x4a_record_enciphered_twice_gives_no_auto_iso() {
+        // An ILCE-7M3's record as the camera stores it, holding at 0x65's
+        // place bytes that would pass 0x65's check once deciphered: auto
+        // ISO between ISO 100 and 6400.
+        let mut stored = cipher::encipher(&[0x11; 4096]);
+        stored[0] = 0x4a;
+        stored[1590] = 0;
+        stored[1592] = 11;
+        stored[1594] = 29;
+        // Enciphered again, 0x4a reads as 0x65, a version of other bodies.
+        let twice = cipher::encipher(&stored);
+        assert_eq!(twice[0], 0x65);
+        for model in ["ILCE-7M3", "ILCE-7RM3", "ILCE-7RM3A"] {
+            assert_eq!(
+                auto_iso_of(model, Some(400), &twice, Cipher::Sony),
+                None,
+                "{model}"
+            );
+        }
+        // On a body that writes 0x65, the same bytes pass.
+        assert_eq!(
+            auto_iso_of("ILCE-7S", Some(400), &twice, Cipher::Sony),
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn a_0x9401_that_does_not_check_gives_no_auto_iso() {
+        let (version, at, model) = ISO_VERSIONS[4];
+        let set = record_9401(version, at, 17, [0, 0]);
+        let auto = record_9401(version, at, 0, [11, 29]);
+        for (label, iso, record) in [
+            // A set ISO that disagrees with Exif's, and auto ISO whose
+            // bounds Exif's ISO lies outside.
+            ("set, disagrees", Some(200), set.clone()),
+            ("auto, outside", Some(12_800), auto.clone()),
+            // A 0 with no bounds, as the camera's auto modes record it.
+            ("no bounds", Some(400), record_9401(version, at, 0, [0, 0])),
+            // Exif records no ISO, or 0.
+            ("no Exif ISO", None, set.clone()),
+            ("Exif ISO 0", Some(0), set.clone()),
+            // A version not listed, as the ILCE-7M4's 0xa7, and a record
+            // enciphered twice, whose first byte becomes 0x72.
+            ("version a7", Some(400), record_9401(0xa7, at, 17, [0, 0])),
+            ("enciphered twice", Some(400), cipher::encipher(&set)),
+            // A record that ends before the upper bound.
+            ("short", Some(400), set[..at + 4].to_vec()),
+        ] {
+            assert_eq!(
+                auto_iso_of(model, iso, &record, Cipher::Sony),
+                None,
+                "{label}"
+            );
+        }
+        // Under any cipher but Sony's, even where the stored bytes,
+        // read as they are, would pass: ISO 400 set.
+        let mut stored = record_9401(version, at, 17, [0, 0]);
+        stored[at] = 17;
+        assert_eq!(auto_iso_of(model, Some(400), &stored, Cipher::None), None);
+        // A record that holds the upper bound is enough.
+        assert_eq!(
+            auto_iso_of(model, Some(800), &auto[..at + 5], Cipher::Sony),
+            Some(true)
+        );
     }
 
     /// An E-mount lens number, and the firmware 0x940C records beside it,

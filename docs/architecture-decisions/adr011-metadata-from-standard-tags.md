@@ -327,7 +327,11 @@ block records is read where the files check it, as
     0xB026. Which kind of stabilization, in the lens or the body, is
     not read.
   - **Auto ISO**, from a bit of Nikon's ShootingMode or the Coolpix
-    ISOSelection text.
+    ISOSelection text, and from Sony's enciphered ISO record at the
+    versions whose files check its place, on the bodies whose files
+    write each, where the file's own record agrees with its Exif ISO. A
+    zero setting with no bounds, as the camera's auto and scene modes
+    record it, gives none.
   - **The exposure fine-tuning**, in EV as recorded, from Nikon's
     ExposureTuning and Sony's 0x202D.
   - **The release mode and bracketing**, from Nikon's ShootingMode and
