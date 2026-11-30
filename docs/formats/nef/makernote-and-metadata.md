@@ -687,8 +687,9 @@ of my files and 7 fixtures). The identifier is one of two:
   within one step of the identity's byte for it; a value no byte can
   hold, such as an f-number below 1, disagrees. An identity read
   through the key needs at least one value to check: without 0x0084 it
-  gives none. Every file measured with an encrypted LensData records
-  0x0084: 252 public files and 341 of mine.
+  gives none. Every file measured whose LensData holds an encrypted
+  identity, at 0201 to 0204 or 08xx, records 0x0084: 246 public files
+  and 340 of mine.
 - **A Z lens**: the lens number at bytes 48 and 49 of an 08xx record
   whose mount bit is clear, and with it the lens's firmware,
   `Lens::firmware`. Both are read only where the F-mount identity is
@@ -701,8 +702,9 @@ An identity of zeros, which a lens without a CPU leaves, gives none,
 and so does a Z lens number of zero. Every other identity on the files
 measured on 2026-11-30 passes its check: an F-mount identifier on 161
 public files, a Z one on 81, none on the 9 public files whose identity
-is zero. On the 352 of my files measured, no identity fails its check:
-each that gives none holds zeros. **[F]**
+is zero. On the 348 of my files measured that hold LensData, no
+identity fails its check: each that gives none holds zeros, has no
+version, or is a Nikon 1's. **[F]**
 
 The Nikon 1's lens model text is not read. All 15 public Nikon 1
 files record Exif's LensModel. On 14 of them the text at its place is
