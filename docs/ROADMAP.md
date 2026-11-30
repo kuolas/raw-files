@@ -172,14 +172,20 @@ The [XMP and IPTC notes](formats/xmp-and-iptc.md) say what files hold,
 and name what raw-files does not read
 ([section 13](formats/xmp-and-iptc.md#13-named-gaps)).
 
+**The camera's state** is read too, as a `CameraState`, starting with
+the shutter counts
+([ADR011](architecture-decisions/adr011-metadata-from-standard-tags.md),
+[#247](https://github.com/kuolas/raw-files/issues/247)). Nikon records
+them in plain tags. Sony records its count only in an enciphered
+record, read where the files check it
+([ADR025](architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
+
 These groups of values follow, each read from the same directories:
 
-- what a maker records only in enciphered or encrypted blocks, the
-  shutter count and the camera's state among them
-  ([#247](https://github.com/kuolas/raw-files/issues/247)). A decision
-  record settles how they will be read: each value where the files
-  check it
-  ([ADR025](architecture-decisions/adr025-enciphered-and-encrypted-blocks.md));
+- the rest of what a maker records only in enciphered or encrypted
+  blocks, the rest of the camera's state among it
+  ([#247](https://github.com/kuolas/raw-files/issues/247)), each value
+  where the files check it, as for the shutter counts;
 - the lens by name;
 - what editing software, such as Nikon's, writes into the file.
 

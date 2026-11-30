@@ -30,8 +30,9 @@ Linux and Windows alike.
     too, the altitude, the GPS time, the direction the camera faced and
     the map datum;
   - the lens, and the version of a Nikon Z lens's firmware;
-  - on Nikon files the shutter count, and on the newer bodies the
-    mechanical shutter's count;
+  - the shutter count, on Nikon files and on Sony files of most bodies,
+    and the mechanical shutter's count on Nikon's newer bodies and
+    Sony's newest;
   - the exposure, with the focal length in 35 mm terms and the subject
     distance;
   - the orientation;

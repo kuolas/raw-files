@@ -492,16 +492,41 @@ reports a different counter, from per-body offsets between 0x19F and
 0x1CD. [S][9]
 
 Checked on 2026-11-29, at the layout each body passes
-([below](#what-the-deciphered-blocks-hold)). On every public camera
-with two or more files, the count never falls in capture order. On
-the ILCE-1, 7SM3 and 9M2 it stays the same across their files. On my ILCE-7M2 it falls 5 times in 5,135 files:
+([below](#what-the-deciphered-blocks-hold)), in capture order. My
+ILCE-7M2's files were checked again on 2026-11-30, with the file
+number breaking ties between files taken in the same second. On every
+public camera with two or more files, the count never falls. On the
+ILCE-1, 7SM3 and 9M2 it stays the same across their files. On my
+ILCE-7M2 it falls 2 times in 5,135 files:
 
-- three times between two files taken in the same second;
-- once by 7, after 18 days;
-- once by 2, after 159 seconds.
+- once by 7, between two consecutive file numbers 18 days apart. The
+  count then rises by one a picture again;
+- once by 2, where two runs of files 159 seconds apart repeat the same
+  file numbers and the same counts.
 
-At the wrong place (0x3A) it falls 834 times, some of them by
-millions. [F]
+The first check counted three more falls. Each was a picture's ARW and
+JPEG files, which hold one count, taken in the same second and sorted
+in the wrong order. At the wrong place (0x3A) the count falls 834
+times, some of them by millions. [F]
+
+The count counts exposures, as the documentation says, not pictures.
+On my ILCE-7M2, 563 of the 3,160 steps from one picture to the next
+keep the same count. They are 281 runs of three pictures under a
+second apart and one run of two. Each run is a DRO bracket (238 runs
+and the run of two) or a white balance bracket (43 runs). Such a
+bracket makes three pictures from one exposure. Each picture of a
+continuous burst counts one. [F]
+
+raw-files reads the count on the bodies the
+[table below](#what-the-deciphered-blocks-hold) gives a layout, and
+checks each file's record too: its exposure time, at the layout's
+place, must agree with Exif's within a third of a stop, one of the two
+fields the bodies' files were checked by. Every measured file of those
+bodies agrees. A record that does not gives no count. So does one
+enciphered twice ([below](#other-traps)), deciphered once and still
+enciphered. The check stands in for the firmware: a firmware no
+measured file holds is read, file by file. One that moved the count
+but not the exposure time would still give a wrong count.
 
 The ILCE-1M2 file 7835 has a 0x9050 block that is mostly `FF`: 219 of
 256 bytes, `FF` at the count offsets among them. It was probably shot
@@ -525,7 +550,8 @@ with the electronic shutter, so it holds no count. [F]
 
 Each value of these blocks will be read only where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
-raw-files reads none of them yet: "read" below says what it will read.
+raw-files reads the shutter count; "read" below says what it reads or
+will read.
 A layout of many fields is accepted on a body when its checkable fields
 agree on every file of the body. A check counts only where a wrong
 place fails it. Measured on 2026-11-29 over the public samples and my
@@ -2510,7 +2536,9 @@ points specific to Sony metadata:
 
 ## 12. Recommendation for raw-files
 
-**The metadata raw-files reads needs no decryption and no deciphering.**
+**The metadata raw-files reads needs no decryption, and deciphering
+only for the shutter count**
+([section 4](#shutter-count-full-metadata)).
 
 raw-files decided this in [ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md), which
 differs from the list below in three points. It reads Sony's MakerNote
@@ -2533,8 +2561,8 @@ as in
 declared length are read, and the tags read are FocusLocation,
 FocusLocation2 when FocusLocation gives nothing (absent, or not four
 SHORTs), FocusFrameSize and
-FocusMode ([section 9.6](#96-focus-point)). Nothing is deciphered, and
-0xB000, 0xB001 and the lens tags stay unread. The capture settings of
+FocusMode ([section 9.6](#96-focus-point)). Nothing is deciphered for
+them, and 0xB000, 0xB001 and the lens tags stay unread. The capture settings of
 [section 9.10](#910-more-capture-settings) add 0x0102, 0x0104, 0x2017,
 0x202D, 0x202E, 0xB026, 0xB047 and 0xB049. FocusMode also gives the
 focus mode, and 0x201C gives the AF-area mode.
@@ -2675,9 +2703,10 @@ fine-tune and auto ISO are `None` ([section 14.5](#145-what-the-view-leaves-out)
 5. **Hasselblad Stellar, HV and Lusso.** Whether their MakerNotes are
    headerless like the Lunar's or use `VHAB`. raw.pixls.us has none; another
    source of CC0 files is needed.
-6. **0x9050 layouts of the ILCE-9M3, ILCE-6700 and ILCE-1M2.** The values at
-   the documented offsets are not plausible counts in files 7361, 7364 and
-   6736. Full metadata needs them.
+6. **0x9050 layouts of the ILCE-9M3 and ILCE-1M2.** No layout's
+   exposure time and f-number agree with Exif's in files 7361, 7364 and
+   7835, so their count is not read. The ILCE-6700's files pass layout d
+   ([section 4](#what-the-deciphered-blocks-hold)).
 7. **The 0x7240 + 6 link.** What Sony's software writes at 0x7240 in edited
    files, and whether a writer must keep the link to IFD2 or the raw
    SubIFD. No IDC-edited sample was available.

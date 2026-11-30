@@ -542,9 +542,9 @@ block records is read where the files check it, as
   ([ADR023](adr023-every-entry-a-file-records.md)). Tests on public
   sample files check them by presence and shape only. Tests on my own
   files print counts only.
-- **The shutter counts are Nikon's plain tags**, 0x00A7 and, on the Z
-  bodies, the mechanical shutter's 0x0037, where Sony's comes from an
-  enciphered block.
+- **The shutter counts are Nikon's plain tags**, 0x00A7 and the
+  mechanical shutter's 0x0037, which the Z bodies and a few others
+  write, where Sony's comes from an enciphered block.
 - **The body's state is a record of its own**, `CameraState`, reached
   by `Metadata::camera_state()`. It holds what is neither the camera's
   identity nor a setting the photographer made. That is the shutter
@@ -817,9 +817,8 @@ Rejected:
 - Some maker-specific values enter the camera settings: a crop mode as
   the image area, the shutter, the raw size and the JPEG quality's
   steps. So do each maker's picture style and processing settings.
-  Others,
-  such as Sony's model ID and Nikon's shutter count, are not in the
-  API, and can be added later without breaking it.
+  Others, such as Sony's model ID, are not in the API, and can be added
+  later without breaking it.
 - DNG files, which use the same standard tags and the same default
   crop, will use the same reader. A new format fills the same
   `Metadata`.

@@ -531,7 +531,7 @@ bytes. **[I]** unless marked.
 | The DSC-F828's color filter (RGBE) | 1351 | Open: decode the decrypted image and compare the four channel means |
 | The ARW 6.0 header fields beyond width and half-height; the four-tile layout | 8846 to 8850; ILCE-7RM6 files from dnglab's RawDB after a license check | Open: the A7 V full-frame files have one tile, so the four-tile layout is probably the A7R VI's |
 | CameraOrientation in deciphered 0x9400 | 3751 | Settled for the 9400a layout: byte 0x28 says 8, as IFD0 does **[F]**; the 9400b and 9400c offsets are unchecked on a rotated file |
-| The 0x9050 layout on ILCE-9M3, ILCE-6700 and ILCE-1M2 | 7361, 7364, 6736, 7835 and the other files of those bodies | Open: the deciphered values at the known offsets are not shutter counts |
+| The 0x9050 layout on ILCE-9M3 and ILCE-1M2 | 7361, 7364, 7835 and the other files of those bodies | Open: no layout's exposure time and f-number agree with Exif's; the ILCE-6700's files pass layout d ([makernote-and-metadata.md](makernote-and-metadata.md#what-the-deciphered-blocks-hold)) |
 | Which other A-mount DSLRs write ARW1 streams under Compression 32767 | DSLR-A230, A290, A350, A380, A390 (CC0); A300 and A330 are not CC0 | Open: the A200 does (2271) **[F]** |
 | 12-bit fallback in silent or continuous shooting | ILCE-6500 silent 12-bit and 14-bit files; the ILCE-6300 pair | Open: not downloaded |
 | The ILCE-7's bit depth and codec | The ILCE-7 file | Open: its label and file name disagree |
@@ -609,7 +609,7 @@ or size; "Bytes" is the file size.
 | 5418 | ILCE-7SM3 | 14-bit compressed | 15,468,544 | First FileFormat `4 0 0 0`; IFD2 JPEG 4240×2832; no 0x2010; SubSecTime\* |
 | 5811 | DSC-RX100 | 12-bit compressed | 21,155,328 | FileFormat `3 3 0 0`; black level 800; MakerNote values right after the IFD |
 | 5858 | DSLR-A900 | 12-bit compressed | 37,933,568 | Packed 12-bit, 1.5 bytes per pixel, little-endian nibble order; 0x7310 must be divided by 4 for this data |
-| 6736 | ILCE-6700 | 14-bit, lossless | 43,720,704 | IFD2 JPEG 6192×4128; 117 tiles; 0x9050 layout unclear |
+| 6736 | ILCE-6700 | 14-bit, lossless | 43,720,704 | IFD2 JPEG 6192×4128; 117 tiles; 0x9050 layout d |
 | 6929 | ILCE-7M4 | 14-bit, lossless L | 49,184,768 | IFD2 JPEG 7008×4672; 140 tiles; 0x7038 and DefaultCrop; Quality; HiddenInfo; cipher shutter count |
 | 6930 | ILCE-7M4 | lossless M | 32,804,864 | YCbCr 4:2:0 raw; SOF3 precision 16 against BitsPerSample 15 |
 | 6931 | ILCE-7M4 | lossless S | 22,933,504 | YCbCr 4:2:2 raw; IFD2 JPEG 3504×2336 |

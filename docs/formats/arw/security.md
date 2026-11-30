@@ -483,9 +483,8 @@ A16. **Enciphered MakerNote blocks (0x2010, 0x9050, 0x94xx) (when
      short or unknown block as absent. Layout selection is fragile: the A7
      V writes 0x9400 version byte 0x41, which LibRaw does not know; the
      0x9050 block of file 7835 (A1 II, APS-C) is mostly `FF` (219 of 256
-     bytes, `FF` at the count offsets); and the 0x9050
-     values of the ILCE-9M3 and ILCE-6700 samples are not shutter counts at
-     the documented offsets. **[F]** Assemble multi-byte values with
+     bytes, `FF` at the count offsets); and no documented layout of
+     0x9050 agrees with the ILCE-9M3's files. **[F]** Assemble multi-byte values with
      `from_le_bytes`, never with shifts of the type's width or more. The
      substitution itself (b³ mod 249 on bytes 0 to 248) maps a byte to a
      byte and cannot go out of range. Evidence: LibRaw ba673ca, c2e8a90,

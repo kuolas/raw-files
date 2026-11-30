@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Sony's enciphered record 0x9050, and the shutter count read from it.
+//!
+//! 0x9050 is one of the MakerNote records Sony enciphers ([`cipher`]).
+//! Among other fields, it holds how many exposures the camera has made.
+//! Its fields lie at places that go with the body, in four documented
+//! layouts, a to d. A wrong place gives a wrong value, never an error, so
+//! a field is read only on a body whose files check its layout (ADR025):
+//!
+//! - a layout passes on a body when the exposure time and the f-number at
+//!   its places agree with Exif's on every measured file of the body, and
+//!   at another layout's places they do not. Layouts b and c hold both at
+//!   the same places, so no file tells them apart;
+//! - seven bodies that the documentation gives layout a pass b or c on
+//!   every file, and are read at b and c's places;
+//! - a body no layout passes on, or not measured, gives nothing: the
+//!   compacts, the ZV-1 and ZV-1M2, the ILCE-9M3 and ILCE-1M2, and the
+//!   ILCE-7M5, ILME-FX2 and ZV-E10M2, whose f-number at layout d's place
+//!   differs from Exif's on every file.
+//!
+//! [`LAYOUTS`] gives each body's layout, by the Model Exif records. The
+//! ARW notes give the layouts, the checks and the files behind them
+//! (`docs/formats/arw/makernote-and-metadata.md`, section 4).
+//!
+//! Each file's record checks itself too: its exposure time, one of the
+//! two fields its body's files were checked by, must agree with Exif's
+//! ([`agrees`]). A record that does not gives no count. So does one
+//! enciphered twice, as in a file that ExifTool 9.04 to 9.10 rewrote, and
+//! one from a firmware that moved the exposure time. The check stands in
+//! for the firmware, which [`LAYOUTS`] does not name (ADR025): a firmware
+//! that moved the count but not the exposure time would still give a
+//! wrong count.
+//!
+//! The count is the low 24 bits of a little-endian 32-bit number: at
+//! byte 50 in layout a, 58 in b and c, and 10 in d, where it counts the
+//! mechanical shutter's releases alone. The documentation says that it
+//! runs modulo 65536 on some bodies.
+//!
+//! [`cipher`]: super::cipher
+
+use std::io::{Read, Seek};
+
+use crate::container::tiff::Ifd;
+use crate::error::Result;
+use crate::formats::makernote::Cipher;
+use crate::io::Source;
+use crate::rational::Rational;
+
+/// The Sony MakerNote tag of the record: UNDEFINED bytes, enciphered.
+const TAG: u16 = 0x9050;
+
+/// Where a body's 0x9050 puts its fields: the layout its files pass.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Layout {
+    /// Layout a, of the older bodies.
+    A,
+    /// Layout b or c: the two hold the fields read here at the same
+    /// places.
+    BOrC,
+    /// Layout d, of the newest bodies, whose count is the mechanical
+    /// shutter's.
+    D,
+}
+
+/// Each body's layout, by the Model its Exif records, in the order of
+/// the ARW notes' table (section 4). A body not listed gives no count.
+const LAYOUTS: &[(&str, Layout)] = &[
+    // Layout a.
+    ("ILCA-68", Layout::A),
+    ("ILCA-77M2", Layout::A),
+    ("ILCE-3000", Layout::A),
+    ("ILCE-3500", Layout::A),
+    ("ILCE-5000", Layout::A),
+    ("ILCE-5100", Layout::A),
+    ("ILCE-6000", Layout::A),
+    ("ILCE-6001", Layout::A),
+    ("ILCE-7", Layout::A),
+    ("ILCE-7M2", Layout::A),
+    ("ILCE-7R", Layout::A),
+    ("ILCE-7S", Layout::A),
+    ("ILCE-QX1", Layout::A),
+    ("Lunar", Layout::A),
+    ("NEX-3N", Layout::A),
+    ("NEX-5N", Layout::A),
+    ("NEX-5R", Layout::A),
+    ("NEX-5T", Layout::A),
+    ("NEX-6", Layout::A),
+    ("NEX-7", Layout::A),
+    ("NEX-F3", Layout::A),
+    ("SLT-A37", Layout::A),
+    ("SLT-A57", Layout::A),
+    ("SLT-A58", Layout::A),
+    ("SLT-A65V", Layout::A),
+    ("SLT-A77V", Layout::A),
+    ("SLT-A99V", Layout::A),
+    ("UMC-R10C", Layout::A),
+    // Layout b or c, as documented.
+    ("ILCA-99M2", Layout::BOrC),
+    ("ILCE-1", Layout::BOrC),
+    ("ILCE-6100", Layout::BOrC),
+    ("ILCE-6300", Layout::BOrC),
+    ("ILCE-6400", Layout::BOrC),
+    ("ILCE-6500", Layout::BOrC),
+    ("ILCE-6600", Layout::BOrC),
+    ("ILCE-7C", Layout::BOrC),
+    ("ILCE-7M3", Layout::BOrC),
+    ("ILCE-7RM2", Layout::BOrC),
+    ("ILCE-7RM3", Layout::BOrC),
+    ("ILCE-7RM4", Layout::BOrC),
+    ("ILCE-7SM2", Layout::BOrC),
+    ("ILCE-7SM3", Layout::BOrC),
+    ("ILCE-9", Layout::BOrC),
+    ("ILCE-9M2", Layout::BOrC),
+    ("ILME-FX3", Layout::BOrC),
+    // Layout b or c, though the documentation gives layout a.
+    ("ILCE-6400A", Layout::BOrC),
+    ("ILCE-7M4", Layout::BOrC),
+    ("ILCE-7RM3A", Layout::BOrC),
+    ("ILCE-7RM4A", Layout::BOrC),
+    ("ILCE-7RM5", Layout::BOrC),
+    ("ILME-FX30", Layout::BOrC),
+    ("ZV-E10", Layout::BOrC),
+    // Layout d.
+    ("ILCE-6700", Layout::D),
+    ("ILCE-7CM2", Layout::D),
+    ("ILCE-7CR", Layout::D),
+    ("ZV-E1", Layout::D),
+];
+
+/// The layout of the body whose Model is `model`; `None` for a body
+/// [`LAYOUTS`] does not list.
+fn layout(model: &str) -> Option<Layout> {
+    LAYOUTS
+        .iter()
+        .find(|&&(listed, _)| listed == model)
+        .map(|&(_, layout)| layout)
+}
+
+/// Where a layout puts the two fields read: the exposure time, a
+/// little-endian 16-bit number, and the count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Places {
+    exposure_time: usize,
+    count: usize,
+}
+
+impl Layout {
+    /// The places of `self`'s fields, as the documentation gives them.
+    fn places(self) -> Places {
+        let (exposure_time, count) = match self {
+            Layout::A => (58, 50),
+            Layout::BOrC => (70, 58),
+            Layout::D => (26, 10),
+        };
+        Places {
+            exposure_time,
+            count,
+        }
+    }
+}
+
+/// How many bytes of the record are read: up to the end of the latest
+/// field read, layout b and c's exposure time.
+const HEAD: u32 = 72;
+
+/// Whether `stored`, an exposure time as 0x9050 stores it, agrees with
+/// `exif`, Exif's ExposureTime, within a third of a stop.
+///
+/// The record stores the time as 2^(16 − v/256) seconds, a scale measured
+/// on the public files (ARW notes, section 4). Exif gives the nominal
+/// time, such as 1/30 for an exposure of 1/36 s, and the record the exact
+/// one, so the two may differ by a fraction of a stop. Every measured
+/// file of the bodies [`LAYOUTS`] lists agrees, and at another layout's
+/// place none does. An Exif time of 0 or with a denominator of 0 agrees
+/// with nothing.
+fn agrees(stored: u16, exif: Rational) -> bool {
+    if exif.numerator == 0 || exif.denominator == 0 {
+        return false;
+    }
+    let stops = 16.0 - f64::from(stored) / 256.0;
+    let exif_stops = f64::from(exif.numerator).log2() - f64::from(exif.denominator).log2();
+    (stops - exif_stops).abs() <= 1.0 / 3.0
+}
+
+/// A count 0x9050 holds, and which one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Count {
+    /// Every exposure the camera made, as layouts a, b and c count them.
+    Exposures(u32),
+    /// The mechanical shutter's releases alone, as layout d counts them.
+    Mechanical(u32),
+}
+
+/// The count of the 0x9050 that `ifd`, a Sony MakerNote IFD, holds, in
+/// the file of the body whose Model is `model` and whose Exif records the
+/// exposure time `exposure_time`, deciphered by `cipher`.
+///
+/// `None` when the body's layout is not known ([`LAYOUTS`]), when there is
+/// no 0x9050 of type UNDEFINED or BYTE, or one too short for the fields
+/// read, or when `cipher` is not Sony's. `None` when the record's exposure
+/// time does not agree with Exif's ([`agrees`]), or Exif records none.
+/// `None` too when the count's three bytes are all `FF`, as in a record
+/// mostly filled with them, which holds no count.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn count<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    model: Option<&str>,
+    exposure_time: Option<Rational>,
+    cipher: Cipher,
+) -> Result<Option<Count>> {
+    let (Some(layout), Some(exposure_time)) = (model.and_then(layout), exposure_time) else {
+        return Ok(None);
+    };
+    let Some(mut record) = ifd.head(src, TAG, HEAD)? else {
+        return Ok(None);
+    };
+    if !cipher.decipher(TAG, &mut record)? {
+        return Ok(None);
+    }
+    let places = layout.places();
+    let Some(&[time_low, time_high]) = record.get(places.exposure_time..places.exposure_time + 2)
+    else {
+        return Ok(None);
+    };
+    if !agrees(u16::from_le_bytes([time_low, time_high]), exposure_time) {
+        return Ok(None);
+    }
+    let Some(&[low, middle, high]) = record.get(places.count..places.count + 3) else {
+        return Ok(None);
+    };
+    if [low, middle, high] == [0xFF; 3] {
+        return Ok(None);
+    }
+    let value = u32::from_le_bytes([low, middle, high, 0]);
+    Ok(Some(match layout {
+        Layout::A | Layout::BOrC => Count::Exposures(value),
+        Layout::D => Count::Mechanical(value),
+    }))
+}

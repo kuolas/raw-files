@@ -4,20 +4,22 @@
 //! the focus point and the camera settings read from it.
 //!
 //! The MakerNote is a directory of Sony's tags, an IFD like the file's
-//! own. raw-files reads it for what no standard tag records and Sony keeps
-//! in plain tags: the point where the camera focused (ADR012), and the
-//! camera settings that only the MakerNote records (ADR011). Sony
-//! enciphers several tags' values. [`cipher`] deciphers them, and no value
-//! is read from them yet. FileFormat (0xB000), SonyModelID (0xB001) and
-//! the lens tags are not read, since the standard tags give the camera
-//! and the lens.
+//! own. raw-files reads it for what no standard tag records. Sony keeps
+//! in plain tags the point where the camera focused (ADR012) and the
+//! camera settings that only the MakerNote records (ADR011). It
+//! enciphers several tags' values, which [`cipher`] deciphers.
+//! [`record_9050`] reads the shutter count from one of them, where the
+//! body's files check its place (ADR025). FileFormat (0xB000),
+//! SonyModelID (0xB001) and the lens tags are not read, since the
+//! standard tags give the camera and the lens.
 //!
 //! The parts, in the order a file is read:
 //!
 //! - [`MakerNote::lookup`] tells the block's layout by its first bytes
 //!   ([`ifd_start`]), and reads its IFD once, into a [`MakerNote`];
 //! - [`MakerNote::metadata`] reads the camera settings
-//!   ([`camera_settings`]) and the focus point ([`focus`]);
+//!   ([`camera_settings`]), the focus point ([`focus`]) and the shutter
+//!   count ([`record_9050`]);
 //! - [`MakerNote::add_entries`] lists the IFD's entries in the raw view.
 //!
 //! The three are the Sony reader's side of the MakerNote readers' trait
@@ -55,8 +57,11 @@
 //! number on raw.pixls.us.
 
 pub(in crate::formats) mod cipher;
+mod record_9050;
 
 use std::io::{Read, Seek};
+
+use record_9050::Count;
 
 use super::{Cipher, MakerNoteBlock, Picture, Reader, checked_color_temperature};
 use crate::camera_settings::{
@@ -424,7 +429,12 @@ impl Reader for MakerNote {
     /// - **the focus point**, as recorded ([`focus`]), always read, since
     ///   the standard tags never give one. It is a list of one point, the
     ///   primary. A shot whose focus mode, read with the settings, is
-    ///   manual gives none.
+    ///   manual gives none;
+    /// - **the shutter count**, from the enciphered 0x9050, deciphered by
+    ///   `cipher`, at the place the layout of the body the Model names
+    ///   gives, where the record's exposure time agrees with Exif's
+    ///   ([`record_9050::count`]). The newest layout counts the
+    ///   mechanical shutter alone, and fills that count instead.
     ///
     /// The other values are the standard tags' alone.
     ///
@@ -436,9 +446,18 @@ impl Reader for MakerNote {
         src: &mut Source<R>,
         standard: Standard,
         picture: Picture,
-        _cipher: Cipher,
+        cipher: Cipher,
     ) -> Result<Metadata> {
         let mut metadata = standard.metadata;
+        let model = metadata.camera.recorded_model.as_deref();
+        let exposure_time = metadata.exposure.exposure_time;
+        match record_9050::count(src, &self.ifd, model, exposure_time, cipher)? {
+            Some(Count::Exposures(count)) => metadata.camera_state.shutter_count = Some(count),
+            Some(Count::Mechanical(count)) => {
+                metadata.camera_state.mechanical_shutter_count = Some(count);
+            }
+            None => {}
+        }
         let family = metadata.camera.recorded_model.as_deref().map(family);
         metadata.camera_settings =
             camera_settings(src, self, metadata.camera_settings, family, picture)?;
@@ -1447,11 +1466,13 @@ mod tests {
     use crate::camera_settings::{
         ColorSpace, ExposureProgram, Flash, FlashMode, FluorescentLamp, MeteringMode, WhiteBalance,
     };
+    use crate::camera_state::CameraState;
     use crate::container::tiff::tags::{MAKE, MAKER_NOTE};
     use crate::container::tiff::{Block, ifd_in, walk};
     use crate::error::ErrorKind;
     use crate::focus::FocusOrigin;
     use crate::formats::testing::{Src, byte_order};
+    use crate::metadata::Exposure;
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{
         ASCII, Built, IfdId, ORDERS, Order, RawValue, SHORT, SSHORT, TiffBuilder, UNDEFINED,
@@ -3746,6 +3767,229 @@ mod tests {
             assert_eq!(points.origin(), FocusOrigin::Recorded, "{order:?}");
             assert_eq!(found.focus(), Some(focus_7m4()), "{order:?}");
         }
+    }
+
+    /// The exposure time 1/256 s as 0x9050 stores it, 6144 little-endian:
+    /// 2^(16 − 6144/256) seconds. Exif's nominal 1/250 s, [`EXIF_TIME`],
+    /// agrees with it.
+    const STORED_TIME: [u8; 2] = [0x00, 0x18];
+
+    /// The exposure time Exif records for the records below: 10/2500 s.
+    const EXIF_TIME: Rational = Rational {
+        numerator: 10,
+        denominator: 2500,
+    };
+
+    /// 12,345 in the low 24 bits, little-endian, under a high byte of 7,
+    /// which is not part of the count.
+    const COUNT: [u8; 4] = [0x39, 0x30, 0x00, 0x07];
+
+    /// A plain 0x9050 record of 300 bytes, all 0x11, so that a count
+    /// read at a wrong place is 0x111111, but [`STORED_TIME`] at
+    /// `time_at` and `count`'s four bytes at `count_at`.
+    fn plain_9050(time_at: usize, count_at: usize, count: [u8; 4]) -> Vec<u8> {
+        let mut plain = vec![0x11; 300];
+        plain[time_at..time_at + 2].copy_from_slice(&STORED_TIME);
+        plain[count_at..count_at + 4].copy_from_slice(&count);
+        plain
+    }
+
+    /// [`plain_9050`]'s record, enciphered as a camera writes it.
+    fn record_9050(time_at: usize, count_at: usize, count: [u8; 4]) -> Vec<u8> {
+        cipher::encipher(&plain_9050(time_at, count_at, count))
+    }
+
+    /// The camera's state that [`MakerNote::metadata`] gives for a Sony
+    /// file in byte order `order` of the body `model` whose Exif records
+    /// the exposure time `exposure_time` and whose MakerNote holds
+    /// `record` as its 0x9050, read under `cipher`.
+    fn state_of(
+        order: Order,
+        model: Option<&str>,
+        exposure_time: Option<Rational>,
+        record: &[u8],
+        cipher: Cipher,
+    ) -> CameraState {
+        let (mut src, makernote) = focus_file(order, b"", |builder, ifd| {
+            builder.undefined(ifd, 0x9050, record);
+        });
+        let camera = match model {
+            Some(model) => Camera::default().with_recorded_model(model),
+            None => Camera::default(),
+        };
+        let exposure = match exposure_time {
+            Some(time) => Exposure::default().with_exposure_time(time),
+            None => Exposure::default(),
+        };
+        let standard = Standard {
+            metadata: Metadata::default()
+                .with_camera(camera)
+                .with_exposure(exposure),
+            ..Standard::default()
+        };
+        makernote
+            .metadata(&mut src, standard, Picture::Raw, cipher)
+            .unwrap()
+            .camera_state()
+            .clone()
+    }
+
+    /// [`state_of`] a little-endian file whose Exif records [`EXIF_TIME`],
+    /// read under Sony's cipher.
+    fn sony_state_of(model: &str, record: &[u8]) -> CameraState {
+        state_of(
+            Order::Little,
+            Some(model),
+            Some(EXIF_TIME),
+            record,
+            Cipher::Sony,
+        )
+    }
+
+    #[test]
+    fn the_shutter_count_is_read_at_the_place_of_the_bodys_layout() {
+        // Layout a: the exposure time at byte 58, the count at 50; b or c,
+        // as documented and on a body the documentation gives a: 70 and
+        // 58; d: 26 and 10, the mechanical shutter's count. Each record
+        // holds 0x11 at the other places.
+        let exposures = CameraState::default().with_shutter_count(12_345);
+        let mechanical = CameraState::default().with_mechanical_shutter_count(12_345);
+        for order in ORDERS {
+            for (model, time_at, count_at, expected) in [
+                ("ILCE-7M2", 58, 50, &exposures),
+                ("SLT-A99V", 58, 50, &exposures),
+                ("ILCE-9", 70, 58, &exposures),
+                ("ILCE-7M4", 70, 58, &exposures),
+                ("ILCE-6700", 26, 10, &mechanical),
+            ] {
+                let record = record_9050(time_at, count_at, COUNT);
+                assert_eq!(
+                    &state_of(order, Some(model), Some(EXIF_TIME), &record, Cipher::Sony),
+                    expected,
+                    "{order:?}, {model}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_body_with_no_checked_layout_gives_no_count() {
+        // The exposure time and the count at every layout's places, on
+        // bodies whose files pass no layout, a body not measured, and a
+        // file with no Model.
+        let mut plain = vec![0x11; 300];
+        for at in [26, 58, 70] {
+            plain[at..at + 2].copy_from_slice(&STORED_TIME);
+        }
+        for at in [10, 50] {
+            plain[at..at + 4].copy_from_slice(&COUNT);
+        }
+        let record = cipher::encipher(&plain);
+        for model in [
+            Some("ILCE-9M3"),
+            Some("ILCE-7M5"),
+            Some("DSC-RX100M7"),
+            Some("ILCE-7M9"),
+            None,
+        ] {
+            assert_eq!(
+                state_of(Order::Little, model, Some(EXIF_TIME), &record, Cipher::Sony),
+                CameraState::default(),
+                "{model:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_record_whose_exposure_time_disagrees_with_exifs_gives_no_count() {
+        let record = record_9050(70, 58, COUNT);
+        // Within a third of a stop of 1/256 s, and just past it.
+        for (exif, read) in [
+            ((10, 2500), true),
+            ((1, 320), true),
+            ((1, 205), true),
+            ((1, 330), false),
+            ((1, 200), false),
+            ((1, 125), false),
+            ((1, 0), false),
+            ((0, 1), false),
+        ] {
+            let exif = Rational::new(exif.0, exif.1).unwrap_or(Rational {
+                numerator: exif.0,
+                denominator: exif.1,
+            });
+            let expected = if read {
+                CameraState::default().with_shutter_count(12_345)
+            } else {
+                CameraState::default()
+            };
+            assert_eq!(
+                state_of(
+                    Order::Little,
+                    Some("ILCE-7M4"),
+                    Some(exif),
+                    &record,
+                    Cipher::Sony
+                ),
+                expected,
+                "{exif:?}"
+            );
+        }
+        // No exposure time in Exif: nothing to check the record with.
+        assert_eq!(
+            state_of(Order::Little, Some("ILCE-7M4"), None, &record, Cipher::Sony),
+            CameraState::default()
+        );
+    }
+
+    #[test]
+    fn a_record_enciphered_twice_gives_no_count() {
+        // As ExifTool 9.04 to 9.10 rewrote a file: deciphered once, the
+        // record is still enciphered, and its exposure time disagrees.
+        let twice = cipher::encipher(&record_9050(70, 58, COUNT));
+        assert_eq!(sony_state_of("ILCE-7M4", &twice), CameraState::default());
+    }
+
+    #[test]
+    fn a_count_of_ff_bytes_gives_none() {
+        // As in a record mostly filled with FF, which the cipher leaves
+        // as it is; a high byte of FF alone does not matter.
+        let none = record_9050(70, 58, [0xFF; 4]);
+        assert_eq!(sony_state_of("ILCE-7M4", &none), CameraState::default());
+        let some = record_9050(70, 58, [0xFE, 0xFF, 0xFF, 0xFF]);
+        assert_eq!(
+            sony_state_of("ILCE-7M4", &some),
+            CameraState::default().with_shutter_count(0xFF_FFFE)
+        );
+    }
+
+    #[test]
+    fn a_record_too_short_for_its_fields_gives_none() {
+        // Layout b or c's exposure time ends at byte 72.
+        let whole = record_9050(70, 58, COUNT);
+        assert_eq!(
+            sony_state_of("ILCE-7M4", &whole[..72]),
+            CameraState::default().with_shutter_count(12_345)
+        );
+        assert_eq!(
+            sony_state_of("ILCE-7M4", &whole[..71]),
+            CameraState::default()
+        );
+    }
+
+    #[test]
+    fn a_record_read_under_no_cipher_gives_no_count() {
+        let record = record_9050(70, 58, COUNT);
+        assert_eq!(
+            state_of(
+                Order::Little,
+                Some("ILCE-7M4"),
+                Some(EXIF_TIME),
+                &record,
+                Cipher::None
+            ),
+            CameraState::default()
+        );
     }
 
     /// The storage of raw data compressed under `compression`, in one
