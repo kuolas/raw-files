@@ -756,6 +756,14 @@ does. An entry that can break a caller opens with **Breaking:**.
   ([#247](https://github.com/kuolas/raw-files/issues/247)). It holds
   what is neither the camera's identity, which `Camera` holds, nor a
   setting the photographer made, which `CameraSettings` holds.
+  - `CameraState::shutter_count` gives how many times the camera had
+    released its shutter, and `CameraState::mechanical_shutter_count`
+    how many of those releases were its mechanical shutter's.
+  - Nikon's files give both from the MakerNote's ShutterCount and
+    MechanicalShutterCount, as recorded. The first is on every DSLR and
+    mirrorless body measured but the D1 family and the D100. The second
+    is on the Z bodies, the D6, D780 and D850 and some Nikon 1 bodies,
+    and is 0 on the Z 8 and Z 9, which have no mechanical shutter.
 
 ### Changed
 

@@ -348,7 +348,7 @@ sensor data. [S][1]
 | 0x002B | DistortInfo | undef[16] | a record of version `0100`, whose byte 4 is auto distortion control: 0 off, 1 on, 2 on for underwater; [section 8.11](#811-picture-style-and-processing) **[F]** | full metadata |
 | 0x0034 | ShutterMode | u16 | the shutter used: mechanical, electronic front curtain or electronic, and whether the camera chose it in its auto mode; on the Nikon 1 J1, D850, D780 and every Z body; codes in [section 8.7](#87-camera-settings) **[F]** | metadata |
 | 0x0035 | HDRInfo | undef[6 or 8] | HDR: a four-digit version, 0100, 0101 or 0200, then on or off and its parts; in JPEGs, and in the raw files of Coolpix and Nikon 1 bodies; [section 8.11](#811-picture-style-and-processing) **[F]** | full metadata |
-| 0x0037 | MechanicalShutterCount | u32 | newer bodies; mechanical frames only | full metadata |
+| 0x0037 | MechanicalShutterCount | u32 | how many times the mechanical shutter has been released: one LONG, on 111 public files of 22 bodies, every Z body, the D6, D780 and D850, and the Nikon 1 J3, S1, V1, V2 and V3; not on the D5 or the other Nikon 1 bodies. Never above 0x00A7 on a file holding both: below it on 66 public files and on 32 of mine, equal to it on 45 public files. 0 on the Z 8 and Z 9, which have no mechanical shutter (6 public files, 32 of mine) **[F]** | full metadata |
 | 0x003D | BlackLevel | u16[4] | per-channel black level, recorded at 14-bit scale | raw data |
 | 0x003E | ImageSizeRAW | u16 | the raw size setting: 1 large, 2 medium, 3 small; from the D750, D810 and D5600 on **[F]** | metadata, raw data |
 | 0x003F | WhiteBalanceFineTune | srational[2] | the white balance fine-tuning as two fractions; from the D810 on **[F]** | metadata |
@@ -368,7 +368,7 @@ sensor data. [S][1]
 | 0x008C | (older curve) | undef | the curve on a file without 0x0096 | raw data |
 | 0x0097 | ColorBalance | undef | white balance on older bodies; encrypted from version 0200 | full metadata, raw data |
 | 0x0098 | LensData | undef | lens description; encrypted from version 0201 | full metadata |
-| 0x00A7 | ShutterCount | u32 | decryption key input | full metadata, raw data |
+| 0x00A7 | ShutterCount | u32 | how many times the camera has released its shutter: one LONG, on 266 of 287 public NEF and NRW files, of 75 bodies; every checked DSLR and mirrorless body but the D1, D1H, D1X and D100, and of the Coolpix bodies the Coolpix A alone; never 0. Decryption key input **[F]** | full metadata, raw data |
 | 0x00AB | VariProgram | string | the scene mode as text, such as `AUTO(FLASH OFF)`, on the DSLR and Z bodies; blank outside a scene or auto mode; [section 8.11](#811-picture-style-and-processing) **[F]** | full metadata |
 | 0x00B1 | HighISONoiseReduction | u16 | high ISO noise reduction: 0 off, 1 minimal, 2 low, 3 medium low, 4 normal, 5 medium high, 6 high; [section 8.11](#811-picture-style-and-processing) **[F]** | full metadata |
 | 0x00B7 | AFInfo2 | undef | where the camera focused and the AF-area mode: a block that starts with a four-character version, plain on every version; layouts in [section 8.6](#86-focus-point) | focus points, full metadata |

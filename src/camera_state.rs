@@ -63,6 +63,12 @@ impl CameraState {
     /// How many times the camera had released its shutter, mechanical or
     /// electronic, as its maker counts them.
     ///
+    /// A Nikon file gives its MakerNote's ShutterCount, as recorded. Every
+    /// Nikon DSLR and mirrorless body measured records it, but the D1, D1H,
+    /// D1X and D100; of the Coolpix bodies, only the Coolpix A does. It
+    /// counts the electronic shutter's releases too: the Z 8 and Z 9 have
+    /// no other shutter.
+    ///
     /// `None` where the file records no count that raw-files reads.
     pub fn shutter_count(&self) -> Option<u32> {
         self.shutter_count
@@ -71,7 +77,14 @@ impl CameraState {
     /// How many times the camera's mechanical shutter had been released.
     /// A picture taken with an electronic shutter is not in this count.
     ///
-    /// `None` where the file records no count that raw-files reads.
+    /// A Nikon file gives its MakerNote's MechanicalShutterCount, as
+    /// recorded. The Z bodies, the D6, D780 and D850 and some Nikon 1
+    /// bodies record it. It is 0 on the Z 8 and Z 9, which have no
+    /// mechanical shutter.
+    ///
+    /// `None` where the file records no count that raw-files reads, as on
+    /// a Nikon body that records only the
+    /// [`shutter_count`](Self::shutter_count).
     pub fn mechanical_shutter_count(&self) -> Option<u32> {
         self.mechanical_shutter_count
     }

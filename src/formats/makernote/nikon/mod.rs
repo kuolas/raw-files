@@ -197,6 +197,13 @@ const SHUTTER_MODE: u16 = 0x0034;
 /// smoothing.
 const HDR_INFO: u16 = 0x0035;
 
+/// The Nikon MakerNote tag that records how many times the mechanical
+/// shutter has been released (MechanicalShutterCount): one LONG. A picture
+/// taken with the electronic shutter is not in it, so a Z 9, which has no
+/// mechanical shutter, records 0. The Z bodies, the D6, D780 and D850 and
+/// some Nikon 1 bodies write it.
+const MECHANICAL_SHUTTER_COUNT: u16 = 0x0037;
+
 /// The Nikon MakerNote tag that records the raw size the camera was set to
 /// (ImageSizeRAW): one SHORT, 1 large, 2 medium, 3 small. In a JPEG it
 /// follows the JPEG's own size instead.
@@ -291,9 +298,10 @@ const COLOR_BALANCE: u16 = 0x0097;
 /// encrypted after the version from version 0201 ([`cipher`]).
 const LENS_DATA: u16 = 0x0098;
 
-/// The Nikon MakerNote tag that records how many pictures the camera has
-/// taken (ShutterCount): one LONG. With the serial number, it gives the
-/// key of the encrypted records ([`cipher`]).
+/// The Nikon MakerNote tag that records how many times the camera has
+/// released its shutter (ShutterCount): one LONG. On a body with an
+/// electronic shutter it counts the releases of either shutter. With the
+/// serial number, it gives the key of the encrypted records ([`cipher`]).
 const SHUTTER_COUNT: u16 = 0x00A7;
 
 /// The Nikon MakerNote tag that records the scene mode on the DSLR and Z
@@ -374,6 +382,8 @@ mod rules {
         Held::new(super::WORLD_TIME, &[FieldType::Undefined]);
     pub(super) const SHUTTER_MODE: Held<[u32; 1]> = Held::new(super::SHUTTER_MODE, SHORT);
     pub(super) const HDR_INFO: Rule<Vec<u8>> = Rule::new(super::HDR_INFO, &[FieldType::Undefined]);
+    pub(super) const MECHANICAL_SHUTTER_COUNT: Held<[u32; 1]> =
+        Held::new(super::MECHANICAL_SHUTTER_COUNT, LONG);
     pub(super) const IMAGE_SIZE_RAW: Held<[u32; 1]> = Held::new(super::IMAGE_SIZE_RAW, SHORT);
     pub(super) const JPG_COMPRESSION: Held<[u32; 1]> = Held::new(super::JPG_COMPRESSION, SHORT);
     pub(super) const FINE_TUNE: Rule<[SignedRational; 2]> =
@@ -438,6 +448,8 @@ mod rules {
 ///   firmware as their software, so the zone of the camera's clock is the
 ///   zone of that time too (`docs/formats/jpeg/container-and-metadata.md`,
 ///   section 4).
+/// - **The shutter counts**, ShutterCount and MechanicalShutterCount, as
+///   recorded. Nothing standard records either.
 /// - **The lens's identifier, and a Z lens's firmware**, from LensData
 ///   read whole, decrypted with `key`, the file's key found when it was
 ///   opened, and checked against the range 0x0084 records and Exif's
@@ -510,6 +522,10 @@ fn metadata<R: Read + Seek>(
     if metadata.exposure.iso.is_none() {
         metadata.exposure.iso = iso(makernote);
     }
+    metadata.camera_state.shutter_count = ifd.held(rules::SHUTTER_COUNT).map(|[count]| count);
+    metadata.camera_state.mechanical_shutter_count = ifd
+        .held(rules::MECHANICAL_SHUTTER_COUNT)
+        .map(|[count]| count);
     let plain_range = lens_range(src, makernote)?;
     if !metadata.lens.has_range() {
         metadata.lens.set_range(plain_range);
@@ -634,9 +650,11 @@ fn focus(
 #[cfg(test)]
 mod tests {
     use super::testing::{
-        Z9, af_info2, entry_at, expected, metadata_of, nikon_file, tags_block, whole,
+        ORDERS, Z9, af_info2, entry_at, exif_file, expected, jpeg_metadata_of, makernote_metadata,
+        metadata_of, nikon_file, retyped, tags_block, whole,
     };
     use super::*;
+    use crate::camera_state::CameraState;
     use crate::container::tiff::tags::MAKER_NOTE;
     use crate::container::tiff::{self, walk};
     use crate::error::ErrorKind;
@@ -645,6 +663,100 @@ mod tests {
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{Order, UNDEFINED};
     use std::io::Cursor;
+
+    #[test]
+    fn the_shutter_counts_are_read_as_recorded_in_a_raw_file_and_a_jpeg() {
+        // A Z 9's two counts: it has no mechanical shutter, so the second
+        // is 0, as on the public samples 5146 to 5148.
+        for order in ORDERS {
+            let block = tags_block(order, |inner, ifd| {
+                inner.long(ifd, MECHANICAL_SHUTTER_COUNT, &[0]).long(
+                    ifd,
+                    SHUTTER_COUNT,
+                    &[123_456],
+                );
+            })
+            .0;
+            let raw = metadata_of(exif_file(order, &block, whole(&block), |_, _| {}));
+            let jpeg = jpeg_metadata_of(
+                exif_file(order, &block, whole(&block), |_, _| {}),
+                [6000, 4000],
+            );
+            for (picture, metadata) in [("raw", raw), ("JPEG", jpeg)] {
+                let state = &metadata.camera_state;
+                assert_eq!(state.shutter_count, Some(123_456), "{order:?}, {picture}");
+                assert_eq!(
+                    state.mechanical_shutter_count,
+                    Some(0),
+                    "{order:?}, {picture}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn each_shutter_count_is_read_without_the_other() {
+        // A D300 writes ShutterCount alone (public sample 928), and no
+        // body measured writes MechanicalShutterCount alone.
+        for order in ORDERS {
+            let metadata = makernote_metadata(order, |inner, ifd| {
+                inner.long(ifd, SHUTTER_COUNT, &[4_321]);
+            });
+            assert_eq!(
+                metadata.camera_state.shutter_count,
+                Some(4_321),
+                "{order:?}"
+            );
+            assert_eq!(
+                metadata.camera_state.mechanical_shutter_count, None,
+                "{order:?}"
+            );
+            let metadata = makernote_metadata(order, |inner, ifd| {
+                inner.long(ifd, MECHANICAL_SHUTTER_COUNT, &[17]);
+            });
+            assert_eq!(metadata.camera_state.shutter_count, None, "{order:?}");
+            assert_eq!(
+                metadata.camera_state.mechanical_shutter_count,
+                Some(17),
+                "{order:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_shutter_count_of_another_type_or_count_is_not_read() {
+        for order in ORDERS {
+            for tag in [SHUTTER_COUNT, MECHANICAL_SHUTTER_COUNT] {
+                // One SHORT, which holds the same number in the entry;
+                // and two LONGs, stored out of line.
+                let short = tags_block(order, |inner, ifd| {
+                    inner.short(ifd, tag, &[7]);
+                })
+                .0;
+                let two = tags_block(order, |inner, ifd| {
+                    inner.long(ifd, tag, &[7, 8]);
+                })
+                .0;
+                // One LONG declared as an UNDEFINED of four bytes.
+                let long = tags_block(order, |inner, ifd| {
+                    inner.long(ifd, tag, &[7]);
+                });
+                let undefined = retyped(order, long.0, long.1, UNDEFINED, 4);
+                for (label, block) in [
+                    ("SHORT", short),
+                    ("two LONGs", two),
+                    ("UNDEFINED", undefined),
+                ] {
+                    let metadata = metadata_of(exif_file(order, &block, whole(&block), |_, _| {}));
+                    assert_eq!(
+                        metadata.camera_state,
+                        CameraState::default(),
+                        "{order:?}, {tag:#06x}, {label}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn a_reader_failure_while_reading_af_info2_is_an_error() {
