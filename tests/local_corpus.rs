@@ -48,12 +48,36 @@
 //!   largest preview;
 //! - no camera's shutter count, nor its mechanical shutter's count,
 //!   falls in capture order on more than one step in 100, among the
-//!   cameras with at least 20 steps (below).
+//!   cameras with at least 20 steps (below);
+//! - the camera's roll says the turn the orientation says, on all but
+//!   one in 100 of a body's turned files that record a roll, where the
+//!   body has at least 20 (below).
 //!
 //! The counts of the metadata fail nothing. What a folder's cameras
 //! record varies: a body that writes no serial number, or no
 //! sub-seconds, is not a failure of the library. The counts are printed
 //! for the reader of the output to judge.
+//!
+//! ## The roll against the orientation
+//!
+//! Each format's section judges its own files. A Nikon file records how
+//! far the camera was turned about the axis of its lens, its roll, in an
+//! encrypted record, at a place that goes with the body. A file whose
+//! orientation is a quarter turn, with no mirror, checks that place: its
+//! roll must lie within 45 degrees of a full turn less the orientation's
+//! turn clockwise. An upright file checks nothing, and is not judged: a
+//! camera whose rotation setting is off records an upright orientation
+//! whatever its roll.
+//!
+//! A roll read at the wrong place is near 0 on every file, or no angle.
+//! On my D7200 and Z 9, every one of the 1,226 turned files agrees
+//! (`docs/formats/nef/makernote-and-metadata.md`, section 7). A camera
+//! pointed straight up or down may record a roll that says another turn
+//! than its orientation. So a body's turned files fail only when more
+//! than one in 100 disagree, and only where there are at least 20 of
+//! them. Each body is judged apart, by its recorded Make and Model, so
+//! that one body read at a wrong place does not hide among the files of
+//! the others. The output names no body.
 //!
 //! ## The camera's text to show
 //!
@@ -199,6 +223,11 @@
 //!   many have either but no capture time. For each count, by maker, how
 //!   many cameras and how many of them the test judges, and how many
 //!   steps rise, tie and fall in capture order: never a count.
+//! - **The rest of the camera's state**: how many files have an ambient
+//!   temperature, a camera temperature and a battery level, with the
+//!   lowest and the highest of each; how many have a roll, a pitch and a
+//!   yaw; and how many of the turned files with a roll agree with their
+//!   orientation.
 //!
 //! Three of these counts gather cases the library gives alike, so the
 //! output cannot tell them apart.
@@ -236,11 +265,11 @@ use std::rc::Rc;
 use raw_files::{
     Altitude, Authorship, AutoHdrExposureDifference, Camera, CameraFile, DateTime, Direction,
     Directory, FieldType, FocusLayout, FocusOrigin, FocusPoints, Format, HdrExposureDifferential,
-    HighDynamicRange, Iim, Latitude, Lens, Location, Longitude, Make, Metadata, North,
+    HighDynamicRange, Iim, Latitude, Lens, Location, Longitude, Make, Metadata, North, Orientation,
     PictureStyle, PlacedFocusLayout, Point, Rating, Rational, Size, Value, Xmp,
 };
 
-use support::samples::iptc_core_given;
+use support::samples::{iptc_core_given, roll_agrees};
 
 /// A file that counts the bytes its reads return, into a counter the caller
 /// keeps, so that the count is still there once the library owns the file.
@@ -1600,6 +1629,140 @@ impl CountTally {
     }
 }
 
+/// How many files give a value, with the lowest and the highest of them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Spread {
+    files: usize,
+    /// The lowest and the highest value, `None` until a file gives one.
+    range: Option<(i64, i64)>,
+}
+
+impl Spread {
+    fn record(&mut self, value: Option<i64>) {
+        let Some(value) = value else {
+            return;
+        };
+        self.files += 1;
+        let (lowest, highest) = self.range.unwrap_or((value, value));
+        self.range = Some((lowest.min(value), highest.max(value)));
+    }
+}
+
+impl std::fmt::Display for Spread {
+    /// The count, then the range where there is one: `12, from 14 to 42`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.files)?;
+        match self.range {
+            Some((lowest, highest)) => write!(f, ", from {lowest} to {highest}"),
+            None => Ok(()),
+        }
+    }
+}
+
+/// The fewest turned files with a roll before the test judges how many
+/// of them disagree with their orientation. On fewer, one file says
+/// little: a camera pointed straight up or down records a roll of its
+/// own.
+const MIN_TURNED: usize = 20;
+
+/// A roll may disagree with its file's orientation on at most one turned
+/// file in this many, before the test fails. A roll read at a wrong place
+/// disagrees on every turned file.
+const TURNED_PER_DISAGREEMENT: usize = 100;
+
+/// What the files say of the camera's state beside its shutter counts,
+/// in counts: the temperatures and the battery level, each with its
+/// lowest and highest value, and the camera's angles. No angle is
+/// printed.
+#[derive(Default)]
+struct StateTally {
+    /// Files with an ambient temperature, in degrees Celsius.
+    ambient_temperature: Spread,
+    /// Files with a camera temperature, in degrees Celsius.
+    camera_temperature: Spread,
+    /// Files with a battery level.
+    battery_level: Spread,
+    /// Files with a roll, of which `pitch` have a pitch and `yaw` a yaw.
+    roll: usize,
+    pitch: usize,
+    yaw: usize,
+    /// Files with a pitch or a yaw and no roll, which the reader never
+    /// gives.
+    without_roll: usize,
+    /// Files with a roll whose orientation is a quarter turn with no
+    /// mirror, by body: its recorded Make and Model, never printed.
+    turned: BTreeMap<(String, String), Turned>,
+}
+
+/// A body's files turned by their orientation that give a roll, of which
+/// `agreeing` hold a roll that says the same turn ([`roll_agrees`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Turned {
+    files: usize,
+    agreeing: usize,
+}
+
+impl StateTally {
+    fn record(&mut self, metadata: &Metadata) {
+        let state = metadata.camera_state();
+        self.ambient_temperature
+            .record(state.ambient_temperature().map(i64::from));
+        self.camera_temperature
+            .record(state.camera_temperature().map(i64::from));
+        self.battery_level
+            .record(state.battery_level().map(i64::from));
+        let Some(roll) = state.roll() else {
+            self.without_roll += usize::from(state.pitch().is_some() || state.yaw().is_some());
+            return;
+        };
+        self.roll += 1;
+        self.pitch += usize::from(state.pitch().is_some());
+        self.yaw += usize::from(state.yaw().is_some());
+        if let Some(agrees) = roll_agrees(metadata.orientation(), roll) {
+            let camera = metadata.camera();
+            let body = (
+                camera.recorded_make().unwrap_or_default().to_owned(),
+                camera.recorded_model().unwrap_or_default().to_owned(),
+            );
+            let turned = self.turned.entry(body).or_default();
+            turned.files += 1;
+            turned.agreeing += usize::from(agrees);
+        }
+    }
+
+    /// The turned files with a roll over every body.
+    fn turned_total(&self) -> Turned {
+        self.turned
+            .values()
+            .fold(Turned::default(), |sum, body| Turned {
+                files: sum.files + body.files,
+                agreeing: sum.agreeing + body.agreeing,
+            })
+    }
+
+    /// Whether a body has at least [`MIN_TURNED`] turned files with a
+    /// roll, and more of them disagree with their orientation than
+    /// [`TURNED_PER_DISAGREEMENT`] allows.
+    fn roll_disagrees_too_often(&self) -> bool {
+        self.turned.values().any(|body| {
+            let disagreeing = body.files - body.agreeing;
+            body.files >= MIN_TURNED && disagreeing * TURNED_PER_DISAGREEMENT > body.files
+        })
+    }
+
+    fn print(&self) {
+        println!(
+            "files with an ambient temperature: {}; a camera temperature: {}; a battery level: {}",
+            self.ambient_temperature, self.camera_temperature, self.battery_level
+        );
+        let turned = self.turned_total();
+        println!(
+            "files with a roll: {}, of which with a pitch: {}, a yaw: {}; turned files with a roll: {}, of which the roll agrees with the orientation: {}",
+            self.roll, self.pitch, self.yaw, turned.files, turned.agreeing
+        );
+    }
+}
+
 /// Whether the JPEG file `bytes` holds an APP13 segment whose payload
 /// starts with `Photoshop 3.0` and a zero byte, found by the test's own
 /// walk over the segments before the scan.
@@ -2039,6 +2202,7 @@ struct Tally {
     iim: IimTally,
     deciphered: DecipheredTally,
     counts: CountTally,
+    state: StateTally,
     /// Files whose metadata gives an orientation other than their largest
     /// preview's: both come from the same tag, so this must stay zero.
     orientation_disagreements: usize,
@@ -2094,6 +2258,7 @@ impl Tally {
         self.iim.print();
         self.deciphered.print();
         self.counts.print();
+        self.state.print();
         println!(
             "files with a recorded make: {}, a recorded model: {}, software: {}, a serial number: {}",
             m.recorded_make, m.recorded_model, m.software, m.serial_number
@@ -2726,6 +2891,7 @@ fn check(path: &Path, tally: &mut Tally) {
     tally.focus.record(camera_file.metadata());
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     tally.counts.record(camera_file.metadata(), &name);
+    tally.state.record(camera_file.metadata());
     tally.entries.record(&camera_file);
     if format.is_raw() {
         tally.xmp.record(&camera_file, None);
@@ -2873,6 +3039,14 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
                 "the {name} of some cameras' {format} files, of at least {MIN_STEPS} steps, falls in capture order on more than one step in {STEPS_PER_FALL}"
             );
         }
+        assert_eq!(
+            tally.state.without_roll, 0,
+            "some {format} files give a pitch or a yaw and no roll"
+        );
+        assert!(
+            !tally.state.roll_disagrees_too_often(),
+            "the roll of more than one in {TURNED_PER_DISAGREEMENT} of one body's {format} files turned by their orientation, of at least {MIN_TURNED}, says another turn"
+        );
         assert_eq!(
             tally.not_whole_jpeg, 0,
             "some largest previews of {format} files are not whole JPEGs"
@@ -4527,6 +4701,134 @@ fn the_deciphered_tally_counts_records_by_tag_and_version() {
         BTreeMap::from([((0x0097, "0800".to_owned()), 1)])
     );
     assert!(tally.failed.is_empty());
+}
+
+/// The metadata of a file whose orientation is `orientation` and whose
+/// camera's state is `state`.
+fn held(orientation: Orientation, state: raw_files::CameraState) -> Metadata {
+    Metadata::default()
+        .with_orientation(orientation)
+        .with_camera_state(state)
+}
+
+/// A camera's state with a roll of `degrees` whole degrees, as a Nikon
+/// file stores it, over 65,536.
+fn rolled(degrees: u32) -> raw_files::CameraState {
+    let roll = Rational::new(degrees * 65_536, 65_536).unwrap();
+    raw_files::CameraState::default().with_roll(roll)
+}
+
+#[test]
+fn the_state_tally_counts_each_value_with_its_lowest_and_highest() {
+    let mut tally = StateTally::default();
+    let empty = raw_files::CameraState::default;
+    for state in [
+        empty()
+            .with_ambient_temperature(25)
+            .with_camera_temperature(31),
+        empty().with_ambient_temperature(-4).with_battery_level(108),
+        empty().with_ambient_temperature(12),
+        empty().with_battery_level(0),
+        empty(),
+    ] {
+        tally.record(&held(Orientation::NoTransforms, state));
+    }
+    let spread = |files, range| Spread { files, range };
+    assert_eq!(tally.ambient_temperature, spread(3, Some((-4, 25))));
+    assert_eq!(tally.camera_temperature, spread(1, Some((31, 31))));
+    assert_eq!(tally.battery_level, spread(2, Some((0, 108))));
+    assert_eq!(tally.ambient_temperature.to_string(), "3, from -4 to 25");
+    assert_eq!(Spread::default().to_string(), "0");
+    assert_eq!((tally.roll, tally.pitch, tally.yaw), (0, 0, 0));
+}
+
+#[test]
+fn the_state_tally_judges_the_roll_of_the_turned_files_alone() {
+    let mut tally = StateTally::default();
+    let angle = |degrees: u32| Rational::new(degrees * 65_536, 65_536).unwrap();
+    // Upright, mirrored and upside-down files are counted, not judged,
+    // whatever their roll: 180 is a picture taken upside down, 90 one
+    // taken with the rotation setting off.
+    for (orientation, degrees) in [
+        (Orientation::NoTransforms, 1),
+        (Orientation::NoTransforms, 180),
+        (Orientation::NoTransforms, 90),
+        (Orientation::Rotate90FlipH, 0),
+        (Orientation::Rotate180, 0),
+    ] {
+        tally.record(&held(orientation, rolled(degrees)));
+    }
+    assert_eq!((tally.roll, tally.turned_total().files), (5, 0));
+    // A picture to turn 270 degrees clockwise holds a roll near 90, and
+    // one to turn 90 a roll near 270.
+    for (orientation, degrees, agrees) in [
+        (Orientation::Rotate270, 90, true),
+        (Orientation::Rotate270, 46, true),
+        (Orientation::Rotate270, 134, true),
+        (Orientation::Rotate90, 270, true),
+        (Orientation::Rotate270, 270, false),
+        (Orientation::Rotate90, 90, false),
+        (Orientation::Rotate90, 1, false),
+        (Orientation::Rotate270, 359, false),
+        (Orientation::Rotate270, 136, false),
+    ] {
+        let before = tally.turned_total();
+        tally.record(&held(orientation, rolled(degrees)));
+        assert_eq!(
+            tally.turned_total(),
+            Turned {
+                files: before.files + 1,
+                agreeing: before.agreeing + usize::from(agrees),
+            },
+            "{orientation:?}, {degrees}"
+        );
+    }
+    // The pitch and the yaw are counted beside a roll, and a file that
+    // gives either without a roll is counted apart.
+    let all = rolled(2).with_pitch(angle(358)).with_yaw(angle(120));
+    tally.record(&held(Orientation::NoTransforms, all));
+    let no_roll = raw_files::CameraState::default().with_pitch(angle(3));
+    tally.record(&held(Orientation::NoTransforms, no_roll));
+    assert_eq!((tally.roll, tally.pitch, tally.yaw), (15, 1, 1));
+    assert_eq!(tally.without_roll, 1);
+}
+
+#[test]
+fn a_roll_that_disagrees_on_more_than_one_turned_file_in_a_hundred_fails() {
+    // `agreeing` turned files whose roll says the orientation's turn,
+    // and `disagreeing` whose roll is near 0, as one read at a wrong
+    // place is.
+    let tally_of = |agreeing: usize, disagreeing: usize| {
+        let mut tally = StateTally::default();
+        for _ in 0..agreeing {
+            tally.record(&held(Orientation::Rotate270, rolled(90)));
+        }
+        for _ in 0..disagreeing {
+            tally.record(&held(Orientation::Rotate270, rolled(0)));
+        }
+        tally
+    };
+    // One in 100 is allowed, two are not.
+    assert!(!tally_of(100, 0).roll_disagrees_too_often());
+    assert!(!tally_of(99, 1).roll_disagrees_too_often());
+    assert!(tally_of(98, 2).roll_disagrees_too_often());
+    // A wrong place: every turned file disagrees.
+    assert!(tally_of(0, 20).roll_disagrees_too_often());
+    // Fewer than 20 turned files are not judged.
+    assert!(!tally_of(0, 19).roll_disagrees_too_often());
+    assert!(!tally_of(10, 9).roll_disagrees_too_often());
+    assert!(tally_of(10, 10).roll_disagrees_too_often());
+    // No turned file at all.
+    assert!(!StateTally::default().roll_disagrees_too_often());
+    // Each body is judged apart: one read at a wrong place fails among
+    // the agreeing files of another.
+    let mut tally = tally_of(10_000, 0);
+    for _ in 0..MIN_TURNED {
+        let metadata = held(Orientation::Rotate270, rolled(0))
+            .with_camera(Camera::default().with_recorded_model("NIKON Z 30"));
+        tally.record(&metadata);
+    }
+    assert!(tally.roll_disagrees_too_often());
 }
 
 /// The metadata of a file of the camera of serial number `serial`, an
