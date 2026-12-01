@@ -17,7 +17,7 @@
 //! - [`metadata`](fn@metadata) reads what the MakerNote adds to the
 //!   standard tags, with the four files below;
 //! - [`metadata`](mod@metadata) reads CropArea, the serial number, the ISO,
-//!   the lens's range and WorldTime;
+//!   the lens's range, WorldTime and the picture's place in its burst;
 //! - [`settings`] reads the camera settings;
 //! - [`af_info2`] reads AFInfo2: the AF-area mode it records, the focus
 //!   point and the points it names;
@@ -73,7 +73,7 @@ use af_info2::af_info2_record;
 use cipher::Key;
 use crop::{CropHiSpeed, crop_hi_speed, in_crop, placed, placed_layout};
 use lens_data::{LensData, Plain};
-use metadata::{CropArea, crop_area, iso, lens_range, serial_number, world_time};
+use metadata::{CropArea, crop_area, iso, lens_range, sequence_number, serial_number, world_time};
 use settings::{FromStandardTags, camera_settings};
 use shot_info::Angles;
 
@@ -240,6 +240,17 @@ const COLOR_TEMPERATURE: u16 = 0x004F;
 /// 16-bit number in the MakerNote's byte order; what the rest records is
 /// not known.
 const COMPRESSION_RECORD: u16 = 0x0051;
+
+/// The Nikon MakerNote tag the recent Z bodies write about the burst a
+/// picture belongs to, which ExifTool's documentation calls
+/// MakerNotes0x56: an UNDEFINED value of 16 bytes that starts with the
+/// version `0100` in ASCII. Its bytes 8 to 11 hold the picture's place in
+/// its burst, BurstShotNumber, as a 32-bit number in the MakerNote's byte
+/// order: 1 for the first frame, 0 for a picture taken alone. Bytes 4 to
+/// 7 name the burst's first file, and byte 12 is documented as whether
+/// pixel shift was on, which the Z 9's files contradict; neither is read
+/// ([`metadata::sequence_number`]).
+const BURST_RECORD: u16 = 0x0056;
 
 /// The Nikon MakerNote tag that records the lens's type (LensType): one
 /// BYTE of bits, such as whether the lens has a CPU and is of type D or
@@ -414,6 +425,8 @@ mod rules {
     pub(super) const VARI_PROGRAM: Rule<Text> = Rule::new(super::VARI_PROGRAM, ASCII);
     pub(super) const COMPRESSION_RECORD: Rule<Vec<u8>> =
         Rule::new(super::COMPRESSION_RECORD, &[FieldType::Undefined]);
+    pub(super) const BURST_RECORD: Rule<Vec<u8>> =
+        Rule::new(super::BURST_RECORD, &[FieldType::Undefined]);
 
     // The PreviewIFD.
     pub(super) const JPEG_INTERCHANGE_FORMAT: Held<[u32; 1]> =
@@ -454,6 +467,9 @@ mod rules {
 ///   section 4).
 /// - **The shutter counts**, ShutterCount and MechanicalShutterCount, as
 ///   recorded. Nothing standard records either.
+/// - **The picture's place in its burst**, from the record 0x0056 that
+///   the recent Z bodies write ([`sequence_number`]). Nothing standard
+///   records it.
 /// - **The lens's identifier, and a Z lens's firmware**, from LensData
 ///   read whole, decrypted with `key`, the file's key found when it was
 ///   opened, and checked against the range 0x0084 records and Exif's
@@ -534,6 +550,7 @@ fn metadata<R: Read + Seek>(
     metadata.camera_state.mechanical_shutter_count = ifd
         .held(rules::MECHANICAL_SHUTTER_COUNT)
         .map(|[count]| count);
+    metadata.camera_state.sequence_number = sequence_number(src, makernote)?;
     let plain_range = lens_range(src, makernote)?;
     if !metadata.lens.has_range() {
         metadata.lens.set_range(plain_range);

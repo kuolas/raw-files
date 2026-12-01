@@ -8,7 +8,9 @@
 //! - [`iso`] reads ISO;
 //! - [`lens_range`] reads Lens, the lens's range;
 //! - [`world_time`] reads WorldTime, the offset of the camera's clock
-//!   from UTC.
+//!   from UTC;
+//! - [`sequence_number`] reads the picture's place in its burst from
+//!   tag 0x0056.
 //!
 //! A function says what its tag gives and when it gives nothing. It does
 //! not decide when the value is used: [`metadata`](fn@super::metadata)
@@ -20,8 +22,8 @@
 //! gives no value.
 //!
 //! The NEF notes say which bodies write each tag, and what they write
-//! (`docs/formats/nef/makernote-and-metadata.md`, sections 8.2, 8.4 and
-//! 8.5). A sample cited here by number is the file of that number on
+//! (`docs/formats/nef/makernote-and-metadata.md`, sections 8.2, 8.4,
+//! 8.5 and 8.10). A sample cited here by number is the file of that number on
 //! raw.pixls.us.
 
 use std::io::{Read, Seek};
@@ -178,6 +180,47 @@ pub(super) fn world_time(makernote: &MakerNote) -> Option<i16> {
     i16::try_from(offset).ok()
 }
 
+/// The version text that tag 0x0056 starts with on every measured file.
+const BURST_RECORD_VERSION: &[u8; 4] = b"0100";
+
+/// The picture's place in its burst that `makernote`'s tag 0x0056
+/// ([`BURST_RECORD`](super::BURST_RECORD)) records: the 32-bit number at
+/// bytes 8 to 11, in the MakerNote's byte order, 1 for the first frame.
+///
+/// On 2,544 of my Z 9 files the number is 0 on every picture taken in
+/// single release and 1 or more on every one in continuous release.
+/// Along those files in capture order it rises by one from frame to
+/// frame, or starts again at 1 with the next burst, and does nothing
+/// else (NEF notes, section 8.10).
+///
+/// `None` when the tag is missing or is not UNDEFINED, when it is shorter
+/// than 12 bytes or starts with another version than `0100`, the one
+/// every measured file holds, and for 0, which the camera writes for a
+/// picture taken alone.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn sequence_number<R: Read + Seek>(
+    src: &mut Source<R>,
+    makernote: &MakerNote,
+) -> Result<Option<u32>> {
+    let Some(ifd) = makernote.tagged() else {
+        return Ok(None);
+    };
+    let Some(record) = ifd.get(src, rules::BURST_RECORD)? else {
+        return Ok(None);
+    };
+    if !record.starts_with(BURST_RECORD_VERSION) {
+        return Ok(None);
+    }
+    let Some(&[b0, b1, b2, b3]) = record.get(8..12) else {
+        return Ok(None);
+    };
+    let number = ifd.order().u32([b0, b1, b2, b3]);
+    Ok((number != 0).then_some(number))
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::block::read;
@@ -186,7 +229,9 @@ mod tests {
         makernote_metadata, metadata_of, nikon_file_with, raw_file, retyped, tags_block, whole,
         with_makernote,
     };
-    use super::super::{CROP_HI_SPEED, ISO, LENS, Picture, SERIAL_NUMBER, WORLD_TIME, metadata};
+    use super::super::{
+        BURST_RECORD, CROP_HI_SPEED, ISO, LENS, Picture, SERIAL_NUMBER, WORLD_TIME, metadata,
+    };
     use super::*;
     use crate::container::tiff::tags::{
         BODY_SERIAL_NUMBER, DATE_TIME_DIGITIZED, DATE_TIME_ORIGINAL, DEFAULT_CROP_ORIGIN,
@@ -1337,6 +1382,69 @@ mod tests {
             let read = metadata(&mut src, &makernote, standard, Picture::Raw, None)
                 .unwrap_or_else(|err| panic!("{name}: {err:?}"));
             assert!(check(&read), "{name}");
+        }
+    }
+
+    /// A tag 0x0056 as the Z 9 writes it, in byte order `order`: the
+    /// version `version`, a burst's first file at bytes 4 to 7, the shot
+    /// number `shot` at 8 to 11, and 1 at byte 12, as on every frame of a
+    /// burst.
+    fn burst_record(order: Order, version: &[u8; 4], shot: u32) -> Vec<u8> {
+        let mut record = version.to_vec();
+        record.extend_from_slice(&order.u32(52_429_312));
+        record.extend_from_slice(&order.u32(shot));
+        record.extend_from_slice(&[1, 0, 0, 0]);
+        record
+    }
+
+    /// The picture's place in its burst that a file in byte order `order`
+    /// gives, whose MakerNote holds what `tags` adds.
+    fn sequence_number_of(order: Order, tags: impl FnOnce(&mut TiffBuilder, IfdId)) -> Option<u32> {
+        makernote_metadata(order, tags).camera_state.sequence_number
+    }
+
+    #[test]
+    fn the_burst_record_gives_the_shot_number_and_none_for_a_picture_alone() {
+        for order in ORDERS {
+            for (shot, expected) in [
+                (1, Some(1)),
+                (3, Some(3)),
+                (154, Some(154)),
+                (0x0102_0304, Some(0x0102_0304)),
+                (0, None),
+            ] {
+                let number = sequence_number_of(order, |builder, ifd| {
+                    builder.undefined(ifd, BURST_RECORD, &burst_record(order, b"0100", shot));
+                });
+                assert_eq!(number, expected, "{order:?}, {shot}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_burst_record_of_another_version_or_shape_gives_none() {
+        for order in ORDERS {
+            let sound = burst_record(order, b"0100", 3);
+            // Another version, which no file gives.
+            let number = sequence_number_of(order, |builder, ifd| {
+                builder.undefined(ifd, BURST_RECORD, &burst_record(order, b"0101", 3));
+            });
+            assert_eq!(number, None, "{order:?}, version");
+            // A record that ends inside the shot number, and one that ends
+            // with it.
+            let number = sequence_number_of(order, |builder, ifd| {
+                builder.undefined(ifd, BURST_RECORD, &sound[..11]);
+            });
+            assert_eq!(number, None, "{order:?}, 11 bytes");
+            let number = sequence_number_of(order, |builder, ifd| {
+                builder.undefined(ifd, BURST_RECORD, &sound[..12]);
+            });
+            assert_eq!(number, Some(3), "{order:?}, 12 bytes");
+            // The same bytes as BYTEs.
+            let number = sequence_number_of(order, |builder, ifd| {
+                builder.byte(ifd, BURST_RECORD, &sound);
+            });
+            assert_eq!(number, None, "{order:?}, BYTE");
         }
     }
 }
