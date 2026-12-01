@@ -843,6 +843,13 @@ does. An entry that can break a caller opens with **Breaking:**.
     it, and the D7200 records neither.
   - Opening a file reads no more for them: on every file measured, the
     bytes lie in blocks that opening had already read.
+- `CameraState::sequence_number` gives a picture's place in its burst
+  or bracket, 1 for the first frame, and `with_sequence_number` sets
+  one ([#247](https://github.com/kuolas/raw-files/issues/247)). A
+  picture taken alone gives `None`.
+  - A Sony file gives its plain MakerNote tag SequenceNumber (0xB04A),
+    in which 84 of the 108 Sony bodies measured record a number. It
+    numbers the frames of a bracket too.
 
 ### Changed
 

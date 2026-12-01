@@ -271,6 +271,7 @@ offset to data nothing reads or a tag no ARW holds. [S][1][2]
 | 0xB047 | JPEGQuality | no | u16; 0 standard, 1 fine, 2 extra fine, 65535 not given; 65535 on every interchangeable-lens body that records it; [section 9.10](#910-more-capture-settings) [F] | metadata |
 | 0xB048 | FlashLevel | no | i16; the flash compensation in thirds of a stop, a repeat of 0x0104 [F] | none: 0x0104 gives it |
 | 0xB049 | ReleaseMode | no | u16; 0 normal, 2 continuous, 5 exposure, 6 white balance and 8 DRO bracketing; [section 9.10](#910-more-capture-settings) [F] | metadata |
+| 0xB04A | SequenceNumber | no | u16; the frame's place in its burst or bracket, 1 for the first, 0 for a picture alone, 65535 not given; [section 9.10](#910-more-capture-settings) [F] | metadata |
 | 0xB054 | WhiteBalance | no | u16; a second white balance code, "auto" on two samples set to shade; not the setting [F] | full metadata |
 
 Notes:
@@ -375,7 +376,7 @@ This page calls the first "enciphered" (ExifTool's word) and the second
 
 | Scheme | Applies to | Key | Needed for |
 |---|---|---|---|
-| Byte substitution, b³ mod 249 | MakerNote 0x2010, 0x900B, 0x9050 and the 0x94xx tags | none | full metadata, value by value where the files check it ([section 4](#4-the-makernote-substitution-cipher), [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)): the shutter count and the shutter used, the APS-C setting, auto ISO, the frame number and the shots since power-up, temperatures and the battery level, the lens's firmware |
+| Byte substitution, b³ mod 249 | MakerNote 0x2010, 0x900B, 0x9050 and the 0x94xx tags | none | full metadata, value by value where the files check it ([section 4](#4-the-makernote-substitution-cipher), [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)): the shutter count and the shutter used, the APS-C setting, auto ISO, the shots since power-up, temperatures and the battery level, the lens's firmware |
 | XOR keystream | the SR2SubIFD (every ARW 2.x to 6.0 and SR2), SRF's MakerNote IFDs and SRF pixel data | 32 bits from the file | raw data: what SRF's MakerNote IFDs and the SR2SubIFD hold are raw-development values, the white balance, black and white level on files before ARW 2.3.3 and the SR2SubIFD's own white level on every file ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)) |
 
 Both were checked on files, on 2026-11-29: [F]
@@ -683,15 +684,16 @@ documentation gives them. [S][1] The ILCE-7M5's places after byte 30
 lie one byte earlier, as the documentation says. On my ILCE-7M2
 (layout c):
 
-- **The frame number**, byte 18. It rises by one between shots under
-  1.5 s apart: 566 times, and 19 times otherwise. It is 0 or 1 when they
-  are over 5 s apart, 1,790 times. Read on the ILCE-7M2 alone.
 - **The shots since power-up**, byte 10. It rises by one from shot to
   shot, 715 times within 1.5 s and 1,530 times further apart, and starts
   again at power-on, 260 times. Read on the ILCE-7M2 alone. The
   documentation says it is valid "only for some models", and the
   ILCE-7M3, 7RM3, 7SM3 and 9M2 hold 18,197 to 106,457.
 - **Not read**:
+  - the frame number at byte 18, which repeats the plain 0xB04A
+    SequenceNumber, less one, on all 5,135 files and on every public
+    file of layout c that holds both
+    ([section 9.10](#910-more-capture-settings));
   - the file number at byte 26, which repeats the frame number on every
     file;
   - the sequence length at byte 22, which changes 3 times in 5,135 files
@@ -1936,7 +1938,8 @@ More of how the photographer set the camera:
 
 - the focus mode and the AF-area mode;
 - stabilization and the exposure fine-tuning;
-- the release mode and bracketing;
+- the release mode and bracketing, and beside them a picture's place
+  in its burst or bracket, which is no setting but the camera's state;
 - the flash's source and compensation;
 - the raw compression and bit depth, and the JPEG quality;
 - the kind of fluorescent lamp.
@@ -2135,6 +2138,33 @@ is on 186 public files of 86 bodies **[F]**. Exif's ExposureMode
   (355, 2053, 2050, 2052).
 - My ILCE-7M2 files hold 0, 2, 5, 6 and 8, and Exif's ExposureMode 2
   occurs on them. Of the 15 in the sample, 14 hold 0 and one holds 2.
+
+**The place in a burst or bracket.** 0xB04A SequenceNumber, one SHORT,
+is "shot number in continuous burst", with 0 for a single picture and
+65535 for n/a [S][1]. It holds a number on 184 public files of 84
+bodies. Of the other 24 bodies, one file each, the DSLR-A100 writes
+65535, and the other DSLR bodies, the NEX-3, NEX-5 and NEX-C3, the
+SLT-A33, A35 and A55V and the DSC-F828 record no 0xB04A **[F]**. raw-files reads it as
+`CameraState::sequence_number`, 0 and 65535 giving none:
+
+- **0 is a picture taken alone.** It comes with 0xB049's 0 on all 151
+  public files that hold it and on 4,283 of my ILCE-7M2 files. A
+  number above 0 comes with continuous release (2) or a bracket (5,
+  6 or 8) on every file **[F]**.
+- **It numbers a bracket's frames too.** On my ILCE-7M2 the three
+  frames of a DRO bracket (239 brackets) and of a white balance bracket
+  (43) hold 1, 2 and 3, though Sony makes them from one exposure.
+  Under 0xB049's 5, the ILCE-7RM3's pixel-shift frames hold 1 to 4,
+  and the RX100M3's and RX100M6's files 5 and 4 **[F]**.
+- **It rises by one along a run.** Over my 3,161 ILCE-7M2 ARW files in
+  capture order, it steps from 1 to 2 and from 2 to 3 under 1.5 s
+  apart (566 times), and starts again at 1 with the next run (286
+  times), never anything else **[F]**.
+- **0x9400's byte 18 repeats it.** That byte is SequenceNumber less
+  one, 0 for 0, on all 5,135 of my ILCE-7M2 files and every public
+  file of the 9400c layout that holds both, and cannot tell a picture
+  alone from a burst's first frame, so it is not read
+  ([section 4](#what-the-deciphered-blocks-hold)) **[F]**.
 
 **The flash's source.** 0x2017 FlashAction, one LONG, repeats whether
 the flash fired, and for two of its codes says which flash it was
@@ -2753,7 +2783,7 @@ FocusMode ([section 9.6](#96-focus-point)). Nothing is deciphered for
 them, and 0xB000 and 0xB001 stay unread, as does 0xB02A; 0xB027 is
 read only for the lens's number. The capture settings of
 [section 9.10](#910-more-capture-settings) add 0x0102, 0x0104, 0x2017,
-0x202D, 0x202E, 0xB026, 0xB047 and 0xB049. FocusMode also gives the
+0x202D, 0x202E, 0xB026, 0xB047, 0xB049 and 0xB04A. FocusMode also gives the
 focus mode, and 0x201C gives the AF-area mode.
 
 1. **Standard tags:** IFD0 Make, Model and Orientation; Exif
@@ -2831,6 +2861,8 @@ the shutter used, the APS-C capture setting and auto ISO [I]:
 - the exposure fine-tuning from 0x202D, in EV as recorded;
 - the release mode and bracketing from 0xB049, and bracketing from
   Exif's ExposureMode 2 where 0xB049 names none;
+- a picture's place in its burst or bracket from 0xB04A, a picture
+  taken alone giving none;
 - the raw compression from the raw IFD's Compression, 32767 only for
   cRAW; never from 0x2029, which repeats it;
 - the raw bit depth from the raw IFD's BitsPerSample when it holds one
@@ -3157,14 +3189,15 @@ Every one of my 500 files has each of them but 0x9416 and 0x900B.
     6400A, 1M2, 7RM5, ZV-E1 and ILME-FX2;
   - auto ISO on the 0x9401 versions that do not pass, on bodies no
     measured file shows, and where a 0 has no bounds (2 / 376 files);
-  - the frame number and the shots since power-up, the camera's
-    temperature and the battery level on every body but the ILCE-7M2;
+  - the shots since power-up, the camera's temperature and the battery
+    level on every body but the ILCE-7M2;
   - the ambient temperature on the 29 bodies whose 0x9402 does not
     check: 48 public files;
   - the APS-C setting on the bodies documented as a that pass b or c;
   - the lens's firmware on the bodies where 0x940C's lens number
     differs from 0x9050's on some file;
-  - the sequence length and the file number of 0x9400;
+  - the sequence length and the file number of 0x9400, and its frame
+    number, which repeats the plain 0xB04A;
   - the battery temperature and the grip's levels of 0x9406;
   - the AF micro adjustment of 0x940E;
   - Sony's correction parameters and the levels of the raw-development

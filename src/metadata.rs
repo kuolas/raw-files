@@ -2158,6 +2158,7 @@ mod tests {
             roll: Some(fraction(5_931_008, 65_536)),
             pitch: Some(fraction(23_478_272, 65_536)),
             yaw: Some(fraction(17_760_256, 65_536)),
+            sequence_number: Some(7),
         }
     }
 
@@ -2763,6 +2764,7 @@ mod tests {
             .with_roll(fraction(5_931_008, 65_536))
             .with_pitch(fraction(23_478_272, 65_536))
             .with_yaw(fraction(17_760_256, 65_536))
+            .with_sequence_number(7)
     }
 
     /// [`z9_authorship`] built through the seven builders.
