@@ -21,7 +21,8 @@ use crate::rational::Rational;
 /// - the temperature around it and its own, on some Sony bodies;
 /// - the battery level, on the ILCE-7M2;
 /// - how it was held, as its roll, pitch and yaw, on some Nikon bodies;
-/// - the picture's place in a burst or bracket, on Sony bodies.
+/// - the picture's place in a burst or bracket, on Sony and recent Nikon
+///   bodies.
 ///
 /// Every value is `None` when the file does not record it or records it
 /// in a way that cannot be read. Each getter says which files give it.
@@ -305,16 +306,26 @@ impl CameraState {
     /// of a burst and of a bracket, the white balance and DRO brackets
     /// that Sony makes from one exposure included.
     ///
+    /// A Nikon file gives the burst's shot number that the MakerNote's
+    /// record 0x0056 holds, as recorded. The recent Z bodies write it:
+    /// the Z 8, Z 9, Z f, Z5II, Z6III and Z50II among the files measured.
+    /// It numbers the frames of a burst.
+    ///
     /// The number rises by one from frame to frame, and starts again at
-    /// 1 with the next burst. Over 3,161 files of one ILCE-7M2 it never
-    /// does anything else.
+    /// 1 with the next burst. Over 3,161 files of one ILCE-7M2, and 2,544
+    /// of one Z 9 shot in bursts of up to 154 frames, it never does
+    /// anything else.
     ///
     /// `None` where the file gives no place in a burst:
     ///
     /// - a picture taken alone, for which the camera records 0;
     /// - a file of another maker's camera, a Sony body that records no
     ///   SequenceNumber, such as the NEX-5 and the DSLR bodies, or one
-    ///   that records it as not known, or as other than one SHORT.
+    ///   that records it as not known, or as other than one SHORT;
+    /// - a Nikon body that writes no record 0x0056, such as the DSLRs and
+    ///   the earlier Z bodies, or a record that is not UNDEFINED, is
+    ///   shorter than 12 bytes or holds another version than the one
+    ///   measured.
     pub fn sequence_number(&self) -> Option<u32> {
         self.sequence_number
     }

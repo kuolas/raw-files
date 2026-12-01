@@ -850,6 +850,9 @@ does. An entry that can break a caller opens with **Breaking:**.
   - A Sony file gives its plain MakerNote tag SequenceNumber (0xB04A),
     in which 84 of the 108 Sony bodies measured record a number. It
     numbers the frames of a bracket too.
+  - A Nikon file gives the burst's shot number from the plain MakerNote
+    record 0x0056, which the recent Z bodies write: the Z 8, Z 9, Z f,
+    Z5II, Z6III and Z50II among the files measured.
 
 ### Changed
 

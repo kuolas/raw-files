@@ -356,6 +356,7 @@ sensor data. [S][1]
 | 0x0045 | CropArea | u16[4] | left, top, width, height of the output rectangle | metadata, focus points, raw data |
 | 0x004F | ColorTemperatureAuto | u16 | the color temperature, in kelvin, of the white balance the camera applied: the Z 9 records it under every setting, the D850 and the Z fc write 0 under daylight; on the D5, D850, D780 and every Z body **[F]** | metadata |
 | 0x0051 | (unnamed, Z bodies) | undef | NEFCompression as a u16 at byte 10; byte order disputed (see the note below). Present on the Z 6 (2018) too, and on the Z f, Z6III, Z 9, Z5II and Z50II (files 3587, 6887, 7808 to 7810, 7812, 7813, 5146 to 5148, 7735, 7736, 7767, 7770); absent on the Z fc (2021) and Z 30 (2022), which write 0x0093 instead (files 8559, 5812). Byte 10, read as a u16 in the MakerNote's byte order, little-endian on the three Z 9 files, is 3 (lossless) on the Z 9's lossless file, 14 (HE\*) on its HE\* file and 13 (HE) on its HE file (files 5146 to 5148) **[F]** | full metadata, raw data |
+| 0x0056 | MakerNotes0x56 | undef | 16 bytes from `0100`: the picture's place in its burst as a u32 at byte 8, 0 for a picture taken alone; on 41 public files of the Z 8, Z 9, Z f, Z5II, Z6III and Z50II; [section 8.10](#810-more-capture-settings) **[F]** | full metadata |
 | 0x0084 | Lens | rational[4] | the lens's shortest and longest focal length and the widest aperture at each; on every checked body with interchangeable lenses, from the D1H on; equal to Exif LensSpecification wherever both exist **[F]** | metadata |
 | 0x0087 | FlashMode | u8 | whether and how the flash fired; not read, since it contradicts Exif's "fired" on hundreds of files ([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)); [section 8.7](#87-camera-settings) **[F]** | full metadata |
 | 0x0088 | AFInfo | undef[4] | area mode, the number of the focus point and a mask of the points in focus; no position. The only focus data of the checked bodies without AFInfo2: the D1H, D70, D100, D200 and Coolpix E5700 and P7800, and written by no checked body that has AFInfo2 **[F]**; its first byte, the area mode, will be read; [section 8.6](#86-focus-point) | focus points, full metadata |
@@ -1773,7 +1774,8 @@ FirmwareVersion51 and FirmwareVersion56 [S][1]. They are not the body's
 firmware: beside them the Z 6's Software is `Ver.02.00` and the Z 9's
 `Ver.01.00`, and four bodies share `01020501` **[F]**. What they number
 is not known; byte 10 of 0x0051 is the compression
-([section 2](#2-key-tags)).
+([section 2](#2-key-tags)), and byte 8 of 0x0056 the picture's place in
+its burst ([section 8.10](#810-more-capture-settings)).
 
 **On my own files.** My own raw files and camera JPEGs of six Nikon
 DSLRs, the D300s, D3200, D3300, D600, D7100 and D7200, were read the
@@ -2007,6 +2009,8 @@ raw-files reads:
 - the focus mode, AF fine-tune, stabilization and auto ISO;
 - the exposure fine-tuning, the release mode and bracketing, and
   daylight saving time;
+- beside the release mode, a picture's place in its burst, which is no
+  setting but the camera's state;
 - the flash's source, control, sync and compensation;
 - the raw compression and bit depth, and the JPEG quality;
 - the white balance's preset slot and fluorescent lamp.
@@ -2181,6 +2185,32 @@ p. 69), gives `Bracketing::Exposure` where no MakerNote gives a
 bracketing value, not even `Off`. No Nikon
 file holds 2: 177 and 102 public files hold 0 and 1, and mine 0 and 1
 too. **[F]**
+
+**The place in a burst.** The recent Z bodies write 0x0056, which
+ExifTool calls MakerNotes0x56: 16 bytes, from the version `0100`, with
+BurstShotNumber at byte 8 as a 32-bit number, a burst's first file at
+bytes 4 to 7 and PixelShiftActive at byte 12 [S][1]. 41 public files
+hold it, of the Z 8, Z 9, Z f, Z5II, Z6III and Z50II, every one at
+`0100` and 16 bytes long, and the 2,571 files of my Z 9 card folders,
+2,544 NEF and 27 JPEG **[F]**. raw-files reads byte 8 as
+`CameraState::sequence_number`, in the MakerNote's byte order, 0 giving
+none:
+
+- **0 is a picture taken alone.** It is 0 on every file with no
+  release-mode bit, 26 public and 89 of mine, and 1 or more on every
+  file with bit 0, continuous, 15 public and 2,482 of mine **[F]**.
+- **It rises by one along a burst.** Over my Z 9 NEF files in capture
+  order, every number above 0 steps up by one from the file before
+  (1,914 times, all but one under a second apart) or starts again at 1
+  (568 times), never anything else; it reaches 154. The burst's first
+  file at bytes 4 to 7 stays the same along each step but one **[F]**.
+- **Byte 12 is not pixel shift.** It is 1 on exactly the files with
+  bit 0, and the Z 9 has no pixel shift, so the files contradict the
+  documentation, and it is not read. Bytes 4 to 7 are not read either
+  ([section 12.5](#125-what-the-view-leaves-out)) **[F]**.
+- My Z 9 files are little-endian, as every public one, so no file
+  shows the byte order of a big-endian MakerNote's record; raw-files
+  reads it in the MakerNote's, as ExifTool's type, int32u, has it.
 
 **Daylight saving time.** WorldTime's third byte
 ([section 8.2](#82-capture-date-and-time-zone)): 0 no, 1 yes [S][1]. It is 1 on
@@ -2975,6 +3005,7 @@ plain MakerNote tags where Exif has no value, and decrypt nothing [I]:
   - the exposure fine-tuning from 0x001C;
   - the release mode and bracketing from 0x0089, and Exif's
     ExposureMode;
+  - a picture's place in its burst from byte 8 of 0x0056;
   - daylight saving time from WorldTime;
 - the raw compression from the raw IFD's Compression, refined by
   0x0093 or byte 10 of 0x0051, and the raw bit depth from its
@@ -3386,6 +3417,8 @@ here holds. By the rule of section 4, on these files, public / mine:
 | ISO expansion | in 0x0025 ISOInfo | 260 / 48,395 | the same |
 | ShootingMode's other bits | 0x0089 bits 1 (delay), 2 (PC control), 9 and 11 (pre-capture) | bit 1 on 30 / 8, bit 2 on 12 / 0, bit 9 on 2 / 277, bit 11 on none | bit 9 is undocumented, seen also on one D600 frame of mine; bits 1 and 2 come beside any release mode; bit 11, a burst, is not read, and gives the file no release mode ([section 8.10](#810-more-capture-settings)) |
 | Sensitivity type | Exif 0x8830 SensitivityType | 218 / 46,808 | the same as program shift |
+| The burst's first file | 0x0056 bytes 4 to 7: its card slot, folder, number and type | 41 / 2,571 | the file is named by the camera's own numbering, which a renamed or copied file no longer carries |
+| Byte 12 of 0x0056 | documented as PixelShiftActive | 41 / 2,571 | 1 on exactly the continuous frames of the Z 9, which has no pixel shift: the files contradict it |
 
 - **Processing values the typed values will not read.** Each stays in
   the view with its bytes, and is a named gap
