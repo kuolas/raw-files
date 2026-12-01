@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 12, 2026-11-30
+- Revision: 13, 2026-12-01
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -560,7 +560,16 @@ block records is read where the files check it, as
 - **The body's state is a record of its own**, `CameraState`, reached
   by `Metadata::camera_state()`. It holds what is neither the camera's
   identity nor a setting the photographer made. That is the shutter
-  counts, the temperatures, the battery level and the camera's angles.
+  counts, the temperatures, the battery level, the camera's angles, a
+  picture's place in a burst and the shots since power-up.
+- **A picture's place in a burst or bracket is each maker's plain
+  value**, `CameraState::sequence_number()`, 1 for the first frame:
+  Sony's 0xB04A and byte 8 of Nikon's 0x0056, which the recent Z bodies
+  write. Both hold 0 for a picture taken alone, which gives none, since
+  the release mode already says it. Along a run of files in capture
+  order each number rises by one or starts again at 1
+  ([ARW notes §9.10](../formats/arw/makernote-and-metadata.md#910-more-capture-settings),
+  [NEF notes §8.10](../formats/nef/makernote-and-metadata.md#810-more-capture-settings)).
 - **What the enciphered and encrypted blocks give**, each where the
   files check it. The format notes count it body by body
   ([NEF notes §7](../formats/nef/makernote-and-metadata.md#7-lensdata-and-shotinfo),
@@ -572,8 +581,7 @@ block records is read where the files check it, as
     angle in degrees as stored;
   - the ambient and camera temperatures and the battery level, from
     Sony's blocks, as recorded;
-  - a picture's frame number in a burst and the shots since power-up,
-    from Sony's 0x9400;
+  - the shots since power-up, from Sony's 0x9400;
   - the lens's firmware, as two numbers;
   - the lens's identity, inside raw-files, for the lens's name.
 - **The subject distance is Exif's SubjectDistance.** The blocks'
@@ -608,6 +616,10 @@ Rejected:
   readers do. A leading space is padding too. The longest measured
   value has 65 bytes, so a text past 255 bytes is taken for damage,
   except a description or a comment, which are free text.
+- **0x9400's frame number as a picture's place in a burst**, as this
+  record had it at revision 11. It repeats Sony's plain 0xB04A, less
+  one, on every file that holds both, and it cannot tell a picture
+  taken alone from a burst's first frame.
 - **Sony's internal serial number** as the serial number of bodies
   that write none in Exif. It is not Exif's serial number: the two are
   equal on none of the 20 files that hold both.
