@@ -26,8 +26,9 @@
 //!   ([`camera_settings`]), the focus point ([`focus`]), the shutter
 //!   count, the shutter used and the APS-C capture setting
 //!   ([`record_9050`]), auto ISO ([`record_9401`]), the lens's
-//!   identifier and firmware ([`lens`]), and the temperatures and the
-//!   battery level ([`state`]);
+//!   identifier and firmware ([`lens`]), the temperatures and the
+//!   battery level ([`state`]), and the picture's place in a burst
+//!   ([`sequence_number`]);
 //! - [`MakerNote::add_entries`] lists the IFD's entries in the raw view.
 //!
 //! The three are the Sony reader's side of the MakerNote readers' trait
@@ -270,6 +271,11 @@ const LENS_TYPE: u16 = 0xB027;
 /// balance and DRO bracketing. 65535 records none.
 pub(in crate::formats) const RELEASE_MODE: u16 = 0xB049;
 
+/// The Sony MakerNote tag that numbers a picture's frame in its burst or
+/// bracket (SequenceNumber): one SHORT, 1 for the first frame, 0 for a
+/// picture taken alone; 65535, "n/a", records none.
+const SEQUENCE_NUMBER: u16 = 0xB04A;
+
 /// The rules of the tags this reader reads: each tag's number, from the
 /// constants above, and the type and count Sony writes its value in on
 /// every file checked (ADR011). [`Ifd::get`] and [`Ifd::held`] read them.
@@ -324,6 +330,7 @@ mod rules {
     pub(super) const IMAGE_STABILIZATION: Held<[u32; 1]> =
         Held::new(super::IMAGE_STABILIZATION, LONG);
     pub(super) const RELEASE_MODE: Held<[u32; 1]> = Held::new(super::RELEASE_MODE, SHORT);
+    pub(super) const SEQUENCE_NUMBER: Held<[u32; 1]> = Held::new(super::SEQUENCE_NUMBER, SHORT);
     pub(super) const QUALITY: Held<[u32; 1]> = Held::new(super::QUALITY, LONG);
     pub(super) const QUALITY2: Held<[u32; 2]> = Held::new(super::QUALITY2, SHORT);
     pub(super) const JPEG_QUALITY: Held<[u32; 1]> = Held::new(super::JPEG_QUALITY, SHORT);
@@ -469,7 +476,9 @@ impl Reader for MakerNote {
     ///   0x9402, on the bodies whose files check it, where the record's
     ///   focus mode agrees with the plain one, and **the camera's own**,
     ///   from 0x9403, and **the battery level**, from 0x9406, both on the
-    ///   ILCE-7M2 ([`state::read`]).
+    ///   ILCE-7M2 ([`state::read`]);
+    /// - **the picture's place in a burst or bracket**, from the plain
+    ///   SequenceNumber ([`sequence_number`]).
     ///
     /// The other values are the standard tags' alone.
     ///
@@ -507,6 +516,10 @@ impl Reader for MakerNote {
         metadata.camera_state.ambient_temperature = state.ambient_temperature;
         metadata.camera_state.camera_temperature = state.camera_temperature;
         metadata.camera_state.battery_level = state.battery_level;
+        metadata.camera_state.sequence_number = self
+            .ifd
+            .held(rules::SEQUENCE_NUMBER)
+            .and_then(|[number]| sequence_number(number));
         metadata.camera_settings.shutter = fields.electronic_release.and_then(|electronic| {
             shutter(
                 electronic,
@@ -1504,6 +1517,21 @@ fn release_mode(code: u32) -> (Option<ReleaseMode>, Option<Bracketing>) {
         8 => (None, Some(Bracketing::DynamicRange)),
         _ => (None, None),
     }
+}
+
+/// The picture's place in its burst or bracket that a SequenceNumber
+/// `number` gives: the number as recorded, 1 for the first frame. `None`
+/// for 0, which the camera writes for a picture taken alone, and for
+/// 65535, "n/a", which the DSLR-A100 writes.
+///
+/// The number rises by one from frame to frame and starts again at 1 with
+/// the next burst or bracket, along every run of the files measured; 0
+/// comes with a ReleaseMode of 0, one frame for each press, on every one,
+/// and a number with continuous release or a bracket (ARW notes, section
+/// 9.10). Byte 18 of the enciphered 0x9400 repeats it, less one, and is
+/// not read.
+fn sequence_number(number: u32) -> Option<u32> {
+    (number != 0 && number != 0xFFFF).then_some(number)
 }
 
 /// The focus mode `makernote`'s FocusMode records, by its code
@@ -4716,6 +4744,68 @@ mod tests {
             records_state_of("ILCE-7M2", None, &[(0x9406, &stored)], Cipher::None),
             CameraState::default()
         );
+    }
+
+    /// The picture's place in a burst that [`MakerNote::metadata`] gives
+    /// for a Sony file in byte order `order` whose MakerNote holds what
+    /// `tags` adds.
+    fn sequence_number_of(order: Order, tags: impl FnOnce(&mut TiffBuilder, IfdId)) -> Option<u32> {
+        let (mut src, makernote) = focus_file(order, b"", tags);
+        makernote
+            .metadata(&mut src, Standard::default(), Picture::Raw, Cipher::Sony)
+            .unwrap()
+            .camera_state()
+            .sequence_number()
+    }
+
+    #[test]
+    fn the_sequence_number_gives_the_frame_and_none_for_a_picture_alone() {
+        // A frame of a burst or bracket, as recorded; a picture taken
+        // alone; "n/a".
+        let cases = [
+            (1, Some(1)),
+            (3, Some(3)),
+            (154, Some(154)),
+            (65_534, Some(65_534)),
+            (0, None),
+            (65_535, None),
+        ];
+        for order in ORDERS {
+            for (stored, expected) in cases {
+                let number = sequence_number_of(order, |builder, ifd| {
+                    builder.short(ifd, SEQUENCE_NUMBER, &[stored]);
+                });
+                assert_eq!(number, expected, "{order:?}, {stored}");
+            }
+            // A file that records no SequenceNumber, in continuous
+            // release.
+            let number = sequence_number_of(order, |builder, ifd| {
+                builder.short(ifd, RELEASE_MODE, &[2]);
+            });
+            assert_eq!(number, None, "{order:?}");
+        }
+    }
+
+    #[test]
+    fn a_sequence_number_of_another_shape_gives_none() {
+        for order in ORDERS {
+            for (what, tags) in [
+                (
+                    "a LONG",
+                    &(|builder: &mut TiffBuilder, ifd| {
+                        builder.long(ifd, SEQUENCE_NUMBER, &[2]);
+                    }) as Tags,
+                ),
+                ("a BYTE", &|builder, ifd| {
+                    builder.byte(ifd, SEQUENCE_NUMBER, &[2]);
+                }),
+                ("two SHORTs", &|builder, ifd| {
+                    builder.short(ifd, SEQUENCE_NUMBER, &[2, 2]);
+                }),
+            ] {
+                assert_eq!(sequence_number_of(order, tags), None, "{order:?}, {what}");
+            }
+        }
     }
 
     /// An E-mount lens number, and the firmware 0x940C records beside it,

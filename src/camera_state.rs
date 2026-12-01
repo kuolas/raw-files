@@ -4,7 +4,8 @@
 //!
 //! Besides how it was set, a camera records the state it was in for each
 //! picture, such as how many times it had released its shutter, how
-//! warm it was, how full its battery and how it was held.
+//! warm it was, how full its battery, how it was held and which frame
+//! of a burst the picture was.
 //! [`CameraState`] holds these values, and
 //! [`Metadata::camera_state`](crate::Metadata::camera_state) gives them
 //! for a file. They are neither the camera's identity, which
@@ -19,7 +20,8 @@ use crate::rational::Rational;
 ///   releases were its mechanical shutter's;
 /// - the temperature around it and its own, on some Sony bodies;
 /// - the battery level, on the ILCE-7M2;
-/// - how it was held, as its roll, pitch and yaw, on some Nikon bodies.
+/// - how it was held, as its roll, pitch and yaw, on some Nikon bodies;
+/// - the picture's place in a burst or bracket, on Sony bodies.
 ///
 /// Every value is `None` when the file does not record it or records it
 /// in a way that cannot be read. Each getter says which files give it.
@@ -70,6 +72,7 @@ pub struct CameraState {
     pub(crate) roll: Option<Rational>,
     pub(crate) pitch: Option<Rational>,
     pub(crate) yaw: Option<Rational>,
+    pub(crate) sequence_number: Option<u32>,
 }
 
 impl CameraState {
@@ -284,6 +287,38 @@ impl CameraState {
         self.yaw
     }
 
+    /// The picture's place in the burst or the bracket it was taken in:
+    /// 1 for the first frame, 2 for the second, and so on.
+    ///
+    /// A burst is the frames taken while the shutter button was held, in
+    /// the continuous [`ReleaseMode`](crate::ReleaseMode); a bracket is a
+    /// series of frames that differ in one setting, which
+    /// [`Bracketing`](crate::Bracketing) names. ExifTool's tag
+    /// documentation calls the number SequenceNumber for Sony, Canon,
+    /// Fujifilm and Panasonic.
+    ///
+    /// A Sony file gives its MakerNote's SequenceNumber (0xB04A), as
+    /// recorded. 84 of the 108 Sony bodies measured record a number
+    /// there. The DSLR-A100 records it as not known, and the other DSLR
+    /// bodies, the NEX-3, NEX-5 and NEX-C3, the SLT-A33, SLT-A35 and
+    /// SLT-A55V and the DSC-F828 do not record it. It numbers the frames
+    /// of a burst and of a bracket, the white balance and DRO brackets
+    /// that Sony makes from one exposure included.
+    ///
+    /// The number rises by one from frame to frame, and starts again at
+    /// 1 with the next burst. Over 3,161 files of one ILCE-7M2 it never
+    /// does anything else.
+    ///
+    /// `None` where the file gives no place in a burst:
+    ///
+    /// - a picture taken alone, for which the camera records 0;
+    /// - a file of another maker's camera, a Sony body that records no
+    ///   SequenceNumber, such as the NEX-5 and the DSLR bodies, or one
+    ///   that records it as not known, or as other than one SHORT.
+    pub fn sequence_number(&self) -> Option<u32> {
+        self.sequence_number
+    }
+
     /// Sets the shutter count, in place of any set before;
     /// [`shutter_count`](Self::shutter_count) reads it.
     #[must_use]
@@ -351,6 +386,15 @@ impl CameraState {
         self.yaw = Some(degrees);
         self
     }
+
+    /// Sets the picture's place in its burst or bracket, in place of any
+    /// set before; [`sequence_number`](Self::sequence_number) reads it.
+    /// The number is kept as given, 0 too.
+    #[must_use]
+    pub fn with_sequence_number(mut self, number: u32) -> Self {
+        self.sequence_number = Some(number);
+        self
+    }
 }
 
 #[cfg(test)]
@@ -368,6 +412,7 @@ mod tests {
         assert_eq!(state.roll(), None);
         assert_eq!(state.pitch(), None);
         assert_eq!(state.yaw(), None);
+        assert_eq!(state.sequence_number(), None);
     }
 
     #[test]
@@ -463,5 +508,19 @@ mod tests {
         assert_eq!(state.roll(), Some(half_turns));
         assert_eq!(state.pitch(), Some(degrees(2)));
         assert_eq!(state.yaw(), Some(degrees(3)));
+    }
+
+    #[test]
+    fn the_sequence_number_is_set_alone_and_kept_as_given() {
+        let empty = CameraState::default();
+        assert_eq!(
+            empty.clone().with_sequence_number(3),
+            CameraState {
+                sequence_number: Some(3),
+                ..empty.clone()
+            }
+        );
+        let state = empty.with_sequence_number(3).with_sequence_number(0);
+        assert_eq!(state.sequence_number(), Some(0));
     }
 }

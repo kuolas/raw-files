@@ -39,6 +39,8 @@ Linux and Windows alike.
     on the ILCE-7M2;
   - how the camera was held, as its roll, pitch and yaw, on Nikon D7200,
     Z 9 and Z 30 files;
+  - a picture's place in its burst or bracket, on Sony files of most
+    bodies;
   - the exposure, with the focal length in 35 mm terms and the subject
     distance;
   - the orientation;
