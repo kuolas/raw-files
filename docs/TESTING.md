@@ -101,9 +101,13 @@ never holds:
 
 So the whole output can go into an issue. It does show, as totals,
 which makers' cameras the folder holds, the sizes of their pictures and
-the settings they were shot with. The lowest and the highest color
-temperature are each one file's value. In a section of one file, every
-total is that file's own.
+the settings they were shot with. Each of these is one file's value:
+
+- the lowest and the highest color temperature;
+- the lowest and the highest ambient and camera temperature;
+- the lowest and the highest battery level.
+
+In a section of one file, every total is that file's own.
 
 ### When it fails
 
@@ -121,7 +125,10 @@ prints every total first, then fails when:
   The order is by the time the camera's clock showed, so a camera
   whose clock was set back during its files may fail it, and so may two
   bodies of one model that record no serial number, as most Sony
-  bodies, since they count as one camera.
+  bodies, since they count as one camera;
+- a file gives the camera's pitch or yaw but no roll;
+- among at least 20 files of one body turned to portrait by their
+  orientation, the roll of more than one in 100 says another turn.
 
 A failure says which check failed, and never names a file. The module
 docs of [`tests/local_corpus.rs`](../tests/local_corpus.rs) say what

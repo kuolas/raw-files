@@ -63,8 +63,8 @@ use support::nef::{
     z6iii_file_with_blobs, z9_file, z9_file_with, z9_file_with_blobs,
 };
 use support::samples::{
-    CRD, Folder, HDR_OFF, Jpeg, LocationPart, Sample, SampleEntries, SampleFineTune, SampleFlash,
-    SampleFocus, SampleLens, SampleMetadata, SamplePictureStyle, SamplePlacedLayout,
+    CRD, Folder, HDR_OFF, Jpeg, LocationPart, Sample, SampleAngles, SampleEntries, SampleFineTune,
+    SampleFlash, SampleFocus, SampleLens, SampleMetadata, SamplePictureStyle, SamplePlacedLayout,
     SampleSettings, SerialShape, Text, UNRATED, XMP, active_d_lighting, auto_distortion_control,
     check, check_enciphered, check_entries, check_every, check_fixture_tables, check_metadata,
     check_placed_layout, check_tables, packet, scene_mode, sizes, steps, vignette_control,
@@ -1182,6 +1182,10 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: false,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         // From the Exif IFD: aperture priority, matrix metering, a Flash of
         // 0, no flash fired and no mode recorded, and auto white balance.
         // From the MakerNote: the color temperature auto white balance
@@ -1302,6 +1306,10 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: false,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         // As the DX shot, stripped the same way.
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
@@ -1408,6 +1416,10 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: false,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         // As the other two shots, but spot metering, Exif's MeteringMode 3,
         // and the image area of no crop.
         settings: SampleSettings {
@@ -1533,6 +1545,10 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         }),
         shutter_count: false,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         // From the Exif IFD: aperture priority, matrix metering, auto white
         // balance, and a Flash of 16, the flash off by the camera's setting
         // and not fired. From the MakerNote: the fine-tuning 0x000B
@@ -3457,6 +3473,14 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: Some(SampleAngles {
+            roll: 23_552_570,
+            pitch: Some(23_454_374),
+            yaw: Some(17_356_662),
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4650),
@@ -3570,6 +3594,14 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: Some(SampleAngles {
+            roll: 23_524_716,
+            pitch: Some(23_465_732),
+            yaw: Some(16_536_062),
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4630),
@@ -3683,6 +3715,14 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: Some(SampleAngles {
+            roll: 23_582_558,
+            pitch: Some(23_466_562),
+            yaw: Some(18_214_142),
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4630),
@@ -3785,6 +3825,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: false,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Daylight),
             color_temperature: None,
@@ -3869,6 +3913,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: false,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3953,6 +4001,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: false,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Flash),
             color_temperature: None,
@@ -4037,6 +4089,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: false,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Shade),
             color_temperature: None,
@@ -4130,6 +4186,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4223,6 +4283,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4319,6 +4383,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4424,6 +4492,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4537,6 +4609,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4642,6 +4718,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4747,6 +4827,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4852,6 +4936,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Daylight),
             color_temperature: None,
@@ -4957,6 +5045,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4420),
@@ -5070,6 +5162,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(3050),
@@ -5183,6 +5279,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(5750),
@@ -5296,6 +5396,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4910),
@@ -5409,6 +5513,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4830),
@@ -5522,6 +5630,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4870),
@@ -5627,6 +5739,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5721,6 +5837,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: false,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5815,6 +5935,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: false,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5911,6 +6035,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -6024,6 +6152,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -6129,6 +6261,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4820),
@@ -6234,6 +6370,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4720),
@@ -6347,6 +6487,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(6590),
@@ -6460,6 +6604,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(7000),
@@ -6573,6 +6721,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4820),
@@ -6686,6 +6838,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4740),
@@ -6799,6 +6955,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(6020),
@@ -6912,6 +7072,14 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: Some(SampleAngles {
+            roll: 5_800_039,
+            pitch: Some(17_979_645),
+            yaw: Some(22_421_182),
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(5240),
@@ -7017,6 +7185,10 @@ const METADATA: &[SampleMetadata] = &[
         placed_focus_layout: None,
         shutter_count: true,
         mechanical_shutter_count: true,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Daylight),
             color_temperature: None,

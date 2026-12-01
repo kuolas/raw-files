@@ -398,7 +398,10 @@ pub fn check(sample: &Sample, format: Format, folder: Folder) {
 /// shutter count and the mechanical shutter's count are whether the
 /// reader must give each
 /// ([`CameraState`](raw_files::CameraState)), not the count: the rows
-/// record by presence what the files record.
+/// record by presence what the files record. The rest of the camera's
+/// state is each value the reader must give: the two temperatures in
+/// degrees Celsius, the battery level, and the camera's angles
+/// ([`SampleAngles`]).
 ///
 /// The files are public, but the repository holds no camera's or lens's
 /// serial number, so a serial number is recorded by its shape alone and a
@@ -437,7 +440,41 @@ pub struct SampleMetadata {
     pub placed_focus_layout: Option<SamplePlacedLayout>,
     pub shutter_count: bool,
     pub mechanical_shutter_count: bool,
+    pub ambient_temperature: Option<i32>,
+    pub camera_temperature: Option<i32>,
+    pub battery_level: Option<u32>,
+    pub angles: Option<SampleAngles>,
     pub settings: SampleSettings,
+}
+
+/// The camera's roll, pitch and yaw that a sample file gives
+/// ([`CameraState::roll`](raw_files::CameraState::roll)), each as the
+/// 32-bit number the file stores: the reader gives it over 65,536, in
+/// degrees. A file that gives a pitch or a yaw gives a roll, so the roll
+/// is not optional here.
+pub struct SampleAngles {
+    pub roll: u32,
+    pub pitch: Option<u32>,
+    pub yaw: Option<u32>,
+}
+
+/// Whether `roll`, the camera's roll in degrees as a file records it,
+/// says the turn that `orientation` says: whether it lies within 45
+/// degrees of a full turn less the orientation's turn clockwise. So a
+/// picture to turn 270 degrees clockwise holds a roll near 90.
+///
+/// `None` for an orientation that is not a quarter turn, or is
+/// mirrored, which says nothing of the roll. A camera whose rotation
+/// setting is off records an upright orientation whatever its roll, and
+/// Nikon's bodies record one for a picture taken upside down, so no
+/// measured file shows the roll of a half turn.
+pub fn roll_agrees(orientation: Orientation, roll: Rational) -> Option<bool> {
+    let turn = orientation.rotation_degrees();
+    if !matches!(turn, 90 | 270) || orientation.is_mirrored() {
+        return None;
+    }
+    let away = (roll.to_f64() - f64::from(360 - turn)).rem_euclid(360.0);
+    Some(away.min(360.0 - away) <= 45.0)
 }
 
 /// The XMP packet a sample file embeds, as the reader must give it
@@ -1191,6 +1228,41 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         expected.mechanical_shutter_count,
         "{label}: mechanical shutter count"
     );
+    assert_eq!(
+        state.ambient_temperature(),
+        expected.ambient_temperature,
+        "{label}: ambient temperature"
+    );
+    assert_eq!(
+        state.camera_temperature(),
+        expected.camera_temperature,
+        "{label}: camera temperature"
+    );
+    assert_eq!(
+        state.battery_level(),
+        expected.battery_level,
+        "{label}: battery level"
+    );
+    // Each angle is the stored number over 65,536.
+    let numerator = |angle: Option<Rational>| {
+        angle.map(|angle| {
+            assert_eq!(angle.denominator, 65_536, "{label}: an angle's denominator");
+            angle.numerator
+        })
+    };
+    let angles = [state.roll(), state.pitch(), state.yaw()].map(numerator);
+    let expected_angles = expected.angles.as_ref().map_or([None; 3], |angles| {
+        [Some(angles.roll), angles.pitch, angles.yaw]
+    });
+    assert_eq!(angles, expected_angles, "{label}: roll, pitch and yaw");
+    // A turned picture's roll says the turn its orientation says.
+    if let Some(roll) = state.roll() {
+        assert_ne!(
+            roll_agrees(metadata.orientation(), roll),
+            Some(false),
+            "{label}: the roll against the orientation"
+        );
+    }
     let lens = metadata.lens();
     let lens = (
         lens.recorded_make(),
