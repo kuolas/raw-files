@@ -126,6 +126,12 @@ prints every total first, then fails when:
   whose clock was set back during its files may fail it, and so may two
   bodies of one model that record no serial number, as most Sony
   bodies, since they count as one camera;
+- a camera's place in a burst or shots since power-up, judged the same
+  way, falls to a number other than 1 between two files less than
+  1.5 s apart on more than one step in 100. A fall to 1 starts a new
+  burst, or the camera was switched on again. A fall between files
+  further apart is not judged, since a folder may hold some frames of a
+  burst and not its first;
 - a file gives the camera's pitch or yaw but no roll;
 - among at least 20 files of one body turned to portrait by their
   orientation, the roll of more than one in 100 says another turn.
