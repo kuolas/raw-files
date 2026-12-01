@@ -853,6 +853,13 @@ does. An entry that can break a caller opens with **Breaking:**.
   - A Nikon file gives the burst's shot number from the plain MakerNote
     record 0x0056, which the recent Z bodies write: the Z 8, Z 9, Z f,
     Z5II, Z6III and Z50II among the files measured.
+- `CameraState::shots_since_power_up` gives how many shots the camera
+  had taken since it was switched on, on ILCE-7M2 files, and
+  `with_shots_since_power_up` sets one
+  ([#247](https://github.com/kuolas/raw-files/issues/247)). It is the
+  number the enciphered record 0x9400 holds. Other bodies give `None`:
+  no file can check the value, and only the ILCE-7M2's files show how
+  it behaves.
 
 ### Changed
 

@@ -685,10 +685,18 @@ lie one byte earlier, as the documentation says. On my ILCE-7M2
 (layout c):
 
 - **The shots since power-up**, byte 10. It rises by one from shot to
-  shot, 715 times within 1.5 s and 1,530 times further apart, and starts
-  again at power-on, 260 times. Read on the ILCE-7M2 alone. The
-  documentation says it is valid "only for some models", and the
-  ILCE-7M3, 7RM3, 7SM3 and 9M2 hold 18,197 to 106,457.
+  shot and starts again at 1 at power-on: over my 3,161 ARW files in
+  capture order, the JPEGs left out, it steps by one 2,900 times, 712
+  of them within 1.5 s, each frame of a DRO or white balance bracket
+  counted, and starts again at 1 the 260 other times, never anything
+  else; it reaches 123. Read on the ILCE-7M2 alone. The documentation
+  says it is valid "only for some models", and the ILCE-7M3, 7RM3,
+  7SM3 and 9M2 hold 18,197 to 106,457. The record's first byte, as stored, is 0x24 on every
+  ILCE-7M2 file, the 5,135 of mine, of firmware 4.01, and the 3 public
+  ones, of 1.21 and 2.00. raw-files reads the number where the record
+  starts with that byte, on any firmware (ADR025), as a 32-bit number
+  in the MakerNote's byte order. A 0 gives none: a count that includes
+  the picture cannot be 0, and no file holds it.
 - **Not read**:
   - the frame number at byte 18, which repeats the plain 0xB04A
     SequenceNumber, less one, on all 5,135 files and on every public

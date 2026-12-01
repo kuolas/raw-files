@@ -2,10 +2,12 @@
 
 //! The camera's state that Sony's enciphered records hold: the
 //! temperature around the camera, from 0x9402, the camera's own, from
-//! 0x9403, and the battery level, from 0x9406.
+//! 0x9403, the battery level, from 0x9406, and the shots taken since the
+//! camera was switched on, from 0x9400.
 //!
-//! All three are MakerNote records Sony enciphers ([`cipher`]). Each
-//! value is one byte, at a place the documentation gives for every body.
+//! All four are MakerNote records Sony enciphers ([`cipher`]). Each
+//! value is one byte but the shots since power-up, a 32-bit number, each
+//! at a place the documentation gives for every body.
 //! A wrong place gives a wrong value, never an error, so a value is read
 //! only on a body whose files check it (ADR025):
 //!
@@ -23,7 +25,13 @@
 //!   when the battery is changed, and never moves by more than 1 within
 //!   a minute. It reaches 108, so it is given as stored, not as a
 //!   percentage. The newest bodies write another layout, which the
-//!   documentation gives no body for.
+//!   documentation gives no body for;
+//! - **the shots since power-up**, bytes 10 to 13 of 0x9400, a 32-bit
+//!   number. Nothing repeats it, and the documentation says it is valid
+//!   "only for some models". On the ILCE-7M2's files it rises by one
+//!   from shot to shot and starts again at 1 when the camera is switched
+//!   on, and does nothing else; other bodies hold numbers from 18,197 to
+//!   106,457 there.
 //!
 //! Each record is read only where its first byte, as stored, is the one
 //! the body's measured files write. That byte stands in for the
@@ -130,8 +138,13 @@ fn ambient_first_byte(model: &str) -> Option<u8> {
 /// UNDEFINED bytes, enciphered.
 const TAG_9406: u16 = 0x9406;
 
-/// The one body whose files show how the camera's temperature and the
-/// battery level behave, by the Model its Exif records.
+/// The Sony MakerNote tag of the record that holds the shots since
+/// power-up: UNDEFINED bytes, enciphered.
+const TAG_9400: u16 = 0x9400;
+
+/// The one body whose files show how the camera's temperature, the
+/// battery level and the shots since power-up behave, by the Model its
+/// Exif records.
 const ILCE_7M2: &str = "ILCE-7M2";
 
 /// The first byte of the ILCE-7M2's 0x9403, as its measured files store
@@ -172,6 +185,19 @@ const BATTERY_AT: usize = 7;
 /// measured record holds 64 bytes.
 const HEAD_9406: u32 = 8;
 
+/// The first byte of the ILCE-7M2's 0x9400, as its measured files store
+/// it, at firmware 1.21, 2.00 and 4.01. The ILCE-7S and ILCE-7RM2 store
+/// it too.
+const FIRST_9400: u8 = 0x24;
+
+/// Where 0x9400 holds the shots since power-up, a 32-bit number in the
+/// MakerNote's byte order.
+const POWER_UP_AT: usize = 10;
+
+/// How many bytes of 0x9400 are read: through the shots since power-up.
+/// Every measured record of the ILCE-7M2 holds 556 bytes.
+const HEAD_9400: u32 = 14;
+
 /// The values read from a file's records, each `None` where the file
 /// gives none.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -182,6 +208,8 @@ pub(super) struct State {
     pub(super) camera_temperature: Option<i32>,
     /// The battery level, as stored.
     pub(super) battery_level: Option<u32>,
+    /// The shots taken since the camera was switched on.
+    pub(super) shots_since_power_up: Option<u32>,
 }
 
 /// The camera's state that the enciphered records of `ifd`, a Sony
@@ -211,6 +239,7 @@ pub(super) fn read<R: Read + Seek>(
         ambient_temperature: ambient_temperature(src, ifd, model, cipher)?,
         camera_temperature: camera_temperature(src, ifd, model, cipher)?,
         battery_level: battery_level(src, ifd, model, cipher)?,
+        shots_since_power_up: shots_since_power_up(src, ifd, model, cipher)?,
     })
 }
 
@@ -305,6 +334,28 @@ fn battery_level<R: Read + Seek>(
     Ok(record.get(BATTERY_AT).map(|&level| u32::from(level)))
 }
 
+/// The shots since power-up that `ifd`'s 0x9400 holds, on the ILCE-7M2,
+/// as stored, but 0: a count that includes the picture cannot be 0, and
+/// no measured file holds it.
+fn shots_since_power_up<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    model: &str,
+    cipher: Cipher,
+) -> Result<Option<u32>> {
+    if model != ILCE_7M2 {
+        return Ok(None);
+    }
+    let Some(record) = record(src, ifd, TAG_9400, HEAD_9400, FIRST_9400, cipher)? else {
+        return Ok(None);
+    };
+    let Some(&[b0, b1, b2, b3]) = record.get(POWER_UP_AT..POWER_UP_AT + 4) else {
+        return Ok(None);
+    };
+    let count = ifd.order().u32([b0, b1, b2, b3]);
+    Ok((count != 0).then_some(count))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,6 +381,7 @@ mod tests {
         }
         assert!(CAMERA_AT < HEAD_9403 as usize);
         assert!(BATTERY_AT < HEAD_9406 as usize);
+        assert!(POWER_UP_AT + 4 <= HEAD_9400 as usize);
     }
 
     #[test]
@@ -339,7 +391,7 @@ mod tests {
         let firsts = AMBIENT
             .iter()
             .map(|&(first, _)| first)
-            .chain([FIRST_9403, FIRST_9406]);
+            .chain([FIRST_9403, FIRST_9406, FIRST_9400]);
         for first in firsts {
             assert_ne!(
                 super::super::cipher::encipher(&[first]),
