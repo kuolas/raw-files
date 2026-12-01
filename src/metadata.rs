@@ -2159,6 +2159,7 @@ mod tests {
             pitch: Some(fraction(23_478_272, 65_536)),
             yaw: Some(fraction(17_760_256, 65_536)),
             sequence_number: Some(7),
+            shots_since_power_up: Some(19),
         }
     }
 
@@ -2765,6 +2766,7 @@ mod tests {
             .with_pitch(fraction(23_478_272, 65_536))
             .with_yaw(fraction(17_760_256, 65_536))
             .with_sequence_number(7)
+            .with_shots_since_power_up(19)
     }
 
     /// [`z9_authorship`] built through the seven builders.

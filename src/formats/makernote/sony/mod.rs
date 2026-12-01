@@ -14,9 +14,9 @@
 //! another, at the place its version gives on a body whose files check
 //! it, [`lens`] the lens's number and firmware, where two records
 //! agree, and [`state`] the temperature around the camera, the camera's
-//! own and the battery level, from three more. FileFormat (0xB000) and
-//! SonyModelID (0xB001) are not read, and the lens's model and range
-//! come from the standard tags.
+//! own, the battery level and the shots since power-up, from four more.
+//! FileFormat (0xB000) and SonyModelID (0xB001) are not read, and the
+//! lens's model and range come from the standard tags.
 //!
 //! The parts, in the order a file is read:
 //!
@@ -26,9 +26,9 @@
 //!   ([`camera_settings`]), the focus point ([`focus`]), the shutter
 //!   count, the shutter used and the APS-C capture setting
 //!   ([`record_9050`]), auto ISO ([`record_9401`]), the lens's
-//!   identifier and firmware ([`lens`]), the temperatures and the
-//!   battery level ([`state`]), and the picture's place in a burst
-//!   ([`sequence_number`]);
+//!   identifier and firmware ([`lens`]), the temperatures, the battery
+//!   level and the shots since power-up ([`state`]), and the picture's
+//!   place in a burst ([`sequence_number`]);
 //! - [`MakerNote::add_entries`] lists the IFD's entries in the raw view.
 //!
 //! The three are the Sony reader's side of the MakerNote readers' trait
@@ -475,8 +475,9 @@ impl Reader for MakerNote {
     /// - **the temperature around the camera**, from the enciphered
     ///   0x9402, on the bodies whose files check it, where the record's
     ///   focus mode agrees with the plain one, and **the camera's own**,
-    ///   from 0x9403, and **the battery level**, from 0x9406, both on the
-    ///   ILCE-7M2 ([`state::read`]);
+    ///   from 0x9403, **the battery level**, from 0x9406, and **the shots
+    ///   since power-up**, from 0x9400, on the ILCE-7M2
+    ///   ([`state::read`]);
     /// - **the picture's place in a burst or bracket**, from the plain
     ///   SequenceNumber ([`sequence_number`]).
     ///
@@ -516,6 +517,7 @@ impl Reader for MakerNote {
         metadata.camera_state.ambient_temperature = state.ambient_temperature;
         metadata.camera_state.camera_temperature = state.camera_temperature;
         metadata.camera_state.battery_level = state.battery_level;
+        metadata.camera_state.shots_since_power_up = state.shots_since_power_up;
         metadata.camera_state.sequence_number = self
             .ifd
             .held(rules::SEQUENCE_NUMBER)
@@ -4742,6 +4744,96 @@ mod tests {
         stored[7] = 57;
         assert_eq!(
             records_state_of("ILCE-7M2", None, &[(0x9406, &stored)], Cipher::None),
+            CameraState::default()
+        );
+    }
+
+    /// A 0x9400 record of 556 bytes, all 0x11 but the shots since
+    /// power-up `count` at bytes 10 to 13 in byte order `order`,
+    /// enciphered, whose first byte as stored is `first`.
+    fn record_9400(order: Order, first: u8, count: u32) -> Vec<u8> {
+        let mut plain = vec![0x11; 556];
+        plain[10..14].copy_from_slice(&order.u32(count));
+        let mut record = cipher::encipher(&plain);
+        record[0] = first;
+        record
+    }
+
+    /// The shots since power-up of a little-endian file of the body
+    /// `model` whose 0x9400 is `record`, read under Sony's cipher.
+    fn shots_of(model: &str, record: &[u8]) -> Option<u32> {
+        records_state_of(model, None, &[(0x9400, record)], Cipher::Sony).shots_since_power_up()
+    }
+
+    #[test]
+    fn the_shots_since_power_up_are_read_on_the_ilce_7m2_but_0() {
+        for count in [1, 2, 123, 0x0102_0304] {
+            assert_eq!(
+                shots_of("ILCE-7M2", &record_9400(Order::Little, 0x24, count)),
+                Some(count),
+                "{count}"
+            );
+        }
+        // A count that includes the picture cannot be 0.
+        assert_eq!(
+            shots_of("ILCE-7M2", &record_9400(Order::Little, 0x24, 0)),
+            None
+        );
+        // The record gives the shots since power-up alone.
+        assert_eq!(
+            records_state_of(
+                "ILCE-7M2",
+                None,
+                &[(0x9400, &record_9400(Order::Little, 0x24, 5))],
+                Cipher::Sony
+            ),
+            CameraState::default().with_shots_since_power_up(5)
+        );
+    }
+
+    #[test]
+    fn a_big_endian_file_gives_the_shots_since_power_up_in_its_order() {
+        let (mut src, makernote) = focus_file(Order::Big, b"", |builder, ifd| {
+            builder.undefined(ifd, 0x9400, &record_9400(Order::Big, 0x24, 0x0102_0304));
+        });
+        let standard = Standard {
+            metadata: Metadata::default()
+                .with_camera(Camera::default().with_recorded_model("ILCE-7M2")),
+            ..Standard::default()
+        };
+        let state = makernote
+            .metadata(&mut src, standard, Picture::Raw, Cipher::Sony)
+            .unwrap()
+            .camera_state()
+            .clone();
+        assert_eq!(state.shots_since_power_up(), Some(0x0102_0304));
+    }
+
+    #[test]
+    fn a_0x9400_of_another_body_or_first_byte_gives_no_shots_since_power_up() {
+        let sound = record_9400(Order::Little, 0x24, 5);
+        // Bodies that store the same first byte, and others.
+        for model in ["ILCE-7S", "ILCE-7RM2", "ILCE-7M3", "ILCE-9", "?"] {
+            assert_eq!(shots_of(model, &sound), None, "{model}");
+        }
+        // Other bodies' first bytes, and a record enciphered twice.
+        for first in [0x26, 0x31, 0x0a] {
+            assert_eq!(
+                shots_of("ILCE-7M2", &record_9400(Order::Little, first, 5)),
+                None,
+                "{first:#04x}"
+            );
+        }
+        assert_eq!(shots_of("ILCE-7M2", &cipher::encipher(&sound)), None);
+        // A record that ends inside the number, and one that ends with it.
+        assert_eq!(shots_of("ILCE-7M2", &sound[..13]), None);
+        assert_eq!(shots_of("ILCE-7M2", &sound[..14]), Some(5));
+        // Under any cipher but Sony's, even where the stored bytes, read
+        // as they are, are a count.
+        let mut stored = sound.clone();
+        stored[10..14].copy_from_slice(&5_u32.to_le_bytes());
+        assert_eq!(
+            records_state_of("ILCE-7M2", None, &[(0x9400, &stored)], Cipher::None),
             CameraState::default()
         );
     }

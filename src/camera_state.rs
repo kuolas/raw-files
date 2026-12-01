@@ -4,8 +4,9 @@
 //!
 //! Besides how it was set, a camera records the state it was in for each
 //! picture, such as how many times it had released its shutter, how
-//! warm it was, how full its battery, how it was held and which frame
-//! of a burst the picture was.
+//! warm it was, how full its battery, how it was held, which frame of a
+//! burst the picture was and how many shots it had taken since it was
+//! switched on.
 //! [`CameraState`] holds these values, and
 //! [`Metadata::camera_state`](crate::Metadata::camera_state) gives them
 //! for a file. They are neither the camera's identity, which
@@ -22,7 +23,8 @@ use crate::rational::Rational;
 /// - the battery level, on the ILCE-7M2;
 /// - how it was held, as its roll, pitch and yaw, on some Nikon bodies;
 /// - the picture's place in a burst or bracket, on Sony and recent Nikon
-///   bodies.
+///   bodies;
+/// - the shots it had taken since it was switched on, on the ILCE-7M2.
 ///
 /// Every value is `None` when the file does not record it or records it
 /// in a way that cannot be read. Each getter says which files give it.
@@ -74,6 +76,7 @@ pub struct CameraState {
     pub(crate) pitch: Option<Rational>,
     pub(crate) yaw: Option<Rational>,
     pub(crate) sequence_number: Option<u32>,
+    pub(crate) shots_since_power_up: Option<u32>,
 }
 
 impl CameraState {
@@ -330,6 +333,29 @@ impl CameraState {
         self.sequence_number
     }
 
+    /// How many shots the camera had taken since it was switched on, this
+    /// picture included, on an ILCE-7M2 file: 1 for the first.
+    ///
+    /// It is the number that Sony's enciphered record 0x9400 holds,
+    /// deciphered. Over 3,161 files of one ILCE-7M2 in the order they
+    /// were taken it rises by one from shot to shot, and starts again at
+    /// 1 when the camera is switched on, never anything else; it reaches
+    /// 123. Each frame of a white balance or DRO bracket counts as a
+    /// shot, though the camera makes the bracket from one exposure, which
+    /// the [`shutter_count`](Self::shutter_count) counts once.
+    ///
+    /// `None` on every other body. Nothing in a file can check this
+    /// value, so it is read only where enough files show how it behaves:
+    /// so far, the ILCE-7M2's. ExifTool's tag documentation says the
+    /// number is valid only for some bodies, and the ILCE-7M3, 7RM3, 7SM3
+    /// and 9M2 hold numbers from 18,197 to 106,457 there. `None` too
+    /// for a record that starts with another byte than the ILCE-7M2's
+    /// measured files write, and for a record that holds 0: a count that
+    /// includes the picture cannot be 0, and no measured file holds it.
+    pub fn shots_since_power_up(&self) -> Option<u32> {
+        self.shots_since_power_up
+    }
+
     /// Sets the shutter count, in place of any set before;
     /// [`shutter_count`](Self::shutter_count) reads it.
     #[must_use]
@@ -406,6 +432,16 @@ impl CameraState {
         self.sequence_number = Some(number);
         self
     }
+
+    /// Sets the shots taken since the camera was switched on, in place of
+    /// any set before;
+    /// [`shots_since_power_up`](Self::shots_since_power_up) reads it.
+    /// The number is kept as given, 0 too.
+    #[must_use]
+    pub fn with_shots_since_power_up(mut self, count: u32) -> Self {
+        self.shots_since_power_up = Some(count);
+        self
+    }
 }
 
 #[cfg(test)]
@@ -424,6 +460,7 @@ mod tests {
         assert_eq!(state.pitch(), None);
         assert_eq!(state.yaw(), None);
         assert_eq!(state.sequence_number(), None);
+        assert_eq!(state.shots_since_power_up(), None);
     }
 
     #[test]
@@ -533,5 +570,23 @@ mod tests {
         );
         let state = empty.with_sequence_number(3).with_sequence_number(0);
         assert_eq!(state.sequence_number(), Some(0));
+    }
+
+    #[test]
+    fn the_shots_since_power_up_are_set_alone_and_replace_the_last() {
+        let empty = CameraState::default();
+        assert_eq!(
+            empty.clone().with_shots_since_power_up(42),
+            CameraState {
+                shots_since_power_up: Some(42),
+                ..empty.clone()
+            }
+        );
+        let state = empty
+            .with_shots_since_power_up(42)
+            .with_sequence_number(2)
+            .with_shots_since_power_up(43);
+        assert_eq!(state.shots_since_power_up(), Some(43));
+        assert_eq!(state.sequence_number(), Some(2));
     }
 }

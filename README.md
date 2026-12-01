@@ -35,8 +35,8 @@ Linux and Windows alike.
     and the mechanical shutter's count on Nikon's newer bodies and
     Sony's newest;
   - the temperature around the camera, on Sony files of the bodies
-    whose files check it, and the camera's own and the battery level
-    on the ILCE-7M2;
+    whose files check it, and the camera's own, the battery level and
+    the shots since power-up on the ILCE-7M2;
   - how the camera was held, as its roll, pitch and yaw, on Nikon D7200,
     Z 9 and Z 30 files;
   - a picture's place in its burst or bracket, on Sony files of most
