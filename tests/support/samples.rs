@@ -400,8 +400,9 @@ pub fn check(sample: &Sample, format: Format, folder: Folder) {
 /// ([`CameraState`](raw_files::CameraState)), not the count: the rows
 /// record by presence what the files record. The rest of the camera's
 /// state is each value the reader must give: the two temperatures in
-/// degrees Celsius, the battery level, and the camera's angles
-/// ([`SampleAngles`]).
+/// degrees Celsius, the battery level, the camera's angles
+/// ([`SampleAngles`]), the picture's place in its burst or bracket and
+/// the shots since power-up.
 ///
 /// The files are public, but the repository holds no camera's or lens's
 /// serial number, so a serial number is recorded by its shape alone and a
@@ -444,6 +445,8 @@ pub struct SampleMetadata {
     pub camera_temperature: Option<i32>,
     pub battery_level: Option<u32>,
     pub angles: Option<SampleAngles>,
+    pub sequence_number: Option<u32>,
+    pub shots_since_power_up: Option<u32>,
     pub settings: SampleSettings,
 }
 
@@ -1255,6 +1258,16 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         [Some(angles.roll), angles.pitch, angles.yaw]
     });
     assert_eq!(angles, expected_angles, "{label}: roll, pitch and yaw");
+    assert_eq!(
+        state.sequence_number(),
+        expected.sequence_number,
+        "{label}: place in a burst"
+    );
+    assert_eq!(
+        state.shots_since_power_up(),
+        expected.shots_since_power_up,
+        "{label}: shots since power-up"
+    );
     // A turned picture's roll says the turn its orientation says.
     if let Some(roll) = state.roll() {
         assert_ne!(

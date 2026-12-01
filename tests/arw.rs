@@ -1649,6 +1649,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -1751,6 +1753,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: Some(1),
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -1856,6 +1860,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: Some(1),
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -1953,6 +1959,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -2050,6 +2058,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -2160,6 +2170,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -2273,6 +2285,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -2370,6 +2384,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Shade),
             color_temperature: None,
@@ -2467,6 +2483,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -2556,6 +2574,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -2650,6 +2670,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -2755,6 +2777,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: Some(4),
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -2868,6 +2892,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: Some(4),
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -2965,6 +2991,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3075,6 +3103,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: Some(1),
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3180,6 +3210,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: Some(1),
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3285,6 +3317,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3401,6 +3435,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3514,6 +3550,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: Some(1),
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3619,6 +3657,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3716,6 +3756,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3826,6 +3868,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -3939,6 +3983,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4052,6 +4098,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4165,6 +4213,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4278,6 +4328,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4391,6 +4443,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4496,6 +4550,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Custom),
             color_temperature: Some(5500),
@@ -4601,6 +4657,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Custom),
             color_temperature: Some(5500),
@@ -4714,6 +4772,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4830,6 +4890,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4946,6 +5008,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5062,6 +5126,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5178,6 +5244,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5294,6 +5362,8 @@ const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5412,6 +5482,8 @@ const LARGE_METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: None,
+        sequence_number: Some(1),
+        shots_since_power_up: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
