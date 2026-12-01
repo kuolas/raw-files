@@ -40,7 +40,7 @@ Some values are recorded only there:
 - the identity of the lens on most Nikon DSLRs, which group 3 of
   [ADR016](adr016-full-metadata-before-raw-data.md) needs to name it;
 - the camera's roll, pitch and yaw, its temperatures and battery
-  level, and a picture's place in a burst;
+  level, and the shots since power-up;
 - the lens's firmware, whether Sony's ISO was automatic, its AF micro
   adjustment, and
   Nikon's menu and custom settings.

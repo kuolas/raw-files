@@ -347,5 +347,9 @@ and do not change it.
   point rather than replace it: comparing it with the sharpest area they
   find shows a body that focuses in front of or behind the subject.
 - A culler that takes the point of another frame of a burst needs to
-  know which files form a burst, which raw-files does not report; that
-  would be a metadata field of its own, added beside `Focus`.
+  know which files form a burst. raw-files gives each picture's place
+  in its burst or bracket, `CameraState::sequence_number`
+  ([ADR011](adr011-metadata-from-standard-tags.md)), and not which
+  files form one: along one camera's files in capture order, each 1
+  starts a burst, and a file with no number stands alone. Sony's
+  number counts a bracket's frames too.
