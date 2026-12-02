@@ -64,6 +64,9 @@ as on the pages read. Sony's α is the Greek small letter alpha, U+03B1.
 
 ## 2. Makers
 
+A maker of lenses alone, such as Sigma, is on the page of
+[lens names](lens-names.md#2-makers).
+
 A maker is recognized from its whole Make text, case included; any
 other text, such as `Sony` or `NIKON` followed by more words, names no
 maker.
