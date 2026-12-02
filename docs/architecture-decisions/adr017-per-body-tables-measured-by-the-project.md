@@ -148,9 +148,8 @@ Rejected:
   For the ciphers' tables it is
   [ADR025](adr025-enciphered-and-encrypted-blocks.md), which measures
   them on files.
-- Tables of lens names, which
-  [ADR016](adr016-full-metadata-before-raw-data.md) names among the
-  metadata still to read and leaves to their own decision.
+- The table of lens names, which
+  [ADR022](adr022-names-as-their-makers-write-them.md) decides.
 - The terms of a table taken from another project in cooperation with
   it: the decision that allows one records that project's agreement,
   the license, the attribution and how raw-files checks the values it

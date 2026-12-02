@@ -222,8 +222,8 @@ We rejected:
   once their layouts are checked as this record asks, in work of their
   own.
 - **A lens's name.** The blocks give the lens's identity; a name needs a
-  table of lenses, which [ADR016](adr016-full-metadata-before-raw-data.md)
-  leaves to a decision of its own.
+  table of lenses, which
+  [ADR022](adr022-names-as-their-makers-write-them.md) decides.
 - **Filling the first table from more public files.** Each new file
   with an empty entry is read by its own key until then.
 

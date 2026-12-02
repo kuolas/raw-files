@@ -132,8 +132,8 @@ Rejected:
 - How an enciphered or encrypted block is read: that is the decision the
   second point above calls for,
   [ADR025](adr025-enciphered-and-encrypted-blocks.md).
-- Where a table of lenses comes from
-  ([ADR013](adr013-clean-room-and-third-party-code.md)).
+- Where a table of lenses comes from: that is
+  [ADR022](adr022-names-as-their-makers-write-them.md)'s decision.
 - The order of the groups within full metadata, and the order of the
   formats after NEF and ARW, which the roadmap keeps.
 - Anything about raw sensor data and the developed image, which
