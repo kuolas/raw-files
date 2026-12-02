@@ -357,6 +357,7 @@ sensor data. [S][1]
 | 0x004F | ColorTemperatureAuto | u16 | the color temperature, in kelvin, of the white balance the camera applied: the Z 9 records it under every setting, the D850 and the Z fc write 0 under daylight; on the D5, D850, D780 and every Z body **[F]** | metadata |
 | 0x0051 | (unnamed, Z bodies) | undef | NEFCompression as a u16 at byte 10; byte order disputed (see the note below). Present on the Z 6 (2018) too, and on the Z f, Z6III, Z 9, Z5II and Z50II (files 3587, 6887, 7808 to 7810, 7812, 7813, 5146 to 5148, 7735, 7736, 7767, 7770); absent on the Z fc (2021) and Z 30 (2022), which write 0x0093 instead (files 8559, 5812). Byte 10, read as a u16 in the MakerNote's byte order, little-endian on the three Z 9 files, is 3 (lossless) on the Z 9's lossless file, 14 (HE\*) on its HE\* file and 13 (HE) on its HE file (files 5146 to 5148) **[F]** | full metadata, raw data |
 | 0x0056 | MakerNotes0x56 | undef | 16 bytes from `0100`: the picture's place in its burst as a u32 at byte 8, 0 for a picture taken alone; on 41 public files of the Z 8, Z 9, Z f, Z5II, Z6III and Z50II; [section 8.10](#810-more-capture-settings) **[F]** | full metadata |
+| 0x0083 | LensType | byte | bits: 0 MF, 1 D, 2 G, 3 VR, 4 "1", 5 FT-1, 6 E, 7 AF-P [S][1]; equal to the eighth byte of an F-mount identifier on all 163 public and 44,272 of my files that hold one. [F] The [lens names](../lens-names.md#7-the-text-built-from-a-lenss-range) read bits 1, 2, 3 and 6 | metadata (lens) |
 | 0x0084 | Lens | rational[4] | the lens's shortest and longest focal length and the widest aperture at each; on every checked body with interchangeable lenses, from the D1H on; equal to Exif LensSpecification wherever both exist **[F]** | metadata |
 | 0x0087 | FlashMode | u8 | whether and how the flash fired; not read, since it contradicts Exif's "fired" on hundreds of files ([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)); [section 8.7](#87-camera-settings) **[F]** | full metadata |
 | 0x0088 | AFInfo | undef[4] | area mode, the number of the focus point and a mask of the points in focus; no position. The only focus data of the checked bodies without AFInfo2: the D1H, D70, D100, D200 and Coolpix E5700 and P7800, and written by no checked body that has AFInfo2 **[F]**; its first byte, the area mode, will be read; [section 8.6](#86-focus-point) | focus points, full metadata |
@@ -629,8 +630,9 @@ Neither is needed for previews or for decoding. raw-files reads what
 they hold value by value, where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)):
 
-- from LensData, the lens's identifier, which it keeps inside the
-  library for the lens's name to come, and a Z lens's firmware;
+- from LensData, the lens's identifier, which raw-files will give as
+  recorded and will name a lens from
+  ([lens names](../lens-names.md)), and a Z lens's firmware;
 - from ShotInfo, the camera's roll, pitch and yaw.
 
 Every count below is public / mine unless it says otherwise, measured
@@ -1006,7 +1008,7 @@ them only in the MakerNote, in plain form. **[F]**
 |---|---|---|---|
 | Body serial number | 0xA431 BodySerialNumber | 0x001D SerialNumber | Exif from the D780 and Z 6 on (files 3827, 3587); MakerNote from the D300 on, blank on the D200 |
 | ISO | 0x8827 PhotographicSensitivity, called ISOSpeedRatings up to Exif 2.21 | 0x0002 ISO, `[0, ISO]` | Exif on every checked body except the D1H, D1X, D100, D70, D700 and E5700; the first four have it in the MakerNote |
-| Lens model | 0xA434 LensModel | none in plain text | the D780, Z 6 and later, and the Nikon 1 J1 (file 2956) |
+| Lens model | 0xA434 LensModel | none in plain text; LensData's identifier will name it where the table of lenses has a row ([lens names](../lens-names.md)) | the D780, Z 6 and later, and the Nikon 1 J1 (file 2956) |
 | Lens range | 0xA432 LensSpecification | 0x0084 Lens | Exif from the D780 and Z 6 on; MakerNote on every body with interchangeable lenses, equal to Exif where both exist |
 | Lens make, serial | 0xA433 LensMake, 0xA435 LensSerialNumber | none | the D780 and Z bodies; LensMake is empty for the D780's F-mount lens and the Z f's third-party lens (files 3827, 6887) |
 
@@ -3405,6 +3407,7 @@ lens's firmware by a program of its own: **[F]**
 | The camera's roll, pitch and yaw, on bodies other than the Z 9, D7200 and Z 30 | ShotInfo's orientation record, from version 0231 | 144 / 0 | every file of those bodies is upright, so no file singles the place out; the D4S's record is all zero on its 7 files ([section 7](#7-lensdata-and-shotinfo)) |
 | A Z lens behind a teleconverter: its identifier and firmware | LensData 08xx | 0 / 0 | Exif may record the longer focal length, which the check would take for a disagreement; no measured file shows such a lens ([section 7](#7-lensdata-and-shotinfo)) |
 | The D7200's pitch and yaw | the second and third number of ShotInfo's orientation record | 4 / 10,590 | `FFFFFFFF` on every file: the body records the roll alone |
+| The lens's name, where the table of lenses has no row | LensData's identifier ([lens names](../lens-names.md#5-identifiers-without-a-name)) | 138 F-mount and 81 Z-mount / 335, on 2 December 2026 | an F-mount lens needs a statement and its maker's page; a Z-mount lens states itself, and its maker's page is not read yet |
 | The Nikon 1's lens model text | LensData 0401 at byte 394, 0402 at 395, 0403 at 684 | 15 / 0 | a copy of Exif's LensModel on 14 files; on a V1 behind the FT1 adapter it names the adapter, where Exif names the lens |
 | ShotInfo's firmware version | ShotInfo bytes 4 to 7, or 4 to 8, from 0210 | 228 / 30,524 | a copy of IFD0's Software |
 | ShotInfo's shutter count | ShotInfo, at a place that changes with the body | 247 / 30,909 | a copy of 0x00A7 |
