@@ -1569,7 +1569,8 @@ impl Lens {
     /// - a file that does not hold the record, as the NEX-3's, NEX-5's and
     ///   NEX-C3's;
     /// - a record that holds no lens number, as with a manual lens, and on
-    ///   most of the ILCE-7RM2's measured files.
+    ///   most of the ILCE-7RM2's measured files;
+    /// - a version of 0, which no measured file holds.
     pub fn firmware(&self) -> Option<FirmwareVersion> {
         self.firmware
     }

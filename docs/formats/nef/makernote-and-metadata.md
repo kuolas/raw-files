@@ -673,7 +673,8 @@ check:
 
 The lens's firmware is read as two numbers from the documented
 little-endian value, the high byte first: 1.00 and 1.01. Which byte is
-the major number is not documented. [I]
+the major number is not documented. [I] A value of 0, which no file
+holds, gives none.
 
 **The lens's identifier.** raw-files reads it when the file is opened,
 from LensData read whole, decrypted with the file's key
