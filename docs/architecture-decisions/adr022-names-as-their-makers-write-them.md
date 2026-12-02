@@ -7,8 +7,8 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-02
-- Revision: 2, 2026-11-20
-- Issue: #49; a body's published facts #214
+- Revision: 3, 2026-12-02
+- Issue: #49; a body's published facts #214; the lens by name #263
 
 ## Context
 
@@ -45,6 +45,27 @@ none, and 141 record no raw size. Like a name, each fact is published by
 the maker, in a specification or a manual. Only the text that
 identifies the body is in its files.
 
+A lens is another such case. Most Nikon DSLRs record no lens model: of
+the 294 public Nikon files measured, 182 hold none. 147 of those hold an
+identifier, which the lens reports to the camera to say which lens it
+is. Measured on the public files and on mine:
+
+- The first byte of an F-mount identifier is the lens number. The 49
+  F-mount identifiers hold 40 lens numbers, and eight of those numbers
+  sit on two or three identifiers.
+- Three pairs of identifiers differ in one byte alone.
+- An identifier reads the same on several bodies. One public identifier
+  is on the D2Hs, D300, D5100 and Z fc. My own 70-300 mm lens reads the
+  same on a D600, a D7200 and a Z 9.
+- 50 public identifiers sit beside a recorded model. None sits beside
+  two, and no model beside two identifiers.
+
+No list of identifiers that a maker publishes was found. Other readers
+join an identifier to a lens with tables of their own. ADR017 names a
+lens recorded only as an identifier among the facts that can only come
+from outside the file. ExifTool's tag documentation also says that a
+Sony A-mount lens and its later version may share one number.
+
 [ADR017](adr017-per-body-tables-measured-by-the-project.md) builds every
 per-body table from the project's own measurements, and takes none from
 another project. A table of names is a per-body table, but nothing in it
@@ -65,6 +86,12 @@ of its maker that states it. Both are recorded in the format notes
 before the code, on a page of their own
 ([camera-names.md](../formats/camera-names.md)). That page gives each
 listed body's name, sensor format and offer of raw sizes.
+
+A lens enters the table of lenses with **a file, a statement and a
+document**. The file shows its identifier. The statement says which lens
+that is. The document, its maker's own, gives its name. The notes record
+all three, on a page of their own too
+([lens-names.md](../formats/lens-names.md)).
 
 - **The file.** The Make and Model texts an entry is looked up by come
   from a file the project has read: a public sample, a fixture, or my
@@ -90,13 +117,42 @@ listed body's name, sensor format and offer of raw sizes.
 - **The body by its maker and its text.** A name is looked up by the
   maker and the recorded Model text together, exactly, so that a Model
   text two makers might both write cannot give the other's name.
+- **The lens by its whole identifier.** A row is found by the identifier
+  exactly as recorded, on any body. That is all the bytes of an F-mount
+  one, or a Z-mount or an E-mount lens's number. No byte is left out, so
+  several rows may give one name.
+- **Who may say which lens it is.** A person may: I, of a lens of my own,
+  or a contributor, whom the row credits
+  ([ADR017](adr017-per-body-tables-measured-by-the-project.md)). The lens
+  itself may too. A Z-mount or an E-mount lens reports its name, and the
+  file records it beside the identifier. The text a Nikon body builds
+  for an F-mount lens, such as `VR 24-120mm f/4G`, is no statement: it
+  does not single out one lens.
+- **One name per identifier.** A file and a statement may show a second
+  lens under an identifier the table holds. The row is then removed, and
+  the notes list both lenses. Until then, a lens that reports the same
+  identifier gets the first one's name.
+- **The lens's name as its maker's page writes it.** A brand the maker
+  writes inside the name stays: `AF-S DX NIKKOR 35mm f/1.8G`. The company
+  is not part of it, and the row gives it as the lens's maker.
+- **A name that differs by language.** Where a maker's product pages in
+  two languages write a name differently, the English page's is taken.
+  The notes record the other.
+- **A maker of lenses alone** has its name from its own documents, as any
+  maker has. It has no Make text until a camera's file shows one. A lens's
+  recorded LensMake names no maker in the table.
+- **No row for a Sony A-mount number.** Two versions of one lens may
+  share one, and the number may be an adapter's, so it names no lens. The
+  notes count the files.
 - **No other project's table.** No name is taken from another reader's
   table, whatever its license, nor from a retailer, a review or an
   encyclopedia. Other readers may be run on a file to see its Model
   text, as [ADR013](adr013-clean-room-and-third-party-code.md) allows,
-  never to take a name.
-- **A body not listed has no name**, and a body whose maker's document
-  cannot be found stays out of the table; the notes name it and why. A
+  never to take a name. For lenses, no list of lenses in another
+  reader's documentation is read either, to add a row or to remove one.
+- **A body or a lens not listed has no name.** One whose maker's
+  document cannot be found stays out of the table; the notes name it and
+  why. A
   fact no document of the maker states is left out, and the setting it
   would fill stays as the file records it.
 
@@ -114,6 +170,31 @@ Rejected:
 - **The maker's manual over its product pages** where they differ. A
   manual's cover may give the name only as a logo, and Sony's product
   pages write the names as its marketing does.
+- **Another reader's output or list for the lens.** A reader run on each
+  file would say which lens an identifier belongs to. Its answer is its
+  own table's. A list in its documentation is no better: no reader of
+  the notes could check a row against the lens.
+- **An F-mount key without a byte**, such as the MCU version. It would
+  name an identifier that no stated file shows.
+- **The lens number with the range as the key.** Identifiers that share
+  both may differ in another byte. Two public 18-200 f/3.5-5.6 ones
+  differ in the MCU version. A row would name a lens no statement covers.
+- **A row from a body's built text.** It is the body's description of
+  the range and the lens type. Lenses with the same two get the same
+  text.
+- **Rows for Sony's A-mount numbers**, from the numbers that newer bodies
+  pair with a text. Two of the three such texts are bare ranges, and a
+  later version of a lens may share its number.
+- **The first lens stated keeping the row** when a second lens shows the
+  same identifier. The name would be wrong for the second.
+- **The company inside the lens's name.** Nikon's page writes its brand
+  inside the name and the company outside it, and Sigma's leaves the
+  company out.
+- **The lens's maker from the recorded LensMake.** Only 78 public
+  files record one, all `NIKON` on Z-mount lenses, and none of mine does.
+  Every other lens would still need the row.
+- **A record of its own for the table of lenses.** Its rule would repeat
+  this one, with a statement added.
 - **The facts' evidence rule in the record of the settings alone.** A
   table's evidence would then be decided in two records, away from the
   record that decides the table of names it extends.
@@ -122,8 +203,10 @@ Rejected:
 
 ## What this decision does not cover
 
-- Lens names, which a table of lenses is to give under the decisions of
-  full metadata ([ADR016](adr016-full-metadata-before-raw-data.md)).
+- How a lens's identifier is read, and when it passes its checks
+  ([ADR025](adr025-enciphered-and-encrypted-blocks.md)), and the text to
+  show for a lens
+  ([ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md)).
 - Who built a body sold under another maker's name, such as
   Hasselblad's Lunar: a fact for full metadata, from the files.
 - Names that differ by region for one Model text; a body that writes a
@@ -140,7 +223,14 @@ Rejected:
 
 - The table grows one body at a time, each with a file and a maker's
   document; the notes are the audit trail, and a reader can open the
-  document an entry cites.
+  document an entry cites. The table of lenses grows one lens at a time,
+  each with a file, a statement and a maker's document.
+- A lens's name may be another lens's that reports the same identifier,
+  until a file and a statement show it. A caller reads `identifier()` to
+  tell lenses apart by what the file records.
+- A lens with no statement has no name, however common it is. Its text
+  to show is then the recorded model, where its file records one, or a
+  text built from its range.
 - A body with no file among the samples, the fixtures and my own files
   has no name, however well known it is. The table gives it no sensor
   format or raw size either.
