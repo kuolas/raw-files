@@ -195,16 +195,21 @@ read where the files check it
 - on `Lens`: the version of the lens's firmware.
 
 A Nikon lens's identifier is read from LensData, and a Sony lens's from
-its MakerNote. Both are kept for the lens by name. `Exposure` also gives
-the subject distance, from Exif alone: no documentation gives the scale
-of the distance LensData holds. The format notes say what each file
+its MakerNote. Both will be given as recorded. A lens the table of lenses
+has will also have its maker and its name, and a text to show will name
+what it can. An A-mount number will name no lens. The page of
+[lens names](formats/lens-names.md) describes it
+([#263](https://github.com/kuolas/raw-files/issues/263)).
+`Exposure` also gives the subject distance, from Exif alone: no
+documentation gives the scale of the distance LensData holds. The format
+notes say what each file
 records, and name what raw-files does not read
 ([NEF](formats/nef/makernote-and-metadata.md#125-what-the-view-leaves-out),
 [ARW](formats/arw/makernote-and-metadata.md#145-what-the-view-leaves-out)).
 
 These groups of values follow, each read from the same directories:
 
-- the lens by name;
+- the lens by name ([#263](https://github.com/kuolas/raw-files/issues/263));
 - Nikon's menu and custom settings, which the encrypted ShotInfo holds
   ([#247](https://github.com/kuolas/raw-files/issues/247)), each where
   the files check it;
@@ -320,7 +325,9 @@ release's changes.
   ([#247](https://github.com/kuolas/raw-files/issues/247)).
 - **Next**: more of full metadata, group by group
   ([#50](https://github.com/kuolas/raw-files/issues/50)), beginning with
-  the lens by name, then Nikon's menu and custom settings
+  the lens by name
+  ([#263](https://github.com/kuolas/raw-files/issues/263)), then Nikon's
+  menu and custom settings
   ([#247](https://github.com/kuolas/raw-files/issues/247)).
 
 ## Open questions

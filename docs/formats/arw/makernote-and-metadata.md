@@ -654,9 +654,10 @@ that passes, these fields are read:
   on the ILCE-7RM2, 7RM3, 6400A, 1M2, 7RM5, ZV-E1 and ILME-FX2, where
   the lens number waits for a check of its own.
 
-  raw-files keeps the E-mount number inside the library, for the lens's
-  name to come. It reads it file by file, where 0x940C's number, not 0,
-  equals a second record's for an E-mount lens. That record is 0x9050,
+  raw-files will give the E-mount number as recorded, and name a lens
+  from it ([lens names](../lens-names.md)). It reads it file by file,
+  where 0x940C's number, not 0, equals a second record's for an E-mount
+  lens. That record is 0x9050,
   on the bodies of layouts a and b as documented: byte 261 holds 2 and
   the number is at 263. Else it is 0x9416: byte 74 holds 2 and the
   number is at 75. Measured
@@ -1399,16 +1400,17 @@ in the samples marks APS-C mode except the smaller size. [F]
 - **MakerNote 0xB02A LensSpec** holds a flags byte, the focal and aperture
   range in BCD, and a second flags byte. [S][1][9]
 - E-mount lens IDs (LensType2) live only in enciphered blocks: 0x9050,
-  0x940C and 0x9416. [S][16] raw-files keeps the number, and the
-  A-mount number of 0xB027, inside the library for the lens's name to
-  come, where the records agree
-  ([section 4](#what-the-deciphered-blocks-hold)).
+  0x940C and 0x9416. [S][16] raw-files will give the number, and the
+  A-mount number of 0xB027, where the records agree
+  ([section 4](#what-the-deciphered-blocks-hold)). It will name a lens
+  from an E-mount number, and none from an A-mount number
+  ([lens names](../lens-names.md)).
 - ExifTool's composite LensID combines LensType, LensType2 and LensSpec. Its
   lens table is not something to copy. [S][4]
 
-**The samples overturn LensSpec as a fallback.** [F] Wherever 0xB02A is
-not all zeros, Exif LensSpecification (0xA432 [P][30] (4.6.6.9.4,
-p. 79)) describes the same lens;
+**The samples overturn LensSpec as a fallback.** [F] On the files of the
+set, wherever 0xB02A is not all zeros, Exif LensSpecification (0xA432
+[P][30] (4.6.6.9.4, p. 79)) describes the same lens;
 every body from the NEX-5 and SLT-A55 on writes it, the fixed-lens RX100
 and RX100M6 included, except with the ILCE-7S's manual lens (1582).
 LensSpec is all zeros on the A200, A700 and A900 (files 2271, 2521, 5858),
@@ -1421,6 +1423,10 @@ lengths, 28 to 100 mm on the RX100 (5811) and 24 to 200 mm on the RX100M6
 lens from the Exif tags only: LensModel when present and not `----`, and
 the LensSpecification range. FNumber and FocalLength are `0/10` with the
 manual lens (1582), which means unknown. [F] ([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md))
+
+Outside the set, two public files hold a range in LensSpec and none in
+Exif: the DSLR-A500's and the A550's, measured on 2 December 2026. [F]
+raw-files does not read it.
 
 ### 9.6 Focus point
 
@@ -2781,10 +2787,11 @@ raw-files decided this in
 [ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md),
 which differs from the list below in three points. It reads Sony's
 MakerNote only for the focus point, the camera settings, and the lens's
-number and firmware, never for the lens's model or range, so those come
-from the Exif tags alone (items 2 and 5): LensSpec adds no range the
-Exif tags lack and is the 35 mm equivalent on the RX100 family
-([section 9.5](#95-lens)), and ModelID waits for a caller who needs it. And the
+number and firmware, never for the lens's recorded model or range, so
+those come from the Exif tags alone (items 2 and 5): LensSpec adds a
+range the Exif tags lack on two public files only, and is the 35 mm
+equivalent on the RX100 family ([section 9.5](#95-lens)), and ModelID
+waits for a caller who needs it. And the
 image size is the DefaultCrop when it lies inside the stored size, else
 the stored size, without SonyCrop or 0x7038 (item 3). Text is also
 trimmed of spaces at both ends, not only trailing ones as in
@@ -3232,6 +3239,9 @@ lens's firmware by a program of its own: **[F]**
   - the lens number, and with it the lens's firmware, where no second
     record confirms 0x940C's number, or it holds 0, or the body writes
     none: 56 of the 144 public files with an E-mount lens;
+  - a lens's name, from an E-mount number the table of lenses has no row
+    for (24 numbers on 86 public files), and from every A-mount number
+    ([lens names](../lens-names.md));
   - auto ISO on the 0x9401 versions that do not pass, on bodies no
     measured file shows, and where a 0 has no bounds (2 / 376 files);
   - the shots since power-up, the camera's temperature and the battery
