@@ -37,11 +37,13 @@ where. What a file shows is tagged **[F]**.
 | The directories a file holds | Counted on the same kinds of file | [makernote-and-metadata.md, section 14](makernote-and-metadata.md#14-the-directories-a-file-holds) |
 | The XMP packet and the IPTC block | Counted on the ARW-family files of raw.pixls.us and on my own. Each property and dataset of IPTC Core is marked as observed on files or documented only. The tests check each sample's packet: its property count, its namespaces, its rating and its IPTC Core values. No committed or downloaded sample holds an IPTC block or an IPTC Core value, so the tests check those on files built in the tests | [The XMP and IPTC notes](../xmp-and-iptc.md), which give the counts; where the packet lies: [makernote-and-metadata.md, section 14.5](makernote-and-metadata.md#145-what-the-view-leaves-out) |
 | The two ciphers and the SR2 keystream | Measured on the ARW-family files of raw.pixls.us and on my own: the keystream on the 207 public files that have an SR2SubIFD, the MakerNote cipher on every enciphered block, and each field's check by body | [makernote-and-metadata.md, sections 3 to 6](makernote-and-metadata.md#3-two-ciphers); the checks: [section 4, "What the deciphered blocks hold"](makernote-and-metadata.md#what-the-deciphered-blocks-hold) |
+| What only the enciphered records hold: the shutter count and the shutter used, the APS-C capture setting, auto ISO, the temperatures, the battery level, the shots since power-up, and the lens's number and firmware | Counted on the same files. The tests check each value on the CI set, the shutter count by its presence alone. The set holds no ILCE-7M2 file, so the values only that body gives are checked on files built in the tests | The same section, and [section 14.4](makernote-and-metadata.md#144-the-enciphered-records) for what the files give |
+| The place in a burst or bracket, from a plain tag | Counted on the ARW-family files of raw.pixls.us and on my own. The tests check each value on the CI set | [makernote-and-metadata.md, section 9.10](makernote-and-metadata.md#910-more-capture-settings) |
 | The raw data | Files of the CI set, with scripts kept outside the repository: the cRAW blocks of 15 files, ARW1 on two, the other layouts on one each, the tile headers of four lossless Bayer files and of the M and S files, and the SRF key chain of one | [raw-data.md](raw-data.md); the checks: [research-record.md, "Cross-checks made"](research-record.md#cross-checks-made) |
 
 A topic the table does not list is checked only where its page tags a
 fact **[F]**. raw-files deciphers the MakerNote's records for the values
-the files check, the shutter count and the shutter used among them
+the files check
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 The SR2 keystream and the decoding of the raw data are not in raw-files
 yet. The previews and the focus point need neither, and it walks
@@ -199,7 +201,7 @@ Sources give the URL and SHA-256 of the files it cites, and
     what each records, the camera settings, and the enciphered blocks with
     what they hold.
   - [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md),
-    for how an enciphered block will be read.
+    for how an enciphered block is read.
 - **Focus points:**
   - [makernote-and-metadata.md](makernote-and-metadata.md), the focus
     point section, with what the samples cover and what they do not.

@@ -77,7 +77,9 @@ raw-files gives these steps of it:
    ([ADR023](architecture-decisions/adr023-every-entry-a-file-records.md)).
    A `Directory` names each directory walked. An entry's tag comes with
    the name a published specification gives it, where one does
-   ([the tag names](formats/tag-names.md)).
+   ([the tag names](formats/tag-names.md)). A MakerNote record that a
+   maker enciphers or encrypts is read deciphered by
+   `CameraFile::read_deciphered_value`.
 2. **Who made a picture**, from `Metadata::authorship` and
    `Camera::owner_name`: the artist, the copyright notice and the other
    texts `Authorship` lists, and the camera owner's name.
@@ -176,21 +178,36 @@ and name what raw-files does not read
 ([ADR011](architecture-decisions/adr011-metadata-from-standard-tags.md),
 [#247](https://github.com/kuolas/raw-files/issues/247)):
 
-- the shutter counts. Nikon records them in plain tags. Sony records
-  its count only in an enciphered record, read where the files check it
-  ([ADR025](architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)),
-  and the shutter used comes from the same record;
-- the temperature around the camera, the camera's own and the battery
-  level, from Sony's enciphered records;
-- the camera's roll, pitch and yaw, from Nikon's encrypted ShotInfo.
+- the shutter counts, from Nikon's plain tags and an enciphered record
+  of Sony's;
+- the temperature around the camera, the camera's own, the battery
+  level and the shots since power-up, from Sony's enciphered records;
+- the camera's roll, pitch and yaw, from Nikon's encrypted ShotInfo;
+- the picture's place in a burst or bracket, from both makers' plain
+  tags.
+
+**What else a maker records only in enciphered or encrypted blocks** is
+read where the files check it
+([ADR025](architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)):
+
+- on `CameraSettings`, for Sony files: the shutter used, the APS-C
+  capture setting and auto ISO;
+- on `Lens`: the version of the lens's firmware.
+
+A Nikon lens's identifier is read from LensData, and a Sony lens's from
+its MakerNote. Both are kept for the lens by name. `Exposure` also gives
+the subject distance, from Exif alone: no documentation gives the scale
+of the distance LensData holds. The format notes say what each file
+records, and name what raw-files does not read
+([NEF](formats/nef/makernote-and-metadata.md#125-what-the-view-leaves-out),
+[ARW](formats/arw/makernote-and-metadata.md#145-what-the-view-leaves-out)).
 
 These groups of values follow, each read from the same directories:
 
-- the rest of what a maker records only in enciphered or encrypted
-  blocks, the rest of the camera's state among it
-  ([#247](https://github.com/kuolas/raw-files/issues/247)), each value
-  where the files check it, as for the shutter counts;
 - the lens by name;
+- Nikon's menu and custom settings, which the encrypted ShotInfo holds
+  ([#247](https://github.com/kuolas/raw-files/issues/247)), each where
+  the files check it;
 - what editing software, such as Nikon's, writes into the file.
 
 ### Focus points
@@ -296,14 +313,15 @@ release's changes.
   more capture settings
   ([#214](https://github.com/kuolas/raw-files/issues/214)), how the
   camera made its JPEG
-  ([#230](https://github.com/kuolas/raw-files/issues/230)), and the XMP
+  ([#230](https://github.com/kuolas/raw-files/issues/230)), the XMP
   and IPTC fields
-  ([#237](https://github.com/kuolas/raw-files/issues/237)).
+  ([#237](https://github.com/kuolas/raw-files/issues/237)), and what
+  enciphered and encrypted blocks hold, the camera's state among it
+  ([#247](https://github.com/kuolas/raw-files/issues/247)).
 - **Next**: more of full metadata, group by group
   ([#50](https://github.com/kuolas/raw-files/issues/50)), beginning with
-  the values only enciphered or encrypted blocks hold
-  ([#247](https://github.com/kuolas/raw-files/issues/247)), then the
-  lens by name.
+  the lens by name, then Nikon's menu and custom settings
+  ([#247](https://github.com/kuolas/raw-files/issues/247)).
 
 ## Open questions
 

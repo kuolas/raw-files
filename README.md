@@ -31,16 +31,6 @@ Linux and Windows alike.
     the map datum;
   - the lens, and the version of the firmware of a Nikon Z lens or a
     Sony E-mount lens;
-  - the shutter count, on Nikon files and on Sony files of most bodies,
-    and the mechanical shutter's count on Nikon's newer bodies and
-    Sony's newest;
-  - the temperature around the camera, on Sony files of the bodies
-    whose files check it, and the camera's own, the battery level and
-    the shots since power-up on the ILCE-7M2;
-  - how the camera was held, as its roll, pitch and yaw, on Nikon D7200,
-    Z 9 and Z 30 files;
-  - a picture's place in its burst or bracket, on Sony files of most
-    bodies and on the recent Nikon Z bodies' files;
   - the exposure, with the focal length in 35 mm terms and the subject
     distance;
   - the orientation;
@@ -98,8 +88,23 @@ Linux and Windows alike.
     Sony files the Scene Selection, such as Intelligent Auto;
   - [`CameraSettings`](https://docs.rs/raw-files/latest/raw_files/struct.CameraSettings.html)
     says which a maker's files leave out: Sony's give no image area or
-    raw image size, and the shutter only on the bodies whose files check
-    the enciphered record that holds it.
+    raw image size, and the shutter and auto ISO only on the bodies
+    whose files check the enciphered record that holds each.
+- **The camera's state.** What state the camera was in when it took the
+  picture.
+  - the shutter count, on Nikon files and on Sony files of the bodies
+    whose files check it, and the mechanical shutter's count on Nikon's
+    newer bodies and on four of Sony's newest;
+  - the temperature around the camera, on Sony files of the bodies
+    whose files check it;
+  - the camera's own temperature, the battery level and the shots since
+    power-up, on ILCE-7M2 files;
+  - how the camera was held, as its roll, pitch and yaw, on Nikon D7200,
+    Z 9 and Z 30 files;
+  - a picture's place in its burst or bracket, on Sony files of most
+    bodies and on the recent Nikon Z bodies' files;
+  - [`CameraState`](https://docs.rs/raw-files/latest/raw_files/struct.CameraState.html)
+    says which files give each.
 - **The focus point.** Where the camera focused, ready to place on any
   preview.
   - Nikon mirrorless bodies, Nikon DSLRs in live view and Sony bodies
