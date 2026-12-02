@@ -462,7 +462,7 @@ of the same file. **[F]**
 
 | Tag | Plain versions | Encrypted versions | Decrypt from byte |
 |---|---|---|---|
-| 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 files; 14 public Coolpix files hold a block whose first bytes are not digits | 02xx (0204 to 0246) and 08xx (0800 to 0811): 247 / 30,909 | 4; confirmed by the firmware's version from byte 4, from 0210 on |
+| 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 files; 14 public Coolpix files hold a block whose first bytes are not digits | 02xx (0204 to 0246, but 0237, which no file holds) and 08xx (0800 to 0811): 247 / 30,909 | 4; confirmed by the firmware's version from byte 4, from 0210 on |
 | 0x0097 ColorBalance | 0100, 0102, 0103; and the Coolpix 0500 and 0502, whose white balance lies as recorded: 10 / 0 | 0204 to 0228, 0400 to 0405, 0800 to 0803: 262 / 30,941 | 284 at 0204, 0206 to 0217 and 0220; 4 at 0218, 0219, 0221 to 0224 and 0400 to 0405; confirmed by 0x000C's levels on 28,424 files. Not confirmed, where 0x000C's levels are not in 1/256 steps and were not compared: 0205 (4, as the sources give [S]), 0225 to 0228 (284 [S]); and 0601 and 08xx, whose start no source gives |
 | 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | 4; confirmed by the lens's range on every file that records one |
 
@@ -3368,7 +3368,7 @@ here holds. By the rule of section 4, on these files, public / mine:
 
 | Record | Plain versions | Encrypted versions | No version |
 |---|---|---|---|
-| 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 | 02xx (0204 to 0246) and 08xx (0800 to 0811): 247 / 30,909 | 14 / 0, Coolpix bodies |
+| 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 | 02xx (0204 to 0246, but 0237) and 08xx (0800 to 0811): 247 / 30,909 | 14 / 0, Coolpix bodies |
 | 0x0097 ColorBalance | 0100, 0102, 0103, 0500, 0502: 10 / 0 | 0204 to 0228, 0400 to 0405, 0800 to 0803: 262 / 30,941; 0601 is not known | none |
 | 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | none |
 
