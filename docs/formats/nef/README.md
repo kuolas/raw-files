@@ -10,9 +10,8 @@ maintains raw-files, writing about my own cameras and shots: they stay
 private, and are cited by counts or by frame numbers.
 
 These pages support the [roadmap](../../ROADMAP.md)'s capabilities for NEF
-files: previews; metadata, both what raw-files reads from the plain
-tags and full metadata, which is still open; focus points; and raw
-sensor data.
+files: previews; metadata, both what raw-files reads and full metadata,
+which is still open; focus points; and raw sensor data.
 
 ## Status
 
@@ -36,7 +35,8 @@ is tagged **[F]**.
 | The directories a file holds | Counted on the same kinds of file | [makernote-and-metadata.md, section 12](makernote-and-metadata.md#12-the-directories-a-file-holds) |
 | The XMP packet and the IPTC block | Counted on the NEF and NRW files of raw.pixls.us and on my own. Each property and dataset of IPTC Core is marked as observed on files or documented only. The tests check each sample's packet: its property count, its namespaces, its rating and its IPTC Core values. No committed or downloaded sample holds an IPTC block or an IPTC Core value, so the tests check those on files built in the tests | [The XMP and IPTC notes](../xmp-and-iptc.md), which give the counts; where the packet lies: [makernote-and-metadata.md, section 12.5](makernote-and-metadata.md#125-what-the-view-leaves-out) |
 | The raw data | Only the raw IFD's tags, the compression tags and the first bytes of the Z 9's strip; no strip was decoded | [raw-data.md](raw-data.md#how-to-read-this-page) |
-| The encrypted blocks and their decryption, LensData and ShotInfo | Measured on the NEF and NRW files of raw.pixls.us and on my own: each file's key, Nikon's two key tables, where each record starts to be encrypted, and each field's check. The white balance multipliers are from the sources alone | [makernote-and-metadata.md, sections 4 to 7](makernote-and-metadata.md#4-encrypted-blocks); the tables: [key-tables.md](key-tables.md) |
+| The encrypted blocks and their decryption, LensData and ShotInfo: the lens's identifier and firmware, and the roll, pitch and yaw | Measured on the NEF and NRW files of raw.pixls.us and on my own: each file's key, Nikon's two key tables, where each record starts to be encrypted, and each field's check. The tests check each value on the CI set. The white balance multipliers are from the sources alone | [makernote-and-metadata.md, sections 4 to 7](makernote-and-metadata.md#4-encrypted-blocks), and [section 12.4](makernote-and-metadata.md#124-the-encrypted-records) for what the files give; the tables: [key-tables.md](key-tables.md) |
+| The shutter counts and the place in a burst, from plain tags | Counted on the NEF and NRW files of raw.pixls.us; the place in a burst on my own too. The tests check each place in a burst on the CI set, and each count by its presence alone | [makernote-and-metadata.md, section 2](makernote-and-metadata.md#2-key-tags) for the counts, and [section 8.10](makernote-and-metadata.md#810-more-capture-settings) for the place in a burst |
 
 A topic the table does not list is checked only where its page tags a
 fact **[F]**. Byte offsets and formulas taken from other projects'
@@ -145,7 +145,7 @@ lists them with their SHA-256.
     what they hold.
   - [key-tables.md](key-tables.md) and
     [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md),
-    for how an encrypted block will be read.
+    for how an encrypted block is read.
 - **Focus points:**
   - [makernote-and-metadata.md](makernote-and-metadata.md), the focus
     point section, with what the samples cover and what they do not.
