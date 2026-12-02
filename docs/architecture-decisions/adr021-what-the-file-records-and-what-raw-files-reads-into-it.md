@@ -5,8 +5,8 @@
   public API; [ADR011](adr011-metadata-from-standard-tags.md), metadata
   from the standard tags
 - Date: 2026-10-30
-- Revision: 2, 2026-11-10
-- Issue: #49; a text to show #104
+- Revision: 3, 2026-12-02
+- Issue: #49; a text to show #104; the lens by name #263
 
 ## Context
 
@@ -60,7 +60,18 @@ document show. So `model` is `None` for most files
 shows a camera to a person still wants a text for every file that
 records a Model. Built by each caller, that text goes wrong:
 `model().or(recorded_model())` drops the maker's name, and a caller who
-adds it gets `Nikon NIKON D7200`. The options for a text to show were:
+adds it gets `Nikon NIKON D7200`.
+
+A lens is named another way. Its name is not read from its text tags,
+LensMake and LensModel. Most Nikon DSLRs record neither, and some bodies
+build the text from the range. Its name comes from the
+identifier it reports
+([ADR022](adr022-names-as-their-makers-write-them.md)). A program that
+shows a lens wants a text for the files that record no model, too. On
+151 public Nikon files and 29,643 of mine, the file records a range and
+no model.
+
+The options for a text to show were:
 
 - the getters as they are, each caller joining them;
 - the two words swapped, the recorded text under the plain word;
@@ -80,9 +91,14 @@ under, which raw-files reads from the text that `recorded_model` gives.
   program gets the text another reader of the same file shows.
 - **A value with nothing read into it keeps the plain word**, such as a
   serial number or the software that wrote the file: there is no other
-  value for the plain word to name. A lens's make and model are named
-  `recorded_` as a camera's are, so that the two read alike and the
-  plain word stays free for the name a table of lenses gives.
+  value for the plain word to name.
+- **A lens's two words follow the same rule.** Its `recorded_make` and
+  `recorded_model` are the texts of the file. Its `make` and `model` are
+  its maker and the name the maker sells it under. raw-files reads them
+  from the identifier the file records, through its table of lenses
+  ([ADR022](adr022-names-as-their-makers-write-them.md)). The identifier
+  is the recorded value they are computed from. It has a getter and a
+  `with_` method, and they have no `with_` method of their own.
 - **A value read from others and from raw-files' own tables alone is
   computed when it is read**, with no field and no `with_…` method of
   its own. Its docs name the method that sets the text it is read from.
@@ -101,6 +117,16 @@ under, which raw-files reads from the text that `recorded_model` gives.
   caller joins a maker's name to a recorded text by hand. A camera's is
   `display_name`, `None` when the file records no Model. It is computed
   when it is read, as the point above on values read from others says.
+- **A lens's text to show has three tiers**, tried in order:
+  1. the maker's name and the lens's, joined by a space, where the table
+     has the lens, such as `Nikon AF-S NIKKOR 50mm f/1.4G`;
+  2. the recorded model, such as `NIKKOR Z 24-70mm f/4 S`;
+  3. a text built from the range, such as `35mm f/1.8G`
+     ([ADR011](adr011-metadata-from-standard-tags.md)).
+
+  It is `None` when the file gives none of the three. So a lens the
+  table has reads the same on every body, though one body records its
+  text and another does not.
 
 Rejected:
 
@@ -132,6 +158,10 @@ Rejected:
 - **`Display` for `Camera`.** It always writes a text, so it cannot say
   that nothing is recorded. And no other struct of optional values,
   such as `Lens` or `Exposure`, has one.
+- **The recorded model first in a lens's text to show.** One lens would
+  read differently on a body that records its text and one that does not.
+- **The lens's name alone in its text to show**, without the maker's. A
+  camera's text to show gives both.
 - **The getter for a text to show named `name`.** The records keep
   "name" for what the maker sells the body under. This text may be a
   code.
@@ -153,12 +183,15 @@ Rejected:
   and the text as recorded with `recorded_make` and `recorded_model`;
   the getters that gave the text under the plain words before change
   names, which breaks the public API.
-- A program's tests set only the recorded text, and get the values
-  raw-files reads from it. A test cannot set a name for a body raw-files
-  has no name for; it picks a body that has one.
+- A program's tests set only the recorded text, or a lens's identifier,
+  and get the values raw-files reads from it. A test cannot set a name
+  for a body or a lens raw-files has no name for; it picks one that has.
 - A name for a body raw-files does not list is `None`. A program that
   shows a camera to a person reads `display_name`, which gives the
   recorded Model in its place. A program that must tell a name from a
   code reads `model`.
+- A program that shows a lens reads `display_name`, and one that matches
+  on a lens reads `make`, `model` or `identifier`. `display_name` may be a
+  name, a camera's own text or a description built from the range.
 - Each group of full metadata names its values by this rule, so a
   program meets the same two words for every value that has both.
