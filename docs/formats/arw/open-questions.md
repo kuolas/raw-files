@@ -290,8 +290,9 @@ checked.
 
 - **Enciphered block lengths.** The actual lengths of 0x2010 and 0x9050 on,
   for example, the ILCE-9, ILCE-1, ILCE-7M4 and ILCE-7M5. Compare them with
-  the largest offset at which LibRaw or ExifTool reports a field. Only matters
-  if those blocks are ever read ([security.md](security.md)).
+  the largest offset at which LibRaw or ExifTool reports a field. raw-files
+  checks each place it reads against the block's own length, so it matters
+  only to a field not read yet ([security.md](security.md)).
 
 Other questions that bear on security (edited and re-saved files, SRF,
 cRAW highlights, ARW1 widths, 12-bit fallback, A100 firmware 1.00) are
@@ -415,9 +416,9 @@ Each of these was a decision for the maintainers in Part 1. A decision
 record or the code of raw-files has answered it; each names what did.
 
 - **The MakerNote cipher and the SR2 keystream**, and whether to
-  decrypt at all. The code will compute the inverse of the substitution
-  and the keystream from their rules, with no table. It will read the
-  enciphered blocks in its default build. The record states what was
+  decrypt at all. The code computes the inverse of the substitution from
+  its rule, with no table, and reads the enciphered blocks in its default
+  build. The keystream reduces to a rule too. The record states what was
   checked of patents and of the makers' terms, and is not legal advice
   ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
   The SR2SubIFD and the SRF chain wait with raw sensor data.

@@ -265,7 +265,7 @@ raw-files has answered it; each names what did.
   ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md),
   [key-tables.md](key-tables.md)).
 - **Serial numbers that are not all digits**, once Part 1's question on
-  which key byte to take: no rule is needed. Such a file will be read by its
+  which key byte to take: no rule is needed. Such a file is read by its
   own key, found as the tables were
   ([makernote-and-metadata.md §5.1](makernote-and-metadata.md#51-non-numeric-serial-numbers),
   [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
