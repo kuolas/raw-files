@@ -160,7 +160,8 @@ with no Cargo feature.
   - `Ok(None)` for an entry that is no such record, a Nikon record at a
     plain version included;
   - an error of kind `Unsupported` for a record raw-files cannot
-    decipher: a Nikon version not measured, or a file that gives no key.
+    decipher: a Nikon version whose start is not known, or a file that
+    gives no key.
 
   No entry is marked as enciphered, so
   [ADR023](adr023-every-entry-a-file-records.md)'s "not marked" stands.

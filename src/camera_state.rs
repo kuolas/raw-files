@@ -105,6 +105,8 @@ impl CameraState {
     /// - a Nikon body that records none, such as the D100;
     /// - a Sony body whose files pass no layout of 0x9050, such as the
     ///   compacts, or whose files have not been measured;
+    /// - a Sony file that does not hold 0x9050, such as the DSLRs', or
+    ///   whose record is too short;
     /// - the ILCE-6700, 7CM2, 7CR and ZV-E1, whose 0x9050 counts the
     ///   mechanical shutter alone, which
     ///   [`mechanical_shutter_count`](Self::mechanical_shutter_count)
@@ -112,8 +114,10 @@ impl CameraState {
     /// - a Sony file whose record's exposure time does not agree with
     ///   Exif's, as in a file whose records a program enciphered twice,
     ///   or whose Exif records no exposure time;
-    /// - a count whose three bytes are all `FF`, as on a record mostly
-    ///   filled with them.
+    /// - a Sony count whose three bytes are all `FF`, as on a record mostly
+    ///   filled with them;
+    /// - a file of another maker's camera, but for the Sony-built
+    ///   Hasselblad Lunar's.
     pub fn shutter_count(&self) -> Option<u32> {
         self.shutter_count
     }
@@ -131,11 +135,16 @@ impl CameraState {
     /// alone, as ExifTool's tag documentation says. They give no
     /// [`shutter_count`](Self::shutter_count).
     ///
-    /// `None` where the file records no count that raw-files reads: on
-    /// every other Sony body, on a Nikon body that records only the
-    /// [`shutter_count`](Self::shutter_count), on a Sony record whose
-    /// exposure time does not agree with Exif's, and on a count whose
-    /// three bytes are all `FF`.
+    /// `None` where the file records no count that raw-files reads:
+    ///
+    /// - a Nikon body that records only the
+    ///   [`shutter_count`](Self::shutter_count), or neither;
+    /// - a Sony body other than the four, or a file of theirs that does not
+    ///   hold the record, or whose record is too short;
+    /// - a Sony file whose record's exposure time does not agree with
+    ///   Exif's, or whose Exif records no exposure time;
+    /// - a Sony count whose three bytes are all `FF`;
+    /// - a file of another maker's camera.
     pub fn mechanical_shutter_count(&self) -> Option<u32> {
         self.mechanical_shutter_count
     }
@@ -161,8 +170,10 @@ impl CameraState {
     ///   reading. A temperature of 0 degrees cannot be told from it;
     /// - a record whose focus mode does not agree with the file's own,
     ///   or a file that records no focus mode in the clear;
+    /// - a file that does not hold the record;
     /// - a record that starts with another byte than the body's measured
-    ///   files write, as one that a program enciphered twice.
+    ///   files write, as one that a program enciphered twice, or whose
+    ///   second byte is another than theirs, 1.
     pub fn ambient_temperature(&self) -> Option<i32> {
         self.ambient_temperature
     }
@@ -178,12 +189,16 @@ impl CameraState {
     /// [`ambient_temperature`](Self::ambient_temperature) gives the
     /// temperature around the camera.
     ///
-    /// `None` on every other body. Nothing in a file can check this
-    /// value, so it is read only where enough files show how it behaves:
-    /// so far, the ILCE-7M2's. Some bodies hold a number there that is no
-    /// temperature, such as −125 on the ILCE-7C. `None` too for a record
-    /// that starts with another byte than the ILCE-7M2's measured files
-    /// write.
+    /// Nothing in a file can check this value, so it is read only where
+    /// enough files show how it behaves: so far, the ILCE-7M2's.
+    ///
+    /// `None` where the file records no temperature that raw-files reads:
+    ///
+    /// - a file of any other body. Some hold a number there that is no
+    ///   temperature, such as −125 on the ILCE-7C;
+    /// - a file that does not hold the record;
+    /// - a record that starts with another byte than the ILCE-7M2's
+    ///   measured files write, as one that a program enciphered twice.
     pub fn camera_temperature(&self) -> Option<i32> {
         self.camera_temperature
     }
@@ -199,11 +214,16 @@ impl CameraState {
     /// given as stored, not cut at 100. A 0 is given too: the files that
     /// hold it follow, three weeks on, a picture whose level was 19.
     ///
-    /// `None` on every other body. Nothing in a file can check this
-    /// value, so it is read only where enough files show how it behaves:
-    /// so far, the ILCE-7M2's. The newest bodies' record has another
-    /// layout, which holds 0 at this place. `None` too for a record that
-    /// starts with another byte than the ILCE-7M2's measured files write.
+    /// Nothing in a file can check this value, so it is read only where
+    /// enough files show how it behaves: so far, the ILCE-7M2's.
+    ///
+    /// `None` where the file records no level that raw-files reads:
+    ///
+    /// - a file of any other body. The newest bodies' record has another
+    ///   layout, which holds 0 at this place;
+    /// - a file that does not hold the record;
+    /// - a record that starts with another byte than the ILCE-7M2's
+    ///   measured files write, as one that a program enciphered twice.
     pub fn battery_level(&self) -> Option<u32> {
         self.battery_level
     }
@@ -250,7 +270,7 @@ impl CameraState {
     /// - a file of another maker's camera;
     /// - a Nikon body other than the three, whose measured files are all
     ///   upright, or record nothing there;
-    /// - a file that gives no key to decrypt ShotInfo with;
+    /// - a file that holds no ShotInfo, or gives no key to decrypt it with;
     /// - a ShotInfo of another version than the body's measured files
     ///   write, or one that holds no orientation record, as some D7200
     ///   JPEGs' does;
@@ -344,14 +364,19 @@ impl CameraState {
     /// shot, though the camera makes the bracket from one exposure, which
     /// the [`shutter_count`](Self::shutter_count) counts once.
     ///
-    /// `None` on every other body. Nothing in a file can check this
-    /// value, so it is read only where enough files show how it behaves:
-    /// so far, the ILCE-7M2's. ExifTool's tag documentation says the
-    /// number is valid only for some bodies, and the ILCE-7M3, 7RM3, 7SM3
-    /// and 9M2 hold numbers from 18,197 to 106,457 there. `None` too
-    /// for a record that starts with another byte than the ILCE-7M2's
-    /// measured files write, and for a record that holds 0: a count that
-    /// includes the picture cannot be 0, and no measured file holds it.
+    /// Nothing in a file can check this value, so it is read only where
+    /// enough files show how it behaves: so far, the ILCE-7M2's.
+    ///
+    /// `None` where the file records no number that raw-files reads:
+    ///
+    /// - a file of any other body. ExifTool's tag documentation says the
+    ///   number is valid only for some bodies, and the ILCE-7M3, 7RM3,
+    ///   7SM3 and 9M2 hold numbers from 18,197 to 106,457 there;
+    /// - a file that does not hold the record;
+    /// - a record that starts with another byte than the ILCE-7M2's
+    ///   measured files write, as one that a program enciphered twice;
+    /// - a record that holds 0: a count that includes the picture cannot
+    ///   be 0, and no measured file holds it.
     pub fn shots_since_power_up(&self) -> Option<u32> {
         self.shots_since_power_up
     }

@@ -291,9 +291,7 @@ impl CameraSettings {
     /// one the camera chose.
     ///
     /// Read from Nikon's MakerNote, its ShutterMode, which the Nikon 1 J1,
-    /// the D850, the D780 and the Z bodies checked record; no checked DSLR
-    /// older than the D850 does. A code for a movie's shutter, or one no
-    /// checked file holds, gives `None`.
+    /// the D850, the D780 and the Z bodies checked record.
     ///
     /// A Sony body records it only in a block of its MakerNote that Sony
     /// enciphers, whose layout goes with the body. raw-files reads it on
@@ -305,12 +303,29 @@ impl CameraSettings {
     /// [`electronic_front_curtain_setting`](Self::electronic_front_curtain_setting)
     /// says what started it:
     /// [`ElectronicFrontCurtain`](Shutter::ElectronicFrontCurtain) when on,
-    /// [`Mechanical`](Shutter::Mechanical) when off. Some older bodies,
-    /// such as the NEX-7 and the SLT-A77V, record no setting, and give
-    /// `None` for such a release. The newest bodies' block, such as the
-    /// ILCE-6700's, records no release, and the compacts' layout is not
-    /// checked: both give `None`. The setting alone is not the shutter used: a body may
-    /// release silently with it on or off.
+    /// [`Mechanical`](Shutter::Mechanical) when off. The setting alone is
+    /// not the shutter used: a body may release silently with it on or off.
+    ///
+    /// `None` when:
+    ///
+    /// - a Nikon file records no ShutterMode, as on every checked DSLR older
+    ///   than the D850;
+    /// - ShutterMode holds a code for a movie's shutter, or one no checked
+    ///   file holds;
+    /// - a Sony body's files check no layout of the block that holds the
+    ///   release, as the compacts' and the ILCE-9M3's, or have not been
+    ///   measured;
+    /// - a Sony body's block records no release, as the ILCE-6700's, 7CM2's,
+    ///   7CR's and ZV-E1's;
+    /// - a Sony file holds no block, as the DSLRs' and the NEX-5's, or one
+    ///   too short, or one that does not agree with its Exif exposure time,
+    ///   or Exif records none;
+    /// - a Sony block's bytes for the release are all `FF`;
+    /// - a Sony release was not electronic, and the file records no
+    ///   electronic front curtain setting, as on some older bodies, such as
+    ///   the NEX-7 and the SLT-A77V;
+    /// - the file is of another maker's camera, but for the Sony-built
+    ///   Hasselblad Lunar.
     pub fn shutter(&self) -> Option<Shutter> {
         self.shutter
     }
@@ -381,16 +396,19 @@ impl CameraSettings {
     ///
     /// Read from a block of Sony's MakerNote that Sony enciphers, on the
     /// five full-frame bodies of its first layout whose files check that
-    /// layout: the ILCE-7, ILCE-7M2, ILCE-7R, ILCE-7S and SLT-A99V. The
-    /// block must also agree with the file's Exif exposure time. 0 is off
-    /// and 1 on, as ExifTool's documentation lists them; any other value
-    /// gives `None`. No raw file of those bodies measured holds it on.
+    /// layout: the ILCE-7, ILCE-7M2, ILCE-7R, ILCE-7S and SLT-A99V. 0 is
+    /// off and 1 on, as ExifTool's documentation lists them. No raw file of
+    /// those bodies measured holds it on.
     ///
-    /// `None` for every other body. An APS-C body has no such setting,
-    /// though most hold a 1 at the same place, and the later bodies'
-    /// blocks hold it at one of several places, which the documentation
-    /// names for no body. Only Sony records it, so a file of any other
-    /// maker gives `None`.
+    /// `None` when:
+    ///
+    /// - the body is another than the five. An APS-C body has no such
+    ///   setting, though most hold a 1 at the same place. On the later
+    ///   full-frame bodies, no files show which place holds it, if one does;
+    /// - the file holds no block, or one too short, or one that does not
+    ///   agree with its Exif exposure time, or Exif records none;
+    /// - the value is neither 0 nor 1;
+    /// - the file is of another maker's camera.
     pub fn aps_c_capture_setting(&self) -> Option<bool> {
         self.aps_c_capture_setting
     }

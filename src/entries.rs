@@ -142,7 +142,9 @@ impl fmt::Display for Directory {
 /// type, how many values it holds and where they lie.
 ///
 /// An `Entry` describes the value; it does not hold it.
-/// [`CameraFile::read_value`](crate::CameraFile::read_value) reads it. Like a
+/// [`CameraFile::read_value`](crate::CameraFile::read_value) reads it, and
+/// [`CameraFile::read_deciphered_value`](crate::CameraFile::read_deciphered_value)
+/// reads it deciphered, where its maker hides it. Like a
 /// [`Preview`](crate::Preview), an entry is a small `Copy` value that only
 /// a file gives.
 ///
