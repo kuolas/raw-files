@@ -625,12 +625,15 @@ full metadata reads these multipliers, and raw decoding uses them.
 
 ## 7. LensData and ShotInfo
 
-Neither is needed for previews or for decoding. Full metadata will
-read what they hold, value by value, where the files check it
-([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
-raw-files reads the lens's identifier from LensData, which it keeps
-inside the library for the lens's name to come, and a Z lens's
-firmware; "read" below says what else it will read. Every count below is public / mine unless it says otherwise, measured
+Neither is needed for previews or for decoding. raw-files reads what
+they hold value by value, where the files check it
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)):
+
+- from LensData, the lens's identifier, which it keeps inside the
+  library for the lens's name to come, and a Z lens's firmware;
+- from ShotInfo, the camera's roll, pitch and yaw.
+
+Every count below is public / mine unless it says otherwise, measured
 on 2026-11-29 through each file's key
 ([section 5](#5-the-decryption-algorithm)). **[F]**
 
@@ -3054,8 +3057,8 @@ MakerNote out of the critical path:
 3. **Do not implement decryption for the plain metadata.** The fields
    above need no key, and white balance for every body of interest is
    available in plain form (0x000C). 0x0097, 0x0098 and 0x0091 belong
-   to full metadata, which will read what they hold where the files
-   check it
+   to full metadata, which reads what they hold where the files check
+   it
    ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
    Raw decoding uses 0x0097's white balance multipliers, where older
    bodies record them only there. [I]
@@ -3079,7 +3082,7 @@ MakerNote out of the critical path:
    [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
    **[F]**
 2. **Non-numeric serial handling.** Answered: no convention is needed.
-   A file whose serial number is not all digits will be read by its own
+   A file whose serial number is not all digits is read by its own
    key. The D50 and D200 files show which entry each key matches
    ([section 5.1](#51-non-numeric-serial-numbers)). **[F]**
 3. **ColorBalance version 08xx (Z bodies).** Whether any Z body lacks
@@ -3369,6 +3372,22 @@ here holds. By the rule of section 4, on these files, public / mine:
 | 0x0097 ColorBalance | 0100, 0102, 0103, 0500, 0502: 10 / 0 | 0204 to 0228, 0400 to 0405, 0800 to 0803: 262 / 30,941; 0601 is not known | none |
 | 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | none |
 
+What the library gives, read on 2026-12-02 from the 289 NEF and NRW
+files of raw.pixls.us by
+[the local corpus test](../../TESTING.md#the-local-corpus-test), the
+lens's firmware by a program of its own: **[F]**
+
+| Value | Files |
+|---|---|
+| ShotInfo decrypted | 246 |
+| ColorBalance decrypted | 176; on 86 more its encryption is not known |
+| LensData decrypted | 261 |
+| The shutter count, from the plain 0x00A7 | 266 |
+| The mechanical shutter's count, from the plain 0x0037 | 111 |
+| The place in a burst, from the plain 0x0056 | 15; the other 26 that hold the record hold 0, a picture taken alone |
+| The roll | 11, of which 7 with the pitch and the yaw; on the 2 turned files it agrees with the orientation |
+| A Z lens's firmware | 81 |
+
 ### 12.5 What the view leaves out
 
 - **What the encrypted records hold and the typed values will not
@@ -3383,7 +3402,8 @@ here holds. By the rule of section 4, on these files, public / mine:
 | A file with no key | ColorBalance, the only encrypted record these files hold | 1 / 2 | its serial number names an empty entry of the first key table, and no plain value gives its own key |
 | ColorBalance's white balance levels | 0x0097 | 262 / 30,941 | raw-development values, which wait with raw sensor data; 0x000C gives the levels in the clear |
 | The focus distance | LensData byte 9 (0101 to 0203), 10 (0204), 11 and 78 (08xx) | 252 / 30,939 | no scale is documented, and no file holds Exif's SubjectDistance to check it |
-| The camera's roll, pitch and yaw, on bodies other than the Z 9, D7200 and Z 30 | ShotInfo's orientation record, from version 0231 | 144 / 0 | every file of those bodies is upright, so no file singles the place out ([section 7](#7-lensdata-and-shotinfo)) |
+| The camera's roll, pitch and yaw, on bodies other than the Z 9, D7200 and Z 30 | ShotInfo's orientation record, from version 0231 | 144 / 0 | every file of those bodies is upright, so no file singles the place out; the D4S's record is all zero on its 7 files ([section 7](#7-lensdata-and-shotinfo)) |
+| A Z lens behind a teleconverter: its identifier and firmware | LensData 08xx | 0 / 0 | Exif may record the longer focal length, which the check would take for a disagreement; no measured file shows such a lens ([section 7](#7-lensdata-and-shotinfo)) |
 | The D7200's pitch and yaw | the second and third number of ShotInfo's orientation record | 4 / 10,590 | `FFFFFFFF` on every file: the body records the roll alone |
 | The Nikon 1's lens model text | LensData 0401 at byte 394, 0402 at 395, 0403 at 684 | 15 / 0 | a copy of Exif's LensModel on 14 files; on a V1 behind the FT1 adapter it names the adapter, where Exif names the lens |
 | ShotInfo's firmware version | ShotInfo bytes 4 to 7, or 4 to 8, from 0210 | 228 / 30,524 | a copy of IFD0's Software |

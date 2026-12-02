@@ -304,7 +304,7 @@ Per-body values take option (b), checked against the files in
 For the rest of ARW we suggest [I]:
 
 - no table at all for the ARW1 code, the cipher inverse and the
-  keystream. Each is a rule or a formula that the code will compute. For
+  keystream. Each is a rule or a formula that code can compute. For
   the cipher and the keystream,
   [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)
   records it;

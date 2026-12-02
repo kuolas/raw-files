@@ -549,16 +549,23 @@ with the electronic shutter, so it holds no count. [F]
 
 ### What the deciphered blocks hold
 
-Each value of these blocks will be read only where the files check it
+raw-files reads a value of these blocks only where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
-raw-files reads the shutter count, the shutter used, the APS-C capture
-setting, whether auto ISO was on, and the lens's number and firmware;
-"read" below says what it reads or will read.
+It reads:
+
+- the shutter count and the shutter used;
+- the APS-C capture setting, and whether auto ISO was on;
+- the ambient and the camera's temperature, and the battery level;
+- the shots since power-up;
+- the lens's number and firmware.
+
 A layout of many fields is accepted on a body when its checkable fields
 agree on every file of the body. A check counts only where a wrong
 place fails it. Measured on 2026-11-29 over the public samples and my
 ILCE-7M2's files, public / mine: 5,135 of its files hold 0x9050 and
-0x9400. [F]
+0x9400. A gap's count of files below is of 2026-12-02. It is over those
+5,135 and 214 public files: the 209 of raw.pixls.us and five Sony
+JPEGs. [F]
 
 **0x9050, by body.** Its exposure time and f-number are checked against
 Exif's, within a third of a stop. Exif gives the nominal value, "1/30"
@@ -578,7 +585,7 @@ v:
 | b or c, documented as c | ILCE-1, 7SM3, ILME-FX3 |
 | b or c, documented as a | ILCE-6400A, 7M4, 7RM3A, 7RM4A, 7RM5, ILME-FX30, ZV-E10: every file fails a and passes b and c |
 | d | ILCE-6700, 7CM2, 7CR, ZV-E1 |
-| none | the DSC compacts, ZV-1, ZV-1M2, ILCE-9M3 and ILCE-1M2; the ILCE-7M5, ILME-FX2 and ZV-E10M2 agree at d on the exposure time and differ on the f-number on every file (the ILCE-7M5 holds 8 for f/2.8) |
+| none | the DSC compacts, ZV-1, ZV-1M2, ILCE-9M3 and ILCE-1M2; the ILCE-7M5, ILME-FX2 and ZV-E10M2 agree at d on the exposure time and differ on the f-number on every file (the ILCE-7M5 holds 8 for f/2.8). Together 58 / 0 files, of 27 bodies |
 
 b and c have the same exposure, f-number and count places, so no file
 tells them apart. A body documented as a or c but passing b or c reads
@@ -590,8 +597,9 @@ that passes, these fields are read:
 - **The shutter used**, three 16-bit words at byte 32 (a) or 38 (b, c):
   all zero is the electronic shutter. No file of a body without one
   holds zeros, my ILCE-7M2's 5,135 among them. The zeros occur on bodies
-  with silent shooting. The 9050d bodies record no such words. On the
-  bodies documented as a that pass b or c, the words were measured
+  with silent shooting. The 9050d bodies, 17 / 0 files, record no such
+  words. On the bodies documented as a that pass b or c, the words were
+  measured
   again at 38 on 2026-11-30, the first count having read them at 32:
   they are zero only on the ILME-FX30's one file. On those bodies
   0x9400c's byte (below) checks them on the ILCE-6400A, 7RM3A and 7RM4A and the
@@ -614,14 +622,14 @@ that passes, these fields are read:
   So raw-files reads zero words as the electronic shutter, and set
   words as the electronic front curtain where 0x201A is on, the
   mechanical shutter where it is off, and none where the file records
-  no setting, as on the NEX-5N, 7 and F3, the Lunar and the SLT-A37,
-  A57, A65V and A77V.
+  no setting: 8 / 0 files, one each of the NEX-5N, 7 and F3, the Lunar
+  and the SLT-A37, A57, A65V and A77V.
 - **The APS-C setting**, byte 276 of a and b: 1 is on. It is the menu
   setting, not the area captured. An ILCE-7S file cropped to the APS-C
   width, 2,768 pixels, has it at 0. The APS-C ILCE-6400A's two files
   have it at 0 and 1. Read as a setting of its own; Sony's image area
-  stays none. On the bodies documented as a that pass b or c, it is not
-  read: c has no such byte.
+  stays none. On the bodies documented as a that pass b or c, 28 / 0
+  files of 7 bodies, it is not read: c has no such byte.
 
   Measured again on 2026-11-30 by body, raw-files reads it on the five
   full-frame bodies of layout a alone: the ILCE-7, 7M2, 7R and 7S and
@@ -633,8 +641,9 @@ that passes, these fields are read:
     most bodies from the NEX-5R and the SLT-A58 on, and 0 on the
     NEX-5N, 7 and F3, the Lunar, the SLT-A37, A57, A65V and A77V and
     the ILCE-3500;
-  - on layout b, where the documentation gives it at 276, 491, 494, 538
-    and 540 and names no body for each. The one file holding a 1, the
+  - on layout b, 42 / 0 files of 14 bodies, where the documentation
+    gives it at 276, 491, 494, 538 and 540 and names no body for each.
+    The one file holding a 1, the
     ILCE-7M3 JPEG, holds it at 494 too, which is 0 on the body's raws,
     so no file singles out a place. 0x9416 lists five places the same
     way.
@@ -652,13 +661,14 @@ that passes, these fields are read:
   the number is at 263. Else it is 0x9416: byte 74 holds 2 and the
   number is at 75. Measured
   on 2026-11-30, where both records name a lens, 0x9050 agrees with
-  0x940C on all 44 public files and all 1,881 of mine, and 0x9416 on 43
-  of 48 public files, all but the ILME-FX2's five. So 87 of the 142
-  public files with an E-mount lens give its number, on 37 bodies. The
+  0x940C on all 45 public files and all 1,881 of mine, and 0x9416 on 43
+  of 48 public files, all but the ILME-FX2's five. So 88 of the 144
+  public files with an E-mount lens give its number, on 38 bodies. The
   others give none:
   - the ILCE-7RM2's 0x940C holds 0 on 7 of its 8 files, and the NEX-3N's
     and NEX-6's on theirs;
-  - the ILCE-7RM3's four pixel-shift frames hold 0 in 0x9050;
+  - the ILCE-7RM3's five pixel-shift files, one of them the ARQ, hold 0
+    in 0x9050;
   - 0x9416 holds 0, or another mount, on the ILCE-1M2, 7M5, 7RM5 and
     ZV-E1, and differs on the ILME-FX2. The documentation gives the
     ILCE-7M5's 0x9416 other places;
@@ -691,11 +701,12 @@ lie one byte earlier, as the documentation says. On my ILCE-7M2
   counted, and starts again at 1 the 260 other times, never anything
   else; it reaches 123. Read on the ILCE-7M2 alone. The documentation
   says it is valid "only for some models", and the ILCE-7M3, 7RM3,
-  7SM3 and 9M2 hold 18,197 to 106,457. The record's first byte, as stored, is 0x24 on every
-  ILCE-7M2 file, the 5,135 of mine, of firmware 4.01, and the 3 public
-  ones, of 1.21 and 2.00. raw-files reads the number where the record
-  starts with that byte, on any firmware (ADR025), as a 32-bit number
-  in the MakerNote's byte order. A 0 gives none: a count that includes
+  7SM3 and 9M2 hold 18,197 to 106,457. The other 83 public bodies that
+  write 0x9400 give none, 185 / 0 files. The record's first byte, as
+  stored, is 0x24 on every ILCE-7M2 file, the 5,135 of mine, of
+  firmware 4.01, and the 3 public ones, of 1.21 and 2.00. raw-files
+  reads the number where the record starts with that byte, on any
+  firmware (ADR025), as a 32-bit number in the MakerNote's byte order. A 0 gives none: a count that includes
   the picture cannot be 0, and no file holds it.
 - **Not read**:
   - the frame number at byte 18, which repeats the plain 0xB04A
@@ -725,7 +736,8 @@ across at least two ISO values:
 | 0x86 | 1437 | ILCE-6100, 6400, 6400A, 6600 |
 | 0xcf | 1612 | ILCE-7M2 |
 
-The other versions are gaps, for one of these reasons:
+The other versions are gaps, 141 / 0 files of 67 bodies, for one of
+these reasons:
 
 - one ISO value or one file only;
 - two places tying;
@@ -822,8 +834,8 @@ values' range says degrees Celsius.
   - the 14 whose focus modes differ: the DSC-RX0, RX1, RX10, RX10M2,
     RX10M3, RX100M2, RX100M3, RX100M4, RX100M5 and RX1RM2, the ILCA-68
     and 77M2, and the SLT-A58 and A99V;
-  - the 8 that record no 0x201B: the DSC-RX100, the NEX-5N, 7 and F3,
-    and the SLT-A37, A57, A65V and A77V;
+  - the 9 that record no 0x201B: the DSC-RX100, the NEX-5N, 7 and F3,
+    the Lunar, and the SLT-A37, A57, A65V and A77V;
   - the 6 whose 23 files are all in manual focus: the DSC-RX1R, the
     ILCE-3500, 7CR, 7S, 7SM2 and 9M3. Of them, the ILCE-7CR's 9 files
     hold 25 and the ILCE-9M3's 9 hold 27 to 29;
@@ -836,7 +848,8 @@ values' range says degrees Celsius.
   every ILCE-7M2 file: the 5,135 of mine, of firmware 4.01, and the 3
   public ones, of 1.21 and 2.00, which hold 13 to 26. raw-files reads
   the temperature where the record starts with that byte, on any
-  firmware (ADR025). On the ILCE-7C and 9M2 the byte holds -125 and
+  firmware (ADR025). The other 83 public bodies that write 0x9403 give
+  none, 185 / 0 files: on the ILCE-7C and 9M2 the byte holds -125 and
   -121.
 - **The battery level**, 0x9406 byte 7. Read on the ILCE-7M2, as
   recorded. It falls 608 times and rises 39 times, at battery changes.
@@ -853,9 +866,9 @@ values' range says degrees Celsius.
   - the battery temperature, byte 5: 69 to 114 on my files, in no unit
     the camera's temperature fits;
   - the grip's two levels, bytes 6 and 8: 0 on every file;
-  - every other body's battery level. Byte 7 is 0 on all nine bodies
-    whose block starts with 4. The documentation does not say which
-    bodies take its second layout.
+  - every other body's battery level, 153 / 0 files of 60 bodies. Byte
+    7 is 0 on all nine bodies whose block starts with 4. The
+    documentation does not say which bodies take its second layout.
 
 **0x940C, the lens's firmware.** 0x940C's layout is checked by its lens
 number, byte 9, against 0x9050's and 0x9405's. It agrees on every file
@@ -2152,8 +2165,9 @@ is "shot number in continuous burst", with 0 for a single picture and
 65535 for n/a [S][1]. It holds a number on 184 public files of 84
 bodies. Of the other 24 bodies, one file each, the DSLR-A100 writes
 65535, and the other DSLR bodies, the NEX-3, NEX-5 and NEX-C3, the
-SLT-A33, A35 and A55V and the DSC-F828 record no 0xB04A **[F]**. raw-files reads it as
-`CameraState::sequence_number`, 0 and 65535 giving none:
+SLT-A33, A35 and A55V and the DSC-F828 record no 0xB04A. These counts
+leave out the Hasselblad Lunar, which holds 0. **[F]** raw-files reads
+it as `CameraState::sequence_number`, 0 and 65535 giving none:
 
 - **0 is a picture taken alone.** It comes with 0xB049's 0 on all 151
   public files that hold it and on 4,283 of my ILCE-7M2 files. A
@@ -2760,9 +2774,8 @@ points specific to Sony metadata:
 ## 12. Recommendation for raw-files
 
 **The metadata raw-files reads needs no decryption, and deciphering
-only for the shutter count, the shutter used, the APS-C capture
-setting, and the lens's number and firmware**
-([section 4](#shutter-count-full-metadata)).
+only for the values that
+[section 4](#what-the-deciphered-blocks-hold) lists.**
 
 raw-files decided this in
 [ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md),
@@ -2919,7 +2932,7 @@ enciphered 0x9401, where the record checks
    otherwise from the decrypted SR2SubIFD; the white level 0x787F exists
    only in the SR2SubIFD. [F][I]
 2. Read 0x7010 SonyToneCurve (plain) for cRAW. [S]
-3. Raw sensor data needs no substitution cipher. Full metadata will read
+3. Raw sensor data needs no substitution cipher. Full metadata reads
    what the enciphered tags hold, where the files check it
    ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
    [I]
@@ -3159,6 +3172,26 @@ version needs reading; by the tags of sections 2 and 4, on these files:
 Every one of my 500 files has each of them but 0x9416 and 0x900B.
 **[F]**
 
+What the library gives, read on 2026-12-02 from the 209 ARW-family
+files of raw.pixls.us by
+[the local corpus test](../../TESTING.md#the-local-corpus-test), the
+lens's firmware by a program of its own: **[F]**
+
+| Value | Files |
+|---|---|
+| Records deciphered | every one the files hold: 0x9400 to 0x9404, 0x940A and 0x940C on 184, 0x9050 on 179, 0x940E on 158, 0x9406 on 153, 0x2010 and 0x9405 on 106, 0x9416 on 78, 0x900B on 11 |
+| The shutter count | 105 |
+| The mechanical shutter's count | 17 |
+| The shutter used | 97: electronic 17, electronic front curtain 66, mechanical 14 |
+| The APS-C capture setting | 8, off on each |
+| Auto ISO | 44, on on 10 |
+| The ambient temperature | 125, from 10 to 37 |
+| The camera's temperature | 3, from 13 to 26 |
+| The battery level | 3, from 46 to 94 |
+| The place in a burst or bracket, from the plain 0xB04A | 33 |
+| The shots since power-up | 3 |
+| The lens's firmware | 85 |
+
 ### 14.5 What the view leaves out
 
 - **The SR2SubIFD**, behind SR2Private's 0x7200 and 0x7201, is
@@ -3192,18 +3225,21 @@ Every one of my 500 files has each of them but 0x9416 and 0x900B.
   [section 4](#what-the-deciphered-blocks-hold):
   - 0x9050 on the bodies that pass no layout: the DSC compacts, ZV-1,
     ZV-1M2, ILCE-9M3, ILCE-1M2, ILCE-7M5, ILME-FX2 and ZV-E10M2;
+  - the shutter used on the ILCE-6700, 7CM2, 7CR and ZV-E1, whose
+    0x9050 records no shutter words, and on the bodies that record no
+    0x201A, where the release was not electronic;
   - the internal serial number, which is not Exif's;
-  - the lens number where the blocks disagree, on the ILCE-7RM2, 7RM3,
-    6400A, 1M2, 7RM5, ZV-E1 and ILME-FX2;
+  - the lens number, and with it the lens's firmware, where no second
+    record confirms 0x940C's number, or it holds 0, or the body writes
+    none: 56 of the 144 public files with an E-mount lens;
   - auto ISO on the 0x9401 versions that do not pass, on bodies no
     measured file shows, and where a 0 has no bounds (2 / 376 files);
   - the shots since power-up, the camera's temperature and the battery
     level on every body but the ILCE-7M2;
-  - the ambient temperature on the 29 bodies whose 0x9402 does not
-    check: 48 public files;
-  - the APS-C setting on the bodies documented as a that pass b or c;
-  - the lens's firmware on the bodies where 0x940C's lens number
-    differs from 0x9050's on some file;
+  - the ambient temperature on the 30 bodies whose 0x9402 does not
+    check: 49 public files;
+  - the APS-C setting on layout b, and on the bodies documented as a
+    that pass b or c;
   - the sequence length and the file number of 0x9400, and its frame
     number, which repeats the plain 0xB04A;
   - the battery temperature and the grip's levels of 0x9406;
