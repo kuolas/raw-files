@@ -215,7 +215,7 @@ pub struct CameraSettings {
     pub(crate) shutter: Option<Shutter>,
     pub(crate) electronic_front_curtain_setting: Option<bool>,
     pub(crate) image_area: Option<ImageArea>,
-    pub(crate) aps_c_capture_setting: Option<bool>,
+    pub(crate) aps_c_capture_setting: Option<ApsCCapture>,
     pub(crate) raw_image_size: Option<RawImageSize>,
     pub(crate) color_space: Option<ColorSpace>,
     pub(crate) focus_mode: Option<FocusMode>,
@@ -378,27 +378,29 @@ impl CameraSettings {
     /// - the file is a Sony body's, whatever the body: Sony records its
     ///   APS-C capture setting, which
     ///   [`aps_c_capture_setting`](Self::aps_c_capture_setting) gives, but
-    ///   not the area the picture uses. A cropped ILCE-7S raw holds the
-    ///   setting off.
+    ///   not the area the picture uses. A cropped ILCE-7S raw gives the
+    ///   setting [`Off`](ApsCCapture::Off).
     pub fn image_area(&self) -> Option<ImageArea> {
         self.image_area
     }
 
-    /// Whether Sony's APS-C capture setting was on: `Some(true)` when on,
-    /// `Some(false)` when off. A full-frame body set to it records the
-    /// center of its sensor, the APS-C area.
+    /// Sony's APS-C capture setting. A full-frame body with it
+    /// [`On`](ApsCCapture::On) records the center of its sensor, the APS-C
+    /// area.
     ///
     /// It is the menu setting, not the area the picture uses, which
     /// [`image_area`](Self::image_area) would give. Sony's menu also
     /// offers an automatic setting, which crops when an APS-C lens is
-    /// mounted, and the documentation lists no value for it. A cropped
-    /// ILCE-7S raw holds the setting off.
+    /// mounted, and the documentation lists no value for it. So an
+    /// [`Off`](ApsCCapture::Off) may be that setting. A cropped ILCE-7S raw
+    /// gives it.
     ///
     /// Read from a block of Sony's MakerNote that Sony enciphers, on the
     /// five full-frame bodies of its first layout whose files check that
     /// layout: the ILCE-7, ILCE-7M2, ILCE-7R, ILCE-7S and SLT-A99V. 0 is
-    /// off and 1 on, as ExifTool's documentation lists them. No raw file of
-    /// those bodies measured holds it on.
+    /// [`Off`](ApsCCapture::Off) and 1 [`On`](ApsCCapture::On), as
+    /// ExifTool's documentation lists them. No raw file of those bodies
+    /// measured holds 1.
     ///
     /// `None` when:
     ///
@@ -409,7 +411,7 @@ impl CameraSettings {
     ///   agree with its Exif exposure time, or Exif records none;
     /// - the value is neither 0 nor 1;
     /// - the file is of another maker's camera.
-    pub fn aps_c_capture_setting(&self) -> Option<bool> {
+    pub fn aps_c_capture_setting(&self) -> Option<ApsCCapture> {
         self.aps_c_capture_setting
     }
 
@@ -1915,12 +1917,11 @@ impl CameraSettings {
         self
     }
 
-    /// Sets whether the APS-C capture setting was on, in place of any value
-    /// set before;
+    /// Sets Sony's APS-C capture setting, in place of any set before;
     /// [`aps_c_capture_setting`](Self::aps_c_capture_setting) reads it.
     #[must_use]
-    pub fn with_aps_c_capture_setting(mut self, on: bool) -> Self {
-        self.aps_c_capture_setting = Some(on);
+    pub fn with_aps_c_capture_setting(mut self, setting: ApsCCapture) -> Self {
+        self.aps_c_capture_setting = Some(setting);
         self
     }
 
@@ -3526,6 +3527,54 @@ impl ImageArea {
 
 impl fmt::Display for ImageArea {
     /// Writes [`name`](ImageArea::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Sony's APS-C capture setting: whether a full-frame body was set to
+/// record the center of its sensor, the APS-C area.
+/// [`CameraSettings::aps_c_capture_setting`] gives it.
+///
+/// It is the menu's setting, not the area the picture uses, which an
+/// [`ImageArea`] names. The menu also offers an automatic setting. No
+/// documentation gives the value a file then holds, so it has no variant.
+///
+/// `ApsCCapture` is `#[non_exhaustive]`, so match on it with a wildcard
+/// arm. It orders as its variants are listed, and a new variant is added
+/// after the existing ones, so an order once observed holds. Its
+/// [`name`](Self::name)s, which `Display` writes too, are "Off" and "On".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::ApsCCapture;
+///
+/// assert_eq!(ApsCCapture::On.name(), "On");
+/// assert_eq!(ApsCCapture::Off.to_string(), "Off");
+/// assert!(ApsCCapture::Off < ApsCCapture::On);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum ApsCCapture {
+    /// The file records 0: the setting was off, or perhaps automatic.
+    Off,
+    /// The setting was on: the body records the APS-C area.
+    On,
+}
+
+impl ApsCCapture {
+    /// The setting's name, for an information panel: "Off" or "On".
+    pub fn name(self) -> &'static str {
+        match self {
+            ApsCCapture::Off => "Off",
+            ApsCCapture::On => "On",
+        }
+    }
+}
+
+impl fmt::Display for ApsCCapture {
+    /// Writes [`name`](ApsCCapture::name).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }
@@ -6874,7 +6923,7 @@ mod tests {
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: Some(ImageArea::FullFrame),
-            aps_c_capture_setting: Some(true),
+            aps_c_capture_setting: Some(ApsCCapture::On),
             raw_image_size: Some(RawImageSize::Large),
             color_space: Some(ColorSpace::AdobeRgb),
             focus_mode: Some(FocusMode::Continuous),
@@ -7266,9 +7315,9 @@ mod tests {
                     },
                 ),
                 (
-                    start.clone().with_aps_c_capture_setting(false),
+                    start.clone().with_aps_c_capture_setting(ApsCCapture::Off),
                     CameraSettings {
-                        aps_c_capture_setting: Some(false),
+                        aps_c_capture_setting: Some(ApsCCapture::Off),
                         ..start.clone()
                     },
                 ),
@@ -8047,7 +8096,7 @@ mod tests {
             .with_shutter(Shutter::ElectronicFrontCurtain)
             .with_electronic_front_curtain_setting(true)
             .with_image_area(ImageArea::FullFrame)
-            .with_aps_c_capture_setting(true)
+            .with_aps_c_capture_setting(ApsCCapture::On)
             .with_raw_image_size(RawImageSize::Large)
             .with_color_space(ColorSpace::AdobeRgb)
             .with_focus_mode(FocusMode::Continuous)
@@ -8119,7 +8168,7 @@ mod tests {
             .with_shutter(Shutter::Mechanical)
             .with_electronic_front_curtain_setting(false)
             .with_image_area(ImageArea::Crop2_7x)
-            .with_aps_c_capture_setting(false)
+            .with_aps_c_capture_setting(ApsCCapture::Off)
             .with_raw_image_size(RawImageSize::Medium)
             .with_color_space(ColorSpace::Srgb)
             .with_focus_mode(FocusMode::Single)
@@ -8162,7 +8211,7 @@ mod tests {
             .with_shutter(Shutter::ElectronicFrontCurtain)
             .with_electronic_front_curtain_setting(true)
             .with_image_area(ImageArea::FullFrame)
-            .with_aps_c_capture_setting(true)
+            .with_aps_c_capture_setting(ApsCCapture::On)
             .with_raw_image_size(RawImageSize::Large)
             .with_color_space(ColorSpace::AdobeRgb)
             .with_focus_mode(FocusMode::Continuous)
@@ -8921,6 +8970,17 @@ mod tests {
         all
     }
 
+    fn all_aps_c_captures() -> [ApsCCapture; 2] {
+        use ApsCCapture::*;
+        let all = [Off, On];
+        for setting in all {
+            match setting {
+                Off | On => {}
+            }
+        }
+        all
+    }
+
     fn all_lens_compensations() -> [LensCompensation; 2] {
         use LensCompensation::*;
         let all = [Off, Auto];
@@ -9283,6 +9343,7 @@ mod tests {
             AutoDistortionControl::name,
             &["Off", "On", "On (underwater)"],
         );
+        assert_names(&all_aps_c_captures(), ApsCCapture::name, &["Off", "On"]);
         assert_names(
             &all_lens_compensations(),
             LensCompensation::name,
@@ -9358,6 +9419,7 @@ mod tests {
         assert_ordered(&all_high_iso_noise_reductions());
         assert_ordered(&all_vignette_controls());
         assert_ordered(&all_auto_distortion_controls());
+        assert_ordered(&all_aps_c_captures());
         assert_ordered(&all_lens_compensations());
         assert_ordered(&all_scene_selections());
     }

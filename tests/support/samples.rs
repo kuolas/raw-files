@@ -23,8 +23,8 @@ use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 
 use raw_files::{
-    ActiveDLighting, AutoDistortionControl, AutoHdrExposureDifference, Bracketing, Camera,
-    CameraFile, ColorSpace, Contrast, DRangeOptimizer, Directory, DistortionCorrection,
+    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, Bracketing,
+    Camera, CameraFile, ColorSpace, Contrast, DRangeOptimizer, Directory, DistortionCorrection,
     DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType, FlashControl, FlashMode,
     FlashSource, FlashSync, FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode,
     FocusOrigin, Format, GainControl, HdrExposureDifferential, HdrSmoothing, HdrStrength,
@@ -682,7 +682,7 @@ pub struct SampleSettings {
     pub shutter: Option<Shutter>,
     pub electronic_front_curtain_setting: Option<bool>,
     pub image_area: Option<ImageArea>,
-    pub aps_c_capture_setting: Option<bool>,
+    pub aps_c_capture_setting: Option<ApsCCapture>,
     pub raw_image_size: Option<RawImageSize>,
     pub color_space: Option<ColorSpace>,
     pub focus_area_mode: Option<FocusAreaMode>,

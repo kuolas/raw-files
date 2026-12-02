@@ -14,12 +14,12 @@ mod support;
 use std::io::Cursor;
 
 use raw_files::{
-    Bracketing, CameraFile, CameraSettings, ColorSpace, Contrast, DRangeOptimizer, Directory,
-    ErrorKind, Exposure, ExposureProgram, FlashMode, FocusAreaMode, FocusMode, FocusOrigin, Format,
-    GainControl, HighIsoNoiseReduction, JpegQuality, Lens, LensCompensation, Limits, Make,
-    Metadata, MeteringMode, Options, Orientation, Point, PreviewFormat, RawCompression,
-    ReleaseMode, Saturation, SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational,
-    Size, WhiteBalanceMode,
+    ApsCCapture, Bracketing, CameraFile, CameraSettings, ColorSpace, Contrast, DRangeOptimizer,
+    Directory, ErrorKind, Exposure, ExposureProgram, FlashMode, FocusAreaMode, FocusMode,
+    FocusOrigin, Format, GainControl, HighIsoNoiseReduction, JpegQuality, Lens, LensCompensation,
+    Limits, Make, Metadata, MeteringMode, Options, Orientation, Point, PreviewFormat,
+    RawCompression, ReleaseMode, Saturation, SceneCaptureType, SceneSelection, Sharpness, Shutter,
+    SignedRational, Size, WhiteBalanceMode,
 };
 use support::arw::{
     A100_JPEG, A100_RAW_AS_COUNT, A100_TAG_SIZE, ARW4_FOCUS_CENTER, ARW4_FOCUS_FRAME,
@@ -2410,7 +2410,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::Mechanical),
             electronic_front_curtain_setting: Some(false),
             image_area: None,
-            aps_c_capture_setting: Some(false),
+            aps_c_capture_setting: Some(ApsCCapture::Off),
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 1
@@ -3236,7 +3236,7 @@ const METADATA: &[SampleMetadata] = &[
             shutter: Some(Shutter::ElectronicFrontCurtain),
             electronic_front_curtain_setting: Some(true),
             image_area: None,
-            aps_c_capture_setting: Some(false),
+            aps_c_capture_setting: Some(ApsCCapture::Off),
             raw_image_size: None,
             color_space: Some(ColorSpace::Srgb),
             focus_area_mode: Some(FocusAreaMode::Single), // 0x201C 9, spot on an SLT body
