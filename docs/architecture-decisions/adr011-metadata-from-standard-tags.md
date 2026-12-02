@@ -2,11 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 13, 2026-12-01
+- Revision: 14, 2026-12-02
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
-  #247
+  #247; the lens's identifier and its text to show #263
 
 ## Context
 
@@ -36,8 +36,9 @@ In short:
   at all. Its CropArea is the only record of the visible size, on the
   bodies that write one, and its WorldTime gives the offset from UTC
   where Exif has none.
-- Sony's MakerNote adds no lens range that the Exif tags lack. On the
-  RX100 family it gives the 35 mm equivalent instead of the real one.
+- Sony's MakerNote adds a lens range that the Exif tags lack on two
+  public files only, of the DSLR-A500 and A550. On the RX100 family it
+  gives the 35 mm equivalent instead of the real one.
 - Exif records the exposure program, the metering mode, the flash and
   the focal length in 35 mm terms. For the white balance it records
   only auto or manual, and for the color space only sRGB or
@@ -583,7 +584,30 @@ block records is read where the files check it, as
     Sony's blocks, as recorded;
   - the shots since power-up, from Sony's 0x9400;
   - the lens's firmware, as two numbers;
-  - the lens's identity, inside raw-files, for the lens's name.
+  - the lens's identifier, given as recorded.
+- **The lens's identifier is given as the file records it**, in one enum
+  with a variant for each maker and mount. The variants are an F-mount
+  identifier, a Z-mount number, an E-mount number and Sony's A-mount
+  number, which may be an adapter's. An identifier
+  raw-files names no lens for is given all the same
+  ([ADR022](adr022-names-as-their-makers-write-them.md)).
+- **A text built from the range** is the last tier of the lens's text to
+  show ([ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md)).
+  Any lens whose four range values are recorded has one, a fixed lens
+  too. Its form is `[VR ]<focal>mm f/<aperture>[E|G|D]`:
+  - each end of the range is written once where both are equal, by value
+    and to at most two decimals;
+  - an F-mount identifier's eighth byte, the lens type, adds the rest.
+    Bit 3 adds `VR ` in front. Bit 6 adds `E` after the aperture, else
+    bit 2 adds `G`, else bit 1 adds `D`;
+  - a range with a zero or a missing value gives no text.
+
+  The text equals the recorded model on all 16 public files and 14,629 of
+  mine that hold both with an F-mount identifier. Those files hold lens
+  types 6, 14 and 206, so they show `G`, `VR ` and `E`. No file pairs a
+  recorded text with `D`. ExifTool's tag documentation gives all four
+  bits, and no file contradicts one, so the others are read by the same
+  rule. The same form serves every maker.
 - **The subject distance is Exif's SubjectDistance.** The blocks'
   focus distance has no documented scale, so it is not read.
 
@@ -598,9 +622,20 @@ Rejected:
 - **The standard tags and CropArea only.** A decade of Nikon bodies
   would have no serial number and no lens range, and some no ISO,
   though their files record them in plain form.
-- **The Sony MakerNote for the lens range and the model ID.** It adds
-  no range the Exif tags lack, and gives the wrong one on the RX100
-  family.
+- **The Sony MakerNote for the lens range and the model ID.** It adds a
+  range the Exif tags lack on two public files only. On the RX100 family
+  it gives the wrong one.
+- **A text built for an F-mount lens alone.** A lens of another
+  mount and a fixed lens would show nothing, though they record a range.
+- **A lens type of its own**, public or stored when the file is opened.
+  The identifier's eighth byte equals the lens type tag on all 163
+  public and 44,272 of my files that hold an identifier. A public value
+  for it can be added later without a break.
+- **Each maker's own spelling of the built text.** A Sony body writes
+  `F1.8`. The text would need the camera's maker, which the lens does
+  not hold, or be stored when the file is opened.
+- **The lens's range from LensSpec** where Exif records none. It would
+  serve those two public files.
 - **Reading no Sony MakerNote at all**, as this record first had it.
   The focus point and the camera settings that only the MakerNote
   records need it.
