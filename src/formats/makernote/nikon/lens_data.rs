@@ -72,11 +72,11 @@ pub(super) struct LensData {
 /// - **A Z-mount lens**, at 08xx when the mount bit says Z-mount: its
 ///   lens number ([`LensIdentifier::NikonZ`]) and its firmware's version,
 ///   the 16-bit little-endian number at bytes 52 and 53, its high byte
-///   the major number, as the NEF notes read it. The F-mount identity
-///   must be zero, and the focal length at byte 60 must equal Exif's where
-///   Exif records one. Behind a teleconverter, which no measured file
-///   shows, Exif may record the longer focal length, and the lens then
-///   gives none.
+///   the major number, as the NEF notes read it. A firmware of 0 is none.
+///   The F-mount identity must be zero, and the focal length at byte 60
+///   must equal Exif's where Exif records one. Behind a teleconverter,
+///   which no measured file shows, Exif may record the longer focal length,
+///   and the lens then gives none.
 ///
 /// Nothing when the record is encrypted and `key` is `None`, at a version
 /// whose encryption or layout is not known, for a record too short for
@@ -186,10 +186,15 @@ fn z_lens(record: &[u8], plain: &Plain) -> Option<LensData> {
     if number == 0 {
         return None;
     }
-    let [minor, major] = little_endian(record, 52)?.to_le_bytes();
+    let firmware = little_endian(record, 52)
+        .filter(|&version| version != 0)
+        .map(|version| {
+            let [minor, major] = version.to_le_bytes();
+            FirmwareVersion { major, minor }
+        });
     Some(LensData {
         identifier: Some(LensIdentifier::NikonZ(number)),
-        firmware: Some(FirmwareVersion { major, minor }),
+        firmware,
     })
 }
 
@@ -492,6 +497,21 @@ mod tests {
         assert_eq!(
             identifier(record, Some(KEY), &plain),
             Some(LensIdentifier::NikonZ(0x0123))
+        );
+    }
+
+    #[test]
+    fn a_z_lens_of_firmware_zero_gives_its_number_alone() {
+        let mut record = z_era(b"0802", false, 0x0123, 50);
+        KEY.apply(&mut record, 4);
+        record[52..54].fill(0);
+        KEY.apply(&mut record, 4);
+        assert_eq!(
+            read(record, Some(KEY), &recorded()),
+            LensData {
+                identifier: Some(LensIdentifier::NikonZ(0x0123)),
+                firmware: None,
+            }
         );
     }
 
