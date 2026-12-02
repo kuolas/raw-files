@@ -735,7 +735,8 @@ does. An entry that can break a caller opens with **Breaking:**.
     encryption is not known, or a file that gives no key, gives an
     error of kind `Unsupported`, which no file gave before.
 - `Lens::firmware` gives the version of the lens's firmware, a new
-  `FirmwareVersion` of two numbers, such as 1 and 1 for 1.01
+  `FirmwareVersion` of two numbers, such as 1 and 1 for 1.01, and
+  `with_firmware` sets one
   ([#247](https://github.com/kuolas/raw-files/issues/247)).
   - A Nikon Z lens on a Nikon body gives it, from Nikon's LensData,
     decrypted. It is read only where the record's own check passes: no
@@ -745,11 +746,13 @@ does. An entry that can break a caller opens with **Breaking:**.
   - An E-mount lens on a Sony body gives it, from the enciphered record
     0x940C. It is read only where the lens number that record holds
     equals the one a second record, 0x9050 or 0x9416, names for an
-    E-mount lens. Of the 142 public files with an E-mount lens, 87 give
-    it, on 37 bodies. On the others nothing confirms the number: the
-    records hold 0 or differ, as on most of the ILCE-7RM2's and on every
-    ILCE-7M5's and ILCE-1M2's, or a body writes no second record that
-    names a lens, as the ILCE-7RM4A does.
+    E-mount lens. Of the 144 public files with an E-mount lens, 88 give
+    it, on 38 bodies. The others give none:
+    - the records hold 0 or differ, as on most of the ILCE-7RM2's and on
+      every ILCE-7M5's and ILCE-1M2's;
+    - a body writes no second record that names a lens, as the
+      ILCE-7RM4A;
+    - a body writes no 0x940C, as the NEX-5.
   - The file stores the version as a 16-bit number. Its high byte is
     read as the major number and its low byte as the minor, as stored.
     No documentation says which is which, so `FirmwareVersion` has no
@@ -757,7 +760,7 @@ does. An entry that can break a caller opens with **Breaking:**.
   - Versions order by the major number, then the minor.
 - `Exposure::subject_distance` gives how far away the subject was,
   from Exif's SubjectDistance, as a new `SubjectDistance`: a distance
-  in meters as stored, or infinity
+  in meters as stored, or infinity, and `with_subject_distance` sets one
   ([#247](https://github.com/kuolas/raw-files/issues/247)).
   - Exif says infinity by a numerator of 0xFFFFFFFF, whatever the
     denominator, so the reader tests the numerator first. A numerator
@@ -781,17 +784,18 @@ does. An entry that can break a caller opens with **Breaking:**.
     ILCE-7M2, ILCE-7R, ILCE-7S and SLT-A99V alone, where the file's own
     record agrees with its Exif exposure time. No raw of those bodies
     measured gives `On`.
-  - Other bodies give `None`. An APS-C body has no such setting, and
-    the later bodies' record holds it at one of several places that the
-    documentation names for no body.
+  - Other bodies give `None`. An APS-C body has no such setting. On the
+    later full-frame bodies, no files show which place of the record
+    holds it, if one does.
 - `Metadata::camera_state` gives a new `CameraState`, the state the
-  camera was in when it took the picture
-  ([#247](https://github.com/kuolas/raw-files/issues/247)). It holds
+  camera was in when it took the picture, and `with_camera_state` sets
+  one ([#247](https://github.com/kuolas/raw-files/issues/247)). It holds
   what is neither the camera's identity, which `Camera` holds, nor a
   setting the photographer made, which `CameraSettings` holds.
   - `CameraState::shutter_count` gives how many times the camera had
     released its shutter, and `CameraState::mechanical_shutter_count`
     how many of those releases were its mechanical shutter's.
+    `with_shutter_count` and `with_mechanical_shutter_count` set them.
   - Nikon's files give both from the MakerNote's ShutterCount and
     MechanicalShutterCount, as recorded. The first is on every DSLR and
     mirrorless body measured but the D1 family and the D100. The second
@@ -1067,8 +1071,9 @@ does. An entry that can break a caller opens with **Breaking:**.
     mechanical with the setting off, and never with it on, on every
     file measured.
   - Older bodies that record no setting, such as the NEX-7, give `None`
-    for such a release, and so do the ILCE-6700, 7CM2, 7CR and ZV-E1,
-    whose record holds no such words, and the compacts.
+    for such a release. So do the ILCE-6700, 7CM2, 7CR and ZV-E1, whose
+    record holds no such words, and the bodies whose files check no
+    layout of the record, such as the compacts and the ILCE-9M3.
 - `North` is no longer `#[non_exhaustive]`: Exif defines exactly two
   references for a direction, true north and magnetic north, as it
   defines exactly eight orientations. A match on it needs no wildcard
