@@ -20,6 +20,8 @@ Each folder's README lists its pages and says where to start.
   with the document that gives it, and the field types.
 - [camera-names.md](camera-names.md): how a camera's Make and Model
   texts are read into its maker's and its model's names.
+- [lens-names.md](lens-names.md): which lens an identifier names, the
+  name its maker sells it under, and how to send a lens.
 - [xmp-and-iptc.md](xmp-and-iptc.md): where files hold an XMP packet
   and an IPTC block, what cameras and editors write there, and XMP
   sidecars.
