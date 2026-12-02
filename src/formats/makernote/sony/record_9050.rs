@@ -48,13 +48,14 @@
 //!   curtain. On every file where 0x9400 holds its documented shutter
 //!   type, 7 for electronic and 23 for mechanical, the words agree with
 //!   it: zero with 7 and set with 23;
-//! - **the APS-C capture setting**, byte 276, 0 off and 1 on, read only on
-//!   the full-frame bodies of layout a ([`APS_C_CAPTURE`]). An APS-C body
+//! - **the APS-C capture setting**, byte 276, 1 on and 0 off, or perhaps
+//!   the menu's automatic setting, whose value no documentation gives. It
+//!   is read only on the full-frame bodies of layout a ([`APS_C_CAPTURE`]). An APS-C body
 //!   has no such setting, though most hold a 1 there. Layout b holds the
 //!   setting at one of five documented places, 276 among them, which the
 //!   documentation names for no body, and c and d hold none. No measured
-//!   raw of the five bodies read holds it on, and a cropped ILCE-7S raw
-//!   holds it off;
+//!   raw of the five bodies read holds 1, and a cropped ILCE-7S raw holds
+//!   0;
 //! - **the E-mount lens's number**, a little-endian 16-bit number at byte
 //!   263 in layouts a and b, where byte 261, the lens's mount, is 2 for
 //!   E-mount. Layout c holds no lens, so it is read only on the bodies the
@@ -67,6 +68,7 @@
 
 use std::io::{Read, Seek};
 
+use crate::camera_settings::ApsCCapture;
 use crate::container::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::makernote::Cipher;
@@ -257,9 +259,8 @@ pub(super) struct Fields {
     /// not, which leaves the mechanical shutter and the electronic front
     /// curtain apart from each other untold.
     pub(super) electronic_release: Option<bool>,
-    /// Whether the APS-C capture setting was on, on the bodies
-    /// [`APS_C_CAPTURE`] lists.
-    pub(super) aps_c_capture: Option<bool>,
+    /// The APS-C capture setting, on the bodies [`APS_C_CAPTURE`] lists.
+    pub(super) aps_c_capture: Option<ApsCCapture>,
     /// The number of the E-mount lens the record names, never 0: a claim
     /// to check against another record before it is read as the lens's.
     pub(super) e_mount_lens: Option<u16>,
@@ -343,12 +344,13 @@ fn electronic_release(record: &[u8], at: usize) -> Option<bool> {
     Some(words.iter().all(|&byte| byte == 0))
 }
 
-/// The APS-C capture setting `record` holds: 0 off and 1 on. `None` for
-/// any other value, and when the record is too short for it.
-fn aps_c_capture(record: &[u8]) -> Option<bool> {
+/// The APS-C capture setting `record` holds: 0 off, or perhaps automatic,
+/// and 1 on. `None` for any other value, and when the record is too short
+/// for it.
+fn aps_c_capture(record: &[u8]) -> Option<ApsCCapture> {
     match record.get(APS_C_CAPTURE_AT)? {
-        0 => Some(false),
-        1 => Some(true),
+        0 => Some(ApsCCapture::Off),
+        1 => Some(ApsCCapture::On),
         _ => None,
     }
 }

@@ -282,10 +282,11 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use raw_files::{
-    Altitude, Authorship, AutoHdrExposureDifference, Camera, CameraFile, DateTime, Direction,
-    Directory, FieldType, FocusLayout, FocusOrigin, FocusPoints, Format, HdrExposureDifferential,
-    HighDynamicRange, Iim, Latitude, Lens, Location, Longitude, Make, Metadata, North, Orientation,
-    PictureStyle, PlacedFocusLayout, Point, Rating, Rational, Size, Value, Xmp,
+    Altitude, ApsCCapture, Authorship, AutoHdrExposureDifference, Camera, CameraFile, DateTime,
+    Direction, Directory, FieldType, FocusLayout, FocusOrigin, FocusPoints, Format,
+    HdrExposureDifferential, HighDynamicRange, Iim, Latitude, Lens, Location, Longitude, Make,
+    Metadata, North, Orientation, PictureStyle, PlacedFocusLayout, Point, Rating, Rational, Size,
+    Value, Xmp,
 };
 
 use support::samples::{iptc_core_given, roll_agrees};
@@ -548,10 +549,10 @@ struct SettingsTally {
     electronic_front_curtain_on: usize,
     image_area: usize,
     image_areas: BTreeMap<&'static str, usize>,
-    /// Files with an APS-C capture setting, by the Model, whether it was
-    /// on, and the raw data's width, so that a setting that does not
+    /// Files with an APS-C capture setting, by the Model, the setting,
+    /// and the raw data's width, so that a setting that does not
     /// follow the body's APS-C width shows.
-    aps_c_capture: BTreeMap<(String, bool, Option<u32>), usize>,
+    aps_c_capture: BTreeMap<(String, ApsCCapture, Option<u32>), usize>,
     /// Files whose image area came from raw-files' table of bodies, not
     /// from a crop code ([`SettingsTally::record_table`]).
     image_area_from_table: usize,
@@ -834,12 +835,12 @@ impl SettingsTally {
         if let Some(area) = settings.image_area() {
             count(&mut self.image_area, &mut self.image_areas, area.name());
         }
-        if let Some(on) = settings.aps_c_capture_setting() {
+        if let Some(setting) = settings.aps_c_capture_setting() {
             let model = metadata.camera().recorded_model().unwrap_or("?");
             let width = metadata.raw_size().map(|size| size.width);
             *self
                 .aps_c_capture
-                .entry((model.to_owned(), on, width))
+                .entry((model.to_owned(), setting, width))
                 .or_default() += 1;
         }
         if let Some(size) = settings.raw_image_size() {
@@ -2473,12 +2474,10 @@ impl Tally {
         let aps_c: Vec<String> = s
             .aps_c_capture
             .iter()
-            .map(|((model, on, width), count)| {
+            .map(|((model, setting, width), count)| {
                 let width = width.map_or("no raw".to_owned(), |width| width.to_string());
-                format!(
-                    "{model} {} {width}: {count}",
-                    if *on { "on" } else { "off" }
-                )
+                let setting = setting.name().to_ascii_lowercase();
+                format!("{model} {setting} {width}: {count}")
             })
             .collect();
         println!(
@@ -2486,7 +2485,7 @@ impl Tally {
             s.aps_c_capture.values().sum::<usize>(),
             s.aps_c_capture
                 .iter()
-                .filter(|((_, on, _), _)| *on)
+                .filter(|((_, setting, _), _)| *setting == ApsCCapture::On)
                 .map(|(_, count)| count)
                 .sum::<usize>(),
             aps_c.join(", ")
@@ -3203,10 +3202,10 @@ fn the_settings_tally_counts_the_aps_c_capture_setting_by_body_and_raw_width() {
 
     // Two raw files of one body with the setting off, one of them cropped,
     // one with it on, a JPEG, and a file with no setting.
-    let file = |model: &str, on: Option<bool>, width: Option<u32>| {
+    let file = |model: &str, setting: Option<ApsCCapture>, width: Option<u32>| {
         let mut settings = CameraSettings::default();
-        if let Some(on) = on {
-            settings = settings.with_aps_c_capture_setting(on);
+        if let Some(setting) = setting {
+            settings = settings.with_aps_c_capture_setting(setting);
         }
         let mut metadata = Metadata::default()
             .with_camera(Camera::default().with_recorded_model(model))
@@ -3221,11 +3220,11 @@ fn the_settings_tally_counts_the_aps_c_capture_setting_by_body_and_raw_width() {
     };
     let mut tally = SettingsTally::default();
     for metadata in [
-        file("ILCE-7S", Some(false), Some(4240)),
-        file("ILCE-7S", Some(false), Some(4240)),
-        file("ILCE-7S", Some(false), Some(2816)),
-        file("ILCE-7M2", Some(true), Some(3936)),
-        file("ILCE-7M2", Some(false), None),
+        file("ILCE-7S", Some(ApsCCapture::Off), Some(4240)),
+        file("ILCE-7S", Some(ApsCCapture::Off), Some(4240)),
+        file("ILCE-7S", Some(ApsCCapture::Off), Some(2816)),
+        file("ILCE-7M2", Some(ApsCCapture::On), Some(3936)),
+        file("ILCE-7M2", Some(ApsCCapture::Off), None),
         file("ILCE-9", None, Some(6000)),
     ] {
         tally.record(&metadata);
@@ -3233,10 +3232,10 @@ fn the_settings_tally_counts_the_aps_c_capture_setting_by_body_and_raw_width() {
     assert_eq!(
         tally.aps_c_capture,
         BTreeMap::from([
-            (("ILCE-7M2".to_owned(), false, None), 1),
-            (("ILCE-7M2".to_owned(), true, Some(3936)), 1),
-            (("ILCE-7S".to_owned(), false, Some(2816)), 1),
-            (("ILCE-7S".to_owned(), false, Some(4240)), 2),
+            (("ILCE-7M2".to_owned(), ApsCCapture::Off, None), 1),
+            (("ILCE-7M2".to_owned(), ApsCCapture::On, Some(3936)), 1),
+            (("ILCE-7S".to_owned(), ApsCCapture::Off, Some(2816)), 1),
+            (("ILCE-7S".to_owned(), ApsCCapture::Off, Some(4240)), 2),
         ])
     );
 }

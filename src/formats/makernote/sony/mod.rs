@@ -1572,7 +1572,8 @@ mod tests {
     use super::*;
     use crate::camera::Camera;
     use crate::camera_settings::{
-        ColorSpace, ExposureProgram, Flash, FlashMode, FluorescentLamp, MeteringMode, WhiteBalance,
+        ApsCCapture, ColorSpace, ExposureProgram, Flash, FlashMode, FluorescentLamp, MeteringMode,
+        WhiteBalance,
     };
     use crate::camera_state::CameraState;
     use crate::container::tiff::tags::{MAKE, MAKER_NOTE};
@@ -4238,14 +4239,19 @@ mod tests {
 
     /// The APS-C capture setting the file [`settings_9050_of`] describes
     /// gives.
-    fn aps_c_of(model: &str, record: &[u8]) -> Option<bool> {
+    fn aps_c_of(model: &str, record: &[u8]) -> Option<ApsCCapture> {
         settings_9050_of(model, record, None).aps_c_capture_setting()
     }
 
     #[test]
     fn byte_276_is_the_aps_c_capture_setting_of_the_full_frame_bodies_of_layout_a() {
         for model in ["ILCE-7", "ILCE-7M2", "ILCE-7R", "ILCE-7S", "SLT-A99V"] {
-            for (byte, expected) in [(0, Some(false)), (1, Some(true)), (2, None), (0x11, None)] {
+            for (byte, expected) in [
+                (0, Some(ApsCCapture::Off)),
+                (1, Some(ApsCCapture::On)),
+                (2, None),
+                (0x11, None),
+            ] {
                 assert_eq!(
                     aps_c_of(model, &aps_c_9050(true, byte)),
                     expected,
@@ -4281,7 +4287,7 @@ mod tests {
         let record = aps_c_9050(true, 1);
         let settings = settings_9050_of("ILCE-7M2", &record[..276], None);
         assert_eq!(settings.aps_c_capture_setting(), None);
-        assert_eq!(aps_c_of("ILCE-7M2", &record[..277]), Some(true));
+        assert_eq!(aps_c_of("ILCE-7M2", &record[..277]), Some(ApsCCapture::On));
         assert_eq!(
             sony_state_of("ILCE-7M2", &record[..276]),
             CameraState::default().with_shutter_count(12_345)
