@@ -238,9 +238,9 @@ Before a release, go through three things.
 
    Where the project departs from a guideline on purpose, it says so
    where a reader would look:
-   - `DateTime`, `Rational`, `SignedRational` and `Rating` have no
-     `Ord`: their docs say what to sort by, and the record on the public
-     API's shape says why (ADR009);
+   - `DateTime`, `Rational`, `SignedRational`, `Rating` and
+     `SubjectDistance` have no `Ord`: their docs say what to sort by,
+     and the record on the public API's shape says why (ADR009);
    - there is no serde feature, because the crate has no dependencies,
      and the crate docs say so;
    - `Entries` has no `FromIterator` or `Extend`: an `Entry` comes only
@@ -423,8 +423,8 @@ Some tests read real sample files, which are too large to commit. When
 the files are absent, those tests print a note and pass, so the suite
 runs offline. `scripts/fetch-samples.sh` downloads them.
 
-Four tests are ignored by default. One runs the reader over a folder of
-your own camera files. The other three write the fuzz seeds again
+Five tests are ignored by default. One runs the reader over a folder of
+your own camera files. The other four write the fuzz seeds again
 after a fixture changes.
 
 [docs/TESTING.md](docs/TESTING.md) says how to fetch the sample files

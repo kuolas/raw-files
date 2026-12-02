@@ -363,7 +363,8 @@
 //!   Make longer than the cap on one value in a TIFF file other than a DNG,
 //!   every RAW file among them, since the Make tells its format. A preview
 //!   larger than allowed fails that read alone. A value larger than allowed
-//!   fails its own [`CameraFile::read_value`], is `None` to the metadata, and
+//!   fails its own [`CameraFile::read_value`] or
+//!   [`CameraFile::read_deciphered_value`], is `None` to the metadata, and
 //!   costs the previews and directories located by it. A directory past
 //!   the first that crosses a cap, or one nested too deep, is left out like
 //!   a damaged one. In a JPEG file, a cap crossed inside its Exif or MPF
@@ -378,10 +379,12 @@
 //! - **Opening reads little.** It reads the structure and each preview's
 //!   frame header, a few blocks through a cache rather than the whole file.
 //!   A preview's bytes are read only when asked for. Listing the entries
-//!   reads nothing more, and [`CameraFile::read_value`] reads a value each time
-//!   it is asked for. On a Nikon file, opening also reads the few bytes
-//!   that give the key of its encrypted records, which lay in blocks it
-//!   had read already on every file measured.
+//!   reads nothing more. [`CameraFile::read_value`] and
+//!   [`CameraFile::read_deciphered_value`] read a value each time it is
+//!   asked for. Opening also reads, for the metadata, what it needs of the
+//!   MakerNote records a maker hides, and the bytes that give the key of
+//!   Nikon's. On every file measured they lay in blocks it had read
+//!   already.
 //! - **Pure Rust, with no dependencies outside the standard library.** The
 //!   crate forbids `unsafe` code.
 //! - **No serde feature,** since it would be a dependency. A caller that

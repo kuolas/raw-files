@@ -360,7 +360,9 @@ impl<R: Read + Seek> CameraFile<R> {
     }
 
     /// Reads the value of `entry`, as the file records it, in the byte order
-    /// of its directory.
+    /// of its directory. A MakerNote record that its maker hides is given as
+    /// hidden; [`read_deciphered_value`](Self::read_deciphered_value) gives
+    /// it deciphered.
     ///
     /// A value the entry holds itself, of four bytes or fewer, is read from
     /// the entry, without touching the reader, so without waiting for
@@ -421,7 +423,9 @@ impl<R: Read + Seek> CameraFile<R> {
     /// [`read_value`](Self::read_value) gives as the file records them:
     ///
     /// - Sony enciphers 0x2010, 0x900B, 0x9050, 0x9400 to 0x9406, 0x940A,
-    ///   0x940C, 0x940E and 0x9416, byte by byte, with no key.
+    ///   0x940C, 0x940E and 0x9416, byte by byte, with no key. A record
+    ///   that a program enciphered a second time is deciphered once, and so
+    ///   given as the camera enciphered it.
     /// - Nikon encrypts ShotInfo (0x0091), ColorBalance (0x0097) and
     ///   LensData (0x0098) at most of their versions, the four ASCII digits
     ///   each starts with. The key was found when the file was opened, from
@@ -440,17 +444,20 @@ impl<R: Read + Seek> CameraFile<R> {
     /// `Ok(None)` when the entry is not a hidden record: an entry outside
     /// the MakerNote IFD, under any other tag, of a type other than
     /// UNDEFINED or BYTE, or one of Nikon's records at a version it does
-    /// not encrypt. Nothing is read from the file for an entry outside the
-    /// MakerNote IFD, under any other tag or of another type. In a file
-    /// that gives a key, a record that ends before the byte its version is
-    /// encrypted from is given as it is: nothing of it was encrypted.
+    /// not encrypt or with no version. Nothing is read from the file for an
+    /// entry outside the MakerNote IFD, under any other tag or of another
+    /// type. In a file that gives a key, a record that ends before the byte
+    /// its version is encrypted from is given as it is: nothing of it was
+    /// encrypted.
     ///
     /// # Errors
     ///
     /// - [`Unsupported`](crate::ErrorKind::Unsupported) if the record is
     ///   hidden and raw-files cannot decipher it: a Nikon record at a
-    ///   version whose encryption is not known, such as one no measured
-    ///   file holds, or in a file that gives no key.
+    ///   version whose encryption is not known, or an encrypted one in a
+    ///   file that gives no key. The encryption is not known of
+    ///   ColorBalance's 0601 and 0800 to 0803, the last four of which the
+    ///   Z bodies write, nor of a version no measured file holds.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded),
     ///   [`Malformed`](crate::ErrorKind::Malformed) and
     ///   [`Io`](crate::ErrorKind::Io) as for [`read_value`](Self::read_value).

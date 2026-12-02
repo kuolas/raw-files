@@ -1030,10 +1030,10 @@ impl Metadata {
 ///
 /// Every value is `None` when the file does not record it or records it in
 /// a way that cannot be read. A zero ISO, exposure time, f-number, focal
-/// length or focal length in 35 mm terms means the camera did not know it,
-/// and the readers never return one: the value is `None`, unless, for the
-/// ISO, another of the file's sensitivity tags gives it. A zero exposure
-/// bias is a real value.
+/// length, focal length in 35 mm terms or subject distance means the camera
+/// did not know it, and the readers never return one: the value is `None`,
+/// unless, for the ISO, another of the file's sensitivity tags gives it. A
+/// zero exposure bias is a real value.
 ///
 /// `Exposure::default()` is an empty one, with every value `None`. A
 /// caller's tests start from it and set the values they need with the
@@ -1044,8 +1044,8 @@ impl Metadata {
 /// The `with_…` methods store each value as given: none refuses or changes
 /// one, so a test reads back even a zero it wrote, such as an ISO of 0 or
 /// an f-number of 0/10, though the readers never return a zero ISO,
-/// exposure time, f-number, focal length or focal length in 35 mm terms.
-/// `Exposure` is `Clone` and not `Copy`.
+/// exposure time, f-number, focal length, focal length in 35 mm terms or
+/// subject distance. `Exposure` is `Clone` and not `Copy`.
 ///
 /// # Examples
 ///
@@ -1141,11 +1141,17 @@ impl Exposure {
     /// How far away the subject was: Exif's SubjectDistance, a distance
     /// in meters as stored, such as 25/10 for 2.5 m, or infinity.
     ///
-    /// Exif writes a numerator of 0 for a distance the camera did not
-    /// know, and the readers give `None`, as they do for a denominator of
-    /// 0. A numerator of 0xFFFFFFFF is infinity, whatever the
-    /// denominator, as Exif defines it. No Nikon or Sony file measured
-    /// records the tag.
+    /// A numerator of 0xFFFFFFFF is infinity, whatever the denominator, as
+    /// Exif defines it. Only the Exif tag is read: no documentation gives
+    /// the scale of the focus distance that Nikon's LensData holds.
+    ///
+    /// `None` when:
+    ///
+    /// - the file does not record the tag, as no Nikon or Sony file
+    ///   measured does, or not as a RATIONAL;
+    /// - the numerator is 0, which Exif writes for a distance the camera
+    ///   did not know;
+    /// - the denominator is 0.
     pub fn subject_distance(&self) -> Option<SubjectDistance> {
         self.subject_distance
     }
@@ -1218,9 +1224,12 @@ impl Exposure {
 ///
 /// [`Meters`](Self::Meters) holds the fraction as stored, so `25/10` and
 /// `5/2` are not equal, as for every [`Rational`], and the enum has no
-/// order. A caller sorts by [`to_meters`](Self::to_meters). A value built
-/// in a test may hold any fraction, a zero among them; the readers never
-/// give a zero numerator or denominator.
+/// order. A caller sorts by [`to_meters`](Self::to_meters). It has no
+/// `Display` either: a caller writes the distance in the unit and the
+/// language it needs. A value built in a test may hold any fraction in
+/// `Meters`. The readers never give one with a zero numerator or
+/// denominator, nor with a numerator of 0xFFFFFFFF, which they give as
+/// [`Infinity`](Self::Infinity), as Exif defines it.
 ///
 /// # Examples
 ///
@@ -1292,7 +1301,8 @@ impl SubjectDistance {
 /// tests start from it and set the values they need with the `with_…`
 /// methods, such as [`with_recorded_model`](Self::with_recorded_model),
 /// each named after the method that reads the value back and each replacing
-/// any value set before. The empty `Lens` is the start of every chain.
+/// any value set before. The empty `Lens` is the start of every chain. Two
+/// lenses are equal when every getter gives the same value for both.
 ///
 /// The `with_…` methods store each value as given. A text is not trimmed or
 /// otherwise changed, and a model made only of `-` characters is kept,
@@ -1346,8 +1356,6 @@ impl SubjectDistance {
 /// # Ok(())
 /// # }
 /// ```
-///
-/// Two lenses are equal when every getter gives the same value for both.
 #[derive(Clone, Debug, Default)]
 pub struct Lens {
     pub(crate) recorded_make: Option<String>,
@@ -1542,10 +1550,26 @@ impl Lens {
     /// camera, such as 1.01.
     ///
     /// A Nikon Z lens on a Nikon body gives one, from Nikon's LensData,
-    /// decrypted, where the record checks. So does an E-mount lens on a
-    /// Sony body, from a record Sony enciphers, 0x940C, where the lens
-    /// number it records agrees with a second record's. No other lens
-    /// gives one ([`FirmwareVersion`] says how its two numbers are read).
+    /// decrypted. So does an E-mount lens on a Sony body, from a record
+    /// Sony enciphers, 0x940C. [`FirmwareVersion`] says how its two numbers
+    /// are read.
+    ///
+    /// `None` where the file records no version that raw-files reads:
+    ///
+    /// - a lens of another mount, such as an F-mount or an A-mount lens,
+    ///   and a file of another maker's camera, but for the Sony-built
+    ///   Hasselblad Lunar's;
+    /// - a Nikon file that gives no key to decrypt LensData with;
+    /// - a Nikon file whose LensData records an F-mount lens too, or
+    ///   another focal length than Exif's. A Z lens behind a teleconverter,
+    ///   which no measured file shows, may be such a one;
+    /// - a Sony file whose 0x940C records a lens number that no second
+    ///   record confirms, as on every ILCE-7M5's and ILCE-1M2's measured
+    ///   file;
+    /// - a file that does not hold the record, as the NEX-3's, NEX-5's and
+    ///   NEX-C3's;
+    /// - a record that holds no lens number, as with a manual lens, and on
+    ///   most of the ILCE-7RM2's measured files.
     pub fn firmware(&self) -> Option<FirmwareVersion> {
         self.firmware
     }
@@ -1639,8 +1663,8 @@ impl Lens {
 ///
 /// # Examples
 ///
-/// A lens's firmware printed as its maker writes it, the minor number in
-/// two digits:
+/// A lens's firmware printed with the minor number in two digits, one form
+/// a caller may choose:
 ///
 /// ```
 /// use raw_files::{FirmwareVersion, Lens};
