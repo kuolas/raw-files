@@ -401,7 +401,7 @@ pub(in crate::formats) fn encryption(tag: u16, record: &[u8]) -> Option<Encrypti
         (SHOT_INFO, 100 | 102 | 103 | 400 | 600)
         | (COLOR_BALANCE, 100 | 102 | 103 | 500 | 502)
         | (LENS_DATA, 100 | 101) => Encryption::Plain,
-        (SHOT_INFO, 204..=246 | 800..=811)
+        (SHOT_INFO, 204..=236 | 238..=246 | 800..=811)
         | (COLOR_BALANCE, 205 | 218 | 219 | 221..=224 | 400..=405)
         | (LENS_DATA, 201..=204 | 401..=403 | 800..=802) => Encryption::From(FROM),
         (COLOR_BALANCE, 204 | 206..=217 | 220 | 225..=228) => Encryption::From(284),
@@ -960,12 +960,16 @@ mod tests {
     #[test]
     fn the_version_says_whether_and_where_a_record_is_encrypted() {
         use Encryption::{From, Plain, Unknown};
-        let cases: [(u16, &[u8], Option<Encryption>); 23] = [
+        let cases: [(u16, &[u8], Option<Encryption>); 26] = [
             (SHOT_INFO, b"0103", Some(Plain)),
             (SHOT_INFO, b"0600", Some(Plain)),
             (SHOT_INFO, b"0204", Some(From(4))),
             (SHOT_INFO, b"0246", Some(From(4))),
             (SHOT_INFO, b"0811", Some(From(4))),
+            // No measured file holds 0237, between two that files hold.
+            (SHOT_INFO, b"0236", Some(From(4))),
+            (SHOT_INFO, b"0237", Some(Unknown)),
+            (SHOT_INFO, b"0238", Some(From(4))),
             (SHOT_INFO, b"0247", Some(Unknown)),
             (SHOT_INFO, b"0812", Some(Unknown)),
             (SHOT_INFO, b"NIKO", None),
