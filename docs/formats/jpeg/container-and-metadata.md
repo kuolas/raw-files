@@ -1185,9 +1185,9 @@ the rules of the raw files' notes
   (ShotInfo 0216 to 0236 and, on the Z 9, 0805; ColorBalance 0212 to
   0224 and 0803; LensData 0204 and 0802). The records of the six
   stripped D600 and Z 9 fixtures carry no version.
-- **The lens's identifier.** A Nikon JPEG's LensData gives it as a NEF's
-  does, and a Sony JPEG's records as an ARW's do. What it will name is
-  on the page of [lens names](../lens-names.md).
+- **The lens's identifier**, `Lens::identifier`. A Nikon JPEG's LensData
+  gives it as a NEF's does, and a Sony JPEG's records as an ARW's do.
+  What it will name is on the page of [lens names](../lens-names.md).
 - **Sony's enciphered records**, by tag as the
   [ARW notes](../arw/makernote-and-metadata.md#4-the-makernote-substitution-cipher)
   describe: 0x2010, 0x9050, 0x9400 to 0x9406, 0x940C and 0x940E, each

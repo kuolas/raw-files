@@ -494,7 +494,7 @@ pub use format::Format;
 pub use geometry::{Point, Size};
 pub use iim::{Iim, IimDataset};
 pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageAlternativeIter};
-pub use lens::{FirmwareVersion, Lens};
+pub use lens::{FirmwareVersion, Lens, LensIdentifier};
 pub use limits::Limits;
 pub use location::{Altitude, Direction, Latitude, Location, Longitude, North};
 pub use metadata::{Exposure, Metadata, SubjectDistance};

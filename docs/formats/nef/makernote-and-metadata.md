@@ -630,8 +630,8 @@ Neither is needed for previews or for decoding. raw-files reads what
 they hold value by value, where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)):
 
-- from LensData, the lens's identifier, which raw-files will give as
-  recorded and will name a lens from
+- from LensData, the lens's identifier, which `Lens::identifier` gives
+  as recorded and raw-files will name a lens from
   ([lens names](../lens-names.md)), and a Z lens's firmware;
 - from ShotInfo, the camera's roll, pitch and yaw.
 
@@ -681,15 +681,17 @@ little-endian value, the high byte first: 1.00 and 1.01. Which byte is
 the major number is not documented. [I] A value of 0, which no file
 holds, gives none.
 
-**The lens's identifier.** raw-files reads it when the file is opened,
-from LensData read whole, decrypted with the file's key
-([section 5](#5-the-decryption-algorithm)). Reading the whole record,
+**The lens's identifier**, `Lens::identifier`. raw-files reads it when
+the file is opened, from LensData read whole, decrypted with the file's
+key ([section 5](#5-the-decryption-algorithm)). Reading the whole record,
 at most 879 bytes inside the MakerNote, read no block that opening did
 not already read, on every file measured on 2026-11-30 (284 public, 352
 of my files and 7 fixtures). The identifier is one of two:
 
 - **An F-mount lens**: the seven identity bytes and the lens type byte
   of 0x0083, at 0100 to 0204, and at 08xx where the mount bit is set.
+  ExifTool's documentation makes its Nikon lens key from the same eight
+  values in the same order. [S][29]
   It is read only where each value of the range 0x0084 records lies
   within one step of the identity's byte for it; a value no byte can
   hold, such as an f-number below 1, disagrees. An identity read
@@ -3523,3 +3525,5 @@ Retrieved October 2026.
   as printed
 - [28] Nikon, *D7200 User's Manual*, 6MB27011-03, read as
   documentation November 2026; pages as printed
+- [29] ExifTool, Composite tags, read November 2026 —
+  https://exiftool.org/TagNames/Composite.html

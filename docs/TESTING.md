@@ -29,9 +29,8 @@ of one format only.
 Two of those tests are unit tests inside the library, in
 `src/formats/makernote/nikon/lens_data.rs` and
 `src/formats/makernote/sony/lens.rs`. They check the lens's identifier
-and firmware that each Nikon and Sony sample gives. No public method
-gives the identifier yet, so the integration tests cannot see it. The
-two find the files and skip or fail as they do.
+and firmware that each Nikon and Sony sample gives. They find the files
+and skip or fail as the integration tests do.
 
 Three environment variables change what the script and the tests do:
 

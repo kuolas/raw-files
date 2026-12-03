@@ -654,14 +654,13 @@ that passes, these fields are read:
   on the ILCE-7RM2, 7RM3, 6400A, 1M2, 7RM5, ZV-E1 and ILME-FX2, where
   the lens number waits for a check of its own.
 
-  raw-files will give the E-mount number as recorded, and name a lens
-  from it ([lens names](../lens-names.md)). It reads it file by file,
-  where 0x940C's number, not 0, equals a second record's for an E-mount
-  lens. That record is 0x9050,
-  on the bodies of layouts a and b as documented: byte 261 holds 2 and
-  the number is at 263. Else it is 0x9416: byte 74 holds 2 and the
-  number is at 75. Measured
-  on 2026-11-30, where both records name a lens, 0x9050 agrees with
+  `Lens::identifier` gives the E-mount number as recorded, and raw-files
+  will name a lens from it ([lens names](../lens-names.md)). It is read
+  file by file, where 0x940C's number, not 0, equals a second record's
+  for an E-mount lens. That record is 0x9050, on the bodies of layouts a
+  and b as documented: byte 261 holds 2 and the number is at 263. Else
+  it is 0x9416: byte 74 holds 2 and the number is at 75. Measured on
+  2026-11-30, where both records name a lens, 0x9050 agrees with
   0x940C on all 45 public files and all 1,881 of mine, and 0x9416 on 43
   of 48 public files, all but the ILME-FX2's five. So 88 of the 144
   public files with an E-mount lens give its number, on 38 bodies. The
@@ -679,7 +678,7 @@ that passes, these fields are read:
     alone;
   - the NEX-3, NEX-5 and NEX-C3 write no 0x940C.
 
-  A lens of another mount is kept as the plain 0xB027's number, unless
+  A lens of another mount is given as the plain 0xB027's number, unless
   it is 65535, which E-mount bodies record for every E-mount lens: an
   A-mount lens's, or an adapter's, such as one public file's Canon EF
   number.
@@ -1400,10 +1399,10 @@ in the samples marks APS-C mode except the smaller size. [F]
 - **MakerNote 0xB02A LensSpec** holds a flags byte, the focal and aperture
   range in BCD, and a second flags byte. [S][1][9]
 - E-mount lens IDs (LensType2) live only in enciphered blocks: 0x9050,
-  0x940C and 0x9416. [S][16] raw-files will give the number, and the
-  A-mount number of 0xB027, where the records agree
-  ([section 4](#what-the-deciphered-blocks-hold)). It will name a lens
-  from an E-mount number, and none from an A-mount number
+  0x940C and 0x9416. [S][16] `Lens::identifier` gives the number where
+  the records agree, and else the A-mount number of 0xB027
+  ([section 4](#what-the-deciphered-blocks-hold)). raw-files will name a
+  lens from an E-mount number, and none from an A-mount number
   ([lens names](../lens-names.md)).
 - ExifTool's composite LensID combines LensType, LensType2 and LensSpec. Its
   lens table is not something to copy. [S][4]

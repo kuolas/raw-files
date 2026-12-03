@@ -2,15 +2,14 @@
 
 //! The lens a picture was taken with.
 //!
-//! A file describes its lens by what the lens reported to the camera: its
-//! maker and model as texts, its serial number, the range of focal lengths
-//! it covers with the widest aperture at each end, and its firmware's
-//! version. [`Lens`] holds them as the file records them, and
-//! [`Metadata::lens`](crate::Metadata::lens) gives it for a file;
-//! [`FirmwareVersion`] is the version, as two numbers.
-//!
-//! A file may also record an identifier that says which lens it was. The
-//! crate-internal `LensIdentifier` holds it, and no public item gives it.
+//! A file describes its lens by what the lens reported to the camera: an
+//! identifier that says which lens it is, its maker and model as texts,
+//! its serial number, the range of focal lengths it covers with the widest
+//! aperture at each end, and its firmware's version. [`Lens`] holds them as
+//! the file records them, and [`Metadata::lens`](crate::Metadata::lens)
+//! gives it for a file. [`LensIdentifier`] is the identifier, in one
+//! variant for each maker and mount, and [`FirmwareVersion`] the version,
+//! as two numbers.
 //!
 //! Every value is optional. A file may not record it, or may record it in
 //! a way that cannot be read, such as a tag of the wrong type; either way
@@ -20,14 +19,12 @@
 //! without a camera file, through its `with_…` methods. [`Lens`]'s docs
 //! show how.
 
-use std::hash::{Hash, Hasher};
-
 use crate::rational::Rational;
 
 /// The lens a picture was taken with, as the file describes it: its maker
-/// and model as the file records them, its serial number, its range of
-/// focal lengths with the widest aperture at each end, and its firmware's
-/// version.
+/// and model as the file records them, the identifier that says which lens
+/// it is, its serial number, its range of focal lengths with the widest
+/// aperture at each end, and its firmware's version.
 ///
 /// A prime lens has the same shortest and longest focal length. A camera
 /// with a fixed lens may describe it by its ranges alone, with no model.
@@ -100,7 +97,7 @@ use crate::rational::Rational;
 /// # Ok(())
 /// # }
 /// ```
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Lens {
     pub(crate) recorded_make: Option<String>,
     pub(crate) recorded_model: Option<String>,
@@ -110,96 +107,10 @@ pub struct Lens {
     pub(crate) f_number_at_min_focal_length: Option<Rational>,
     pub(crate) f_number_at_max_focal_length: Option<Rational>,
     pub(crate) firmware: Option<FirmwareVersion>,
-    /// The identifier the file records for the lens, which the lens's
-    /// name will be looked up by. No getter gives it yet, so equality and
-    /// the hash leave it out: a caller can build every lens it compares
-    /// with.
     pub(crate) identifier: Option<LensIdentifier>,
 }
 
-impl PartialEq for Lens {
-    fn eq(&self, other: &Self) -> bool {
-        self.public_values() == other.public_values()
-    }
-}
-
-impl Eq for Lens {}
-
-impl Hash for Lens {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.public_values().hash(state);
-    }
-}
-
-/// The values of a [`Lens`] that its getters give, in the order of its
-/// fields: what equality and the hash compare.
-type PublicLensValues<'a> = (
-    &'a Option<String>,
-    &'a Option<String>,
-    &'a Option<String>,
-    [Option<Rational>; 4],
-    Option<FirmwareVersion>,
-);
-
-/// The identifier a file records for its lens: the bytes the maker's
-/// MakerNote uses to say which lens it was, which a table of lenses is
-/// keyed by. Each variant is one maker's and mount's identifier, as the
-/// NEF and ARW notes describe it (`docs/formats/nef/makernote-and-metadata.md`,
-/// section 7; `docs/formats/arw/makernote-and-metadata.md`, section 4).
-///
-/// Crate-internal: the lens's name read from it waits for a table of
-/// raw-files' own, and until then nothing public gives the identifier.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum LensIdentifier {
-    /// An F-mount lens on a Nikon body: LensData's seven identity bytes,
-    /// the lens number, the f-stops, the shortest and longest focal
-    /// length, the f-number at each and the MCU version, then the lens
-    /// type byte of MakerNote tag 0x0083.
-    NikonF([u8; 8]),
-    /// A Z-mount lens on a Nikon body: the lens number LensData 08xx
-    /// records at its bytes 48 and 49.
-    NikonZ(u16),
-    /// An E-mount lens on a Sony body: the lens number Sony's enciphered
-    /// 0x940C records at its bytes 9 and 10, where a second record,
-    /// 0x9050 or 0x9416, names the same number for an E-mount lens.
-    SonyE(u16),
-    /// A lens a Sony body names by MakerNote tag 0xB027, LensType: an
-    /// A-mount lens, or one behind an adapter that reports such a number.
-    /// 65535, which E-mount bodies record for every E-mount lens, gives
-    /// none.
-    SonyA(u32),
-}
-
 impl Lens {
-    /// The values its getters give, which equality and the hash compare.
-    /// It destructures the lens whole, so that a field added later must
-    /// be named here, as compared or as left out.
-    fn public_values(&self) -> PublicLensValues<'_> {
-        let Self {
-            recorded_make,
-            recorded_model,
-            serial_number,
-            min_focal_length,
-            max_focal_length,
-            f_number_at_min_focal_length,
-            f_number_at_max_focal_length,
-            firmware,
-            identifier: _,
-        } = self;
-        (
-            recorded_make,
-            recorded_model,
-            serial_number,
-            [
-                *min_focal_length,
-                *max_focal_length,
-                *f_number_at_min_focal_length,
-                *f_number_at_max_focal_length,
-            ],
-            *firmware,
-        )
-    }
-
     /// Whether the lens has a range: whether any of its four fractions, the
     /// shortest and longest focal length and the f-number at each, is
     /// known.
@@ -212,8 +123,8 @@ impl Lens {
 
     /// Replaces the lens's range with `range`: the shortest and longest
     /// focal length, then the f-number at each, the order in which the Exif
-    /// LensSpecification and Nikon's Lens tag store them. The recorded make
-    /// and model and the serial number are kept.
+    /// LensSpecification and Nikon's Lens tag store them. Every other value
+    /// is kept.
     pub(crate) fn set_range(&mut self, range: [Option<Rational>; 4]) {
         [
             self.min_focal_length,
@@ -319,6 +230,60 @@ impl Lens {
         self.firmware
     }
 
+    /// The identifier the file records for the lens, as recorded: what the
+    /// lens reports to the camera to say which lens it is.
+    ///
+    /// Nikon's and Sony's files give one, raw files and JPEGs alike, from
+    /// the MakerNote. [`LensIdentifier`] says what each maker records.
+    /// Some of it is enciphered or encrypted, and is read only where the
+    /// file's own values check it.
+    ///
+    /// `None` where the file gives no identifier that raw-files reads:
+    ///
+    /// - a camera with a fixed lens, such as a Coolpix or a Cyber-shot, and
+    ///   another maker's camera, but for the Sony-built Hasselblad Lunar's;
+    /// - a Nikon D1, D1H or D1X, which records no LensData, and a Nikon 1,
+    ///   whose LensData holds no identifier raw-files reads;
+    /// - a Nikon file whose LensData is of a version raw-files does not
+    ///   know, or that gives no key to decrypt it with;
+    /// - a Nikon file whose lens reports nothing, such as one with no CPU;
+    /// - an F-mount lens with no lens type recorded, or whose range
+    ///   disagrees with the one the MakerNote records in the clear;
+    /// - an F-mount lens whose LensData is encrypted, where the MakerNote
+    ///   records no range in the clear;
+    /// - a Z lens whose LensData records an F-mount lens too, or another
+    ///   focal length than Exif's. A Z lens behind a teleconverter, which
+    ///   no measured file shows, may be such a one;
+    /// - an E-mount lens whose number no second record confirms, as on
+    ///   every ILCE-7M5's and ILCE-1M2's measured file, or whose file does
+    ///   not hold the record, as the NEX-3's, NEX-5's and NEX-C3's;
+    /// - an E-mount body's record that holds no lens number, as with a
+    ///   manual lens, and on most of the ILCE-7RM2's measured files;
+    /// - a Sony A-mount body's file that records no A-mount lens number, or
+    ///   65535 for it, which no public file of such a body shows;
+    /// - a file with no MakerNote that raw-files can read.
+    ///
+    /// # Examples
+    ///
+    /// Two files taken with the same lens, where both say which it was:
+    ///
+    /// ```no_run
+    /// use raw_files::CameraFile;
+    ///
+    /// # fn main() -> raw_files::Result<()> {
+    /// let a = CameraFile::open("a.nef")?;
+    /// let b = CameraFile::open("b.nef")?;
+    /// let lens = a.metadata().lens().identifier();
+    /// if lens.is_some() && lens == b.metadata().lens().identifier() {
+    ///     println!("the same lens, as far as the files say");
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn identifier(&self) -> Option<LensIdentifier> {
+        self.identifier
+    }
+
     /// Sets the lens's maker as the file records it, in place of any set
     /// before; [`recorded_make`](Self::recorded_make) reads it.
     #[must_use]
@@ -389,6 +354,109 @@ impl Lens {
         self.firmware = Some(firmware);
         self
     }
+
+    /// Sets the identifier the file records for the lens, in place of any
+    /// set before; [`identifier`](Self::identifier) reads it. It is stored
+    /// as given, so a value no file gives, such as a Z lens number of 0, is
+    /// kept.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::{Lens, LensIdentifier};
+    ///
+    /// let lens = Lens::default().with_identifier(LensIdentifier::SonyE(32824));
+    /// assert_eq!(lens.identifier(), Some(LensIdentifier::SonyE(32824)));
+    /// assert_ne!(lens, Lens::default());
+    /// ```
+    #[must_use]
+    pub fn with_identifier(mut self, identifier: LensIdentifier) -> Self {
+        self.identifier = Some(identifier);
+        self
+    }
+}
+
+/// The identifier a file records for its lens: what the lens reports to the
+/// camera to say which lens it is. [`Lens::identifier`] gives it.
+///
+/// Each variant is the identifier of one maker's bodies and one mount, as
+/// the file records it. The lens reports it, so one lens can be told on
+/// several bodies: a 70-300 mm lens gives the same on a D600, a D7200 and,
+/// through the FTZ adapter, a Z 9. Two identifiers may differ in one byte
+/// alone, and several lenses may share one.
+///
+/// It has no text form, since no one form is the obvious one. A program
+/// matches on it, or looks a lens up by it in a table of its own.
+///
+/// `LensIdentifier` is `#[non_exhaustive]`, so match on it with a wildcard
+/// arm: a maker or a mount adds a variant. It orders as its variants are
+/// listed, then by the value each holds. A new variant is added after the
+/// existing ones, so an order once observed holds. An identifier has no
+/// empty state, so there is no `default()`.
+///
+/// # Examples
+///
+/// The name a program's own table has for a lens:
+///
+/// ```
+/// use raw_files::{Lens, LensIdentifier};
+///
+/// fn name(identifier: LensIdentifier) -> Option<&'static str> {
+///     match identifier {
+///         LensIdentifier::NikonF([0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA2, 0x06]) => {
+///             Some("AF-S NIKKOR 50mm f/1.4G")
+///         }
+///         LensIdentifier::SonyE(32824) => Some("FE 50mm F1.8"),
+///         _ => None,
+///     }
+/// }
+///
+/// let lens = Lens::default().with_identifier(LensIdentifier::SonyE(32824));
+/// assert_eq!(lens.identifier().and_then(name), Some("FE 50mm F1.8"));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum LensIdentifier {
+    /// An F-mount lens on a Nikon body: eight bytes, the seven of
+    /// LensData's identity and the lens type of MakerNote tag 0x0083.
+    ///
+    /// | Byte | What it holds |
+    /// |---|---|
+    /// | 0 | the lens number |
+    /// | 1 | the f-stops |
+    /// | 2 | the shortest focal length |
+    /// | 3 | the longest focal length |
+    /// | 4 | the widest aperture at the shortest focal length |
+    /// | 5 | the widest aperture at the longest focal length |
+    /// | 6 | the MCU version |
+    /// | 7 | the lens type |
+    ///
+    /// A byte b of a focal length stands for 5 · 2^(b / 24) mm, and one of
+    /// an aperture for an f-number of 2^(b / 24), both rounded.
+    ///
+    /// Four bits of the lens type, counted from the lowest, bit 0, stand
+    /// for what a lens's name says too: bit 1 for a D lens, bit 2 a G lens,
+    /// bit 3 VR and bit 6 an E lens. Files that also record the lens's
+    /// model show `G`, `VR` and `E`. `D` is documented only, by ExifTool's
+    /// tag documentation. raw-files describes no other bit.
+    ///
+    /// ExifTool's documentation makes its key of a Nikon lens from the same
+    /// eight values in the same order. So a program's table keyed that way
+    /// lines up with these bytes.
+    NikonF([u8; 8]),
+    /// A Z-mount lens on a Nikon body: its number, which LensData 08xx
+    /// records.
+    NikonZ(u16),
+    /// An E-mount lens on a Sony body: its number, which Sony's enciphered
+    /// 0x940C records and a second record confirms.
+    SonyE(u16),
+    /// A lens a Sony body names by an A-mount lens number, MakerNote tag
+    /// 0xB027: an A-mount lens's number, or an adapter's. One public file,
+    /// an ILCE-7SM2's, holds 61213, an adapter's.
+    ///
+    /// Several lenses may share one number: ExifTool's documentation says
+    /// that a lens and its later version may.
+    SonyA(u32),
 }
 
 /// The version of a piece of firmware, such as a lens's: two numbers, the
@@ -430,6 +498,8 @@ pub struct FirmwareVersion {
 
 #[cfg(test)]
 mod tests {
+    use std::hash::{Hash, Hasher};
+
     use super::*;
     use crate::testing::{fraction, z_lens};
 
@@ -440,22 +510,13 @@ mod tests {
         hasher.finish()
     }
 
+    /// An F-mount identifier, as the notes on lens names give my own
+    /// AF-S NIKKOR 50mm f/1.4G.
+    const F_MOUNT: LensIdentifier =
+        LensIdentifier::NikonF([0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA2, 0x06]);
+
     #[test]
-    fn a_lens_is_compared_by_its_getters_alone() {
-        // The identifier, which no getter gives, plays no part.
-        let identified = Lens {
-            identifier: Some(LensIdentifier::NikonZ(0x0123)),
-            ..z_lens()
-        };
-        assert_eq!(identified, z_lens());
-        assert_eq!(hash_of(&identified), hash_of(&z_lens()));
-        let other = Lens {
-            identifier: Some(LensIdentifier::NikonF([1, 2, 3, 4, 5, 6, 7, 8])),
-            ..Lens::default()
-        };
-        assert_eq!(other, Lens::default());
-        assert_eq!(hash_of(&other), hash_of(&Lens::default()));
-        // Every value a getter gives does.
+    fn lenses_that_differ_in_one_value_are_unequal_and_hash_apart() {
         let lenses = [
             z_lens(),
             z_lens().with_recorded_make("x"),
@@ -466,11 +527,55 @@ mod tests {
             z_lens().with_f_number_at_min_focal_length(fraction(1, 1)),
             z_lens().with_f_number_at_max_focal_length(fraction(1, 1)),
             z_lens().with_firmware(FirmwareVersion { major: 2, minor: 0 }),
+            z_lens().with_identifier(F_MOUNT),
         ];
         for (i, a) in lenses.iter().enumerate() {
             for (j, b) in lenses.iter().enumerate() {
                 assert_eq!(a == b, i == j, "{i} {j}");
+                assert_eq!(hash_of(a) == hash_of(b), i == j, "the hash, {i} {j}");
             }
+        }
+        // A file's lens is not one built without its identifier.
+        assert_ne!(Lens::default().with_identifier(F_MOUNT), Lens::default());
+    }
+
+    #[test]
+    fn each_kind_of_identifier_reads_back_as_set() {
+        let identifiers = [
+            F_MOUNT,
+            LensIdentifier::NikonZ(0xE002),
+            LensIdentifier::SonyE(32824),
+            LensIdentifier::SonyA(61213),
+            // Stored as given, though no file gives them.
+            LensIdentifier::NikonF([0; 8]),
+            LensIdentifier::NikonZ(0),
+            LensIdentifier::SonyE(0),
+            LensIdentifier::SonyA(65535),
+        ];
+        for identifier in identifiers {
+            let lens = Lens::default().with_identifier(identifier);
+            assert_eq!(lens.identifier(), Some(identifier));
+        }
+        // One number is another identifier in each variant that holds it.
+        assert_ne!(LensIdentifier::NikonZ(1), LensIdentifier::SonyE(1));
+        assert_ne!(LensIdentifier::SonyE(1), LensIdentifier::SonyA(1));
+    }
+
+    #[test]
+    fn identifiers_order_by_variant_then_by_value() {
+        let ordered = [
+            LensIdentifier::NikonF([0, 0, 0, 0, 0, 0, 0, 1]),
+            LensIdentifier::NikonF([0, 1, 0, 0, 0, 0, 0, 0]),
+            LensIdentifier::NikonF([0xFF; 8]),
+            LensIdentifier::NikonZ(1),
+            LensIdentifier::NikonZ(0xE002),
+            LensIdentifier::SonyE(1),
+            LensIdentifier::SonyE(50503),
+            LensIdentifier::SonyA(0),
+            LensIdentifier::SonyA(61213),
+        ];
+        for pair in ordered.windows(2) {
+            assert!(pair[0] < pair[1], "{pair:?}");
         }
     }
 
@@ -485,6 +590,7 @@ mod tests {
         assert_eq!(lens.f_number_at_min_focal_length(), None);
         assert_eq!(lens.f_number_at_max_focal_length(), None);
         assert_eq!(lens.firmware(), None);
+        assert_eq!(lens.identifier(), None);
         assert!(!lens.has_range());
     }
 
@@ -508,6 +614,7 @@ mod tests {
             lens.firmware(),
             Some(FirmwareVersion { major: 1, minor: 1 })
         );
+        assert_eq!(lens.identifier(), Some(LensIdentifier::NikonZ(2)));
         // As stored, not reduced: 140/10 is not 14/1.
         assert_ne!(lens.min_focal_length(), Some(fraction(14, 1)));
     }
@@ -653,6 +760,13 @@ mod tests {
                         ..start.clone()
                     },
                 ),
+                (
+                    start.clone().with_identifier(F_MOUNT),
+                    Lens {
+                        identifier: Some(F_MOUNT),
+                        ..start.clone()
+                    },
+                ),
             ];
             for (place, (built, expected)) in cases.into_iter().enumerate() {
                 assert_eq!(built, expected, "builder {place} from {start:?}");
@@ -710,7 +824,8 @@ mod tests {
             .with_max_focal_length(one)
             .with_f_number_at_min_focal_length(one)
             .with_f_number_at_max_focal_length(one)
-            .with_firmware(FirmwareVersion { major: 9, minor: 9 });
+            .with_firmware(FirmwareVersion { major: 9, minor: 9 })
+            .with_identifier(F_MOUNT);
         // The Z lens's values, each set after an earlier one.
         let lens = lens
             .with_recorded_make("Nikon")
@@ -720,7 +835,8 @@ mod tests {
             .with_max_focal_length(fraction(300, 10))
             .with_f_number_at_min_focal_length(fraction(400, 100))
             .with_f_number_at_max_focal_length(fraction(400, 100))
-            .with_firmware(FirmwareVersion { major: 1, minor: 1 });
+            .with_firmware(FirmwareVersion { major: 1, minor: 1 })
+            .with_identifier(LensIdentifier::NikonZ(2));
         assert_eq!(lens, z_lens());
     }
 }
