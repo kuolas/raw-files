@@ -8,17 +8,14 @@
 //! ASCII and in sentence case, and that the variants order as they are
 //! listed; the fixtures the tests of the focus, the metadata and the
 //! readers share: a size, a point, a fraction of each sign, a Z 9's focus
-//! and a Z lens; and the downloaded sample files, found as the integration
-//! tests find them.
+//! and a Z lens.
 //!
 //! It stands at the crate's top, outside `container` and `formats`, so
 //! that tests of either may use it without a container module's tests
 //! depending on `formats`.
 
-use std::env;
 use std::fmt;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
 
 use crate::focus::{Focus, FocusOrigin};
 use crate::geometry::{Point, Size};
@@ -121,75 +118,6 @@ pub(crate) fn z9_focus_from(origin: FocusOrigin) -> Focus {
         .with_size(size(291, 323))
         .unwrap()
         .with_in_focus(true)
-}
-
-/// The path of the downloaded sample `name`, found as the integration
-/// tests find it (`tests/support/samples.rs`): in `RAW_FILES_SAMPLES`, or
-/// in `raw-samples` at the crate's root. `None`, with a note, when it has
-/// not been downloaded, unless `RAW_FILES_REQUIRE_SAMPLES=1` asks for the
-/// samples ([`samples_required`]): then a missing file fails, but a
-/// `large` one, such as the ARQ, only with `RAW_FILES_LARGE=1` too, since
-/// without it `scripts/fetch-samples.sh` does not fetch one.
-pub(crate) fn sample(name: &str, large: bool) -> Option<PathBuf> {
-    let dir = match env::var_os("RAW_FILES_SAMPLES") {
-        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-        _ => Path::new(env!("CARGO_MANIFEST_DIR")).join("raw-samples"),
-    };
-    let path = dir.join(name);
-    if path.is_file() {
-        return Some(path);
-    }
-    let note = format!(
-        "sample file {} is missing; scripts/fetch-samples.sh downloads it",
-        path.display()
-    );
-    let fetched = !large || env::var_os("RAW_FILES_LARGE").is_some_and(|value| value == "1");
-    assert!(
-        !(samples_required() && fetched),
-        "{note}, and RAW_FILES_REQUIRE_SAMPLES=1 requires it"
-    );
-    eprintln!("skipped: {note}");
-    None
-}
-
-/// Whether `RAW_FILES_REQUIRE_SAMPLES` asks for the samples, read as the
-/// integration tests read it: unset or empty is no, `1` is yes, and any
-/// other value is a mistake, which fails rather than lets a run meant to
-/// require the samples pass without them.
-pub(crate) fn samples_required() -> bool {
-    match env::var_os("RAW_FILES_REQUIRE_SAMPLES") {
-        None => false,
-        Some(value) if value.is_empty() => false,
-        Some(value) if value == "1" => true,
-        Some(value) => {
-            panic!("RAW_FILES_REQUIRE_SAMPLES is {value:?}; set it to 1, or leave it unset")
-        }
-    }
-}
-
-/// The names of the files of `tests/samples.tsv` that start with
-/// `prefix`, such as `"sony"`, in the list's order, each with whether it
-/// is of the large tier, which [`sample`] takes. `None` in the packaged
-/// crate, which leaves `tests/` out but for three builders. The skip is
-/// keyed on `fuzz/Cargo.toml`, as the focus tables' frames are, so that in
-/// the repository a missing list fails rather than skips.
-pub(crate) fn listed_samples(prefix: &str) -> Option<Vec<(String, bool)>> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    if !root.join("fuzz/Cargo.toml").is_file() {
-        eprintln!("skipped: the list of samples is not in the packaged crate");
-        return None;
-    }
-    let list = std::fs::read_to_string(root.join("tests/samples.tsv")).unwrap();
-    Some(
-        list.lines()
-            .filter_map(|line| {
-                let mut fields = line.split('\t').skip(3);
-                Some((fields.next()?, fields.next()?))
-            })
-            .filter(|(name, _)| name.starts_with(prefix))
-            .map(|(name, tier)| (name.to_owned(), tier == "large"))
-            .collect(),
-    )
 }
 
 /// A NIKKOR Z 14-30mm f/4 S, every value set, the fractions as a Z 9
