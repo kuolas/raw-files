@@ -29,8 +29,9 @@ Linux and Windows alike.
   - where it was taken: the latitude and longitude, in decimal degrees
     too, the altitude, the GPS time, the direction the camera faced and
     the map datum;
-  - the lens, and the version of the firmware of a Nikon Z lens or a
-    Sony E-mount lens;
+  - the lens, with the identifier a Nikon or Sony file records for it,
+    and the version of the firmware of a Nikon Z lens or a Sony E-mount
+    lens;
   - the exposure, with the focal length in 35 mm terms and the subject
     distance;
   - the orientation;

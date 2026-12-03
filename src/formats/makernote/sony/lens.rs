@@ -2,10 +2,11 @@
 
 //! The lens's identifier and firmware, from Sony's MakerNote.
 //!
-//! A Sony file names its lens by a number, which a table of lenses is
-//! keyed by (ADR016), and an E-mount lens reports its firmware's version.
-//! Neither is a standard tag, and nothing public gives the identifier
-//! yet; the firmware is [`Lens::firmware`](crate::Lens::firmware).
+//! A Sony file names its lens by a number, which
+//! [`Lens::identifier`](crate::Lens::identifier) gives and a table of
+//! lenses is keyed by (ADR022), and an E-mount lens reports its firmware's
+//! version, which [`Lens::firmware`](crate::Lens::firmware) gives. Neither
+//! is a standard tag.
 //!
 //! An E-mount lens's number is held only in records Sony enciphers
 //! ([`cipher`]). 0x940C holds it at bytes 9 and 10, and the firmware at
@@ -187,9 +188,8 @@ fn le_u16(record: &[u8], at: usize) -> Option<u16> {
 }
 
 /// The lens each Sony sample file of `tests/samples.tsv` gives, read from
-/// the file as it was downloaded. The identifier has no public getter, so
-/// the integration tests cannot see it: these tests open the samples from
-/// inside the library, as the Nikon reader's do.
+/// the file as it was downloaded. These tests open the samples from inside
+/// the library, as the Nikon reader's do.
 #[cfg(test)]
 mod samples {
     use super::*;

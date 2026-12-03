@@ -671,10 +671,8 @@ mod tests {
 }
 
 /// The lens each Nikon sample file of `tests/samples.tsv` gives, read
-/// from the file as it was downloaded. The identifier has no public
-/// getter, so the integration tests cannot see it: these tests open the
-/// samples from inside the library, as the focus tables' tests open their
-/// frames.
+/// from the file as it was downloaded. These tests open the samples from
+/// inside the library, as the focus tables' tests open their frames.
 #[cfg(test)]
 mod samples {
     use super::*;

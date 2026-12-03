@@ -194,11 +194,12 @@ read where the files check it
   capture setting and auto ISO;
 - on `Lens`: the version of the lens's firmware.
 
-A Nikon lens's identifier is read from LensData, and a Sony lens's from
-its MakerNote. Both will be given as recorded. A lens the table of lenses
-has will also have its maker and its name, and a text to show will name
-what it can. An A-mount number will name no lens. The page of
-[lens names](formats/lens-names.md) describes it
+`Lens::identifier` gives the identifier a file records for its lens. A
+Nikon lens's is read from LensData, and a Sony lens's from its
+MakerNote. A lens the table of lenses has will also have its maker and
+its name, and a text to show will name what it can. An A-mount number
+will name no lens. The page of [lens names](formats/lens-names.md)
+describes it
 ([#263](https://github.com/kuolas/raw-files/issues/263)).
 `Exposure` also gives the subject distance, from Exif alone: no
 documentation gives the scale of the distance LensData holds. The format

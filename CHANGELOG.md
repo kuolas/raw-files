@@ -758,6 +758,24 @@ does. An entry that can break a caller opens with **Breaking:**.
     No documentation says which is which, so `FirmwareVersion` has no
     text form of its own, and a caller prints it as it needs.
   - Versions order by the major number, then the minor.
+- `Lens::identifier` gives the identifier the file records for its lens,
+  a new `LensIdentifier`, and `with_identifier` sets one
+  ([#263](https://github.com/kuolas/raw-files/issues/263)). It is what
+  the lens reports to say which lens it is, as recorded. It is one of
+  four kinds:
+  - the eight bytes of an F-mount lens on a Nikon body;
+  - a Z-mount lens's number, on a Nikon body;
+  - an E-mount lens's number, on a Sony body;
+  - the A-mount lens number a Sony body records, which may be an
+    adapter's.
+
+  Of the 508 public Nikon and Sony files measured, 363 give one. Most
+  Nikon DSLRs record no lens model, and their files say which lens it was
+  by the identifier alone.
+
+  Equality and the hash of `Lens` take it in, so a file's lens is not
+  equal to one built without its identifier. A test that builds one sets
+  it.
 - `Exposure::subject_distance` gives how far away the subject was,
   from Exif's SubjectDistance, as a new `SubjectDistance`: a distance
   in meters as stored, or infinity, and `with_subject_distance` sets one
