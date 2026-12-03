@@ -60,8 +60,9 @@ use crate::error::{Result, skip_damage};
 use crate::formats::tiff_previews;
 use crate::geometry::Size;
 use crate::io::Source;
+use crate::lens::Lens;
 use crate::location::{Altitude, Direction, Latitude, Location, Longitude, North};
-use crate::metadata::{Exposure, Lens, Metadata, SubjectDistance};
+use crate::metadata::{Exposure, Metadata, SubjectDistance};
 use crate::rational::{Rational, SignedRational};
 
 /// The rules of the standard tags this reader reads: each tag's number,

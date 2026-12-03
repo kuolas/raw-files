@@ -128,7 +128,7 @@ pub(super) fn iso(makernote: &MakerNote) -> Option<u32> {
 
 /// The lens's range that `makernote`'s Lens tag ([`LENS`](super::LENS))
 /// records: its shortest and longest focal length, then the f-number at
-/// each, as [`Lens::set_range`](crate::metadata::Lens::set_range) takes
+/// each, as [`Lens::set_range`](crate::lens::Lens::set_range) takes
 /// them.
 ///
 /// All four are `None` when the tag is missing, breaks its rule, or
@@ -241,8 +241,9 @@ mod tests {
     };
     use crate::container::tiff::{self, walk};
     use crate::datetime::DateTime;
+    use crate::lens::Lens;
     use crate::limits::Limits;
-    use crate::metadata::{Lens, Metadata};
+    use crate::metadata::Metadata;
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{
         BYTE, IFD, IfdId, LONG, Order, RATIONAL, SHORT, SRATIONAL, TiffBuilder, UNDEFINED,

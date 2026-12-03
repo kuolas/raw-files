@@ -432,6 +432,7 @@ mod jpeg_builder;
 #[allow(dead_code)]
 #[path = "../tests/support/jpeg_stub.rs"]
 mod jpeg_stub;
+mod lens;
 mod limits;
 mod location;
 mod metadata;
@@ -493,9 +494,10 @@ pub use format::Format;
 pub use geometry::{Point, Size};
 pub use iim::{Iim, IimDataset};
 pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageAlternativeIter};
+pub use lens::{FirmwareVersion, Lens};
 pub use limits::Limits;
 pub use location::{Altitude, Direction, Latitude, Location, Longitude, North};
-pub use metadata::{Exposure, FirmwareVersion, Lens, Metadata, SubjectDistance};
+pub use metadata::{Exposure, Metadata, SubjectDistance};
 pub use options::Options;
 pub use orientation::Orientation;
 pub use preview::{Preview, PreviewFormat};

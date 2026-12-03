@@ -1581,7 +1581,8 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::focus::FocusOrigin;
     use crate::formats::testing::{Src, byte_order};
-    use crate::metadata::{Exposure, FirmwareVersion, Lens, LensIdentifier};
+    use crate::lens::{FirmwareVersion, Lens, LensIdentifier};
+    use crate::metadata::Exposure;
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{
         ASCII, Built, IfdId, ORDERS, Order, RawValue, SHORT, SSHORT, TiffBuilder, UNDEFINED,
