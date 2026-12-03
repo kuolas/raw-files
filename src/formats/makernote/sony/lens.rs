@@ -47,7 +47,7 @@ use crate::container::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::makernote::Cipher;
 use crate::io::Source;
-use crate::metadata::{FirmwareVersion, LensIdentifier};
+use crate::lens::{FirmwareVersion, LensIdentifier};
 
 use super::rules;
 

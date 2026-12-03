@@ -7,9 +7,9 @@
 //! the one documented, that `Display` writes it, that they are distinct,
 //! ASCII and in sentence case, and that the variants order as they are
 //! listed; the fixtures the tests of the focus, the metadata and the
-//! readers share: a size, a point, a fraction of each sign and a Z 9's
-//! focus; and the downloaded sample files, for a test that checks a value
-//! no public getter gives, found as the integration tests find them.
+//! readers share: a size, a point, a fraction of each sign, a Z 9's focus
+//! and a Z lens; and the downloaded sample files, for a test that checks a
+//! value no public getter gives, found as the integration tests find them.
 //!
 //! It stands at the crate's top, outside `container` and `formats`, so
 //! that tests of either may use it without a container module's tests
@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 use crate::focus::{Focus, FocusOrigin};
 use crate::geometry::{Point, Size};
 use crate::io::BLOCK_SIZE;
+use crate::lens::{FirmwareVersion, Lens};
 use crate::rational::{Rational, SignedRational};
 
 /// The first byte of the second block the source caches: a [`FailsFar`]
@@ -189,4 +190,20 @@ pub(crate) fn listed_samples(prefix: &str) -> Option<Vec<(String, bool)>> {
             .map(|(name, tier)| (name.to_owned(), tier == "large"))
             .collect(),
     )
+}
+
+/// A NIKKOR Z 14-30mm f/4 S, every value set, the fractions as a Z 9
+/// stores them.
+pub(crate) fn z_lens() -> Lens {
+    Lens {
+        recorded_make: Some("Nikon".to_owned()),
+        recorded_model: Some("NIKKOR Z 14-30mm f/4 S".to_owned()),
+        serial_number: Some("20012345".to_owned()),
+        min_focal_length: Some(fraction(140, 10)),
+        max_focal_length: Some(fraction(300, 10)),
+        f_number_at_min_focal_length: Some(fraction(400, 100)),
+        f_number_at_max_focal_length: Some(fraction(400, 100)),
+        firmware: Some(FirmwareVersion { major: 1, minor: 1 }),
+        identifier: None,
+    }
 }

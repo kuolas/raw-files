@@ -29,7 +29,7 @@ use std::ops::RangeInclusive;
 use super::LENS_DATA;
 use super::cipher::{Key, version};
 use crate::formats::makernote::Cipher;
-use crate::metadata::{FirmwareVersion, LensIdentifier};
+use crate::lens::{FirmwareVersion, LensIdentifier};
 use crate::rational::Rational;
 
 /// What the file records in the clear that a LensData read through a
