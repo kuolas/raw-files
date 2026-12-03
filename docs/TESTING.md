@@ -26,12 +26,6 @@ their own, which are checked either way.
 `scripts/fetch-samples.sh nef` (or `arw`, or `jpeg`) fetches the files
 of one format only.
 
-Two of those tests are unit tests inside the library, in
-`src/formats/makernote/nikon/lens_data.rs` and
-`src/formats/makernote/sony/lens.rs`. They check the lens's identifier
-and firmware that each Nikon and Sony sample gives. They find the files
-and skip or fail as the integration tests do.
-
 Three environment variables change what the script and the tests do:
 
 | Variable | What it does |
@@ -89,7 +83,8 @@ never holds:
   they name people, nor any XMP text or IIM dataset, an IPTC Core value
   among them: an XMP value is counted by its name alone, a rating by its
   variant, and an IIM dataset by its record and number;
-- a serial number, a capture time, an exposure or a lens's range;
+- a serial number, a capture time, an exposure, or a lens's range or
+  identifier;
 - a coordinate, an altitude, a GPS time or a map datum, since they name
   places;
 - where a focus point lies, how large its area is, or its number;

@@ -188,7 +188,10 @@
 //!   directories were left out, by the directory and the tag of the link
 //!   and the cause, such as "IFD0 0x014A limit exceeded". The files with a
 //!   GPS IFD are counted here.
-//! - **The metadata**: how many files have each field.
+//! - **The metadata**: how many files have each field. Of the files with
+//!   a lens's identifier, how many of each kind, such as "Nikon F", on how
+//!   many bodies, and how many of the identifiers differ: never a body or
+//!   an identifier.
 //! - **The camera**: how many files have each maker, and how many a
 //!   recorded Make that names none. How many have a model's name from
 //!   the library's table, and how many a recorded Model but no name.
@@ -284,9 +287,9 @@ use std::rc::Rc;
 use raw_files::{
     Altitude, ApsCCapture, Authorship, AutoHdrExposureDifference, Camera, CameraFile, DateTime,
     Direction, Directory, FieldType, FocusLayout, FocusOrigin, FocusPoints, Format,
-    HdrExposureDifferential, HighDynamicRange, Iim, Latitude, Lens, Location, Longitude, Make,
-    Metadata, North, Orientation, PictureStyle, PlacedFocusLayout, Point, Rating, Rational, Size,
-    Value, Xmp,
+    HdrExposureDifferential, HighDynamicRange, Iim, Latitude, Lens, LensIdentifier, Location,
+    Longitude, Make, Metadata, North, Orientation, PictureStyle, PlacedFocusLayout, Point, Rating,
+    Rational, Size, Value, Xmp,
 };
 
 use support::samples::{iptc_core_given, roll_agrees};
@@ -314,10 +317,11 @@ impl Seek for CountingReader {
 
 /// How many files have each metadata field, and how the sizes are
 /// distributed. Counts only: no value of a text, a time, an exposure or a
-/// lens is kept, apart from the capture times, which are kept to count the
-/// files that share one and are never printed. The makers are counted by
-/// the name the library gives each, such as "Nikon", as the camera
-/// settings are by the names of their kinds.
+/// lens is kept, apart from three that are never printed. The capture
+/// times are kept to count the files that share one, and the lenses'
+/// identifiers and their bodies to count how many differ. The makers are
+/// counted by the name the library gives each, such as "Nikon", as the
+/// camera settings are by the names of their kinds.
 #[derive(Default)]
 struct MetadataTally {
     /// Files by the maker the library recognizes from their recorded
@@ -359,12 +363,36 @@ struct MetadataTally {
     lens: usize,
     lens_recorded_model: usize,
     lens_focal_range: usize,
+    /// The files that give the lens's identifier, by its kind, as
+    /// [`identifier_kind`] names it.
+    lens_identifiers: BTreeMap<&'static str, IdentifierCount>,
     raw_sizes: BTreeMap<(u32, u32), usize>,
     image_sizes: BTreeMap<(u32, u32), usize>,
     /// How many files record each capture time, sub-seconds and offset
     /// included (`DateTime` equality counts both), to count the files whose
     /// time is not their own.
     capture_times: HashMap<DateTime, usize>,
+}
+
+/// How many files give one kind of lens identifier, and the bodies and
+/// the identifiers themselves, kept only to count how many differ.
+#[derive(Default)]
+struct IdentifierCount {
+    files: usize,
+    /// Each body's recorded Make and Model.
+    bodies: BTreeSet<(Option<String>, Option<String>)>,
+    identifiers: BTreeSet<LensIdentifier>,
+}
+
+/// The name of `identifier`'s kind, as printed: its maker and mount.
+fn identifier_kind(identifier: LensIdentifier) -> &'static str {
+    match identifier {
+        LensIdentifier::NikonF(_) => "Nikon F",
+        LensIdentifier::NikonZ(_) => "Nikon Z",
+        LensIdentifier::SonyE(_) => "Sony E",
+        LensIdentifier::SonyA(_) => "Sony A",
+        _ => "another kind",
+    }
 }
 
 /// What the counts of [`MetadataTally::authorship`] are of, as printed.
@@ -464,6 +492,18 @@ impl MetadataTally {
             self.lens_recorded_model += usize::from(lens.recorded_model().is_some());
             self.lens_focal_range +=
                 usize::from(lens.min_focal_length().is_some() && lens.max_focal_length().is_some());
+        }
+        if let Some(identifier) = lens.identifier() {
+            let count = self
+                .lens_identifiers
+                .entry(identifier_kind(identifier))
+                .or_default();
+            count.files += 1;
+            count.bodies.insert((
+                camera.recorded_make().map(str::to_owned),
+                camera.recorded_model().map(str::to_owned),
+            ));
+            count.identifiers.insert(identifier);
         }
         if let Some(size) = metadata.raw_size() {
             *self.raw_sizes.entry((size.width, size.height)).or_default() += 1;
@@ -2399,6 +2439,22 @@ impl Tally {
             "files with a lens: {}, of which with a recorded model: {}, with a focal-length range: {}",
             m.lens, m.lens_recorded_model, m.lens_focal_range
         );
+        println!(
+            "files with a lens's identifier: {}, by kind: {{{}}}",
+            m.lens_identifiers
+                .values()
+                .map(|count| count.files)
+                .sum::<usize>(),
+            m.lens_identifiers
+                .iter()
+                .map(|(kind, count)| {
+                    let (files, bodies) = (count.files, count.bodies.len());
+                    let identifiers = count.identifiers.len();
+                    format!("{kind}: {files}, bodies: {bodies}, distinct: {identifiers}")
+                })
+                .collect::<Vec<_>>()
+                .join("; ")
+        );
         println!("raw sizes: {:?}", m.raw_sizes);
         println!("image sizes: {:?}", m.image_sizes);
         let s = &self.settings;
@@ -3683,6 +3739,57 @@ fn the_metadata_tally_counts_the_makers_and_the_names() {
     assert_eq!(tally.recorded_model_without_model, 3);
     assert_eq!((tally.recorded_make, tally.recorded_model), (4, 5));
     assert_eq!(tally.display_name_not_by_rule, 0);
+}
+
+#[test]
+fn the_metadata_tally_counts_the_lens_identifiers_by_kind() {
+    let camera = |model: &str| Camera::default().with_recorded_model(model);
+    let files = [
+        // One lens on two bodies, and another on one of them.
+        ("D600", Some(LensIdentifier::NikonF([1; 8]))),
+        ("D7200", Some(LensIdentifier::NikonF([1; 8]))),
+        ("D600", Some(LensIdentifier::NikonF([2; 8]))),
+        // One number in three kinds.
+        ("Z 9", Some(LensIdentifier::NikonZ(1))),
+        ("ILCE-9", Some(LensIdentifier::SonyE(1))),
+        ("DSLR-A100", Some(LensIdentifier::SonyA(1))),
+        ("D1", None),
+    ];
+    let mut tally = MetadataTally::default();
+    for (model, identifier) in files {
+        let lens = match identifier {
+            Some(identifier) => Lens::default().with_identifier(identifier),
+            None => Lens::default(),
+        };
+        tally.record(
+            &Metadata::default()
+                .with_camera(camera(model))
+                .with_lens(lens),
+        );
+    }
+    let counts: Vec<_> = tally
+        .lens_identifiers
+        .iter()
+        .map(|(kind, count)| {
+            (
+                *kind,
+                count.files,
+                count.bodies.len(),
+                count.identifiers.len(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("Nikon F", 3, 2, 2),
+            ("Nikon Z", 1, 1, 1),
+            ("Sony A", 1, 1, 1),
+            ("Sony E", 1, 1, 1),
+        ]
+    );
+    // A lens with an identifier alone is a lens.
+    assert_eq!(tally.lens, 6);
 }
 
 #[test]

@@ -25,14 +25,15 @@ use std::path::{Path, PathBuf};
 use raw_files::{
     ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, Bracketing,
     Camera, CameraFile, ColorSpace, Contrast, DRangeOptimizer, Directory, DistortionCorrection,
-    DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType, FlashControl, FlashMode,
-    FlashSource, FlashSync, FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode,
+    DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType, FirmwareVersion, FlashControl,
+    FlashMode, FlashSource, FlashSync, FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode,
     FocusOrigin, Format, GainControl, HdrExposureDifferential, HdrSmoothing, HdrStrength,
     HighDynamicRange, HighIsoNoiseReduction, ImageArea, IptcCore, JpegCompression, JpegQuality,
-    LensCompensation, Make, Metadata, MeteringMode, Orientation, PictureControlValue, PictureStyle,
-    Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImageSize, ReleaseMode,
-    Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational, Size,
-    StabilizationMode, VignetteControl, VignettingCorrection, WhiteBalanceMode,
+    LensCompensation, LensIdentifier, Make, Metadata, MeteringMode, Orientation,
+    PictureControlValue, PictureStyle, Point, Preview, PreviewFormat, Rating, Rational,
+    RawCompression, RawImageSize, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
+    Sharpness, Shutter, SignedRational, Size, StabilizationMode, VignetteControl,
+    VignettingCorrection, WhiteBalanceMode,
 };
 
 /// The path of the sample file `name`, or `None`, with a note on stderr,
@@ -1011,7 +1012,8 @@ pub fn check_placeholder_description(name: &str, format: Format) {
 }
 
 /// What the lens of a sample file must be: its recorded make and model,
-/// whether it has a serial number, and its range, each fraction as stored.
+/// whether it has a serial number, its range, each fraction as stored, its
+/// identifier, and its firmware's version, the major number first.
 pub struct SampleLens {
     pub recorded_make: Option<&'static str>,
     pub recorded_model: Option<&'static str>,
@@ -1020,6 +1022,8 @@ pub struct SampleLens {
     pub max_focal_length: Option<(u32, u32)>,
     pub f_number_at_min_focal_length: Option<(u32, u32)>,
     pub f_number_at_max_focal_length: Option<(u32, u32)>,
+    pub identifier: Option<LensIdentifier>,
+    pub firmware: Option<(u8, u8)>,
 }
 
 /// The numerator and denominator of `fraction`, as stored.
@@ -1288,6 +1292,9 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
             lens.f_number_at_max_focal_length(),
         ]
         .map(|value| value.map(stored)),
+        lens.identifier(),
+        lens.firmware()
+            .map(|FirmwareVersion { major, minor }| (major, minor)),
     );
     let expected_lens = match &expected.lens {
         Some(lens) => (
@@ -1300,8 +1307,10 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
                 lens.f_number_at_min_focal_length,
                 lens.f_number_at_max_focal_length,
             ],
+            lens.identifier,
+            lens.firmware,
         ),
-        None => (None, None, false, [None; 4]),
+        None => (None, None, false, [None; 4], None, None),
     };
     assert_eq!(lens, expected_lens, "{label}: lens");
 

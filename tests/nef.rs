@@ -43,10 +43,11 @@ use raw_files::{
     ActiveDLighting, AutoDistortionControl, Bracketing, Camera, CameraFile, CameraSettings,
     ColorSpace, Contrast, DateTime, Directory, ErrorKind, Exposure, ExposureProgram, FlashControl,
     FlashMode, FlashSource, FlashSync, Focus, FocusAreaMode, FocusMode, FocusOrigin, FocusPoints,
-    Format, GainControl, HighIsoNoiseReduction, ImageArea, Lens, Limits, Make, Metadata,
-    MeteringMode, Options, Orientation, Point, Preview, PreviewFormat, Rational, RawCompression,
-    RawImageSize, ReleaseMode, Saturation, SceneCaptureType, Sharpness, Shutter, SignedRational,
-    Size, StabilizationMode, ValueError, VignetteControl, WhiteBalance, WhiteBalanceMode,
+    Format, GainControl, HighIsoNoiseReduction, ImageArea, Lens, LensIdentifier, Limits, Make,
+    Metadata, MeteringMode, Options, Orientation, Point, Preview, PreviewFormat, Rational,
+    RawCompression, RawImageSize, ReleaseMode, Saturation, SceneCaptureType, Sharpness, Shutter,
+    SignedRational, Size, StabilizationMode, ValueError, VignetteControl, WhiteBalance,
+    WhiteBalanceMode,
 };
 use support::jpeg_stub::{stub, stub_len};
 use support::nef::{
@@ -1121,6 +1122,7 @@ fn every_nikon_fixture_gives_its_previews() {
 /// text of who made the picture or a location: the stripping removed
 /// BodySerialNumber and the MakerNote's SerialNumber, and the files hold
 /// no such text and no GPS IFD.
+/// None gives a lens's identifier either: the stripping removed LensData.
 const FIXTURE_METADATA: &[SampleMetadata] = &[
     // The Z 9's DX shot. CropHiSpeed `[2, 8280, 5520, 5408, 3608, 1436,
     // 956]` records a crop that cuts both sides, so the center (636, 572)
@@ -1163,6 +1165,8 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((500, 10)),
             f_number_at_min_focal_length: Some((140, 100)),
             f_number_at_max_focal_length: Some((140, 100)),
+            identifier: None,
+            firmware: None,
         }),
         // The raw SubIFD's, already cropped; with no default crop in the
         // file, the image size is the MakerNote's CropArea.
@@ -1292,6 +1296,8 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((500, 10)),
             f_number_at_min_focal_length: Some((140, 100)),
             f_number_at_max_focal_length: Some((140, 100)),
+            identifier: None,
+            firmware: None,
         }),
         raw_size: Some((5520, 5520)),
         image_size: Some((5504, 5504)),
@@ -1404,6 +1410,8 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((3000, 10)),
             f_number_at_min_focal_length: Some((450, 100)),
             f_number_at_max_focal_length: Some((560, 100)),
+            identifier: None,
+            firmware: None,
         }),
         raw_size: Some((8280, 5520)),
         image_size: Some((8256, 5504)),
@@ -1523,6 +1531,8 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((350, 10)),
             f_number_at_min_focal_length: Some((18, 10)),
             f_number_at_max_focal_length: Some((18, 10)),
+            identifier: None,
+            firmware: None,
         }),
         // The raw SubIFD's size; with no default crop and no CropArea, the
         // image size is the raw size.
@@ -3431,6 +3441,13 @@ fn every_sample_of_the_other_nikon_bodies_opens_with_its_previews() {
 /// ExposureProgram 0, "not defined", which gives no exposure program; and
 /// the D850 records the MeteringMode 255, "other". No Nikon file gives the
 /// electronic front curtain setting, which only Sony records.
+///
+/// The lens's identifier and firmware are LensData's, decrypted where its
+/// version is encrypted. The samples hold the versions 0100, 0101, 0201,
+/// 0203, 0204 and 0401, an F-mount and a Z lens at 0800, an F-mount lens
+/// behind the FTZ adapter at 0801, and Z lenses at 0802. The bodies before
+/// the D100 and the Coolpix bodies record no LensData, and the Nikon 1
+/// J1's 0401 holds no identity.
 const METADATA: &[SampleMetadata] = &[
     // Z 9, 14-bit lossless compression (raw.pixls.us 5146)
     SampleMetadata {
@@ -3465,6 +3482,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((300, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((400, 100)),
+            identifier: Some(LensIdentifier::NikonZ(2)),
+            firmware: Some((1, 0)),
         }),
         raw_size: Some((8280, 5520)),
         image_size: Some((8256, 5504)),
@@ -3588,6 +3607,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((300, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((400, 100)),
+            identifier: Some(LensIdentifier::NikonZ(2)),
+            firmware: Some((1, 0)),
         }),
         raw_size: Some((8280, 5520)),
         image_size: Some((8256, 5504)),
@@ -3711,6 +3732,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((300, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((400, 100)),
+            identifier: Some(LensIdentifier::NikonZ(2)),
+            firmware: Some((1, 0)),
         }),
         raw_size: Some((8280, 5520)),
         image_size: Some((8256, 5504)),
@@ -3831,6 +3854,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((700, 10)),
             f_number_at_min_focal_length: Some((35, 10)),
             f_number_at_max_focal_length: Some((45, 10)),
+            identifier: None,
+            firmware: None,
         }),
         raw_size: Some((2012, 1324)),
         image_size: Some((2012, 1324)),
@@ -3921,6 +3946,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((240, 10)),
             f_number_at_min_focal_length: Some((45, 10)),
             f_number_at_max_focal_length: Some((56, 10)),
+            identifier: None,
+            firmware: None,
         }),
         raw_size: Some((4028, 1324)),
         image_size: Some((4028, 1324)),
@@ -4011,6 +4038,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((700, 10)),
             f_number_at_min_focal_length: Some((35, 10)),
             f_number_at_max_focal_length: Some((45, 10)),
+            identifier: None,
+            firmware: None,
         }),
         raw_size: Some((4028, 1324)),
         image_size: Some((4028, 1324)),
@@ -4101,6 +4130,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((3000, 10)),
             f_number_at_min_focal_length: Some((40, 10)),
             f_number_at_max_focal_length: Some((56, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0x69, 0x48, 0x5C, 0x8E, 0x30, 0x3C, 0x6F, 0x06,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((3034, 2024)),
         image_size: Some((3034, 2024)),
@@ -4200,6 +4233,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((500, 10)),
             f_number_at_min_focal_length: Some((18, 10)),
             f_number_at_max_focal_length: Some((18, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0x76, 0x58, 0x50, 0x50, 0x14, 0x14, 0x7A, 0x02,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((3040, 2014)),
         image_size: Some((3040, 2014)),
@@ -4299,6 +4336,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((2000, 10)),
             f_number_at_min_focal_length: Some((35, 10)),
             f_number_at_max_focal_length: Some((56, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0x8B, 0x40, 0x2D, 0x80, 0x2C, 0x3C, 0xFD, 0x0E,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((3904, 2616)),
         image_size: Some((3904, 2616)),
@@ -4401,6 +4442,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((700, 10)),
             f_number_at_min_focal_length: Some((35, 10)),
             f_number_at_max_focal_length: Some((45, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0x7F, 0x40, 0x2D, 0x5C, 0x2C, 0x34, 0x84, 0x06,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((4352, 2868)),
         image_size: Some((4352, 2868)),
@@ -4512,6 +4557,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((200, 10)),
             f_number_at_min_focal_length: Some((18, 10)),
             f_number_at_max_focal_length: Some((18, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0xA9, 0x4C, 0x31, 0x31, 0x14, 0x14, 0xC4, 0x06,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((4288, 2844)),
         image_size: Some((4288, 2844)),
@@ -4623,6 +4672,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((500, 10)),
             f_number_at_min_focal_length: Some((18, 10)),
             f_number_at_max_focal_length: Some((18, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0xB0, 0x4C, 0x50, 0x50, 0x14, 0x14, 0xB2, 0x06,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((4992, 3280)),
         image_size: Some((4992, 3280)),
@@ -4742,6 +4795,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((350, 10)),
             f_number_at_min_focal_length: Some((18, 10)),
             f_number_at_max_focal_length: Some((18, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0xE8, 0x4C, 0x44, 0x44, 0x14, 0x14, 0xDF, 0x0E,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((6032, 4032)),
         image_size: Some((6032, 4032)),
@@ -4853,6 +4910,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((500, 10)),
             f_number_at_min_focal_length: Some((14, 10)),
             f_number_at_max_focal_length: Some((14, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA2, 0x06,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((3680, 2456)),
         image_size: Some((3680, 2456)),
@@ -4964,6 +5025,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((350, 10)),
             f_number_at_min_focal_length: Some((14, 10)),
             f_number_at_max_focal_length: Some((14, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0x91, 0x54, 0x44, 0x44, 0x0C, 0x0C, 0x4B, 0x06,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((6216, 4136)),
         image_size: Some((6192, 4128)),
@@ -5075,6 +5140,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((1200, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((400, 100)),
+            identifier: Some(LensIdentifier::NikonF([
+                0xAA, 0x3C, 0x37, 0x6E, 0x30, 0x30, 0xAC, 0x0E,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((6064, 4040)),
         image_size: Some((6048, 4024)),
@@ -5186,6 +5255,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((700, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((400, 100)),
+            identifier: Some(LensIdentifier::NikonZ(1)),
+            firmware: Some((1, 0)),
         }),
         raw_size: Some((4548, 3030)),
         image_size: Some((4528, 3018)),
@@ -5305,6 +5376,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((1500, 10)),
             f_number_at_min_focal_length: Some((200, 100)),
             f_number_at_max_focal_length: Some((280, 100)),
+            identifier: Some(LensIdentifier::NikonZ(0xE002)),
+            firmware: Some((1, 0)),
         }),
         raw_size: Some((6064, 4040)),
         image_size: Some((6048, 4032)),
@@ -5424,6 +5497,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((2000, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((630, 100)),
+            identifier: Some(LensIdentifier::NikonZ(18)),
+            firmware: Some((1, 0)),
         }),
         raw_size: Some((4000, 2672)),
         image_size: Some((3984, 2656)),
@@ -5543,6 +5618,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((2000, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((630, 100)),
+            identifier: Some(LensIdentifier::NikonZ(18)),
+            firmware: Some((1, 0)),
         }),
         raw_size: Some((6064, 3416)),
         image_size: Some((6048, 3400)),
@@ -5662,6 +5739,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((2000, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((630, 100)),
+            identifier: Some(LensIdentifier::NikonZ(18)),
+            firmware: Some((1, 0)),
         }),
         raw_size: Some((4048, 4040)),
         image_size: Some((4032, 4032)),
@@ -6083,6 +6162,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((300, 10)),
             f_number_at_min_focal_length: Some((35, 10)),
             f_number_at_max_focal_length: Some((56, 10)),
+            identifier: None,
+            firmware: None,
         }),
         raw_size: Some((3904, 2606)),
         image_size: Some((3904, 2606)),
@@ -6194,6 +6275,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((700, 10)),
             f_number_at_min_focal_length: Some((28, 10)),
             f_number_at_max_focal_length: Some((40, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0x8E, 0x48, 0x2B, 0x5C, 0x24, 0x30, 0x4B, 0x0E,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((6016, 4016)),
         image_size: Some((6016, 4016)),
@@ -6313,6 +6398,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((700, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((400, 100)),
+            identifier: Some(LensIdentifier::NikonZ(1)),
+            firmware: Some((1, 1)),
         }),
         raw_size: Some((4048, 4040)),
         image_size: Some((4032, 4032)),
@@ -6424,6 +6511,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((700, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((400, 100)),
+            identifier: Some(LensIdentifier::NikonZ(1)),
+            firmware: Some((1, 1)),
         }),
         raw_size: Some((6064, 3416)),
         image_size: Some((6048, 3400)),
@@ -6535,6 +6624,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((500, 10)),
             f_number_at_min_focal_length: Some((350, 100)),
             f_number_at_max_focal_length: Some((630, 100)),
+            identifier: Some(LensIdentifier::NikonZ(11)),
+            firmware: Some((1, 1)),
         }),
         raw_size: Some((3728, 3728)),
         image_size: Some((3712, 3712)),
@@ -6654,6 +6745,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((500, 10)),
             f_number_at_min_focal_length: Some((350, 100)),
             f_number_at_max_focal_length: Some((630, 100)),
+            identifier: Some(LensIdentifier::NikonZ(11)),
+            firmware: Some((1, 1)),
         }),
         raw_size: Some((5600, 3144)),
         image_size: Some((5568, 3128)),
@@ -6773,6 +6866,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((2000, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((630, 100)),
+            identifier: Some(LensIdentifier::NikonZ(18)),
+            firmware: Some((1, 0)),
         }),
         raw_size: Some((4048, 4040)),
         image_size: Some((4032, 4032)),
@@ -6892,6 +6987,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((2000, 10)),
             f_number_at_min_focal_length: Some((400, 100)),
             f_number_at_max_focal_length: Some((630, 100)),
+            identifier: Some(LensIdentifier::NikonZ(18)),
+            firmware: Some((1, 0)),
         }),
         raw_size: Some((6064, 3416)),
         image_size: Some((6048, 3400)),
@@ -7011,6 +7108,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((240, 10)),
             f_number_at_min_focal_length: Some((28, 10)),
             f_number_at_max_focal_length: Some((28, 10)),
+            identifier: Some(LensIdentifier::NikonF([
+                0x92, 0x48, 0x24, 0x37, 0x24, 0x24, 0x94, 0x06,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((5584, 3728)),
         image_size: Some((5568, 3712)),
@@ -7130,6 +7231,8 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((500, 10)),
             f_number_at_min_focal_length: Some((350, 100)),
             f_number_at_max_focal_length: Some((630, 100)),
+            identifier: Some(LensIdentifier::NikonZ(11)),
+            firmware: Some((1, 1)),
         }),
         raw_size: Some((5600, 3728)),
         image_size: Some((5568, 3712)),
@@ -7253,6 +7356,10 @@ const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((700, 10)),
             f_number_at_min_focal_length: Some((350, 100)),
             f_number_at_max_focal_length: Some((450, 100)),
+            identifier: Some(LensIdentifier::NikonF([
+                0x7F, 0x40, 0x2D, 0x5C, 0x2C, 0x34, 0x84, 0x06,
+            ])),
+            firmware: None,
         }),
         raw_size: Some((5600, 3728)),
         image_size: Some((5568, 3712)),

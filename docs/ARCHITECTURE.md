@@ -153,7 +153,7 @@ adds a row.
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/testing.rs` | Tests only: a reader that fails past the first cached block, the checks of an enum's names and order, values the tests build from, a fraction of each sign and a Z lens among them, and the downloaded sample files, found as the integration tests find them, with the names `tests/samples.tsv` lists. | `focus`, `geometry`, `io`, `lens`, `rational` |
+| `src/testing.rs` | Tests only: a reader that fails past the first cached block, the checks of an enum's names and order, and values the tests build from, a fraction of each sign and a Z lens among them. | `focus`, `geometry`, `io`, `lens`, `rational` |
 | `tests/support/mod.rs` | For the integration tests: the module that gathers the helpers of `tests/support/`, with the size and fraction conversions that the tests of every format use. | the files of `tests/support/`, the library |
 | `tests/support/tiff_builder.rs` | The fixture builder: small TIFF files described in code, with any rule broken on purpose, in either byte order or both, for unit and integration tests. | — (`std` only) |
 | `tests/support/jpeg_stub.rs` | The stub JPEG: a small well-formed stream with a chosen frame header and no image, and the baseline stub that built files hold as previews, for unit and integration tests. | — (`std` only) |
