@@ -631,7 +631,7 @@ they hold value by value, where the files check it
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)):
 
 - from LensData, the lens's identifier, which `Lens::identifier` gives
-  as recorded and raw-files will name a lens from
+  as recorded and raw-files names a lens from
   ([lens names](../lens-names.md)), and a Z lens's firmware;
 - from ShotInfo, the camera's roll, pitch and yaw.
 
@@ -1010,7 +1010,7 @@ them only in the MakerNote, in plain form. **[F]**
 |---|---|---|---|
 | Body serial number | 0xA431 BodySerialNumber | 0x001D SerialNumber | Exif from the D780 and Z 6 on (files 3827, 3587); MakerNote from the D300 on, blank on the D200 |
 | ISO | 0x8827 PhotographicSensitivity, called ISOSpeedRatings up to Exif 2.21 | 0x0002 ISO, `[0, ISO]` | Exif on every checked body except the D1H, D1X, D100, D70, D700 and E5700; the first four have it in the MakerNote |
-| Lens model | 0xA434 LensModel | none in plain text; LensData's identifier will name it where the table of lenses has a row ([lens names](../lens-names.md)) | the D780, Z 6 and later, and the Nikon 1 J1 (file 2956) |
+| Lens model | 0xA434 LensModel | none in plain text; LensData's identifier names the lens where the table of lenses has a row ([lens names](../lens-names.md)) | the D780, Z 6 and later, and the Nikon 1 J1 (file 2956) |
 | Lens range | 0xA432 LensSpecification | 0x0084 Lens | Exif from the D780 and Z 6 on; MakerNote on every body with interchangeable lenses, equal to Exif where both exist |
 | Lens make, serial | 0xA433 LensMake, 0xA435 LensSerialNumber | none | the D780 and Z bodies; LensMake is empty for the D780's F-mount lens and the Z f's third-party lens (files 3827, 6887) |
 
