@@ -7,9 +7,9 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-02
-- Revision: 4, 2026-12-04
+- Revision: 5, 2026-12-04
 - Issue: #49; a body's published facts #214; the lens by name #263;
-  Nikon's menu settings #247
+  Nikon's menu settings #247; whose words name a menu setting #271
 
 ## Context
 
@@ -110,8 +110,8 @@ all three, on a page of their own too
 - **The document.** The name and the facts come from the maker's own
   published documents: a product page, a manual or a guide. The notes give its
   title, its edition or address, the page or place where the name
-  stands, and the date it was read. Where the maker's documents differ,
-  the name its marketing gives, on its product pages, is taken, and the
+  stands, and the date it was read. Where the maker's documents differ
+  on a body's or a lens's name, its product pages' name is taken. The
   notes record the other spellings beside it.
 - **The spelling as written.** The name keeps the maker's case, spaces
   and letters: NIKKOR in capitals, Z 9 with its space and Z6III without
@@ -161,6 +161,16 @@ all three, on a page of their own too
   text, as [ADR013](adr013-clean-room-and-third-party-code.md) allows,
   never to take a name. For lenses, no list of lenses in another
   reader's documentation is read either, to add a row or to remove one.
+- **A menu setting's name.** A setting of a camera's menus enters the
+  list only where the manual of a body that records it has its item.
+  Its name is the words of one manual, as it quotes the camera's menu. That manual is the Z 9's online guide where it has
+  the item: the guide of a reference camera, kept current, with the
+  most items. Else it is the next guide in a fixed order the notes
+  give, so that a name does not change as bodies are added. Other
+  manuals' words are recorded beside it. Each value is named the same
+  way, value by value. An icon inside a name is written as the word it
+  stands for, such as "flash", and the notes say where. A value that is
+  a number has no name.
 - **A body or a lens not listed has no name.** One whose maker's
   document cannot be found stays out of the table; the notes name it and
   why. A
@@ -178,7 +188,8 @@ Rejected:
 - **One spelling for a maker's whole line**, such as every Nikon Z name
   without a space. The line would read evenly, but some of its names
   would be ones the maker does not use.
-- **The maker's manual over its product pages** where they differ. A
+- **The maker's manual over its product pages** where they differ on a
+  body's or a lens's name. A
   manual's cover may give the name only as a logo, and Sony's product
   pages write the names as its marketing does.
 - **Another reader's output or list for the lens.** A reader run on each
@@ -211,6 +222,13 @@ Rejected:
   record that decides the table of names it extends.
 - **A record of its own for the table of facts.** Its rule would repeat
   this one: a file that identifies the body, and the maker's document.
+- **The newest manual's words for a setting.** The newest moves with
+  each body, and the newest guide lacks many of an older body's items.
+- **The wording most manuals use for a setting.** It needs a rule for a
+  tie, and gives the list no single order.
+- **A Unicode symbol for an icon in a name**, such as U+26A1 for the
+  flash. Many fonts draw it as an emoji, and the maker does not write
+  it either.
 - **The documentation's identifiers as a setting's name**, such as
   `FlickerReductionShooting`. They are another program's words, and a
   list of settings would show them as if they were Nikon's.
