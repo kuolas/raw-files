@@ -8,7 +8,8 @@
 //! ASCII and in sentence case, and that the variants order as they are
 //! listed; the fixtures the tests of the focus, the metadata and the
 //! readers share: a size, a point, a fraction of each sign, a Z 9's focus
-//! and a Z lens.
+//! and a Z lens; and a page of the format notes, for the tests that check
+//! a table of names against the page it is written from.
 //!
 //! It stands at the crate's top, outside `container` and `formats`, so
 //! that tests of either may use it without a container module's tests
@@ -16,6 +17,7 @@
 
 use std::fmt;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
+use std::path::Path;
 
 use crate::focus::{Focus, FocusOrigin};
 use crate::geometry::{Point, Size};
@@ -75,6 +77,27 @@ pub(crate) fn assert_names<T: Copy + fmt::Debug + fmt::Display>(
 /// increasing.
 pub(crate) fn assert_ordered<T: Copy + Ord + fmt::Debug>(all: &[T]) {
     assert!(all.windows(2).all(|pair| pair[0] < pair[1]), "{all:?}");
+}
+
+/// The page `page` of the format notes, `docs/formats/{page}`, or `None`
+/// in the packaged crate, which leaves `docs/` out. The skip is keyed on
+/// `fuzz/Cargo.toml`, which the repository has and the packaged crate
+/// leaves out too, as the tables of autofocus points key theirs, so that a
+/// renamed or deleted page fails instead of silently skipping.
+pub(crate) fn format_notes(page: &str) -> Option<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fuzz_manifest = root.join("fuzz/Cargo.toml");
+    if !fuzz_manifest.is_file() {
+        eprintln!(
+            "notes skipped: {} does not exist, as in the packaged crate",
+            fuzz_manifest.display()
+        );
+        return None;
+    }
+    let path = root.join("docs/formats").join(page);
+    let notes = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    Some(notes)
 }
 
 /// A size of `width` by `height` pixels.
