@@ -31,7 +31,8 @@ identifier in its raw files and its JPEGs.
 - [5. Identifiers without a name](#5-identifiers-without-a-name)
 - [6. Sony's A-mount numbers](#6-sonys-a-mount-numbers)
 - [7. The text built from a lens's range](#7-the-text-built-from-a-lenss-range)
-- [8. How to send a lens](#8-how-to-send-a-lens)
+- [8. What each file's lens is shown as](#8-what-each-files-lens-is-shown-as)
+- [9. How to send a lens](#9-how-to-send-a-lens)
 
 ## 1. How the facts were gathered
 
@@ -51,7 +52,7 @@ run on any file.
 - *the lens itself*: a Z-mount or an E-mount lens reports its name, and
   the file records it beside the identifier. The row quotes that text.
 
-A row sent by someone else will carry their name ([§8](#8-how-to-send-a-lens)).
+A row sent by someone else will carry their name ([§9](#9-how-to-send-a-lens)).
 
 **The names.** Each name was read on 2 December 2026, in the title of a
 page of its maker, which was fetched and read as text. The page is the
@@ -216,7 +217,40 @@ bit 1 alone, and its name has the D. A text of a
 Sony body writes `F1.8` in place of `f/1.8`; raw-files writes one form
 for every maker.
 
-## 8. How to send a lens
+## 8. What each file's lens is shown as
+
+A lens with no name is shown by the model its file records, else by
+the text built from its range (§7). On 4 December 2026, raw-files'
+corpus test counted where each file's text to show comes from. It read
+the 498 NEF, NRW and ARW files of raw.pixls.us and the 11 sample
+JPEGs, by the camera's maker:
+
+| Camera's maker | Files | Name | Recorded model | Built text | None |
+|---|---|---|---|---|---|
+| Nikon | 292 | 25 | 112 | 126 | 29 |
+| Sony | 213 | 2 | 155 | 32 | 24 |
+| Hasselblad | 1 | 0 | 1 | 0 | 0 |
+| Canon | 1 | 0 | 0 | 0 | 1 |
+| No maker raw-files recognizes | 2 | 0 | 0 | 0 | 2 |
+
+The 56 files with none record no lens model, no identifier with a row
+and no whole range:
+
+- 23 of cameras with a fixed lens that record no range: 17 raw files
+  and 3 sample JPEGs of Nikon's Coolpix bodies, the E5400 to E8800
+  among them, 2 raw files of Sony's DSC-F828 and DSC-R1, and the Canon
+  PowerShot G7 X's sample JPEG;
+- 9 Nikon files whose lens reports nothing, with lens type 1 and no
+  range, as a lens with no CPU: 2 of the D2H, 1 of the D3X and 6 of the
+  Df;
+- 17 Sony files of A-mount bodies that record the lens's number alone
+  (§6);
+- 5 Sony files whose lens reports nothing, as a manual lens does: 1 of
+  the ILCE-3500, 2 of the ILCE-7M2 and 2 of the ILCE-7S;
+- 2 scans of Nikon's film scanners, the Coolscan IV ED and V ED, whose
+  Make text raw-files does not recognize.
+
+## 9. How to send a lens
 
 Anyone can, with no code, by an
 [issue](https://github.com/kuolas/raw-files/issues/new/choose) that says:
