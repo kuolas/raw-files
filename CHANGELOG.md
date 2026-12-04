@@ -799,6 +799,27 @@ does. An entry that can break a caller opens with **Breaking:**.
   - Both are computed from the identifier each time: `with_identifier`
     sets what they read, and they have no `with_…` of their own. The
     recorded LensMake and LensModel name no row.
+- `Lens::display_name` gives a lens's name to show a person, for every
+  lens a file describes by more than a bare number
+  ([#263](https://github.com/kuolas/raw-files/issues/263)). It is the
+  first of three:
+  1. the lens's maker and name joined by a space, where the table of
+     lenses has the lens, such as `Nikon AF-S NIKKOR 50mm f/1.4G`;
+  2. the model the file records, such as `NIKKOR Z 24-70mm f/4 S`;
+  3. a text built from the lens's range when all four values are known,
+     such as `35mm f/1.8G` or `VR 70-300mm f/4.5-5.6E`. Each number is
+     written by value, rounded to two decimals. An F-mount identifier's
+     lens type adds `VR ` and the letter `E`, `G` or `D`. On every
+     measured file that also records a model for an F-mount lens, the
+     text equals it. The spelling is raw-files' own for every maker, so a
+     Sony camera's fixed lens reads `10.4-37.1mm f/1.8-4.9`, not Sony's
+     `F1.8-4.9`.
+
+  It is `None` when the file gives none of the three, as for a Sony
+  A-mount lens's number alone. It is a text to show, not to match on: a
+  program that compares lenses uses `make`, `model` or `identifier`.
+  Most Nikon DSLRs record no lens model, and their lenses now have a
+  text all the same.
 - `Exposure::subject_distance` gives how far away the subject was,
   from Exif's SubjectDistance, as a new `SubjectDistance`: a distance
   in meters as stored, or infinity, and `with_subject_distance` sets one

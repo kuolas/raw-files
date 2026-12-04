@@ -667,6 +667,9 @@ fn read_metadata(metadata: &Metadata) {
     let _ = lens.recorded_model();
     let _ = lens.serial_number();
     let _ = lens.firmware();
+    let _ = lens.identifier();
+    let _ = (lens.make(), lens.model());
+    let _ = lens.display_name();
     fractions.extend([
         lens.min_focal_length(),
         lens.max_focal_length(),
