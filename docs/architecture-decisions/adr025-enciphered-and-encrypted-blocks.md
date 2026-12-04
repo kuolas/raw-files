@@ -11,7 +11,7 @@
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-29
-- Revision: 3, 2026-11-30
+- Revision: 4, 2026-12-04
 - Issue: #247
 
 ## Context
@@ -43,7 +43,7 @@ Some values are recorded only there:
   level, and the shots since power-up;
 - the lens's firmware, whether Sony's ISO was automatic, its AF micro
   adjustment, and
-  Nikon's menu and custom settings.
+  most of Nikon's menu and custom settings.
 
 [ADR016](adr016-full-metadata-before-raw-data.md) makes these blocks
 part of full metadata, once a decision of their own allows it. That
@@ -82,6 +82,18 @@ We measured what the files show, on the public samples of
   between them. An offset in the record's head gives the place of the
   camera's angles, and follows them as the record grows
   ([NEF notes §7](../formats/nef/makernote-and-metadata.md#7-lensdata-and-shotinfo)).
+- A Z body's ShotInfo holds a block of its menu settings, which also
+  changes with the firmware inside one version. The Z 9's is 1,896
+  bytes at firmware 1.00 and 2,572 at 5.30. At 5.30 its fields from
+  byte 156 on lie 4 bytes after the places documented for firmware
+  4.00 to 5.10. There the image area, auto ISO and time zone agree with
+  the plain tags on every file, and at no other start. Had the bytes
+  come after the time zone, the last field checked, the fields behind
+  it would have moved unseen by every check.
+- No field of a DSLR's custom settings repeats a plain value. The
+  documented layouts give each setting as a few bits of a byte, and
+  nothing in the file checks those bits. The shutter count, which
+  ShotInfo repeats, checks only which layout belongs to the body.
 
 Nikon stated in April 2005 that NEF is a proprietary format, and
 offered its SDK to "bona fide" developers. Adobe then said it feared a
@@ -139,6 +151,15 @@ with no Cargo feature.
     write. The camera's angles, its temperature and its battery level
     are read this way. A firmware that keeps the version and moves the
     field would give a wrong value;
+  - a Z body's menu block will be read only at a firmware the notes
+    list as measured, and only where the file checks itself. The
+    layout's checked fields, the image area, auto ISO and time zone
+    where it has them, must agree with the file's plain tags. Neither
+    the file's own check nor the record's version stands in for the
+    firmware here. The block holds many fields after the last one a
+    file can check, which bytes a later firmware adds would move
+    unseen. And the Z 9 keeps its version across firmware that moves
+    the block's fields;
   - a check counts only where a wrong place fails it on the same files.
     An upright file cannot tell one orientation record from another,
     and a byte that never changes "changes slowly";
@@ -153,6 +174,11 @@ with no Cargo feature.
 - **A copy is not read.** Where a plain tag gives a value, the plain tag
   stays its source. The notes name each block's copy and the tag it
   repeats.
+- **A DSLR's custom settings and menu tables are not read.** No field
+  of a custom settings layout repeats a plain value, so no file checks
+  one. The menu tables of the D5, D500, D810 and D850 have one field
+  that does. It holds one value on their files, so no start is singled
+  out. Each body's layout is a named and counted gap.
 - **The raw view gains a second read.** `CameraFile::read_value` stays
   as it is, the bytes as recorded.
   `CameraFile::read_deciphered_value` gives an enciphered or encrypted
@@ -194,7 +220,14 @@ We rejected:
   checks itself in every file, or that carries its own version. The
   measured files hold one or two versions of most bodies, so most
   owners' current firmware would give no value. The Z 9's files hold
-  two of its many versions.
+  two of its many versions. A Z body's menu block is gated all the
+  same, since its fields reach far past the last one a file can check.
+- **A Z body's menu block on the file's own check alone**, at any
+  firmware. Bytes a firmware adds after the last field checked would
+  move the settings behind it, and every check would still pass.
+- **A DSLR's custom settings on the shutter count's agreement.** The
+  count checks which layout belongs to the body, not the place of the
+  settings' bits.
 - **A Nikon file's roll checked against its own orientation**, to
   stand in for the firmware. An upright file passes at a wrong place.
   A file shot with the camera's rotation setting off records an
@@ -218,9 +251,10 @@ We rejected:
 - **The raw-development values of the blocks**, such as ColorBalance's
   levels and Sony's correction parameters. They wait with raw sensor
   data.
-- **Nikon's menu and custom settings**, a table per body. They are read
-  once their layouts are checked as this record asks, in work of their
-  own.
+- **The names of Nikon's menu settings**, which
+  [ADR022](adr022-names-as-their-makers-write-them.md) takes from its
+  manuals, the list that holds them, and the plain record 0x004E, which
+  [ADR011](adr011-metadata-from-standard-tags.md) reads.
 - **A lens's name.** The blocks give the lens's identity; a name needs a
   table of lenses, which
   [ADR022](adr022-names-as-their-makers-write-them.md) decides.
@@ -240,6 +274,10 @@ We rejected:
   holds gives them only where each file checks its own record, or
   where the record carries the version measured for the body. A body
   whose files are all upright gives no camera angles.
+- A Z body at a firmware no measured file holds gives no setting from
+  its menu block, however the block is laid out. Each firmware needs
+  files measured before it is read.
+- A DSLR gives none of its custom settings, nor of its menu table.
 - A wrong place still gives a wrong value on a firmware that no
   measured file shows, where it moves the field read and neither the
   file's own check nor the record's version shows it. The checks

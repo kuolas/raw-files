@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 14, 2026-12-02
+- Revision: 15, 2026-12-04
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -51,6 +51,12 @@ In short:
   Sony's auto ISO. Where a value read through a cipher is checked, and
   where its tables come from, is
   [ADR025](adr025-enciphered-and-encrypted-blocks.md)'s decision.
+- Nikon also records the settings of a body's menus, with no names. Some
+  bodies write a plain record of tagged values, 0x004E. The Z bodies
+  keep a block of them in the encrypted ShotInfo. The two places share
+  no key: 0x004E records a setting under a tag, and the block at a byte
+  with no tag. The documentation gives one setting different codes in
+  each: 0x004E's flicker reduction is 1 or 2, the block's 0 or 1.
 - Plain MakerNote tags also record more of how the camera was set:
   - the focus mode, the AF-area mode and AF fine-tune;
   - vibration reduction, auto ISO and the exposure fine-tuning;
@@ -610,6 +616,28 @@ block records is read where the files check it, as
   rule. The same form serves every maker.
 - **The subject distance is Exif's SubjectDistance.** The blocks'
   focus distance has no documented scale, so it is not read.
+- **Nikon's menu settings will be one list**, `Metadata::menu_settings`,
+  for both places that record them. They are the plain record 0x004E,
+  and a Z body's menu block where
+  [ADR025](adr025-enciphered-and-encrypted-blocks.md) lets it be read.
+  - Each entry names its setting by an enum of raw-files' own, one
+    variant per setting, whatever the place.
+  - It gives the setting's name and its value's name in the words of
+    its maker's manual
+    ([ADR022](adr022-names-as-their-makers-write-them.md)), and the
+    number as recorded.
+  - Like the raw view and the XMP packet, the list iterates, counts,
+    and gives a setting by its item.
+- **0x004E will be read by the rule for documented codes**, tag by tag.
+  It is not encrypted, and each of its records names its setting. A tag
+  the documentation does not name stays in the raw view, and so does a
+  setting no manual names.
+- **A setting a plain tag already gives is not in the list**, such as
+  the image area: the plain tag stays its source.
+- **Diffraction compensation will have a getter of its own**, on or off,
+  where the list holds it. It is a plain getter, since Nikon alone has
+  the setting, as Sony's chromatic aberration compensation has one.
+  Every other setting stays in the list until a caller needs a type.
 
 Rejected:
 
@@ -859,6 +887,17 @@ Rejected:
   state of their own for "no parameters" under a setting of auto.
 - **Every plain processing value found.** Most are off on every
   measured file, and each is a named gap in the notes, with its count.
+- **Two shapes for the menu settings**: 0x004E as recorded, and the
+  menu block's settings as typed getters. A caller would read one
+  setting two ways, by the body.
+- **Typed getters alone for the menu settings.** Each of the 203 tags
+  the documentation gives 0x004E would need a getter of its own, and
+  most have no caller.
+- **The file's own key for the list**, 0x004E's tag or the block's
+  byte. The two places share neither.
+- **Auto ISO's bounds as typed values beside diffraction
+  compensation.** Sony's are not read, so one maker would fill the
+  getters.
 
 ## Consequences
 
@@ -933,13 +972,16 @@ Rejected:
   picture style, until a file shows which layout it takes.
 - A caller compares a style's name, and Nikon's scene mode, as text,
   and cannot match on them.
+- A body that records its menu settings in neither place, or at a
+  firmware not measured, gives an empty list. A caller compares two
+  files' settings by the value's name: the number is each place's own.
 - A Nikon file never says that long exposure noise reduction was off.
   A Sony raw file never says that high ISO noise reduction was.
 - Some processing values stay `None`, each a named gap in the notes
   ([NEF notes §12.5](../formats/nef/makernote-and-metadata.md#125-what-the-view-leaves-out),
   [ARW notes §14.5](../formats/arw/makernote-and-metadata.md#145-what-the-view-leaves-out)):
-  - Nikon's diffraction compensation, which only an encrypted record's
-    menu settings hold, read once their layouts are checked;
+  - Nikon's diffraction compensation, on the bodies and firmware whose
+    menu block is not read;
   - Sony's zone matching, which is 0 on every measured file;
   - the plain values this record does not list, such as Nikon's
     multiple exposure and Sony's picture effect.
