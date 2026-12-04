@@ -758,6 +758,10 @@ does. An entry that can break a caller opens with **Breaking:**.
     No documentation says which is which, so `FirmwareVersion` has no
     text form of its own, and a caller prints it as it needs.
   - Versions order by the major number, then the minor.
+
+  Equality and the hash of `Lens` take it in, so a file's lens is not
+  equal to one built without its firmware. A test that builds one sets
+  it.
 - `Lens::identifier` gives the identifier the file records for its lens,
   a new `LensIdentifier`, and `with_identifier` sets one
   ([#263](https://github.com/kuolas/raw-files/issues/263)). It is what
@@ -776,7 +780,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   Equality and the hash of `Lens` take it in, so a file's lens is not
   equal to one built without its identifier. A test that builds one sets
   it.
-- `Make::Sigma` names a maker of lenses
+- `Make::Sigma` names Sigma, the maker of one of the lenses the table
+  of lenses holds
   ([#263](https://github.com/kuolas/raw-files/issues/263)). `Make` is now
   the maker of a camera or of a lens. `Camera::make` never gives Sigma:
   no file raw-files has read is from a Sigma camera, so it has no Make
@@ -799,8 +804,7 @@ does. An entry that can break a caller opens with **Breaking:**.
   - Both are computed from the identifier each time: `with_identifier`
     sets what they read, and they have no `with_…` of their own. The
     recorded LensMake and LensModel name no row.
-- `Lens::display_name` gives a lens's name to show a person, for every
-  lens a file describes by more than a bare number
+- `Lens::display_name` gives a lens's name to show a person
   ([#263](https://github.com/kuolas/raw-files/issues/263)). It is the
   first of three:
   1. the lens's maker and name joined by a space, where the table of
