@@ -354,6 +354,7 @@ sensor data. [S][1]
 | 0x003F | WhiteBalanceFineTune | srational[2] | the white balance fine-tuning as two fractions; from the D810 on **[F]** | metadata |
 | 0x0044 | JPGCompression | u16 | the JPEG compression: 1 size priority, 3 optimal quality, in my Z 9's JPEGs; 0 in every NEF that has it; [section 8.10](#810-more-capture-settings) **[F]** | full metadata |
 | 0x0045 | CropArea | u16[4] | left, top, width, height of the output rectangle | metadata, focus points, raw data |
+| 0x004E | NikonSettings | undef | the settings of the body's menus as tagged records, not encrypted: a head of 24 bytes, then records of eight bytes, each a tag, a type and a value; on 68 public files of 12 bodies, the D6, D780, D7500, D850, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z 30, Z 50 and Z fc, and on none of mine; [section 8.12](#812-menu-settings) **[F]** | full metadata |
 | 0x004F | ColorTemperatureAuto | u16 | the color temperature, in kelvin, of the white balance the camera applied: the Z 9 records it under every setting, the D850 and the Z fc write 0 under daylight; on the D5, D850, D780 and every Z body **[F]** | metadata |
 | 0x0051 | (unnamed, Z bodies) | undef | NEFCompression as a u16 at byte 10; byte order disputed (see the note below). Present on the Z 6 (2018) too, and on the Z f, Z6III, Z 9, Z5II and Z50II (files 3587, 6887, 7808 to 7810, 7812, 7813, 5146 to 5148, 7735, 7736, 7767, 7770); absent on the Z fc (2021) and Z 30 (2022), which write 0x0093 instead (files 8559, 5812). Byte 10, read as a u16 in the MakerNote's byte order, little-endian on the three Z 9 files, is 3 (lossless) on the Z 9's lossless file, 14 (HE\*) on its HE\* file and 13 (HE) on its HE file (files 5146 to 5148) **[F]** | full metadata, raw data |
 | 0x0056 | MakerNotes0x56 | undef | 16 bytes from `0100`: the picture's place in its burst as a u32 at byte 8, 0 for a picture taken alone; on 41 public files of the Z 8, Z 9, Z f, Z5II, Z6III and Z50II; [section 8.10](#810-more-capture-settings) **[F]** | full metadata |
@@ -633,7 +634,8 @@ they hold value by value, where the files check it
 - from LensData, the lens's identifier, which `Lens::identifier` gives
   as recorded and raw-files names a lens from
   ([lens names](../lens-names.md)), and a Z lens's firmware;
-- from ShotInfo, the camera's roll, pitch and yaw.
+- from ShotInfo, the camera's roll, pitch and yaw, and a Z body's menu
+  settings, as it will, on four pairs of body and firmware.
 
 Every count below is public / mine unless it says otherwise, measured
 on 2026-11-29 through each file's key
@@ -736,7 +738,10 @@ allocations. [S][1][3][7] Its versions and lengths are in
   repeats Software, so it is not read.
 - **The shutter count**, which 0x00A7 gives in the clear on every
   release. ShotInfo's copy lies at one place on 31 of 60 pairs of body
-  and version, and is not read.
+  and version, and is not read. Where the documentation places it, it
+  equals 0x00A7 on every body measured on 2026-12-04 but the D5200:
+  the documentation places its copy at byte 3032, and both public
+  files, at firmware 1.02 and 1.03, hold it at byte 6872, big-endian.
 - **The camera's roll, pitch and yaw**: three 32-bit little-endian
   fixed-point numbers, the value / 65,536 degrees. [S][1] A 32-bit
   offset in ShotInfo gives the record's place. The roll's quarter
@@ -812,9 +817,121 @@ allocations. [S][1][3][7] Its versions and lengths are in
   On every file measured, they lie in 64 KiB blocks that opening the
   file had already read: the 11 public files, my 2,590 Z 9 files and
   my 10,590 D7200 files.
-- **Diffraction compensation and the other menu settings**: the
-  settings' layouts change with each body and firmware, and wait for
-  their own checks.
+- **The menu settings**: a block of a Z body's ShotInfo, below. A
+  DSLR's custom settings are a gap: no field of their layouts repeats
+  a plain value, so no file checks one
+  ([section 12.5](#125-what-the-view-leaves-out)).
+
+**The menu block of a Z body.** A Z body keeps a block of its menu
+settings in ShotInfo, and the block's place is a 32-bit little-endian
+offset in the record's head. The head's count of offsets is at byte
+36, and the offsets follow from byte 40. [S][1]
+
+| Bodies | The menu block's offset | Its settings start |
+|---|---|---|
+| Z 8, Z 9 | at byte 140 | where the 32-bit number at the block's byte 16 says, counted from the block |
+| Z6III | at byte 144 | at the block's first byte |
+| Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | at byte 160 | as on the Z 8 and Z 9 |
+| Z f | at byte 160, as documented; no file holds a block there (below) | |
+
+ExifTool's documentation gives one layout per body, and one per range
+of firmware for the Z 8 and Z 9. A layout holds one setting per byte
+or two, and the body's custom settings at a place inside the block.
+[S][1][31]
+
+Measured on 2026-12-04 through each file's key, on the files that
+[section 8.12](#812-menu-settings) counts. A start is singled out when
+it alone, in the record or in the block, has every checked field agree
+on every file. A field whose place falls outside the record fails its
+check. **[F]**
+
+| Body | Firmware | ShotInfo | Files, public / mine | Block, bytes | Settings from | Layout | Checked fields, agreeing | Starts passing |
+|---|---|---|---|---|---|---|---|---|
+| Z 9 | 01.00 | 0805, 62,151 bytes | 3 / 0 | 1,896 | 236 | MenuSettingsZ9, as documented | multiple exposure, image area, auto ISO, time zone: 3 of 3 | 1 of 62,151 |
+| Z 9 | 05.30 | 0805, 63,397 bytes in a NEF, 35,785 in a JPEG | 0 / 14,335 NEF and 274 JPEG | 2,572 | 248 | MenuSettingsZ9v4, documented for 4.00 to 5.10; from byte 156 on, 4 bytes later | image area, auto ISO, time zone: all 14,609 | 1 of 63,397; 1 of 35,785 in the JPEGs |
+| Z 8 | 01.00 | 0806, 63,172 bytes | 3 / 0 | 2,204 | 252 | MenuSettingsZ8 with MenuSettingsZ8v1, as documented | multiple exposure, image area, auto ISO, time zone: 3 of 3 | 3 of 63,172, of which 1 of the block's 2,204 |
+| Z6III | 01.00 | 0809, 65,120 bytes | 12 / 0 | 2,576 | 0 | MenuSettingsZ6III, as documented | multiple exposure, auto ISO, auto distortion control, metering mode, time zone, silent photography: 12 of 12 | 1 of 65,120 |
+
+The column "Settings from" counts from the block's first byte. Every
+other byte number of a layout below counts from the settings' start.
+
+Each field is checked against the file's own plain value:
+
+- the image area against the mode of 0x001B: 0, 4 and 11 are FX, 2 and
+  12 DX, 6 is 16:9 and 17 is 1:1;
+- auto ISO against bit 5 of 0x0089;
+- the time zone against 0x0024's minutes, through the documented list
+  of zones;
+- multiple exposure against 0x00B0's mode, zero or not;
+- the metering mode against Exif's MeteringMode;
+- auto distortion control against byte 4 of 0x002B;
+- silent photography against 0x00BF.
+
+Each checked field is a copy of its plain value, so it is not read.
+
+- **My Z 9 at 05.30 is past the documented firmware.** At the places
+  documented for 4.00 to 5.10, the image area and the time zone
+  disagree on every file. Auto ISO disagrees on 14,219 of the 14,335
+  NEFs, and on every JPEG. 4 bytes later the three agree on every file,
+  and no other start of the record passes. In the NEFs their values
+  vary:
+  - the image area: FX on 13,959 NEFs, DX on 376;
+  - auto ISO: on for 14,289, off for 46;
+  - the time zone: two zones.
+- **The four bytes were added before byte 156.** At their documented
+  places, the multiple exposure's number of shots (byte 156) and the
+  number of intervals (byte 204) hold 0 on every NEF. The Z 9 Reference
+  Guide allows 2 to 10 shots, so 0 is no value that setting can take
+  (pages 484 to 490) [26]. 4 bytes later every file holds the guide's
+  defaults [26]:
+  - 2 shots of a multiple exposure, at byte 160;
+  - 0001 intervals of 1 shot, at bytes 208 and 212, the fields
+    documented at 204 and 208 (pages 496 to 505);
+  - 100 shots of focus shift, at byte 252, the field documented at 248
+    (pages 516 to 522).
+
+  The public files at 01.00 hold the same at their own documented
+  places. Where before byte 156 the bytes were added is not known, so
+  the two fields before it are unread:
+  - high-speed frame capture at byte 72, which follows no plain value;
+  - the multiple exposure mode at byte 154, a copy of 0x00B0.
+- **The three public pairs rest on few files**, where each checked
+  field holds one value. Their start is singled out all the same: a
+  wrong start fails even a single value. On the Z 8 the time zone does
+  it. Its other three fields are zero on every file, and pass at 14,088
+  starts.
+- **Diffraction compensation** holds 1, which the documentation gives
+  as on, on every file of the four pairs. Every layout above places it.
+  [S][1]
+
+Not singled out, and not read:
+
+| Bodies | Files, public / mine | Why |
+|---|---|---|
+| Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 4, 2, 8, 6, 8, 6 and 6 / 0; the Z fc at 01.00 and 01.70 | one documented layout, MenuSettingsZ7II, with two checked fields: auto distortion control and the metering mode. Each holds one value on these files, and 168 to 297 starts of each record pass |
+| Z f | 3 / 0 | its offset at byte 160 gives no block inside ShotInfo |
+| Z 30, Z50II, Z5II | 4, 9 and 11 / 0 | no layout is documented |
+| Z 8, Z 9, Z6III at any other firmware | 0 / 0 | not measured |
+
+The documentation's IntervalInfoZ7II record, at the head's offset at
+byte 48, also gives an image area. It agrees with 0x001B on the Z 5,
+Z 6II, Z 7II, Z 50, Z fc and Z f. It differs on all 16 Z 6 and Z 7
+files, whose ShotInfo is 0800. It is a copy, and not read.
+
+raw-files will read the block on the four pairs alone
+([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)):
+
+- where IFD0's Software gives one of the four firmware texts, and
+  ShotInfo carries the version above;
+- where the block lies inside ShotInfo, and its settings' start inside
+  the block;
+- where the file's own checked fields agree with its plain values. A
+  plain value the file lacks checks nothing; a file that lacks them all
+  gives no setting from the block.
+
+The record's version does not stand in for the firmware here. The
+Z 9's is 0805 at both 01.00 and 05.30, and its block moved between
+them. Only ShotInfo's head and the block will be read and decrypted.
 
 ## 8. Viewer metadata
 
@@ -2865,6 +2982,92 @@ with two exceptions **[F]**:
   JPEGs hold none of the MakerNote tags. Nine hold a scene tag of two
   bytes, and five of the nine another Picture Control than the NEF.
 
+### 8.12 Menu settings
+
+Nikon records many of a body's menu settings, its custom settings
+among them, as numbers with no names, in two places:
+
+- the plain record 0x004E, on the D6, D780, D7500 and D850 and on
+  eight Z bodies, which the table below lists;
+- a block of the encrypted ShotInfo, on the Z bodies
+  ([section 7](#7-lensdata-and-shotinfo)).
+
+raw-files will give both as one list of settings
+([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)).
+Each setting and its values will be named in the words of a manual of
+a body that records it
+([ADR022](../../architecture-decisions/adr022-names-as-their-makers-write-them.md)).
+0x004E will be read by the rule for documented codes. ExifTool's
+documentation says which tag holds which setting. [S][30] A setting
+that a plain tag already gives, such as the image area, will not be in
+the list.
+
+**How it was measured.** On 2026-12-04 a walker of my own read each
+Nikon file through raw-files' raw view (`CameraFile::read_value`) and
+its second read (`CameraFile::read_deciphered_value`). It read the 289
+public NEF and NRW files of raw.pixls.us. It read, as counts only,
+44,528 Nikon files of mine, NEF and camera JPEG, of all my Nikon
+bodies. 246 public files and 44,252 of mine hold an encrypted ShotInfo,
+and each one decrypts. **[F]**
+
+**The record as the files hold it.** Little-endian, on all 68 public
+files that hold it **[F]**:
+
+| Bytes | What |
+|---|---|
+| 0 to 3 | a four-digit version, `0100` |
+| 4 to 7 | a 32-bit number: 1 on the four DSLRs, 2 on the eight Z bodies |
+| 8 to 11 | a four-digit version, `0100` |
+| 12 to 15 | a 32-bit number, one value per body, from 1 to 10 |
+| 16 to 19 | a four-digit version, the digits of the body's firmware on every file: `0111` on the D6 at 01.11, `0200` on the Z 6 at 02.00, `0100` and `0170` on the Z fc at 01.00 and 01.70 |
+| 20 to 23 | the count of records |
+| 24 on | the records, eight bytes each: a 16-bit tag, a 16-bit type and a 32-bit value |
+
+- **Every record's type is 0x0400**, on all 10,912 records, and no byte
+  follows the last record on any file.
+- **The records are not in the order of their tags** on 10 of the 12
+  bodies. The D7500's and the D850's are.
+- **A tag may come twice.** Each D780 file records two tags twice, with
+  different values:
+  - 0x00FE, which the documentation does not give, as 2 and then 6;
+  - 0x0102, the HDMI output's bit depth in the documentation, as 5 and
+    then 1. 5 is off the documented list.
+- **The files hold 352 distinct tags.** The documentation gives 203,
+  202 of them on the files. 150 tags on the files have no documented
+  meaning. A body holds 93 to 231:
+
+| Body | Firmware | Files | Records | Documented tags |
+|---|---|---|---|---|
+| D6 | 01.11 | 8 | 231 | 166 |
+| D7500 | 1.00 | 4 | 123 | 67 |
+| D780 | 01.00 | 4 | 146, of 144 tags | 104 |
+| D850 | 1.00 | 8 | 181 | 105 |
+| Z 30 | 01.00 | 4 | 169 | 117 |
+| Z 5 | 01.01 | 4 | 155 | 110 |
+| Z 50 | 01.00 | 2 | 93 | 76 |
+| Z 6 | 02.00 | 8 | 113 | 97 |
+| Z 6II | 01.00 | 6 | 187 | 132 |
+| Z 7 | 01.00 | 8 | 112 | 97 |
+| Z 7II | 01.00 | 6 | 187 | 132 |
+| Z fc | 01.00, 01.70 | 2, 4 | 169 | 117 |
+
+- **81 documented tags differ between files.**
+- **No tag holds diffraction compensation.**
+- **No file of mine holds the record**: my D300S, D3200, D3300, D600,
+  D7100, D7200 and Z 9 do not write it. Nor do the public Z 8, Z 9,
+  Z f, Z50II, Z5II and Z6III files.
+
+Five documented tags with a list of codes hold a code off the list, on
+38 values **[F]**:
+
+| The tag, as the documentation gives it | Code | Bodies |
+|---|---|---|
+| 0x0063, the language | 4 | D6, Z 5, Z fc |
+| 0x0080, the remote's function button | 13 | D7500 |
+| 0x0102, the HDMI output's bit depth | 5 | D780, Z 50 |
+| 0x0103, the HDMI output's HDR | 1 | Z 50, Z 6II |
+| 0x0151, the second lens function button | 29 | Z 6II |
+
 ## 9. Robustness pitfalls
 
 The raw-files rule is that a malformed file returns an error and never panics.
@@ -3038,11 +3241,17 @@ plain MakerNote tags where Exif has no value, and decrypt nothing [I]:
 - the scene mode from 0x00AB, else 0x008F, where a blank text gives
   none.
 
-ShotInfo's firmware version and image area, NikonSettings, and the
-digits that 0x0051 and 0x0056 start with stay unread: the first two are
-encrypted, and the image area contradicts CropHiSpeed on two of the four
-files ExifTool decodes it on; NikonSettings repeats the setting that
-0x0034 records; and 0x0051 and 0x0056 do not hold the body's firmware.
+Three values stay unread:
+
+- ShotInfo's firmware version, a copy of IFD0's Software
+  ([section 7](#7-lensdata-and-shotinfo));
+- ShotInfo's image area, which contradicts CropHiSpeed on two of the
+  four files ExifTool decodes it on;
+- the digits that 0x0051 and 0x0056 start with, which do not hold the
+  body's firmware.
+
+NikonSettings, 0x004E, holds 93 to 231 settings per body. It will be
+read into the list of menu settings ([section 8.12](#812-menu-settings)).
 
 For the metadata a viewer needs, the research recommended keeping the
 MakerNote out of the critical path:
@@ -3527,3 +3736,10 @@ Retrieved October 2026.
   documentation November 2026; pages as printed
 - [29] ExifTool, Composite tags, read November 2026 —
   https://exiftool.org/TagNames/Composite.html
+- [30] ExifTool, NikonSettings tags (last revised August 2024), read as
+  documentation December 2026: which tag of 0x004E holds which setting,
+  and its codes —
+  https://exiftool.org/TagNames/NikonSettings.html
+- [31] ExifTool, NikonCustom tags (last revised August 2026), read as
+  documentation December 2026: the bodies' custom settings tables —
+  https://exiftool.org/TagNames/NikonCustom.html
