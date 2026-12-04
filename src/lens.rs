@@ -63,8 +63,8 @@ use crate::rational::Rational;
 ///
 /// # Examples
 ///
-/// The lens's name and its range of focal lengths, such as
-/// `NIKKOR Z 14-30mm f/4 S` and `14-30 mm`, each when the file records it:
+/// The lens's text to show and its range of focal lengths, such as
+/// `NIKKOR Z 14-30mm f/4 S` and `14-30 mm`, each when the file gives it:
 ///
 /// ```no_run
 /// use raw_files::CameraFile;
@@ -72,7 +72,7 @@ use crate::rational::Rational;
 /// # fn main() -> raw_files::Result<()> {
 /// let file = CameraFile::open("photo.nef")?;
 /// let lens = file.metadata().lens();
-/// if let Some(name) = lens.recorded_model() {
+/// if let Some(name) = lens.display_name() {
 ///     println!("lens: {name}");
 /// }
 /// if let (Some(min), Some(max)) = (lens.min_focal_length(), lens.max_focal_length()) {
