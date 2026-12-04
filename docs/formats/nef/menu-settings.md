@@ -95,7 +95,9 @@ No value is **confirmed**: no frame was shot in a known setting.
 Each guide is Nikon's online guide in English, the edition online on
 4 December 2026, at onlinemanual.nikonimglib.com [P]. Of each guide,
 the pages of the menus that hold a setting below were read. So were the
-pages of other chapters that those pages send the reader to.
+pages of other chapters that those pages send the reader to. The table
+lists the guides in the order whose words a row takes. The Z 9's comes
+first, then the Z 8's and the Z6III's, then the others newest first.
 
 | Guide | Address | Bodies whose files hold a source read |
 |---|---|---|
@@ -106,15 +108,16 @@ pages of other chapters that those pages send the reader to.
 | Z fc Reference Guide | [zfc/en](https://onlinemanual.nikonimglib.com/zfc/en/) | Z fc, 0x004E |
 | Z 7II/Z 6II Online Manual | [z7II_z6II/en](https://onlinemanual.nikonimglib.com/z7II_z6II/en/) | Z 7II and Z 6II, 0x004E |
 | Z 5 Online Manual | [z5/en](https://onlinemanual.nikonimglib.com/z5/en/) | Z 5, 0x004E |
-| Z 50 Online Manual | [z50/en](https://onlinemanual.nikonimglib.com/z50/en/) | Z 50, 0x004E |
-| Z 7/Z 6 Online Manual | [z7_z6/en](https://onlinemanual.nikonimglib.com/z7_z6/en/) | Z 7 and Z 6, 0x004E |
 | D6 Online Manual | [d6/en](https://onlinemanual.nikonimglib.com/d6/en/) | D6, 0x004E |
 | D780 Online Manual | [d780/en](https://onlinemanual.nikonimglib.com/d780/en/) | D780, 0x004E |
+| Z 50 Online Manual | [z50/en](https://onlinemanual.nikonimglib.com/z50/en/) | Z 50, 0x004E |
+| Z 7/Z 6 Online Manual | [z7_z6/en](https://onlinemanual.nikonimglib.com/z7_z6/en/) | Z 7 and Z 6, 0x004E |
 | D850 Online Manual | [d850/en](https://onlinemanual.nikonimglib.com/d850/en/) | D850, 0x004E |
 | D7500 Online Manual | [d7500/en](https://onlinemanual.nikonimglib.com/d7500/en/) | D7500, 0x004E |
 
-Ten rows take another guide's words, since the Z 9's lacks the item.
-Six take the Z 8's, three the Z 7II/Z 6II's and one the D6's. In each
+Eleven rows take another guide's words, since the Z 9's lacks the item.
+Six take the Z 8's, three the Z 7II/Z 6II's, one the Z 30's and one the
+D6's. In each
 case the guide of a body that records the setting has the item. A body
 whose guide lacks an item changes nothing. The Z 30, Z 50 and Z fc
 record a role for the card in Slot 2, and their guides have no such
@@ -122,9 +125,9 @@ item.
 
 ## 3. The settings
 
-The list holds 50 settings, in this order. 33 are of the photo
-shooting menu, 6 of the video recording menu and 11 of the setup menu.
-No setting of the playback or network menus is in a source read. 18
+The list holds 51 settings, in this order. 33 are of the photo
+shooting menu, 6 of the video recording menu and 12 of the setup menu.
+No setting of the playback or network menus is in a source read. 19
 come from 0x004E alone, 23 from a menu block alone and 9 from both.
 
 The columns:
@@ -201,21 +204,30 @@ The settings and their counts were measured on 4 December 2026.
 |---|---|---|---|---|---|---|---|---|---|
 | 40 | Language | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_language_280.html) | — | `0x0063`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
 | 41 | Monitor brightness | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_monitor_brightness_282.html) | — | `0x010E`: D6, D780, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 42 | Save focus position | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_save_focus_position_292.html) | — | `0x016D`: Z 30, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 43 | Output resolution | HDMI | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_hdmi_306.html) | — | `0x0075`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | 1552 | 1708 | 1808 | — |
-| 44 | Output range | HDMI | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_hdmi_306.html) | Z 30, Z fc, Z 7II/Z 6II, Z 5, Z 7/Z 6, D780, D6, D850, D7500: HDMI > Advanced > Output range | `0x0077`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 45 | Output data depth | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | — | `0x0102`: D6, D780, Z 50, Z 6II, Z 7II | — | — | — | — |
-| 46 | N-Log/HDR (HLG) output options | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | Z 7/Z 6: HDMI > Advanced > N-Log setting; D780: HDMI > Advanced > N-Log/HDR output options | `0x0103`: D6, D780, Z 50, Z 6II, Z 7II | — | — | — | — |
-| 47 | View assist | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | — | `0x0104`: D6, D780, Z 6II, Z 7II | — | — | — | — |
-| 48 | Assign remote (WR) Fn button | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_assign_remote_wr_fn_button_310.html) | — | `0x0080`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 49 | USB power delivery | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_usb_power_delivery_313.html) | — | `0x0158`: Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 50 | Energy saving (photo mode) | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_energy_saving_photo_mode_314.html) | Z 5, Z 50: Energy saving | `0x0159`: Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 42 | Information display | — | [Z 30](https://onlinemanual.nikonimglib.com/z30/en/09-06-11.html) | — | `0x006C`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 43 | Save focus position | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_save_focus_position_292.html) | — | `0x016D`: Z 30, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 44 | Output resolution | HDMI | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_hdmi_306.html) | — | `0x0075`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | 1552 | 1708 | 1808 | — |
+| 45 | Output range | HDMI | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_hdmi_306.html) | Z 30, Z fc, Z 7II/Z 6II, Z 5, Z 7/Z 6, D780, D6, D850, D7500: HDMI > Advanced > Output range | `0x0077`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 46 | Output data depth | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | — | `0x0102`: D6, D780, Z 50, Z 6II, Z 7II | — | — | — | — |
+| 47 | N-Log/HDR (HLG) output options | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | Z 7/Z 6: HDMI > Advanced > N-Log setting; D780: HDMI > Advanced > N-Log/HDR output options | `0x0103`: D6, D780, Z 50, Z 6II, Z 7II | — | — | — | — |
+| 48 | View assist | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | — | `0x0104`: D6, D780, Z 6II, Z 7II | — | — | — | — |
+| 49 | Assign remote (WR) Fn button | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_assign_remote_wr_fn_button_310.html) | — | `0x0080`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 50 | USB power delivery | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_usb_power_delivery_313.html) | — | `0x0158`: Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 51 | Energy saving (photo mode) | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_energy_saving_photo_mode_314.html) | Z 5, Z 50: Energy saving | `0x0159`: Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
 
 ## 4. The values
 
 Each value is given as its code, then its name. Codes differ between
 the two sources: 0x004E usually counts from 1, a menu block from 0.
 A setting whose value is a number gives the number, with no name.
+
+For some tags of 0x004E the documentation gives two lists: one for the
+D6, one for the Z bodies up to November 2021. Those are the Z 5, Z 50,
+Z 6, Z 6II, Z 7, Z 7II and Z fc. The column Source then says which list
+a row takes. For the D7500, D780, D850 and Z 30, which neither list
+names, a code is named only where both lists name it alike. A value
+chosen in two steps is written as its path, joined by ">" as under
+Under: Manual > Dark on light.
 
 
 | # | Setting | Source | Code | Name | Files that hold it |
@@ -389,9 +401,17 @@ A setting whose value is a number gives the number, with no name.
 |  |  | 0x004E | 6 | no name | D6: 8, D780: 4, Z 30: 4, Z 5: 4, Z 7II: 6, Z fc: 2 |
 |  |  | 0x004E | 9 | no name | Z fc: 4 |
 |  |  | 0x004E | other | The documentation gives no list: no name | — |
-| 42 | Save focus position | 0x004E | 1 | ON | documented only |
+| 42 | Information display | 0x004E, D6 | 1 | Auto (D6) | D6: 8 |
+|  |  | 0x004E, D6 | 2 | Manual > Dark on light (D6) | documented only |
+|  |  | 0x004E, D6 | other | Code 3, manual light on dark in the documentation: no guide prints Manual with Light on dark | — |
+|  |  | 0x004E, Z bodies to November 2021 | 1 | Dark on light | Z 5: 4, Z 7II: 6, Z fc: 5 |
+|  |  | 0x004E, Z bodies to November 2021 | 2 | Light on dark | Z 6II: 6, Z fc: 1 |
+|  |  | 0x004E, D7500, D780, D850, Z 30 | 1 | no name | D7500: 4, D780: 4, D850: 8, Z 30: 2 |
+|  |  | 0x004E, D7500, D780, D850, Z 30 | 2 | no name | Z 30: 2 |
+|  |  | 0x004E, D7500, D780, D850, Z 30 | other | The documentation has two lists, the D6's and the Z bodies' to November 2021, and they name no code alike | — |
+| 43 | Save focus position | 0x004E | 1 | ON | documented only |
 |  |  | 0x004E | 2 | OFF | Z 30: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
-| 43 | Output resolution | 0x004E | 1 | Auto | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
+| 44 | Output resolution | 0x004E | 1 | Auto | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | 2160p (progressive) | documented only |
 |  |  | 0x004E | 3 | 1080p (progressive) | documented only |
 |  |  | 0x004E | 4 | 1080i (interlaced) | documented only |
@@ -403,26 +423,26 @@ A setting whose value is a number gives the number, with no name.
 |  |  | menu block | 3 | 1080p (progressive) | documented only |
 |  |  | menu block | 4 | 1080i (interlaced) | documented only |
 |  |  | menu block | 5 | 720p (progressive) | documented only |
-| 44 | Output range | 0x004E | 1 | Auto | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 7II: 6, Z fc: 6 |
+| 45 | Output range | 0x004E | 1 | Auto | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | Limited range | documented only |
 |  |  | 0x004E | 3 | Full range | Z 6II: 6 |
-| 45 | Output data depth | 0x004E | 1 | 8 bit | D6: 8, D780: 4, Z 7II: 6 |
+| 46 | Output data depth | 0x004E | 1 | 8 bit | D6: 8, D780: 4, Z 7II: 6 |
 |  |  | 0x004E | 2 | 10 bit | Z 6II: 6 |
 |  |  | 0x004E | 5 | no name | D780: 4, Z 50: 2 |
 |  |  | 0x004E | other | Each D780 file records the tag twice, 5 and then 1. Code 5 is not documented | — |
-| 46 | N-Log/HDR (HLG) output options | 0x004E | 1 | no name | Z 50: 2, Z 6II: 6 |
+| 47 | N-Log/HDR (HLG) output options | 0x004E | 1 | no name | Z 50: 2, Z 6II: 6 |
 |  |  | 0x004E | 3 | Off | D6: 8, D780: 4, Z 7II: 6 |
 |  |  | 0x004E | other | Code 2, on in the documentation, may be N-Log or HDR (HLG): no name. Code 1 is not documented | — |
-| 47 | View assist | 0x004E | 1 | On | documented only |
+| 48 | View assist | 0x004E | 1 | On | documented only |
 |  |  | 0x004E | 2 | Off | D6: 8, D780: 4, Z 6II: 6, Z 7II: 6 |
-| 48 | Assign remote (WR) Fn button | 0x004E | 10 | by the rule below | Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
+| 49 | Assign remote (WR) Fn button | 0x004E | 10 | by the rule below | Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 11 | no name | D850: 8 |
 |  |  | 0x004E | 12 | by the rule below | D6: 8, D780: 4 |
 |  |  | 0x004E | 13 | no name | D7500: 4 |
 |  |  | 0x004E | other | A role of the remote's Fn button, by the documentation's lists for the D6 and for Z bodies up to November 2021. Names as the Z 9's guide writes roles, such as AF-ON. On the D7500, D780, D850 and Z 30, no name | — |
-| 49 | USB power delivery | 0x004E | 1 | ON | Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
+| 50 | USB power delivery | 0x004E | 1 | ON | Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | OFF | documented only |
-| 50 | Energy saving (photo mode) | 0x004E | 1 | ON | Z 30: 4, Z 5: 4, Z 6II: 6, Z fc: 6 |
+| 51 | Energy saving (photo mode) | 0x004E | 1 | ON | Z 30: 4, Z 5: 4, Z 6II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | OFF | Z 7II: 6 |
 
 
@@ -435,7 +455,7 @@ several sources, so the table counts both.
 | Why | Rows of the documentation | Names |
 |---|---|---|
 | The documentation marks the place "?": its author is not sure of it | 262: 0x004E 37, Z 8 01.00 76, Z 9 01.00 41, Z 9 05.30 86, Z6III 01.00 22 | 128 |
-| A custom setting: the next two parts of this page | 152: 0x004E 136, Z 9 05.30 16 | 149 |
+| A custom setting: the next two parts of this page | 151: 0x004E 135, Z 9 05.30 16 | 148 |
 | A copy of a value raw-files already reads: the AF-area mode (AFInfo2) | 5: 0x004E 1, Z 8 01.00 1, Z 9 01.00 1, Z 9 05.30 1, Z6III 01.00 1 | 1 |
 | A copy of a value raw-files already reads: auto ISO (bit 5 of 0x0089) | 4: Z 8 01.00 1, Z 9 01.00 1, Z 9 05.30 1, Z6III 01.00 1 | 1 |
 | A copy of a value raw-files already reads: the flash's control (0x0009) | 4: Z 8 01.00 1, Z 9 01.00 1, Z 9 05.30 1, Z6III 01.00 1 | 1 |
