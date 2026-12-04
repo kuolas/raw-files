@@ -3607,8 +3607,9 @@ lens's firmware by a program of its own: **[F]**
   read.** `CameraFile::read_deciphered_value` gives each record
   decrypted. Each value below is a named gap
   ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)),
-  counted on the files of [section 7](#7-lensdata-and-shotinfo), public /
-  mine **[F]**:
+  counted on the files of [section 7](#7-lensdata-and-shotinfo), and
+  the menu settings' rows on those of
+  [section 8.12](#812-menu-settings), public / mine **[F]**:
 
 | Value | Where | Files, public / mine | Why it waits |
 |---|---|---|---|
@@ -3623,7 +3624,16 @@ lens's firmware by a program of its own: **[F]**
 | ShotInfo's firmware version | ShotInfo bytes 4 to 7, or 4 to 8, from 0210 | 228 / 30,524 | a copy of IFD0's Software |
 | ShotInfo's shutter count | ShotInfo, at a place that changes with the body | 247 / 30,909 | a copy of 0x00A7 |
 | The D800's sequence number | ShotInfo byte 1308 | 8 / 0 | 0 on every file |
-| The menu and custom settings, diffraction compensation among them | ShotInfo, one layout per body and firmware | 247 / 30,909 | each layout needs its own check (ADR025) |
+| A DSLR's custom settings, where a table names the body | ShotInfo, at a place per body; each setting a few bits of a byte [S][31] | 106 / 1,680, of 24 bodies; mine the D300S | no field repeats a plain value, so no file checks one (ADR025) |
+| The menu tables of the D5, D500, D810 and D850 | ShotInfo, at an offset in the record's head [S][1] | 25 / 0, among the files above | one field repeats a plain value, the image area or the metering mode, and it holds one value on each body's files: 56 to 863 of the 1,025 starts within 512 bytes of the documented one pass |
+| The settings of the DSLRs no table names | ShotInfo | 55 / 27,963, of 22 bodies; mine the D3200, D3300, D600, D7100 and D7200 | no layout is documented |
+| A Z body's menu block that no file singles out | ShotInfo, from the head's offset at byte 160 | 40 / 0, the Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II and Z fc | two checked fields, each one value on these files: 168 to 297 starts of each record pass ([section 7](#7-lensdata-and-shotinfo)) |
+| The Z f's menu block | ShotInfo | 3 / 0 | its offset at byte 160 gives no block inside ShotInfo |
+| The menu block of the Z 30, Z50II and Z5II | ShotInfo | 24 / 0 | no layout is documented |
+| A firmware not measured | the menu block of the Z 8, Z 9 and Z6III | 0 / 0 | the block is read only at the firmware section 7 lists: a later one may move its fields (ADR025) |
+| The Z 9's two fields before byte 156, at 05.30 | the menu block: high-speed frame capture at byte 72, the multiple exposure mode at 154 | 0 / 14,609 | no file shows where before byte 156 the firmware added its four bytes; the mode is a copy of 0x00B0 |
+| The menu block's copies | the image area, auto ISO, the time zone, multiple exposure, the metering mode, auto distortion control and silent photography, where a layout has them | 18 / 14,609 | each repeats a plain value, which stays its source; each is a check of the block |
+| 0x004E's tags with no documented meaning | 0x004E ([section 8.12](#812-menu-settings)) | 68 / 0; 150 of the 352 tags on the files | the documentation gives them no meaning; they stay in the view |
 - **The XMP packet** (IFD0 0x02BC, on 227 public files, the clone's 204
   and 23 fixtures, and 10,876 of mine) and **the ICC profile** (0x8773, 2 public files): their bytes
   only. raw-files reads the packet apart from the view, into
@@ -3664,7 +3674,7 @@ lens's firmware by a program of its own: **[F]**
 
 | Value | Where | Files, public / mine | Why it waits |
 |---|---|---|---|
-| Diffraction compensation | the menu settings of the encrypted ShotInfo, where the documentation places it [S][1]; no plain tag | none | it waits for the menu settings' own checks (ADR025) |
+| Diffraction compensation, where the menu block is not read | a documented menu layout of a Z body, and the D6's interval record [S][1]; no plain tag, and not in 0x004E | 75 / 0: the D6's 8; the 43 Z files whose documented block is not singled out or not found; the 24 Z files with no documented layout, where nothing places it | a Z body's block is read on four pairs of body and firmware ([section 7](#7-lensdata-and-shotinfo)); the D6's place has no check yet |
 | A Picture Control's number, and its bytes beside the documented fields | 0x0023 and 0x00BD: the bytes before the adjustment kind, and bytes 55, 56 and 75 to 107 of the 108-byte record | 262 / 48,428 | not documented; section 8.11 says what the files show |
 | A Picture Control of another version | 0x0023 | 0 / 0 | no file shows which layout it takes |
 | HDR's second level, and its "auto" | byte 7 of 0x0035 at 0100 and 0101; byte 4's code 48 | 10 / 14; 0 / 0 | the documentation does not say what the second level adds; 48 names neither on nor off |
