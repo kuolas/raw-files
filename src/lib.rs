@@ -49,7 +49,7 @@
 //! | The exposure | [`Metadata::exposure`] | [`Exposure`] |
 //! | How the camera was set | [`Metadata::camera_settings`] | [`CameraSettings`] |
 //! | The state it was in, such as its shutter count | [`Metadata::camera_state`] | [`CameraState`] |
-//! | The lens, its maker and name from raw-files' table of lenses, and a text to show for it | [`Metadata::lens`] | [`Lens`], with its [`LensIdentifier`] |
+//! | The lens, its maker and name from raw-files' table of lenses, and a text to show for it | [`Metadata::lens`] | [`Lens`], with its [`LensIdentifier`], [`FirmwareVersion`] and [`Make`] |
 //! | The size of the raw data | [`Metadata::raw_size`] | [`Size`] |
 //! | The size of the visible image | [`Metadata::image_size`] | [`Size`] |
 //! | Where the camera focused | [`Metadata::focus`] | [`Focus`] |
