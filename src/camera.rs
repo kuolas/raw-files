@@ -366,8 +366,10 @@ impl Camera {
 
 /// The maker of a camera or of a lens. A camera's is recognized from the
 /// Make text a file records, such as [`Nikon`](Self::Nikon) from
-/// `NIKON CORPORATION`, and [`Camera::make`] gives it. A maker of lenses
-/// alone, such as [`Sigma`](Self::Sigma), has no Make text.
+/// `NIKON CORPORATION`, and [`Camera::make`] gives it. A lens's comes from
+/// raw-files' table of lenses, and [`Lens::make`](crate::Lens::make) gives
+/// it. A maker of lenses alone, such as [`Sigma`](Self::Sigma), has no Make
+/// text.
 ///
 /// Each maker's name is spelled as the maker writes its own name in its
 /// own published documents, as the
@@ -731,7 +733,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::testing::{assert_names, assert_ordered, format_notes};
+    use crate::testing::{all_makes, assert_names, assert_ordered, format_notes};
 
     /// The camera of a Z 9 file, every value set, each one different from
     /// the others, so that a getter reading the wrong value is caught.
@@ -888,27 +890,6 @@ mod tests {
             .into_iter()
             .collect();
         assert_eq!(cameras.len(), 2);
-    }
-
-    // Every variant of `Make`, in the order of its declaration. The
-    // `match` has no wildcard arm, so a variant added later does not
-    // compile until it is listed here too, and the test below then fails
-    // until its name is listed there.
-
-    fn all_makes() -> [Make; 5] {
-        let all = [
-            Make::Nikon,
-            Make::Sony,
-            Make::Hasselblad,
-            Make::Canon,
-            Make::Sigma,
-        ];
-        for make in all {
-            match make {
-                Make::Nikon | Make::Sony | Make::Hasselblad | Make::Canon | Make::Sigma => {}
-            }
-        }
-        all
     }
 
     #[test]

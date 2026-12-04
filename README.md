@@ -32,6 +32,9 @@ Linux and Windows alike.
   - the lens, with the identifier a Nikon or Sony file records for it,
     and the version of the firmware of a Nikon Z lens or a Sony E-mount
     lens;
+  - the lens's maker and the name it is sold under, such as AF-S NIKKOR
+    50mm f/1.4G, for the lenses the
+    [notes on lens names](docs/formats/lens-names.md) list;
   - the exposure, with the focal length in 35 mm terms and the subject
     distance;
   - the orientation;

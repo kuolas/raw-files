@@ -131,7 +131,7 @@ adds a row.
 | `src/camera_settings.rs` | `CameraSettings`, `WhiteBalance`, `WhiteBalanceFineTune`, `Flash`, `AfFineTune`, `Stabilization`, `Hdr`, `AutoHdr` and the setting enums: how the camera was set for a picture, every value optional. | `rational` |
 | `src/camera_state.rs` | `CameraState`: the state the camera was in when it took a picture, such as how many times it had released its shutter, every value optional, built through `with_…` methods. | — |
 | `src/focus.rs` | `Focus`, `FocusPoints`, `FocusLayout` and `PlacedFocusLayout`, with their parts: where the camera's autofocus aimed, the points it used and the body's layout of points, in the table's frame and placed on the picture. | `geometry`, `value_error` |
-| `src/lens.rs` | `Lens`, `LensIdentifier` and `FirmwareVersion`: the lens a picture was taken with, as the file describes it, every value optional, built through `with_…` methods; the identifier that says which lens it is, and its firmware's version. | `rational` |
+| `src/lens.rs` | `Lens`, `LensIdentifier` and `FirmwareVersion`: the lens a picture was taken with, as the file describes it, every value optional, built through `with_…` methods; the identifier that says which lens it is, and its firmware's version; and raw-files' table of lenses, with each one's maker and name. | `camera` (for `Make`), `rational` |
 | `src/metadata.rs` | `Metadata` and `Exposure`: what the camera recorded about a picture, every value optional, each built without a file through `with_…` methods. | `authorship`, `camera`, `camera_settings`, `camera_state`, `datetime`, `focus`, `geometry`, `iim`, `lens`, `location`, `orientation`, `rational`, `xmp` |
 | `src/preview.rs` | `Preview` and `PreviewFormat`: one preview in a file, with its byte range, size, format and orientation, and the choice among previews by size. | `geometry`, `orientation` |
 | `src/entries.rs` | `Directory`, `Entry`, `Value` and `Entries`: the raw view, every entry of every TIFF directory a file holds, as recorded, with its value decoded on request, and each directory left out as a `SkippedDirectory`. | `container`, `io`, `error`, `rational` |
@@ -153,7 +153,7 @@ adds a row.
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/testing.rs` | Tests only: a reader that fails past the first cached block, the checks of an enum's names and order, and values the tests build from, a fraction of each sign and a Z lens among them. | `focus`, `geometry`, `io`, `lens`, `rational` |
+| `src/testing.rs` | Tests only: a reader that fails past the first cached block, the checks of an enum's names and order, values the tests build from, a fraction of each sign and a Z lens among them, and a page of the format notes, for the tests of a table of names. | `focus`, `geometry`, `io`, `lens`, `rational` |
 | `tests/support/mod.rs` | For the integration tests: the module that gathers the helpers of `tests/support/`, with the size and fraction conversions that the tests of every format use. | the files of `tests/support/`, the library |
 | `tests/support/tiff_builder.rs` | The fixture builder: small TIFF files described in code, with any rule broken on purpose, in either byte order or both, for unit and integration tests. | — (`std` only) |
 | `tests/support/jpeg_stub.rs` | The stub JPEG: a small well-formed stream with a chosen frame header and no image, and the baseline stub that built files hold as previews, for unit and integration tests. | — (`std` only) |

@@ -8,8 +8,8 @@
 //! ASCII and in sentence case, and that the variants order as they are
 //! listed; the fixtures the tests of the focus, the metadata and the
 //! readers share: a size, a point, a fraction of each sign, a Z 9's focus
-//! and a Z lens; and a page of the format notes, for the tests that check
-//! a table of names against the page it is written from.
+//! and a Z lens; every maker; and a page of the format notes, for the
+//! tests that check a table of names against the page it is written from.
 //!
 //! It stands at the crate's top, outside `container` and `formats`, so
 //! that tests of either may use it without a container module's tests
@@ -19,6 +19,7 @@ use std::fmt;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
 
+use crate::camera::Make;
 use crate::focus::{Focus, FocusOrigin};
 use crate::geometry::{Point, Size};
 use crate::io::BLOCK_SIZE;
@@ -98,6 +99,27 @@ pub(crate) fn format_notes(page: &str) -> Option<String> {
     let notes = std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     Some(notes)
+}
+
+/// Every variant of [`Make`], in the order of its declaration, for the
+/// tests of the makers' names and of the names of lenses. The `match` has
+/// no wildcard arm, so a variant added later does not compile until it is
+/// listed here too, and the test of the makers' names then fails until its
+/// name is listed there.
+pub(crate) fn all_makes() -> [Make; 5] {
+    let all = [
+        Make::Nikon,
+        Make::Sony,
+        Make::Hasselblad,
+        Make::Canon,
+        Make::Sigma,
+    ];
+    for make in all {
+        match make {
+            Make::Nikon | Make::Sony | Make::Hasselblad | Make::Canon | Make::Sigma => {}
+        }
+    }
+    all
 }
 
 /// A size of `width` by `height` pixels.

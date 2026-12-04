@@ -196,10 +196,10 @@ read where the files check it
 
 `Lens::identifier` gives the identifier a file records for its lens. A
 Nikon lens's is read from LensData, and a Sony lens's from its
-MakerNote. A lens the table of lenses has will also have its maker and
-its name, and a text to show will name what it can. An A-mount number
-will name no lens. The page of [lens names](formats/lens-names.md)
-describes it
+MakerNote. A lens the table of lenses has also has its maker and its
+name, `Lens::make` and `Lens::model`, and a text to show will name what
+it can. An A-mount number names no lens. The page of
+[lens names](formats/lens-names.md) describes the table
 ([#263](https://github.com/kuolas/raw-files/issues/263)).
 `Exposure` also gives the subject distance, from Exif alone: no
 documentation gives the scale of the distance LensData holds. The format
