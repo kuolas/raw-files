@@ -220,7 +220,8 @@ the table and how to send a lens.
 
 These groups of values follow, each read from the same directories:
 
-- Nikon's menu and custom settings, which the encrypted ShotInfo holds
+- Nikon's menu settings, which a plain record and a Z body's encrypted
+  ShotInfo hold
   ([#247](https://github.com/kuolas/raw-files/issues/247)), each where
   the files check it;
 - what editing software, such as Nikon's, writes into the file.
@@ -337,7 +338,7 @@ release's changes.
   ([#263](https://github.com/kuolas/raw-files/issues/263)).
 - **Next**: more of full metadata, group by group
   ([#50](https://github.com/kuolas/raw-files/issues/50)), beginning with
-  Nikon's menu and custom settings
+  Nikon's menu settings
   ([#247](https://github.com/kuolas/raw-files/issues/247)).
 
 ## Open questions

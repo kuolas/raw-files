@@ -7,8 +7,9 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-02
-- Revision: 3, 2026-12-02
-- Issue: #49; a body's published facts #214; the lens by name #263
+- Revision: 4, 2026-12-04
+- Issue: #49; a body's published facts #214; the lens by name #263;
+  Nikon's menu settings #247
 
 ## Context
 
@@ -65,6 +66,16 @@ join an identifier to a lens with tables of their own. ADR017 names a
 lens recorded only as an identifier among the facts that can only come
 from outside the file. ExifTool's tag documentation also says that a
 Sony A-mount lens and its later version may share one number.
+
+A setting of a camera's menus is a third case. Nikon's files record
+many of a body's menu settings as bare numbers. Some bodies write them
+in a plain record of tagged values, and the Z bodies in a block of the
+encrypted ShotInfo
+([ADR025](adr025-enciphered-and-encrypted-blocks.md)). Nothing in the
+file names a setting or its value. ExifTool's tag documentation says
+which tag or byte holds which setting. It names each by an identifier
+of its own, such as `FlickerReductionShooting`. The camera's manual
+names the same item in the words of its menu, and names its values.
 
 [ADR017](adr017-per-body-tables-measured-by-the-project.md) builds every
 per-body table from the project's own measurements, and takes none from
@@ -200,6 +211,9 @@ Rejected:
   record that decides the table of names it extends.
 - **A record of its own for the table of facts.** Its rule would repeat
   this one: a file that identifies the body, and the maker's document.
+- **The documentation's identifiers as a setting's name**, such as
+  `FlickerReductionShooting`. They are another program's words, and a
+  list of settings would show them as if they were Nikon's.
 
 ## What this decision does not cover
 
@@ -213,6 +227,9 @@ Rejected:
   different Model text in each region gets an entry for each text.
 - The tables of measured values that
   [ADR017](adr017-per-body-tables-measured-by-the-project.md) decides.
+- Which menu settings are read, and where the files check them
+  ([ADR025](adr025-enciphered-and-encrypted-blocks.md)), and the list
+  that holds them ([ADR011](adr011-metadata-from-standard-tags.md)).
 - Which maker's reader opens a file, or reads a camera JPEG's
   MakerNote. The formats decide it by a looser test of the Make, one
   that starts with a maker's name in any case, so a file whose Make is
@@ -236,6 +253,8 @@ Rejected:
   format or raw size either.
 - Some names are not ASCII, such as Sony's α; a program that needs
   ASCII uses the recorded text.
+- A menu setting that no manual of a body recording it names stays out
+  of the list of settings, however many files record it.
 - A maker that renames a body, or writes its name differently later,
   makes an entry out of date; the date each document was read shows
   when, and a correction changes the entry and its notes.
