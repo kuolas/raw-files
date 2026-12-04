@@ -14,10 +14,9 @@
 //! From the identifier, raw-files names the lenses its table of lenses
 //! holds: [`Lens::make`] gives the lens's maker and [`Lens::model`] the
 //! name its maker sells it under, such as `AF-S NIKKOR 50mm f/1.4G`.
-//! [`Lens::display_name`] gives a text to show a person for every lens a
-//! file describes by more than a bare number: the maker's name and the
-//! lens's, else the model the file records, else a text built from the
-//! range, such as `35mm f/1.8G`.
+//! [`Lens::display_name`] gives a text to show a person: the maker's name
+//! and the lens's, else the model the file records, else a text built from
+//! the lens's whole range, such as `35mm f/1.8G`.
 //!
 //! Every value is optional. A file may not record it, or may record it in
 //! a way that cannot be read, such as a tag of the wrong type; either way
@@ -52,8 +51,13 @@ use crate::rational::Rational;
 /// tests start from it and set the values they need with the `with_…`
 /// methods, such as [`with_recorded_model`](Self::with_recorded_model),
 /// each named after the method that reads the value back and each replacing
-/// any value set before. The empty `Lens` is the start of every chain. Two
-/// lenses are equal when every getter gives the same value for both.
+/// any value set before. The empty `Lens` is the start of every chain.
+/// [`make`](Self::make), [`model`](Self::model) and
+/// [`display_name`](Self::display_name) are read from the other values each
+/// time they are asked for, so none has a `with_…` method of its own: a test
+/// sets the identifier, the recorded model or the range, and gets what a
+/// file with those values gives. Two lenses are equal when every getter
+/// gives the same value for both.
 ///
 /// The `with_…` methods store each value as given. A text is not trimmed or
 /// otherwise changed, and a model made only of `-` characters is kept,
@@ -221,10 +225,11 @@ impl Lens {
     ///
     /// `None` where the file records no version that raw-files reads:
     ///
-    /// - a lens of another mount, such as an F-mount or an A-mount lens,
-    ///   and a file of another maker's camera, but for the Sony-built
-    ///   Hasselblad Lunar's;
-    /// - a Nikon file that gives no key to decrypt LensData with;
+    /// - a lens of another mount, such as an F-mount or an A-mount lens;
+    /// - a camera with a fixed lens, such as a Coolpix or a Cyber-shot;
+    /// - another maker's camera, but for the Sony-built Hasselblad Lunar;
+    /// - a Nikon file whose LensData is of a version raw-files does not
+    ///   know, or that gives no key to decrypt it with;
     /// - a Nikon file whose LensData records an F-mount lens too, or
     ///   another focal length than Exif's. A Z lens behind a teleconverter,
     ///   which no measured file shows, may be such a one;
@@ -235,7 +240,8 @@ impl Lens {
     ///   NEX-C3's;
     /// - a record that holds no lens number, as with a manual lens, and on
     ///   most of the ILCE-7RM2's measured files;
-    /// - a version of 0, which no measured file holds.
+    /// - a version of 0, which no measured file holds;
+    /// - a file with no MakerNote that raw-files can read.
     pub fn firmware(&self) -> Option<FirmwareVersion> {
         self.firmware
     }
@@ -250,8 +256,8 @@ impl Lens {
     ///
     /// `None` where the file gives no identifier that raw-files reads:
     ///
-    /// - a camera with a fixed lens, such as a Coolpix or a Cyber-shot, and
-    ///   another maker's camera, but for the Sony-built Hasselblad Lunar's;
+    /// - a camera with a fixed lens, such as a Coolpix or a Cyber-shot;
+    /// - another maker's camera, but for the Sony-built Hasselblad Lunar;
     /// - a Nikon D1, D1H or D1X, which records no LensData, and a Nikon 1,
     ///   whose LensData holds no identifier raw-files reads;
     /// - a Nikon file whose LensData is of a version raw-files does not
@@ -275,7 +281,11 @@ impl Lens {
     ///
     /// # Examples
     ///
-    /// Two files taken with the same lens, where both say which it was:
+    /// Two files taken with the same kind of lens, where both say which it
+    /// was. Every copy of a lens reports the same identifier, so it does not
+    /// tell one copy from another, as
+    /// [`serial_number`](Self::serial_number) may; and two kinds of lens may
+    /// share one:
     ///
     /// ```no_run
     /// use raw_files::CameraFile;
@@ -285,7 +295,7 @@ impl Lens {
     /// let b = CameraFile::open("b.nef")?;
     /// let lens = a.metadata().lens().identifier();
     /// if lens.is_some() && lens == b.metadata().lens().identifier() {
-    ///     println!("the same lens, as far as the files say");
+    ///     println!("the same kind of lens, as far as the files say");
     /// }
     /// # Ok(())
     /// # }
@@ -297,9 +307,9 @@ impl Lens {
     /// The lens's maker, such as [`Make::Nikon`], from raw-files' table of
     /// lenses, by the [`identifier`](Self::identifier). It comes from the
     /// same row as [`model`](Self::model), so the two are `Some` together
-    /// and `None` together. For a text to show a person for every lens,
-    /// use [`display_name`](Self::display_name), and match on `make`,
-    /// `model` or [`identifier`](Self::identifier).
+    /// and `None` together. For a text to show a person, use
+    /// [`display_name`](Self::display_name), and match on `make`, `model`
+    /// or [`identifier`](Self::identifier).
     ///
     /// It is the maker the table gives, not the text the file records,
     /// which [`recorded_make`](Self::recorded_make) gives. So a lens of a
@@ -336,7 +346,7 @@ impl Lens {
     /// `AF-S DX NIKKOR 35mm f/1.8G`, from raw-files' table of lenses, by
     /// the [`identifier`](Self::identifier). It comes from the same row as
     /// [`make`](Self::make), so the two are `Some` together and `None`
-    /// together. For a text to show a person for every lens, use
+    /// together. For a text to show a person, use
     /// [`display_name`](Self::display_name), and match on `make`, `model`
     /// or [`identifier`](Self::identifier).
     ///
@@ -418,8 +428,8 @@ impl Lens {
         self.row().map(|row| row.name)
     }
 
-    /// The lens's name to show a person, for every lens a file describes by
-    /// more than a bare number.
+    /// The lens's name to show a person: raw-files' name for it, the model
+    /// the file records, or a text built from its range.
     ///
     /// It is the first of these that the lens has:
     ///
@@ -468,12 +478,17 @@ impl Lens {
     ///   a range for it, or a manual lens on a Sony body, which records a
     ///   model made only of `-` characters;
     /// - a Sony A-mount body's file that records the lens's number alone;
-    /// - a range with a value missing, or a value of 0, one that rounds to
-    ///   0, or one with a denominator of 0. The readers give no such value,
-    ///   but a test may set one.
+    /// - a range with a value missing, which no measured file holds, or
+    ///   with a value that rounds to 0 at two decimals;
+    /// - a range with a value of 0, or with a denominator of 0, which the
+    ///   readers never give but a test may set.
     ///
-    /// It is read each time it is asked for, from what the `with_…`
-    /// methods set, and has no `with_…` method of its own.
+    /// It is read each time it is asked for, from what
+    /// [`with_identifier`](Self::with_identifier),
+    /// [`with_recorded_model`](Self::with_recorded_model) and the four
+    /// setters of the range, such as
+    /// [`with_min_focal_length`](Self::with_min_focal_length), set. It has
+    /// no `with_…` method of its own.
     ///
     /// # Examples
     ///

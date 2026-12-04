@@ -162,8 +162,7 @@ impl Camera {
     /// The name the camera's maker sells the body under, such as `Z6III`
     /// for a file whose Model is `NIKON Z6_3`, or `α7 II` for `ILCE-7M2`.
     /// `None` for a body raw-files' table of names does not hold. For a text
-    /// to show a person for every body, use
-    /// [`display_name`](Self::display_name).
+    /// to show a person, use [`display_name`](Self::display_name).
     ///
     /// The brand is not part of the name: [`make`](Self::make) gives it.
     ///
@@ -368,8 +367,8 @@ impl Camera {
 /// Make text a file records, such as [`Nikon`](Self::Nikon) from
 /// `NIKON CORPORATION`, and [`Camera::make`] gives it. A lens's comes from
 /// raw-files' table of lenses, and [`Lens::make`](crate::Lens::make) gives
-/// it. A maker of lenses alone, such as [`Sigma`](Self::Sigma), has no Make
-/// text.
+/// it. A maker such as [`Sigma`](Self::Sigma), whose cameras' files
+/// raw-files has not read, has no Make text.
 ///
 /// Each maker's name is spelled as the maker writes its own name in its
 /// own published documents, as the
@@ -382,7 +381,7 @@ impl Camera {
 /// `Sony` or `nikon`, gives none. Each variant names its texts; the
 /// [notes on camera names](https://github.com/kuolas/raw-files/blob/master/docs/formats/camera-names.md)
 /// list the files that show each text and the maker's documents behind
-/// each name. A maker of lenses alone has its name and its document in the
+/// each name. A maker with no Make text has its name and its document in the
 /// [notes on lens names](https://github.com/kuolas/raw-files/blob/master/docs/formats/lens-names.md).
 ///
 /// Which maker's reader opens a file is decided otherwise, by a looser
@@ -424,8 +423,8 @@ pub enum Make {
     Hasselblad,
     /// Canon: the Make text `Canon`, which its PowerShot G7 X writes.
     Canon,
-    /// Sigma, a maker of lenses: no Make text, since no file raw-files has
-    /// read is from a Sigma camera, so [`Camera::make`] never gives it.
+    /// Sigma: no Make text, since no file raw-files has read is from a Sigma
+    /// camera, so [`Camera::make`] never gives it.
     Sigma,
 }
 
