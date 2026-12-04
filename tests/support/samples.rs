@@ -1013,8 +1013,9 @@ pub fn check_placeholder_description(name: &str, format: Format) {
 
 /// What the lens of a sample file must be: its recorded make and model,
 /// whether it has a serial number, its range, each fraction as stored, its
-/// identifier, its firmware's version, the major number first, and the
-/// maker and name raw-files' table of lenses gives for the identifier.
+/// identifier, its firmware's version, the major number first, the maker
+/// and name raw-files' table of lenses gives for the identifier, and its
+/// text to show.
 pub struct SampleLens {
     pub recorded_make: Option<&'static str>,
     pub recorded_model: Option<&'static str>,
@@ -1027,6 +1028,7 @@ pub struct SampleLens {
     pub firmware: Option<(u8, u8)>,
     pub make: Option<Make>,
     pub model: Option<&'static str>,
+    pub display_name: Option<&'static str>,
 }
 
 /// The numerator and denominator of `fraction`, as stored.
@@ -1300,6 +1302,7 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
             .map(|FirmwareVersion { major, minor }| (major, minor)),
         lens.make(),
         lens.model(),
+        lens.display_name(),
     );
     let expected_lens = match &expected.lens {
         Some(lens) => (
@@ -1316,8 +1319,9 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
             lens.firmware,
             lens.make,
             lens.model,
+            lens.display_name.map(str::to_owned),
         ),
-        None => (None, None, false, [None; 4], None, None, None, None),
+        None => (None, None, false, [None; 4], None, None, None, None, None),
     };
     assert_eq!(lens, expected_lens, "{label}: lens");
 

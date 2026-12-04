@@ -37,6 +37,8 @@
 //! - every file opens and has a preview;
 //! - every entry's value can be read;
 //! - the camera's text to show follows its rules (below);
+//! - the lens's text built from its range equals the lens model the file
+//!   records, on every file with an F-mount identifier (below);
 //! - every largest preview is a whole JPEG (below);
 //! - the metadata gives the orientation the largest preview carries;
 //! - every focus point lies inside its frame, its area included, both
@@ -89,6 +91,16 @@
 //! Model. It is the maker's name and the body's, joined by a space,
 //! where the library has both. It is the recorded Model where the
 //! library has no name for the body.
+//!
+//! ## The lens's built text
+//!
+//! The last of `Lens::display_name`'s three texts is built from the
+//! lens's range and, for an F-mount identifier, its lens type byte. A
+//! Nikon body that records a lens model for an F-mount lens builds it the
+//! same way, so on every file with an F-mount identifier, a recorded model
+//! and a whole range the two must be equal. The test builds the text from
+//! the four values and the lens type byte alone, the identifier's other
+//! bytes set to 0, so that a lens the library names is compared too.
 //!
 //! ## A whole JPEG
 //!
@@ -193,7 +205,10 @@
 //!   many bodies, and how many of the identifiers differ: never a body or
 //!   an identifier. How many files have a lens's name from the library's
 //!   table, by its maker, and how many of the identifiers that differ have
-//!   no name, by kind.
+//!   no name, by kind. By the camera's maker, how many files have a lens's
+//!   text to show from the library's names, from the recorded model, built
+//!   from the range, or none. How many files with an F-mount identifier
+//!   were compared with their recorded model (below).
 //! - **The camera**: how many files have each maker, and how many a
 //!   recorded Make that names none. How many have a model's name from
 //!   the library's table, and how many a recorded Model but no name.
@@ -371,6 +386,15 @@ struct MetadataTally {
     /// Files with a lens's name from the library's table, by the name of
     /// the lens's maker.
     lens_makers: BTreeMap<&'static str, usize>,
+    /// Files by the camera's maker, as the library recognizes it, or
+    /// [`NO_MAKER`], and by where the lens's text to show comes from, in
+    /// the order of [`LENS_TEXT_SOURCES`].
+    lens_texts: BTreeMap<&'static str, [usize; 4]>,
+    /// Files with an F-mount identifier that record a lens model and get
+    /// a text built from the range, of which `lens_built_text_differs`
+    /// get one other than the recorded model.
+    lens_built_text_compared: usize,
+    lens_built_text_differs: usize,
     raw_sizes: BTreeMap<(u32, u32), usize>,
     image_sizes: BTreeMap<(u32, u32), usize>,
     /// How many files record each capture time, sub-seconds and offset
@@ -436,6 +460,32 @@ const LOCATION_PARTS: [&str; 5] = [
     "an image direction",
     "a map datum",
 ];
+
+/// Where a lens's text to show comes from, as the counts of
+/// [`MetadataTally::lens_texts`] are printed: the library's names, the
+/// recorded model, the text built from the range, or nowhere.
+const LENS_TEXT_SOURCES: [&str; 4] = ["name", "recorded model", "built", "none"];
+
+/// The camera's maker in [`MetadataTally::lens_texts`] for a file whose
+/// recorded Make names none, or that records none.
+const NO_MAKER: &str = "no maker";
+
+/// The text built from `lens`'s range alone, as the last of
+/// `Lens::display_name`'s three gives it: from the four values and, for an
+/// F-mount identifier, its lens type byte. The other seven bytes are set to
+/// 0, which no row of the library's table holds, so that a lens the table
+/// names gets its built text too, and the recorded model is left out.
+fn built_text(lens: &Lens) -> Option<String> {
+    let mut built = Lens::default()
+        .with_min_focal_length(lens.min_focal_length()?)
+        .with_max_focal_length(lens.max_focal_length()?)
+        .with_f_number_at_min_focal_length(lens.f_number_at_min_focal_length()?)
+        .with_f_number_at_max_focal_length(lens.f_number_at_max_focal_length()?);
+    if let Some(LensIdentifier::NikonF(bytes)) = lens.identifier() {
+        built = built.with_identifier(LensIdentifier::NikonF([0, 0, 0, 0, 0, 0, 0, bytes[7]]));
+    }
+    built.display_name()
+}
 
 impl MetadataTally {
     /// Counts what `metadata` has.
@@ -528,6 +578,20 @@ impl MetadataTally {
         }
         if let Some(make) = lens.make() {
             *self.lens_makers.entry(make.name()).or_default() += 1;
+        }
+        let source = match (lens.model(), lens.recorded_model()) {
+            (Some(_), _) => 0,
+            (None, Some(_)) => 1,
+            (None, None) if lens.display_name().is_some() => 2,
+            (None, None) => 3,
+        };
+        let maker = camera.make().map_or(NO_MAKER, |make| make.name());
+        self.lens_texts.entry(maker).or_default()[source] += 1;
+        if let (Some(LensIdentifier::NikonF(_)), Some(recorded), Some(built)) =
+            (lens.identifier(), lens.recorded_model(), built_text(lens))
+        {
+            self.lens_built_text_compared += 1;
+            self.lens_built_text_differs += usize::from(built != recorded);
         }
         if let Some(size) = metadata.raw_size() {
             *self.raw_sizes.entry((size.width, size.height)).or_default() += 1;
@@ -2492,6 +2556,25 @@ impl Tally {
                 .collect::<Vec<_>>()
                 .join("; ")
         );
+        println!(
+            "files by the camera's maker and where the lens's text to show comes from: {{{}}}",
+            m.lens_texts
+                .iter()
+                .map(|(maker, counts)| {
+                    let counts: Vec<String> = LENS_TEXT_SOURCES
+                        .iter()
+                        .zip(counts)
+                        .map(|(source, files)| format!("{source}: {files}"))
+                        .collect();
+                    format!("{maker}: {}", counts.join(", "))
+                })
+                .collect::<Vec<_>>()
+                .join("; ")
+        );
+        println!(
+            "files with an F-mount identifier, a lens model and a built text: {}, of which the two differ: {}",
+            m.lens_built_text_compared, m.lens_built_text_differs
+        );
         println!("raw sizes: {:?}", m.raw_sizes);
         println!("image sizes: {:?}", m.image_sizes);
         let s = &self.settings;
@@ -3207,6 +3290,10 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
             "some {format} files' camera's text to show breaks its rules"
         );
         assert_eq!(
+            tally.metadata.lens_built_text_differs, 0,
+            "some {format} files' lens's built text differs from the lens model they record"
+        );
+        assert_eq!(
             tally.orientation_disagreements, 0,
             "some {format} files' metadata orientation differs from their preview's"
         );
@@ -3859,6 +3946,97 @@ fn the_metadata_tally_counts_the_named_lenses_by_maker() {
         .collect();
     // Of the three F-mount identifiers that differ, one has no name.
     assert_eq!(without_name, [("Nikon F", 1), ("Sony A", 1), ("Sony E", 0)]);
+}
+
+/// A 50 mm f/1.4 lens's range, with the identifier and model given.
+fn fifty(identifier: Option<LensIdentifier>, model: Option<&str>) -> Lens {
+    let fraction = |n, d| Rational::new(n, d).unwrap();
+    let mut lens = Lens::default()
+        .with_min_focal_length(fraction(500, 10))
+        .with_max_focal_length(fraction(500, 10))
+        .with_f_number_at_min_focal_length(fraction(14, 10))
+        .with_f_number_at_max_focal_length(fraction(14, 10));
+    if let Some(identifier) = identifier {
+        lens = lens.with_identifier(identifier);
+    }
+    if let Some(model) = model {
+        lens = lens.with_recorded_model(model);
+    }
+    lens
+}
+
+#[test]
+fn the_metadata_tally_counts_where_each_lens_text_comes_from() {
+    let named = LensIdentifier::NikonF([0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA2, 0x06]);
+    let unnamed = LensIdentifier::NikonF([0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA3, 0x06]);
+    let nikon = Camera::default().with_recorded_make("NIKON CORPORATION");
+    let sony = Camera::default().with_recorded_make("SONY");
+    let files = [
+        // A named lens, with and without a model; a model; a built text;
+        // and nothing.
+        (nikon.clone(), fifty(Some(named), Some("50mm f/1.4G"))),
+        (nikon.clone(), fifty(Some(named), None)),
+        (nikon.clone(), fifty(Some(unnamed), Some("50mm f/1.4G"))),
+        (nikon.clone(), fifty(Some(unnamed), None)),
+        (nikon.clone(), Lens::default()),
+        // A Sony body's fixed lens, and an A-mount number alone; a body
+        // whose maker the library does not recognize.
+        (sony.clone(), fifty(None, None)),
+        (
+            sony,
+            Lens::default().with_identifier(LensIdentifier::SonyA(24)),
+        ),
+        (Camera::default(), fifty(None, Some("x"))),
+    ];
+    let mut tally = MetadataTally::default();
+    for (camera, lens) in files {
+        tally.record(&Metadata::default().with_camera(camera).with_lens(lens));
+    }
+    assert_eq!(
+        tally.lens_texts,
+        BTreeMap::from([
+            ("Nikon", [2, 1, 1, 1]),
+            ("Sony", [0, 0, 1, 1]),
+            (NO_MAKER, [0, 1, 0, 0]),
+        ])
+    );
+    // The two F-mount files with a model: the named lens's is compared
+    // too, and both agree.
+    assert_eq!(tally.lens_built_text_compared, 2);
+    assert_eq!(tally.lens_built_text_differs, 0);
+}
+
+#[test]
+fn the_metadata_tally_counts_a_built_text_that_differs_from_the_model() {
+    let mut tally = MetadataTally::default();
+    let files = [
+        // Lens type 6 builds `50mm f/1.4G`; type 2 builds a D.
+        fifty(
+            Some(LensIdentifier::NikonF([1, 0, 0, 0, 0, 0, 0, 6])),
+            Some("50mm f/1.4G"),
+        ),
+        fifty(
+            Some(LensIdentifier::NikonF([1, 0, 0, 0, 0, 0, 0, 2])),
+            Some("50mm f/1.4G"),
+        ),
+        // A model with another identifier, or none, is not compared.
+        fifty(Some(LensIdentifier::NikonZ(1)), Some("x")),
+        fifty(None, Some("x")),
+        // Nor is an F-mount lens with no whole range.
+        Lens::default()
+            .with_identifier(LensIdentifier::NikonF([1; 8]))
+            .with_recorded_model("x"),
+    ];
+    for lens in files {
+        tally.record(&Metadata::default().with_lens(lens));
+    }
+    assert_eq!(
+        (
+            tally.lens_built_text_compared,
+            tally.lens_built_text_differs
+        ),
+        (2, 1)
+    );
 }
 
 #[test]
