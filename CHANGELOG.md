@@ -776,6 +776,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   Equality and the hash of `Lens` take it in, so a file's lens is not
   equal to one built without its identifier. A test that builds one sets
   it.
+- `Make::Sigma` names a maker of lenses
+  ([#263](https://github.com/kuolas/raw-files/issues/263)). `Make` is now
+  the maker of a camera or of a lens. `Camera::make` never gives Sigma:
+  no file raw-files has read is from a Sigma camera, so it has no Make
+  text.
 - `Exposure::subject_distance` gives how far away the subject was,
   from Exif's SubjectDistance, as a new `SubjectDistance`: a distance
   in meters as stored, or infinity, and `with_subject_distance` sets one

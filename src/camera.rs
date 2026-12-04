@@ -364,22 +364,24 @@ impl Camera {
     }
 }
 
-/// The maker of a camera, as raw-files recognizes it from the Make text a
-/// file records, such as [`Nikon`](Self::Nikon) from `NIKON CORPORATION`;
-/// [`Camera::make`] gives it.
+/// The maker of a camera or of a lens. A camera's is recognized from the
+/// Make text a file records, such as [`Nikon`](Self::Nikon) from
+/// `NIKON CORPORATION`, and [`Camera::make`] gives it. A maker of lenses
+/// alone, such as [`Sigma`](Self::Sigma), has no Make text.
 ///
 /// Each maker's name is spelled as the maker writes its own name in its
 /// own published documents, as the
 /// [decision to take names as their makers write them](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr022-names-as-their-makers-write-them.md)
 /// sets out. Its [`name`](Self::name)s, which `Display` writes too, are
-/// "Nikon", "Sony", "Hasselblad" and "Canon".
+/// "Nikon", "Sony", "Hasselblad", "Canon" and "Sigma".
 ///
 /// A maker is recognized only from a Make text a file has been seen to
 /// write, matched whole and with its case, so any other text, such as
 /// `Sony` or `nikon`, gives none. Each variant names its texts; the
 /// [notes on camera names](https://github.com/kuolas/raw-files/blob/master/docs/formats/camera-names.md)
 /// list the files that show each text and the maker's documents behind
-/// each name.
+/// each name. A maker of lenses alone has its name and its document in the
+/// [notes on lens names](https://github.com/kuolas/raw-files/blob/master/docs/formats/lens-names.md).
 ///
 /// Which maker's reader opens a file is decided otherwise, by a looser
 /// test of the same text: a Make that starts with `NIKON` or `SONY`,
@@ -389,9 +391,9 @@ impl Camera {
 /// gives no maker here.
 ///
 /// `Make` is `#[non_exhaustive]`, so match on it with a wildcard arm: more
-/// makers are added as files show their Make texts. It orders as its
-/// variants are listed, and a new variant is added after the existing ones,
-/// so an order once observed holds.
+/// makers are added as files show their Make texts or their lenses. It
+/// orders as its variants are listed, and a new variant is added after the
+/// existing ones, so an order once observed holds.
 ///
 /// # Examples
 ///
@@ -420,17 +422,21 @@ pub enum Make {
     Hasselblad,
     /// Canon: the Make text `Canon`, which its PowerShot G7 X writes.
     Canon,
+    /// Sigma, a maker of lenses: no Make text, since no file raw-files has
+    /// read is from a Sigma camera, so [`Camera::make`] never gives it.
+    Sigma,
 }
 
 impl Make {
     /// The maker's name, for an information panel: "Nikon", "Sony",
-    /// "Hasselblad" or "Canon".
+    /// "Hasselblad", "Canon" or "Sigma".
     pub fn name(self) -> &'static str {
         match self {
             Make::Nikon => "Nikon",
             Make::Sony => "Sony",
             Make::Hasselblad => "Hasselblad",
             Make::Canon => "Canon",
+            Make::Sigma => "Sigma",
         }
     }
 
@@ -723,10 +729,9 @@ fn marketing_name(make: Make, recorded_model: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
-    use std::path::Path;
 
     use super::*;
-    use crate::testing::{assert_names, assert_ordered};
+    use crate::testing::{assert_names, assert_ordered, format_notes};
 
     /// The camera of a Z 9 file, every value set, each one different from
     /// the others, so that a getter reading the wrong value is caught.
@@ -890,11 +895,17 @@ mod tests {
     // compile until it is listed here too, and the test below then fails
     // until its name is listed there.
 
-    fn all_makes() -> [Make; 4] {
-        let all = [Make::Nikon, Make::Sony, Make::Hasselblad, Make::Canon];
+    fn all_makes() -> [Make; 5] {
+        let all = [
+            Make::Nikon,
+            Make::Sony,
+            Make::Hasselblad,
+            Make::Canon,
+            Make::Sigma,
+        ];
         for make in all {
             match make {
-                Make::Nikon | Make::Sony | Make::Hasselblad | Make::Canon => {}
+                Make::Nikon | Make::Sony | Make::Hasselblad | Make::Canon | Make::Sigma => {}
             }
         }
         all
@@ -907,7 +918,7 @@ mod tests {
         assert_names(
             &all_makes(),
             Make::name,
-            &["Nikon", "Sony", "Hasselblad", "Canon"],
+            &["Nikon", "Sony", "Hasselblad", "Canon", "Sigma"],
         );
     }
 
@@ -1225,25 +1236,9 @@ mod tests {
         rows
     }
 
-    /// The notes on camera names, or `None` in the packaged crate, which
-    /// leaves `docs/` out. The skip is keyed on `fuzz/Cargo.toml`, which
-    /// the repository has and the packaged crate leaves out too, as the
-    /// tables of autofocus points key theirs, so that a renamed or deleted
-    /// notes page fails instead of silently skipping.
+    /// The notes on camera names, or `None` in the packaged crate.
     fn notes() -> Option<String> {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let fuzz_manifest = root.join("fuzz/Cargo.toml");
-        if !fuzz_manifest.is_file() {
-            eprintln!(
-                "notes skipped: {} does not exist, as in the packaged crate",
-                fuzz_manifest.display()
-            );
-            return None;
-        }
-        let path = root.join("docs/formats/camera-names.md");
-        let notes = std::fs::read_to_string(&path)
-            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-        Some(notes)
+        format_notes("camera-names.md")
     }
 
     #[test]
@@ -1389,5 +1384,39 @@ mod tests {
             .map(|&(text, make)| (text.to_owned(), make.name().to_owned()))
             .collect();
         assert_eq!(texts, rows_under(&notes, "2. Makers"));
+    }
+
+    #[test]
+    fn the_makers_of_lenses_alone_are_the_ones_the_lens_notes_list_in_their_order() {
+        let Some(notes) = format_notes("lens-names.md") else {
+            return;
+        };
+        // Both ways, and in order: every maker no Make text gives is a row
+        // of the makers' table of the notes on lens names, by its name,
+        // and every row such a maker. The rows' first cell is the name;
+        // the header's is "Name".
+        let alone: Vec<&str> = all_makes()
+            .into_iter()
+            .filter(|&make| MAKE_TEXTS.iter().all(|&(_, other)| other != make))
+            .map(Make::name)
+            .collect();
+        let mut listed = Vec::new();
+        let mut inside = false;
+        for line in notes.lines() {
+            if let Some(title) = line.strip_prefix("## ") {
+                inside = title == "2. Makers";
+                continue;
+            }
+            if !inside || !line.starts_with('|') || line.starts_with("|---") {
+                continue;
+            }
+            let Some(name) = line.split('|').nth(1).map(str::trim) else {
+                panic!("a row with no cell: {line}");
+            };
+            if name != "Name" {
+                listed.push(name);
+            }
+        }
+        assert_eq!(alone, listed);
     }
 }
