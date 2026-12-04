@@ -2994,9 +2994,12 @@ among them, as numbers with no names, in two places:
 
 raw-files will give both as one list of settings
 ([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)).
-Each setting and its values will be named in the words of a manual of
-a body that records it
+A setting will enter only where the manual of a body that records it
+has its item. It and its values will be named in one manual's words,
+the Z 9's guide first
 ([ADR022](../../architecture-decisions/adr022-names-as-their-makers-write-them.md)).
+[menu-settings.md](menu-settings.md) gives each setting, its name and
+its values.
 0x004E will be read by the rule for documented codes. ExifTool's
 documentation says which tag holds which setting. [S][30] A setting
 that a plain tag already gives, such as the image area, will not be in
