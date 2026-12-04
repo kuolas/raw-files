@@ -1,7 +1,7 @@
 # Lens names
 
 A lens reports to the camera which lens it is, and some files record
-that identifier where they record no name. raw-files will look the
+that identifier where they record no name. raw-files looks the
 identifier up in a table of its own, for the lens's maker and the name
 its maker sells it under
 ([ADR022](../architecture-decisions/adr022-names-as-their-makers-write-them.md)).
@@ -13,7 +13,7 @@ from:
 - a document of the lens's maker that gives its name.
 
 It also gives the text raw-files will build for a lens with no name (§7).
-The code will be written from this page.
+The code is written from this page.
 
 Where this page says *I* or *my own*, it is me, Alvaro Kuolas, who
 maintains raw-files, writing about my own lenses and shots: they stay
@@ -140,7 +140,7 @@ space. The name keeps the title's.
 
 ## 5. Identifiers without a name
 
-A lens not listed above will have no name in raw-files. No F-mount lens
+A lens not listed above has no name in raw-files. No F-mount lens
 of them is stated by anyone. A Z-mount or an E-mount lens states itself,
 and its maker's page has not been read for it yet. The identifiers seen
 with no row, on the public files, by kind:
@@ -172,8 +172,8 @@ It is on 31 public files of 30 bodies, with 21 different numbers. One of
 them, 61213 on file 1080, an ILCE-7SM2, is an EF lens's number behind an
 adapter ([ARW notes](arw/makernote-and-metadata.md#95-lens)). 17 of the
 files record no model: 16 raw files of the DSLR-A100 to A560 and one sample
-JPEG. No row is keyed by such a number, and raw-files will give no name
-for one.
+JPEG. No row is keyed by such a number, and raw-files gives no name for
+one.
 Newer bodies pair three of the numbers, 24, 55 and 128, with a text,
 but two of the texts are ranges alone. ExifTool's documentation of the
 Sony tags says that a lens and its later version may share one number

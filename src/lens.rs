@@ -11,6 +11,10 @@
 //! variant for each maker and mount, and [`FirmwareVersion`] the version,
 //! as two numbers.
 //!
+//! From the identifier, raw-files names the lenses its table of lenses
+//! holds: [`Lens::make`] gives the lens's maker and [`Lens::model`] the
+//! name its maker sells it under, such as `AF-S NIKKOR 50mm f/1.4G`.
+//!
 //! Every value is optional. A file may not record it, or may record it in
 //! a way that cannot be read, such as a tag of the wrong type; either way
 //! the value is `None`, and the others are unaffected.
@@ -19,12 +23,14 @@
 //! without a camera file, through its `with_…` methods. [`Lens`]'s docs
 //! show how.
 
+use crate::camera::Make;
 use crate::rational::Rational;
 
 /// The lens a picture was taken with, as the file describes it: its maker
 /// and model as the file records them, the identifier that says which lens
 /// it is, its serial number, its range of focal lengths with the widest
-/// aperture at each end, and its firmware's version.
+/// aperture at each end, and its firmware's version; and its maker and the
+/// name it is sold under, as raw-files reads them from the identifier.
 ///
 /// A prime lens has the same shortest and longest focal length. A camera
 /// with a fixed lens may describe it by its ranges alone, with no model.
@@ -284,6 +290,133 @@ impl Lens {
         self.identifier
     }
 
+    /// The lens's maker, such as [`Make::Nikon`], from raw-files' table of
+    /// lenses, by the [`identifier`](Self::identifier). It comes from the
+    /// same row as [`model`](Self::model), so the two are `Some` together
+    /// and `None` together.
+    ///
+    /// It is the maker the table gives, not the text the file records,
+    /// which [`recorded_make`](Self::recorded_make) gives. So a lens of a
+    /// maker that makes no camera raw-files has read has its maker too,
+    /// such as [`Make::Sigma`].
+    ///
+    /// `None` when [`model`](Self::model) is: see there.
+    ///
+    /// It is read each time it is asked for, from what
+    /// [`with_identifier`](Self::with_identifier) sets, and has no `with_…`
+    /// method of its own: a test sets the identifier of a lens the table
+    /// holds, and gets the maker that a file with that identifier gives.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::{Lens, LensIdentifier, Make};
+    ///
+    /// let lens = Lens::default().with_identifier(LensIdentifier::NikonF([
+    ///     0x9E, 0x38, 0x11, 0x29, 0x34, 0x3C, 0x4B, 0x06,
+    /// ]));
+    /// assert_eq!(lens.make(), Some(Make::Sigma));
+    /// assert_eq!(lens.model(), Some("8-16mm F4.5-5.6 DC HSM"));
+    ///
+    /// // A recorded maker is not the table's.
+    /// let recorded = Lens::default().with_recorded_make("NIKON");
+    /// assert_eq!(recorded.make(), None);
+    /// ```
+    pub fn make(&self) -> Option<Make> {
+        self.row().map(|row| row.make)
+    }
+
+    /// The name the lens's maker sells it under, such as
+    /// `AF-S DX NIKKOR 35mm f/1.8G`, from raw-files' table of lenses, by
+    /// the [`identifier`](Self::identifier). It comes from the same row as
+    /// [`make`](Self::make), so the two are `Some` together and `None`
+    /// together.
+    ///
+    /// The name is spelled as its maker's page writes it, with its spaces
+    /// and its case, and with a brand the maker writes inside it, such as
+    /// NIKKOR. The company is not part of it: [`make`](Self::make) gives
+    /// it.
+    ///
+    /// The table holds the lenses the
+    /// [notes on lens names](https://github.com/kuolas/raw-files/blob/master/docs/formats/lens-names.md)
+    /// list, each with a file that shows its identifier, a statement of
+    /// which lens it is and the maker's document that gives its name. A row
+    /// is found by the whole identifier, exactly as recorded, on any body:
+    /// an identifier one byte off a row's is another lens's, and the table
+    /// may give one name for several identifiers.
+    ///
+    /// The name is that of the lens a file and a statement showed for the
+    /// identifier. Another lens that reports the same identifier, such as a
+    /// lens of another maker or a later version, gets the same name. Once a
+    /// file and a statement show such a lens, the row goes, and both lenses
+    /// have no name. A program that must tell two lenses apart by what the
+    /// files record compares [`identifier`](Self::identifier)s.
+    ///
+    /// `None` when:
+    ///
+    /// - the file gives no identifier, as
+    ///   [`identifier`](Self::identifier) lists;
+    /// - the table has no row for the identifier, as for most lenses: the
+    ///   notes count the identifiers the files show with no row;
+    /// - the identifier is a Sony A-mount number, always: several lenses,
+    ///   or an adapter, may report one number, so it names no lens.
+    ///
+    /// It is never the recorded model in a name's place, and the recorded
+    /// model fills no row: [`recorded_model`](Self::recorded_model) gives
+    /// it.
+    ///
+    /// It is read each time it is asked for, from what
+    /// [`with_identifier`](Self::with_identifier) sets, and has no `with_…`
+    /// method of its own: a test sets the identifier of a lens the table
+    /// holds, and gets the name that a file with that identifier gives.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::{Lens, LensIdentifier, Make};
+    ///
+    /// let lens = Lens::default().with_identifier(LensIdentifier::NikonF([
+    ///     0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA2, 0x06,
+    /// ]));
+    /// assert_eq!(lens.make(), Some(Make::Nikon));
+    /// assert_eq!(lens.model(), Some("AF-S NIKKOR 50mm f/1.4G"));
+    ///
+    /// // The MCU version one higher: an identifier the table does not hold.
+    /// let other = Lens::default().with_identifier(LensIdentifier::NikonF([
+    ///     0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA3, 0x06,
+    /// ]));
+    /// assert_eq!(other.model(), None);
+    ///
+    /// // A recorded model alone gives no name.
+    /// let recorded = Lens::default().with_recorded_model("AF-S NIKKOR 50mm f/1.4G");
+    /// assert_eq!(recorded.model(), None);
+    /// ```
+    ///
+    /// A file's lens, by its maker and its name:
+    ///
+    /// ```no_run
+    /// use raw_files::CameraFile;
+    ///
+    /// # fn main() -> raw_files::Result<()> {
+    /// let file = CameraFile::open("photo.nef")?;
+    /// let lens = file.metadata().lens();
+    /// if let (Some(make), Some(model)) = (lens.make(), lens.model()) {
+    ///     println!("lens: {make} {model}");
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn model(&self) -> Option<&'static str> {
+        self.row().map(|row| row.name)
+    }
+
+    /// The row of [`NAMES`] for the lens's identifier, or `None` for a lens
+    /// with no identifier or one the table does not hold.
+    fn row(&self) -> Option<&'static Name> {
+        let identifier = self.identifier?;
+        NAMES.iter().find(|row| row.identifier == identifier)
+    }
+
     /// Sets the lens's maker as the file records it, in place of any set
     /// before; [`recorded_make`](Self::recorded_make) reads it.
     #[must_use]
@@ -496,12 +629,125 @@ pub struct FirmwareVersion {
     pub minor: u8,
 }
 
+/// One lens's name, as its maker sells it, by the identifier its files
+/// record.
+struct Name {
+    /// The whole identifier, as [`Lens::identifier`] gives it.
+    identifier: LensIdentifier,
+    /// The lens's maker.
+    make: Make,
+    /// The name, as its maker's page writes it, without the company, such
+    /// as `AF-S DX NIKKOR 35mm f/1.8G`.
+    name: &'static str,
+}
+
+/// The name of every lens raw-files names, by its identifier, in the order
+/// the notes on lens names (`docs/formats/lens-names.md`) list them: the
+/// F-mount lenses on Nikon bodies, then the E-mount lenses on Sony bodies.
+/// The notes record, for every row, the files that show its identifier, who
+/// says which lens it is and the maker's document that gives its name, and
+/// a row needs all three
+/// ([the decision to take names as their makers write them](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr022-names-as-their-makers-write-them.md),
+/// ADR022). Each name is copied from the notes as they write it, its spaces
+/// plain U+0020 spaces; each row's comment names the maker's document.
+///
+/// No row is keyed by a Sony A-mount number, and no byte of an identifier
+/// is left out of its key.
+static NAMES: &[Name] = &[
+    // Nikon's product history of the 2000s, the lens's heading; no
+    // product or download page of it was found.
+    Name {
+        identifier: LensIdentifier::NikonF([0x68, 0x42, 0x3C, 0x60, 0x2A, 0x3C, 0x6E, 0x06]),
+        make: Make::Nikon,
+        name: "AF Zoom-Nikkor 28-80mm f/3.3-5.6G",
+    },
+    // Nikon USA's product page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0x76, 0x58, 0x50, 0x50, 0x14, 0x14, 0x7A, 0x02]),
+        make: Make::Nikon,
+        name: "AF Nikkor 50mm f/1.8D",
+    },
+    // Nikon's download center, the lens's page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0x9A, 0x40, 0x2D, 0x53, 0x2C, 0x3C, 0x9C, 0x0E]),
+        make: Make::Nikon,
+        name: "AF-S DX NIKKOR 18-55mm f/3.5-5.6G VR",
+    },
+    // Sigma's product page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0x9E, 0x38, 0x11, 0x29, 0x34, 0x3C, 0x4B, 0x06]),
+        make: Make::Sigma,
+        name: "8-16mm F4.5-5.6 DC HSM",
+    },
+    // Nikon's download center, the lens's page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0x9E, 0x40, 0x2D, 0x6A, 0x2C, 0x3C, 0xA0, 0x0E]),
+        make: Make::Nikon,
+        name: "AF-S DX NIKKOR 18-105mm f/3.5-5.6G ED VR",
+    },
+    // Nikon's product page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0x9F, 0x58, 0x44, 0x44, 0x14, 0x14, 0xA1, 0x06]),
+        make: Make::Nikon,
+        name: "AF-S DX NIKKOR 35mm f/1.8G",
+    },
+    // Nikon USA's product page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0xA0, 0x40, 0x2D, 0x53, 0x2C, 0x3C, 0xCA, 0x8E]),
+        make: Make::Nikon,
+        name: "AF-P DX NIKKOR 18-55mm f/3.5-5.6G VR",
+    },
+    // Nikon's product page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA2, 0x06]),
+        make: Make::Nikon,
+        name: "AF-S NIKKOR 50mm f/1.4G",
+    },
+    // Nikon USA's product page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0xA1, 0x40, 0x2D, 0x53, 0x2C, 0x3C, 0xCB, 0x86]),
+        make: Make::Nikon,
+        name: "AF-P DX NIKKOR 18-55mm f/3.5-5.6G",
+    },
+    // Nikon's product page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0xAB, 0x44, 0x5C, 0x8E, 0x34, 0x3C, 0xD6, 0xCE]),
+        make: Make::Nikon,
+        name: "AF-P NIKKOR 70-300mm f/4.5-5.6E ED VR",
+    },
+    // Nikon's download center, the lens's page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0xAC, 0x38, 0x53, 0x8E, 0x34, 0x3C, 0xAE, 0x0E]),
+        make: Make::Nikon,
+        name: "AF-S DX NIKKOR 55-300mm f/4.5-5.6G ED VR",
+    },
+    // Nikon's product page, its title.
+    Name {
+        identifier: LensIdentifier::NikonF([0xB1, 0x48, 0x48, 0x48, 0x24, 0x24, 0xB3, 0x06]),
+        make: Make::Nikon,
+        name: "AF-S DX Micro NIKKOR 40mm f/2.8G",
+    },
+    // Sony's photo gallery, the lens's page, its title.
+    Name {
+        identifier: LensIdentifier::SonyE(32813),
+        make: Make::Sony,
+        name: "FE 28-70 mm F3.5-5.6 OSS",
+    },
+    // Sony's photo gallery, the lens's page, its title.
+    Name {
+        identifier: LensIdentifier::SonyE(32824),
+        make: Make::Sony,
+        name: "FE 50mm F1.8",
+    },
+];
+
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::hash::{Hash, Hasher};
 
     use super::*;
-    use crate::testing::{fraction, z_lens};
+    use crate::testing::{all_makes, format_notes, fraction, z_lens};
 
     /// The hash of `value`, by std's default hasher.
     fn hash_of(value: &impl Hash) -> u64 {
@@ -838,5 +1084,274 @@ mod tests {
             .with_firmware(FirmwareVersion { major: 1, minor: 1 })
             .with_identifier(LensIdentifier::NikonZ(2));
         assert_eq!(lens, z_lens());
+    }
+
+    /// The lens of `identifier`, every other value unset.
+    fn lens_of(identifier: LensIdentifier) -> Lens {
+        Lens::default().with_identifier(identifier)
+    }
+
+    /// Every identifier one step from `identifier` in one of its values:
+    /// each byte of an F-mount identifier one higher and one lower, and a
+    /// number one higher and one lower, each wrapping.
+    fn neighbors(identifier: LensIdentifier) -> Vec<LensIdentifier> {
+        match identifier {
+            LensIdentifier::NikonF(bytes) => (0..bytes.len())
+                .flat_map(|place| {
+                    [1, u8::MAX].map(|step| {
+                        let mut other = bytes;
+                        other[place] = other[place].wrapping_add(step);
+                        LensIdentifier::NikonF(other)
+                    })
+                })
+                .collect(),
+            LensIdentifier::NikonZ(number) => vec![
+                LensIdentifier::NikonZ(number.wrapping_add(1)),
+                LensIdentifier::NikonZ(number.wrapping_sub(1)),
+            ],
+            LensIdentifier::SonyE(number) => vec![
+                LensIdentifier::SonyE(number.wrapping_add(1)),
+                LensIdentifier::SonyE(number.wrapping_sub(1)),
+            ],
+            LensIdentifier::SonyA(number) => vec![
+                LensIdentifier::SonyA(number.wrapping_add(1)),
+                LensIdentifier::SonyA(number.wrapping_sub(1)),
+            ],
+        }
+    }
+
+    #[test]
+    fn every_row_gives_its_maker_and_its_name_by_its_identifier() {
+        for row in NAMES {
+            let lens = lens_of(row.identifier);
+            assert_eq!(lens.make(), Some(row.make), "{:?}", row.identifier);
+            assert_eq!(lens.model(), Some(row.name), "{:?}", row.identifier);
+        }
+        // Two rows, set by hand, so that a table and a lookup that agree
+        // with each other but not with the notes are caught.
+        assert_eq!(lens_of(F_MOUNT).make(), Some(Make::Nikon));
+        assert_eq!(lens_of(F_MOUNT).model(), Some("AF-S NIKKOR 50mm f/1.4G"));
+        let fe_50 = lens_of(LensIdentifier::SonyE(32824));
+        assert_eq!(fe_50.make(), Some(Make::Sony));
+        assert_eq!(fe_50.model(), Some("FE 50mm F1.8"));
+    }
+
+    #[test]
+    fn an_identifier_one_step_off_a_rows_gives_neither() {
+        // No byte is left out of the key: a lens whose identifier differs
+        // from a row's in one value alone, as a second production run's
+        // MCU version may, is another lens until a file shows it.
+        for row in NAMES {
+            for other in neighbors(row.identifier) {
+                if NAMES.iter().any(|row| row.identifier == other) {
+                    continue;
+                }
+                let lens = lens_of(other);
+                assert_eq!(lens.make(), None, "{other:?}");
+                assert_eq!(lens.model(), None, "{other:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_sony_a_mount_number_gives_neither() {
+        // The numbers of the E-mount rows, the three that newer bodies pair
+        // with a text, and an adapter's: each names no lens.
+        assert!(
+            !NAMES
+                .iter()
+                .any(|row| matches!(row.identifier, LensIdentifier::SonyA(_))),
+            "a row is keyed by an A-mount number"
+        );
+        for number in [32813, 32824, 24, 55, 128, 61213] {
+            let lens = lens_of(LensIdentifier::SonyA(number));
+            assert_eq!(lens.make(), None, "{number}");
+            assert_eq!(lens.model(), None, "{number}");
+        }
+    }
+
+    #[test]
+    fn the_maker_and_the_name_are_some_together() {
+        // A promise of the docs, kept today because both read one row: it
+        // fails if the two lookups are ever split and disagree.
+        let mut lenses = vec![
+            Lens::default(),
+            z_lens(),
+            Lens::default().with_recorded_make("NIKON"),
+            Lens::default().with_recorded_model("AF-S NIKKOR 50mm f/1.4G"),
+        ];
+        for row in NAMES {
+            lenses.push(lens_of(row.identifier));
+            lenses.extend(neighbors(row.identifier).into_iter().map(lens_of));
+        }
+        for lens in lenses {
+            assert_eq!(lens.make().is_some(), lens.model().is_some(), "{lens:?}");
+        }
+    }
+
+    #[test]
+    fn the_maker_and_the_name_are_read_from_the_identifier_each_time() {
+        // A lens with no identifier has neither, whatever texts it records.
+        let recorded = Lens::default()
+            .with_recorded_make("NIKON")
+            .with_recorded_model("AF-S NIKKOR 50mm f/1.4G");
+        assert_eq!(recorded.make(), None);
+        assert_eq!(recorded.model(), None);
+        // The identifier names the lens, and the texts change nothing.
+        let named = recorded.with_identifier(F_MOUNT);
+        assert_eq!(named.model(), Some("AF-S NIKKOR 50mm f/1.4G"));
+        // No name is kept beside the identifier: a new one gives its own,
+        // and one the table does not hold gives none.
+        let sigma = named.with_identifier(LensIdentifier::NikonF([
+            0x9E, 0x38, 0x11, 0x29, 0x34, 0x3C, 0x4B, 0x06,
+        ]));
+        assert_eq!(sigma.make(), Some(Make::Sigma));
+        assert_eq!(sigma.model(), Some("8-16mm F4.5-5.6 DC HSM"));
+        let unnamed = sigma.with_identifier(LensIdentifier::NikonZ(2));
+        assert_eq!(unnamed.make(), None);
+        assert_eq!(unnamed.model(), None);
+    }
+
+    #[test]
+    fn every_identifier_is_in_the_table_once() {
+        // An identifier listed twice would give the first row's name and
+        // hide the second's: one name per identifier.
+        let mut seen = BTreeSet::new();
+        for row in NAMES {
+            assert!(
+                seen.insert(row.identifier),
+                "{:?} is listed twice",
+                row.identifier
+            );
+        }
+    }
+
+    #[test]
+    fn every_name_is_written_as_a_name_without_its_company() {
+        // Not empty, with no space at either end and no two together, each
+        // space a plain one, and holding no maker's name in any case: the
+        // company is `make()`'s. A brand such as NIKKOR stays.
+        for row in NAMES {
+            let name = row.name;
+            assert!(!name.is_empty(), "{:?}: an empty name", row.identifier);
+            assert_eq!(name, name.trim(), "{name:?}: spaces at an end");
+            assert!(!name.contains("  "), "{name:?}: two spaces together");
+            assert!(
+                name.chars().filter(|c| c.is_whitespace()).all(|c| c == ' '),
+                "{name:?}: a space other than U+0020"
+            );
+            for make in all_makes() {
+                assert!(
+                    !name.to_lowercase().contains(&make.name().to_lowercase()),
+                    "{name:?} holds the company {make}"
+                );
+            }
+        }
+    }
+
+    /// The rows of the tables under the heading `## {heading}` of the notes
+    /// on lens names whose first cell is a key, in their order: the key, as
+    /// `key` reads it, and the row's sixth and seventh cells, the maker and
+    /// the name. Each table of lenses has these two at the same places. A
+    /// row whose first cell `is_key` says is no key, such as the header or
+    /// a row of the table of documents, is skipped; one it says is a key
+    /// that `key` cannot read fails, so that a mistyped row is not skipped.
+    /// No cell before the name holds a `|`.
+    fn rows_under(
+        notes: &str,
+        heading: &str,
+        is_key: fn(&str) -> bool,
+        key: fn(&str) -> Option<LensIdentifier>,
+    ) -> Vec<(LensIdentifier, String, String)> {
+        let mut rows = Vec::new();
+        let mut inside = false;
+        for line in notes.lines() {
+            if let Some(title) = line.strip_prefix("## ") {
+                inside = title == heading;
+                continue;
+            }
+            if !inside || !line.starts_with('|') {
+                continue;
+            }
+            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+            let Some(&first) = cells.get(1).filter(|&&cell| is_key(cell)) else {
+                continue;
+            };
+            let Some(identifier) = key(first) else {
+                panic!("a row whose key does not read: {line}");
+            };
+            let (Some(make), Some(name)) = (cells.get(6), cells.get(7)) else {
+                panic!("a row with fewer than seven cells: {line}");
+            };
+            rows.push((identifier, (*make).to_owned(), (*name).to_owned()));
+        }
+        assert!(!rows.is_empty(), "no rows under \"## {heading}\"");
+        rows
+    }
+
+    /// Whether a first cell of section 3 is a key: a text in backticks.
+    fn is_f_mount(cell: &str) -> bool {
+        cell.starts_with('`')
+    }
+
+    /// An F-mount identifier as the notes write it: eight bytes, each two
+    /// hexadecimal digits, separated by single spaces, in backticks.
+    fn f_mount(cell: &str) -> Option<LensIdentifier> {
+        let text = cell.strip_prefix('`')?.strip_suffix('`')?;
+        let bytes: Vec<u8> = text
+            .split(' ')
+            .map(|byte| {
+                let digits = byte.len() == 2 && byte.bytes().all(|b| b.is_ascii_hexdigit());
+                digits.then(|| u8::from_str_radix(byte, 16).ok()).flatten()
+            })
+            .collect::<Option<_>>()?;
+        Some(LensIdentifier::NikonF(bytes.try_into().ok()?))
+    }
+
+    /// Whether a first cell of section 4 is a key: it starts with a digit.
+    fn is_e_mount(cell: &str) -> bool {
+        cell.starts_with(|c: char| c.is_ascii_digit())
+    }
+
+    /// An E-mount lens's number as the notes write it: decimal digits
+    /// alone.
+    fn e_mount(cell: &str) -> Option<LensIdentifier> {
+        if !cell.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        cell.parse().ok().map(LensIdentifier::SonyE)
+    }
+
+    #[test]
+    fn the_table_holds_the_lenses_the_notes_list_in_their_order() {
+        let Some(notes) = format_notes("lens-names.md") else {
+            return;
+        };
+        let mut listed = rows_under(
+            &notes,
+            "3. F-mount lenses on Nikon bodies",
+            is_f_mount,
+            f_mount,
+        );
+        listed.extend(rows_under(
+            &notes,
+            "4. E-mount lenses on Sony bodies",
+            is_e_mount,
+            e_mount,
+        ));
+        let table: Vec<(LensIdentifier, String, String)> = NAMES
+            .iter()
+            .map(|row| {
+                (
+                    row.identifier,
+                    row.make.name().to_owned(),
+                    row.name.to_owned(),
+                )
+            })
+            .collect();
+        // Both ways, and in order: every row of the notes is a row of the
+        // table with its maker and its name, and every row of the table a
+        // row of the notes.
+        assert_eq!(table, listed);
     }
 }

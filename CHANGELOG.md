@@ -781,6 +781,24 @@ does. An entry that can break a caller opens with **Breaking:**.
   the maker of a camera or of a lens. `Camera::make` never gives Sigma:
   no file raw-files has read is from a Sigma camera, so it has no Make
   text.
+- `Lens::make` and `Lens::model` give a lens's maker and the name its
+  maker sells it under, such as `Make::Nikon` and
+  `AF-S NIKKOR 50mm f/1.4G`
+  ([#263](https://github.com/kuolas/raw-files/issues/263)). Most Nikon
+  DSLRs record no lens model, and these name the lens from its
+  identifier.
+  - They come from a table of raw-files' own, by the whole identifier,
+    on any body. It holds 14 lenses, 12 F-mount and 2 E-mount, each with
+    a file, a statement of which lens it is, and its maker's page for
+    the name; the notes on lens names list them.
+  - The two are `Some` together. Each is `None` for a lens the table
+    does not hold, and always for a Sony A-mount number, which several
+    lenses or an adapter may report.
+  - Another lens that reports a listed identifier gets the same name,
+    until a file shows it and the row goes.
+  - Both are computed from the identifier each time: `with_identifier`
+    sets what they read, and they have no `with_…` of their own. The
+    recorded LensMake and LensModel name no row.
 - `Exposure::subject_distance` gives how far away the subject was,
   from Exif's SubjectDistance, as a new `SubjectDistance`: a distance
   in meters as stored, or infinity, and `with_subject_distance` sets one
