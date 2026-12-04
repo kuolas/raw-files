@@ -191,7 +191,9 @@
 //! - **The metadata**: how many files have each field. Of the files with
 //!   a lens's identifier, how many of each kind, such as "Nikon F", on how
 //!   many bodies, and how many of the identifiers differ: never a body or
-//!   an identifier.
+//!   an identifier. How many files have a lens's name from the library's
+//!   table, by its maker, and how many of the identifiers that differ have
+//!   no name, by kind.
 //! - **The camera**: how many files have each maker, and how many a
 //!   recorded Make that names none. How many have a model's name from
 //!   the library's table, and how many a recorded Model but no name.
@@ -366,6 +368,9 @@ struct MetadataTally {
     /// The files that give the lens's identifier, by its kind, as
     /// [`identifier_kind`] names it.
     lens_identifiers: BTreeMap<&'static str, IdentifierCount>,
+    /// Files with a lens's name from the library's table, by the name of
+    /// the lens's maker.
+    lens_makers: BTreeMap<&'static str, usize>,
     raw_sizes: BTreeMap<(u32, u32), usize>,
     image_sizes: BTreeMap<(u32, u32), usize>,
     /// How many files record each capture time, sub-seconds and offset
@@ -382,6 +387,22 @@ struct IdentifierCount {
     /// Each body's recorded Make and Model.
     bodies: BTreeSet<(Option<String>, Option<String>)>,
     identifiers: BTreeSet<LensIdentifier>,
+}
+
+impl IdentifierCount {
+    /// How many of the identifiers that differ have no name in the
+    /// library's table of lenses.
+    fn without_name(&self) -> usize {
+        self.identifiers
+            .iter()
+            .filter(|&&identifier| {
+                Lens::default()
+                    .with_identifier(identifier)
+                    .model()
+                    .is_none()
+            })
+            .count()
+    }
 }
 
 /// The name of `identifier`'s kind, as printed: its maker and mount.
@@ -504,6 +525,9 @@ impl MetadataTally {
                 camera.recorded_model().map(str::to_owned),
             ));
             count.identifiers.insert(identifier);
+        }
+        if let Some(make) = lens.make() {
+            *self.lens_makers.entry(make.name()).or_default() += 1;
         }
         if let Some(size) = metadata.raw_size() {
             *self.raw_sizes.entry((size.width, size.height)).or_default() += 1;
@@ -2455,6 +2479,19 @@ impl Tally {
                 .collect::<Vec<_>>()
                 .join("; ")
         );
+        println!(
+            "files with a lens's name: {}, by maker: {:?}",
+            m.lens_makers.values().sum::<usize>(),
+            m.lens_makers
+        );
+        println!(
+            "lens identifiers with no name, of those that differ, by kind: {{{}}}",
+            m.lens_identifiers
+                .iter()
+                .map(|(kind, count)| format!("{kind}: {}", count.without_name()))
+                .collect::<Vec<_>>()
+                .join("; ")
+        );
         println!("raw sizes: {:?}", m.raw_sizes);
         println!("image sizes: {:?}", m.image_sizes);
         let s = &self.settings;
@@ -3790,6 +3827,38 @@ fn the_metadata_tally_counts_the_lens_identifiers_by_kind() {
     );
     // A lens with an identifier alone is a lens.
     assert_eq!(tally.lens, 6);
+}
+
+#[test]
+fn the_metadata_tally_counts_the_named_lenses_by_maker() {
+    let files = [
+        // A lens the table names, twice; a Sigma it names; one it does not.
+        LensIdentifier::NikonF([0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA2, 0x06]),
+        LensIdentifier::NikonF([0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA2, 0x06]),
+        LensIdentifier::NikonF([0x9E, 0x38, 0x11, 0x29, 0x34, 0x3C, 0x4B, 0x06]),
+        LensIdentifier::NikonF([1; 8]),
+        // An E-mount lens it names, and an A-mount number, which it never
+        // names.
+        LensIdentifier::SonyE(32824),
+        LensIdentifier::SonyA(32824),
+    ];
+    let mut tally = MetadataTally::default();
+    for identifier in files {
+        tally.record(&Metadata::default().with_lens(Lens::default().with_identifier(identifier)));
+    }
+    let makers: Vec<_> = tally
+        .lens_makers
+        .iter()
+        .map(|(&maker, &files)| (maker, files))
+        .collect();
+    assert_eq!(makers, [("Nikon", 2), ("Sigma", 1), ("Sony", 1)]);
+    let without_name: Vec<_> = tally
+        .lens_identifiers
+        .iter()
+        .map(|(&kind, count)| (kind, count.without_name()))
+        .collect();
+    // Of the three F-mount identifiers that differ, one has no name.
+    assert_eq!(without_name, [("Nikon F", 1), ("Sony A", 1), ("Sony E", 0)]);
 }
 
 #[test]
