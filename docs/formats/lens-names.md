@@ -12,7 +12,7 @@ from:
 - who says which lens it is;
 - a document of the lens's maker that gives its name.
 
-It also gives the text raw-files will build for a lens with no name (§7).
+It also gives the text raw-files builds for a lens with no name (§7).
 The code is written from this page.
 
 Where this page says *I* or *my own*, it is me, Alvaro Kuolas, who
@@ -183,15 +183,16 @@ alone, which raw-files does not read (2 public files).
 
 ## 7. The text built from a lens's range
 
-For a lens with no name and no recorded model, raw-files will build a
-text from the range: `[VR ]<focal>mm f/<aperture>[E|G|D]`
+For a lens with no name and no recorded model, raw-files builds a text
+from the range, the last text `Lens::display_name` tries:
+`[VR ]<focal>mm f/<aperture>[E|G|D]`
 ([ADR011](../architecture-decisions/adr011-metadata-from-standard-tags.md),
 [ADR021](../architecture-decisions/adr021-what-the-file-records-and-what-raw-files-reads-into-it.md)).
 
-- The focal length is the shortest and the longest joined by `-`, or the
-  one number where they are equal. The aperture is written likewise.
-- A number is written by value, to at most two decimals, with no
-  trailing zeros.
+- The focal length is the shortest and the longest joined by `-`, or one
+  number where both are written alike. The aperture is written likewise.
+- A number is written by value, rounded to two decimals, with no
+  trailing zeros: 450/100, 45/10 and 9/2 are all `4.5`.
 - An F-mount identifier's eighth byte, the lens type, adds the rest
   ([its bits](nef/makernote-and-metadata.md#2-key-tags)).
   Bit 3 adds `VR ` in front. Bit 6 adds `E` after the aperture, else
@@ -212,8 +213,8 @@ Types 2, 70, 78, 134 and 142 have no such file. They are 26 public files
 and 5,582 of mine, whose texts are built by the same bits. No file shows
 `D` with a recorded text. My own 50mm f/1.8D has lens type 2, which sets
 bit 1 alone, and its name has the D. A text of a
-Sony body writes `F1.8` in place of `f/1.8`; raw-files will write one
-form for every maker.
+Sony body writes `F1.8` in place of `f/1.8`; raw-files writes one form
+for every maker.
 
 ## 8. How to send a lens
 

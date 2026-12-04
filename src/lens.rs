@@ -14,6 +14,10 @@
 //! From the identifier, raw-files names the lenses its table of lenses
 //! holds: [`Lens::make`] gives the lens's maker and [`Lens::model`] the
 //! name its maker sells it under, such as `AF-S NIKKOR 50mm f/1.4G`.
+//! [`Lens::display_name`] gives a text to show a person for every lens a
+//! file describes by more than a bare number: the maker's name and the
+//! lens's, else the model the file records, else a text built from the
+//! range, such as `35mm f/1.8G`.
 //!
 //! Every value is optional. A file may not record it, or may record it in
 //! a way that cannot be read, such as a tag of the wrong type; either way
@@ -293,7 +297,9 @@ impl Lens {
     /// The lens's maker, such as [`Make::Nikon`], from raw-files' table of
     /// lenses, by the [`identifier`](Self::identifier). It comes from the
     /// same row as [`model`](Self::model), so the two are `Some` together
-    /// and `None` together.
+    /// and `None` together. For a text to show a person for every lens,
+    /// use [`display_name`](Self::display_name), and match on `make`,
+    /// `model` or [`identifier`](Self::identifier).
     ///
     /// It is the maker the table gives, not the text the file records,
     /// which [`recorded_make`](Self::recorded_make) gives. So a lens of a
@@ -330,7 +336,9 @@ impl Lens {
     /// `AF-S DX NIKKOR 35mm f/1.8G`, from raw-files' table of lenses, by
     /// the [`identifier`](Self::identifier). It comes from the same row as
     /// [`make`](Self::make), so the two are `Some` together and `None`
-    /// together.
+    /// together. For a text to show a person for every lens, use
+    /// [`display_name`](Self::display_name), and match on `make`, `model`
+    /// or [`identifier`](Self::identifier).
     ///
     /// The name is spelled as its maker's page writes it, with its spaces
     /// and its case, and with a brand the maker writes inside it, such as
@@ -408,6 +416,160 @@ impl Lens {
     /// ```
     pub fn model(&self) -> Option<&'static str> {
         self.row().map(|row| row.name)
+    }
+
+    /// The lens's name to show a person, for every lens a file describes by
+    /// more than a bare number.
+    ///
+    /// It is the first of these that the lens has:
+    ///
+    /// 1. Where raw-files' table of lenses has the lens, its maker's name
+    ///    and the lens's, joined by a space: [`make`](Self::make) and
+    ///    [`model`](Self::model), such as `Nikon AF-S NIKKOR 50mm f/1.4G`.
+    ///    So a lens the table has reads the same on every body, though one
+    ///    body records a model for it and another does not.
+    /// 2. The model as the file records it, such as
+    ///    `NIKKOR Z 24-70mm f/4 S`: [`recorded_model`](Self::recorded_model).
+    /// 3. A text built from the lens's range, when all four of its values
+    ///    are known, such as `35mm f/1.8G` or `VR 70-300mm f/4.5-5.6E`. A
+    ///    camera with a fixed lens that records its range gets one too,
+    ///    such as `10.4-37.1mm f/1.8-4.9`.
+    ///
+    /// It is a text to show, not to match on: it may be a name, the
+    /// camera's own text or a description built from the range. A program
+    /// that compares lenses uses `make`, `model` or
+    /// [`identifier`](Self::identifier), which say what they are.
+    ///
+    /// The built text is `[VR ]<focal>mm f/<aperture>[E|G|D]`:
+    ///
+    /// - The focal length is the shortest and the longest joined by `-`,
+    ///   and the aperture is the f-number at each, likewise. An end is
+    ///   written once where both are written alike, as on a prime lens.
+    /// - Each number is written by its value, rounded to two decimals, with
+    ///   no trailing zeros: 450/100, 45/10 and 9/2 are all `4.5`, 425/100
+    ///   is `4.25`, and 5596/1000 is `5.6`.
+    /// - The eighth byte of an F-mount identifier, the lens type, adds the
+    ///   rest, by the bits [`LensIdentifier::NikonF`] describes: `VR ` in
+    ///   front for a VR lens, and after the aperture `E` for an E lens,
+    ///   else `G` for a G lens, else `D` for a D lens. Every other
+    ///   identifier, and none, adds nothing.
+    ///
+    /// The spelling of the built text is raw-files' own, one for every
+    /// maker. It is the model a Nikon body builds and records for an
+    /// F-mount lens, on every measured file that holds both. A Sony body
+    /// writes `F1.8` where it writes `f/1.8`.
+    ///
+    /// `None` when the lens has no row in the table, no recorded model and
+    /// no whole range, as for:
+    ///
+    /// - a camera with a fixed lens that records no range;
+    /// - a lens that reports nothing to the camera, where the file records
+    ///   no range either: a Nikon lens with no CPU, unless the body records
+    ///   a range for it, or a manual lens on a Sony body, which records a
+    ///   model made only of `-` characters;
+    /// - a Sony A-mount body's file that records the lens's number alone;
+    /// - a range with a value missing, or a value of 0, one that rounds to
+    ///   0, or one with a denominator of 0. The readers give no such value,
+    ///   but a test may set one.
+    ///
+    /// It is read each time it is asked for, from what the `with_…`
+    /// methods set, and has no `with_…` method of its own.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::{Lens, LensIdentifier, Rational};
+    ///
+    /// # fn main() -> Result<(), raw_files::ValueError> {
+    /// // A lens the table has: its maker's name and its own, before the
+    /// // model a body records for it.
+    /// let named = Lens::default()
+    ///     .with_identifier(LensIdentifier::NikonF([
+    ///         0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA2, 0x06,
+    ///     ]))
+    ///     .with_recorded_model("50mm f/1.4G");
+    /// assert_eq!(
+    ///     named.display_name().as_deref(),
+    ///     Some("Nikon AF-S NIKKOR 50mm f/1.4G")
+    /// );
+    ///
+    /// // A lens the table does not have: the model the file records.
+    /// let recorded = Lens::default().with_recorded_model("NIKKOR Z 24-70mm f/4 S");
+    /// assert_eq!(
+    ///     recorded.display_name().as_deref(),
+    ///     Some("NIKKOR Z 24-70mm f/4 S")
+    /// );
+    ///
+    /// // No row and no model: the text built from the range. The MCU
+    /// // version one higher than the row's, and lens type 6, a G lens.
+    /// let built = Lens::default()
+    ///     .with_identifier(LensIdentifier::NikonF([
+    ///         0xA0, 0x54, 0x50, 0x50, 0x0C, 0x0C, 0xA3, 0x06,
+    ///     ]))
+    ///     .with_min_focal_length(Rational::new(500, 10)?)
+    ///     .with_max_focal_length(Rational::new(500, 10)?)
+    ///     .with_f_number_at_min_focal_length(Rational::new(14, 10)?)
+    ///     .with_f_number_at_max_focal_length(Rational::new(14, 10)?);
+    /// assert_eq!(built.display_name().as_deref(), Some("50mm f/1.4G"));
+    ///
+    /// // A camera's fixed lens, described by its range alone.
+    /// let fixed = Lens::default()
+    ///     .with_min_focal_length(Rational::new(104, 10)?)
+    ///     .with_max_focal_length(Rational::new(371, 10)?)
+    ///     .with_f_number_at_min_focal_length(Rational::new(18, 10)?)
+    ///     .with_f_number_at_max_focal_length(Rational::new(49, 10)?);
+    /// assert_eq!(
+    ///     fixed.display_name().as_deref(),
+    ///     Some("10.4-37.1mm f/1.8-4.9")
+    /// );
+    ///
+    /// // A Sony A-mount lens's number alone: nothing to show.
+    /// let number = Lens::default().with_identifier(LensIdentifier::SonyA(24));
+    /// assert_eq!(number.display_name(), None);
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// A file's lens:
+    ///
+    /// ```no_run
+    /// use raw_files::CameraFile;
+    ///
+    /// # fn main() -> raw_files::Result<()> {
+    /// let file = CameraFile::open("photo.nef")?;
+    /// if let Some(name) = file.metadata().lens().display_name() {
+    ///     println!("lens: {name}");
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn display_name(&self) -> Option<String> {
+        if let Some(row) = self.row() {
+            return Some(format!("{} {}", row.make, row.name));
+        }
+        if let Some(model) = self.recorded_model() {
+            return Some(model.to_owned());
+        }
+        self.built_name()
+    }
+
+    /// The text built from the lens's range, the last of
+    /// [`display_name`](Self::display_name)'s three, or `None` for a range
+    /// that is not whole or holds a value written as 0.
+    fn built_name(&self) -> Option<String> {
+        let focal = ends(
+            hundredths(self.min_focal_length?)?,
+            hundredths(self.max_focal_length?)?,
+        );
+        let aperture = ends(
+            hundredths(self.f_number_at_min_focal_length?)?,
+            hundredths(self.f_number_at_max_focal_length?)?,
+        );
+        let (vr, letter) = match self.identifier {
+            Some(LensIdentifier::NikonF(bytes)) => lens_type_marks(bytes[7]),
+            _ => ("", ""),
+        };
+        Some(format!("{vr}{focal}mm f/{aperture}{letter}"))
     }
 
     /// The row of [`NAMES`] for the lens's identifier, or `None` for a lens
@@ -627,6 +789,65 @@ pub struct FirmwareVersion {
     pub major: u8,
     /// The minor number, the low byte as stored.
     pub minor: u8,
+}
+
+/// `value` in hundredths, rounded to the nearest, a half up, so 5596/1000
+/// gives 560: integer arithmetic, so that every number is written alike on
+/// every platform. `None` for a denominator of 0, and for a value that
+/// rounds to 0, which writes no number of a lens.
+fn hundredths(value: Rational) -> Option<u64> {
+    let numerator = u64::from(value.numerator);
+    let denominator = u64::from(value.denominator);
+    if denominator == 0 {
+        return None;
+    }
+    // numerator · 100 / denominator, plus a half, rounded down; both terms
+    // doubled to keep the half whole. At most 2^32 · 200, well within u64.
+    let rounded = (numerator * 200 + denominator) / (denominator * 2);
+    (rounded != 0).then_some(rounded)
+}
+
+/// A number given in hundredths, written with no trailing zeros and no
+/// point left bare: 450 as `4.5`, 425 as `4.25`, 5000 as `50`.
+fn number(hundredths: u64) -> String {
+    let (whole, part) = (hundredths / 100, hundredths % 100);
+    match part {
+        0 => whole.to_string(),
+        _ if part % 10 == 0 => format!("{whole}.{}", part / 10),
+        _ => format!("{whole}.{part:02}"),
+    }
+}
+
+/// The two ends of a range, in hundredths, written as `first-last`, or as
+/// one number where both are written alike.
+fn ends(first: u64, last: u64) -> String {
+    if first == last {
+        number(first)
+    } else {
+        format!("{}-{}", number(first), number(last))
+    }
+}
+
+/// What Nikon's lens type byte adds to a built text: `VR ` in front, and
+/// the letter after the aperture, each empty where the byte does not set
+/// its bit. The bits are those [`LensIdentifier::NikonF`] describes,
+/// counted from the lowest.
+fn lens_type_marks(lens_type: u8) -> (&'static str, &'static str) {
+    const D: u8 = 1 << 1;
+    const G: u8 = 1 << 2;
+    const VR: u8 = 1 << 3;
+    const E: u8 = 1 << 6;
+    let vr = if lens_type & VR != 0 { "VR " } else { "" };
+    let letter = if lens_type & E != 0 {
+        "E"
+    } else if lens_type & G != 0 {
+        "G"
+    } else if lens_type & D != 0 {
+        "D"
+    } else {
+        ""
+    };
+    (vr, letter)
 }
 
 /// One lens's name, as its maker sells it, by the identifier its files
@@ -1353,5 +1574,251 @@ mod tests {
         // table with its maker and its name, and every row of the table a
         // row of the notes.
         assert_eq!(table, listed);
+    }
+
+    /// A lens with the range `[shortest, longest, f-number at the
+    /// shortest, f-number at the longest]`, each a fraction as
+    /// `(numerator, denominator)`, every other value unset.
+    fn ranged(range: [(u32, u32); 4]) -> Lens {
+        let [min, max, at_min, at_max] = range.map(|(n, d)| Rational {
+            numerator: n,
+            denominator: d,
+        });
+        Lens::default()
+            .with_min_focal_length(min)
+            .with_max_focal_length(max)
+            .with_f_number_at_min_focal_length(at_min)
+            .with_f_number_at_max_focal_length(at_max)
+    }
+
+    /// A 70-300 mm f/4.5-5.6 lens, as Nikon's Lens tag stores the range.
+    const ZOOM: [(u32, u32); 4] = [(700, 10), (3000, 10), (45, 10), (56, 10)];
+
+    /// The text built for the 70-300 mm zoom with an F-mount identifier no
+    /// row holds, whose lens type is `lens_type`.
+    fn built_with_lens_type(lens_type: u8) -> Option<String> {
+        ranged(ZOOM)
+            .with_identifier(LensIdentifier::NikonF([0, 0, 0, 0, 0, 0, 0, lens_type]))
+            .display_name()
+    }
+
+    #[test]
+    fn a_lens_of_the_table_shows_its_maker_and_its_name_first() {
+        // Before a recorded model and a range, which a Z 9 records for the
+        // lens as `50mm f/1.4G`.
+        let lens = ranged([(500, 10), (500, 10), (14, 10), (14, 10)])
+            .with_recorded_model("50mm f/1.4G")
+            .with_identifier(F_MOUNT);
+        assert_eq!(
+            lens.display_name().as_deref(),
+            Some("Nikon AF-S NIKKOR 50mm f/1.4G")
+        );
+        // Every row, by its maker's name and its own, with no range at all.
+        for row in NAMES {
+            assert_eq!(
+                lens_of(row.identifier).display_name(),
+                Some(format!("{} {}", row.make.name(), row.name)),
+                "{:?}",
+                row.identifier
+            );
+        }
+        let sigma = lens_of(LensIdentifier::NikonF([
+            0x9E, 0x38, 0x11, 0x29, 0x34, 0x3C, 0x4B, 0x06,
+        ]));
+        assert_eq!(
+            sigma.display_name().as_deref(),
+            Some("Sigma 8-16mm F4.5-5.6 DC HSM")
+        );
+    }
+
+    #[test]
+    fn a_recorded_model_comes_before_the_built_text() {
+        let lens = ranged(ZOOM)
+            .with_identifier(LensIdentifier::NikonF([0, 0, 0, 0, 0, 0, 0, 0xCE]))
+            .with_recorded_model("x");
+        assert_eq!(lens.display_name().as_deref(), Some("x"));
+        // A model with no range, as a Nikon 1 J1's Exif records it.
+        let alone = Lens::default().with_recorded_model("1 NIKKOR 10mm f/2.8");
+        assert_eq!(alone.display_name().as_deref(), Some("1 NIKKOR 10mm f/2.8"));
+        // A Sony A-mount number, which names no lens, and a model.
+        let a_mount = ranged(ZOOM)
+            .with_identifier(LensIdentifier::SonyA(24))
+            .with_recorded_model("x");
+        assert_eq!(a_mount.display_name().as_deref(), Some("x"));
+    }
+
+    #[test]
+    fn each_bit_of_the_lens_type_adds_its_mark() {
+        // VR alone, in front.
+        assert_eq!(
+            built_with_lens_type(1 << 3).as_deref(),
+            Some("VR 70-300mm f/4.5-5.6")
+        );
+        // E before G and D.
+        assert_eq!(
+            built_with_lens_type(1 << 6 | 1 << 2 | 1 << 1).as_deref(),
+            Some("70-300mm f/4.5-5.6E")
+        );
+        assert_eq!(
+            built_with_lens_type(1 << 6).as_deref(),
+            Some("70-300mm f/4.5-5.6E")
+        );
+        // G before D.
+        assert_eq!(
+            built_with_lens_type(1 << 2 | 1 << 1).as_deref(),
+            Some("70-300mm f/4.5-5.6G")
+        );
+        // D alone.
+        assert_eq!(
+            built_with_lens_type(1 << 1).as_deref(),
+            Some("70-300mm f/4.5-5.6D")
+        );
+        // None of the four, and the bits raw-files describes no meaning
+        // for: nothing.
+        for lens_type in [0, 1 << 0, 1 << 4, 1 << 5, 1 << 7, 0b1011_0001] {
+            assert_eq!(
+                built_with_lens_type(lens_type).as_deref(),
+                Some("70-300mm f/4.5-5.6"),
+                "{lens_type:#04x}"
+            );
+        }
+    }
+
+    #[test]
+    fn each_lens_type_the_files_hold_builds_its_text() {
+        let expected = [
+            (2, "70-300mm f/4.5-5.6D"),
+            (6, "70-300mm f/4.5-5.6G"),
+            (14, "VR 70-300mm f/4.5-5.6G"),
+            (70, "70-300mm f/4.5-5.6E"),
+            (78, "VR 70-300mm f/4.5-5.6E"),
+            (134, "70-300mm f/4.5-5.6G"),
+            (142, "VR 70-300mm f/4.5-5.6G"),
+            (206, "VR 70-300mm f/4.5-5.6E"),
+        ];
+        for (lens_type, text) in expected {
+            assert_eq!(
+                built_with_lens_type(lens_type).as_deref(),
+                Some(text),
+                "{lens_type}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_an_f_mount_identifier_adds_marks() {
+        // Each other kind, with numbers whose low byte would read as VR
+        // and E were it read as a lens type, and no identifier at all.
+        let others = [
+            Some(LensIdentifier::NikonZ(0x00CE)),
+            Some(LensIdentifier::SonyE(0x00CE)),
+            Some(LensIdentifier::SonyA(0x00CE)),
+            None,
+        ];
+        for identifier in others {
+            let mut lens = ranged(ZOOM);
+            lens.identifier = identifier;
+            assert_eq!(
+                lens.display_name().as_deref(),
+                Some("70-300mm f/4.5-5.6"),
+                "{identifier:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_prime_and_a_zoom_of_one_aperture_write_an_end_once() {
+        let prime = ranged([(350, 10), (350, 10), (18, 10), (18, 10)]);
+        assert_eq!(prime.display_name().as_deref(), Some("35mm f/1.8"));
+        let constant = ranged([(240, 10), (700, 10), (28, 10), (28, 10)]);
+        assert_eq!(constant.display_name().as_deref(), Some("24-70mm f/2.8"));
+        // Equal by value, stored apart.
+        let stored_apart = ranged([(50, 1), (500, 10), (18, 10), (180, 100)]);
+        assert_eq!(stored_apart.display_name().as_deref(), Some("50mm f/1.8"));
+        // Apart by value, written alike: one end.
+        let written_alike = ranged([(50, 1), (50001, 1000), (4501, 1000), (4499, 1000)]);
+        assert_eq!(written_alike.display_name().as_deref(), Some("50mm f/4.5"));
+        // A range stored longest first is written as stored.
+        let reversed = ranged([(700, 10), (240, 10), (40, 10), (28, 10)]);
+        assert_eq!(reversed.display_name().as_deref(), Some("70-24mm f/4-2.8"));
+    }
+
+    #[test]
+    fn a_number_is_written_by_value_to_two_decimals() {
+        let f_number = |n, d| ranged([(50, 1), (50, 1), (n, d), (n, d)]).display_name();
+        // One value, stored three ways.
+        for (n, d) in [(450, 100), (45, 10), (9, 2)] {
+            assert_eq!(f_number(n, d).as_deref(), Some("50mm f/4.5"), "{n}/{d}");
+        }
+        assert_eq!(f_number(425, 100).as_deref(), Some("50mm f/4.25"));
+        assert_eq!(f_number(4, 1).as_deref(), Some("50mm f/4"));
+        assert_eq!(f_number(105, 100).as_deref(), Some("50mm f/1.05"));
+        // Rounded to the nearest hundredth, a half up.
+        assert_eq!(f_number(5596, 1000).as_deref(), Some("50mm f/5.6"));
+        assert_eq!(f_number(55959, 10000).as_deref(), Some("50mm f/5.6"));
+        assert_eq!(f_number(4254, 1000).as_deref(), Some("50mm f/4.25"));
+        assert_eq!(f_number(4255, 1000).as_deref(), Some("50mm f/4.26"));
+        assert_eq!(f_number(995, 1000).as_deref(), Some("50mm f/1"));
+        assert_eq!(f_number(1, 3).as_deref(), Some("50mm f/0.33"));
+        assert_eq!(f_number(2, 3).as_deref(), Some("50mm f/0.67"));
+        // The largest value a fraction holds, without overflow.
+        assert_eq!(f_number(u32::MAX, 1).as_deref(), Some("50mm f/4294967295"));
+        assert_eq!(f_number(u32::MAX, u32::MAX).as_deref(), Some("50mm f/1"));
+    }
+
+    #[test]
+    fn a_range_that_is_not_whole_or_holds_a_zero_builds_no_text() {
+        let whole = [(240, 10), (700, 10), (28, 10), (40, 10)];
+        assert_eq!(
+            ranged(whole).display_name().as_deref(),
+            Some("24-70mm f/2.8-4")
+        );
+        for place in 0..4 {
+            // A value of 0, one with a denominator of 0, and one that
+            // rounds to 0, each in one place.
+            for bad in [(0, 10), (10, 0), (0, 0), (1, 1000), (4, 1000)] {
+                let mut range = whole;
+                range[place] = bad;
+                assert_eq!(ranged(range).display_name(), None, "{bad:?} at {place}");
+            }
+            // Three values of four.
+            let mut lens = ranged(whole);
+            let mut values = [
+                lens.min_focal_length,
+                lens.max_focal_length,
+                lens.f_number_at_min_focal_length,
+                lens.f_number_at_max_focal_length,
+            ];
+            values[place] = None;
+            lens.set_range(values);
+            assert_eq!(lens.display_name(), None, "value {place} missing");
+        }
+        // A value that rounds up to a hundredth is one.
+        let mut range = whole;
+        range[2] = (5, 1000);
+        assert_eq!(
+            ranged(range).display_name().as_deref(),
+            Some("24-70mm f/0.01-4")
+        );
+    }
+
+    #[test]
+    fn an_empty_lens_and_a_bare_number_show_nothing() {
+        assert_eq!(Lens::default().display_name(), None);
+        // An identifier no row holds, with no model and no range.
+        for identifier in [
+            LensIdentifier::NikonF([0; 8]),
+            LensIdentifier::NikonZ(2),
+            LensIdentifier::SonyE(1),
+            LensIdentifier::SonyA(24),
+        ] {
+            assert_eq!(lens_of(identifier).display_name(), None, "{identifier:?}");
+        }
+        // The other values name no lens either.
+        let rest = Lens::default()
+            .with_recorded_make("NIKON")
+            .with_serial_number("20012345")
+            .with_firmware(FirmwareVersion { major: 1, minor: 1 });
+        assert_eq!(rest.display_name(), None);
     }
 }
