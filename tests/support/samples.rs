@@ -1013,7 +1013,8 @@ pub fn check_placeholder_description(name: &str, format: Format) {
 
 /// What the lens of a sample file must be: its recorded make and model,
 /// whether it has a serial number, its range, each fraction as stored, its
-/// identifier, and its firmware's version, the major number first.
+/// identifier, its firmware's version, the major number first, and the
+/// maker and name raw-files' table of lenses gives for the identifier.
 pub struct SampleLens {
     pub recorded_make: Option<&'static str>,
     pub recorded_model: Option<&'static str>,
@@ -1024,6 +1025,8 @@ pub struct SampleLens {
     pub f_number_at_max_focal_length: Option<(u32, u32)>,
     pub identifier: Option<LensIdentifier>,
     pub firmware: Option<(u8, u8)>,
+    pub make: Option<Make>,
+    pub model: Option<&'static str>,
 }
 
 /// The numerator and denominator of `fraction`, as stored.
@@ -1295,6 +1298,8 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         lens.identifier(),
         lens.firmware()
             .map(|FirmwareVersion { major, minor }| (major, minor)),
+        lens.make(),
+        lens.model(),
     );
     let expected_lens = match &expected.lens {
         Some(lens) => (
@@ -1309,8 +1314,10 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
             ],
             lens.identifier,
             lens.firmware,
+            lens.make,
+            lens.model,
         ),
-        None => (None, None, false, [None; 4], None, None),
+        None => (None, None, false, [None; 4], None, None, None, None),
     };
     assert_eq!(lens, expected_lens, "{label}: lens");
 
