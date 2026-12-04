@@ -7,9 +7,10 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-02
-- Revision: 5, 2026-12-04
+- Revision: 6, 2026-12-04
 - Issue: #49; a body's published facts #214; the lens by name #263;
-  Nikon's menu settings #247; whose words name a menu setting #271
+  Nikon's menu settings #247; whose words name a menu setting #271; a
+  sign printed for an icon #270
 
 ## Context
 
@@ -169,8 +170,9 @@ all three, on a page of their own too
   give, so that a name does not change as bodies are added. Other
   manuals' words are recorded beside it. Each value is named the same
   way, value by value. An icon inside a name is written as the word it
-  stands for, such as "flash", and the notes say where. A value that is
-  a number has no name.
+  stands for, such as "flash". Where another manual prints a sign in its
+  place, such as ">" for an arrow, the sign is written as printed. The
+  notes say where. A value that is a number has no name.
 - **A body or a lens not listed has no name.** One whose maker's
   document cannot be found stays out of the table; the notes name it and
   why. A
@@ -229,6 +231,8 @@ Rejected:
 - **A Unicode symbol for an icon in a name**, such as U+26A1 for the
   flash. Many fonts draw it as an emoji, and the maker does not write
   it either.
+- **A word for an icon that a manual prints as a sign**, such as "then"
+  for an arrow. No manual writes the word, and the sign is the maker's.
 - **The documentation's identifiers as a setting's name**, such as
   `FlickerReductionShooting`. They are another program's words, and a
   list of settings would show them as if they were Nikon's.
