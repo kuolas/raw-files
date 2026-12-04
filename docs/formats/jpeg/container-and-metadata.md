@@ -893,8 +893,8 @@ The [NEF notes §8.10](../nef/makernote-and-metadata.md#810-more-capture-setting
 quality tags and what their codes rest on.
 
 **The picture style and the processing settings** are in the maker's
-MakerNote too, in the tags of the raw file. raw-files will read them
-in a JPEG as in a raw file (ADR011). The
+MakerNote too, in the tags of the raw file. raw-files reads them in a
+JPEG as in a raw file (ADR011). The
 [NEF notes](../nef/makernote-and-metadata.md#811-picture-style-and-processing)
 and the
 [ARW notes](../arw/makernote-and-metadata.md#911-picture-style-and-processing)
@@ -1187,7 +1187,7 @@ the rules of the raw files' notes
   stripped D600 and Z 9 fixtures carry no version.
 - **The lens's identifier**, `Lens::identifier`. A Nikon JPEG's LensData
   gives it as a NEF's does, and a Sony JPEG's records as an ARW's do.
-  What it will name is on the page of [lens names](../lens-names.md).
+  The lenses it names are on the page of [lens names](../lens-names.md).
 - **Sony's enciphered records**, by tag as the
   [ARW notes](../arw/makernote-and-metadata.md#4-the-makernote-substitution-cipher)
   describe: 0x2010, 0x9050, 0x9400 to 0x9406, 0x940C and 0x940E, each

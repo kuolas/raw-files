@@ -194,14 +194,6 @@ read where the files check it
   capture setting and auto ISO;
 - on `Lens`: the version of the lens's firmware.
 
-`Lens::identifier` gives the identifier a file records for its lens. A
-Nikon lens's is read from LensData, and a Sony lens's from its
-MakerNote. A lens the table of lenses has also has its maker and its
-name, `Lens::make` and `Lens::model`. `Lens::display_name` gives a text
-to show for every lens a file describes by more than a number. An
-A-mount number names no lens. The page of
-[lens names](formats/lens-names.md) describes the table
-([#263](https://github.com/kuolas/raw-files/issues/263)).
 `Exposure` also gives the subject distance, from Exif alone: no
 documentation gives the scale of the distance LensData holds. The format
 notes say what each file
@@ -209,9 +201,25 @@ records, and name what raw-files does not read
 ([NEF](formats/nef/makernote-and-metadata.md#125-what-the-view-leaves-out),
 [ARW](formats/arw/makernote-and-metadata.md#145-what-the-view-leaves-out)).
 
+**The lens by name** is read from the identifier a file records for
+its lens
+([ADR022](architecture-decisions/adr022-names-as-their-makers-write-them.md),
+[#263](https://github.com/kuolas/raw-files/issues/263)):
+
+- `Lens::identifier` gives the identifier, from Nikon's LensData or
+  Sony's MakerNote, as recorded;
+- `Lens::make` and `Lens::model` give the lens's maker and its name, for
+  the lenses raw-files' table holds. A Sony A-mount number names no
+  lens;
+- `Lens::display_name` gives a text to show: the maker's name and the
+  lens's, else the model the file records, else a text built from the
+  lens's whole range.
+
+The page of [lens names](formats/lens-names.md) records every row of
+the table and how to send a lens.
+
 These groups of values follow, each read from the same directories:
 
-- the lens by name ([#263](https://github.com/kuolas/raw-files/issues/263));
 - Nikon's menu and custom settings, which the encrypted ShotInfo holds
   ([#247](https://github.com/kuolas/raw-files/issues/247)), each where
   the files check it;
@@ -322,14 +330,14 @@ release's changes.
   camera made its JPEG
   ([#230](https://github.com/kuolas/raw-files/issues/230)), the XMP
   and IPTC fields
-  ([#237](https://github.com/kuolas/raw-files/issues/237)), and what
+  ([#237](https://github.com/kuolas/raw-files/issues/237)), what
   enciphered and encrypted blocks hold, the camera's state among it
-  ([#247](https://github.com/kuolas/raw-files/issues/247)).
+  ([#247](https://github.com/kuolas/raw-files/issues/247)), and the
+  lens by name
+  ([#263](https://github.com/kuolas/raw-files/issues/263)).
 - **Next**: more of full metadata, group by group
   ([#50](https://github.com/kuolas/raw-files/issues/50)), beginning with
-  the lens by name
-  ([#263](https://github.com/kuolas/raw-files/issues/263)), then Nikon's
-  menu and custom settings
+  Nikon's menu and custom settings
   ([#247](https://github.com/kuolas/raw-files/issues/247)).
 
 ## Open questions

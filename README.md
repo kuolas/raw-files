@@ -34,7 +34,9 @@ Linux and Windows alike.
     lens;
   - the lens's maker and the name it is sold under, such as AF-S NIKKOR
     50mm f/1.4G, for the lenses the
-    [notes on lens names](docs/formats/lens-names.md) list;
+    [notes on lens names](docs/formats/lens-names.md) list, and a text to
+    show for a lens with no name: the model the file records, or one
+    built from the lens's range, such as 35mm f/1.8G;
   - the exposure, with the focal length in 35 mm terms and the subject
     distance;
   - the orientation;
