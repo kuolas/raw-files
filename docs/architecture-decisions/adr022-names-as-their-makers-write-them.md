@@ -7,10 +7,10 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-02
-- Revision: 6, 2026-12-04
+- Revision: 7, 2026-12-04
 - Issue: #49; a body's published facts #214; the lens by name #263;
   Nikon's menu settings #247; whose words name a menu setting #271; a
-  sign printed for an icon #270
+  sign printed for an icon, an icon with no one word #270
 
 ## Context
 
@@ -163,16 +163,19 @@ all three, on a page of their own too
   never to take a name. For lenses, no list of lenses in another
   reader's documentation is read either, to add a row or to remove one.
 - **A menu setting's name.** A setting of a camera's menus enters the
-  list only where the manual of a body that records it has its item.
-  Its name is the words of one manual, as it quotes the camera's menu. That manual is the Z 9's online guide where it has
-  the item: the guide of a reference camera, kept current, with the
-  most items. Else it is the next guide in a fixed order the notes
-  give, so that a name does not change as bodies are added. Other
-  manuals' words are recorded beside it. Each value is named the same
-  way, value by value. An icon inside a name is written as the word it
-  stands for, such as "flash". Where another manual prints a sign in its
-  place, such as ">" for an arrow, the sign is written as printed. The
-  notes say where. A value that is a number has no name.
+  list only where the manual of a body that records it has its item. Its
+  name is the words of one manual, as it quotes the camera's menu. That
+  manual is the Z 9's online guide where it has the item: the guide of a
+  reference camera, kept current, with the most items. Else it is the
+  next guide in a fixed order the notes give, so that a name does not
+  change as bodies are added. Other manuals' words are recorded beside
+  it. Each value is named the same way, value by value. An icon inside a
+  name is written as the word it stands for, such as "flash". That holds
+  where the maker's menus always spell that thing the same way. Where
+  another manual prints a sign in its place, such as ">" for an arrow,
+  the sign is written as printed. The notes say where. An icon with no
+  such word or sign leaves the setting out, and the notes count it. A
+  value that is a number has no name.
 - **A body or a lens not listed has no name.** One whose maker's
   document cannot be found stays out of the table; the notes name it and
   why. A
@@ -233,6 +236,10 @@ Rejected:
   it either.
 - **A word for an icon that a manual prints as a sign**, such as "then"
   for an arrow. No manual writes the word, and the sign is the maker's.
+- **A word of raw-files' own for an icon the maker spells in several
+  ways**, such as "light" for the power switch's backlight position.
+  Nikon's menus call it LCD illumination and LCD backlight. The name
+  would be raw-files', not the maker's.
 - **The documentation's identifiers as a setting's name**, such as
   `FlickerReductionShooting`. They are another program's words, and a
   list of settings would show them as if they were Nikon's.
