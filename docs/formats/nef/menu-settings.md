@@ -21,8 +21,9 @@ It also counts the documented settings that are not in the list, and
 why (§5). The code is written from this page.
 
 The page holds the settings of the photo shooting, video recording,
-playback, setup and network menus, and the custom settings a to e. The
-custom settings f and g will be added in a further part (#270).
+custom settings, playback, setup and network menus. A button's value is a
+role, such as AF-ON. The roles will be named on a page of their own, in a
+further part (#270).
 
 Where this page says *I* or *my own* files, it is me, Alvaro Kuolas,
 who maintains raw-files. My own cameras and shots stay private, and are
@@ -40,13 +41,13 @@ cited by counts.
 ## 1. How the facts were gathered
 
 **The places.** ExifTool's documentation says which tag of 0x004E holds
-which setting, and which byte of a menu block [S]. Its NikonSettings
-and Nikon tag pages were read as documentation: sources [30] and [1] of
-the NEF notes. A menu block is read only on the four pairs of body and
-firmware the NEF notes list, at the places they give
-([section 7](makernote-and-metadata.md#7-lensdata-and-shotinfo)). On my
-Z 9 at 05.30, every place from byte 156 on is 4 bytes after the
-documented one. A byte number counts from the settings' start.
+which setting, and which byte of a menu block [S]. Its NikonSettings,
+NikonCustom and Nikon tag pages were read as documentation: sources
+[30], [31] and [1] of the NEF notes. A menu block is read only on the
+four pairs of body and firmware the NEF notes list, at the places they
+give ([section 7](makernote-and-metadata.md#7-lensdata-and-shotinfo)).
+On my Z 9 at 05.30, every place from byte 156 on is 4 bytes after
+the documented one. A byte number counts from the settings' start.
 
 A menu block keeps its custom settings in a table, which starts at the
 byte its layout gives:
@@ -73,8 +74,12 @@ shows Nikon's flash icon in two names: Maximum sensitivity with flash
 and Auto flash ISO sensitivity control. They show it in a role of the
 remote's Fn button too. This page writes the icon as the word "flash".
 The Z 9's guide also shows an arrow between the steps of a bracketing
-order. This page writes it ">", as the Z 8's guide prints it. Only names
-were taken from the guides; no sentence of theirs is copied.
+order. This page writes it ">", as the Z 8's guide prints it. The D6,
+D780 and D850 name one item by the power switch's backlight icon, which
+Nikon's menus spell in more than one way. The titles of their guides'
+pages call it the LCD illuminator switch, but a title is not the
+menu's words. It is left out (§5). Only names were taken from the
+guides; no sentence of theirs is copied.
 
 A custom setting also has a number, such as a1, and the number differs
 between bodies. The row gives its guide's number, and the other guides'
@@ -135,8 +140,8 @@ first, then the Z 8's and the Z6III's, then the others newest first.
 | D850 Online Manual | [d850/en](https://onlinemanual.nikonimglib.com/d850/en/) | D850, 0x004E |
 | D7500 Online Manual | [d7500/en](https://onlinemanual.nikonimglib.com/d7500/en/) | D7500, 0x004E |
 
-27 rows take another guide's words, since the Z 9's lacks the item.
-Thirteen take the D6's, six the Z 8's, four the Z 30's, three the
+40 rows take another guide's words, since the Z 9's lacks the item.
+Twenty take the D6's, eight the Z 30's, six the Z 8's, five the
 Z 7II/Z 6II's and one the Z6III's. In each case the guide of a
 body that records the setting has the item. A body whose guide lacks an
 item changes nothing. The Z 30, Z 50 and Z fc record a role for the card
@@ -146,13 +151,29 @@ The Z 30's Apply settings to live view is not the Z 9's View mode (photo
 Lv). The Z 9's item offers two levels of choices, and the documentation
 gives it a place of its own, marked "?".
 
+The Highlight display of the older bodies is not the Z 9's Zebra pattern
+either. Its threshold has eight steps from 255 down, where the Z 9's
+runs from 120 to 255. Its two rows take the Z 30's words.
+
+The Z 8 has three Fn buttons, and its third is the Protect/Fn3 button.
+Its guide gives it the default of the Z 9's Protect/Fn4 button, Set
+Picture Control, so the Z 8's field is in that row. The Z 9's guide gives
+its Fn3 button another default, Live view info display off.
+
+The battery packs MB-N11 (Z 7II and Z 6II) and MB-D18 (D850) have an Fn
+and an AF-ON button. They are the rows of the Z 9's Fn and AF-ON buttons
+for vertical shooting. The Z 8's guide gives its own pack's buttons
+those names. The packs' multi selector, like the D6's multi selector
+for vertical shooting, offers two choices. The Z 9's vertical multi
+selector center takes a role, so the two are rows apart.
+
 ## 3. The settings
 
-The list holds 122 settings, in this order. 33 are of the photo
-shooting menu, 6 of the video recording menu, 71 of the custom settings
+The list holds 189 settings, in this order. 33 are of the photo
+shooting menu, 6 of the video recording menu, 138 of the custom settings
 menu and 12 of the setup menu. No setting of the playback or network
-menus is in a source read. 46 come from 0x004E alone, 28 from a menu
-block alone and 48 from both. The custom settings menu comes after the
+menus is in a source read. 73 come from 0x004E alone, 45 from a menu
+block alone and 71 from both. The custom settings menu comes after the
 video recording menu, as in every guide. Its bank comes first, then its
 settings by letter.
 
@@ -161,11 +182,13 @@ The columns:
 - **Number**, in the custom settings menu: the setting's number in the
   row's guide, then the other guides' numbers where they differ. The
   letter is the group: a Focus, b Metering/exposure, c Timers/AE lock,
-  d Shooting/display, e Bracketing/flash, in the Z 9's words.
+  d Shooting/display, e Bracketing/flash, f Controls, g Video, in the
+  Z 9's words.
 - **Name**, **Under**: the setting's name, and the items above it in the
   menu, joined by ">". Maximum sensitivity is in both the photo
   shooting and the video recording menus, under the same item. The
-  menu tells the two apart.
+  menu tells the two apart. The D6's Preview button is in both f3 and
+  g2, under Custom controls: the number tells the two apart.
 - **Guide**: the guide whose words the row takes, linked to its page.
 - **Other guides' words**: how other guides name the same setting,
   where they differ by more than capital letters.
@@ -303,23 +326,90 @@ The settings and their counts were measured on 4 December 2026.
 | 108 | e7; Z 30, Z fc, D780: e6; D6: e8; Z 50, D7500: e5 | Bracketing order | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csme_bracketing_order_223.html) | — | — | 896 | 948 | 1040 | 1356 |
 | 109 | e8; D6: e5 | Flash burst priority | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csme_flash_burst_priority_224.html) | — | `0x0129`: D6 | — | — | — | — |
 | 110 | e9 | Bracketing burst options | — | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_e09.html) | — | `0x015C`: D6 | — | — | — | — |
+| 111 | f3; D850: f1 | Preview button | Custom controls | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_f03.html) | D850: Custom control assignment > Press > Pv button | `0x009E`: D6, D780, D850 | — | — | — | — |
+| 112 | f2; D6, D780: f3; D850, D7500: f1 | Fn1 button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z fc: Custom controls (shooting) > Fn button; Z 7II/Z 6II, Z 5, D6: Custom controls > Fn1 button; D780: Custom controls > Fn button; Z 7/Z 6: Custom control assignment > Fn1 button; D850, D7500: Custom control assignment > Press > Fn1 button | `0x00A0`: D6, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 898 | 950 | 1042 | 1358 |
+| 113 | f2; D6: f3; D850, D7500: f1 | Fn2 button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 7II/Z 6II, Z 5, D6: Custom controls > Fn2 button; Z 7/Z 6: Custom control assignment > Fn2 button; D850, D7500: Custom control assignment > Press > Fn2 button | `0x00A2`: D6, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 914 | 966 | 1058 | 1374 |
+| 114 | f2; D6: f3 | Fn3 button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | D6: Custom controls > Fn3 button | `0x0135`: D6 | 1080 | 1156 | — | — |
+| 115 | f2; Z 7II/Z 6II: f9; D6: f3; D850: f10 | Fn button for vertical shooting | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 7II/Z 6II: Assign MB-N11 buttons > Fn button; D6: Custom controls > Fn button for vertical shooting; D850: Assign MB-D18 buttons > Fn button | `0x0134`: D6; `0x0160`: Z 6II, Z 7II | 1076 | 1152 | — | — |
+| 116 | f2 | Vertical ISO sensitivity button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | — | — | — | 1942 | — | — |
+| 117 | f2 | Protect/Fn4 button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 8: Custom controls (shooting) > Protect/Fn3 button | — | — | — | 1224 | — |
+| 118 | f2; D6, D780: f3; D850, D7500: f1 | AF-ON button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 30, Z fc, Z 50: Custom controls (shooting) > AE-L/AF-L button; Z 7II/Z 6II, Z 5, D6, D780: Custom controls > AF-ON button; Z 7/Z 6, D850: Custom control assignment > AF-ON button; D7500: Custom control assignment > Press > AE-L/AF-L button | `0x00A3`: D6, D780, D850, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | 930 | 982 | 1074 | 1390 |
+| 119 | f2; D6: f3; D850: f1 | Sub-selector | Custom controls | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/09_menu_guide_05_f02.html) | Z 7/Z 6: Custom control assignment > Sub-selector; D850: Custom control assignment > Sub-selector > Sub-selector | `0x00A4`: D6, D850, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 120 | f2; D6: f3; D850: f1 | Sub-selector center | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 7II/Z 6II, Z 5, D6: Custom controls > Sub-selector center; Z 7/Z 6: Custom control assignment > Center of sub-selector; D850: Custom control assignment > Press > Center of sub-selector | `0x00A5`: D6, D850, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 121 | f2 | DISP button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | — | — | — | 2008 | 1626 | — |
+| 122 | f2; Z 7II/Z 6II, Z 5, Z 7/Z 6: f3; D6, D780: f4 | OK button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 7II/Z 6II, Z 5, Z 7/Z 6, D7500: OK button > Shooting mode; D6: Multi selector center button > Viewfinder photography; D780: OK button > Viewfinder photography; D850: Multi selector center button > Shooting mode | `0x0053`: D6, D7500, D780, D850, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | 974 | 1026 | 1118 | 1434 |
+| 123 | f2 | WB button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | — | — | — | 2062 | — | — |
+| 124 | f2 | Playback button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | — | — | — | 2060 | — | — |
+| 125 | f2; D6, D780: f3; D850, D7500: f1 | Video record button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 7II/Z 6II, Z 5, D6, D780: Custom controls > Movie record button; Z 50: Custom controls (shooting) > Movie record button; Z 7/Z 6: Custom control assignment > Movie-record button; D850, D7500: Custom control assignment > Press + command dials > Movie record button + command dials | `0x0052`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 126 | f2; Z 7II/Z 6II: f9; D6: f3; D850: f10 | AF-ON button for vertical shooting | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 7II/Z 6II: Assign MB-N11 buttons > AF-ON button; D6: Custom controls > AF-ON button for vertical shooting; D850: Assign MB-D18 buttons > AF-ON button | `0x0136`: D6; `0x0161`: Z 6II, Z 7II | 1084 | 1160 | — | — |
+| 127 | f3 | Metering button | Custom controls | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_f03.html) | — | `0x0138`: D6 | — | — | — | — |
+| 128 | f2 | ISO sensitivity button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | — | — | — | 1946 | — | — |
+| 129 | f2 | Exposure compensation button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | — | — | — | 1944 | — | — |
+| 130 | f2 | Flash mode button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | — | — | — | 2066 | — | — |
+| 131 | f2; D6: f3; D850: f1 | Lens Fn button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 7II/Z 6II, Z 5: Custom controls > Lens Fn button; D6: Custom controls > Lens focus function buttons; Z 7/Z 6: Custom control assignment > Lens Fn button; D850: Custom control assignment > Press > Lens focus function buttons | `0x00A7`: D6, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 958 | 1010 | 1102 | 1418 |
+| 132 | f2; D6, D780: f3; D850, D7500: f1 | BKT button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | D6, D780: Custom controls > BKT button; D850, D7500: Custom control assignment > Press + command dials > BKT button + command dials | `0x0051`: D6, D7500, D780, D850 | — | 2064 | — | — |
+| 133 | f2 | Lens Fn2 button | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 7II/Z 6II, Z 5: Custom controls > Lens Fn2 button; Z 7/Z 6: Custom control assignment > Lens Fn2 button | `0x0151`: Z 30, Z 5, Z 6II, Z 7II, Z fc | 966 | 1018 | 1110 | 1426 |
+| 134 | f2 | Lens control ring | Custom controls (shooting) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_shooting_226.html) | Z 7II/Z 6II, Z 5: Custom controls > Lens control ring; Z 7/Z 6: Custom control assignment > Lens control ring | `0x00EA`: Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 972 | 1024 | 1116 | 1432 |
+| 135 | f4; D850, D7500: f2 | Live view | Multi selector center button | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_f04.html) | D780, D7500: OK button > Live view | `0x0056`: D6, D7500, D780, D850 | — | — | — | — |
+| 136 | f3; D6, D780: f4; D850, D7500: f2 | OK button | Custom controls (playback) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_playback_227.html) | Z 7II/Z 6II, Z 5, D780, Z 7/Z 6, D7500: OK button > Playback mode; D6, D850: Multi selector center button > Playback mode | `0x0054`: D6, D7500, D780, D850, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | 978 | 1030 | 1122 | 1438 |
+| 137 | f3 | WB button | Custom controls (playback) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_playback_227.html) | — | — | — | — | 1396 | — |
+| 138 | f3 | Playback button | Custom controls (playback) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_playback_227.html) | — | — | — | 2072 | — | — |
+| 139 | f3; Z 30, Z fc, Z 50, D850: f4; Z 7II/Z 6II, Z 5, D780, Z 7/Z 6: f5; D6: f6 | Frame advance | Custom controls (playback) > Sub-command dial | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_playback_227.html) | Z 30, Z fc, Z 7II/Z 6II, Z 5, D6, D780, Z 50, Z 7/Z 6, D850, D7500: Customize command dials > Sub-dial frame advance | `0x005C`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 140 | f3 | BKT button | Custom controls (playback) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_playback_227.html) | — | — | — | 2074 | — | — |
+| 141 | f3 | Flash mode button | Custom controls (playback) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_playback_227.html) | — | — | — | 2076 | — | — |
+| 142 | f3 | Lens Fn2 button | Custom controls (playback) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_playback_227.html) | — | — | — | 2070 | — | — |
+| 143 | f3 | Lens Fn button | Custom controls (playback) | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_playback_227.html) | — | — | — | 2068 | — | — |
+| 144 | f4; Z6III, D6: f5; D850: f3 | Shutter speed lock | Control lock | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_control_lock_228.html) | Z 7II/Z 6II, Z 5, D6, Z 7/Z 6, D850: Shutter spd & aperture lock > Shutter speed lock | `0x008F`: D6, D850, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | 982 | 1034 | 1126 | 1442 |
+| 145 | f4; Z6III, D6: f5; D850: f3 | Aperture lock | Control lock | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_control_lock_228.html) | Z 7II/Z 6II, Z 5, D6, Z 7/Z 6, D850: Shutter spd & aperture lock > Aperture lock | `0x0090`: D6, D850, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | 983 | 1035 | 1127 | 1443 |
+| 146 | f4; Z 7II/Z 6II, Z 5, D780, Z 7/Z 6: f5; D6: f6; D7500: f3 | Autofocus setting | Customize command dials > Change main/sub | [Z 30](https://onlinemanual.nikonimglib.com/z30/en/09-05-43.html) | — | `0x005A`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 147 | f6; D780: f5; D850: f4 | Aperture setting | Customize command dials | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_f06.html) | — | `0x00A8`: D6, D780, D850 | — | — | — | — |
+| 148 | f4; Z 7II/Z 6II, Z 5, D780, Z 7/Z 6: f5; D6: f6; D7500: f3 | Menus and playback | Customize command dials | [Z 30](https://onlinemanual.nikonimglib.com/z30/en/09-05-43.html) | — | `0x005B`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 149 | f7; D850: f5 | Multi selector | — | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_f07.html) | — | `0x00A9`: D6, D850 | — | — | — | — |
+| 150 | f5; Z6III, D6: f6; Z 30, Z fc, Z 50, D850: f4; D7500: f3 | Exposure compensation | Reverse dial rotation | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_reverse_dial_rotation_229.html) | Z 30, Z fc, Z 7II/Z 6II, Z 5, D6, D780, Z 50, Z 7/Z 6, D850, D7500: Customize command dials > Reverse rotation > Exposure compensation | — | 984 | 1036 | 1128 | 1444 |
+| 151 | f5; Z6III, D6: f6; Z 30, Z fc, Z 50, D850: f4; D7500: f3 | Shutter speed/aperture | Reverse dial rotation | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_reverse_dial_rotation_229.html) | Z 30, Z fc, Z 7II/Z 6II, Z 5, D6, D780, Z 50, Z 7/Z 6, D850, D7500: Customize command dials > Reverse rotation > Shutter speed/aperture | `0x008B`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 985 | 1037 | 1129 | 1445 |
+| 152 | f6; Z6III: f7; Z 30, Z fc, Z 50: f5; D6: f8; D7500: f4 | Release button to use dial | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_release_button_to_use_dial_230.html) | — | `0x005D`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 153 | f7; Z6III: f8; Z 30, Z fc, Z 50: f6; D6: f9; D7500: f5 | Reverse indicators | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_reverse_indicators_231.html) | — | `0x005E`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 154 | f10; D850: f8 | Live view button options | — | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_f10.html) | — | `0x00AA`: D6, D850 | — | — | — | — |
+| 155 | f8; Z6III: f9 | Reverse ring for focus | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_reverse_ring_for_focus_232.html) | — | `0x015F`: Z 6II, Z 7II | 1154 | 1230 | 1298 | — |
+| 156 | f9; D6: f3; D850: f10 | Multi selector | Assign MB-N11 buttons | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/09_menu_guide_05_f09.html) | D6: Custom controls > Multi selector for vertical shooting; D850: Assign MB-D18 buttons > Multi selector | `0x0137`: D6; `0x0162`: Z 6II, Z 7II | — | — | — | — |
+| 157 | f12; Z6III: f13 | Control ring response | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_control_ring_response_236.html) | — | — | 1268 | 1344 | 1412 | 1718 |
+| 158 | f14; Z6III: f15; D6: f12 | Flick up | Full-frame playback flicks | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_full-frame_playback_flicks_238.html) | — | `0x0139`: D6 | — | — | — | — |
+| 159 | f14; Z6III: f15; D6: f12 | Flick down | Full-frame playback flicks | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_full-frame_playback_flicks_238.html) | — | `0x013B`: D6 | — | — | — | — |
+| 160 | f14; Z6III: f15; D6: f12 | Flick advance direction | Full-frame playback flicks | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_full-frame_playback_flicks_238.html) | Z 30, Z fc, Z 7II/Z 6II, Z 5, D780, Z 50, Z 7/Z 6, D850, D7500: Setup menu > Touch controls > Full-frame playback flicks | `0x0074`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 161 | f15; Z6III: f16; D6: f13 | Prefer sub-selector center | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_prefer_sub-selector_center_239.html) | — | `0x0170`: D6 | — | — | — | — |
+| 162 | g2; D850: g1 | Preview button | Custom controls | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_g02.html) | D850: Custom control assignment > Pv button | `0x00B1`: D6, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 163 | g2; D850, D7500: g1 | Fn1 button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z fc, D780: Custom controls > Fn button; Z 7/Z 6, D850, D7500: Custom control assignment > Fn1 button | `0x00B3`: D6, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 994 | 1046 | 1138 | 1454 |
+| 164 | g2; D850, D7500: g1 | Fn2 button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 7/Z 6, D850, D7500: Custom control assignment > Fn2 button | `0x00B5`: D6, D850 | 998 | 1050 | 1142 | 1460 |
+| 165 | g2 | Fn3 button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | — | `0x013D`: D6 | 1094 | 1170 | — | — |
+| 166 | g2; Z 7II/Z 6II: g7 | Fn button for vertical shooting | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 7II/Z 6II: Assign MB-N11 buttons > Fn button | `0x0164`: Z 6II, Z 7II | — | — | — | — |
+| 167 | g2; D7500: g1 | AF-ON button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 30, Z fc, Z 50: Custom controls > AE-L/AF-L button; Z 7/Z 6: Custom control assignment > AF-ON button; D7500: Custom control assignment > AE-L/AF-L button | `0x00F9`: D780, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | 1002 | 1054 | 1146 | 1466 |
+| 168 | g2; D850: g1 | Sub-selector center | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 7/Z 6, D850: Custom control assignment > Sub-selector center | `0x00B6`: D6, D850, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 169 | g2; Z 7II/Z 6II, Z 5, D6, Z 7/Z 6: g3 | OK button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 7II/Z 6II, Z 5, Z 7/Z 6: OK button; D6: Multi selector center button | `0x00ED`: D6, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 170 | g2; Z 7II/Z 6II: g7 | AF-ON button for vertical shooting | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 7II/Z 6II: Assign MB-N11 buttons > AF-ON button | `0x0165`: Z 6II, Z 7II | — | — | — | — |
+| 171 | g2; D850, D7500: g1 | Shutter-release button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 7/Z 6, D850, D7500: Custom control assignment > Shutter-release button | `0x0062`: D6, D7500, D780, D850, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 172 | g2 | Lens control ring | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 7/Z 6: Custom control assignment > Lens control ring | — | 1014 | 1066 | 1158 | 1478 |
+| 173 | g6; Z6III: g5; Z 30, Z fc, D780, Z 50: g3; Z 7II/Z 6II, Z 5, Z 7/Z 6: g4 | AF speed | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_af_speed_245.html) | — | `0x00EE`: D780, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 1020 | 1072 | 1164 | 1484 |
+| 174 | g6; Z6III: g5; Z 30, Z fc, D780, Z 50: g3; Z 7II/Z 6II, Z 5, Z 7/Z 6: g4 | When to apply | AF speed | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_af_speed_245.html) | — | `0x00EF`: D780, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 1022 | 1074 | 1166 | 1486 |
+| 175 | g7; Z6III: g6; Z 30, Z fc, D780, Z 50: g4; Z 7II/Z 6II, Z 5, Z 7/Z 6: g5 | AF tracking sensitivity | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_af_tracking_sensitivity_246.html) | — | `0x00F0`: D780, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 1024 | 1076 | 1168 | 1488 |
+| 176 | g5; Z 7II/Z 6II, Z 5, Z 7/Z 6: g6; D6: g4 | Display pattern | Highlight display | [Z 30](https://onlinemanual.nikonimglib.com/z30/en/09-05-51.html) | — | `0x00F1`: D6, D780, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
+| 177 | g5; Z 7II/Z 6II, Z 5, Z 7/Z 6: g6; D6: g4; D850: g2 | Highlight display threshold | Highlight display | [Z 30](https://onlinemanual.nikonimglib.com/z30/en/09-05-51.html) | D850: Highlight brightness | `0x0091`: D6, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
 
 ### Setup menu
 
 | # | Name | Under | Guide | Other guides' words | 0x004E | Z 9 01.00 | Z 9 05.30 | Z 8 01.00 | Z6III 01.00 |
 |---|---|---|---|---|---|---|---|---|---|
-| 111 | Language | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_language_280.html) | — | `0x0063`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 112 | Monitor brightness | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_monitor_brightness_282.html) | — | `0x010E`: D6, D780, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 113 | Information display | — | [Z 30](https://onlinemanual.nikonimglib.com/z30/en/09-06-11.html) | — | `0x006C`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 114 | Save focus position | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_save_focus_position_292.html) | — | `0x016D`: Z 30, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 115 | Output resolution | HDMI | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_hdmi_306.html) | — | `0x0075`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | 1552 | 1708 | 1808 | — |
-| 116 | Output range | HDMI | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_hdmi_306.html) | Z 30, Z fc, Z 7II/Z 6II, Z 5, Z 7/Z 6, D780, D6, D850, D7500: HDMI > Advanced > Output range | `0x0077`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 117 | Output data depth | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | — | `0x0102`: D6, D780, Z 50, Z 6II, Z 7II | — | — | — | — |
-| 118 | N-Log/HDR (HLG) output options | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | Z 7/Z 6: HDMI > Advanced > N-Log setting; D780: HDMI > Advanced > N-Log/HDR output options | `0x0103`: D6, D780, Z 50, Z 6II, Z 7II | — | — | — | — |
-| 119 | View assist | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | — | `0x0104`: D6, D780, Z 6II, Z 7II | — | — | — | — |
-| 120 | Assign remote (WR) Fn button | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_assign_remote_wr_fn_button_310.html) | — | `0x0080`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 121 | USB power delivery | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_usb_power_delivery_313.html) | — | `0x0158`: Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
-| 122 | Energy saving (photo mode) | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_energy_saving_photo_mode_314.html) | Z 5, Z 50: Energy saving | `0x0159`: Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 178 | Language | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_language_280.html) | — | `0x0063`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 179 | Monitor brightness | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_monitor_brightness_282.html) | — | `0x010E`: D6, D780, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 180 | Information display | — | [Z 30](https://onlinemanual.nikonimglib.com/z30/en/09-06-11.html) | — | `0x006C`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 181 | Save focus position | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_save_focus_position_292.html) | — | `0x016D`: Z 30, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 182 | Output resolution | HDMI | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_hdmi_306.html) | — | `0x0075`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | 1552 | 1708 | 1808 | — |
+| 183 | Output range | HDMI | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_hdmi_306.html) | Z 30, Z fc, Z 7II/Z 6II, Z 5, Z 7/Z 6, D780, D6, D850, D7500: HDMI > Advanced > Output range | `0x0077`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 184 | Output data depth | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | — | `0x0102`: D6, D780, Z 50, Z 6II, Z 7II | — | — | — | — |
+| 185 | N-Log/HDR (HLG) output options | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | Z 7/Z 6: HDMI > Advanced > N-Log setting; D780: HDMI > Advanced > N-Log/HDR output options | `0x0103`: D6, D780, Z 50, Z 6II, Z 7II | — | — | — | — |
+| 186 | View assist | HDMI > Advanced | [Z 7II/Z 6II](https://onlinemanual.nikonimglib.com/z7II_z6II/en/11_connecting_to_computers_and_hdmi_devices_02.html) | — | `0x0104`: D6, D780, Z 6II, Z 7II | — | — | — | — |
+| 187 | Assign remote (WR) Fn button | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_assign_remote_wr_fn_button_310.html) | — | `0x0080`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 188 | USB power delivery | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_usb_power_delivery_313.html) | — | `0x0158`: Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
+| 189 | Energy saving (photo mode) | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/sum_energy_saving_photo_mode_314.html) | Z 5, Z 50: Energy saving | `0x0159`: Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
 
 ## 4. The values
 
@@ -335,6 +425,12 @@ names, a code is named only where both lists name it alike. A code whose
 documented meaning is none of the recording body's own choices has no
 name, and its row says why. A value chosen in two steps is written as
 its path, joined by ">" as under Under: Manual > Dark on light.
+
+A button's value is its role, such as AF-ON. The documentation gives
+each button of 0x004E its own lists of roles, and the menu blocks one
+shared list. A button's row here says so in one line. The codes and
+their roles will be named on a page of their own, in a further part
+(#270).
 
 | # | Setting | Source | Code | Name | Files that hold it |
 |---|---|---|---|---|---|
@@ -841,15 +937,161 @@ its path, joined by ">" as under Under: Manual > Dark on light.
 |  |  | 0x004E | 2 | Prioritize precise flash control | D6: 8 |
 | 110 | Bracketing burst options | 0x004E | 1 | Enable | documented only |
 |  |  | 0x004E | 2 | Disable | D6: 8 |
-| 111 | Language | 0x004E | 4 | no name | D6: 8, Z 5: 4, Z fc: 2 |
+| 111 | Preview button | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 112 | Fn1 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 113 | Fn2 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 114 | Fn3 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 115 | Fn button for vertical shooting | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 116 | Vertical ISO sensitivity button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 117 | Protect/Fn4 button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 118 | AF-ON button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 119 | Sub-selector | 0x004E | 1 | Same as multi selector | Z 6II: 6 |
+|  |  | 0x004E | 2 | Focus point selection | D6: 8, D850: 8, Z 30: 4, Z 5: 4, Z 6: 8, Z 7: 8, Z 7II: 6, Z fc: 6 |
+| 120 | Sub-selector center | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 121 | DISP button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 122 | OK button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 123 | WB button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 124 | Playback button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 125 | Video record button | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 126 | AF-ON button for vertical shooting | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 127 | Metering button | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 128 | ISO sensitivity button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 129 | Exposure compensation button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 130 | Flash mode button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 131 | Lens Fn button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 132 | BKT button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 133 | Lens Fn2 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 134 | Lens control ring | 0x004E | 1 | Aperture | Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z fc: 6 |
+|  |  | 0x004E | 2 | Exposure compensation | documented only |
+|  |  | 0x004E | 3 | ISO sensitivity | documented only |
+|  |  | 0x004E | 4 | None | Z 7II: 6 |
+|  |  | menu block | 0 | None | Z6III at 01.00: 12 |
+|  |  | menu block | 1 | Focus (M/A) | documented only |
+|  |  | menu block | 2 | ISO sensitivity | documented only |
+|  |  | menu block | 3 | Exposure compensation | documented only |
+|  |  | menu block | 4 | Aperture | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine |
+| 135 | Live view | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 136 | OK button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 137 | WB button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 138 | Playback button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 139 | Frame advance | 0x004E | 1 | 10 frames | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | 0x004E | 2 | 50 frames | documented only |
+|  |  | 0x004E | 3 | Rating | documented only |
+|  |  | 0x004E | 4 | Protect | documented only |
+|  |  | 0x004E | 5 | Photos only | documented only |
+|  |  | 0x004E | 6 | Videos only | documented only |
+|  |  | 0x004E | 7 | Folder | documented only |
+| 140 | BKT button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 141 | Flash mode button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 142 | Lens Fn2 button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 143 | Lens Fn button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 144 | Shutter speed lock | 0x004E | 1 | ON | documented only |
+|  |  | 0x004E | 2 | OFF | D6: 8, D850: 8, Z 30: 4, Z 5: 4, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | menu block | 0 | OFF | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
+|  |  | menu block | 1 | ON | documented only |
+| 145 | Aperture lock | 0x004E | 1 | ON | documented only |
+|  |  | 0x004E | 2 | OFF | D6: 8, D850: 8, Z 30: 4, Z 5: 4, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | menu block | 0 | OFF | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
+|  |  | menu block | 1 | ON | documented only |
+| 146 | Autofocus setting | 0x004E | 1 | On | documented only |
+|  |  | 0x004E | 2 | Off | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | 0x004E | other | The documentation's three lists agree on the autofocus setting. They differ on the exposure setting, which a place marked "?" holds | — |
+| 147 | Aperture setting | 0x004E | 1 | Sub-command dial | D6: 8, D780: 4, D850: 8 |
+|  |  | 0x004E | 2 | Aperture ring | documented only |
+| 148 | Menus and playback | 0x004E | 1 | On | Z 6II: 6, Z 7: 8, Z fc: 1 |
+|  |  | 0x004E | 2 | On (picture review excluded) | documented only |
+|  |  | 0x004E | 3 | Off | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 7II: 6, Z fc: 5 |
+| 149 | Multi selector | 0x004E | 1 | Restart standby timer (D850) | documented only |
+|  |  | 0x004E | 2 | Do nothing | D6: 8, D850: 8 |
+| 150 | Exposure compensation | menu block | 0 | no name | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
+|  |  | menu block | other | The documentation gives no list, and the guides show a check box: no name | — |
+| 151 | Shutter speed/aperture | 0x004E | 1 | no name | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | 0x004E | other | Code 2 reverses the shutter speed and aperture in both of the documentation's lists, code 1 does not. The guides show a check box: no name | — |
+|  |  | menu block | 0 | no name | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
+|  |  | menu block | other | Code 1 reverses the shutter speed and aperture in both of the documentation's lists, code 0 does not. The guides show a check box: no name | — |
+| 152 | Release button to use dial | 0x004E | 1 | ON | documented only |
+|  |  | 0x004E | 2 | OFF | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+| 153 | Reverse indicators | 0x004E | 2 | no name | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | 0x004E | other | The guides show the two choices only as icons, plus or minus on the left: no name | — |
+| 154 | Live view button options | 0x004E | 1 | Enable | D6: 8, D850: 8 |
+|  |  | 0x004E | 2 | Enable (standby timer active) | documented only |
+|  |  | 0x004E | 3 | Disable | documented only |
+| 155 | Reverse ring for focus | 0x004E | 1 | OFF | Z 6II: 6, Z 7II: 6 |
+|  |  | 0x004E | 2 | ON | documented only |
+|  |  | menu block | 0 | OFF | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine |
+|  |  | menu block | 1 | ON | documented only |
+| 156 | Multi selector | 0x004E | 1 | Same as camera multi selector | D6: 8, Z 6II: 6, Z 7II: 6 |
+|  |  | 0x004E | 2 | Focus point selection | documented only |
+| 157 | Control ring response | menu block | 0 | High | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
+|  |  | menu block | other | Code 1, low in the documentation, is printed by no guide read | — |
+| 158 | Flick up | 0x004E | 1 | Rating | documented only |
+|  |  | 0x004E | 2 | Select to send (wired LAN/WT) (D6) | documented only |
+|  |  | 0x004E | 3 | Protect | documented only |
+|  |  | 0x004E | 4 | Voice memo | documented only |
+|  |  | 0x004E | 5 | None | D6: 8 |
+| 159 | Flick down | 0x004E | 1 | Rating | documented only |
+|  |  | 0x004E | 2 | Select to send (wired LAN/WT) (D6) | documented only |
+|  |  | 0x004E | 3 | Protect | documented only |
+|  |  | 0x004E | 4 | Voice memo | documented only |
+|  |  | 0x004E | 5 | None | D6: 8 |
+| 160 | Flick advance direction | 0x004E | 1 | Left←Right | Z 6II: 6 |
+|  |  | 0x004E | 2 | Left→Right | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 7II: 6, Z fc: 6 |
+| 161 | Prefer sub-selector center | 0x004E | 1 | OFF | D6: 8 |
+|  |  | 0x004E | 2 | ON | documented only |
+| 162 | Preview button | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 163 | Fn1 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 164 | Fn2 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 165 | Fn3 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 166 | Fn button for vertical shooting | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 167 | AF-ON button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 168 | Sub-selector center | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 169 | OK button | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 170 | AF-ON button for vertical shooting | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 171 | Shutter-release button | 0x004E | 1 | Take photos (Z 30) | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | 0x004E | 2 | Record videos | documented only |
+| 172 | Lens control ring | menu block | 0 | None | Z6III at 01.00: 12 |
+|  |  | menu block | 2 | ISO sensitivity | documented only |
+|  |  | menu block | 3 | Exposure compensation | documented only |
+|  |  | menu block | 4 | Power aperture | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine |
+|  |  | menu block | 5 | Hi-Res Zoom | documented only |
+| 173 | AF speed | 0x004E | 6 | no name | D780: 4, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | 0x004E | other | The documentation gives no list: no name | — |
+|  |  | menu block | 5 | no name | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
+|  |  | menu block | other | The documentation gives no list: no name | — |
+| 174 | When to apply | 0x004E | 1 | Always | D780: 4, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | 0x004E | 2 | Only while recording | documented only |
+|  |  | menu block | 0 | Always | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
+|  |  | menu block | 1 | Only while recording | documented only |
+| 175 | AF tracking sensitivity | 0x004E | 1 | 1 (High) | documented only |
+|  |  | 0x004E | 2 | 2 | documented only |
+|  |  | 0x004E | 3 | 3 | documented only |
+|  |  | 0x004E | 4 | 4 | D780: 4, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | 0x004E | 5 | 5 | documented only |
+|  |  | 0x004E | 6 | 6 | documented only |
+|  |  | 0x004E | 7 | 7 (Low) | documented only |
+|  |  | menu block | 0 | 1 (High) | documented only |
+|  |  | menu block | 1 | 2 | documented only |
+|  |  | menu block | 2 | 3 | documented only |
+|  |  | menu block | 3 | 4 | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
+|  |  | menu block | 4 | 5 | documented only |
+|  |  | menu block | 5 | 6 | documented only |
+|  |  | menu block | 6 | 7 (Low) | documented only |
+| 176 | Display pattern | 0x004E | 1 | Pattern 1 | Z 50: 2, Z 7: 8 |
+|  |  | 0x004E | 2 | Pattern 2 | Z fc: 2 |
+|  |  | 0x004E | 3 | Off | D6: 8, D780: 4, Z 30: 4, Z 5: 4, Z 6: 8, Z 6II: 6, Z 7II: 6, Z fc: 4 |
+| 177 | Highlight display threshold | 0x004E | 1 | 255 | documented only |
+|  |  | 0x004E | 2 | 248 | D6: 8, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
+|  |  | 0x004E | 7 | no name | Z 50: 2 |
+|  |  | 0x004E | other | Codes 3 to 8, 235 to 180 in the documentation. The guides print only 255 and the default, 248, and show the rest in a picture: no name | — |
+| 178 | Language | 0x004E | 4 | no name | D6: 8, Z 5: 4, Z fc: 2 |
 |  |  | 0x004E | 5 | no name | D7500: 4, D780: 4, Z 30: 2, Z 6II: 6, Z 7II: 6, Z fc: 4 |
 |  |  | 0x004E | 8 | no name | D850: 8, Z 30: 2 |
 |  |  | 0x004E | other | No guide names the languages as values: no name | — |
-| 112 | Monitor brightness | 0x004E | 3 | no name | Z 6II: 6 |
+| 179 | Monitor brightness | 0x004E | 3 | no name | Z 6II: 6 |
 |  |  | 0x004E | 6 | no name | D6: 8, D780: 4, Z 30: 4, Z 5: 4, Z 7II: 6, Z fc: 2 |
 |  |  | 0x004E | 9 | no name | Z fc: 4 |
 |  |  | 0x004E | other | The documentation gives no list: no name | — |
-| 113 | Information display | 0x004E, D6 | 1 | Auto (D6) | D6: 8 |
+| 180 | Information display | 0x004E, D6 | 1 | Auto (D6) | D6: 8 |
 |  |  | 0x004E, D6 | 2 | Manual > Dark on light (D6) | documented only |
 |  |  | 0x004E, D6 | other | Code 3, manual light on dark in the documentation: no guide prints Manual with Light on dark | — |
 |  |  | 0x004E, Z bodies to November 2021 | 1 | Dark on light | Z 5: 4, Z 7II: 6, Z fc: 5 |
@@ -857,9 +1099,9 @@ its path, joined by ">" as under Under: Manual > Dark on light.
 |  |  | 0x004E, D7500, D780, D850, Z 30 | 1 | no name | D7500: 4, D780: 4, D850: 8, Z 30: 2 |
 |  |  | 0x004E, D7500, D780, D850, Z 30 | 2 | no name | Z 30: 2 |
 |  |  | 0x004E, D7500, D780, D850, Z 30 | other | The documentation has two lists, the D6's and the Z bodies' to November 2021, and they name no code alike | — |
-| 114 | Save focus position | 0x004E | 1 | ON | documented only |
+| 181 | Save focus position | 0x004E | 1 | ON | documented only |
 |  |  | 0x004E | 2 | OFF | Z 30: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
-| 115 | Output resolution | 0x004E | 1 | Auto | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
+| 182 | Output resolution | 0x004E | 1 | Auto | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | 2160p (progressive) | documented only |
 |  |  | 0x004E | 3 | 1080p (progressive) | documented only |
 |  |  | 0x004E | 4 | 1080i (interlaced) | documented only |
@@ -871,26 +1113,26 @@ its path, joined by ">" as under Under: Manual > Dark on light.
 |  |  | menu block | 3 | 1080p (progressive) | documented only |
 |  |  | menu block | 4 | 1080i (interlaced) | documented only |
 |  |  | menu block | 5 | 720p (progressive) | documented only |
-| 116 | Output range | 0x004E | 1 | Auto | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 7II: 6, Z fc: 6 |
+| 183 | Output range | 0x004E | 1 | Auto | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | Limited range | documented only |
 |  |  | 0x004E | 3 | Full range | Z 6II: 6 |
-| 117 | Output data depth | 0x004E | 1 | 8 bit | D6: 8, D780: 4, Z 7II: 6 |
+| 184 | Output data depth | 0x004E | 1 | 8 bit | D6: 8, D780: 4, Z 7II: 6 |
 |  |  | 0x004E | 2 | 10 bit | Z 6II: 6 |
 |  |  | 0x004E | 5 | no name | D780: 4, Z 50: 2 |
 |  |  | 0x004E | other | Each D780 file records the tag twice, 5 and then 1. Code 5 is not documented | — |
-| 118 | N-Log/HDR (HLG) output options | 0x004E | 1 | no name | Z 50: 2, Z 6II: 6 |
+| 185 | N-Log/HDR (HLG) output options | 0x004E | 1 | no name | Z 50: 2, Z 6II: 6 |
 |  |  | 0x004E | 3 | Off | D6: 8, D780: 4, Z 7II: 6 |
 |  |  | 0x004E | other | Code 2, on in the documentation, may be N-Log or HDR (HLG): no name. Code 1 is not documented | — |
-| 119 | View assist | 0x004E | 1 | On | documented only |
+| 186 | View assist | 0x004E | 1 | On | documented only |
 |  |  | 0x004E | 2 | Off | D6: 8, D780: 4, Z 6II: 6, Z 7II: 6 |
-| 120 | Assign remote (WR) Fn button | 0x004E | 10 | by the rule below | Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
+| 187 | Assign remote (WR) Fn button | 0x004E | 10 | by the rule below | Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 11 | no name | D850: 8 |
 |  |  | 0x004E | 12 | by the rule below | D6: 8, D780: 4 |
 |  |  | 0x004E | 13 | no name | D7500: 4 |
 |  |  | 0x004E | other | A role of the remote's Fn button, by the documentation's lists for the D6 and for Z bodies up to November 2021. Names as the Z 9's guide writes roles, such as AF-ON. On the D7500, D780, D850 and Z 30, no name | — |
-| 121 | USB power delivery | 0x004E | 1 | ON | Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
+| 188 | USB power delivery | 0x004E | 1 | ON | Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | OFF | documented only |
-| 122 | Energy saving (photo mode) | 0x004E | 1 | ON | Z 30: 4, Z 5: 4, Z 6II: 6, Z fc: 6 |
+| 189 | Energy saving (photo mode) | 0x004E | 1 | ON | Z 30: 4, Z 5: 4, Z 6II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | OFF | Z 7II: 6 |
 
 
@@ -903,7 +1145,7 @@ several sources, so the table counts both.
 | Why | Rows of the documentation | Names |
 |---|---|---|
 | The documentation marks the place "?": its author is not sure of it | 503: 0x004E 37, Z 8 01.00 132, Z 9 01.00 114, Z 9 05.30 160, Z6III 01.00 60 | 198 |
-| A custom setting of f or g: the next part of this page | 173: 0x004E 66, Z 8 01.00 24, Z 9 01.00 25, Z 9 05.30 38, Z6III 01.00 20 | 82 |
+| No menu item found for it: an item of the dialog of the role Recall shooting functions, which no guide names one by one | 10: 0x004E 10 | 10 |
 | A copy of a value raw-files already reads: the AF-area mode (AFInfo2) | 5: 0x004E 1, Z 8 01.00 1, Z 9 01.00 1, Z 9 05.30 1, Z6III 01.00 1 | 1 |
 | A copy of a value raw-files already reads: auto ISO (bit 5 of 0x0089) | 4: Z 8 01.00 1, Z 9 01.00 1, Z 9 05.30 1, Z6III 01.00 1 | 1 |
 | A copy of a value raw-files already reads: the flash's control (0x0009) | 4: Z 8 01.00 1, Z 9 01.00 1, Z 9 05.30 1, Z6III 01.00 1 | 1 |
@@ -920,7 +1162,10 @@ several sources, so the table counts both.
 | Before byte 156 of my Z 9's menu block at 05.30, where no file shows where the firmware added its four bytes | 2: Z 9 05.30 2 | 2 |
 | No menu item found for it: high-speed frame capture, a release mode (C15 to C120) | 2: Z 8 01.00 1, Z6III 01.00 1 | 1 |
 | No menu item found for it: one value of the video white balance, Same as photo settings; the record holds none of the others | 1: 0x004E 1 | 1 |
+| Named by an icon that Nikon's menus spell in more than one way: the D6's, D780's and D850's item for the power switch's backlight | 1: 0x004E 1 | 1 |
 | A copy of a value raw-files already reads: silent photography (0x00BF) | 1: 0x004E 1 | 1 |
+| No menu item found for it: part of the value of Flick up: the rating that Rating gives | 1: 0x004E 1 | 1 |
+| No menu item found for it: part of the value of Flick down: the rating that Rating gives | 1: 0x004E 1 | 1 |
 | No measured file holds the tag: 0x0171, the exposure kept with a teleconverter. No body is known to write it. The menu blocks give the Z 9's Keep exp. when f/ changes | 1: 0x004E 1 | 1 |
 | No menu item found for it: the guides of the Z 30 and Z fc, the bodies that record it, have no such item | 1: 0x004E 1 | 1 |
 | No menu item found for it: the documentation gives neither a meaning nor values | 1: Z6III 01.00 1 | 1 |
