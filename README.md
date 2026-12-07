@@ -301,15 +301,16 @@ user-visible changes.
 
 - **Phil Harvey**, the creator of [ExifTool](https://exiftool.org/).
   raw-files learned most of what the format notes record of the Nikon
-  and Sony MakerNotes from its published tag documentation. The program,
-  run on the sample files as an independent reader, has checked what
-  raw-files reads again and again. None of its code or tables is in
+  and Sony MakerNotes from its published tag documentation, and its Perl
+  source was read to settle facts the documentation left open. The
+  program, run on the sample files as an independent reader, has checked
+  what raw-files reads again and again. None of its code or tables is in
   raw-files, which is written from the notes under its clean-room rule
   ([ADR013](docs/architecture-decisions/adr013-clean-room-and-third-party-code.md)).
 - The **exiv2** project. The notes also draw on its
-  [MakerNote documentation](https://exiv2.org/makernote.html). Its
-  metadata listings on raw.pixls.us say which version of a block each
-  body writes.
+  [MakerNote documentation](https://exiv2.org/makernote.html), and its
+  source was read as ExifTool's was. Its metadata listings on
+  raw.pixls.us say which version of a block each body writes.
 - **Laurent Clévy**, for the
   [NEF file format notes](http://lclevy.free.fr/nef/). They are the
   backbone of what the notes record of the NEF container: its byte
@@ -318,10 +319,11 @@ user-visible changes.
 - The other community notes the format pages cite, among them the
   pixls.us forum threads, ozhiker's Nikon tag notes and DPReview's
   article on Nikon's white balance encryption.
-- The open-source decoders whose source was read to settle facts about
-  the formats: **dcraw**, **LibRaw**, **rawspeed**, **rawler** and
-  **libopenraw**. Reading them taught what a published description did
-  not say. None of their code was copied or translated, whatever its
+- The open-source readers whose source was read to settle facts about
+  the formats: **dcraw**, **LibRaw**, **rawspeed**, **rawler**,
+  **rawloader**, **libopenraw**, **metadata-extractor** and Graphite's
+  **rawkit**. Reading them taught what a published description did not
+  say. None of their code was copied or translated, whatever its
   license. Every fact learned from them went through the notes and a
   sample file before it was coded, under the same clean-room rule
   ([ADR013](docs/architecture-decisions/adr013-clean-room-and-third-party-code.md)).

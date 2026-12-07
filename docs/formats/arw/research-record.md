@@ -26,7 +26,8 @@ roadmap's capabilities:
 The research also had to establish three practical points:
 
 - which existing references raw-files may learn from or reuse under its
-  MIT OR Apache-2.0 license, and which legal questions are open;
+  license at the time, MIT OR Apache-2.0, and which legal questions are
+  open;
 - what test data exists, and which of it may be committed or downloaded;
 - what has gone wrong in other Sony parsers.
 

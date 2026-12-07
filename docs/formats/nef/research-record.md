@@ -24,7 +24,7 @@ format that raw-files needs for three of the roadmap's capabilities:
 The research also had to establish two practical points:
 
 - which existing references raw-files may learn from or reuse under its
-  MIT OR Apache-2.0 license;
+  license at the time, MIT OR Apache-2.0;
 - what test data exists, and what has gone wrong in other NEF parsers.
 
 ## Method

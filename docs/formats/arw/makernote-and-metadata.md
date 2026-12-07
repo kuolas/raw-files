@@ -68,12 +68,14 @@ of MakerNote tag 0xB000 where it matters ("3 3 3 0").
 ## Licenses
 
 Every mature Sony implementation is GPL, LGPL, CDDL or Artistic licensed
-(ExifTool, exiv2, LibRaw, rawspeed, rawler, libopenraw), which is
-incompatible with the raw-files MIT OR Apache-2.0 license, or is dcraw, whose
+(ExifTool, exiv2, LibRaw, rawspeed, rawler, libopenraw), or is dcraw, whose
 position is informal (see
-[licenses-and-references.md](licenses-and-references.md)). This page
-therefore restates algorithms in prose; do not paste code or tables from
-those projects into raw-files. [P]
+[licenses-and-references.md](licenses-and-references.md)). raw-files, under
+GPL-3.0-or-later, takes no code or table from any of them, whatever their
+license allows
+([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
+This page therefore restates algorithms in prose; do not paste code or
+tables from those projects into raw-files. [P]
 
 Neither cipher needs a copied table. The substitution cipher's inverse is
 computed from its formula ([section 4](#4-the-makernote-substitution-cipher)),
