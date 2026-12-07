@@ -3704,7 +3704,8 @@ here holds. By the rule of section 4, on these files, public / mine:
 What the library gives, read on 2026-12-02 from the 289 NEF and NRW
 files of raw.pixls.us by
 [the local corpus test](../../TESTING.md#the-local-corpus-test), the
-lens's firmware by a program of its own: **[F]**
+lens's firmware by a program of its own, and the menu settings on
+2026-12-07: **[F]**
 
 | Value | Files |
 |---|---|
@@ -3716,6 +3717,9 @@ lens's firmware by a program of its own: **[F]**
 | The place in a burst, from the plain 0x0056 | 15; the other 26 that hold the record hold 0, a picture taken alone |
 | The roll | 11, of which 7 with the pitch and the yaw; on the 2 turned files it agrees with the orientation |
 | A Z lens's firmware | 81 |
+| The menu settings, from ShotInfo's menu block | 18: 3 Z 8, 3 Z 9 and 12 Z6III, all at 01.00; none left out at the gate or by the check ([section 7](#7-lensdata-and-shotinfo)) |
+| The menu settings, from the plain 0x004E | 68, of 12 bodies ([section 8.12](#812-menu-settings)) |
+| Diffraction compensation, from the menu block | 18, each On |
 
 ### 12.5 What the view leaves out
 
@@ -3747,6 +3751,7 @@ lens's firmware by a program of its own: **[F]**
 | The Z f's menu block | ShotInfo | 3 / 0 | its offset at byte 160 gives no block inside ShotInfo |
 | The menu block of the Z 30, Z50II and Z5II | ShotInfo | 24 / 0 | no layout is documented |
 | A firmware not measured | the menu block of the Z 8, Z 9 and Z6III | 0 / 0 | the block is read only at the firmware section 7 lists: a later one may move its fields (ADR025) |
+| A JPEG that editing software saved again | the menu block of the Z 8, Z 9 and Z6III | 0 / 20, my Z 9's JPEGs in my corpus subset; my full sets not counted | Software names the editor, so the firmware is not known ([section 7](#7-lensdata-and-shotinfo)) |
 | Interval and Intervals×shots/interval | the menu block: two or three 32-bit numbers each | 18 / 14,609 | one setting of the list gives one number ([menu-settings.md](menu-settings.md), section 5) |
 | The Z 9's two fields before byte 156, at 05.30 | the menu block: high-speed frame capture at byte 72, the multiple exposure mode at 154 | 0 / 14,609 | no file shows where before byte 156 the firmware added its four bytes; the mode is a copy of 0x00B0 |
 | The menu block's copies | the image area, auto ISO, the time zone, multiple exposure, the metering mode, auto distortion control and silent photography, where a layout has them | 18 / 14,609 | each repeats a plain value, which stays its source; each is a check of the block |

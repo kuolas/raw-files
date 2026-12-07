@@ -106,6 +106,38 @@ Z 9 at 05.30. Of the public files, 68 of 12 bodies hold 0x004E. 18, all
 at 01.00, hold a menu block that is read: 3 Z 9, 3 Z 8 and 12 Z6III
 files.
 
+**What the list gives.** raw-files' list was read on 7 December 2026,
+by the [local corpus test](../../TESTING.md#the-local-corpus-test) and
+a program of my own over the library, from the same public files and
+my own **[F]**. Each file takes its list from one place. All files of
+one body and firmware give lists of the same length:
+
+| Body | Firmware | Place | Files | Settings in each list |
+|---|---|---|---|---|
+| D6 | 01.11 | 0x004E | 8 | 126 |
+| D7500 | 1.00 | 0x004E | 4 | 64 |
+| D780 | 01.00 | 0x004E | 4 | 91 |
+| D850 | 1.00 | 0x004E | 8 | 92 |
+| Z 5 | 01.01 | 0x004E | 4 | 95 |
+| Z 6 | 02.00 | 0x004E | 8 | 79 |
+| Z 6II | 01.00 | 0x004E | 6 | 108 |
+| Z 7 | 01.00 | 0x004E | 8 | 79 |
+| Z 7II | 01.00 | 0x004E | 6 | 108 |
+| Z 30 | 01.00 | 0x004E | 4 | 95 |
+| Z 50 | 01.00 | 0x004E | 2 | 66 |
+| Z fc | 01.00, 01.70 | 0x004E | 2, 4 | 97 |
+| Z 8 | 01.00 | menu block | 3 | 85 |
+| Z 9 | 01.00 | menu block | 3 | 79 |
+| Z 9 | 05.30 | menu block | 19 of my corpus subset | 96 |
+| Z6III | 01.00 | menu block | 12 | 74 |
+
+The D780's files record Output data depth twice, with two values, so
+their list leaves it out (§4). No file read here at one of the four
+pairs fails the menu block's gate or check. 20 JPEGs of my Z 9 in my
+corpus subset are left out at the gate: editing software saved them again and wrote its own name in
+Software, so their firmware is not known
+([the NEF notes, section 7](makernote-and-metadata.md#7-lensdata-and-shotinfo)).
+
 Each value carries a mark, as in the NEF notes
 ([section 8.10](makernote-and-metadata.md#810-more-capture-settings)):
 
