@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # check-series.sh — build and test every commit on this branch, so that every
 # commit landing on master is known to be green (CONTRIBUTING.md §Making a
 # change). Runs in a throwaway worktree; your checkout is untouched.

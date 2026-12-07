@@ -346,16 +346,21 @@ format notes record.
 
 Copyright (C) 2026 Alvaro Kuolas and the raw-files contributors.
 
-raw-files is licensed under either of
+raw-files is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version. It is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+[LICENSE](LICENSE) for the full text.
 
-- the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
-  <https://www.apache.org/licenses/LICENSE-2.0>), or
-- the MIT license ([LICENSE-MIT](LICENSE-MIT) or
-  <https://opensource.org/licenses/MIT>),
+raw-files takes the license of the projects it studied: most of the
+readers whose documentation and source it read for facts are under the
+GPL or the LGPL, and GPL-3.0 is a license all of them can meet (the
+license decision, [ADR002](docs/architecture-decisions/adr002-license-mit-or-apache-2.md)).
+Releases up to 0.10.0, and the repository before the change, were
+published under MIT OR Apache-2.0, and copies of them keep those terms.
 
-at your option.
-
-Unless you explicitly state otherwise, any contribution intentionally
-submitted for inclusion in raw-files by you, as defined in the Apache-2.0
-license, shall be dual licensed as above, without any additional terms or
-conditions.
+Any contribution you submit for inclusion in raw-files is licensed under
+the same terms, GPL-3.0-or-later, without any additional terms or
+conditions; a contribution offered under other terms cannot be accepted.

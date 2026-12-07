@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The IPTC block a camera file embeds, through the public API: where each
 //! format holds it, which copy stands, and what gives none.

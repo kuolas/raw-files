@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Nikon MakerNote's CropHiSpeed, and placing a focus point on a crop:
 //! a recorded position on the cropped picture, and the points a record

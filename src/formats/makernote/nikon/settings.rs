@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The camera settings in the Nikon MakerNote: the white balance with its
 //! preset slot, the shutter used, the image area, the raw size and

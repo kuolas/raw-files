@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The ciphers on arbitrary bytes: Sony's substitution, and Nikon's key
 //! searched for in clues and its records decrypted.

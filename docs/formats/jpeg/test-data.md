@@ -22,7 +22,7 @@ Claims carry the confidence tags of the JPEG notes
 | Camera makers' sample galleries | All rights reserved or non-commercial terms, as usually stated; the terms of each were not read. [I] | No. |
 | Stock-photo sites (Unsplash, Pexels, Pixabay) | Licenses of their own, not Creative Commons, and their downloads are re-encoded. [S] | No. |
 | Files I made | Mine to license. | Yes, as stripped fixtures (section 4.2), with provenance in [`tests/fixtures/README.md`](../../../tests/fixtures/README.md). |
-| Fixtures built in code | The project's own, MIT OR Apache-2.0. | Built by the tests; nothing to commit. |
+| Fixtures built in code | The project's own, GPL-3.0-or-later. | Built by the tests; nothing to commit. |
 
 The repository never holds a file whose license is unclear, however small.
 
@@ -223,7 +223,7 @@ zeroed in place, so that no offset moves;
 the XMP segment is dropped; and every image (the main image, the
 thumbnail and the two MPF images) is replaced by a stub JPEG of the same
 frame size. Each file is 69,998 bytes, 65,536 of them the Exif segment.
-They are published under MIT OR Apache-2.0 like the other fixtures, with
+They are published under GPL-3.0-or-later like the other fixtures, with
 their provenance and SHA-256 in
 [`tests/fixtures/README.md`](../../../tests/fixtures/README.md). [F]
 

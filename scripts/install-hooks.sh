@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # install-hooks.sh — enable the optional git hooks in .githooks/ for this
 # checkout (core.hooksPath), and set pull.ff=only.
 #

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Nikon D600's 39 autofocus points, where each lies on the D600's
 //! full-size output, 6016 by 4016 pixels.

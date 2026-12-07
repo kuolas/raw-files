@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Nikon MakerNote reader: the small preview JPEG the MakerNote keeps,
 //! and what it records of the picture that the standard tags lack.

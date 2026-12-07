@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Previews: the images a camera writes into a file to show the picture,
 //! such as the JPEGs beside a RAW file's raw data or the smaller copies a

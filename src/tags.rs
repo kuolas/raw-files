@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The numbers of the tags [`Entry::name`](crate::Entry::name) has a name
 //! for, one module per kind of directory.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Photoshop's image resources: the list in which Photoshop and the editors
 //! after it keep, among much else, the IIM block.

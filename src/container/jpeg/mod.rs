@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The JPEG container: the marker segments of a JPEG stream, as far as
 //! raw-files reads them. Nothing here decodes an image.

@@ -371,7 +371,7 @@ the full text as it applies here is in
 short:
 
 - **You are accountable.** You are always the author. You vouch for the
-  quality, license compliance (MIT OR Apache-2.0) and usefulness of
+  quality, license compliance (GPL-3.0-or-later) and usefulness of
   everything you submit, however it was produced.
 - **Disclose.** You must disclose AI use when a significant part of the
   contribution is taken from a tool without changes. You should disclose
@@ -474,7 +474,7 @@ A few conventions:
   The library's normal build then leaves it out, so any other caller
   fails that build until the mark is removed.
 - **New source files start with the license header:**
-  `// SPDX-License-Identifier: MIT OR Apache-2.0`.
+  `// SPDX-License-Identifier: GPL-3.0-or-later`.
 - **Decisions that would surprise someone reading only the code** get a short
   Architecture Decision Record in
   [docs/architecture-decisions/](docs/architecture-decisions/README.md).
@@ -611,9 +611,9 @@ and expect to be asked for them.
 
 ## License of contributions
 
-raw-files is licensed under the [MIT license](LICENSE-MIT) or the
-[Apache License, Version 2.0](LICENSE-APACHE), at your option. Unless you
-explicitly state otherwise, any contribution you intentionally submit for
-inclusion in raw-files, as defined in the Apache-2.0 license, is licensed under
-the same terms, without any additional terms or conditions. There is no
+raw-files is licensed under the [GNU General Public License](LICENSE),
+version 3 or (at your option) any later version. Any contribution you
+submit for inclusion in raw-files is licensed under the same terms,
+without any additional terms or conditions; a contribution offered under
+other terms cannot be accepted. There is no
 contributor license agreement (CLA), and you keep the copyright to your work.

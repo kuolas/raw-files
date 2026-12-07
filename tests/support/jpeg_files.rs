@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Whole JPEG files, laid out as cameras and editors write them, so that
 //! the JPEG reader's tests, the robustness tests and the fuzz seeds open the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The error type: what went wrong, by category, and where in the file;
 //! and the crate's rule for damage, [`skip_damage`], which turns damage in

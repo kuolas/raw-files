@@ -26,7 +26,7 @@ these principles:
 
 - **Accountability.** You MUST take responsibility for your contribution: by
   submitting it you vouch for its quality, its license compliance (it must be
-  contributable under MIT OR Apache-2.0) and its usefulness. Every
+  contributable under GPL-3.0-or-later) and its usefulness. Every
   contribution, whether written by a person or with the help of an LLM or
   other generative AI tool, must meet the project's standards. The
   contributor is always the author and is fully accountable for all of it.

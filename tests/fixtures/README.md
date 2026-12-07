@@ -392,7 +392,8 @@ placed on each picture in the frame or the window its point takes.
 ## License and changes
 
 I, who took the photographs, publish these files under the
-repository's license, MIT OR Apache-2.0, at your option.
+repository's license, GPL-3.0-or-later. Copies taken while the
+repository was under MIT OR Apache-2.0 keep those terms.
 
 The Z 9's NEF files were made on 2026-10-20, its JPEG files on
 2026-10-22, the D600's NEF files on 2026-10-27, its JPEG on

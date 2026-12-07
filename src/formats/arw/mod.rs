@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Sony ARW reader: how the crate recognizes a Sony RAW file, and how
 //! it finds the file's previews and reads its metadata.

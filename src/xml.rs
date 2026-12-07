@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The XML reader: the part of XML that XMP uses, read into a tree of
 //! elements, attributes and text, with every name resolved to its

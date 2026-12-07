@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The JPEG file's segments on arbitrary bytes: the walk over them, the
 //! TIFF structure of the Exif segment with every value of every IFD, and

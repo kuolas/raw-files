@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Where the integration tests find the real sample files of
 //! `tests/samples.tsv`, which files of each format the list names, and the

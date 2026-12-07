@@ -15,7 +15,7 @@ Claims carry the confidence tags of the NEF notes
 | Source | License status | Commit to the repository? |
 |---|---|---|
 | raw.pixls.us | The upload form asks contributors to release files under CC0. The site also offers a view of "non-CC0 samples", so the archive is mixed, and files inherited from rawsamples.ch were originally largely CC BY-NC-SA. The file listing carries no per-file license. [1][2] **[P]** / **[S]** | Only a file whose license you confirmed as CC0 through the site's license view, and only if small. Normally download in CI instead (section 2). |
-| rawsamples.ch (the earlier archive) | Mostly CC BY-NC-SA 2.5 CH per contributor; the site was damaged in 2016 and replaced by raw.pixls.us. [3] **[S]** | No. The non-commercial and share-alike terms do not fit `MIT OR Apache-2.0`. |
+| rawsamples.ch (the earlier archive) | Mostly CC BY-NC-SA 2.5 CH per contributor; the site was damaged in 2016 and replaced by raw.pixls.us. [3] **[S]** | No. The non-commercial and share-alike terms do not fit `GPL-3.0-or-later`. |
 | Camera-review galleries (Imaging Resource, DPReview) | Proprietary, all rights reserved; terms not read. [I] | No, and do not redistribute. Manual experiments only. |
 | ExifTool sample images | No license stated. The site says they are JPEG-only, with the main image replaced "to avoid copyright problems". The repository's `t/images` likewise states none. [4] **[P]** | No. Treat as unlicensed; use locally if at all. |
 | Fuzzing corpora from other projects | Seeds come from those projects' test data, so their licenses are unknown. [5] **[S]** | No. Generate our own corpus from our own fixtures. |

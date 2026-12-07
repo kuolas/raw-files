@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # fetch-samples.sh — download the real sample files that the tests read when
 # they are present (docs/TESTING.md §The sample files). The list is
 # tests/samples.tsv: one file per line, pinned by its SHA-256, each with the

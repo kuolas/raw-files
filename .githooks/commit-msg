@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # commit-msg — check a commit message against CONTRIBUTING.md §Commit messages.
 # CI runs this same file over every commit of a pull request, with
 # COMMIT_MSG_STORED=1; scripts/test-hooks.sh tests it.

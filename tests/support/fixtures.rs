@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Where the integration tests find the files committed in
 //! `tests/fixtures/`: real files of my own Z 9 and D600, stripped of their

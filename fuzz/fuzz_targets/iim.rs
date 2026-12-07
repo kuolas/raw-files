@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! An IIM block on arbitrary bytes: the dataset reader, and every dataset
 //! and IPTC Core value of the block read.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The URIs of the XMP namespaces of the rating, the label, IPTC Core and
 //! two qualifiers, so that a lookup says what it looks for.

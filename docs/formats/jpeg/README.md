@@ -126,7 +126,7 @@ hand are listed the same way in
 
 ## License hygiene
 
-raw-files is MIT OR Apache-2.0 ([ADR002](../../architecture-decisions/adr002-license-mit-or-apache-2.md))
+raw-files is GPL-3.0-or-later ([ADR002](../../architecture-decisions/adr002-license-mit-or-apache-2.md))
 and a clean-room implementation ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
 These pages restate the standards in their own words, citing section and
 page, and quote at most a few words of them; they copy no code and no

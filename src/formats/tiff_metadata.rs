@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The metadata reader that the TIFF-based formats share: it reads what the
 //! camera recorded about a picture from the standard TIFF and Exif tags.

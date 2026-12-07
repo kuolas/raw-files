@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # pre-push — refuse a direct push to master and any merge commit in the pushed
 # range, then run the fast checks (cargo fmt, cargo clippy) on each commit the
 # push adds, as it was committed. A fix left in the working tree does not

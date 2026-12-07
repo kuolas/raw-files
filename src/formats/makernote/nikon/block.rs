@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Nikon MakerNote's block: its layouts, the MakerNote IFD and the
 //! PreviewIFD read from it, and the PreviewIFD's JPEG as a candidate

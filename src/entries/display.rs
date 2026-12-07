@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A short text form of a [`Value`], for people to read: [`ValueDisplay`],
 //! which [`Value::display`] gives.

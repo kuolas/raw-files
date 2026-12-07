@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Tests of the whole TIFF reader on damaged files; this module holds no
 //! code of the reader itself.

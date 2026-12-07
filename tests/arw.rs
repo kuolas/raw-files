@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The ARW reader from outside the crate, on files laid out like each
 //! generation of Sony's RAW family (see [`support::arw`]): what each opens

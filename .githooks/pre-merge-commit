@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # pre-merge-commit — refuse to create a merge commit, on any branch.
 # History is linear (CONTRIBUTING.md §Making a change): bring a branch up to
 # date with `git rebase origin/master`. Fast-forwards create no merge commit
