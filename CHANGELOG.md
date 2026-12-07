@@ -953,6 +953,16 @@ does. An entry that can break a caller opens with **Breaking:**.
     D780 gives no Output data depth. Some codes the notes name by a
     rule have no name yet
     ([#273](https://github.com/kuolas/raw-files/issues/273)).
+  - It is also read from the menu block of the encrypted ShotInfo of
+    the Z 9 at firmware 01.00 and 05.30, and of the Z 8 and the Z6III at
+    01.00: 74 to 96 settings, among them Diffraction compensation and
+    the playback buttons' roles. The block is read only at those
+    firmware texts, at the block's measured length, and where its
+    copies of the image area, auto ISO and time zone agree with the
+    file's plain values; a later firmware may move its settings. A file
+    whose block passes takes its list from the block alone.
+  - Interval and Intervals×shots/interval, each held in two or three
+    numbers, are not read.
 
 ### Changed
 

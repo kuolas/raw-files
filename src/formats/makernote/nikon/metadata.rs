@@ -180,6 +180,18 @@ pub(super) fn world_time(makernote: &MakerNote) -> Option<i16> {
     i16::try_from(offset).ok()
 }
 
+/// The time zone that `makernote`'s WorldTime
+/// ([`WORLD_TIME`](super::WORLD_TIME)) records, in minutes east of UTC,
+/// without its daylight-saving hour: the zone set in the camera's menu,
+/// which a Z body's menu block keeps a copy of. `None` when the tag is
+/// missing or breaks its rule. The zone is read in the MakerNote's byte
+/// order.
+pub(super) fn world_zone(makernote: &MakerNote) -> Option<i16> {
+    let ifd = makernote.tagged()?;
+    let [zone0, zone1, _daylight_saving, _date_format] = ifd.held(rules::WORLD_TIME)?;
+    Some(ifd.order().u16([zone0, zone1]).cast_signed())
+}
+
 /// The version text that tag 0x0056 starts with on every measured file.
 const BURST_RECORD_VERSION: &[u8; 4] = b"0100";
 

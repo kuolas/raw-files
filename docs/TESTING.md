@@ -47,9 +47,10 @@ and runs none of them.
 | `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/cipher.rs` | Writes the seeds of the `decipher` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_settings.rs` | Writes the seeds of the `menu_settings` fuzz target again | The same command |
+| `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_block.rs` | Writes the seeds of the `menu_block` fuzz target again | The same command |
 
-The five seed writers run after a fixture, a stub, a packet or a record
-changes; the command, from the repository root, runs all five.
+The six seed writers run after a fixture, a stub, a packet or a record
+changes; the command, from the repository root, runs all six.
 [`fuzz/seeds/README.md`](../fuzz/seeds/README.md) says what the seeds
 are.
 
@@ -177,7 +178,7 @@ rustup toolchain install nightly
 cargo install cargo-fuzz
 ```
 
-There are nine targets:
+There are ten targets:
 
 | Target | What it reads | Its seeds |
 |---|---|---|
@@ -190,6 +191,7 @@ There are nine targets:
 | `photoshop` | The input as a list of Photoshop's image resources: the walk that finds the IIM block, then the block read as `iim` reads one | `fuzz/seeds/photoshop` |
 | `decipher` | The input deciphered whole by Sony's cipher, then split into a Nikon file's clues and records: the key searched for, and each record decrypted with it | `fuzz/seeds/decipher` |
 | `menu_settings` | The input as Nikon's plain record of menu settings, 0x004E: a first byte that picks the body and the byte order, then the head and the records, each setting named for that body | `fuzz/seeds/menu_settings` |
+| `menu_block` | The input as a Z body's decrypted menu block: a first byte that picks the layout and which plain values the file records, seven bytes of plain values, then the block, checked and read | `fuzz/seeds/menu_block` |
 
 The seeds are a few valid files, committed in
 [`fuzz/seeds/`](../fuzz/seeds/README.md), which says what each folder

@@ -47,7 +47,7 @@ use std::ops::Range;
 pub(crate) use makernote::Cipher;
 use makernote::{Picture, Reader, points};
 #[cfg(any(test, fuzzing))]
-pub(crate) use makernote::{fuzz_ciphers, fuzz_menu_settings};
+pub(crate) use makernote::{fuzz_ciphers, fuzz_menu_block, fuzz_menu_settings};
 
 use crate::container::Structure;
 use crate::container::jpeg::{Segments, photoshop};

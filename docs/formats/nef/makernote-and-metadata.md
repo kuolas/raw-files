@@ -637,7 +637,7 @@ they hold value by value, where the files check it
   as recorded and raw-files names a lens from
   ([lens names](../lens-names.md)), and a Z lens's firmware;
 - from ShotInfo, the camera's roll, pitch and yaw, and a Z body's menu
-  settings, as it will, on four pairs of body and firmware.
+  settings, on four pairs of body and firmware.
 
 Every count below is public / mine unless it says otherwise, measured
 on 2026-11-29 through each file's key
@@ -827,7 +827,9 @@ allocations. [S][1][3][7] Its versions and lengths are in
 **The menu block of a Z body.** A Z body keeps a block of its menu
 settings in ShotInfo, and the block's place is a 32-bit little-endian
 offset in the record's head. The head's count of offsets is at byte
-36, and the offsets follow from byte 40. [S][1]
+36, and the offsets follow from byte 40. [S][1] The head counts 27
+offsets on every Z 8 and Z 9 file measured, and 29 on every Z6III file.
+**[F]**
 
 | Bodies | The menu block's offset | Its settings start |
 |---|---|---|
@@ -920,20 +922,96 @@ byte 48, also gives an image area. It agrees with 0x001B on the Z 5,
 Z 6II, Z 7II, Z 50, Z fc and Z f. It differs on all 16 Z 6 and Z 7
 files, whose ShotInfo is 0800. It is a copy, and not read.
 
-raw-files will read the block on the four pairs alone
+**Where the block ends.** The block runs from its offset to the next
+part of ShotInfo: the smallest offset the head counts that is larger
+than the block's, or ShotInfo's end where none is. On every file of the
+four pairs, measured again on 2026-12-07, ShotInfo's end ends it: 18
+public files and the 19 files of my Z 9 at 05.30 in my corpus subset,
+17 NEF and 2 JPEG. So the block's length rests on ShotInfo's last
+bytes, and the table's lengths hold on every file of each pair. **[F]**
+
+**How the block's numbers are stored.** Every number wider than a byte
+is little-endian, as the 32-bit number at the block's byte 16 is on
+every file: 236, 248 and 252. Two settings the list reads are wider:
+the exposure delay, a 16-bit number on the Z 8 and a 32-bit fixed-point
+number on the Z 9 at 05.30 [S][1]. Every file holds 0 there, which reads
+the same in either order, so no file confirms their order. The
+fine-tuning of each metering mode is a signed byte [S][1].
+
+**The checked fields' places**, counted from the settings' start, each
+one byte [S][1], on the Z 9 at 05.30 4 bytes after the documented
+place:
+
+| Pair | Image area | Auto ISO | Time zone |
+|---|---|---|---|
+| Z 9 01.00 | 308 | 322 | 1428 |
+| Z 9 05.30 | 332 | 346 | 1504 |
+| Z 8 01.00 | 324 | 338 | 1684 |
+| Z6III 01.00 | none in the layout | 648 | 2302 |
+
+- The image area's codes are 0 FX, 1 DX, 4 16:9 and 8 1:1 [S][1]. A mode
+  of 0x001B that the list above names no area for checks nothing.
+- Auto ISO is 0 for off and 1 for on [S][1].
+- The time zone's code names a zone [S][1]. Where 0x0024's zone is on
+  the list, the block must hold its code; where the block's code is on
+  the list, 0x0024 must hold its zone. The list leaves out some zones,
+  such as +07:00 and +09:30: where neither is on it, the zone checks
+  nothing, and the file rests on its image area and auto ISO, on the
+  Z6III on auto ISO alone:
+
+| Code | Zone | Code | Zone |
+|---|---|---|---|
+| 3 | +10:00 | 19 | +00:00 |
+| 5 | +09:00 | 20 | -01:00 |
+| 6 | +08:00 | 21 | -02:00 |
+| 10 | +05:45 | 22 | -03:00 |
+| 11 | +05:30 | 23 | -03:30 |
+| 12 | +05:00 | 24 | -04:00 |
+| 13 | +04:30 | 25 | -05:00 |
+| 14 | +04:00 | 26 | -06:00 |
+| 15 | +03:30 | 27 | -07:00 |
+| 16 | +03:00 | 28 | -08:00 |
+| 17 | +02:00 | 29 | -09:00 |
+| 18 | +01:00 | 30 | -10:00 |
+
+  0x0024's zone is compared without its daylight-saving hour.
+
+raw-files reads the block on the four pairs alone
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)):
 
-- where IFD0's Software gives one of the four firmware texts, and
-  ShotInfo carries the version above;
-- where the block lies inside ShotInfo, and its settings' start inside
-  the block;
-- where the file's own checked fields agree with its plain values. A
-  plain value the file lacks checks nothing; a file that lacks them all
-  gives no setting from the block.
+- where IFD0's Software gives one of the four firmware texts, such as
+  `Ver.05.30`, the Model names the pair's body, and ShotInfo carries
+  the version above;
+- where the head counts the block's offset, at most 64 offsets, and
+  the offset points past the head and inside ShotInfo;
+- where the block has the length the table gives its pair. Bytes a
+  later firmware adds would change it, even behind the last field a
+  file can check;
+- where, on the Z 8 and Z 9, the number at the block's byte 16 is the
+  settings' start the table gives its pair, since another start would
+  move every setting and every checked field;
+- where every setting and every checked field lie inside the block;
+- where the file's own image area, auto ISO and time zone agree with
+  0x001B's mode, bit 5 of 0x0089 and 0x0024's zone. A plain value the
+  file lacks checks nothing; a file that lacks them all gives no setting
+  from the block.
 
 The record's version does not stand in for the firmware here. The
 Z 9's is 0805 at both 01.00 and 05.30, and its block moved between
-them. Only ShotInfo's head and the block will be read and decrypted.
+them. A file whose block passes takes its whole list from the block,
+and 0x004E is not read: the two count their codes apart, 0x004E mostly
+from 1 and the block from 0. No file measured holds both.
+
+A JPEG that editing software saved again, such as Lightroom or
+NX Studio, names that software in Software, so its firmware is not
+known and its block is not read: 20 of my Z 9's JPEGs in my corpus
+subset. **[F]**
+
+Only ShotInfo's head, at most its first 296 bytes, and the block are
+read and decrypted. On 2026-12-07, opening read the same bytes in the
+same reads as before the block was read, file by file, on 4,525 files:
+my corpus subset's 4,030 NEF, NRW, ARW and JPEG files and the 495 of
+the raw.pixls.us clone. **[F]**
 
 ## 8. Viewer metadata
 
@@ -2997,7 +3075,10 @@ among them, as numbers with no names, in two places:
 raw-files gives both as one list of settings,
 `Metadata::menu_settings`
 ([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)).
-It reads 0x004E; the menu block is not read yet. A setting enters only
+It reads the menu block of the Z 8, Z 9 and Z6III where the block
+passes its gate and its check
+([section 7](#7-lensdata-and-shotinfo)), and 0x004E on every other
+file. A file takes its list from one of the two. A setting enters only
 where the manual of a body that records it has its item. It and its
 values are named in one manual's words, the Z 9's guide first
 ([ADR022](../../architecture-decisions/adr022-names-as-their-makers-write-them.md)).
@@ -3664,6 +3745,7 @@ lens's firmware by a program of its own: **[F]**
 | The Z f's menu block | ShotInfo | 3 / 0 | its offset at byte 160 gives no block inside ShotInfo |
 | The menu block of the Z 30, Z50II and Z5II | ShotInfo | 24 / 0 | no layout is documented |
 | A firmware not measured | the menu block of the Z 8, Z 9 and Z6III | 0 / 0 | the block is read only at the firmware section 7 lists: a later one may move its fields (ADR025) |
+| Interval and Intervals×shots/interval | the menu block: two or three 32-bit numbers each | 18 / 14,609 | one setting of the list gives one number ([menu-settings.md](menu-settings.md), section 5) |
 | The Z 9's two fields before byte 156, at 05.30 | the menu block: high-speed frame capture at byte 72, the multiple exposure mode at 154 | 0 / 14,609 | no file shows where before byte 156 the firmware added its four bytes; the mode is a copy of 0x00B0 |
 | The menu block's copies | the image area, auto ISO, the time zone, multiple exposure, the metering mode, auto distortion control and silent photography, where a layout has them | 18 / 14,609 | each repeats a plain value, which stays its source; each is a check of the block |
 | 0x004E's tags with no documented meaning | 0x004E ([section 8.12](#812-menu-settings)) | 68 / 0; 150 of the 352 tags on the files | the documentation gives them no meaning; they stay in the view |

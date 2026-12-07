@@ -524,12 +524,23 @@ impl Metadata {
     /// each named as the maker's guide names it (see [`MenuSettings`]).
     /// Always present, and empty when:
     ///
-    /// - the file records none: only the D6, D7500, D780 and D850 and the
-    ///   Z 5, Z 6, Z 6II, Z 7, Z 7II, Z 30, Z 50 and Z fc of Nikon's
-    ///   bodies write the record they come from, 0x004E;
-    /// - the record is not the one every measured file holds, or is cut
-    ///   short;
+    /// - the file records none: of Nikon's bodies, the D6, D7500, D780 and
+    ///   D850 and the Z 5, Z 6, Z 6II, Z 7, Z 7II, Z 30, Z 50 and Z fc
+    ///   write the plain record 0x004E, and the Z 8, Z 9 and Z6III a menu
+    ///   block inside the encrypted record ShotInfo;
+    /// - the menu block is of a body or firmware whose files were not
+    ///   measured: only the Z 9 at firmware 01.00 and 05.30, and the Z 8
+    ///   and the Z6III at 01.00, are read, since a later firmware may move
+    ///   the block's settings;
+    /// - the menu block fails its check: its copies of the image area,
+    ///   auto ISO and time zone disagree with the plain values of the same
+    ///   file, or it has another length than its firmware's files give it;
+    /// - the record or the block is not the one every measured file holds,
+    ///   or is cut short;
     /// - the record names no setting the notes on menu settings list.
+    ///
+    /// A file takes its settings from one of the two places: the menu
+    /// block where it passes its check, else 0x004E.
     ///
     /// A setting the file records is also missing where its value cannot
     /// be told, such as one recorded twice with two values

@@ -49,6 +49,7 @@ mod block;
 pub(in crate::formats) mod cipher;
 mod crop;
 mod lens_data;
+mod menu_block;
 mod menu_settings;
 mod metadata;
 mod picture_control;
@@ -60,6 +61,8 @@ mod testing;
 pub(in crate::formats) use block::MakerNote;
 #[cfg(test)]
 pub(in crate::formats) use block::read;
+#[cfg(any(test, fuzzing))]
+pub(in crate::formats) use menu_block::fuzz as fuzz_menu_block;
 #[cfg(any(test, fuzzing))]
 pub(in crate::formats) use menu_settings::fuzz as fuzz_menu_settings;
 
@@ -78,7 +81,9 @@ use af_info2::af_info2_record;
 use cipher::Key;
 use crop::{CropHiSpeed, crop_hi_speed, in_crop, placed, placed_layout};
 use lens_data::{LensData, Plain};
-use metadata::{CropArea, crop_area, iso, lens_range, sequence_number, serial_number, world_time};
+use metadata::{
+    CropArea, crop_area, iso, lens_range, sequence_number, serial_number, world_time, world_zone,
+};
 use settings::{FromStandardTags, camera_settings};
 use shot_info::Angles;
 
@@ -489,9 +494,14 @@ mod rules {
 ///   opened, and checked against the range 0x0084 records and Exif's
 ///   focal length, with the lens type byte of 0x0083 as the identifier's
 ///   last byte ([`lens_data::read`]). Nothing standard records either.
-/// - **The settings of the body's menus**, from the plain record 0x004E,
-///   named for the body the Model names ([`menu_settings::read`]).
-///   Nothing standard records them.
+/// - **The settings of the body's menus**, from the menu block of a Z
+///   body's ShotInfo, decrypted with `key`, at a pair of body and firmware
+///   the notes measured and where the block's copies of the image area,
+///   auto ISO and time zone agree with CropHiSpeed, ShootingMode and
+///   WorldTime ([`menu_block::read`]); else from the plain record 0x004E,
+///   named for the body the Model names ([`menu_settings::read`]). A file
+///   takes its list from one of the two. Only ShotInfo's head and the
+///   block are read. Nothing standard records them.
 /// - **The camera's roll, pitch and yaw**, from ShotInfo's orientation
 ///   record, decrypted with `key`, on the bodies whose files single out
 ///   its place ([`shot_info::read`]). Only the record's head and the
@@ -519,8 +529,9 @@ mod rules {
 ///   the frame the named points take, whatever the shot
 ///   ([`placed_layout`]).
 ///
-/// CropArea and CropHiSpeed are each read once, for the image size or the
-/// image area and for the focus point, and AFInfo2 once, for the AF-area
+/// CropArea and CropHiSpeed are each read once, CropArea for the image
+/// size and the focus point, CropHiSpeed for the menu block's check, the
+/// image area and the focus point, and AFInfo2 once, for the AF-area
 /// mode and the focus point. Every other value is the standard
 /// tags'. The layout of the body's autofocus points in the table's frame
 /// is not given here: detection gives it from the Model alone.
@@ -586,9 +597,6 @@ fn metadata<R: Read + Seek>(
         metadata.lens.firmware = firmware;
     }
     let model = metadata.camera.recorded_model.as_deref();
-    if let Some(record) = ifd.get(src, rules::NIKON_SETTINGS)? {
-        metadata.menu_settings = menu_settings::read(&record, ifd.order(), model);
-    }
     let Angles { roll, pitch, yaw } = shot_info::read(src, ifd, model, key)?;
     metadata.camera_state.roll = roll;
     metadata.camera_state.pitch = pitch;
@@ -605,8 +613,24 @@ fn metadata<R: Read + Seek>(
             }
         }
     }
-    // Read once, for the image area and the focus point.
+    // Read once, for the menu block's check, the image area and the focus
+    // point.
     let crop_hi_speed = crop_hi_speed(src, makernote)?;
+    // One source per file: a menu block that passes its gate and its
+    // check gives the list alone, and 0x004E is read only where none
+    // does. The two count their codes apart.
+    let plain = menu_block::Plain {
+        crop_mode: crop_hi_speed.map(|crop| crop.mode),
+        shooting_mode: ifd.held(rules::SHOOTING_MODE).map(|[bits]| bits),
+        zone: world_zone(makernote),
+    };
+    let model = metadata.camera.recorded_model.as_deref();
+    let software = metadata.software.as_deref();
+    if let Some(settings) = menu_block::read(src, ifd, model, software, key, plain)? {
+        metadata.menu_settings = settings;
+    } else if let Some(record) = ifd.get(src, rules::NIKON_SETTINGS)? {
+        metadata.menu_settings = menu_settings::read(&record, ifd.order(), model);
+    }
     // Read once, for the AF-area mode and the focus point.
     let af_info2 = ifd.get(src, rules::AF_INFO2)?;
     let standard = FromStandardTags {

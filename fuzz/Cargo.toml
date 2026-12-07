@@ -85,3 +85,10 @@ path = "fuzz_targets/menu_settings.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "menu_block"
+path = "fuzz_targets/menu_block.rs"
+test = false
+doc = false
+bench = false
