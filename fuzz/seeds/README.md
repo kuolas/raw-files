@@ -21,26 +21,35 @@ me, Alvaro Kuolas, who maintains raw-files, as
   plain and Exif layouts, a camera's layout, and Nikon and Sony cameras'
   JPEGs whose Exif segment holds a MakerNote, all but the RX100 IV's and
   the ILCE-6000's. Each file with an Exif segment comes in both byte
-  orders. Beside them are the four real JPEGs committed in
-  [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they
-  are: my own Z 9's three, and frame 4 of the session on which my own
-  D600's autofocus points were measured, named
-  `nikon-d600-frame-04.jpg`. `photoshop-split.jpg` holds a list of
-  Photoshop's image resources split over two APP13 segments, the cut
-  inside its IIM block, with the Exif segment between them.
+  orders. Beside them:
+  - `photoshop-split.jpg`, in one byte order. It holds a list of
+    Photoshop's image resources split over two APP13 segments, the cut
+    inside its IIM block, with an Exif segment between them.
+    `tests/fuzz_seeds.rs` builds it from a list of
+    [`tests/support/iim_blocks.rs`](../../tests/support/iim_blocks.rs).
+  - The five real JPEGs committed in
+    [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they
+    are. Four are my own Z 9's: `nikon-z9-fx.jpg`, `nikon-z9-dx.jpg`,
+    `nikon-z9-16x9.jpg` and `nikon-z9-pinpoint.jpg`. The fifth is
+    `nikon-d600-frame-04.jpg`, frame 4 of the session on which my own
+    D600's autofocus points were measured.
 - `open/` seeds the `open` target with the integration tests' fixtures of
   the RAW formats, built in code by
   [`tests/support/nef.rs`](../../tests/support/nef.rs) and
   [`tests/support/arw.rs`](../../tests/support/arw.rs): the NEF layouts
   of four Nikon bodies, the D1H's again with the short-header MakerNote
   of the earliest Coolpix bodies, and files of each generation of Sony's
-  family, in both byte orders. Beside them are five real files committed in
-  [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they
-  are: my own Z 9's two NEF files, and frames 4, 42 and 49 of the D600
-  session, named `nikon-d600-frame-04.nef` and so on. The target also
-  takes the `tiff_walk/` and `jpeg_segments/` seeds as further corpus
-  directories, since a plain TIFF file and a JPEG file are also
-  something it must open.
+  family, in both byte orders. Beside them are six real files committed
+  in [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they
+  are:
+  - my own Z 9's three NEF files, `nikon-z9-dx.nef`, `nikon-z9-1x1.nef`
+    and `nikon-z9-pinpoint.nef`;
+  - frames 4, 42 and 49 of the D600 session, `nikon-d600-frame-04.nef`,
+    `nikon-d600-frame-42.nef` and `nikon-d600-frame-49.nef`.
+
+  The target also takes the `tiff_walk/` and `jpeg_segments/` seeds as
+  further corpus directories, since a plain TIFF file and a JPEG file
+  are also something it must open.
 - `xmp/` seeds the `xmp` target with the XMP packets built in code by
   [`tests/support/xmp_packets.rs`](../../tests/support/xmp_packets.rs).
   Five hold one of each form a value takes, simple, structures, arrays
@@ -77,9 +86,11 @@ me, Alvaro Kuolas, who maintains raw-files, as
   whose copies agree with the plain values. The values are chosen in the
   test's code.
 - `photoshop/` seeds the `photoshop` target with lists of Photoshop's
-  image resources built by the same file: a block among other
-  resources, one with a name of odd length, and two blocks one after
-  the other, as joined segments hold them.
+  image resources built in code by
+  [`tests/support/iim_blocks.rs`](../../tests/support/iim_blocks.rs),
+  two in all: a block among other resources, one of which has a name
+  of odd length, and two blocks one after the other, as joined segments
+  hold them.
 
 The files are generated from the fixtures in
 `src/container/tiff/robustness.rs`, the stubs in
