@@ -935,8 +935,9 @@ does. An entry that can break a caller opens with **Breaking:**.
   its custom settings among them, as a list, `MenuSettings`, and
   `with_menu_settings` sets one
   ([#247](https://github.com/kuolas/raw-files/issues/247)).
-  - Each `MenuSetting` gives the number the file records and, where
-    Nikon's guides give one, that number's name, such as `OFF`.
+  - Each `MenuSetting` gives the number the file records, an `i64`
+    that holds a signed field below zero, and, where Nikon's guides
+    give one, that number's name, such as `OFF`.
   - A `MenuItem` names the setting in the words of Nikon's guides, the
     Z 9's first. `MenuItem::menu` and `MenuItem::under` say where it
     sits, a custom setting first under its group: Number of shots is in

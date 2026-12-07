@@ -188,7 +188,7 @@ pub(super) fn read(record: &[u8], order: ByteOrder, model: Option<&str>) -> Menu
         .into_iter()
         .filter_map(|(item, tag, value)| Some((item, tag, value?)))
         .map(|(item, tag, value)| {
-            let setting = MenuSetting::new(item, value);
+            let setting = MenuSetting::new(item, i64::from(value));
             match name(tag, value, body) {
                 Some(name) => setting.with_value_name(name),
                 None => setting,
@@ -2116,7 +2116,7 @@ mod tests {
 
     /// Each setting of `settings`: its item, its value and its value's
     /// name.
-    fn listed(settings: &MenuSettings) -> Vec<(MenuItem, u32, Option<String>)> {
+    fn listed(settings: &MenuSettings) -> Vec<(MenuItem, i64, Option<String>)> {
         settings
             .iter()
             .map(|setting| {
