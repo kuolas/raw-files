@@ -10,7 +10,7 @@ Kuolas, who maintains raw-files.
 | ADR | Title | Status |
 |---|---|---|
 | [ADR001](adr001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
-| [ADR002](adr002-license-mit-or-apache-2.md) | License: MIT OR Apache-2.0 | Accepted |
+| [ADR002](adr002-license-mit-or-apache-2.md) | License: GPL-3.0-or-later | Accepted |
 | [ADR003](adr003-linear-history.md) | Linear history with rebase-merge | Accepted |
 | [ADR004](adr004-gnome-commit-messages.md) | GNOME-style commit messages | Accepted |
 | [ADR005](adr005-github-issues-tracker.md) | GitHub Issues as the only tracker | Accepted |
