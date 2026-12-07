@@ -906,7 +906,9 @@ Each checked field is a copy of its plain value, so it is not read.
   starts.
 - **Diffraction compensation** holds 1, which the documentation gives
   as on, on every file of the four pairs. Every layout above places it.
-  [S][1]
+  [S][1] It is the one setting of the list that is also a camera
+  setting, read from the same byte, so the two agree
+  ([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)).
 
 Not singled out, and not read:
 
@@ -3789,7 +3791,7 @@ lens's firmware by a program of its own: **[F]**
 
 | Value | Where | Files, public / mine | Why it waits |
 |---|---|---|---|
-| Diffraction compensation, where the menu block is not read | a documented menu layout of a Z body, and the D6's interval record [S][1]; no plain tag, and not in 0x004E | 75 / 0: the D6's 8; the 43 Z files whose documented block is not singled out or not found; the 24 Z files with no documented layout, where nothing places it | a Z body's block is read on four pairs of body and firmware ([section 7](#7-lensdata-and-shotinfo)); the D6's place has no check yet |
+| Diffraction compensation, where the menu block is not read | a documented menu layout of a Z body, and the D6's interval record [S][1]; no plain tag, and not in 0x004E | 75 / 0: the D6's 8; the 43 Z files whose documented block is not singled out or not found; the 24 Z files with no documented layout, where nothing places it | the camera setting and the list read a Z body's block on four pairs of body and firmware ([section 7](#7-lensdata-and-shotinfo)); the D6's place has no check yet |
 | A Picture Control's number, and its bytes beside the documented fields | 0x0023 and 0x00BD: the bytes before the adjustment kind, and bytes 55, 56 and 75 to 107 of the 108-byte record | 262 / 48,428 | not documented; section 8.11 says what the files show |
 | A Picture Control of another version | 0x0023 | 0 / 0 | no file shows which layout it takes |
 | HDR's second level, and its "auto" | byte 7 of 0x0035 at 0100 and 0101; byte 4's code 48 | 10 / 14; 0 / 0 | the documentation does not say what the second level adds; 48 names neither on nor off |

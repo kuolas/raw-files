@@ -475,15 +475,15 @@ pub use camera::{Camera, Make};
 pub use camera_settings::{
     ActiveDLighting, AfFineTune, ApsCCapture, AutoDistortionControl, AutoHdr,
     AutoHdrExposureDifference, Bracketing, CameraSettings, ColorSpace, Contrast, CreativeLook,
-    CreativeStyle, DRangeOptimizer, DistortionCorrection, DynamicRangeOptimization,
-    ExposureProgram, Flash, FlashControl, FlashMode, FlashSource, FlashSync, FluorescentLamp,
-    FocusAreaMode, FocusMode, GainControl, Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength,
-    HighDynamicRange, HighIsoNoiseReduction, ImageArea, JpegCompression, JpegQuality,
-    LensCompensation, MeteringMode, PictureControl, PictureControlAdjustment,
-    PictureControlFilterEffect, PictureControlToning, PictureControlValue, PictureStyle,
-    RawCompression, RawImageSize, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
-    Sharpness, Shutter, Stabilization, StabilizationMode, VignetteControl, VignettingCorrection,
-    WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
+    CreativeStyle, DRangeOptimizer, DiffractionCompensation, DistortionCorrection,
+    DynamicRangeOptimization, ExposureProgram, Flash, FlashControl, FlashMode, FlashSource,
+    FlashSync, FluorescentLamp, FocusAreaMode, FocusMode, GainControl, Hdr,
+    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
+    ImageArea, JpegCompression, JpegQuality, LensCompensation, MeteringMode, PictureControl,
+    PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
+    PictureControlValue, PictureStyle, RawCompression, RawImageSize, ReleaseMode, Saturation,
+    Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, Stabilization, StabilizationMode,
+    VignetteControl, VignettingCorrection, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 pub use camera_state::CameraState;
 pub use datetime::DateTime;

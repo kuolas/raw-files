@@ -14,8 +14,8 @@
 //! type, custom rendering, gain control, the maker's picture style, its
 //! dynamic range optimization and its high dynamic range setting, the high
 //! ISO, long exposure and multi-frame noise reductions, its vignetting and
-//! distortion corrections, its chromatic aberration compensation, and the
-//! scene it was set for. [`CameraSettings`] holds them all, and
+//! distortion corrections, its chromatic aberration compensation, Nikon's
+//! diffraction compensation, and the scene it was set for. [`CameraSettings`] holds them all, and
 //! [`Metadata::camera_settings`](crate::Metadata::camera_settings) gives
 //! them for a file. [`WhiteBalance`], [`WhiteBalanceFineTune`], [`Flash`],
 //! [`AfFineTune`], [`Stabilization`], [`Hdr`] and [`AutoHdr`] hold the
@@ -60,7 +60,9 @@
 //!   optimal quality; the Picture Control, Nikon's picture style; Active
 //!   D-Lighting; HDR; the high ISO noise reduction; whether the long
 //!   exposure noise reduction ran, which says it was on; vignette
-//!   control; auto distortion control; and the scene mode.
+//!   control; auto distortion control; the scene mode; and the
+//!   diffraction compensation, from the menu block of a record Nikon
+//!   encrypts, on the Z bodies and firmware whose block checks.
 //! - Sony's MakerNote, in ARW files and their family and in the JPEGs of
 //!   Sony cameras, gives the white balance setting in place of Exif's, with
 //!   its fine-tuning and the color temperature of a chosen color
@@ -118,8 +120,9 @@ use crate::rational::{Rational, SignedRational};
 /// picture in, the scene capture type, custom rendering, gain control, the
 /// maker's picture style, dynamic range optimization and high dynamic
 /// range setting, the noise reductions, the vignetting and distortion
-/// corrections, the chromatic aberration compensation, and the scene, for
-/// a viewer's information panel beside the exposure.
+/// corrections, the chromatic aberration compensation, the diffraction
+/// compensation, and the scene, for a viewer's information panel beside
+/// the exposure.
 ///
 /// Every value is `None` when the file does not record it or records it in
 /// a way that cannot be read, such as a code that no variant names. A
@@ -135,9 +138,10 @@ use crate::rational::{Rational, SignedRational};
 /// codes record, it gives from Nikon's MakerNote and Sony's, each those its
 /// MakerNote records in plain tags, from each maker's compression codes,
 /// Sony's shutter used and APS-C capture setting from a record Sony
-/// enciphers, and auto ISO from another; the image area, the raw image
-/// size, AF fine-tune, daylight saving time and the JPEG compression are
-/// `None` for every Sony file; the APS-C capture setting and the electronic
+/// enciphers, auto ISO from another, and Nikon's diffraction compensation
+/// from a record Nikon encrypts; the image area, the raw image size, AF
+/// fine-tune, daylight saving time, the JPEG compression and the
+/// diffraction compensation are `None` for every Sony file; the APS-C capture setting and the electronic
 /// front curtain setting, the multi-frame noise reduction and the chromatic
 /// aberration compensation for every Nikon file. A Nikon file's long exposure
 /// noise reduction is never `Some(false)`. Each getter says where its value
@@ -246,6 +250,7 @@ pub struct CameraSettings {
     pub(crate) vignetting_correction: Option<VignettingCorrection>,
     pub(crate) distortion_correction: Option<DistortionCorrection>,
     pub(crate) chromatic_aberration_compensation: Option<LensCompensation>,
+    pub(crate) diffraction_compensation: Option<DiffractionCompensation>,
     pub(crate) scene: Option<Scene>,
 }
 
@@ -1788,6 +1793,54 @@ impl CameraSettings {
         self.chromatic_aberration_compensation
     }
 
+    /// Whether Nikon's camera reduced the softening that diffraction
+    /// brings at small apertures, high f-numbers: its photo shooting
+    /// menu's Diffraction compensation, such as
+    /// [`On`](DiffractionCompensation::On). Sony records no such setting.
+    ///
+    /// Read from the menu block of a Z body's ShotInfo, a block of Nikon's
+    /// MakerNote that Nikon encrypts, from the byte that
+    /// [`Metadata::menu_settings`](crate::Metadata::menu_settings) reads
+    /// as its [`DiffractionCompensation`](crate::MenuItem::DiffractionCompensation)
+    /// item: on the Z 9 at firmware 01.00 and 05.30, the Z 8 at 01.00 and
+    /// the Z6III at 01.00, where the block passes the checks that list
+    /// says. 0 is [`Off`](DiffractionCompensation::Off) and 1
+    /// [`On`](DiffractionCompensation::On), as the Z 9's Reference Guide
+    /// names them and ExifTool's documentation lists them. Every measured
+    /// file whose block is read holds 1. No plain tag records the setting.
+    ///
+    /// `None` when:
+    ///
+    /// - the body or its firmware is another than the four pairs, the file
+    ///   gives no key, or the menu block fails its checks, so that the list
+    ///   of menu settings is not the block's. The D6 records the setting in
+    ///   a record of its own, which no check of files supports yet. On the
+    ///   other Z bodies, no file singles out the block's place, or no
+    ///   documentation places the setting;
+    /// - the value is neither 0 nor 1;
+    /// - the file is of another maker's camera.
+    ///
+    /// What files record is in the NEF notes on
+    /// [the menu block](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#7-lensdata-and-shotinfo).
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use raw_files::{CameraFile, DiffractionCompensation};
+    ///
+    /// # fn main() -> raw_files::Result<()> {
+    /// let file = CameraFile::open("photo.nef")?;
+    /// let settings = file.metadata().camera_settings();
+    /// if settings.diffraction_compensation() == Some(DiffractionCompensation::On) {
+    ///     println!("diffraction compensated");
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn diffraction_compensation(&self) -> Option<DiffractionCompensation> {
+        self.diffraction_compensation
+    }
+
     /// The scene the photographer set the camera for, or its auto mode,
     /// under its maker's own name: Nikon's scene mode, the camera's own
     /// text, or Sony's [`SceneSelection`] ([`Scene`]). Exif's
@@ -2181,6 +2234,15 @@ impl CameraSettings {
         compensation: LensCompensation,
     ) -> Self {
         self.chromatic_aberration_compensation = Some(compensation);
+        self
+    }
+
+    /// Sets Nikon's diffraction compensation, in place of any set before;
+    /// [`diffraction_compensation`](Self::diffraction_compensation) reads
+    /// it.
+    #[must_use]
+    pub fn with_diffraction_compensation(mut self, setting: DiffractionCompensation) -> Self {
+        self.diffraction_compensation = Some(setting);
         self
     }
 
@@ -6663,6 +6725,53 @@ impl fmt::Display for LensCompensation {
     }
 }
 
+/// Nikon's diffraction compensation: whether the camera reduced the
+/// softening that diffraction brings at small apertures.
+/// [`CameraSettings::diffraction_compensation`] gives it.
+///
+/// The menu setting has the same value in the photo shooting menu and the
+/// video recording menu.
+///
+/// `DiffractionCompensation` is `#[non_exhaustive]`, so match on it with
+/// a wildcard arm. It orders as its variants are listed, and a new variant
+/// is added after the existing ones, so an order once observed holds. Its
+/// [`name`](Self::name)s, which `Display` writes too, are "Off" and "On".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::DiffractionCompensation;
+///
+/// assert_eq!(DiffractionCompensation::On.name(), "On");
+/// assert_eq!(DiffractionCompensation::Off.to_string(), "Off");
+/// assert!(DiffractionCompensation::Off < DiffractionCompensation::On);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum DiffractionCompensation {
+    /// The compensation off.
+    Off,
+    /// The camera compensated for diffraction.
+    On,
+}
+
+impl DiffractionCompensation {
+    /// The setting's name, for an information panel: "Off" or "On".
+    pub fn name(self) -> &'static str {
+        match self {
+            DiffractionCompensation::Off => "Off",
+            DiffractionCompensation::On => "On",
+        }
+    }
+}
+
+impl fmt::Display for DiffractionCompensation {
+    /// Writes [`name`](DiffractionCompensation::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 /// The scene the photographer set the camera for, or its auto mode, under
 /// its maker's own name: the variant says which maker's setting it is,
 /// and holds that setting's own value.
@@ -6967,6 +7076,7 @@ mod tests {
                 AutoDistortionControl::OnUnderwater,
             )),
             chromatic_aberration_compensation: Some(LensCompensation::Auto),
+            diffraction_compensation: Some(DiffractionCompensation::On),
             scene: Some(Scene::SceneMode("AUTO(FLASH OFF)".to_owned())),
         }
     }
@@ -7055,6 +7165,7 @@ mod tests {
         assert_eq!(settings.vignetting_correction(), None);
         assert_eq!(settings.distortion_correction(), None);
         assert_eq!(settings.chromatic_aberration_compensation(), None);
+        assert_eq!(settings.diffraction_compensation(), None);
         assert_eq!(settings.scene(), None);
 
         let control = PictureControl::default();
@@ -7200,6 +7311,10 @@ mod tests {
         assert_eq!(
             settings.chromatic_aberration_compensation(),
             Some(LensCompensation::Auto)
+        );
+        assert_eq!(
+            settings.diffraction_compensation(),
+            Some(DiffractionCompensation::On)
         );
         assert_eq!(
             settings.scene(),
@@ -7561,6 +7676,15 @@ mod tests {
                         .with_chromatic_aberration_compensation(LensCompensation::Off),
                     CameraSettings {
                         chromatic_aberration_compensation: Some(LensCompensation::Off),
+                        ..start.clone()
+                    },
+                ),
+                (
+                    start
+                        .clone()
+                        .with_diffraction_compensation(DiffractionCompensation::Off),
+                    CameraSettings {
+                        diffraction_compensation: Some(DiffractionCompensation::Off),
                         ..start.clone()
                     },
                 ),
@@ -8154,6 +8278,7 @@ mod tests {
                 AutoDistortionControl::OnUnderwater,
             ))
             .with_chromatic_aberration_compensation(LensCompensation::Auto)
+            .with_diffraction_compensation(DiffractionCompensation::On)
             .with_scene(Scene::SceneMode("AUTO(FLASH OFF)".to_owned()));
         assert_eq!(settings, full_settings());
     }
@@ -8199,6 +8324,7 @@ mod tests {
             .with_vignetting_correction(VignetteControl::Normal.into())
             .with_distortion_correction(AutoDistortionControl::On.into())
             .with_chromatic_aberration_compensation(LensCompensation::Off)
+            .with_diffraction_compensation(DiffractionCompensation::Off)
             .with_scene(Scene::SceneMode("SPORT".to_owned()));
         // Every value of `earlier` differs from the full record's, so each
         // builder below has one to replace.
@@ -8242,6 +8368,7 @@ mod tests {
             .with_vignetting_correction(VignetteControl::Low.into())
             .with_distortion_correction(AutoDistortionControl::OnUnderwater.into())
             .with_chromatic_aberration_compensation(LensCompensation::Auto)
+            .with_diffraction_compensation(DiffractionCompensation::On)
             .with_scene(full.scene.clone().unwrap());
         assert_eq!(settings, full);
 
@@ -8981,6 +9108,17 @@ mod tests {
         all
     }
 
+    fn all_diffraction_compensations() -> [DiffractionCompensation; 2] {
+        use DiffractionCompensation::*;
+        let all = [Off, On];
+        for setting in all {
+            match setting {
+                Off | On => {}
+            }
+        }
+        all
+    }
+
     fn all_lens_compensations() -> [LensCompensation; 2] {
         use LensCompensation::*;
         let all = [Off, Auto];
@@ -9350,6 +9488,11 @@ mod tests {
             &["Off", "Auto"],
         );
         assert_names(
+            &all_diffraction_compensations(),
+            DiffractionCompensation::name,
+            &["Off", "On"],
+        );
+        assert_names(
             &all_scene_selections(),
             SceneSelection::name,
             &[
@@ -9421,6 +9564,7 @@ mod tests {
         assert_ordered(&all_auto_distortion_controls());
         assert_ordered(&all_aps_c_captures());
         assert_ordered(&all_lens_compensations());
+        assert_ordered(&all_diffraction_compensations());
         assert_ordered(&all_scene_selections());
     }
 
