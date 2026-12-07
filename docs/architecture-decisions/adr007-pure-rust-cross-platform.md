@@ -36,7 +36,8 @@ linking a native library, and no build script that compiles native code.
 - CI builds and tests on all three systems on every pull request.
 - Camera support is built format by format. Knowledge of a format comes from
   public documentation and sample files; code taken from another project
-  needs a license compatible with MIT OR Apache-2.0
-  ([ADR002](adr002-license-mit-or-apache-2.md)).
+  needs a license compatible with GPL-3.0-or-later
+  ([ADR002](adr002-license-mit-or-apache-2.md)), and enters only as
+  [ADR013](adr013-clean-room-and-third-party-code.md) allows.
 - Every dependency must be pure Rust too; one that links a native library
   needs this record revised.

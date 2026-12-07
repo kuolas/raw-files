@@ -5,6 +5,7 @@
   [ADR006](adr006-ai-assisted-contributions.md), who is accountable for
   a contribution; [ADR007](adr007-pure-rust-cross-platform.md), pure Rust
 - Date: 2026-10-20
+- Revision: 2, 2026-12-04
 
 This record states how the project reads the licenses it meets. It is not
 legal advice.
@@ -26,13 +27,18 @@ source and how well it is confirmed, and their license pages
 may be used, with the caution that they are a project's reading of the
 licenses, not legal advice.
 
-raw-files is licensed MIT OR Apache-2.0
+raw-files is licensed GPL-3.0-or-later
 ([ADR002](adr002-license-mit-or-apache-2.md)). As the format notes read
-the licenses, a program under those terms cannot take code from a GPL or
-LGPL project: copying it, and also translating it into another language,
-makes a derivative work, which may be distributed only under the copyleft
-terms. Code under a permissive license can be taken, with the notice and
-attribution that most such licenses require.
+the licenses, copying another project's code, and also translating it
+into another language, makes a derivative work. A GPL-3.0 program may
+take such a work from most of these projects, with their notices: GPL
+code under "or later" terms, LGPL code by that license's conversion to
+the GPL. Code under a permissive license can be taken too, with the
+notice and attribution that most such licenses require. What the
+license allows is not what raw-files takes: its code is its own,
+written from facts, so that every offset in it traces to a record and a
+file, and so that its license stays the project's to change, with no one
+else's code inside.
 
 As the notes also read it, copyright protects expression, not facts. The
 number of a tag, the offset of a field, the meaning of a flag value and
@@ -122,9 +128,15 @@ We will build raw-files as a clean-room implementation.
 
 Rejected:
 
-- **Translating LGPL code into Rust.** A translation is a derivative work;
-  the LGPL permits linking to the library as it is, not copying its code
-  into another work.
+- **Copying or translating GPL or LGPL code with its notices**, which
+  GPL-3.0 would allow. The code would no longer be raw-files' own: a fact
+  in it would rest on another project's code rather than on a file, and
+  the license could not change again without that project's authors.
+- **Copying another project's tables with their notices, while writing
+  the code ourselves.** A table copied in is no more raw-files' own than
+  code. The fixed tables a decoder needs are decided apart, as the next
+  section says, and per-body tables are measured by the project
+  ([ADR017](adr017-per-body-tables-measured-by-the-project.md)).
 - **Copying permissive code into the repository without a record.** A
   reader could not tell our code from the author's, and the license's
   notice requirement would go unmet.
