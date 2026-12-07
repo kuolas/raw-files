@@ -62,6 +62,7 @@ use crate::geometry::Size;
 use crate::io::Source;
 use crate::lens::Lens;
 use crate::location::{Altitude, Direction, Latitude, Location, Longitude, North};
+use crate::menu_settings::MenuSettings;
 use crate::metadata::{Exposure, Metadata, SubjectDistance};
 use crate::rational::{Rational, SignedRational};
 
@@ -338,6 +339,8 @@ pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<S
         camera_settings,
         // No standard tag records the camera's state.
         camera_state: CameraState::default(),
+        // No standard tag records the menus' settings.
+        menu_settings: MenuSettings::default(),
         lens,
         raw_size,
         image_size: default_crop.or(raw_size),

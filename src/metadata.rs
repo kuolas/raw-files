@@ -44,6 +44,7 @@ use crate::geometry::Size;
 use crate::iim::Iim;
 use crate::lens::Lens;
 use crate::location::Location;
+use crate::menu_settings::MenuSettings;
 use crate::orientation::Orientation;
 use crate::rational::{Rational, SignedRational};
 use crate::xmp::Xmp;
@@ -170,6 +171,7 @@ pub struct Metadata {
     pub(crate) exposure: Exposure,
     pub(crate) camera_settings: CameraSettings,
     pub(crate) camera_state: CameraState,
+    pub(crate) menu_settings: MenuSettings,
     pub(crate) lens: Lens,
     pub(crate) raw_size: Option<Size>,
     pub(crate) image_size: Option<Size>,
@@ -516,6 +518,33 @@ impl Metadata {
     /// Always present, though each of its values is optional.
     pub fn camera_state(&self) -> &CameraState {
         &self.camera_state
+    }
+
+    /// The settings of the camera's menus, its custom settings among them,
+    /// each named as the maker's guide names it (see [`MenuSettings`]).
+    /// Always present, and empty when:
+    ///
+    /// - the file records none: only the D6, D7500, D780 and D850 and the
+    ///   Z 5, Z 6, Z 6II, Z 7, Z 7II, Z 30, Z 50 and Z fc of Nikon's
+    ///   bodies write the record they come from, 0x004E;
+    /// - the record is not the one every measured file holds, or is cut
+    ///   short;
+    /// - the record names no setting the notes on menu settings list.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::{MenuItem, MenuSetting, MenuSettings, Metadata};
+    ///
+    /// let settings = MenuSettings::default()
+    ///     .with_setting(MenuSetting::new(MenuItem::PhotoFlickerReduction, 2).with_value_name("OFF"));
+    /// let metadata = Metadata::default().with_menu_settings(settings);
+    /// let flicker = metadata.menu_settings().setting(MenuItem::PhotoFlickerReduction);
+    /// assert_eq!(flicker.and_then(|setting| setting.value_name()), Some("OFF"));
+    /// assert!(Metadata::default().menu_settings().is_empty());
+    /// ```
+    pub fn menu_settings(&self) -> &MenuSettings {
+        &self.menu_settings
     }
 
     /// The lens the picture was taken with. Always present, though each of
@@ -951,6 +980,14 @@ impl Metadata {
         self
     }
 
+    /// Sets the settings of the camera's menus, in place of the ones it
+    /// had; [`menu_settings`](Self::menu_settings) reads them.
+    #[must_use]
+    pub fn with_menu_settings(mut self, settings: MenuSettings) -> Self {
+        self.menu_settings = settings;
+        self
+    }
+
     /// Sets the lens, in place of the one it had; [`lens`](Self::lens)
     /// reads it.
     #[must_use]
@@ -1288,6 +1325,7 @@ mod tests {
     use crate::focus::{FocusLayoutPoint, FocusOrigin, FocusPoint};
     use crate::geometry::Point;
     use crate::location::{Altitude, Direction, Latitude, Longitude, North};
+    use crate::menu_settings::{MenuItem, MenuSetting};
     use crate::testing::fraction;
     use crate::testing::{point, size, z_lens, z9_focus, z9_focus_from};
 
@@ -1476,6 +1514,14 @@ mod tests {
         }
     }
 
+    /// Two settings of the camera's menus, the shooting menu bank named,
+    /// the flash sync speed not.
+    fn z9_menu_settings() -> MenuSettings {
+        MenuSettings::default()
+            .with_setting(MenuSetting::new(MenuItem::ShootingMenuBank, 2).with_value_name("C"))
+            .with_setting(MenuSetting::new(MenuItem::FlashSyncSpeed, 4))
+    }
+
     /// The metadata of a Z 9 picture, every value set but the layout of the
     /// body's autofocus points, which a Z 9 has none of, and each one
     /// different from the others, so that a getter reading the wrong value
@@ -1498,6 +1544,7 @@ mod tests {
             exposure: z9_exposure(),
             camera_settings: z9_camera_settings(),
             camera_state: z9_camera_state(),
+            menu_settings: z9_menu_settings(),
             lens: Lens::default().with_recorded_model("NIKKOR Z 14-30mm f/4 S"),
             raw_size: Some(Size {
                 width: 8_280,
@@ -1582,6 +1629,7 @@ mod tests {
         assert_eq!(metadata.exposure(), &Exposure::default());
         assert_eq!(metadata.camera_settings(), &CameraSettings::default());
         assert_eq!(metadata.camera_state(), &CameraState::default());
+        assert!(metadata.menu_settings().is_empty());
         assert_eq!(metadata.lens(), &Lens::default());
         assert_eq!(metadata.raw_size(), None);
         assert_eq!(metadata.image_size(), None);
@@ -1607,6 +1655,7 @@ mod tests {
         assert_eq!(metadata.exposure(), &z9_exposure());
         assert_eq!(metadata.camera_settings(), &z9_camera_settings());
         assert_eq!(metadata.camera_state(), &z9_camera_state());
+        assert_eq!(metadata.menu_settings(), &z9_menu_settings());
         assert_eq!(
             metadata.lens().recorded_model(),
             Some("NIKKOR Z 14-30mm f/4 S")
@@ -1992,6 +2041,13 @@ mod tests {
                     },
                 ),
                 (
+                    start.clone().with_menu_settings(z9_menu_settings()),
+                    Metadata {
+                        menu_settings: z9_menu_settings(),
+                        ..start.clone()
+                    },
+                ),
+                (
                     start.clone().with_lens(z_lens()),
                     Metadata {
                         lens: z_lens(),
@@ -2061,6 +2117,7 @@ mod tests {
             .with_exposure(z9_exposure_built())
             .with_camera_settings(z9_camera_settings())
             .with_camera_state(z9_camera_state_built())
+            .with_menu_settings(z9_menu_settings())
             .with_lens(lens)
             .with_raw_size(size(8_280, 5_520))
             .with_image_size(size(8_256, 5_504))
@@ -2174,6 +2231,9 @@ mod tests {
                 CameraSettings::default().with_raw_image_size(RawImageSize::Small),
             )
             .with_camera_state(CameraState::default().with_mechanical_shutter_count(1))
+            .with_menu_settings(
+                MenuSettings::default().with_setting(MenuSetting::new(MenuItem::Language, 1)),
+            )
             .with_lens(Lens::default().with_recorded_model("A"))
             .with_raw_size(size(1, 1))
             .with_image_size(size(1, 1))
@@ -2198,6 +2258,7 @@ mod tests {
             .with_exposure(z9.exposure.clone())
             .with_camera_settings(z9.camera_settings.clone())
             .with_camera_state(z9.camera_state.clone())
+            .with_menu_settings(z9.menu_settings.clone())
             .with_lens(z9.lens.clone())
             .with_raw_size(z9.raw_size.unwrap())
             .with_image_size(z9.image_size.unwrap())
