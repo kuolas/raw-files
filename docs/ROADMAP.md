@@ -348,10 +348,10 @@ release's changes.
   with its diffraction compensation as a camera setting (the same
   issue), and the lens by name
   ([#263](https://github.com/kuolas/raw-files/issues/263)).
-- **Next**: more of full metadata, group by group
-  ([#50](https://github.com/kuolas/raw-files/issues/50)), beginning with
-  a review of the API added for what enciphered and encrypted blocks
-  hold ([#247](https://github.com/kuolas/raw-files/issues/247)).
+- **Next**: the eight groups that full metadata's issue lists
+  ([#50](https://github.com/kuolas/raw-files/issues/50)) are on master.
+  The [issues still open](https://github.com/kuolas/raw-files/issues)
+  come next, then a release of what master holds.
 
 ## Open questions
 
