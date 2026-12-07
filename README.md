@@ -111,6 +111,16 @@ Linux and Windows alike.
     bodies and on the recent Nikon Z bodies' files;
   - [`CameraState`](https://docs.rs/raw-files/latest/raw_files/struct.CameraState.html)
     says which files give each.
+- **The menu settings.** How the camera's menus were set, its custom
+  settings among them, as a list.
+  - On the Nikon bodies that write the plain record 0x004E: the D6,
+    D7500, D780 and D850 and the Z 5, Z 6, Z 6II, Z 7, Z 7II, Z 30,
+    Z 50 and Z fc.
+  - Each setting is named as Nikon's guides name it, and so is its
+    value where the guides give the value a name. The number the file
+    records comes with it.
+  - [`MenuSettings`](https://docs.rs/raw-files/latest/raw_files/struct.MenuSettings.html)
+    says how to look one up.
 - **The focus point.** Where the camera focused, ready to place on any
   preview.
   - Nikon mirrorless bodies, Nikon DSLRs in live view and Sony bodies

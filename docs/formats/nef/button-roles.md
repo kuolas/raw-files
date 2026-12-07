@@ -90,7 +90,8 @@ joined by ">" as on the settings page: AF-area mode > Group-area AF
 None. They show the rest as stars and icons, so those have no name:
 Rating > no name. The settings page leaves the flicks' ratings out for
 the same reason. Sync. release selection's second step depends on
-another setting, so it has no name either.
+another setting, so it has no name either. raw-files names such a code
+by the role alone: Rating, Sync. release selection.
 
 **No name.** A code has no name where no guide offers its role. It has
 none either where the role is not a choice in the guide of any body that

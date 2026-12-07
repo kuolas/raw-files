@@ -2992,18 +2992,46 @@ among them, as numbers with no names, in two places:
 - a block of the encrypted ShotInfo, on the Z bodies
   ([section 7](#7-lensdata-and-shotinfo)).
 
-raw-files will give both as one list of settings
+raw-files gives both as one list of settings,
+`Metadata::menu_settings`
 ([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)).
-A setting will enter only where the manual of a body that records it
-has its item. It and its values will be named in one manual's words,
-the Z 9's guide first
+It reads 0x004E; the menu block is not read yet. A setting enters only
+where the manual of a body that records it has its item. It and its
+values are named in one manual's words, the Z 9's guide first
 ([ADR022](../../architecture-decisions/adr022-names-as-their-makers-write-them.md)).
 [menu-settings.md](menu-settings.md) gives each setting, its name and
-its values.
-0x004E will be read by the rule for documented codes. ExifTool's
-documentation says which tag holds which setting. [S][30] A setting
-that a plain tag already gives, such as the image area, will not be in
-the list.
+its values, and [button-roles.md](button-roles.md) the roles of the
+buttons. A setting that a plain tag already gives, such as the image
+area, is not in the list.
+
+0x004E is read by the rule for documented codes. ExifTool's
+documentation says which tag holds which setting. [S][30] raw-files
+reads it as follows:
+
+- in the MakerNote's byte order, which is little-endian on every file
+  that holds it, and only where the head's first and second groups are
+  `0100`, as on every file;
+- only where every record the head counts lies inside the value: a
+  count that runs past it gives no setting;
+- a record whose type is not 0x0400 is left out;
+- a tag the two pages do not name stays in the raw view alone;
+- where two tags hold one setting, or one tag two settings, each tag is
+  read only on the bodies whose files the settings page lists for it,
+  so a body reads each setting from one tag. A body the pages do not
+  name reads none of those tags: 0x003E, 0x0120, 0x0134, 0x0136,
+  0x0137, 0x0160, 0x0161, 0x0162, 0x00B1, 0x00B3 and 0x00B5;
+- a setting recorded twice is given once where both values agree, and
+  not at all where they differ. Each D780 file records Output data
+  depth, 0x0102, as 5 and then 1, so the D780 gives none;
+- a code's name follows the body the Model names, where the
+  documentation gives a list per group of bodies. A body the pages do
+  not name is read as one no list names: a code is named only where
+  every list names it alike, and a button's role not at all. A button
+  tag's one list of roles names them for the bodies the settings page
+  lists for the tag;
+- the codes the settings page names by a rule, and not one by one,
+  have no name yet
+  ([#273](https://github.com/kuolas/raw-files/issues/273)).
 
 **How it was measured.** On 2026-12-04 a walker of my own read each
 Nikon file through raw-files' raw view (`CameraFile::read_value`) and
@@ -3253,8 +3281,8 @@ Three values stay unread:
 - the digits that 0x0051 and 0x0056 start with, which do not hold the
   body's firmware.
 
-NikonSettings, 0x004E, holds 93 to 231 settings per body. It will be
-read into the list of menu settings ([section 8.12](#812-menu-settings)).
+NikonSettings, 0x004E, holds 93 to 231 settings per body. It is read
+into the list of menu settings ([section 8.12](#812-menu-settings)).
 
 For the metadata a viewer needs, the research recommended keeping the
 MakerNote out of the critical path:

@@ -60,6 +60,8 @@ jobs:
             seeds: fuzz/seeds/photoshop
           - target: decipher
             seeds: fuzz/seeds/decipher
+          - target: menu_settings
+            seeds: fuzz/seeds/menu_settings
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

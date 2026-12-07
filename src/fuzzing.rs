@@ -292,6 +292,19 @@ pub fn decipher(data: &[u8]) {
     crate::formats::fuzz_ciphers(data);
 }
 
+/// Reads `data` as Nikon's plain record of menu settings, 0x004E: its
+/// first byte picks the body the codes are named for and the byte order,
+/// and the rest is the record
+/// (`formats::makernote::nikon::menu_settings::fuzz` says how). Then it
+/// asks every setting for everything it gives.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory. The list must hold at most one setting per
+/// item, in the order of the items.
+pub fn menu_settings(data: &[u8]) {
+    crate::formats::fuzz_menu_settings(data);
+}
+
 /// Reads `data` as an XMP packet with the default limits, as a caller
 /// reading a sidecar would. Then it asks the packet for everything it
 /// gives: each property looked up by its own name, and every value at
@@ -694,6 +707,16 @@ fn read_metadata(metadata: &Metadata) {
     {
         let _ = angle.to_string();
         let _ = angle.to_f64();
+    }
+    for setting in metadata.menu_settings() {
+        let item = setting.item();
+        let _ = (
+            setting.value(),
+            setting.value_name(),
+            item.menu(),
+            item.under(),
+        );
+        let _ = (item.to_string(), item.menu().to_string());
     }
     let settings = metadata.camera_settings();
     if let Some(flash) = settings.flash() {

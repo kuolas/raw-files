@@ -29,6 +29,8 @@
 //!   from LensData, through that key;
 //! - [`shot_info`] reads the camera's roll, pitch and yaw from ShotInfo,
 //!   through that key;
+//! - [`menu_settings`](mod@menu_settings) reads the settings of the
+//!   body's menus from the plain record 0x004E;
 //! - [`add_entries`](super::Reader::add_entries) lists both IFDs' entries
 //!   in the raw view, as the directories `MakerNote` and
 //!   `MakerNoteSub(0x0011)`.
@@ -47,6 +49,7 @@ mod block;
 pub(in crate::formats) mod cipher;
 mod crop;
 mod lens_data;
+mod menu_settings;
 mod metadata;
 mod picture_control;
 mod settings;
@@ -57,6 +60,8 @@ mod testing;
 pub(in crate::formats) use block::MakerNote;
 #[cfg(test)]
 pub(in crate::formats) use block::read;
+#[cfg(any(test, fuzzing))]
+pub(in crate::formats) use menu_settings::fuzz as fuzz_menu_settings;
 
 use std::io::{Read, Seek};
 
@@ -227,6 +232,13 @@ const JPG_COMPRESSION: u16 = 0x0044;
 /// of the stored raw data inside its border (CropArea): its left column,
 /// top row, width and height.
 const CROP_AREA: u16 = 0x0045;
+
+/// The Nikon MakerNote record of the settings of the body's menus
+/// (NikonSettings): an UNDEFINED value, not encrypted, of a head of 24
+/// bytes and records of eight, each a tag, a type and a value. The D6,
+/// D7500, D780 and D850 and eight Z bodies write it
+/// ([`menu_settings`](mod@menu_settings)).
+const NIKON_SETTINGS: u16 = 0x004E;
 
 /// The Nikon MakerNote tag that records the color temperature of the
 /// white balance the camera applied, in kelvin (ColorTemperatureAuto): one
@@ -405,6 +417,8 @@ mod rules {
         Rule::new(super::FINE_TUNE, &[FieldType::SRational]);
     pub(super) const CROP_AREA: Rule<[u32; 4]> =
         Rule::new(super::CROP_AREA, &[FieldType::Short, FieldType::Long]);
+    pub(super) const NIKON_SETTINGS: Rule<Vec<u8>> =
+        Rule::new(super::NIKON_SETTINGS, &[FieldType::Undefined]);
     pub(super) const COLOR_TEMPERATURE: Held<[u32; 1]> = Held::new(super::COLOR_TEMPERATURE, SHORT);
     pub(super) const LENS_TYPE: Held<[u8; 1]> = Held::new(super::LENS_TYPE, &[FieldType::Byte]);
     pub(super) const LENS: Rule<[Rational; 4]> = Rule::new(super::LENS, &[FieldType::Rational]);
@@ -475,6 +489,9 @@ mod rules {
 ///   opened, and checked against the range 0x0084 records and Exif's
 ///   focal length, with the lens type byte of 0x0083 as the identifier's
 ///   last byte ([`lens_data::read`]). Nothing standard records either.
+/// - **The settings of the body's menus**, from the plain record 0x004E,
+///   named for the body the Model names ([`menu_settings::read`]).
+///   Nothing standard records them.
 /// - **The camera's roll, pitch and yaw**, from ShotInfo's orientation
 ///   record, decrypted with `key`, on the bodies whose files single out
 ///   its place ([`shot_info::read`]). Only the record's head and the
@@ -569,6 +586,9 @@ fn metadata<R: Read + Seek>(
         metadata.lens.firmware = firmware;
     }
     let model = metadata.camera.recorded_model.as_deref();
+    if let Some(record) = ifd.get(src, rules::NIKON_SETTINGS)? {
+        metadata.menu_settings = menu_settings::read(&record, ifd.order(), model);
+    }
     let Angles { roll, pitch, yaw } = shot_info::read(src, ifd, model, key)?;
     metadata.camera_state.roll = roll;
     metadata.camera_state.pitch = pitch;
