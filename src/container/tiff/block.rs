@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The block a TIFF structure is read in: where its offsets count from,
 //! and which bytes of the file it may use.

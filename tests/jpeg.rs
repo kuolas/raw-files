@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The JPEG reader from outside the crate, on JPEG files built in code:
 //! what they open as, which previews they list (the file itself, the

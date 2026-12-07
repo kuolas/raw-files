@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! LensData, the Nikon MakerNote record of the lens's identity and state
 //! ([`LENS_DATA`]): what of it raw-files reads, through the file's key

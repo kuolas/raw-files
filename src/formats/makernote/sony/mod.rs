@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Sony MakerNote reader: how its directory is found and checked, and
 //! the focus point and the camera settings read from it.

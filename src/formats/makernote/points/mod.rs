@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The tables of a body's autofocus points: where each autofocus point of
 //! a body lies on its picture, which no file the body writes records.

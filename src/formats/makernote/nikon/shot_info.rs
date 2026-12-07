@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! ShotInfo, the Nikon MakerNote record of how the picture was shot
 //! ([`SHOT_INFO`]): what of it raw-files reads, the camera's roll, pitch

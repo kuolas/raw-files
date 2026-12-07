@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The formats of the camera files the crate reads, RAW files and the JPEG
 //! files cameras write, and the detection of a file's format.

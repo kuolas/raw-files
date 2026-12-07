@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What the Nikon MakerNote records of the picture beside the standard
 //! tags. Each function reads one tag of the MakerNote IFD:

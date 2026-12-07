@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The IPTC Photo Metadata Standard's Core properties: who made a picture,
 //! what it shows and how it may be used, as a photographer or an editor

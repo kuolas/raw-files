@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A stub JPEG for tests: a small, well-formed JPEG stream with no image in
 //! it.

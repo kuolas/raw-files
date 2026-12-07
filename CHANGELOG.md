@@ -955,6 +955,14 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ### Changed
 
+- **Breaking:** raw-files is now licensed under the GNU General Public
+  License, version 3 or any later version (GPL-3.0-or-later), instead of
+  MIT OR Apache-2.0. A program that uses raw-files and is distributed
+  must now meet the GPL's terms, which include giving its source under
+  the same license; a program under GPL-2.0-only cannot use it.
+  Releases up to 0.10.0 keep MIT OR Apache-2.0. Most of the readers
+  whose documentation and source raw-files studied for facts are under
+  the GPL or the LGPL, and GPL-3.0 is a license all of them can meet.
 - **Breaking:** `RawFile` is now `CameraFile`. The handle opens JPEG
   files too, for which `Format::is_raw` is false, and the docs already
   called it an open camera file. Rename the type wherever it is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Nikon NEF reader: how the crate recognizes a NEF file, and how it
 //! finds the file's previews and reads its metadata.

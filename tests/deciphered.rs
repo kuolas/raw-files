@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The records a camera maker hides in its MakerNote, given deciphered by
 //! the raw view's second read, through the public API: Sony's enciphered

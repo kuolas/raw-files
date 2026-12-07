@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A list of Photoshop's image resources on arbitrary bytes: the walk that
 //! finds the IIM block, and the block read as the `iim` target reads one.

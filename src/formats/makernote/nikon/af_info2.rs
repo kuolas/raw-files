@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Nikon MakerNote's AFInfo2, read at each version's offsets, and the
 //! points a shot through a DSLR's viewfinder names by number.

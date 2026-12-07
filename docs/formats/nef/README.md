@@ -166,7 +166,7 @@ lists them with their SHA-256.
 
 ## License hygiene
 
-raw-files is MIT OR Apache-2.0 ([ADR002](../../architecture-decisions/adr002-license-mit-or-apache-2.md)).
+raw-files is GPL-3.0-or-later ([ADR002](../../architecture-decisions/adr002-license-mit-or-apache-2.md)).
 These pages restate algorithms in their own words, as prose, numbered
 steps, tables and formulas, never as another program's code or
 structure. They copy no code and no wholesale data tables, such as

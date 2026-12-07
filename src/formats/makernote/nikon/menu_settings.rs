@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! NikonSettings, the plain record 0x004E ([`NIKON_SETTINGS`]): the
 //! settings of the body's menus, read into the list of menu settings

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The reader run over a folder of your own camera files, RAW and JPEG.
 //! It shows whether raw-files copes with cameras and settings that the

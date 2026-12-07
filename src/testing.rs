@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What unit tests of any module share, whatever its layer: a reader that
 //! fails past the first block the source caches, as a disk or a network

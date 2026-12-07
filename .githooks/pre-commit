@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # pre-commit — refuse to complete a merge or a squash merge, on any branch.
 # History is linear (CONTRIBUTING.md §Making a change); ordinary commits are
 # not affected.

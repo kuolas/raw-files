@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Files laid out like each generation of Sony's RAW family, with stub
 //! JPEGs in place of the real ones, so that the tests check the ARW reader

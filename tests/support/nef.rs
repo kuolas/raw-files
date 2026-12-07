@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Files laid out like the NEF files of four Nikon bodies, the Z 9, the
 //! D300, the Z6III and the D1H, with stub JPEGs in place of the real ones,

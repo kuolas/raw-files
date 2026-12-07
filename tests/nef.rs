@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The NEF reader from outside the crate, on a file laid out like a Nikon Z
 //! 9's: what it opens as, which previews it lists, what reading one

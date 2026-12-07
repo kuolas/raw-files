@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Opening files through the public API: what is detected, what fails and
 //! how, and that the options reach the reader.

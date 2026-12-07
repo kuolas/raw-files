@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop`
 //! fuzz targets, written from the integration tests' fixtures: the RAW

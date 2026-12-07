@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The RDF walk: the XMP data model read from the tree the XML reader
 //! gives, by the rules of XMP Part 1, §7.

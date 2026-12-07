@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 raw-files is a camera RAW library in pure Rust (edition 2024, one library
-crate, no unsafe code, MIT OR Apache-2.0). It is at an early stage; see
+crate, no unsafe code, GPL-3.0-or-later). It is at an early stage; see
 [docs/ROADMAP.md](docs/ROADMAP.md) for what is planned.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) is the rulebook — workflow, commit
@@ -44,4 +44,4 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-it
   attribution; ExifTool and exiv2 run only to compare, never in the suite
   or CI; say in every commit, PR and doc how a third-party source was
   used.
-- New source files start with `// SPDX-License-Identifier: MIT OR Apache-2.0`.
+- New source files start with `// SPDX-License-Identifier: GPL-3.0-or-later`.

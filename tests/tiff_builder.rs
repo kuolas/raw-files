@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Checks the TIFF fixture builder from outside the crate, as the
 //! integration tests use it.

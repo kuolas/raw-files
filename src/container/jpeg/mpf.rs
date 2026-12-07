@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The MPF index of a JPEG file: where the large thumbnails the file holds
 //! after its first image lie.
