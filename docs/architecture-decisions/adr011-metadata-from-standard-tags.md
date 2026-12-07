@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 17, 2026-12-07
+- Revision: 18, 2026-12-07
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -655,10 +655,11 @@ block records is read where the files check it, as
   interval timer's interval, is not in the list.
 - **A setting a plain tag already gives is not in the list**, such as
   the image area: the plain tag stays its source.
-- **Diffraction compensation will have a getter of its own**, on or off,
-  where the list holds it. It is a plain getter, since Nikon alone has
-  the setting, as Sony's chromatic aberration compensation has one.
-  Every other setting stays in the list until a caller needs a type.
+- **Diffraction compensation has a getter of its own**, on or off,
+  where the list holds it, read from the list's own byte. It is a
+  plain getter, since Nikon alone has the setting, as Sony's chromatic
+  aberration compensation has one. Every other setting stays in the
+  list until a caller needs a type.
 
 Rejected:
 

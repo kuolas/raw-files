@@ -226,7 +226,9 @@ plain record 0x004E, or from the menu block that the encrypted ShotInfo
 of the Z 8, Z 9 and Z6III holds, at the firmware whose files were
 measured and where the file checks it. Each setting, and each value the
 guides name, is named as Nikon's guides name it, on the
-[settings page](formats/nef/menu-settings.md).
+[settings page](formats/nef/menu-settings.md). One of them, diffraction
+compensation, is also a camera setting,
+`CameraSettings::diffraction_compensation`, read from the same byte.
 
 This group of values follows, read from the same directories:
 
@@ -342,13 +344,14 @@ release's changes.
   ([#237](https://github.com/kuolas/raw-files/issues/237)), what
   enciphered and encrypted blocks hold, the camera's state among it
   ([#247](https://github.com/kuolas/raw-files/issues/247)), Nikon's
-  menu settings from the plain record 0x004E and a Z body's menu block
-  (the same issue), and the lens by name
+  menu settings from the plain record 0x004E and a Z body's menu block,
+  with its diffraction compensation as a camera setting (the same
+  issue), and the lens by name
   ([#263](https://github.com/kuolas/raw-files/issues/263)).
 - **Next**: more of full metadata, group by group
   ([#50](https://github.com/kuolas/raw-files/issues/50)), beginning with
-  Nikon's diffraction compensation as a typed value
-  ([#247](https://github.com/kuolas/raw-files/issues/247)).
+  a review of the API added for what enciphered and encrypted blocks
+  hold ([#247](https://github.com/kuolas/raw-files/issues/247)).
 
 ## Open questions
 

@@ -501,7 +501,9 @@ mod rules {
 ///   WorldTime ([`menu_block::read`]); else from the plain record 0x004E,
 ///   named for the body the Model names ([`menu_settings::read`]). A file
 ///   takes its list from one of the two. Only ShotInfo's head and the
-///   block are read. Nothing standard records them.
+///   block are read. Nothing standard records them. The diffraction
+///   compensation among the block's settings is a camera setting too,
+///   from the same byte ([`menu_block::diffraction_compensation`]).
 /// - **The camera's roll, pitch and yaw**, from ShotInfo's orientation
 ///   record, decrypted with `key`, on the bodies whose files single out
 ///   its place ([`shot_info::read`]). Only the record's head and the
@@ -626,7 +628,12 @@ fn metadata<R: Read + Seek>(
     };
     let model = metadata.camera.recorded_model.as_deref();
     let software = metadata.software.as_deref();
+    // One reading, two getters: the diffraction compensation is the
+    // block's item. 0x004E does not hold it, so a file whose block is not
+    // read has none.
+    let mut diffraction_compensation = None;
     if let Some(settings) = menu_block::read(src, ifd, model, software, key, plain)? {
+        diffraction_compensation = menu_block::diffraction_compensation(&settings);
         metadata.menu_settings = settings;
     } else if let Some(record) = ifd.get(src, rules::NIKON_SETTINGS)? {
         metadata.menu_settings = menu_settings::read(&record, ifd.order(), model);
@@ -649,6 +656,8 @@ fn metadata<R: Read + Seek>(
         af_info2.as_deref(),
         picture,
     )?;
+    // Set once the settings are rebuilt, which would else have to keep it.
+    metadata.camera_settings.diffraction_compensation = diffraction_compensation;
     // What a crop without a CropArea is placed on: a raw file has no
     // pixels of its own for it, a JPEG has the image size its reader gave.
     let pixels = match picture {

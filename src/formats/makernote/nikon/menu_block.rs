@@ -58,6 +58,7 @@ use std::io::{Read, Seek};
 use super::SHOT_INFO;
 use super::cipher::{Encryption, Key, encryption, version};
 use super::shot_info::le_u32;
+use crate::camera_settings::DiffractionCompensation;
 use crate::container::tiff::Ifd;
 use crate::error::Result;
 use crate::io::Source;
@@ -374,6 +375,21 @@ pub(super) fn read<R: Read + Seek>(
     };
     key.apply_at(&mut block, from, offset);
     Ok(settings(&block, layout, plain).map(MenuSettings::from_sorted))
+}
+
+/// Nikon's diffraction compensation, from `settings`, the list a menu
+/// block gave ([`read`]): the code of its
+/// [`DiffractionCompensation`](MenuItem::DiffractionCompensation) item, 0
+/// off and 1 on, as the settings page names them. The typed value reads
+/// the list's own byte, so the two never disagree.
+///
+/// `None` when the list does not hold the item, or holds another code.
+pub(super) fn diffraction_compensation(settings: &MenuSettings) -> Option<DiffractionCompensation> {
+    match settings.setting(MenuItem::DiffractionCompensation)?.value() {
+        0 => Some(DiffractionCompensation::Off),
+        1 => Some(DiffractionCompensation::On),
+        _ => None,
+    }
 }
 
 /// The menu block's offset and length, from ShotInfo's decrypted `head`,
@@ -2247,6 +2263,73 @@ mod tests {
             assert_eq!(settings.len(), 1, "{order:?}");
             let setting = settings.setting(MenuItem::PhotoFlickerReduction).unwrap();
             assert_eq!((setting.value(), setting.value_name()), (2, Some("OFF")));
+        }
+    }
+
+    #[test]
+    fn diffraction_compensation_is_the_lists_byte_off_on_or_none() {
+        for order in ORDERS {
+            for layout in LAYOUTS {
+                let at = place(layout, MenuItem::DiffractionCompensation);
+                for (byte, expected) in [
+                    (0, Some(DiffractionCompensation::Off)),
+                    (1, Some(DiffractionCompensation::On)),
+                    (2, None),
+                    (0xFF, None),
+                ] {
+                    let record = shot_info(
+                        layout,
+                        count_of(layout),
+                        &[],
+                        &block(layout, &[(at, &[byte])]),
+                    );
+                    let metadata = metadata_with(order, layout, &record, None);
+                    assert_eq!(
+                        metadata.camera_settings().diffraction_compensation(),
+                        expected,
+                        "{order:?}, layout {:#x}, {byte}",
+                        layout.bit
+                    );
+                    // The list holds the byte whatever it is: the two agree.
+                    let item = metadata
+                        .menu_settings()
+                        .setting(MenuItem::DiffractionCompensation)
+                        .map(MenuSetting::value);
+                    assert_eq!(item, Some(i64::from(byte)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_file_whose_block_is_not_read_gives_no_diffraction_compensation() {
+        let z9 = layout(Z9_0100);
+        let at = place(z9, MenuItem::DiffractionCompensation);
+        let mut failing = block(z9, &[(at, &[1])]);
+        // The block's auto ISO copy says off, the plain tag on.
+        failing[start_of(z9) + z9.auto_iso] = 0;
+        let failing = shot_info(z9, 27, &[], &failing);
+        let passing = shot_info(z9, 27, &[], &block(z9, &[(at, &[1])]));
+        let later = Layout {
+            firmware: "Ver.01.10",
+            ..*z9
+        };
+        for order in ORDERS {
+            let record = nikon_settings(order);
+            // The check fails: 0x004E's list, and no value, never "off".
+            let metadata = metadata_with(order, z9, &failing, Some(&record));
+            assert_eq!(metadata.menu_settings().len(), 1);
+            assert_eq!(metadata.camera_settings().diffraction_compensation(), None);
+            // A firmware the table lacks: the gate leaves the block out.
+            let metadata = metadata_with(order, &later, &passing, Some(&record));
+            assert_eq!(metadata.menu_settings().len(), 1);
+            assert_eq!(metadata.camera_settings().diffraction_compensation(), None);
+            // The same block at a measured firmware gives it.
+            let metadata = metadata_with(order, z9, &passing, Some(&record));
+            assert_eq!(
+                metadata.camera_settings().diffraction_compensation(),
+                Some(DiffractionCompensation::On)
+            );
         }
     }
 
