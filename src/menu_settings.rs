@@ -189,14 +189,14 @@ impl<'a> IntoIterator for &'a MenuSettings {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MenuSetting {
     item: MenuItem,
-    value: u32,
+    value: i64,
     value_name: Option<Cow<'static, str>>,
 }
 
 impl MenuSetting {
     /// The setting of `item` to `value`, the number as the file records
     /// it, with no name for the value.
-    pub fn new(item: MenuItem, value: u32) -> Self {
+    pub fn new(item: MenuItem, value: i64) -> Self {
         MenuSetting {
             item,
             value,
@@ -225,7 +225,12 @@ impl MenuSetting {
     }
 
     /// The number the file records for the setting, as recorded.
-    pub fn value(&self) -> u32 {
+    ///
+    /// An `i64` holds every number either place a camera records it in
+    /// may hold: a signed field gives a negative number, such as a
+    /// fine-tuning of the metering below zero, and a field the maker
+    /// records in fixed point gives its stored bits unscaled.
+    pub fn value(&self) -> i64 {
         self.value
     }
 
@@ -2165,7 +2170,7 @@ mod tests {
             .with_setting(MenuSetting::new(MenuItem::ShootingMenuBank, 1))
             .with_setting(MenuSetting::new(MenuItem::FlashSyncSpeed, 4))
             .with_setting(MenuSetting::new(MenuItem::ShootingMenuBank, 2).with_value_name("B"));
-        let listed: Vec<(MenuItem, u32, Option<&str>)> = settings
+        let listed: Vec<(MenuItem, i64, Option<&str>)> = settings
             .iter()
             .map(|setting| (setting.item(), setting.value(), setting.value_name()))
             .collect();

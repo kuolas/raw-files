@@ -457,7 +457,7 @@ pub struct SampleMetadata {
 /// item, the value the file records and the value's name.
 pub struct SampleMenuSettings {
     pub count: usize,
-    pub settings: [(MenuItem, u32, Option<&'static str>); 3],
+    pub settings: [(MenuItem, i64, Option<&'static str>); 3],
 }
 
 /// The camera's roll, pitch and yaw that a sample file gives
