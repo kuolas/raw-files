@@ -55,8 +55,10 @@ contents or the raw data encoding.
 
 ## 3. Implementations
 
-"Dependency candidate" means the license is compatible with the raw-files
-`MIT OR Apache-2.0` (see ADR002) and the project is worth evaluating.
+"Dependency candidate" means the license is permissive, as
+[ADR002](../../architecture-decisions/adr002-license-mit-or-apache-2.md)
+asks of every dependency although raw-files is `GPL-3.0-or-later`, and
+the project is worth evaluating.
 "Read only, no copying" means we may study it to understand facts about the
 format but copy neither code nor tables. SPDX identifiers are as reported by
 each project's repository or by crates.io.
@@ -93,10 +95,12 @@ headers are reported as LGPL-2.1-or-later).
 
 ### 3.1 Why "read only" is the rule
 
-- ADR002 accepts only dependencies compatible with both raw-files
-  licenses; a GPL, LGPL or MPL dependency is excluded.
-- Translating LGPL code into Rust is a derivative work, so it does not
-  escape the license.
+- ADR002 accepts only dependencies under a permissive license; a GPL,
+  LGPL or MPL dependency is excluded, although GPL-3.0-or-later could
+  take one, so that raw-files' license stays its own to change.
+- Copying GPL or LGPL code, or translating it into Rust, makes a
+  derivative work. GPL-3.0-or-later could take one with its notices, but
+  ADR013 takes none: raw-files' code is written from the notes.
 - ExifTool's prose and the selection and arrangement of its tables are
   expression; individual tag IDs and value meanings are facts (see section
   4.1). The crate `revelo-exiftool-tables` (GPL-1.0-or-later OR

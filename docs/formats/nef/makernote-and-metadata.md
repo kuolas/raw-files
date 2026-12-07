@@ -71,11 +71,13 @@ and described in the [JPEG notes](../jpeg/README.md).
 
 ## Licenses
 
-Every mature NEF implementation is GPL, LGPL, CDDL or Artistic licensed
-(licenses incompatible with the raw-files MIT OR Apache-2.0 license, or
-ambiguous in dcraw's case). This page therefore restates algorithms in prose
-and cites the two decryption tables by location only; do not paste code or
-tables from those projects into raw-files. [P]
+Every mature NEF implementation is GPL, LGPL, CDDL or Artistic licensed,
+or under dcraw's own terms. raw-files, under GPL-3.0-or-later, takes no
+code or table from any of them, whatever their license allows
+([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
+This page therefore restates algorithms in prose and cites the two
+decryption tables by location only; do not paste code or tables from
+those projects into raw-files. [P]
 
 ## 1. Finding the MakerNote
 

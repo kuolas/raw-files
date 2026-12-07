@@ -96,10 +96,11 @@ signatures. [I]
 ## 3. Implementations
 
 "Dependency candidate" and "Read only, no copying" mean what they mean on
-the [NEF page](../nef/licenses-and-references.md): the first is compatible
-with the raw-files `MIT OR Apache-2.0` (see
-[ADR002](../../architecture-decisions/adr002-license-mit-or-apache-2.md))
-and worth evaluating; the second means we may learn facts from it but copy
+the [NEF page](../nef/licenses-and-references.md): the first is under a
+permissive license, as
+[ADR002](../../architecture-decisions/adr002-license-mit-or-apache-2.md)
+asks of every dependency although raw-files is `GPL-3.0-or-later`, and
+worth evaluating; the second means we may learn facts from it but copy
 neither code nor tables. SPDX identifiers are as reported by each project's
 repository, license file, or crates.io; coverage is what we read in the
 source.
@@ -164,9 +165,10 @@ project's license file in October 2026. **[P]**
 ### 3.2 Why "read only" is the rule
 
 The reasons on the [NEF page](../nef/licenses-and-references.md) apply
-unchanged: ADR002 excludes GPL, LGPL and MPL dependencies, translating
-copyleft code into Rust does not escape its license, and the selection and
-arrangement of a tag table is expression even where each tag ID is a fact.
+unchanged: ADR002 excludes GPL, LGPL and MPL dependencies, ADR013 takes
+no copyleft code, copied or translated, although GPL-3.0-or-later could,
+and the selection and arrangement of a tag table is expression even where
+each tag ID is a fact.
 
 ### 3.3 rawkit's provenance
 

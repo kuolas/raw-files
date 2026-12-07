@@ -129,9 +129,11 @@ lists them with their SHA-256.
   covered by a patent pool; whether it applies to HE is a legal question. No
   open decoder has been released. raw-files should detect them and refuse them
   [P/S].
-- **No mature NEF implementation can be copied into raw-files.** They are GPL,
-  LGPL, CDDL or under dcraw's own terms. Small permissively licensed crates
-  exist but are immature. The mature ones can be read for understanding only
+- **No mature NEF implementation is copied into raw-files.** They are GPL,
+  LGPL, CDDL or under dcraw's own terms, and the clean-room rule takes no
+  code from any of them, whatever their license allows. Small permissively
+  licensed crates exist but are immature. The mature ones are read for
+  understanding only
   (see [licenses-and-references.md](licenses-and-references.md)).
 
 ## Where to start, by capability

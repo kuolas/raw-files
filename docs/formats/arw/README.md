@@ -173,7 +173,7 @@ Sources give the URL and SHA-256 of the files it cites, and
   the encrypted block [F]. The keystream is a short formula with no table.
   The MakerNote's separate byte-substitution cipher (b³ mod 249) hides
   values that only full metadata needs, such as the shutter count.
-- **No mature ARW implementation can be copied into raw-files.** dcraw,
+- **No mature ARW implementation is copied into raw-files.** dcraw,
   LibRaw, rawspeed, rawler, libopenraw, ExifTool and exiv2 are read for
   understanding only. Graphite's rawkit is labeled MIT OR Apache-2.0, but
   its ARW1 table, cRAW decoding and 0x7010 tone curve match dcraw element
