@@ -178,11 +178,13 @@ them, so they are in neither row.
 
 ## 3. The settings
 
-The list holds 189 settings, in this order. 33 are of the photo
+The page holds 189 settings, in this order. 33 are of the photo
 shooting menu, 6 of the video recording menu, 138 of the custom settings
 menu and 12 of the setup menu. No setting of the playback or network
 menus is in a source read. 73 come from 0x004E alone, 45 from a menu
-block alone and 71 from both. The custom settings menu comes after the
+block alone and 71 from both. The list holds 187 of them: rows 21 and
+22 are each held in two or three numbers, and a setting of the list
+gives one, so they are not read (§4, §5). The custom settings menu comes after the
 video recording menu, as in every guide. Its bank comes first, then its
 settings by letter.
 
@@ -545,8 +547,8 @@ page names each code.
 |  |  | 0x004E | other | A sequence of amounts by the documentation's list, such as off, low, normal. The guides name single amounts (L, N, H, H1, H2, AUTO), not sequences: no name | — |
 | 20 | Number of shots | menu block | 2 | by the rule below | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
 |  |  | menu block | other | The number of shots, 2 to 10 in the Z 9's guide | — |
-| 21 | Interval | menu block | other | Three numbers, hours, minutes and seconds | — |
-| 22 | Intervals×shots/interval | menu block | other | Two numbers, the intervals and the shots per interval | — |
+| 21 | Interval | menu block | — | not read: three 32-bit numbers, the hours, minutes and seconds, and a setting of the list gives one number | — |
+| 22 | Intervals×shots/interval | menu block | — | not read: two 32-bit numbers, the intervals and the shots per interval, and a setting of the list gives one number | — |
 | 23 | Exposure smoothing | menu block | 0 | OFF | documented only |
 |  |  | menu block | 1 | ON | Z 8 at 01.00: 3, Z6III at 01.00: 12 |
 | 24 | Interval priority | menu block | 0 | OFF | Z 8 at 01.00: 3, Z6III at 01.00: 12 |
@@ -1155,6 +1157,7 @@ several sources, so the table counts both.
 | Why | Rows of the documentation | Names |
 |---|---|---|
 | The documentation marks the place "?": its author is not sure of it | 503: 0x004E 37, Z 8 01.00 132, Z 9 01.00 114, Z 9 05.30 160, Z6III 01.00 60 | 198 |
+| Held in two or three numbers, where a setting of the list gives one: Interval and Intervals×shots/interval, rows 21 and 22 of §3 | 14: Z 8 01.00 5, Z 9 01.00 2, Z 9 05.30 2, Z6III 01.00 5 | 2 |
 | No menu item found for it: an item of the dialog of the role Recall shooting functions, which no guide names one by one | 10: 0x004E 10 | 10 |
 | A copy of a value raw-files already reads: the AF-area mode (AFInfo2) | 5: 0x004E 1, Z 8 01.00 1, Z 9 01.00 1, Z 9 05.30 1, Z6III 01.00 1 | 1 |
 | A copy of a value raw-files already reads: auto ISO (bit 5 of 0x0089) | 4: Z 8 01.00 1, Z 9 01.00 1, Z 9 05.30 1, Z6III 01.00 1 | 1 |

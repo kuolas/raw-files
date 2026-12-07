@@ -319,12 +319,18 @@ pub enum MenuItem {
     /// Shooting menu bank, in the photo shooting menu (row 1 of the settings
     /// page).
     ShootingMenuBank,
+    /// Extended menu banks, in the photo shooting menu (row 2 of the settings
+    /// page).
+    ExtendedMenuBanks,
     /// Primary slot selection, in the photo shooting menu (row 3 of the
     /// settings page).
     PrimarySlotSelection,
     /// Role played by card in Slot 2, in the photo shooting menu (row 4 of the
     /// settings page).
     RolePlayedByCardInSlot2,
+    /// DX crop alert, under Image area, in the photo shooting menu (row 5 of
+    /// the settings page).
+    DxCropAlert,
     /// Maximum sensitivity, under ISO sensitivity settings, in the photo
     /// shooting menu (row 6 of the settings page).
     MaximumSensitivity,
@@ -334,12 +340,27 @@ pub enum MenuItem {
     /// Minimum shutter speed, under ISO sensitivity settings, in the photo
     /// shooting menu (row 8 of the settings page).
     MinimumShutterSpeed,
+    /// Diffraction compensation, in the photo shooting menu (row 9 of the
+    /// settings page).
+    DiffractionCompensation,
+    /// Portrait impression balance, in the photo shooting menu (row 10 of the
+    /// settings page).
+    PortraitImpressionBalance,
     /// Photo flicker reduction, in the photo shooting menu (row 11 of the
     /// settings page).
     PhotoFlickerReduction,
     /// Flicker reduction indicator, under Flicker reduction, in the photo
     /// shooting menu (row 12 of the settings page).
     FlickerReductionIndicator,
+    /// High-frequency flicker reduction, in the photo shooting menu (row 13 of
+    /// the settings page).
+    HighFrequencyFlickerReduction,
+    /// AF subject detection options, in the photo shooting menu (row 14 of the
+    /// settings page).
+    AfSubjectDetectionOptions,
+    /// MF subject detection area, in the photo shooting menu (row 15 of the
+    /// settings page).
+    MfSubjectDetectionArea,
     /// Auto bracketing set, under Auto bracketing, in the photo shooting menu
     /// (row 16 of the settings page).
     AutoBracketingSet,
@@ -352,12 +373,54 @@ pub enum MenuItem {
     /// Amount, under Auto bracketing, in the photo shooting menu (row 19 of the
     /// settings page).
     AutoBracketingAmount,
+    /// Number of shots, under Multiple exposure, in the photo shooting menu
+    /// (row 20 of the settings page).
+    MultipleExposureNumberOfShots,
+    /// Exposure smoothing, under Interval timer shooting, in the photo shooting
+    /// menu (row 23 of the settings page).
+    ExposureSmoothing,
+    /// Interval priority, under Interval timer shooting, in the photo shooting
+    /// menu (row 24 of the settings page).
+    IntervalPriority,
+    /// No. of shots, under Focus shift shooting, in the photo shooting menu
+    /// (row 25 of the settings page).
+    FocusShiftNumberOfShots,
+    /// Focus step width, under Focus shift shooting, in the photo shooting menu
+    /// (row 26 of the settings page).
+    FocusStepWidth,
+    /// Interval until next shot, under Focus shift shooting, in the photo
+    /// shooting menu (row 27 of the settings page).
+    FocusShiftIntervalUntilNextShot,
+    /// First-frame exposure lock, under Focus shift shooting, in the photo
+    /// shooting menu (row 28 of the settings page).
+    FirstFrameExposureLock,
+    /// Pixel shift shooting mode, under Pixel shift shooting, in the photo
+    /// shooting menu (row 29 of the settings page).
+    PixelShiftShootingMode,
+    /// Number of shots, under Pixel shift shooting, in the photo shooting menu
+    /// (row 30 of the settings page).
+    PixelShiftNumberOfShots,
+    /// Delay, under Pixel shift shooting, in the photo shooting menu (row 31 of
+    /// the settings page).
+    PixelShiftDelay,
+    /// Interval until next shot, under Pixel shift shooting, in the photo
+    /// shooting menu (row 32 of the settings page).
+    PixelShiftIntervalUntilNextShot,
+    /// Select user preset, under Auto capture, in the photo shooting menu (row
+    /// 33 of the settings page).
+    SelectUserPreset,
+    /// Video file type, in the video recording menu (row 34 of the settings
+    /// page).
+    VideoFileType,
     /// Maximum sensitivity, under ISO sensitivity settings, in the video
     /// recording menu (row 35 of the settings page).
     VideoMaximumSensitivity,
     /// Auto ISO control (mode M), under ISO sensitivity settings, in the video
     /// recording menu (row 36 of the settings page).
     VideoAutoIsoControlModeM,
+    /// Video flicker reduction, in the video recording menu (row 37 of the
+    /// settings page).
+    VideoFlickerReduction,
     /// AF-area mode, in the video recording menu (row 38 of the settings page).
     VideoAfAreaMode,
     /// External rec. cntrl (HDMI), in the video recording menu (row 39 of the
@@ -414,6 +477,9 @@ pub enum MenuItem {
     /// Dynamic-area AF assist, under Focus > Focus point display, in the custom
     /// settings menu (row 56 of the settings page).
     DynamicAreaAfAssist,
+    /// AF-C in-focus display, under Focus > Focus point display, in the custom
+    /// settings menu (row 57 of the settings page).
+    AfCInFocusDisplay,
     /// Low-light AF, under Focus, in the custom settings menu (row 58 of the
     /// settings page).
     LowLightAf,
@@ -459,6 +525,9 @@ pub enum MenuItem {
     /// Highlight-weighted metering, under Metering/exposure > Fine-tune optimal
     /// exposure, in the custom settings menu (row 72 of the settings page).
     FineTuneHighlightWeightedMetering,
+    /// Keep exp. when f/ changes, under Metering/exposure, in the custom
+    /// settings menu (row 73 of the settings page).
+    KeepExpWhenFChanges,
     /// Shutter-release button AE-L, under Timers/AE lock, in the custom
     /// settings menu (row 74 of the settings page).
     ShutterReleaseButtonAeL,
@@ -501,6 +570,12 @@ pub enum MenuItem {
     /// Maximum shots per burst, under Shooting/display, in the custom settings
     /// menu (row 87 of the settings page).
     MaximumShotsPerBurst,
+    /// Pre-release burst, under Shooting/display > Pre-Release Capture options,
+    /// in the custom settings menu (row 88 of the settings page).
+    PreReleaseBurst,
+    /// Post-release burst, under Shooting/display > Pre-Release Capture
+    /// options, in the custom settings menu (row 89 of the settings page).
+    PostReleaseBurst,
     /// Sync. release mode options, under Shooting/display, in the custom
     /// settings menu (row 90 of the settings page).
     SyncReleaseModeOptions,
@@ -555,6 +630,9 @@ pub enum MenuItem {
     /// Auto bracketing (mode M), under Bracketing/flash, in the custom settings
     /// menu (row 107 of the settings page).
     AutoBracketingModeM,
+    /// Bracketing order, under Bracketing/flash, in the custom settings menu
+    /// (row 108 of the settings page).
+    BracketingOrder,
     /// Flash burst priority, under Bracketing/flash, in the custom settings
     /// menu (row 109 of the settings page).
     FlashBurstPriority,
@@ -576,6 +654,12 @@ pub enum MenuItem {
     /// Fn button for vertical shooting, under Controls > Custom controls
     /// (shooting), in the custom settings menu (row 115 of the settings page).
     VerticalFnButton,
+    /// Vertical ISO sensitivity button, under Controls > Custom controls
+    /// (shooting), in the custom settings menu (row 116 of the settings page).
+    VerticalIsoSensitivityButton,
+    /// Protect/Fn4 button, under Controls > Custom controls (shooting), in the
+    /// custom settings menu (row 117 of the settings page).
+    ProtectFn4Button,
     /// AF-ON button, under Controls > Custom controls (shooting), in the custom
     /// settings menu (row 118 of the settings page).
     AfOnButton,
@@ -585,9 +669,18 @@ pub enum MenuItem {
     /// Sub-selector center, under Controls > Custom controls (shooting), in the
     /// custom settings menu (row 120 of the settings page).
     SubSelectorCenter,
+    /// DISP button, under Controls > Custom controls (shooting), in the custom
+    /// settings menu (row 121 of the settings page).
+    DispButton,
     /// OK button, under Controls > Custom controls (shooting), in the custom
     /// settings menu (row 122 of the settings page).
     OkButton,
+    /// WB button, under Controls > Custom controls (shooting), in the custom
+    /// settings menu (row 123 of the settings page).
+    WbButton,
+    /// Playback button, under Controls > Custom controls (shooting), in the
+    /// custom settings menu (row 124 of the settings page).
+    PlaybackButton,
     /// Video record button, under Controls > Custom controls (shooting), in the
     /// custom settings menu (row 125 of the settings page).
     VideoRecordButton,
@@ -597,6 +690,15 @@ pub enum MenuItem {
     /// Metering button, under Controls > Custom controls, in the custom
     /// settings menu (row 127 of the settings page).
     MeteringButton,
+    /// ISO sensitivity button, under Controls > Custom controls (shooting), in
+    /// the custom settings menu (row 128 of the settings page).
+    IsoSensitivityButton,
+    /// Exposure compensation button, under Controls > Custom controls
+    /// (shooting), in the custom settings menu (row 129 of the settings page).
+    ExposureCompensationButton,
+    /// Flash mode button, under Controls > Custom controls (shooting), in the
+    /// custom settings menu (row 130 of the settings page).
+    FlashModeButton,
     /// Lens Fn button, under Controls > Custom controls (shooting), in the
     /// custom settings menu (row 131 of the settings page).
     LensFnButton,
@@ -615,9 +717,27 @@ pub enum MenuItem {
     /// OK button, under Controls > Custom controls (playback), in the custom
     /// settings menu (row 136 of the settings page).
     PlaybackOkButton,
+    /// WB button, under Controls > Custom controls (playback), in the custom
+    /// settings menu (row 137 of the settings page).
+    PlaybackWbButton,
+    /// Playback button, under Controls > Custom controls (playback), in the
+    /// custom settings menu (row 138 of the settings page).
+    PlaybackPlaybackButton,
     /// Frame advance, under Controls > Custom controls (playback) > Sub-command
     /// dial, in the custom settings menu (row 139 of the settings page).
     FrameAdvance,
+    /// BKT button, under Controls > Custom controls (playback), in the custom
+    /// settings menu (row 140 of the settings page).
+    PlaybackBktButton,
+    /// Flash mode button, under Controls > Custom controls (playback), in the
+    /// custom settings menu (row 141 of the settings page).
+    PlaybackFlashModeButton,
+    /// Lens Fn2 button, under Controls > Custom controls (playback), in the
+    /// custom settings menu (row 142 of the settings page).
+    PlaybackLensFn2Button,
+    /// Lens Fn button, under Controls > Custom controls (playback), in the
+    /// custom settings menu (row 143 of the settings page).
+    PlaybackLensFnButton,
     /// Shutter speed lock, under Controls > Control lock, in the custom
     /// settings menu (row 144 of the settings page).
     ShutterSpeedLock,
@@ -636,6 +756,9 @@ pub enum MenuItem {
     /// Multi selector, under Controls, in the custom settings menu (row 149 of
     /// the settings page).
     MultiSelector,
+    /// Exposure compensation, under Controls > Reverse dial rotation, in the
+    /// custom settings menu (row 150 of the settings page).
+    ReverseExposureCompensation,
     /// Shutter speed/aperture, under Controls > Reverse dial rotation, in the
     /// custom settings menu (row 151 of the settings page).
     ReverseShutterSpeedAperture,
@@ -654,6 +777,9 @@ pub enum MenuItem {
     /// Multi selector, under Controls > Assign MB-N11 buttons, in the custom
     /// settings menu (row 156 of the settings page).
     VerticalMultiSelector,
+    /// Control ring response, under Controls, in the custom settings menu (row
+    /// 157 of the settings page).
+    ControlRingResponse,
     /// Flick up, under Controls > Full-frame playback flicks, in the custom
     /// settings menu (row 158 of the settings page).
     FlickUp,
@@ -696,6 +822,9 @@ pub enum MenuItem {
     /// Shutter-release button, under Video > Custom controls, in the custom
     /// settings menu (row 171 of the settings page).
     VideoShutterReleaseButton,
+    /// Lens control ring, under Video > Custom controls, in the custom settings
+    /// menu (row 172 of the settings page).
+    VideoLensControlRing,
     /// AF speed, under Video, in the custom settings menu (row 173 of the
     /// settings page).
     AfSpeed,
@@ -786,11 +915,17 @@ impl MenuItem {
             MenuItem::ShootingMenuBank => {
                 Facts::new(Menu::PhotoShooting, &[], "Shooting menu bank")
             }
+            MenuItem::ExtendedMenuBanks => {
+                Facts::new(Menu::PhotoShooting, &[], "Extended menu banks")
+            }
             MenuItem::PrimarySlotSelection => {
                 Facts::new(Menu::PhotoShooting, &[], "Primary slot selection")
             }
             MenuItem::RolePlayedByCardInSlot2 => {
                 Facts::new(Menu::PhotoShooting, &[], "Role played by card in Slot 2")
+            }
+            MenuItem::DxCropAlert => {
+                Facts::new(Menu::PhotoShooting, &["Image area"], "DX crop alert")
             }
             MenuItem::MaximumSensitivity => Facts::new(
                 Menu::PhotoShooting,
@@ -807,6 +942,12 @@ impl MenuItem {
                 &["ISO sensitivity settings"],
                 "Minimum shutter speed",
             ),
+            MenuItem::DiffractionCompensation => {
+                Facts::new(Menu::PhotoShooting, &[], "Diffraction compensation")
+            }
+            MenuItem::PortraitImpressionBalance => {
+                Facts::new(Menu::PhotoShooting, &[], "Portrait impression balance")
+            }
             MenuItem::PhotoFlickerReduction => {
                 Facts::new(Menu::PhotoShooting, &[], "Photo flicker reduction")
             }
@@ -815,6 +956,15 @@ impl MenuItem {
                 &["Flicker reduction"],
                 "Flicker reduction indicator",
             ),
+            MenuItem::HighFrequencyFlickerReduction => {
+                Facts::new(Menu::PhotoShooting, &[], "High-frequency flicker reduction")
+            }
+            MenuItem::AfSubjectDetectionOptions => {
+                Facts::new(Menu::PhotoShooting, &[], "AF subject detection options")
+            }
+            MenuItem::MfSubjectDetectionArea => {
+                Facts::new(Menu::PhotoShooting, &[], "MF subject detection area")
+            }
             MenuItem::AutoBracketingSet => Facts::new(
                 Menu::PhotoShooting,
                 &["Auto bracketing"],
@@ -829,6 +979,63 @@ impl MenuItem {
             MenuItem::AutoBracketingAmount => {
                 Facts::new(Menu::PhotoShooting, &["Auto bracketing"], "Amount")
             }
+            MenuItem::MultipleExposureNumberOfShots => Facts::new(
+                Menu::PhotoShooting,
+                &["Multiple exposure"],
+                "Number of shots",
+            ),
+            MenuItem::ExposureSmoothing => Facts::new(
+                Menu::PhotoShooting,
+                &["Interval timer shooting"],
+                "Exposure smoothing",
+            ),
+            MenuItem::IntervalPriority => Facts::new(
+                Menu::PhotoShooting,
+                &["Interval timer shooting"],
+                "Interval priority",
+            ),
+            MenuItem::FocusShiftNumberOfShots => Facts::new(
+                Menu::PhotoShooting,
+                &["Focus shift shooting"],
+                "No. of shots",
+            ),
+            MenuItem::FocusStepWidth => Facts::new(
+                Menu::PhotoShooting,
+                &["Focus shift shooting"],
+                "Focus step width",
+            ),
+            MenuItem::FocusShiftIntervalUntilNextShot => Facts::new(
+                Menu::PhotoShooting,
+                &["Focus shift shooting"],
+                "Interval until next shot",
+            ),
+            MenuItem::FirstFrameExposureLock => Facts::new(
+                Menu::PhotoShooting,
+                &["Focus shift shooting"],
+                "First-frame exposure lock",
+            ),
+            MenuItem::PixelShiftShootingMode => Facts::new(
+                Menu::PhotoShooting,
+                &["Pixel shift shooting"],
+                "Pixel shift shooting mode",
+            ),
+            MenuItem::PixelShiftNumberOfShots => Facts::new(
+                Menu::PhotoShooting,
+                &["Pixel shift shooting"],
+                "Number of shots",
+            ),
+            MenuItem::PixelShiftDelay => {
+                Facts::new(Menu::PhotoShooting, &["Pixel shift shooting"], "Delay")
+            }
+            MenuItem::PixelShiftIntervalUntilNextShot => Facts::new(
+                Menu::PhotoShooting,
+                &["Pixel shift shooting"],
+                "Interval until next shot",
+            ),
+            MenuItem::SelectUserPreset => {
+                Facts::new(Menu::PhotoShooting, &["Auto capture"], "Select user preset")
+            }
+            MenuItem::VideoFileType => Facts::new(Menu::VideoRecording, &[], "Video file type"),
             MenuItem::VideoMaximumSensitivity => Facts::new(
                 Menu::VideoRecording,
                 &["ISO sensitivity settings"],
@@ -839,6 +1046,9 @@ impl MenuItem {
                 &["ISO sensitivity settings"],
                 "Auto ISO control (mode M)",
             ),
+            MenuItem::VideoFlickerReduction => {
+                Facts::new(Menu::VideoRecording, &[], "Video flicker reduction")
+            }
             MenuItem::VideoAfAreaMode => Facts::new(Menu::VideoRecording, &[], "AF-area mode"),
             MenuItem::ExternalRecCntrlHdmi => {
                 Facts::new(Menu::VideoRecording, &[], "External rec. cntrl (HDMI)")
@@ -909,6 +1119,11 @@ impl MenuItem {
                 Menu::CustomSettings,
                 &["Focus", "Focus point display"],
                 "Dynamic-area AF assist",
+            ),
+            MenuItem::AfCInFocusDisplay => Facts::new(
+                Menu::CustomSettings,
+                &["Focus", "Focus point display"],
+                "AF-C in-focus display",
             ),
             MenuItem::LowLightAf => Facts::new(Menu::CustomSettings, &["Focus"], "Low-light AF"),
             MenuItem::BuiltInAfAssistIlluminator => Facts::new(
@@ -981,6 +1196,11 @@ impl MenuItem {
                 &["Metering/exposure", "Fine-tune optimal exposure"],
                 "Highlight-weighted metering",
             ),
+            MenuItem::KeepExpWhenFChanges => Facts::new(
+                Menu::CustomSettings,
+                &["Metering/exposure"],
+                "Keep exp. when f/ changes",
+            ),
             MenuItem::ShutterReleaseButtonAeL => Facts::new(
                 Menu::CustomSettings,
                 &["Timers/AE lock"],
@@ -1050,6 +1270,16 @@ impl MenuItem {
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "Maximum shots per burst",
+            ),
+            MenuItem::PreReleaseBurst => Facts::new(
+                Menu::CustomSettings,
+                &["Shooting/display", "Pre-Release Capture options"],
+                "Pre-release burst",
+            ),
+            MenuItem::PostReleaseBurst => Facts::new(
+                Menu::CustomSettings,
+                &["Shooting/display", "Pre-Release Capture options"],
+                "Post-release burst",
             ),
             MenuItem::SyncReleaseModeOptions => Facts::new(
                 Menu::CustomSettings,
@@ -1137,6 +1367,11 @@ impl MenuItem {
                 &["Bracketing/flash"],
                 "Auto bracketing (mode M)",
             ),
+            MenuItem::BracketingOrder => Facts::new(
+                Menu::CustomSettings,
+                &["Bracketing/flash"],
+                "Bracketing order",
+            ),
             MenuItem::FlashBurstPriority => Facts::new(
                 Menu::CustomSettings,
                 &["Bracketing/flash"],
@@ -1172,6 +1407,16 @@ impl MenuItem {
                 &["Controls", "Custom controls (shooting)"],
                 "Fn button for vertical shooting",
             ),
+            MenuItem::VerticalIsoSensitivityButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (shooting)"],
+                "Vertical ISO sensitivity button",
+            ),
+            MenuItem::ProtectFn4Button => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (shooting)"],
+                "Protect/Fn4 button",
+            ),
             MenuItem::AfOnButton => Facts::new(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
@@ -1187,10 +1432,25 @@ impl MenuItem {
                 &["Controls", "Custom controls (shooting)"],
                 "Sub-selector center",
             ),
+            MenuItem::DispButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (shooting)"],
+                "DISP button",
+            ),
             MenuItem::OkButton => Facts::new(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "OK button",
+            ),
+            MenuItem::WbButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (shooting)"],
+                "WB button",
+            ),
+            MenuItem::PlaybackButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (shooting)"],
+                "Playback button",
             ),
             MenuItem::VideoRecordButton => Facts::new(
                 Menu::CustomSettings,
@@ -1206,6 +1466,21 @@ impl MenuItem {
                 Menu::CustomSettings,
                 &["Controls", "Custom controls"],
                 "Metering button",
+            ),
+            MenuItem::IsoSensitivityButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (shooting)"],
+                "ISO sensitivity button",
+            ),
+            MenuItem::ExposureCompensationButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (shooting)"],
+                "Exposure compensation button",
+            ),
+            MenuItem::FlashModeButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (shooting)"],
+                "Flash mode button",
             ),
             MenuItem::LensFnButton => Facts::new(
                 Menu::CustomSettings,
@@ -1237,10 +1512,40 @@ impl MenuItem {
                 &["Controls", "Custom controls (playback)"],
                 "OK button",
             ),
+            MenuItem::PlaybackWbButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (playback)"],
+                "WB button",
+            ),
+            MenuItem::PlaybackPlaybackButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (playback)"],
+                "Playback button",
+            ),
             MenuItem::FrameAdvance => Facts::new(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (playback)", "Sub-command dial"],
                 "Frame advance",
+            ),
+            MenuItem::PlaybackBktButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (playback)"],
+                "BKT button",
+            ),
+            MenuItem::PlaybackFlashModeButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (playback)"],
+                "Flash mode button",
+            ),
+            MenuItem::PlaybackLensFn2Button => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (playback)"],
+                "Lens Fn2 button",
+            ),
+            MenuItem::PlaybackLensFnButton => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Custom controls (playback)"],
+                "Lens Fn button",
             ),
             MenuItem::ShutterSpeedLock => Facts::new(
                 Menu::CustomSettings,
@@ -1270,6 +1575,11 @@ impl MenuItem {
             MenuItem::MultiSelector => {
                 Facts::new(Menu::CustomSettings, &["Controls"], "Multi selector")
             }
+            MenuItem::ReverseExposureCompensation => Facts::new(
+                Menu::CustomSettings,
+                &["Controls", "Reverse dial rotation"],
+                "Exposure compensation",
+            ),
             MenuItem::ReverseShutterSpeedAperture => Facts::new(
                 Menu::CustomSettings,
                 &["Controls", "Reverse dial rotation"],
@@ -1298,6 +1608,9 @@ impl MenuItem {
                 &["Controls", "Assign MB-N11 buttons"],
                 "Multi selector",
             ),
+            MenuItem::ControlRingResponse => {
+                Facts::new(Menu::CustomSettings, &["Controls"], "Control ring response")
+            }
             MenuItem::FlickUp => Facts::new(
                 Menu::CustomSettings,
                 &["Controls", "Full-frame playback flicks"],
@@ -1368,6 +1681,11 @@ impl MenuItem {
                 &["Video", "Custom controls"],
                 "Shutter-release button",
             ),
+            MenuItem::VideoLensControlRing => Facts::new(
+                Menu::CustomSettings,
+                &["Video", "Custom controls"],
+                "Lens control ring",
+            ),
             MenuItem::AfSpeed => Facts::new(Menu::CustomSettings, &["Video"], "AF speed"),
             MenuItem::AfSpeedWhenToApply => Facts::new(
                 Menu::CustomSettings,
@@ -1423,153 +1741,197 @@ impl fmt::Display for MenuItem {
     }
 }
 
-/// Every variant of [`MenuItem`], in the order of its declaration.
+/// Every variant of [`MenuItem`], in the order of its declaration, each
+/// with its row of the settings page.
 #[cfg(test)]
-pub(crate) const ALL_ITEMS: &[MenuItem] = &[
-    MenuItem::ShootingMenuBank,
-    MenuItem::PrimarySlotSelection,
-    MenuItem::RolePlayedByCardInSlot2,
-    MenuItem::MaximumSensitivity,
-    MenuItem::MaximumSensitivityWithFlash,
-    MenuItem::MinimumShutterSpeed,
-    MenuItem::PhotoFlickerReduction,
-    MenuItem::FlickerReductionIndicator,
-    MenuItem::AutoBracketingSet,
-    MenuItem::AutoBracketingNumberOfShots,
-    MenuItem::AutoBracketingIncrement,
-    MenuItem::AutoBracketingAmount,
-    MenuItem::VideoMaximumSensitivity,
-    MenuItem::VideoAutoIsoControlModeM,
-    MenuItem::VideoAfAreaMode,
-    MenuItem::ExternalRecCntrlHdmi,
-    MenuItem::CustomSettingsBank,
-    MenuItem::AfCPrioritySelection,
-    MenuItem::AfSPrioritySelection,
-    MenuItem::BlockedShotAfResponse,
-    MenuItem::SubjectMotion,
-    MenuItem::FocusPointsUsed,
-    MenuItem::StorePointsByOrientation,
-    MenuItem::AfActivation,
-    MenuItem::ThreeDTrackingFaceDetection,
-    MenuItem::GroupAreaAfC1,
-    MenuItem::AutoAreaAfStartingPoint,
-    MenuItem::FocusPointPersistence,
-    MenuItem::FocusModeRestrictions,
-    MenuItem::FocusPointWrapAround,
-    MenuItem::ManualFocusModePointDisplay,
-    MenuItem::FocusPointBrightness,
-    MenuItem::DynamicAreaAfAssist,
-    MenuItem::LowLightAf,
-    MenuItem::BuiltInAfAssistIlluminator,
-    MenuItem::FocusPeakingSensitivity,
-    MenuItem::FocusPeakingHighlightColor,
-    MenuItem::ManualFocusRingInAfMode,
-    MenuItem::IsoSensitivityStepValue,
-    MenuItem::EvStepsForExposureCntrl,
-    MenuItem::ExpFlashCompStepValue,
-    MenuItem::EasyExposureCompensation,
-    MenuItem::MatrixMeteringFaceDetection,
-    MenuItem::CenterWeightedArea,
-    MenuItem::FineTuneMatrixMetering,
-    MenuItem::FineTuneCenterWeightedMetering,
-    MenuItem::FineTuneSpotMetering,
-    MenuItem::FineTuneHighlightWeightedMetering,
-    MenuItem::ShutterReleaseButtonAeL,
-    MenuItem::SelfTimerDelay,
-    MenuItem::SelfTimerNumberOfShots,
-    MenuItem::SelfTimerIntervalBetweenShots,
-    MenuItem::PowerOffDelayPlayback,
-    MenuItem::PowerOffDelayMenus,
-    MenuItem::MonitorOffDelayInformationDisplay,
-    MenuItem::MonitorOffDelayLiveView,
-    MenuItem::PowerOffDelayPictureReview,
-    MenuItem::StandbyTimer,
-    MenuItem::ContinuousHighSpeed,
-    MenuItem::ContinuousLowSpeed,
-    MenuItem::QuietShutterRelease,
-    MenuItem::MaximumShotsPerBurst,
-    MenuItem::SyncReleaseModeOptions,
-    MenuItem::ExposureDelayMode,
-    MenuItem::ElectronicFrontCurtainShutter,
-    MenuItem::ShutterType,
-    MenuItem::ExtendedShutterSpeedsM,
-    MenuItem::FileNumberSequence,
-    MenuItem::ApplySettingsToLiveView,
-    MenuItem::FramingGridDisplay,
-    MenuItem::RearControlPanel,
-    MenuItem::LcdIllumination,
-    MenuItem::DisplayOnDuringBurst,
-    MenuItem::OpticalVr,
-    MenuItem::FlashSyncSpeed,
-    MenuItem::FlashShutterSpeed,
-    MenuItem::ExposureCompForFlash,
-    MenuItem::AutoFlashIsoSensitivityControl,
-    MenuItem::ModelingFlash,
-    MenuItem::AutoBracketingModeM,
-    MenuItem::FlashBurstPriority,
-    MenuItem::BracketingBurstOptions,
-    MenuItem::PreviewButton,
-    MenuItem::Fn1Button,
-    MenuItem::Fn2Button,
-    MenuItem::Fn3Button,
-    MenuItem::VerticalFnButton,
-    MenuItem::AfOnButton,
-    MenuItem::SubSelector,
-    MenuItem::SubSelectorCenter,
-    MenuItem::OkButton,
-    MenuItem::VideoRecordButton,
-    MenuItem::VerticalAfOnButton,
-    MenuItem::MeteringButton,
-    MenuItem::LensFnButton,
-    MenuItem::BktButton,
-    MenuItem::LensFn2Button,
-    MenuItem::LensControlRing,
-    MenuItem::MultiSelectorCenterLiveView,
-    MenuItem::PlaybackOkButton,
-    MenuItem::FrameAdvance,
-    MenuItem::ShutterSpeedLock,
-    MenuItem::ApertureLock,
-    MenuItem::ChangeMainSubAutofocusSetting,
-    MenuItem::CommandDialsApertureSetting,
-    MenuItem::CommandDialsMenusAndPlayback,
-    MenuItem::MultiSelector,
-    MenuItem::ReverseShutterSpeedAperture,
-    MenuItem::ReleaseButtonToUseDial,
-    MenuItem::ReverseIndicators,
-    MenuItem::LiveViewButtonOptions,
-    MenuItem::ReverseRingForFocus,
-    MenuItem::VerticalMultiSelector,
-    MenuItem::FlickUp,
-    MenuItem::FlickDown,
-    MenuItem::FlickAdvanceDirection,
-    MenuItem::PreferSubSelectorCenter,
-    MenuItem::VideoPreviewButton,
-    MenuItem::VideoFn1Button,
-    MenuItem::VideoFn2Button,
-    MenuItem::VideoFn3Button,
-    MenuItem::VideoVerticalFnButton,
-    MenuItem::VideoAfOnButton,
-    MenuItem::VideoSubSelectorCenter,
-    MenuItem::VideoOkButton,
-    MenuItem::VideoVerticalAfOnButton,
-    MenuItem::VideoShutterReleaseButton,
-    MenuItem::AfSpeed,
-    MenuItem::AfSpeedWhenToApply,
-    MenuItem::AfTrackingSensitivity,
-    MenuItem::HighlightDisplayPattern,
-    MenuItem::HighlightDisplayThreshold,
-    MenuItem::Language,
-    MenuItem::MonitorBrightness,
-    MenuItem::InformationDisplay,
-    MenuItem::SaveFocusPosition,
-    MenuItem::HdmiOutputResolution,
-    MenuItem::HdmiOutputRange,
-    MenuItem::HdmiOutputDataDepth,
-    MenuItem::HdmiNLogHdrOutputOptions,
-    MenuItem::HdmiViewAssist,
-    MenuItem::RemoteFnButton,
-    MenuItem::UsbPowerDelivery,
-    MenuItem::EnergySavingPhotoMode,
+pub(crate) const ALL_ITEMS: &[(u32, MenuItem)] = &[
+    (1, MenuItem::ShootingMenuBank),
+    (2, MenuItem::ExtendedMenuBanks),
+    (3, MenuItem::PrimarySlotSelection),
+    (4, MenuItem::RolePlayedByCardInSlot2),
+    (5, MenuItem::DxCropAlert),
+    (6, MenuItem::MaximumSensitivity),
+    (7, MenuItem::MaximumSensitivityWithFlash),
+    (8, MenuItem::MinimumShutterSpeed),
+    (9, MenuItem::DiffractionCompensation),
+    (10, MenuItem::PortraitImpressionBalance),
+    (11, MenuItem::PhotoFlickerReduction),
+    (12, MenuItem::FlickerReductionIndicator),
+    (13, MenuItem::HighFrequencyFlickerReduction),
+    (14, MenuItem::AfSubjectDetectionOptions),
+    (15, MenuItem::MfSubjectDetectionArea),
+    (16, MenuItem::AutoBracketingSet),
+    (17, MenuItem::AutoBracketingNumberOfShots),
+    (18, MenuItem::AutoBracketingIncrement),
+    (19, MenuItem::AutoBracketingAmount),
+    (20, MenuItem::MultipleExposureNumberOfShots),
+    (23, MenuItem::ExposureSmoothing),
+    (24, MenuItem::IntervalPriority),
+    (25, MenuItem::FocusShiftNumberOfShots),
+    (26, MenuItem::FocusStepWidth),
+    (27, MenuItem::FocusShiftIntervalUntilNextShot),
+    (28, MenuItem::FirstFrameExposureLock),
+    (29, MenuItem::PixelShiftShootingMode),
+    (30, MenuItem::PixelShiftNumberOfShots),
+    (31, MenuItem::PixelShiftDelay),
+    (32, MenuItem::PixelShiftIntervalUntilNextShot),
+    (33, MenuItem::SelectUserPreset),
+    (34, MenuItem::VideoFileType),
+    (35, MenuItem::VideoMaximumSensitivity),
+    (36, MenuItem::VideoAutoIsoControlModeM),
+    (37, MenuItem::VideoFlickerReduction),
+    (38, MenuItem::VideoAfAreaMode),
+    (39, MenuItem::ExternalRecCntrlHdmi),
+    (40, MenuItem::CustomSettingsBank),
+    (41, MenuItem::AfCPrioritySelection),
+    (42, MenuItem::AfSPrioritySelection),
+    (43, MenuItem::BlockedShotAfResponse),
+    (44, MenuItem::SubjectMotion),
+    (45, MenuItem::FocusPointsUsed),
+    (46, MenuItem::StorePointsByOrientation),
+    (47, MenuItem::AfActivation),
+    (48, MenuItem::ThreeDTrackingFaceDetection),
+    (49, MenuItem::GroupAreaAfC1),
+    (50, MenuItem::AutoAreaAfStartingPoint),
+    (51, MenuItem::FocusPointPersistence),
+    (52, MenuItem::FocusModeRestrictions),
+    (53, MenuItem::FocusPointWrapAround),
+    (54, MenuItem::ManualFocusModePointDisplay),
+    (55, MenuItem::FocusPointBrightness),
+    (56, MenuItem::DynamicAreaAfAssist),
+    (57, MenuItem::AfCInFocusDisplay),
+    (58, MenuItem::LowLightAf),
+    (59, MenuItem::BuiltInAfAssistIlluminator),
+    (60, MenuItem::FocusPeakingSensitivity),
+    (61, MenuItem::FocusPeakingHighlightColor),
+    (62, MenuItem::ManualFocusRingInAfMode),
+    (63, MenuItem::IsoSensitivityStepValue),
+    (64, MenuItem::EvStepsForExposureCntrl),
+    (65, MenuItem::ExpFlashCompStepValue),
+    (66, MenuItem::EasyExposureCompensation),
+    (67, MenuItem::MatrixMeteringFaceDetection),
+    (68, MenuItem::CenterWeightedArea),
+    (69, MenuItem::FineTuneMatrixMetering),
+    (70, MenuItem::FineTuneCenterWeightedMetering),
+    (71, MenuItem::FineTuneSpotMetering),
+    (72, MenuItem::FineTuneHighlightWeightedMetering),
+    (73, MenuItem::KeepExpWhenFChanges),
+    (74, MenuItem::ShutterReleaseButtonAeL),
+    (75, MenuItem::SelfTimerDelay),
+    (76, MenuItem::SelfTimerNumberOfShots),
+    (77, MenuItem::SelfTimerIntervalBetweenShots),
+    (78, MenuItem::PowerOffDelayPlayback),
+    (79, MenuItem::PowerOffDelayMenus),
+    (80, MenuItem::MonitorOffDelayInformationDisplay),
+    (81, MenuItem::MonitorOffDelayLiveView),
+    (82, MenuItem::PowerOffDelayPictureReview),
+    (83, MenuItem::StandbyTimer),
+    (84, MenuItem::ContinuousHighSpeed),
+    (85, MenuItem::ContinuousLowSpeed),
+    (86, MenuItem::QuietShutterRelease),
+    (87, MenuItem::MaximumShotsPerBurst),
+    (88, MenuItem::PreReleaseBurst),
+    (89, MenuItem::PostReleaseBurst),
+    (90, MenuItem::SyncReleaseModeOptions),
+    (91, MenuItem::ExposureDelayMode),
+    (92, MenuItem::ElectronicFrontCurtainShutter),
+    (93, MenuItem::ShutterType),
+    (94, MenuItem::ExtendedShutterSpeedsM),
+    (95, MenuItem::FileNumberSequence),
+    (96, MenuItem::ApplySettingsToLiveView),
+    (97, MenuItem::FramingGridDisplay),
+    (98, MenuItem::RearControlPanel),
+    (99, MenuItem::LcdIllumination),
+    (100, MenuItem::DisplayOnDuringBurst),
+    (101, MenuItem::OpticalVr),
+    (102, MenuItem::FlashSyncSpeed),
+    (103, MenuItem::FlashShutterSpeed),
+    (104, MenuItem::ExposureCompForFlash),
+    (105, MenuItem::AutoFlashIsoSensitivityControl),
+    (106, MenuItem::ModelingFlash),
+    (107, MenuItem::AutoBracketingModeM),
+    (108, MenuItem::BracketingOrder),
+    (109, MenuItem::FlashBurstPriority),
+    (110, MenuItem::BracketingBurstOptions),
+    (111, MenuItem::PreviewButton),
+    (112, MenuItem::Fn1Button),
+    (113, MenuItem::Fn2Button),
+    (114, MenuItem::Fn3Button),
+    (115, MenuItem::VerticalFnButton),
+    (116, MenuItem::VerticalIsoSensitivityButton),
+    (117, MenuItem::ProtectFn4Button),
+    (118, MenuItem::AfOnButton),
+    (119, MenuItem::SubSelector),
+    (120, MenuItem::SubSelectorCenter),
+    (121, MenuItem::DispButton),
+    (122, MenuItem::OkButton),
+    (123, MenuItem::WbButton),
+    (124, MenuItem::PlaybackButton),
+    (125, MenuItem::VideoRecordButton),
+    (126, MenuItem::VerticalAfOnButton),
+    (127, MenuItem::MeteringButton),
+    (128, MenuItem::IsoSensitivityButton),
+    (129, MenuItem::ExposureCompensationButton),
+    (130, MenuItem::FlashModeButton),
+    (131, MenuItem::LensFnButton),
+    (132, MenuItem::BktButton),
+    (133, MenuItem::LensFn2Button),
+    (134, MenuItem::LensControlRing),
+    (135, MenuItem::MultiSelectorCenterLiveView),
+    (136, MenuItem::PlaybackOkButton),
+    (137, MenuItem::PlaybackWbButton),
+    (138, MenuItem::PlaybackPlaybackButton),
+    (139, MenuItem::FrameAdvance),
+    (140, MenuItem::PlaybackBktButton),
+    (141, MenuItem::PlaybackFlashModeButton),
+    (142, MenuItem::PlaybackLensFn2Button),
+    (143, MenuItem::PlaybackLensFnButton),
+    (144, MenuItem::ShutterSpeedLock),
+    (145, MenuItem::ApertureLock),
+    (146, MenuItem::ChangeMainSubAutofocusSetting),
+    (147, MenuItem::CommandDialsApertureSetting),
+    (148, MenuItem::CommandDialsMenusAndPlayback),
+    (149, MenuItem::MultiSelector),
+    (150, MenuItem::ReverseExposureCompensation),
+    (151, MenuItem::ReverseShutterSpeedAperture),
+    (152, MenuItem::ReleaseButtonToUseDial),
+    (153, MenuItem::ReverseIndicators),
+    (154, MenuItem::LiveViewButtonOptions),
+    (155, MenuItem::ReverseRingForFocus),
+    (156, MenuItem::VerticalMultiSelector),
+    (157, MenuItem::ControlRingResponse),
+    (158, MenuItem::FlickUp),
+    (159, MenuItem::FlickDown),
+    (160, MenuItem::FlickAdvanceDirection),
+    (161, MenuItem::PreferSubSelectorCenter),
+    (162, MenuItem::VideoPreviewButton),
+    (163, MenuItem::VideoFn1Button),
+    (164, MenuItem::VideoFn2Button),
+    (165, MenuItem::VideoFn3Button),
+    (166, MenuItem::VideoVerticalFnButton),
+    (167, MenuItem::VideoAfOnButton),
+    (168, MenuItem::VideoSubSelectorCenter),
+    (169, MenuItem::VideoOkButton),
+    (170, MenuItem::VideoVerticalAfOnButton),
+    (171, MenuItem::VideoShutterReleaseButton),
+    (172, MenuItem::VideoLensControlRing),
+    (173, MenuItem::AfSpeed),
+    (174, MenuItem::AfSpeedWhenToApply),
+    (175, MenuItem::AfTrackingSensitivity),
+    (176, MenuItem::HighlightDisplayPattern),
+    (177, MenuItem::HighlightDisplayThreshold),
+    (178, MenuItem::Language),
+    (179, MenuItem::MonitorBrightness),
+    (180, MenuItem::InformationDisplay),
+    (181, MenuItem::SaveFocusPosition),
+    (182, MenuItem::HdmiOutputResolution),
+    (183, MenuItem::HdmiOutputRange),
+    (184, MenuItem::HdmiOutputDataDepth),
+    (185, MenuItem::HdmiNLogHdrOutputOptions),
+    (186, MenuItem::HdmiViewAssist),
+    (187, MenuItem::RemoteFnButton),
+    (188, MenuItem::UsbPowerDelivery),
+    (189, MenuItem::EnergySavingPhotoMode),
 ];
 
 #[cfg(test)]
@@ -1603,13 +1965,37 @@ mod tests {
             .collect()
     }
 
-    /// Each row of section 3 of the notes whose 0x004E cell names a tag:
-    /// its menu, the items above it (a custom setting's group first) and
+    /// The rows whose menu block place section 4 of the notes marks "not
+    /// read", such as a setting the documentation gives no format.
+    fn rows_no_block_gives(notes: &str) -> HashSet<u32> {
+        let start = notes.find("\n## 4. The values").unwrap();
+        let end = notes.find("\n## 5. ").unwrap();
+        let mut row = 0;
+        let mut unread = HashSet::new();
+        for line in notes[start..end].lines() {
+            let cells = cells(line);
+            if cells.len() < 5 {
+                continue;
+            }
+            if let Ok(number) = cells[0].parse() {
+                row = number;
+            }
+            if cells[2] == "menu block" && cells[3] == "—" && cells[4].starts_with("not read") {
+                unread.insert(row);
+            }
+        }
+        unread
+    }
+
+    /// Each row of section 3 of the notes that the list holds: its 0x004E
+    /// cell names a tag, or a menu block's cell gives a place that is read.
+    /// Its menu, the items above it (a custom setting's group first) and
     /// its name.
-    fn rows_held_by_the_record(notes: &str) -> Vec<(String, Vec<String>, String)> {
+    fn rows_the_list_holds(notes: &str) -> Vec<(u32, String, Vec<String>, String)> {
         let start = notes.find("\n## 3. The settings").unwrap();
         let end = notes.find("\n## 4. The values").unwrap();
         let groups = groups(notes);
+        let unread = rows_no_block_gives(notes);
         let mut menu = String::new();
         let mut rows = Vec::new();
         for line in notes[start..end].lines() {
@@ -1630,7 +2016,9 @@ mod tests {
             } else {
                 ("—", row[1], row[2], row[5])
             };
-            if record == "—" {
+            let in_a_block = row[row.len() - 4..].iter().any(|&cell| cell != "—")
+                && !unread.contains(&row[0].parse().unwrap());
+            if record == "—" && !in_a_block {
                 continue;
             }
             let mut placed: Vec<String> = Vec::new();
@@ -1642,27 +2030,37 @@ mod tests {
             if under != "—" {
                 placed.extend(under.split(" > ").map(str::to_owned));
             }
-            rows.push((menu.clone(), placed, name.to_owned()));
+            rows.push((
+                row[0].parse().unwrap(),
+                menu.clone(),
+                placed,
+                name.to_owned(),
+            ));
         }
         rows
     }
 
     #[test]
-    fn the_items_are_the_rows_of_the_notes_that_the_record_holds_in_their_order() {
+    fn the_items_are_the_rows_of_the_notes_that_the_list_holds_in_their_order() {
         let Some(notes) = format_notes("nef/menu-settings.md") else {
             return;
         };
-        let listed = rows_held_by_the_record(&notes);
-        let items: Vec<(String, Vec<String>, String)> = ALL_ITEMS
+        let listed = rows_the_list_holds(&notes);
+        let items: Vec<(u32, String, Vec<String>, String)> = ALL_ITEMS
             .iter()
-            .map(|item| {
+            .map(|&(row, item)| {
                 let under = item.under().iter().map(|&step| step.to_owned()).collect();
-                (item.menu().name().to_owned(), under, item.name().to_owned())
+                (
+                    row,
+                    item.menu().name().to_owned(),
+                    under,
+                    item.name().to_owned(),
+                )
             })
             .collect();
-        // Both ways, and in order: every row of the notes that 0x004E
-        // holds is an item with its menu, its place and its name, and
-        // every item a row.
+        // Both ways, and in order: every row of the notes that 0x004E or
+        // a menu block holds is an item with its menu, its place and its
+        // name, and every item a row.
         assert_eq!(items, listed);
     }
 
@@ -1688,9 +2086,10 @@ mod tests {
 
     #[test]
     fn every_item_is_told_apart_by_its_menu_its_place_and_its_name() {
-        assert_ordered(ALL_ITEMS);
+        let items: Vec<MenuItem> = ALL_ITEMS.iter().map(|&(_, item)| item).collect();
+        assert_ordered(&items);
         let mut seen = HashSet::new();
-        for &item in ALL_ITEMS {
+        for &item in &items {
             assert!(
                 seen.insert((item.menu(), item.under(), item.name())),
                 "{item:?}"
@@ -1701,11 +2100,11 @@ mod tests {
             assert!(item.under().iter().all(|step| !step.is_empty()), "{item:?}");
         }
         // Names repeat: the place tells such items apart.
-        let shots = ALL_ITEMS
+        let shots = items
             .iter()
             .filter(|item| item.name() == "Number of shots")
             .count();
-        assert_eq!(shots, 2);
+        assert_eq!(shots, 4);
     }
 
     #[test]

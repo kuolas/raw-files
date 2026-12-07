@@ -2387,7 +2387,7 @@ mod tests {
         );
         // A body reads each setting from one tag at most.
         for bit in (0..13).map(|shift| 1u16 << shift) {
-            for &item in ALL_ITEMS {
+            for &(_, item) in ALL_ITEMS {
                 let tags = TAGS
                     .iter()
                     .filter(|row| row.item == item && row.bodies & bit != 0)
@@ -2851,19 +2851,18 @@ mod tests {
             return;
         };
         let rows = held_rows(&notes);
-        assert_eq!(rows.len(), ALL_ITEMS.len());
         let uses = tag_uses(&rows);
         let bodies: Vec<u16> = (0..13).map(|shift| 1u16 << shift).collect();
-        // Each tag holds, on each body, the setting of the row whose
-        // bodies hold it; the rows are the items, in order.
+        // Each tag holds, on each body, the item of the row whose bodies
+        // hold it.
         for (&tag, rows_of_tag) in &uses {
             for &body in &bodies {
                 let expected = rows_of_tag
                     .iter()
                     .find(|(_, bodies)| bodies & body != 0)
                     .map(|(row, _)| {
-                        let at = rows.iter().position(|(number, _)| number == row).unwrap();
-                        ALL_ITEMS[at]
+                        let found = ALL_ITEMS.iter().find(|(number, _)| number == row);
+                        found.map(|&(_, item)| item).expect("an item for the row")
                     });
                 assert_eq!(item(tag, body), expected, "{tag:#06x} on {body:#x}");
             }
