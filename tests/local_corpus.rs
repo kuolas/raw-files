@@ -213,7 +213,12 @@
 //!   were compared with their recorded model (below). How many files
 //!   give the settings of the camera's menus, on how many bodies, how
 //!   many settings in all and how many with a value's name, and the
-//!   files by their number of settings.
+//!   files by their number of settings. Of the files of the bodies that
+//!   write a menu block, how many give a list from it, how many are of a
+//!   firmware the reader leaves out and how many give no list, on how
+//!   many pairs of body and firmware. How many files give a diffraction
+//!   compensation, by setting, on how many bodies: never a body or a
+//!   firmware.
 //! - **The camera**: how many files have each maker, and how many a
 //!   recorded Make that names none. How many have a model's name from
 //!   the library's table, and how many a recorded Model but no name.
@@ -237,7 +242,9 @@
 //!   are counted by bit depth and by compression, and the files with a
 //!   JPEG quality by its step. Of the files with an image area or a raw
 //!   size, it counts those whose value came from raw-files' table of
-//!   bodies rather than from a tag the file records.
+//!   bodies rather than from a tag the file records. The APS-C capture
+//!   setting is counted by setting and raw width, and Sony's auto ISO by
+//!   whether it was on, each on how many bodies: never a body.
 //! - **The XMP packets**: how many files give one. How many hold one
 //!   raw-files does not give, by the message of the error that reading
 //!   or parsing it gives, the test finding a JPEG's XMP segment by a walk
@@ -301,6 +308,7 @@ mod support;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::env;
+use std::fmt::{self, Write};
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -340,9 +348,10 @@ impl Seek for CountingReader {
 
 /// How many files have each metadata field, and how the sizes are
 /// distributed. Counts only: no value of a text, a time, an exposure or a
-/// lens is kept, apart from three that are never printed. The capture
-/// times are kept to count the files that share one, and the lenses'
-/// identifiers and their bodies to count how many differ. The makers are
+/// lens is printed. A few are kept to be counted. The capture times are
+/// kept to count the files that share one, and the lenses' identifiers to
+/// count how many differ. The bodies ([`Body`]) and the pairs of Model and
+/// firmware's text are kept to count how many there are. The makers are
 /// counted by the name the library gives each, such as "Nikon", as the
 /// camera settings are by the names of their kinds.
 #[derive(Default)]
@@ -417,29 +426,43 @@ struct MetadataTally {
 /// differ by body. The bodies are kept only to count them.
 ///
 /// The files of the bodies that write a menu block, the Z 8, Z 9 and
-/// Z6III, are also counted by their Model and their firmware's text:
-/// those whose list comes from the block, those whose firmware the reader
-/// leaves out, not one whose files were measured, and those of a measured
-/// firmware that give no list: a file with no key or no ShotInfo, such as
-/// a copy whose serial number was taken out, or a block the reader
-/// refuses for its length or its check.
+/// Z6III, are also counted three ways: those whose list comes from the
+/// block, those whose firmware the reader leaves out, not one whose files
+/// were measured, and those of a measured firmware that give no list: a
+/// file with no key or no ShotInfo, such as a copy whose serial number
+/// was taken out, or a block the reader refuses for its length or its
+/// check. Their pairs of Model and firmware's text are kept only to count
+/// them.
 ///
-/// The files that give a diffraction compensation are counted by Model
-/// and setting, and those whose diffraction compensation disagrees with
-/// their list's item ([`diffraction_agrees`]), which must stay none.
+/// The files that give a diffraction compensation are counted by setting,
+/// on how many bodies, and those whose diffraction compensation disagrees
+/// with their list's item ([`diffraction_agrees`]), which must stay none.
 #[derive(Default)]
 struct MenuSettingsCount {
     files: usize,
-    /// Each body's recorded Make and Model.
-    bodies: BTreeSet<(Option<String>, Option<String>)>,
+    bodies: BTreeSet<Body>,
     settings: usize,
     named: usize,
     by_settings: BTreeMap<usize, usize>,
-    /// By Model and Software: read, left out, no list.
-    menu_blocks: BTreeMap<(String, String), [usize; 3]>,
-    /// By Model and setting.
-    diffraction: BTreeMap<(String, DiffractionCompensation), usize>,
+    /// Read, left out, no list.
+    menu_blocks: [usize; 3],
+    /// Each recorded Model with its Software.
+    menu_block_firmware: BTreeSet<(String, String)>,
+    diffraction: BTreeMap<DiffractionCompensation, usize>,
+    diffraction_bodies: BTreeSet<Body>,
     diffraction_disagrees: usize,
+}
+
+/// A body as its files record it, by Make and Model, kept in a tally only
+/// to count the bodies: the output names none.
+type Body = (Option<String>, Option<String>);
+
+/// The body that `camera` names.
+fn body(camera: &Camera) -> Body {
+    (
+        camera.recorded_make().map(str::to_owned),
+        camera.recorded_model().map(str::to_owned),
+    )
 }
 
 /// The bodies that write a menu block, by their Model.
@@ -459,8 +482,7 @@ const MENU_BLOCK_PAIRS: [(&str, &str); 4] = [
 #[derive(Default)]
 struct IdentifierCount {
     files: usize,
-    /// Each body's recorded Make and Model.
-    bodies: BTreeSet<(Option<String>, Option<String>)>,
+    bodies: BTreeSet<Body>,
     identifiers: BTreeSet<LensIdentifier>,
 }
 
@@ -621,10 +643,7 @@ impl MetadataTally {
                 .entry(identifier_kind(identifier))
                 .or_default();
             count.files += 1;
-            count.bodies.insert((
-                camera.recorded_make().map(str::to_owned),
-                camera.recorded_model().map(str::to_owned),
-            ));
+            count.bodies.insert(body(camera));
             count.identifiers.insert(identifier);
         }
         if let Some(make) = lens.make() {
@@ -634,10 +653,7 @@ impl MetadataTally {
         if !settings.is_empty() {
             let count = &mut self.menu_settings;
             count.files += 1;
-            count.bodies.insert((
-                camera.recorded_make().map(str::to_owned),
-                camera.recorded_model().map(str::to_owned),
-            ));
+            count.bodies.insert(body(camera));
             count.settings += settings.len();
             count.named += settings
                 .iter()
@@ -656,16 +672,16 @@ impl MetadataTally {
                 (true, false) => 1,
                 (true, true) => 2,
             };
-            let key = (model.to_owned(), software.to_owned());
-            self.menu_settings.menu_blocks.entry(key).or_default()[column] += 1;
+            let count = &mut self.menu_settings;
+            count.menu_blocks[column] += 1;
+            count
+                .menu_block_firmware
+                .insert((model.to_owned(), software.to_owned()));
         }
         if let Some(setting) = metadata.camera_settings().diffraction_compensation() {
-            let model = camera.recorded_model().unwrap_or_default().to_owned();
-            *self
-                .menu_settings
-                .diffraction
-                .entry((model, setting))
-                .or_default() += 1;
+            let count = &mut self.menu_settings;
+            *count.diffraction.entry(setting).or_default() += 1;
+            count.diffraction_bodies.insert(body(camera));
         }
         self.menu_settings.diffraction_disagrees += usize::from(!diffraction_agrees(metadata));
         let source = match (lens.model(), lens.recorded_model()) {
@@ -715,13 +731,13 @@ type Shifts = ((i32, i32), (i32, i32));
 /// library gives the kind, such as "Aperture priority". The flash is
 /// counted by whether it fired too. A setting the library names no kinds
 /// of is counted by what sets it apart instead: the electronic front
-/// curtain setting by whether it was on, the APS-C capture setting by the
-/// body, whether it was on and the raw width, Sony's auto ISO by the body
-/// and whether it was on, and the fine-tuning by its pair of shifts, since a
-/// shift is a step the camera's menu offers, not a value of one picture. The
-/// color temperature, a number, is given as the lowest and the highest any
-/// file records. Like every other count, these are totals over the files, tied
-/// to no file.
+/// curtain setting by whether it was on, the APS-C capture setting by
+/// whether it was on and the raw width, Sony's auto ISO by whether it was
+/// on, the two on how many bodies, and the fine-tuning by its pair of
+/// shifts, since a shift is a step the camera's menu offers, not a value
+/// of one picture. The color temperature, a number, is given as the
+/// lowest and the highest any file records. Like every other count, these
+/// are totals over the files, tied to no file.
 #[derive(Default)]
 struct SettingsTally {
     exposure_program: usize,
@@ -766,10 +782,10 @@ struct SettingsTally {
     electronic_front_curtain_on: usize,
     image_area: usize,
     image_areas: BTreeMap<&'static str, usize>,
-    /// Files with an APS-C capture setting, by the Model, the setting,
-    /// and the raw data's width, so that a setting that does not
-    /// follow the body's APS-C width shows.
-    aps_c_capture: BTreeMap<(String, ApsCCapture, Option<u32>), usize>,
+    /// Files with an APS-C capture setting, by the setting and the raw
+    /// data's width, and on how many bodies.
+    aps_c_capture: BTreeMap<(ApsCCapture, Option<u32>), usize>,
+    aps_c_capture_bodies: BTreeSet<Body>,
     /// Files whose image area came from raw-files' table of bodies, not
     /// from a crop code ([`SettingsTally::record_table`]).
     image_area_from_table: usize,
@@ -796,10 +812,11 @@ struct SettingsTally {
     /// Files with auto ISO, of which `auto_iso_on` had it on.
     auto_iso: usize,
     auto_iso_on: usize,
-    /// Sony's files with auto ISO, by the Model and whether it was on, so
-    /// that the bodies that give it show against those the reader lists
-    /// with each version of the record.
-    sony_auto_iso: BTreeMap<(String, bool), usize>,
+    /// Sony's files with auto ISO, of which `sony_auto_iso_on` had it on,
+    /// and on how many bodies.
+    sony_auto_iso: usize,
+    sony_auto_iso_on: usize,
+    sony_auto_iso_bodies: BTreeSet<Body>,
     /// Files with an exposure fine-tuning, of which
     /// `exposure_fine_tune_not_zero` record one other than zero.
     exposure_fine_tune: usize,
@@ -1053,12 +1070,9 @@ impl SettingsTally {
             count(&mut self.image_area, &mut self.image_areas, area.name());
         }
         if let Some(setting) = settings.aps_c_capture_setting() {
-            let model = metadata.camera().recorded_model().unwrap_or("?");
             let width = metadata.raw_size().map(|size| size.width);
-            *self
-                .aps_c_capture
-                .entry((model.to_owned(), setting, width))
-                .or_default() += 1;
+            *self.aps_c_capture.entry((setting, width)).or_default() += 1;
+            self.aps_c_capture_bodies.insert(body(metadata.camera()));
         }
         if let Some(size) = settings.raw_image_size() {
             count(
@@ -1100,11 +1114,9 @@ impl SettingsTally {
             self.auto_iso += 1;
             self.auto_iso_on += usize::from(on);
             if metadata.camera().make() == Some(Make::Sony) {
-                let model = metadata.camera().recorded_model().unwrap_or("?");
-                *self
-                    .sony_auto_iso
-                    .entry((model.to_owned(), on))
-                    .or_default() += 1;
+                self.sony_auto_iso += 1;
+                self.sony_auto_iso_on += usize::from(on);
+                self.sony_auto_iso_bodies.insert(body(metadata.camera()));
             }
         }
         if let Some(fine_tune) = settings.exposure_fine_tune() {
@@ -1373,15 +1385,21 @@ impl EntriesTally {
         }
     }
 
-    fn print(&self) {
+    fn print(&self, out: &mut impl Write) -> fmt::Result {
         for (directory, (files, listed, skipped)) in &self.directories {
-            println!(
+            writeln!(
+                out,
                 "directory {directory}: in {files} files, {listed} entries listed, {skipped} left out"
-            );
+            )?;
         }
-        println!("entries by field type: {:?}", self.types);
-        println!("directories left out: {:?}", self.skipped_directories);
-        println!("values that could not be read: {}", self.unreadable_values);
+        writeln!(out, "entries by field type: {:?}", self.types)?;
+        writeln!(out, "directories left out: {:?}", self.skipped_directories)?;
+        writeln!(
+            out,
+            "values that could not be read: {}",
+            self.unreadable_values
+        )?;
+        Ok(())
     }
 }
 
@@ -1468,15 +1486,21 @@ impl XmpTally {
         }
     }
 
-    fn print(&self) {
-        println!("XMP packets given: {}", self.given);
-        println!("XMP ratings by variant: {:?}", self.ratings);
-        println!("XMP IPTC Core values given, by name: {:?}", self.iptc_core);
-        println!("XMP packets not given, by why: {:?}", self.not_given);
-        println!(
+    fn print(&self, out: &mut impl Write) -> fmt::Result {
+        writeln!(out, "XMP packets given: {}", self.given)?;
+        writeln!(out, "XMP ratings by variant: {:?}", self.ratings)?;
+        writeln!(
+            out,
+            "XMP IPTC Core values given, by name: {:?}",
+            self.iptc_core
+        )?;
+        writeln!(out, "XMP packets not given, by why: {:?}", self.not_given)?;
+        writeln!(
+            out,
             "IFD0 0x02BC of a type other than BYTE or UNDEFINED: {}",
             self.other_type
-        );
+        )?;
+        Ok(())
     }
 }
 
@@ -1607,28 +1631,40 @@ impl IimTally {
         }
     }
 
-    fn print(&self) {
-        println!("IIM blocks given: {}", self.given);
-        println!("IIM blocks declaring UTF-8: {}", self.utf8);
+    fn print(&self, out: &mut impl Write) -> fmt::Result {
+        writeln!(out, "IIM blocks given: {}", self.given)?;
+        writeln!(out, "IIM blocks declaring UTF-8: {}", self.utf8)?;
         let datasets: Vec<String> = self
             .datasets
             .iter()
             .map(|((record, number), count)| format!("{record}:{number:02}: {count}"))
             .collect();
-        println!(
+        writeln!(
+            out,
             "IIM blocks holding each dataset: {{{}}}",
             datasets.join(", ")
-        );
-        println!("IIM datasets in the largest block: {}", self.most_datasets);
-        println!("IIM IPTC Core values given, by name: {:?}", self.iptc_core);
-        println!(
+        )?;
+        writeln!(
+            out,
+            "IIM datasets in the largest block: {}",
+            self.most_datasets
+        )?;
+        writeln!(
+            out,
+            "IIM IPTC Core values given, by name: {:?}",
+            self.iptc_core
+        )?;
+        writeln!(
+            out,
             "IIM blocks whose date and time give no date: {}",
             self.dates_not_read
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files holding a block where raw-files looks, none given: {}",
             self.not_given
-        );
+        )?;
+        Ok(())
     }
 }
 
@@ -1673,31 +1709,38 @@ impl DecipheredTally {
         }
     }
 
-    fn print(&self) {
+    fn print(&self, out: &mut impl Write) -> fmt::Result {
         let deciphered: Vec<String> = self
             .deciphered
             .iter()
             .map(|(tag, count)| format!("{tag:#06X}: {count}"))
             .collect();
-        println!("records deciphered, by tag: {{{}}}", deciphered.join(", "));
+        writeln!(
+            out,
+            "records deciphered, by tag: {{{}}}",
+            deciphered.join(", ")
+        )?;
         let unsupported: Vec<String> = self
             .unsupported
             .iter()
             .map(|((tag, version), count)| format!("{tag:#06X} {version}: {count}"))
             .collect();
-        println!(
+        writeln!(
+            out,
             "records not deciphered, by tag and version: {{{}}}",
             unsupported.join(", ")
-        );
+        )?;
         let failed: Vec<String> = self
             .failed
             .iter()
             .map(|((tag, kind), count)| format!("{tag:#06X} {kind}: {count}"))
             .collect();
-        println!(
+        writeln!(
+            out,
             "records whose deciphered read failed otherwise: {{{}}}",
             failed.join(", ")
-        );
+        )?;
+        Ok(())
     }
 }
 
@@ -1896,15 +1939,16 @@ impl CountTally {
             .count()
     }
 
-    fn print(&self) {
-        println!(
+    fn print(&self, out: &mut impl Write) -> fmt::Result {
+        writeln!(
+            out,
             "files with a shutter count: {}, a mechanical shutter count: {}, a place in a burst: {}, shots since power-up: {}, any but no capture time: {}",
             self.with_count[0],
             self.with_count[1],
             self.with_count[2],
             self.with_count[3],
             self.without_time
-        );
+        )?;
         for (which, name) in COUNTS.iter().enumerate() {
             let mut by_maker: BTreeMap<&str, (usize, usize, Steps)> = BTreeMap::new();
             for (camera, steps) in self.steps(which) {
@@ -1928,8 +1972,13 @@ impl CountTally {
                     )
                 })
                 .collect();
-            println!("{name} in capture order, by maker: {{{}}}", rows.join("; "));
+            writeln!(
+                out,
+                "{name} in capture order, by maker: {{{}}}",
+                rows.join("; ")
+            )?;
         }
+        Ok(())
     }
 }
 
@@ -2054,16 +2103,19 @@ impl StateTally {
         })
     }
 
-    fn print(&self) {
-        println!(
+    fn print(&self, out: &mut impl Write) -> fmt::Result {
+        writeln!(
+            out,
             "files with an ambient temperature: {}; a camera temperature: {}; a battery level: {}",
             self.ambient_temperature, self.camera_temperature, self.battery_level
-        );
+        )?;
         let turned = self.turned_total();
-        println!(
+        writeln!(
+            out,
             "files with a roll: {}, of which with a pitch: {}, a yaw: {}; turned files with a roll: {}, of which the roll agrees with the orientation: {}",
             self.roll, self.pitch, self.yaw, turned.files, turned.agreeing
-        );
+        )?;
+        Ok(())
     }
 }
 
@@ -2520,90 +2572,105 @@ impl Tally {
         *self.failures.entry(format!("{kind:?}")).or_default() += 1;
     }
 
-    /// Prints the counts as one section, under a heading that names
-    /// `format`, the format the files' extension names.
-    fn print(&self, format: Format) {
+    /// Writes the counts to `out` as one section, under a heading that
+    /// names `format`, the format the files' extension names.
+    fn print(&self, format: Format, out: &mut impl Write) -> fmt::Result {
         let mut shares = self.shares.clone();
         shares.sort_by(f64::total_cmp);
         let mut open_bytes = self.open_bytes.clone();
         open_bytes.sort_unstable();
         let m = &self.metadata;
-        println!();
-        println!(
+        writeln!(out)?;
+        writeln!(
+            out,
             "== {format}: {} files whose extension names it ==",
             self.seen
-        );
-        println!("unreadable: {}", self.unreadable);
-        println!("opened: {}", self.opened);
-        println!("failures by kind: {:?}", self.failures);
-        println!("no preview: {}", self.no_preview);
-        println!("not a whole JPEG: {}", self.not_whole_jpeg);
+        )?;
+        writeln!(out, "unreadable: {}", self.unreadable)?;
+        writeln!(out, "opened: {}", self.opened)?;
+        writeln!(out, "failures by kind: {:?}", self.failures)?;
+        writeln!(out, "no preview: {}", self.no_preview)?;
+        writeln!(out, "not a whole JPEG: {}", self.not_whole_jpeg)?;
         // Only a NEF file's preview can end early, and only a file that
         // opened as JPEG can have other data after the end.
         if self.formats.contains_key(&Format::Nef) {
-            println!(
+            writeln!(
+                out,
                 "previews that end before their declared length, by up to {LEFTOVERS_AFTER_END} bytes: {}",
                 self.ends_early
-            );
+            )?;
         }
         if self.formats.contains_key(&Format::Jpeg) {
-            println!(
+            writeln!(
+                out,
                 "files with other data after the last end marker: {}",
                 self.other_data_after_end
-            );
+            )?;
         }
-        println!("formats the files opened as: {:?}", self.formats);
-        println!("files by number of previews: {:?}", self.preview_counts);
-        println!("sizes of all previews: {:?}", self.preview_sizes);
-        println!("largest-preview sizes: {:?}", self.sizes);
-        println!("largest-preview orientations: {:?}", self.orientations);
-        self.entries.print();
-        self.xmp.print();
-        self.iim.print();
-        self.deciphered.print();
-        self.counts.print();
-        self.state.print();
-        println!(
+        writeln!(out, "formats the files opened as: {:?}", self.formats)?;
+        writeln!(
+            out,
+            "files by number of previews: {:?}",
+            self.preview_counts
+        )?;
+        writeln!(out, "sizes of all previews: {:?}", self.preview_sizes)?;
+        writeln!(out, "largest-preview sizes: {:?}", self.sizes)?;
+        writeln!(out, "largest-preview orientations: {:?}", self.orientations)?;
+        self.entries.print(out)?;
+        self.xmp.print(out)?;
+        self.iim.print(out)?;
+        self.deciphered.print(out)?;
+        self.counts.print(out)?;
+        self.state.print(out)?;
+        writeln!(
+            out,
             "files with a recorded make: {}, a recorded model: {}, software: {}, a serial number: {}",
             m.recorded_make, m.recorded_model, m.software, m.serial_number
-        );
+        )?;
         let authorship: Vec<String> = AUTHORSHIP_TEXTS
             .iter()
             .zip(m.authorship)
             .map(|(text, count)| format!("{text}: {count}"))
             .collect();
-        println!("files with {}", authorship.join(", "));
+        writeln!(out, "files with {}", authorship.join(", "))?;
         let location: Vec<String> = LOCATION_PARTS
             .iter()
             .zip(m.location)
             .map(|(part, count)| format!("{part}: {count}"))
             .collect();
-        println!("files with {}", location.join(", "));
-        println!(
+        writeln!(out, "files with {}", location.join(", "))?;
+        writeln!(
+            out,
             "files by maker: {:?}, with a recorded make that names no maker: {}",
             m.makers, m.make_without_maker
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a model's name: {}, with a recorded model but no name: {}",
             m.model, m.recorded_model_without_model
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose camera's text to show breaks its rules: {}",
             m.display_name_not_by_rule
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a capture time: {}, of which with sub-seconds: {}, with an offset from UTC: {}",
             m.capture_time, m.with_subseconds, m.with_offset
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose capture time, sub-seconds included, another file shares: {}",
             m.shared_capture_times()
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a digitized time: {}, of which other than the capture time: {}",
             m.digitized_time, m.digitized_time_differs
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with an ISO: {}, an exposure time: {}, an f-number: {}, a focal length: {}, a focal length in 35 mm terms: {}, an exposure compensation: {}",
             m.iso,
             m.exposure_time,
@@ -2611,12 +2678,14 @@ impl Tally {
             m.focal_length,
             m.focal_length_in_35mm_film,
             m.exposure_bias
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a lens: {}, of which with a recorded model: {}, with a focal-length range: {}",
             m.lens, m.lens_recorded_model, m.lens_focal_range
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a lens's identifier: {}, by kind: {{{}}}",
             m.lens_identifiers
                 .values()
@@ -2631,14 +2700,16 @@ impl Tally {
                 })
                 .collect::<Vec<_>>()
                 .join("; ")
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a lens's name: {}, by maker: {:?}",
             m.lens_makers.values().sum::<usize>(),
             m.lens_makers
-        );
+        )?;
         let menu = &m.menu_settings;
-        println!(
+        writeln!(
+            out,
             "files with menu settings: {}, bodies: {}, settings: {}, of which named: {}, \
              files by their number of settings: {:?}",
             menu.files,
@@ -2646,36 +2717,37 @@ impl Tally {
             menu.settings,
             menu.named,
             menu.by_settings
-        );
-        println!(
-            "menu blocks by body and firmware, files read / left out / with no list: {{{}}}",
-            menu.menu_blocks
-                .iter()
-                .map(|((model, software), [read, left_out, refused])| {
-                    format!("{model} {software}: {read} / {left_out} / {refused}")
-                })
-                .collect::<Vec<_>>()
-                .join("; ")
-        );
-        println!(
-            "files with a diffraction compensation, by body and setting: {{{}}}, \
+        )?;
+        let [read, left_out, refused] = menu.menu_blocks;
+        writeln!(
+            out,
+            "menu blocks, files read / left out / with no list: {read} / {left_out} / {refused}, \
+             pairs of body and firmware: {}",
+            menu.menu_block_firmware.len()
+        )?;
+        writeln!(
+            out,
+            "files with a diffraction compensation, by setting: {{{}}}, bodies: {}, \
              files whose diffraction compensation disagrees with their menu settings: {}",
             menu.diffraction
                 .iter()
-                .map(|((model, setting), files)| format!("{model} {setting}: {files}"))
+                .map(|(setting, files)| format!("{setting}: {files}"))
                 .collect::<Vec<_>>()
-                .join("; "),
+                .join(", "),
+            menu.diffraction_bodies.len(),
             menu.diffraction_disagrees
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "lens identifiers with no name, of those that differ, by kind: {{{}}}",
             m.lens_identifiers
                 .iter()
                 .map(|(kind, count)| format!("{kind}: {}", count.without_name()))
                 .collect::<Vec<_>>()
                 .join("; ")
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files by the camera's maker and where the lens's text to show comes from: {{{}}}",
             m.lens_texts
                 .iter()
@@ -2689,52 +2761,65 @@ impl Tally {
                 })
                 .collect::<Vec<_>>()
                 .join("; ")
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with an F-mount identifier, a lens model and a built text: {}, of which the two differ: {}",
             m.lens_built_text_compared, m.lens_built_text_differs
-        );
-        println!("raw sizes: {:?}", m.raw_sizes);
-        println!("image sizes: {:?}", m.image_sizes);
+        )?;
+        writeln!(out, "raw sizes: {:?}", m.raw_sizes)?;
+        writeln!(out, "image sizes: {:?}", m.image_sizes)?;
         let s = &self.settings;
-        println!(
+        writeln!(
+            out,
             "files with an exposure program: {}, by program: {:?}",
             s.exposure_program, s.exposure_programs
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a metering mode: {}, by mode: {:?}",
             s.metering_mode, s.metering_modes
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a flash: {}, of which fired: {}, not fired: {}; by mode: {:?}, without a mode: {}",
             s.flash,
             s.flash_fired,
             s.flash - s.flash_fired,
             s.flash_modes,
             s.flash_without_mode
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "flashes with red-eye reduction: {}; with a return light: {}, of which detected: {}",
             s.flash_red_eye_reduction, s.flash_return_light, s.flash_return_light_detected
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "flashes with a source: {}, by source: {:?}; with a control: {}, by control: {:?}",
             s.flash_source, s.flash_sources, s.flash_control, s.flash_controls
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "flashes with a sync: {}, by sync: {:?}; with a compensation: {}, of which not zero: {}",
             s.flash_sync, s.flash_syncs, s.flash_compensation, s.flash_compensation_not_zero
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a white balance mode: {}, by mode: {:?}",
             s.white_balance_mode, s.white_balance_modes
-        );
+        )?;
         match s.color_temperature_range {
-            Some((lowest, highest)) => println!(
+            Some((lowest, highest)) => writeln!(
+                out,
                 "files with a color temperature: {}, lowest: {lowest} K, highest: {highest} K",
                 s.color_temperature
-            ),
-            None => println!("files with a color temperature: {}", s.color_temperature),
+            )?,
+            None => writeln!(
+                out,
+                "files with a color temperature: {}",
+                s.color_temperature
+            )?,
         }
         // Each pair as the library gives it, written as fractions, such as
         // `(-24/4, 0/4): 3`, in the braces a map prints in.
@@ -2745,138 +2830,158 @@ impl Tally {
                 format!("({ab_num}/{ab_den}, {gm_num}/{gm_den}): {count}")
             })
             .collect();
-        println!(
+        writeln!(
+            out,
             "files with a white balance fine-tuning: {}, by shifts, amber to blue then green to magenta: {{{}}}",
             s.fine_tune,
             fine_tunes.join(", ")
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a shutter: {}, by shutter: {:?}",
             s.shutter, s.shutters
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with an electronic front curtain setting: {}, of which on: {}, off: {}",
             s.electronic_front_curtain,
             s.electronic_front_curtain_on,
             s.electronic_front_curtain - s.electronic_front_curtain_on
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with an image area: {}, of which from the table of bodies: {}, by area: {:?}",
             s.image_area, s.image_area_from_table, s.image_areas
-        );
-        // Each body's files by the setting and the raw width, such as
-        // `ILCE-7S off 4240: 3`; a JPEG has no raw width.
+        )?;
+        // The files by the setting and the raw width, such as
+        // `off 4240: 3`; a JPEG has no raw width.
         let aps_c: Vec<String> = s
             .aps_c_capture
             .iter()
-            .map(|((model, setting, width), count)| {
+            .map(|((setting, width), count)| {
                 let width = width.map_or("no raw".to_owned(), |width| width.to_string());
                 let setting = setting.name().to_ascii_lowercase();
-                format!("{model} {setting} {width}: {count}")
+                format!("{setting} {width}: {count}")
             })
             .collect();
-        println!(
-            "files with an APS-C capture setting: {}, of which on: {}, by body, setting and raw width: {{{}}}",
+        writeln!(
+            out,
+            "files with an APS-C capture setting: {}, of which on: {}, by setting and raw width: {{{}}}, bodies: {}",
             s.aps_c_capture.values().sum::<usize>(),
             s.aps_c_capture
                 .iter()
-                .filter(|((_, setting, _), _)| *setting == ApsCCapture::On)
+                .filter(|((setting, _), _)| *setting == ApsCCapture::On)
                 .map(|(_, count)| count)
                 .sum::<usize>(),
-            aps_c.join(", ")
-        );
-        println!(
+            aps_c.join(", "),
+            s.aps_c_capture_bodies.len()
+        )?;
+        writeln!(
+            out,
             "files with a raw image size: {}, of which from the table of bodies: {}, by size: {:?}",
             s.raw_image_size, s.raw_image_size_from_table, s.raw_image_sizes
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a color space: {}, by color space: {:?}",
             s.color_space, s.color_spaces
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with an AF-area mode: {}, by mode: {:?}",
             s.focus_area_mode, s.focus_area_modes
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a focus mode: {}, by mode: {:?}",
             s.focus_mode, s.focus_modes
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with AF fine-tune: {}, of which on: {}, off: {}",
             s.af_fine_tune,
             s.af_fine_tune_on,
             s.af_fine_tune - s.af_fine_tune_on
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with AF fine-tune at a zoom's long end: {}",
             s.af_fine_tune_tele
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a stabilization: {}, of which on: {}, by mode: {:?}",
             s.stabilization, s.stabilization_on, s.stabilization_modes
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with auto ISO: {}, of which on: {}",
             s.auto_iso, s.auto_iso_on
-        );
-        // Each Sony body's files by the setting, such as `ILCE-7M2 on: 2`.
-        let sony: Vec<String> = s
-            .sony_auto_iso
-            .iter()
-            .map(|((model, on), count)| {
-                format!("{model} {}: {count}", if *on { "on" } else { "off" })
-            })
-            .collect();
-        println!(
-            "Sony files with auto ISO: {}, by body and setting: {{{}}}",
-            s.sony_auto_iso.values().sum::<usize>(),
-            sony.join(", ")
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
+            "Sony files with auto ISO: {}, of which on: {}, bodies: {}",
+            s.sony_auto_iso,
+            s.sony_auto_iso_on,
+            s.sony_auto_iso_bodies.len()
+        )?;
+        writeln!(
+            out,
             "files with an exposure fine-tuning: {}, of which not zero: {}",
             s.exposure_fine_tune, s.exposure_fine_tune_not_zero
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a release mode: {}, by mode: {:?}",
             s.release_mode, s.release_modes
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a bracketing: {}, by kind: {:?}",
             s.bracketing, s.bracketings
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with daylight saving time: {}, of which on: {}",
             s.daylight_saving_time, s.daylight_saving_time_on
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a preset slot: {}, by slot: {:?}; with a fluorescent lamp: {}, by lamp: {:?}",
             s.preset_slot, s.preset_slots, s.fluorescent_lamp, s.fluorescent_lamps
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a raw bit depth: {}, by depth: {:?}",
             s.raw_bit_depth, s.raw_bit_depths
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a raw compression: {}, by compression: {:?}",
             s.raw_compression, s.raw_compressions
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a JPEG quality: {}, by step: {:?}; with a JPEG compression: {}, by compression: {:?}",
             s.jpeg_quality, s.jpeg_qualities, s.jpeg_compression, s.jpeg_compressions
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a contrast: {}, by direction: {:?}; with a saturation: {}, by direction: {:?}; with a sharpness: {}, by direction: {:?}",
             s.contrast, s.contrasts, s.saturation, s.saturations, s.sharpness, s.sharpnesses
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a scene capture type: {}, by type: {:?}",
             s.scene_capture_type, s.scene_capture_types
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with custom rendering: {}, of which custom: {}; with a gain control: {}, by adjustment: {:?}",
             s.custom_rendered, s.custom_rendered_on, s.gain_control, s.gain_controls
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a picture style: {}, by setting: {:?}; Picture Controls by version: {:?}, named as their base: {}, otherwise: {}; by setting and values given: {:?}",
             s.picture_style,
             s.picture_styles,
@@ -2884,16 +2989,19 @@ impl Tally {
             s.picture_control_named_as_base,
             s.picture_control_named_otherwise,
             s.picture_style_values
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a dynamic range optimization: {}, by setting and step: {:?}",
             s.dynamic_range_optimization, s.dynamic_range_optimizations
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a high dynamic range setting: {}, by setting and whether on: {:?}; parts given: {:?}",
             s.high_dynamic_range, s.high_dynamic_ranges, s.high_dynamic_range_parts
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a high ISO noise reduction: {}, by step: {:?}; with a long exposure noise reduction: {}, of which on: {}; with a multi-frame noise reduction: {}, of which on: {}",
             s.high_iso_noise_reduction,
             s.high_iso_noise_reductions,
@@ -2901,8 +3009,9 @@ impl Tally {
             s.long_exposure_noise_reduction_on,
             s.multi_frame_noise_reduction,
             s.multi_frame_noise_reduction_on
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a vignetting correction: {}, by setting and step: {:?}; with a distortion correction: {}, by setting and choice: {:?}; with a chromatic aberration compensation: {}, by choice: {:?}",
             s.vignetting_correction,
             s.vignetting_corrections,
@@ -2910,132 +3019,162 @@ impl Tally {
             s.distortion_corrections,
             s.chromatic_aberration_compensation,
             s.chromatic_aberration_compensations
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a scene: {}, by setting and scene: {:?}",
             s.scene, s.scenes
-        );
+        )?;
         let f = &self.focus;
-        println!(
+        writeln!(
+            out,
             "files with a focus point: {}, without: {}",
             f.with_point, f.without_point
-        );
-        println!("focus points by origin: {:?}", f.origins);
-        println!(
+        )?;
+        writeln!(out, "focus points by origin: {:?}", f.origins)?;
+        writeln!(
+            out,
             "focus confirmed: true {}, false {}, unknown {}",
             f.confirmed, f.missed, f.unknown
-        );
-        println!("focus frames: {:?}", f.frames);
-        println!("distinct focus area sizes: {}", f.area_sizes.len());
-        println!(
+        )?;
+        writeln!(out, "focus frames: {:?}", f.frames)?;
+        writeln!(out, "distinct focus area sizes: {}", f.area_sizes.len())?;
+        writeln!(
+            out,
             "files with a list of the focus points used: {}, of which with a primary: {}",
             f.with_list, f.with_primary
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files by number of points in their list: {:?}",
             f.list_sizes
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "points in the lists: {}, of which with a number: {}",
             f.list_points, f.numbered_points
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "lists of one point placed from a table, a single-point shot or a mask naming no other point, which the library does not tell apart: {}",
             f.single_placed
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a layout of the body's autofocus points: {}, by number of points: {:?}",
             f.with_layout, f.layout_sizes
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a layout and no focus point, from manual focus, a point number of 0, a crop the table does not confirm, a crop-mode JPEG smaller than the crop, a JPEG cut to another shape or a MakerNote missing or unreadable, which the library does not tell apart: {}",
             f.layout_without_point
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a layout placed on the picture: {}, by number of points: {:?}, by frame: {:?}",
             f.with_placed_layout, f.placed_layout_sizes, f.placed_layout_frames
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a layout and none placed on the picture, from a crop the table does not confirm, a crop-mode JPEG smaller than the crop, a JPEG cut to another shape or a MakerNote missing or unreadable, which the library does not tell apart: {}",
             f.layout_without_placed
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose focus point lies outside its frame, area included: {}",
             f.outside_frame
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose focus frame differs from their image size: {}",
             f.frame_not_image_size
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose focus point could not be scaled onto their largest preview: {}",
             f.not_scaled
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose focus point, scaled onto their largest preview, lies outside it, area included: {}",
             f.scaled_outside_frame
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose focus point is not their list's primary, or whose list has none: {}",
             f.list_not_focus
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose recorded position is not a list of one point without a number: {}",
             f.recorded_not_one_point
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with points placed from a table and no layout: {}",
             f.placed_without_layout
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose layout is not for the Model they name: {}",
             f.layout_not_for_model
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose points placed from a table are not their layout's: {}",
             f.placed_not_from_layout
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a point of their list outside the list's frame, area included: {}",
             f.list_outside_frame
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose list could not be scaled onto their largest preview, or lies outside it once scaled, area included: {}",
             f.list_scaled_outside_frame
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files with a placed layout and no layout: {}",
             f.placed_layout_without_layout
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose placed layout is not their layout placed in its frame: {}",
             f.placed_layout_not_from_layout
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose points placed from a table are not on their placed layout: {}",
             f.list_not_on_placed_layout
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose placed layout, scaled onto their largest preview, lies outside it, box included: {}",
             f.placed_layout_scaled_outside_frame
-        );
-        println!(
+        )?;
+        writeln!(
+            out,
             "files whose metadata orientation differs from their largest preview's: {}",
             self.orientation_disagreements
-        );
+        )?;
         if let (Some(median), Some(max)) = (open_bytes.get(open_bytes.len() / 2), open_bytes.last())
         {
-            println!(
+            writeln!(
+                out,
                 "bytes read by open alone, median: {median} ({} KiB), maximum: {max} ({} KiB)",
                 median / 1024,
                 max / 1024
-            );
+            )?;
         }
         if let (Some(median), Some(max)) = (shares.get(shares.len() / 2), shares.last()) {
-            println!(
+            writeln!(
+                out,
                 "bytes read by open and the largest preview, as a share of the file, median: {median:.2} %, maximum: {max:.2} %"
-            );
+            )?;
         }
+        Ok(())
     }
 }
 
@@ -3334,6 +3473,30 @@ fn check(path: &Path, tally: &mut Tally) {
     tally.deciphered.record(&camera_file);
 }
 
+/// Writes the whole output to `out`: the totals over the folder, then a
+/// section for each format in `tallies`.
+fn report(
+    out: &mut impl Write,
+    tallies: &BTreeMap<Format, Tally>,
+    apple_double: usize,
+    unreadable_entries: usize,
+) -> fmt::Result {
+    writeln!(
+        out,
+        "files of a format raw-files reads: {}",
+        tallies.values().map(|tally| tally.seen).sum::<usize>()
+    )?;
+    writeln!(
+        out,
+        "AppleDouble files skipped, whose name starts with `._` and whose extension names a format: {apple_double}"
+    )?;
+    writeln!(out, "entries that could not be read: {unreadable_entries}")?;
+    for (format, tally) in tallies {
+        tally.print(*format, out)?;
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "reads a folder of your own camera files; see the module documentation"]
 fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
@@ -3376,17 +3539,13 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
         check(&path, tally);
     }
 
-    println!(
-        "files of a format raw-files reads: {}",
-        tallies.values().map(|tally| tally.seen).sum::<usize>()
-    );
-    println!(
-        "AppleDouble files skipped, whose name starts with `._` and whose extension names a format: {apple_double}"
-    );
-    println!("entries that could not be read: {unreadable_entries}");
-    for (format, tally) in &tallies {
-        tally.print(*format);
-    }
+    // Written whole into a string first, as the test of what the output
+    // never holds writes it, then printed, where `cargo test` keeps it
+    // unless the test fails or `--nocapture` asks for it.
+    let mut output = String::new();
+    report(&mut output, &tallies, apple_double, unreadable_entries)
+        .expect("writing to a String never fails");
+    print!("{output}");
 
     assert!(
         !tallies.is_empty(),
@@ -3500,7 +3659,7 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
 }
 
 #[test]
-fn the_settings_tally_counts_the_aps_c_capture_setting_by_body_and_raw_width() {
+fn the_settings_tally_counts_the_aps_c_capture_setting_by_raw_width_and_its_bodies() {
     use raw_files::{Camera, CameraSettings};
 
     // Two raw files of one body with the setting off, one of them cropped,
@@ -3535,16 +3694,17 @@ fn the_settings_tally_counts_the_aps_c_capture_setting_by_body_and_raw_width() {
     assert_eq!(
         tally.aps_c_capture,
         BTreeMap::from([
-            (("ILCE-7M2".to_owned(), ApsCCapture::Off, None), 1),
-            (("ILCE-7M2".to_owned(), ApsCCapture::On, Some(3936)), 1),
-            (("ILCE-7S".to_owned(), ApsCCapture::Off, Some(2816)), 1),
-            (("ILCE-7S".to_owned(), ApsCCapture::Off, Some(4240)), 2),
+            ((ApsCCapture::Off, None), 1),
+            ((ApsCCapture::Off, Some(2816)), 1),
+            ((ApsCCapture::Off, Some(4240)), 2),
+            ((ApsCCapture::On, Some(3936)), 1),
         ])
     );
+    assert_eq!(tally.aps_c_capture_bodies.len(), 2);
 }
 
 #[test]
-fn the_settings_tally_counts_sonys_auto_iso_by_body() {
+fn the_settings_tally_counts_sonys_auto_iso_and_its_bodies() {
     use raw_files::{Camera, CameraSettings};
 
     // Sony files of two bodies, with auto ISO on and off, one with none,
@@ -3574,14 +3734,8 @@ fn the_settings_tally_counts_sonys_auto_iso_by_body() {
         tally.record(&metadata);
     }
     assert_eq!((tally.auto_iso, tally.auto_iso_on), (5, 4));
-    assert_eq!(
-        tally.sony_auto_iso,
-        BTreeMap::from([
-            (("ILCE-6700".to_owned(), true), 1),
-            (("ILCE-7M2".to_owned(), false), 1),
-            (("ILCE-7M2".to_owned(), true), 2),
-        ])
-    );
+    assert_eq!((tally.sony_auto_iso, tally.sony_auto_iso_on), (4, 3));
+    assert_eq!(tally.sony_auto_iso_bodies.len(), 2);
 }
 
 #[test]
@@ -4066,15 +4220,16 @@ fn the_metadata_tally_counts_the_menu_settings_and_their_bodies() {
 }
 
 #[test]
-fn the_metadata_tally_counts_the_menu_blocks_by_body_and_firmware() {
+fn the_metadata_tally_counts_the_menu_blocks_and_their_bodies_and_firmware() {
     let one = MenuSettings::default().with_setting(MenuSetting::new(MenuItem::ShootingMenuBank, 0));
     let files = [
-        // Read, refused, read at a measured firmware; one left out; a
-        // body that writes no block.
+        // Read, refused, read at a measured firmware; one left out; one
+        // read on another body; a body that writes no block.
         ("NIKON Z 9", "Ver.05.30", true),
         ("NIKON Z 9", "Ver.05.30", false),
         ("NIKON Z 9", "Ver.05.30", true),
         ("NIKON Z 9", "Ver.05.20", false),
+        ("NIKON Z 8", "Ver.01.00", true),
         ("NIKON Z 6_2", "Ver.01.00", true),
     ];
     let mut tally = MetadataTally::default();
@@ -4091,19 +4246,9 @@ fn the_metadata_tally_counts_the_menu_blocks_by_body_and_firmware() {
                 .with_menu_settings(settings),
         );
     }
-    let blocks: Vec<_> = tally
-        .menu_settings
-        .menu_blocks
-        .iter()
-        .map(|((model, software), &counts)| (model.as_str(), software.as_str(), counts))
-        .collect();
-    assert_eq!(
-        blocks,
-        [
-            ("NIKON Z 9", "Ver.05.20", [0, 1, 0]),
-            ("NIKON Z 9", "Ver.05.30", [2, 0, 1]),
-        ]
-    );
+    let menu = &tally.menu_settings;
+    assert_eq!(menu.menu_blocks, [3, 1, 1]);
+    assert_eq!(menu.menu_block_firmware.len(), 3);
 }
 
 #[test]
@@ -4144,18 +4289,113 @@ fn the_metadata_tally_counts_diffraction_compensation_and_where_it_disagrees() {
     let counts: Vec<_> = menu
         .diffraction
         .iter()
-        .map(|((model, setting), &files)| (model.as_str(), setting.name(), files))
+        .map(|(setting, &files)| (setting.name(), files))
         .collect();
-    assert_eq!(
-        counts,
-        [
-            ("NIKON D6", "Off", 1),
-            ("NIKON Z 8", "Off", 1),
-            ("NIKON Z 9", "On", 2),
-            ("NIKON Z6_3", "On", 1),
-        ]
-    );
+    assert_eq!(counts, [("Off", 2), ("On", 3)]);
+    assert_eq!(menu.diffraction_bodies.len(), 4);
     assert_eq!(menu.diffraction_disagrees, 3);
+}
+
+/// A recorded Model, Software, serial number and lens model that no other
+/// text of the test holds, so that any of them found in the output was
+/// printed from a file.
+const MARKED_MODEL: &str = "Model-4f1c9e";
+const MARKED_SOFTWARE: &str = "Software-b37a02";
+const MARKED_SERIAL: &str = "Serial-9d06e5";
+const MARKED_LENS: &str = "Lens-60c2d8";
+
+#[test]
+fn the_output_holds_no_text_a_file_records() {
+    // The files:
+    // - a Sony file with auto ISO and an APS-C capture setting;
+    // - a Nikon file with a diffraction compensation;
+    // - two files of a Z 9, a body that writes a menu block, which is
+    //   counted only on those bodies, so the Z 9's own Model is looked
+    //   for too.
+    // All have the marked Software, serial number and lens model, and the
+    // first two the marked Model. Each has a capture time, a shutter count
+    // and a roll on a turned picture. The tally of the counts keeps each
+    // camera's Make, Model and serial number, and the Z 9's two files give
+    // a step, so a row of the counts in capture order is printed. The
+    // tally of the roll keeps each body's Make and Model.
+    let file = |make: &str, model: &str, count: u8| {
+        let time = DateTime::new(2024, 5, 1, 8, 20, count).unwrap();
+        Metadata::default()
+            .with_camera(
+                Camera::default()
+                    .with_recorded_make(make)
+                    .with_recorded_model(model)
+                    .with_serial_number(MARKED_SERIAL),
+            )
+            .with_lens(Lens::default().with_recorded_model(MARKED_LENS))
+            .with_software(MARKED_SOFTWARE)
+            .with_capture_time(time)
+            .with_orientation(Orientation::Rotate270)
+            .with_camera_state(rolled(90).with_shutter_count(u32::from(count)))
+    };
+    let sony = file("SONY", MARKED_MODEL, 1)
+        .with_raw_size(Size {
+            width: 3936,
+            height: 2624,
+        })
+        .with_camera_settings(
+            CameraSettings::default()
+                .with_auto_iso(true)
+                .with_aps_c_capture_setting(ApsCCapture::On),
+        );
+    let nikon = file("NIKON CORPORATION", MARKED_MODEL, 2)
+        .with_menu_settings(
+            MenuSettings::default()
+                .with_setting(MenuSetting::new(MenuItem::DiffractionCompensation, 1)),
+        )
+        .with_camera_settings(
+            CameraSettings::default().with_diffraction_compensation(DiffractionCompensation::On),
+        );
+    let z9 = |count| file("NIKON CORPORATION", "NIKON Z 9", count);
+    let mut tally = Tally::default();
+    for metadata in [sony, nikon, z9(3), z9(4)] {
+        tally.seen += 1;
+        tally.opened += 1;
+        tally.metadata.record(&metadata);
+        tally.settings.record(&metadata);
+        tally.focus.record(&metadata);
+        tally.counts.record(&metadata, "file.nef");
+        tally.state.record(&metadata);
+    }
+    assert_eq!(tally.counts.cameras.len(), 3);
+    assert_eq!(tally.state.turned.len(), 3);
+    let mut output = String::new();
+    report(&mut output, &BTreeMap::from([(Format::Nef, tally)]), 0, 0)
+        .expect("writing to a String never fails");
+
+    for text in [
+        MARKED_MODEL,
+        MARKED_SOFTWARE,
+        MARKED_SERIAL,
+        MARKED_LENS,
+        "NIKON Z 9",
+        "SONY",
+        "NIKON CORPORATION",
+    ] {
+        assert!(
+            !output.contains(text),
+            "the output holds the recorded text {text:?}:\n{output}"
+        );
+    }
+    // The lines that keep a body to count counted the files, so the test
+    // above looked where a Model, a firmware or a serial number would
+    // have been.
+    for line in [
+        "Sony files with auto ISO: 1, of which on: 1, bodies: 1",
+        "files with an APS-C capture setting: 1, of which on: 1, \
+         by setting and raw width: {on 3936: 1}, bodies: 1",
+        "files with a diffraction compensation, by setting: {On: 1}, bodies: 1,",
+        "menu blocks, files read / left out / with no list: 0 / 2 / 0, \
+         pairs of body and firmware: 1",
+        "Nikon: 2 cameras, 0 of at least 20 steps, 1 rises",
+    ] {
+        assert!(output.contains(line), "no line {line:?} in:\n{output}");
+    }
 }
 
 #[test]
