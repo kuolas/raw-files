@@ -24,16 +24,16 @@ use std::path::{Path, PathBuf};
 
 use raw_files::{
     ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, Bracketing,
-    Camera, CameraFile, ColorSpace, Contrast, DRangeOptimizer, Directory, DistortionCorrection,
-    DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType, FirmwareVersion, FlashControl,
-    FlashMode, FlashSource, FlashSync, FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode,
-    FocusOrigin, Format, GainControl, HdrExposureDifferential, HdrSmoothing, HdrStrength,
-    HighDynamicRange, HighIsoNoiseReduction, ImageArea, IptcCore, JpegCompression, JpegQuality,
-    LensCompensation, LensIdentifier, Make, MenuItem, Metadata, MeteringMode, Orientation,
-    PictureControlValue, PictureStyle, Point, Preview, PreviewFormat, Rating, Rational,
-    RawCompression, RawImageSize, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
-    Sharpness, Shutter, SignedRational, Size, StabilizationMode, VignetteControl,
-    VignettingCorrection, WhiteBalanceMode,
+    Camera, CameraFile, ColorSpace, Contrast, DRangeOptimizer, DiffractionCompensation, Directory,
+    DistortionCorrection, DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType,
+    FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync, FluorescentLamp,
+    FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
+    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
+    ImageArea, IptcCore, JpegCompression, JpegQuality, LensCompensation, LensIdentifier, Make,
+    MenuItem, Metadata, MeteringMode, Orientation, PictureControlValue, PictureStyle, Point,
+    Preview, PreviewFormat, Rating, Rational, RawCompression, RawImageSize, ReleaseMode,
+    Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational, Size,
+    StabilizationMode, VignetteControl, VignettingCorrection, WhiteBalanceMode,
 };
 
 /// The path of the sample file `name`, or `None`, with a note on stderr,
@@ -471,6 +471,23 @@ pub struct SampleAngles {
     pub yaw: Option<u32>,
 }
 
+/// Whether the diffraction compensation that `metadata` gives agrees
+/// with its list of menu settings, which it is read from: `Off` where the
+/// list's item holds 0, `On` where it holds 1, and `None` where the list
+/// holds another code or no such item.
+pub fn diffraction_agrees(metadata: &Metadata) -> bool {
+    let item = metadata
+        .menu_settings()
+        .setting(MenuItem::DiffractionCompensation)
+        .map(|setting| setting.value());
+    let from_list = match item {
+        Some(0) => Some(DiffractionCompensation::Off),
+        Some(1) => Some(DiffractionCompensation::On),
+        _ => None,
+    };
+    metadata.camera_settings().diffraction_compensation() == from_list
+}
+
 /// Whether `roll`, the camera's roll in degrees as a file records it,
 /// says the turn that `orientation` says: whether it lies within 45
 /// degrees of a full turn less the orientation's turn clockwise. So a
@@ -723,6 +740,7 @@ pub struct SampleSettings {
     pub vignetting_correction: Option<VignettingCorrection>,
     pub distortion_correction: Option<DistortionCorrection>,
     pub chromatic_aberration_compensation: Option<LensCompensation>,
+    pub diffraction_compensation: Option<DiffractionCompensation>,
     pub scene: Option<SampleScene>,
 }
 
@@ -1302,6 +1320,10 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
             }
         }
     }
+    assert!(
+        diffraction_agrees(metadata),
+        "{label}: diffraction compensation against the menu settings"
+    );
     // A turned picture's roll says the turn its orientation says.
     if let Some(roll) = state.roll() {
         assert_ne!(
@@ -1667,6 +1689,11 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         settings.chromatic_aberration_compensation(),
         expected.chromatic_aberration_compensation,
         "{label}: chromatic aberration compensation"
+    );
+    assert_eq!(
+        settings.diffraction_compensation(),
+        expected.diffraction_compensation,
+        "{label}: diffraction compensation"
     );
     check_scene(settings.scene(), expected.scene, label);
 }
