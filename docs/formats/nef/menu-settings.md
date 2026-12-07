@@ -196,7 +196,9 @@ The columns:
   menu, joined by ">". Maximum sensitivity is in both the photo
   shooting and the video recording menus, under the same item. The
   menu tells the two apart. The D6's Preview button is in both f3 and
-  g2, under Custom controls: the number tells the two apart.
+  g2, under Custom controls: the number tells the two apart. raw-files
+  places a custom setting first under its group, named as below, so the
+  two are under Controls and under Video.
 - **Guide**: the guide whose words the row takes, linked to its page.
 - **Other guides' words**: how other guides name the same setting,
   where they differ by more than capital letters.

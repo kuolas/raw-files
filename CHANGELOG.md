@@ -931,6 +931,18 @@ does. An entry that can break a caller opens with **Breaking:**.
   number the enciphered record 0x9400 holds. Other bodies give `None`:
   no file can check the value, and only the ILCE-7M2's files show how
   it behaves.
+- `Metadata::menu_settings` gives the settings of the camera's menus,
+  its custom settings among them, as a list, `MenuSettings`, and
+  `with_menu_settings` sets one
+  ([#247](https://github.com/kuolas/raw-files/issues/247)).
+  - Each `MenuSetting` gives the number the file records and, where
+    Nikon's guides give one, that number's name, such as `OFF`.
+  - A `MenuItem` names the setting in the words of Nikon's guides, the
+    Z 9's first. `MenuItem::menu` and `MenuItem::under` say where it
+    sits, a custom setting first under its group: Number of shots is in
+    both Auto bracketing and Self-timer.
+  - The list iterates, counts and gives a setting by its item, as
+    `Xmp` and `Iim` do.
 
 ### Changed
 
