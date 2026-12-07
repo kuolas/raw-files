@@ -165,14 +165,17 @@ impl<'a> IntoIterator for &'a MenuSettings {
 /// for it, and that number's name where the maker's guide gives one.
 ///
 /// The number is the file's own: the same setting may be 1 in one place
-/// a camera records it and 0 in another. Two files are compared by
+/// a camera records it and 0 in another. On every measured file, a body
+/// records its settings in one place, so the numbers of two files of one
+/// body compare. Files of two bodies are compared by
 /// [`value_name`](Self::value_name), where both have one. A few codes
 /// share a name: where a guide names a role but not its second step, such
 /// as the rating that a button's role Rating gives, each code is named
 /// Rating, and [`value`](Self::value) tells them apart.
 ///
 /// `MenuSetting` has no `Default`, since it has no empty state, and is
-/// `Clone`, not `Copy`, as a value of a later kind may not be copied.
+/// `Clone`, not `Copy`, since the value's name may be a text the caller
+/// built.
 ///
 /// # Examples
 ///
@@ -240,14 +243,21 @@ impl MenuSetting {
     ///
     /// `None` when the maker's guides give the number no name: a value
     /// that is a count, such as the shots of a burst, a code no guide
-    /// offers, or a code off the documented list. A name that holds a unit,
-    /// such as `10 s`, is a name like any other.
+    /// offers, or a code off the documented list. Where the documentation
+    /// gives a list per group of bodies, also `None` for a code the body's
+    /// own list does not name; a body in no group takes a name only where
+    /// every list gives the code the same one. A button's role has no name
+    /// on a body the notes do not name. A name that holds a unit, such as
+    /// `10 s`, is a name like any other.
     pub fn value_name(&self) -> Option<&str> {
         self.value_name.as_deref()
     }
 }
 
 /// The menu a setting belongs to, in the maker's words.
+///
+/// `Menu` is `#[non_exhaustive]`, so match on it with a wildcard arm. It
+/// orders as the guides order the menus.
 ///
 /// # Examples
 ///
@@ -293,9 +303,16 @@ impl fmt::Display for Menu {
 /// A setting of a camera's menus, named as its maker's guide names it.
 ///
 /// One variant per setting, whatever the place in the file that records it.
-/// The order is the notes' (`docs/formats/nef/menu-settings.md`,
-/// section 3): the menus as the guides order them, and each menu's
-/// settings in the order of the Z 9's guide.
+/// Each variant's documentation gives its row of the settings page, the
+/// notes on menu settings that record every setting
+/// ([menu-settings.md](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/menu-settings.md),
+/// section 3). The order is the page's: the menus as the guides order
+/// them, and each menu's settings in the order of the Z 9's guide.
+///
+/// `MenuItem` is `#[non_exhaustive]`, so match on it with a wildcard arm.
+/// A new item takes its place in its menu, between existing ones, and
+/// two existing items keep their order. [`MenuSettings`] lists its
+/// settings in this order.
 ///
 /// [`name`](Self::name) gives Nikon's words for the setting, and
 /// [`menu`](Self::menu) and [`under`](Self::under) where it sits. The
