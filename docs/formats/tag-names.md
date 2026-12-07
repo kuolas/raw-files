@@ -69,17 +69,23 @@ and Exif writes it in full too, so the full name is taken. Exif's
 section headings sometimes spell a field differently from its tables
 (`SubsecTime`, "ISO Speed"); the tables' field names are taken.
 
-**Which tags files hold.** Every tag seen in the standard directories
-of NEF, ARW and camera JPEG files was counted on 9 November 2026 with a
-walker of my own, written from these standards and the format notes:
-on the test fixtures and every NEF and ARW-family file of
-[raw.pixls.us](https://raw.pixls.us/) (383 NEF, 245 ARW-family files
-and 14 camera JPEGs, "public" below), and on a sample of my own files,
-at most 100 per folder (6,315 NEF, 297 ARW and 2,407 JPEG files from
-Nikon, Sony, Canon and Fujifilm bodies, "mine" below). The "Seen in"
-column says in which formats' files a tag was found; 194 different tags
-were found, 141 of them named below, and the 53 others are listed in
-[section 9](#9-tags-no-document-names).
+**Which tags files hold.** A walker of my own counted every tag seen
+in the standard directories of NEF, ARW and camera JPEG files. It is
+written from these standards and the format notes, and it counted two
+sets of files:
+
+| Set | Counted on | NEF and NRW | ARW family | JPEG |
+|---|---|---|---|---|
+| Public: the test fixtures and every NEF and ARW-family file of [raw.pixls.us](https://raw.pixls.us/) | 9 November 2026 | 383 | 245 | 14 |
+| Mine: at most 100 files from each folder of my cameras' files | 7 December 2026 | 5,240 | 1,356 | 2,817 |
+
+My files come from Nikon, Sony, Canon, Fujifilm and Panasonic bodies.
+Some of my JPEGs are copies that editing software wrote again; they
+are counted like the others. A copy of my files kept in a backup
+folder is in no count. The "Seen in" column says in which formats'
+files a tag was found. A tag is counted once for each kind of
+directory it is in. 174 were found: 130 are named below, and the 44
+others are listed in [section 9](#9-tags-no-document-names).
 
 ## 2. Field types
 
@@ -216,7 +222,7 @@ as a NEF does DateTimeOriginal, gets no name there
 | 0x0119 | MaxSampleValue | TIFF 6.0, Appendix A, p. 117 | – |
 | 0x011A | XResolution | Exif 3.1, Table 6, p. 31; 4.6.5.1.8, p. 37; TIFF 6.0, Appendix A, p. 117 | ARW, JPEG, NEF |
 | 0x011B | YResolution | Exif 3.1, Table 6, p. 31; 4.6.5.1.9, p. 37; TIFF 6.0, Appendix A, p. 117 | ARW, JPEG, NEF |
-| 0x011C | PlanarConfiguration | Exif 3.1, Table 6, p. 31; 4.6.5.1.10, p. 38; TIFF 6.0, Appendix A, p. 117 | ARW, JPEG, NEF |
+| 0x011C | PlanarConfiguration | Exif 3.1, Table 6, p. 31; 4.6.5.1.10, p. 38; TIFF 6.0, Appendix A, p. 117 | ARW, NEF |
 | 0x011D | PageName | TIFF 6.0, Appendix A, p. 117 | – |
 | 0x011E | XPosition | TIFF 6.0, Appendix A, p. 117 | – |
 | 0x011F | YPosition | TIFF 6.0, Appendix A, p. 117 | – |
@@ -232,7 +238,7 @@ as a NEF does DateTimeOriginal, gets no name there
 | 0x0131 | Software | Exif 3.1, Table 6, p. 32; 4.6.5.4.4, p. 42; TIFF 6.0, Appendix A, p. 118 | ARW, JPEG, NEF |
 | 0x0132 | DateTime | Exif 3.1, Table 6, p. 32; 4.6.5.4.5, p. 43; TIFF 6.0, Appendix A, p. 118 | ARW, JPEG, NEF |
 | 0x013B | Artist | Exif 3.1, Table 6, p. 32; 4.6.5.4.6, p. 43; TIFF 6.0, Appendix A, p. 118 | ARW, JPEG, NEF |
-| 0x013C | HostComputer | TIFF 6.0, Appendix A, p. 118 | JPEG |
+| 0x013C | HostComputer | TIFF 6.0, Appendix A, p. 118 | – |
 | 0x013D | Predictor | TIFF 6.0, Appendix A, p. 118 | – |
 | 0x013E | WhitePoint | Exif 3.1, Table 6, p. 31; 4.6.5.3.2, p. 41; TIFF 6.0, Appendix A, p. 118 | ARW, JPEG |
 | 0x013F | PrimaryChromaticities | Exif 3.1, Table 6, p. 31; 4.6.5.3.3, p. 41; TIFF 6.0, Appendix A, p. 118 | ARW, JPEG |
@@ -292,12 +298,12 @@ IFD (section 4.6.3.3.1) [2].
 | 0x8827 | PhotographicSensitivity | Exif 3.1, Table 9, p. 45; 4.6.6.7.5, p. 56 | ARW, JPEG, NEF |
 | 0x8828 | OECF | Exif 3.1, Table 9, p. 45; 4.6.6.7.6, p. 56 | – |
 | 0x8830 | SensitivityType | Exif 3.1, Table 9, p. 45; 4.6.6.7.7, p. 57 | ARW, JPEG, NEF |
-| 0x8831 | StandardOutputSensitivity | Exif 3.1, Table 9, p. 45; 4.6.6.7.8, p. 58 | JPEG |
+| 0x8831 | StandardOutputSensitivity | Exif 3.1, Table 9, p. 45; 4.6.6.7.8, p. 58 | – |
 | 0x8832 | RecommendedExposureIndex | Exif 3.1, Table 9, p. 45; 4.6.6.7.9, p. 58 | ARW, JPEG, NEF |
 | 0x8833 | ISOSpeed | Exif 3.1, Table 9, p. 45; 4.6.6.7.10, p. 58 | – |
 | 0x8834 | ISOSpeedLatitudeyyy | Exif 3.1, Table 9, p. 45; 4.6.6.7.11, p. 58 | – |
 | 0x8835 | ISOSpeedLatitudezzz | Exif 3.1, Table 9, p. 45; 4.6.6.7.12, p. 59 | – |
-| 0x9000 | ExifVersion | Exif 3.1, Table 8, p. 44; 4.6.6.1.1, p. 47 | ARW, JPEG, NEF |
+| 0x9000 | ExifVersion | Exif 3.1, Table 8, p. 44; 4.6.6.1.1, p. 47 | ARW, JPEG |
 | 0x9003 | DateTimeOriginal | Exif 3.1, Table 8, p. 44; 4.6.6.6.1, p. 52 | ARW, JPEG, NEF |
 | 0x9004 | DateTimeDigitized | Exif 3.1, Table 8, p. 44; 4.6.6.6.2, p. 53 | ARW, JPEG, NEF |
 | 0x9010 | OffsetTime | Exif 3.1, Table 8, p. 44; 4.6.6.6.3, p. 53 | ARW, JPEG, NEF |
@@ -310,7 +316,7 @@ IFD (section 4.6.3.3.1) [2].
 | 0x9203 | BrightnessValue | Exif 3.1, Table 9, p. 45; 4.6.6.7.15, p. 59 | ARW, JPEG |
 | 0x9204 | ExposureBiasValue | Exif 3.1, Table 9, p. 45; 4.6.6.7.16, p. 59 | ARW, JPEG, NEF |
 | 0x9205 | MaxApertureValue | Exif 3.1, Table 9, p. 46; 4.6.6.7.17, p. 60 | ARW, JPEG, NEF |
-| 0x9206 | SubjectDistance | Exif 3.1, Table 9, p. 46; 4.6.6.7.18, p. 60 | JPEG |
+| 0x9206 | SubjectDistance | Exif 3.1, Table 9, p. 46; 4.6.6.7.18, p. 60 | – |
 | 0x9207 | MeteringMode | Exif 3.1, Table 9, p. 46; 4.6.6.7.19, p. 60 | ARW, JPEG, NEF |
 | 0x9208 | LightSource | Exif 3.1, Table 9, p. 46; 4.6.6.7.20, p. 60 | ARW, JPEG, NEF |
 | 0x9209 | Flash | Exif 3.1, Table 9, p. 46; 4.6.6.7.21, p. 61 | ARW, JPEG, NEF |
@@ -322,11 +328,11 @@ IFD (section 4.6.3.3.1) [2].
 | 0x9290 | SubSecTime | Exif 3.1, Table 8, p. 44; 4.6.6.6.6, p. 54 | ARW, JPEG, NEF |
 | 0x9291 | SubSecTimeOriginal | Exif 3.1, Table 8, p. 44; 4.6.6.6.7, p. 54 | ARW, JPEG, NEF |
 | 0x9292 | SubSecTimeDigitized | Exif 3.1, Table 8, p. 44; 4.6.6.6.8, p. 54 | ARW, JPEG, NEF |
-| 0x9400 | Temperature | Exif 3.1, Table 8, p. 44; 4.6.6.8.2, p. 77 | JPEG |
+| 0x9400 | Temperature | Exif 3.1, Table 8, p. 44; 4.6.6.8.2, p. 77 | – |
 | 0x9401 | Humidity | Exif 3.1, Table 8, p. 44; 4.6.6.8.3, p. 77 | – |
-| 0x9402 | Pressure | Exif 3.1, Table 8, p. 44; 4.6.6.8.4, p. 78 | JPEG |
-| 0x9403 | WaterDepth | Exif 3.1, Table 8, p. 44; 4.6.6.8.5, p. 78 | JPEG |
-| 0x9404 | Acceleration | Exif 3.1, Table 8, p. 45; 4.6.6.8.6, p. 78 | JPEG |
+| 0x9402 | Pressure | Exif 3.1, Table 8, p. 44; 4.6.6.8.4, p. 78 | – |
+| 0x9403 | WaterDepth | Exif 3.1, Table 8, p. 44; 4.6.6.8.5, p. 78 | – |
+| 0x9404 | Acceleration | Exif 3.1, Table 8, p. 45; 4.6.6.8.6, p. 78 | – |
 | 0x9405 | CameraElevationAngle | Exif 3.1, Table 8, p. 45; 4.6.6.8.7, p. 78 | – |
 | 0xA000 | FlashpixVersion | Exif 3.1, Table 8, p. 44; 4.6.6.1.2, p. 47 | ARW, JPEG |
 | 0xA001 | ColorSpace | Exif 3.1, Table 8, p. 44; 4.6.6.2.1, p. 47 | ARW, JPEG, NEF |
@@ -363,7 +369,7 @@ IFD (section 4.6.3.3.1) [2].
 | 0xA410 | ChromaticAberrationCorrection | Exif 3.1, Table 9, p. 46; 4.6.6.7.50, p. 74 | – |
 | 0xA411 | ShadingCorrection | Exif 3.1, Table 9, p. 46; 4.6.6.7.51, p. 74 | – |
 | 0xA412 | NoiseReduction | Exif 3.1, Table 9, p. 46; 4.6.6.7.52, p. 74 | – |
-| 0xA420 | ImageUniqueID | Exif 3.1, Table 8, p. 45; 4.6.6.9.1, p. 79 | JPEG |
+| 0xA420 | ImageUniqueID | Exif 3.1, Table 8, p. 45; 4.6.6.9.1, p. 79 | – |
 | 0xA430 | CameraOwnerName | Exif 3.1, Table 8, p. 45; 4.6.6.9.2, p. 79 | JPEG |
 | 0xA431 | BodySerialNumber | Exif 3.1, Table 8, p. 45; 4.6.6.9.3, p. 79 | ARW, JPEG, NEF |
 | 0xA432 | LensSpecification | Exif 3.1, Table 8, p. 45; 4.6.6.9.4, p. 79 | ARW, JPEG, NEF |
@@ -405,26 +411,26 @@ directories'; a GPS tag's name holds only in the GPS IFD.
 | 0x0009 | GPSStatus | Exif 3.1, Table 14, p. 82; 4.6.7.1.10, p. 86 | ARW, JPEG |
 | 0x000A | GPSMeasureMode | Exif 3.1, Table 14, p. 82; 4.6.7.1.11, p. 86 | ARW |
 | 0x000B | GPSDOP | Exif 3.1, Table 14, p. 82; 4.6.7.1.12, p. 86 | ARW |
-| 0x000C | GPSSpeedRef | Exif 3.1, Table 14, p. 82; 4.6.7.1.13, p. 86 | ARW, JPEG |
-| 0x000D | GPSSpeed | Exif 3.1, Table 14, p. 82; 4.6.7.1.14, p. 87 | ARW, JPEG |
+| 0x000C | GPSSpeedRef | Exif 3.1, Table 14, p. 82; 4.6.7.1.13, p. 86 | ARW |
+| 0x000D | GPSSpeed | Exif 3.1, Table 14, p. 82; 4.6.7.1.14, p. 87 | ARW |
 | 0x000E | GPSTrackRef | Exif 3.1, Table 14, p. 83; 4.6.7.1.15, p. 87 | ARW |
 | 0x000F | GPSTrack | Exif 3.1, Table 14, p. 83; 4.6.7.1.16, p. 87 | ARW |
-| 0x0010 | GPSImgDirectionRef | Exif 3.1, Table 14, p. 83; 4.6.7.1.17, p. 87 | JPEG, NEF |
-| 0x0011 | GPSImgDirection | Exif 3.1, Table 14, p. 83; 4.6.7.1.18, p. 88 | JPEG, NEF |
+| 0x0010 | GPSImgDirectionRef | Exif 3.1, Table 14, p. 83; 4.6.7.1.17, p. 87 | NEF |
+| 0x0011 | GPSImgDirection | Exif 3.1, Table 14, p. 83; 4.6.7.1.18, p. 88 | NEF |
 | 0x0012 | GPSMapDatum | Exif 3.1, Table 14, p. 83; 4.6.7.1.19, p. 88 | ARW, JPEG, NEF |
 | 0x0013 | GPSDestLatitudeRef | Exif 3.1, Table 14, p. 83; 4.6.7.1.20, p. 88 | – |
 | 0x0014 | GPSDestLatitude | Exif 3.1, Table 14, p. 83; 4.6.7.1.21, p. 88 | – |
 | 0x0015 | GPSDestLongitudeRef | Exif 3.1, Table 14, p. 83; 4.6.7.1.22, p. 89 | – |
 | 0x0016 | GPSDestLongitude | Exif 3.1, Table 14, p. 83; 4.6.7.1.23, p. 89 | – |
-| 0x0017 | GPSDestBearingRef | Exif 3.1, Table 14, p. 83; 4.6.7.1.24, p. 89 | JPEG |
-| 0x0018 | GPSDestBearing | Exif 3.1, Table 14, p. 83; 4.6.7.1.25, p. 89 | JPEG |
+| 0x0017 | GPSDestBearingRef | Exif 3.1, Table 14, p. 83; 4.6.7.1.24, p. 89 | – |
+| 0x0018 | GPSDestBearing | Exif 3.1, Table 14, p. 83; 4.6.7.1.25, p. 89 | – |
 | 0x0019 | GPSDestDistanceRef | Exif 3.1, Table 14, p. 83; 4.6.7.1.26, p. 89 | – |
 | 0x001A | GPSDestDistance | Exif 3.1, Table 14, p. 83; 4.6.7.1.27, p. 90 | – |
 | 0x001B | GPSProcessingMethod | Exif 3.1, Table 14, p. 83; 4.6.7.1.28, p. 90 | – |
 | 0x001C | GPSAreaInformation | Exif 3.1, Table 14, p. 83; 4.6.7.1.29, p. 91 | – |
 | 0x001D | GPSDateStamp | Exif 3.1, Table 14, p. 83; 4.6.7.1.30, p. 91 | ARW, JPEG, NEF |
 | 0x001E | GPSDifferential | Exif 3.1, Table 14, p. 83; 4.6.7.1.31, p. 91 | ARW, JPEG |
-| 0x001F | GPSHPositioningError | Exif 3.1, Table 14, p. 83; 4.6.7.1.32, p. 91 | JPEG |
+| 0x001F | GPSHPositioningError | Exif 3.1, Table 14, p. 83; 4.6.7.1.32, p. 91 | – |
 
 32 names.
 
@@ -482,68 +488,60 @@ such entries by number only, in the directories `MakerNote`,
 ## 9. Tags no document names
 
 These tags were found in the standard directories (section 1 gives the
-files and the date) and are named by none of the documents read, so
+files and the dates) and are named by none of the documents read, so
 raw-files gives them by number only. A tag a document names in one
 kind of directory has no name in another. "Public" and "mine" are file
-counts per format.
+counts per format. Two rows' JPEG counts come only from copies of mine
+that editing software wrote again: 0x4746, and 0x9003 in the IFD chain.
 
 | Directory | Tag | Files, public / mine | Why it has no name |
 |---|---|---|---|
-| IFD chain | 0x000B | JPEG 0 / 5 | no document read names it |
-| IFD chain | 0x02BC | ARW 152 / 40; NEF 227 / 6186 | XMP part 3 (p. 10; Table 12, p. 19) and the DNG specification (p. 14) call it "the XMP metadata tag (700)", holding an XMP packet, and give it no field name; the [XMP and IPTC notes](xmp-and-iptc.md) describe the packet |
-| IFD chain | 0x0301 | JPEG 0 / 3 | no document read names it |
-| IFD chain | 0x0303 | JPEG 0 / 3 | no document read names it |
-| IFD chain | 0x4746 | JPEG 0 / 7 | no document read names it |
-| IFD chain | 0x5110 | JPEG 0 / 3 | no document read names it |
-| IFD chain | 0x5111 | JPEG 0 / 3 | no document read names it |
-| IFD chain | 0x5112 | JPEG 0 / 3 | no document read names it |
-| IFD chain | 0x7000 | ARW 241 / 277 | no document read names it |
-| IFD chain | 0x7001 | ARW 241 / 277 | no document read names it |
-| IFD chain | 0x7010 | ARW 239 / 277 | no document read names it |
-| IFD chain | 0x7011 | ARW 239 / 277 | no document read names it |
-| IFD chain | 0x7020 | ARW 228 / 274 | no document read names it |
-| IFD chain | 0x7031 | ARW 197 / 265 | no document read names it |
-| IFD chain | 0x7032 | ARW 197 / 265 | no document read names it |
-| IFD chain | 0x7034 | ARW 197 / 265 | no document read names it |
-| IFD chain | 0x7035 | ARW 197 / 265 | no document read names it |
-| IFD chain | 0x7036 | ARW 197 / 265 | no document read names it |
-| IFD chain | 0x7037 | ARW 197 / 265 | no document read names it |
-| IFD chain | 0x7038 | ARW 45 / 13 | no document read names it |
-| IFD chain | 0x7039 | ARW 22 / 6 | no document read names it |
-| IFD chain | 0x703A | ARW 44 / 14 | no document read names it |
-| IFD chain | 0x703B | ARW 44 / 14 | no document read names it |
-| IFD chain | 0x703C | ARW 44 / 14 | no document read names it |
-| IFD chain | 0x7310 | ARW 149 / 40 | no document read names it |
-| IFD chain | 0x7313 | ARW 149 / 40 | no document read names it |
-| IFD chain | 0x7316 | ARW 149 / 40 | no document read names it |
-| IFD chain | 0x74C7 | ARW 149 / 40 | no document read names it |
-| IFD chain | 0x74C8 | ARW 149 / 40 | no document read names it |
-| IFD chain | 0x828D | ARW 241 / 277; NEF 381 / 6308 | no document read names it |
-| IFD chain | 0x828E | ARW 239 / 277; NEF 381 / 6308 | no document read names it |
+| IFD chain | 0x02BC | ARW 152 / 0; NEF 227 / 5140 | XMP part 3 (p. 10; Table 12, p. 19) and the DNG specification (p. 14) call it "the XMP metadata tag (700)", holding an XMP packet, and give it no field name; the [XMP and IPTC notes](xmp-and-iptc.md) describe the packet |
+| IFD chain | 0x4746 | JPEG 0 / 8 | no document read names it |
+| IFD chain | 0x7000 | ARW 241 / 1356 | no document read names it |
+| IFD chain | 0x7001 | ARW 241 / 1356 | no document read names it |
+| IFD chain | 0x7010 | ARW 239 / 1356 | no document read names it |
+| IFD chain | 0x7011 | ARW 239 / 1356 | no document read names it |
+| IFD chain | 0x7020 | ARW 228 / 1356 | no document read names it |
+| IFD chain | 0x7031 | ARW 197 / 1356 | no document read names it |
+| IFD chain | 0x7032 | ARW 197 / 1356 | no document read names it |
+| IFD chain | 0x7034 | ARW 197 / 1356 | no document read names it |
+| IFD chain | 0x7035 | ARW 197 / 1356 | no document read names it |
+| IFD chain | 0x7036 | ARW 197 / 1356 | no document read names it |
+| IFD chain | 0x7037 | ARW 197 / 1356 | no document read names it |
+| IFD chain | 0x7038 | ARW 45 / 0 | no document read names it |
+| IFD chain | 0x7039 | ARW 22 / 0 | no document read names it |
+| IFD chain | 0x703A | ARW 44 / 0 | no document read names it |
+| IFD chain | 0x703B | ARW 44 / 0 | no document read names it |
+| IFD chain | 0x703C | ARW 44 / 0 | no document read names it |
+| IFD chain | 0x7310 | ARW 149 / 0 | no document read names it |
+| IFD chain | 0x7313 | ARW 149 / 0 | no document read names it |
+| IFD chain | 0x7316 | ARW 149 / 0 | no document read names it |
+| IFD chain | 0x74C7 | ARW 149 / 0 | no document read names it |
+| IFD chain | 0x74C8 | ARW 149 / 0 | no document read names it |
+| IFD chain | 0x828D | ARW 241 / 1356; NEF 381 / 5240 | no document read names it |
+| IFD chain | 0x828E | ARW 239 / 1356; NEF 381 / 5240 | no document read names it |
 | IFD chain | 0x83BB | ARW 1 / 0 | XMP part 3 (p. 10; Table 12, p. 19) and the DNG specification (p. 14) call it "the IPTC metadata tag (33723)", and give it no field name; the [XMP and IPTC notes](xmp-and-iptc.md) describe the block |
 | IFD chain | 0x8773 | NEF 2 / 0 | no document read names it |
-| IFD chain | 0x9003 | JPEG 0 / 12; NEF 381 / 6308 | Exif names it in the Exif IFD only |
-| IFD chain | 0x9216 | JPEG 0 / 5; NEF 383 / 6308 | no document read names it |
-| IFD chain | 0x9217 | NEF 381 / 6308 | no document read names it |
-| IFD chain | 0x9C9D | JPEG 0 / 2 | no document read names it |
-| IFD chain | 0xA401 | JPEG 0 / 6 | Exif names it in the Exif IFD only |
-| IFD chain | 0xA402 | JPEG 0 / 6 | Exif names it in the Exif IFD only |
-| IFD chain | 0xA403 | JPEG 0 / 6 | Exif names it in the Exif IFD only |
-| IFD chain | 0xA406 | JPEG 0 / 6 | Exif names it in the Exif IFD only |
-| IFD chain | 0xA40A | JPEG 0 / 6 | Exif names it in the Exif IFD only |
-| IFD chain | 0xA40B | JPEG 0 / 1 | Exif names it in the Exif IFD only |
-| IFD chain | 0xA40C | JPEG 0 / 6 | Exif names it in the Exif IFD only |
-| IFD chain | 0xC4A5 | ARW 229 / 276; JPEG 5 / 376 | no document read names it |
+| IFD chain | 0x9003 | JPEG 0 / 8; NEF 381 / 5240 | Exif names it in the Exif IFD only |
+| IFD chain | 0x9216 | NEF 383 / 5240 | no document read names it |
+| IFD chain | 0x9217 | NEF 381 / 5240 | no document read names it |
+| IFD chain | 0xA401 | JPEG 0 / 19 | Exif names it in the Exif IFD only |
+| IFD chain | 0xA402 | JPEG 0 / 19 | Exif names it in the Exif IFD only |
+| IFD chain | 0xA403 | JPEG 0 / 19 | Exif names it in the Exif IFD only |
+| IFD chain | 0xA406 | JPEG 0 / 19 | Exif names it in the Exif IFD only |
+| IFD chain | 0xA40A | JPEG 0 / 19 | Exif names it in the Exif IFD only |
+| IFD chain | 0xA40C | JPEG 0 / 19 | Exif names it in the Exif IFD only |
+| IFD chain | 0xC4A5 | ARW 229 / 1356; JPEG 5 / 471 | no document read names it |
 | IFD chain | 0xC616 | ARW 2 / 0 | the DNG specification names it CFAPlaneColor (p. 26), but names are taken from it only for the DNG tags raw-files reads |
-| IFD chain | 0xC61D | ARW 127 / 34 | the DNG specification names it WhiteLevel (p. 29), but names are taken from it only for the DNG tags raw-files reads |
-| IFD chain | 0xC7D5 | NEF 121 / 4418 | no document read names it |
-| IFD chain | 0xC7D6 | NEF 121 / 4418 | no document read names it |
-| IFD chain | 0xEA1C | JPEG 0 / 13 | no document read names it |
-| Exif | 0x010D | JPEG 0 / 1 | TIFF 6.0 names it in an image's IFD only |
-| Exif | 0xEA1C | JPEG 0 / 13 | no document read names it |
-| Exif | 0xEA1D | JPEG 0 / 11 | no document read names it |
+| IFD chain | 0xC61D | ARW 127 / 0 | the DNG specification names it WhiteLevel (p. 29), but names are taken from it only for the DNG tags raw-files reads |
+| IFD chain | 0xC7D5 | NEF 121 / 2707 | no document read names it |
+| IFD chain | 0xC7D6 | NEF 121 / 2707 | no document read names it |
+| IFD chain | 0xEA1C | JPEG 0 / 4 | no document read names it |
+| Exif | 0xEA1C | JPEG 0 / 4 | no document read names it |
+| Exif | 0xEA1D | JPEG 0 / 6 | no document read names it |
 
-53 tags.
+44 tags.
 
 
 ## Sources
