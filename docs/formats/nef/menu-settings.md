@@ -43,7 +43,7 @@ cited by counts.
 **The places.** ExifTool's documentation says which tag of 0x004E holds
 which setting, and which byte of a menu block [S]. Its NikonSettings,
 NikonCustom and Nikon tag pages were read as documentation: sources
-[30], [31] and [1] of the NEF notes. A menu block is read only on the
+[30], [31] and [22] of the NEF notes. A menu block is read only on the
 four pairs of body and firmware the NEF notes list, at the places they
 give ([section 7](makernote-and-metadata.md#7-lensdata-and-shotinfo)).
 On my Z 9 at 05.30, every place from byte 156 on is 4 bytes after
