@@ -412,6 +412,14 @@ struct MetadataTally {
 /// bodies, how many settings they give and how many of those have a
 /// value's name, and the files by how many settings each gives, which
 /// differ by body. The bodies are kept only to count them.
+///
+/// The files of the bodies that write a menu block, the Z 8, Z 9 and
+/// Z6III, are also counted by their Model and their firmware's text:
+/// those whose list comes from the block, those whose firmware the reader
+/// leaves out, not one whose files were measured, and those of a measured
+/// firmware that give no list: a file with no key or no ShotInfo, such as
+/// a copy whose serial number was taken out, or a block the reader
+/// refuses for its length or its check.
 #[derive(Default)]
 struct MenuSettingsCount {
     files: usize,
@@ -420,7 +428,21 @@ struct MenuSettingsCount {
     settings: usize,
     named: usize,
     by_settings: BTreeMap<usize, usize>,
+    /// By Model and Software: read, left out, no list.
+    menu_blocks: BTreeMap<(String, String), [usize; 3]>,
 }
+
+/// The bodies that write a menu block, by their Model.
+const MENU_BLOCK_BODIES: [&str; 3] = ["NIKON Z 8", "NIKON Z 9", "NIKON Z6_3"];
+
+/// The pairs of Model and Software whose menu block the reader reads,
+/// where it passes: those the NEF notes measured.
+const MENU_BLOCK_PAIRS: [(&str, &str); 4] = [
+    ("NIKON Z 9", "Ver.01.00"),
+    ("NIKON Z 9", "Ver.05.30"),
+    ("NIKON Z 8", "Ver.01.00"),
+    ("NIKON Z6_3", "Ver.01.00"),
+];
 
 /// How many files give one kind of lens identifier, and the bodies and
 /// the identifiers themselves, kept only to count how many differ.
@@ -612,6 +634,20 @@ impl MetadataTally {
                 .filter(|setting| setting.value_name().is_some())
                 .count();
             *count.by_settings.entry(settings.len()).or_default() += 1;
+        }
+        if let Some(model) = camera
+            .recorded_model()
+            .filter(|model| MENU_BLOCK_BODIES.contains(model))
+        {
+            let software = metadata.software().unwrap_or_default();
+            let measured = MENU_BLOCK_PAIRS.contains(&(model, software));
+            let column = match (settings.is_empty(), measured) {
+                (false, _) => 0,
+                (true, false) => 1,
+                (true, true) => 2,
+            };
+            let key = (model.to_owned(), software.to_owned());
+            self.menu_settings.menu_blocks.entry(key).or_default()[column] += 1;
         }
         let source = match (lens.model(), lens.recorded_model()) {
             (Some(_), _) => 0,
@@ -2593,6 +2629,16 @@ impl Tally {
             menu.by_settings
         );
         println!(
+            "menu blocks by body and firmware, files read / left out / with no list: {{{}}}",
+            menu.menu_blocks
+                .iter()
+                .map(|((model, software), [read, left_out, refused])| {
+                    format!("{model} {software}: {read} / {left_out} / {refused}")
+                })
+                .collect::<Vec<_>>()
+                .join("; ")
+        );
+        println!(
             "lens identifiers with no name, of those that differ, by kind: {{{}}}",
             m.lens_identifiers
                 .iter()
@@ -3984,6 +4030,47 @@ fn the_metadata_tally_counts_the_menu_settings_and_their_bodies() {
     assert_eq!((menu.files, menu.bodies.len()), (3, 2));
     assert_eq!((menu.settings, menu.named), (5, 3));
     assert_eq!(menu.by_settings, BTreeMap::from([(1, 1), (2, 2)]));
+}
+
+#[test]
+fn the_metadata_tally_counts_the_menu_blocks_by_body_and_firmware() {
+    let one = MenuSettings::default().with_setting(MenuSetting::new(MenuItem::ShootingMenuBank, 0));
+    let files = [
+        // Read, refused, read at a measured firmware; one left out; a
+        // body that writes no block.
+        ("NIKON Z 9", "Ver.05.30", true),
+        ("NIKON Z 9", "Ver.05.30", false),
+        ("NIKON Z 9", "Ver.05.30", true),
+        ("NIKON Z 9", "Ver.05.20", false),
+        ("NIKON Z 6_2", "Ver.01.00", true),
+    ];
+    let mut tally = MetadataTally::default();
+    for (model, software, read) in files {
+        let settings = if read {
+            one.clone()
+        } else {
+            MenuSettings::default()
+        };
+        tally.record(
+            &Metadata::default()
+                .with_camera(Camera::default().with_recorded_model(model))
+                .with_software(software)
+                .with_menu_settings(settings),
+        );
+    }
+    let blocks: Vec<_> = tally
+        .menu_settings
+        .menu_blocks
+        .iter()
+        .map(|((model, software), &counts)| (model.as_str(), software.as_str(), counts))
+        .collect();
+    assert_eq!(
+        blocks,
+        [
+            ("NIKON Z 9", "Ver.05.20", [0, 1, 0]),
+            ("NIKON Z 9", "Ver.05.30", [2, 0, 1]),
+        ]
+    );
 }
 
 #[test]
