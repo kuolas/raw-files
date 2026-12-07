@@ -222,7 +222,7 @@ cite them; do not copy their tables or prose.
 | Reference | What it is good for | Note |
 |---|---|---|
 | ExifTool Nikon tag pages [22] | Tag names, types, value meanings, sub-block layouts, compression value names | Licensed as ExifTool; tag text is expression |
-| ExifTool NikonSettings and NikonCustom pages [30][31] | Which tag of the plain settings record 0x004E holds which setting; each body's custom settings table and the firmware it names. Read as documentation, and each place checked on files before the notes use it; no name or table taken | Licensed as ExifTool; tag text is expression |
+| ExifTool NikonSettings and NikonCustom pages [30][31] | Which tag of the plain settings record 0x004E holds which setting; each body's custom settings table and the firmware it names; the codes of each button's lists of roles, each matched to a role in a Nikon guide. Read as documentation, and each place checked on files before the notes use it; no name or table taken: the roles are named in Nikon's words | Licensed as ExifTool; tag text is expression |
 | exiv2 MakerNote page [23] | The Nikon MakerNote layouts and offset bases | Licensed as exiv2 |
 | Laurent Clévy, "Nikon NEF" notes (version 0.31, 2009) [24] | The container, the 0x0096 linearization block, early bodies; the usual community reference | Old; reachable over plain HTTP only |
 | Leon Plickat, "Decoding Nikon NEF Files" [25] | A readable walkthrough of the lossless scheme and the curve | Does not map version bytes to bodies |
