@@ -38,6 +38,7 @@ is tagged **[F]**.
 | The encrypted blocks and their decryption, LensData and ShotInfo: the lens's identifier and firmware, and the roll, pitch and yaw | Measured on the NEF and NRW files of raw.pixls.us and on my own: each file's key, Nikon's two key tables, where each record starts to be encrypted, and each field's check. The tests check each value on the CI set. The white balance multipliers are from the sources alone. | [makernote-and-metadata.md, sections 4 to 7](makernote-and-metadata.md#4-encrypted-blocks), and [section 12.4](makernote-and-metadata.md#124-the-encrypted-records) for what the files give; the tables: [key-tables.md](key-tables.md) |
 | The lens by name: the lens's maker and name, and its text to show | Each row of the table of lenses on files of my own, each lens stated by me, and its maker's page; the text built from the range compared with the model a Nikon body records, on the NEF and NRW files of raw.pixls.us and on my own. The tests check each sample's maker, name and text to show, and the table against the notes | [lens-names.md](../lens-names.md), which gives the rows, the identifiers with no name and the counts |
 | Nikon's menu settings by name | Each setting matched to a Nikon guide's item; each value counted on the NEF and NRW files of raw.pixls.us and, as counts only, on my own, and marked observed or documented only | [menu-settings.md](menu-settings.md), which gives the settings, the values and the counts |
+| The roles of Nikon's buttons | Each code of the documented lists matched to a role in a Nikon guide; each code counted on the NEF and NRW files of raw.pixls.us and, as counts only, on my own: the files that hold it, or documented only | [button-roles.md](button-roles.md), which gives the roles, the lists and the counts |
 | The shutter counts and the place in a burst, from plain tags | Counted on the NEF and NRW files of raw.pixls.us; the place in a burst on my own too. The tests check each place in a burst on the CI set, and each count by its presence alone | [makernote-and-metadata.md, section 2](makernote-and-metadata.md#2-key-tags) for the counts, and [section 8.10](makernote-and-metadata.md#810-more-capture-settings) for the place in a burst |
 
 A topic the table does not list is checked only where its page tags a
@@ -55,6 +56,7 @@ done and what it could not reach.
 | [container-and-previews.md](container-and-previews.md) | The TIFF structure of a NEF, where the embedded JPEGs are, and how to pick the largest (previews) |
 | [makernote-and-metadata.md](makernote-and-metadata.md) | The Nikon MakerNote, its encrypted blocks, and orientation, date, camera and size (metadata) and the focus point (focus points) |
 | [menu-settings.md](menu-settings.md) | Nikon's menu settings by name: each setting of the list in its order, the Nikon guide that names it, where 0x004E and each menu block hold it, and its values (full metadata) |
+| [button-roles.md](button-roles.md) | The roles of Nikon's buttons: each code of the documented lists of 0x004E and the menu blocks, its role in the words of Nikon's guides, and the files that hold it (full metadata) |
 | [key-tables.md](key-tables.md) | Nikon's two key tables for the encrypted records, the procedure that measured them, and every entry with its count of files (full metadata) |
 | [autofocus-points.md](autofocus-points.md) | The procedure by which a body's autofocus points are measured, and the record of each body measured, the D600 first (focus points) |
 | [raw-data.md](raw-data.md) | How the sensor data is stored: Huffman compression, packed layouts, small raws, HE/HE\* (raw sensor data) |
@@ -150,7 +152,8 @@ lists them with their SHA-256.
     [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md),
     for how an encrypted block is read.
   - [menu-settings.md](menu-settings.md), for each of Nikon's menu
-    settings by name.
+    settings by name, and [button-roles.md](button-roles.md), for the
+    roles of its buttons.
 - **Focus points:**
   - [makernote-and-metadata.md](makernote-and-metadata.md), the focus
     point section, with what the samples cover and what they do not.
