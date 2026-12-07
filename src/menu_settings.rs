@@ -13,8 +13,10 @@
 //!
 //! The settings are Nikon's alone so far. They come from the plain record
 //! 0x004E of the MakerNote, which the D6, D7500, D780 and D850 and eight
-//! Z bodies write. The notes on menu settings give each setting, its
-//! value's names and where the file holds it
+//! Z bodies write, or from the menu block of the encrypted record
+//! ShotInfo, which the Z 8, Z 9 and Z6III write and which is read at the
+//! firmware whose files were measured. The notes on menu settings give
+//! each setting, its value's names and where the file holds it
 //! ([menu-settings.md](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/menu-settings.md)).
 //!
 //! Every value can be built without a file, for a caller's tests, as every

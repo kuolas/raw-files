@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 16, 2026-12-07
+- Revision: 17, 2026-12-07
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -646,6 +646,13 @@ block records is read where the files check it, as
     in one list's codes.
   - A setting recorded twice is given where both values agree, and not
     at all where they differ: nothing shows which one is the setting.
+- **A file takes its list from one place.** Where a Z body's menu
+  block passes its gate and its check, the list is the block's and
+  0x004E is not read: the two count their codes apart, and a setting
+  does not say where it came from. No measured file holds both.
+- **One setting gives one number**, signed where the place holds a
+  signed number. A setting held in two or three numbers, such as an
+  interval timer's interval, is not in the list.
 - **A setting a plain tag already gives is not in the list**, such as
   the image area: the plain tag stays its source.
 - **Diffraction compensation will have a getter of its own**, on or off,

@@ -6,7 +6,7 @@ encrypted ShotInfo
 ([the NEF notes, section 8.12](makernote-and-metadata.md#812-menu-settings)).
 raw-files gives them as one list of settings
 ([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)):
-those of 0x004E, and of a menu block once the block is read.
+those of 0x004E, or of a menu block where the block is read.
 Each setting and each of its values is named in the words of Nikon's
 own guide
 ([ADR022](../../architecture-decisions/adr022-names-as-their-makers-write-them.md)).
@@ -211,7 +211,12 @@ The columns:
   where the files hold it, already 4 bytes after the documented place.
   Two or three numbers are one setting held in two or three fields.
   "No format": the documentation gives the place, and not how many bytes
-  it takes.
+  it takes. A place holds one unsigned byte unless a word after it says
+  otherwise, from the documentation: "signed", a signed byte; "16-bit";
+  "32-bit fixed point", whose stored bits are read unscaled. Every number
+  wider than a byte is little-endian, as the block's other 32-bit numbers
+  are; no file confirms it for these, which all hold 0
+  ([the NEF notes, section 7](makernote-and-metadata.md#7-lensdata-and-shotinfo)).
 
 The settings and their counts were measured on 4 December 2026.
 
@@ -297,10 +302,10 @@ The settings and their counts were measured on 4 December 2026.
 | 66 | b3; Z 30, Z fc: b1; Z 7II/Z 6II, Z 5, D780, Z 50, Z 7/Z 6: b2; D6, D850: b4 | Easy exposure compensation | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_easy_exposure_compensation_187.html) | — | `0x002B`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 828 | 880 | 972 | 1286 |
 | 67 | b4; D6, D850: b5; D780: b3 | Matrix metering face detection | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_matrix_metering_face_detection_188.html) | D6, D780, D850, D7500: Matrix metering | `0x002C`: D6, D7500, D780, D850 | — | — | — | — |
 | 68 | b5; Z 30, Z fc: b2; Z 7II/Z 6II, Z 5, Z 50, Z 7/Z 6: b3; D6, D850: b6; D780: b4 | Center-weighted area | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_center-weighted_area_189.html) | — | `0x002D`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 830 | 882 | 974 | 1288 |
-| 69 | b6; Z 30, Z fc: b3; Z 7II/Z 6II, Z 5, Z 50, Z 7/Z 6: b4; D6, D850: b7; D780: b5 | Matrix metering | Fine-tune optimal exposure | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_fine-tune_optimal_exposure_190.html) | — | `0x002F`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 832 | 884 | 976 | 1290 |
-| 70 | b6; Z 30, Z fc: b3; Z 7II/Z 6II, Z 5, Z 50, Z 7/Z 6: b4; D6, D850: b7; D780: b5 | Center-weighted metering | Fine-tune optimal exposure | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_fine-tune_optimal_exposure_190.html) | — | `0x0030`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 834 | 886 | 978 | 1292 |
-| 71 | b6; Z 30, Z fc: b3; Z 7II/Z 6II, Z 5, Z 50, Z 7/Z 6: b4; D6, D850: b7; D780: b5 | Spot metering | Fine-tune optimal exposure | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_fine-tune_optimal_exposure_190.html) | — | `0x0031`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 836 | 888 | 980 | 1294 |
-| 72 | b6; Z 30, Z fc: b3; Z 7II/Z 6II, Z 5, Z 50, Z 7/Z 6: b4; D6, D850: b7; D780: b5 | Highlight-weighted metering | Fine-tune optimal exposure | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_fine-tune_optimal_exposure_190.html) | — | `0x0032`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 838 | 890 | 982 | 1296 |
+| 69 | b6; Z 30, Z fc: b3; Z 7II/Z 6II, Z 5, Z 50, Z 7/Z 6: b4; D6, D850: b7; D780: b5 | Matrix metering | Fine-tune optimal exposure | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_fine-tune_optimal_exposure_190.html) | — | `0x002F`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 832, signed | 884, signed | 976, signed | 1290, signed |
+| 70 | b6; Z 30, Z fc: b3; Z 7II/Z 6II, Z 5, Z 50, Z 7/Z 6: b4; D6, D850: b7; D780: b5 | Center-weighted metering | Fine-tune optimal exposure | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_fine-tune_optimal_exposure_190.html) | — | `0x0030`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 834, signed | 886, signed | 978, signed | 1292, signed |
+| 71 | b6; Z 30, Z fc: b3; Z 7II/Z 6II, Z 5, Z 50, Z 7/Z 6: b4; D6, D850: b7; D780: b5 | Spot metering | Fine-tune optimal exposure | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_fine-tune_optimal_exposure_190.html) | — | `0x0031`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 836, signed | 888, signed | 980, signed | 1294, signed |
+| 72 | b6; Z 30, Z fc: b3; Z 7II/Z 6II, Z 5, Z 50, Z 7/Z 6: b4; D6, D850: b7; D780: b5 | Highlight-weighted metering | Fine-tune optimal exposure | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_fine-tune_optimal_exposure_190.html) | — | `0x0032`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 838, signed | 890, signed | 982, signed | 1296, signed |
 | 73 | b7; D6: b8 | Keep exp. when f/ changes | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmb_keep_exp_when_f_changes_191.html) | — | — | 1366 | 1442 | 1510 | — |
 | 74 | c1 | Shutter-release button AE-L | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmc_shutter-release_button_ae-l_192.html) | — | `0x0033`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 840 | 892 | 984 | 1298 |
 | 75 | c2; D6, D780, D850, D7500: c3 | Self-timer delay | Self-timer | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmc_self-timer_193.html) | — | `0x0035`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 842 | 894 | 986 | 1300 |
@@ -319,7 +324,7 @@ The settings and their counts were measured on 4 December 2026.
 | 88 | d4; Z 8, Z6III: d3 | Pre-release burst | Pre-Release Capture options | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmd_pre-release_capture_options_198.html) | — | — | — | 1926 | 1590 | — |
 | 89 | d4; Z 8, Z6III: d3 | Post-release burst | Pre-Release Capture options | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmd_pre-release_capture_options_198.html) | — | — | — | 1928 | 1592 | — |
 | 90 | d5; Z 8, Z6III, D6, D850: d4; Z 7II/Z 6II, Z 5, D780, Z 7/Z 6: d3 | Sync. release mode options | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmd_sync_release_mode_options_199.html) | — | `0x009B`: D6, D780, D850, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
-| 91 | d6; Z 8, Z6III, D6, D850: d5; Z 30, Z fc, Z 50, D7500: d3; Z 7II/Z 6II, Z 5, D780, Z 7/Z 6: d4 | Exposure delay mode | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmd_exposure_delay_mode_200.html) | — | `0x0040`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | 2052 | 1696 | — |
+| 91 | d6; Z 8, Z6III, D6, D850: d5; Z 30, Z fc, Z 50, D7500: d3; Z 7II/Z 6II, Z 5, D780, Z 7/Z 6: d4 | Exposure delay mode | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmd_exposure_delay_mode_200.html) | — | `0x0040`: D6, D7500, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | 2052, 32-bit fixed point | 1696, 16-bit | — |
 | 92 | d6; D780: d5; D7500: d4 | Electronic front-curtain shutter | — | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_d06.html) | — | `0x0041`: D6, D7500, D780, D850, Z 7 | — | — | — | — |
 | 93 | d6; Z 30, Z fc, Z 50: d4; Z 7II/Z 6II, Z 5, Z 7/Z 6: d5 | Shutter type | — | [Z6III](https://onlinemanual.nikonimglib.com/z6III/en/csmd_shutter_type_245.html) | — | `0x0150`: Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7II, Z fc | — | — | — | — |
 | 94 | d7; Z 8, Z 7II/Z 6II, D780: d6; Z fc: d5 | Extended shutter speeds (M) | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmd_extended_shutter_speeds_m_201.html) | — | `0x00FD`: D6, D780, Z 30, Z 50, Z 6II, Z 7II, Z fc | 1057 | 1131 | 1201 | 1497 |

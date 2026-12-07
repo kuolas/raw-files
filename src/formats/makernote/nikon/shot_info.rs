@@ -163,7 +163,7 @@ fn angles<R: Read + Seek>(
 
 /// The 32-bit little-endian number at byte `at` of `bytes`; `None` when
 /// they end before it does.
-fn le_u32(bytes: &[u8], at: usize) -> Option<u32> {
+pub(super) fn le_u32(bytes: &[u8], at: usize) -> Option<u32> {
     let number = bytes.get(at..at.checked_add(4)?)?;
     Some(u32::from_le_bytes(number.try_into().ok()?))
 }

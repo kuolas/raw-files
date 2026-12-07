@@ -263,6 +263,15 @@ pub(crate) fn fuzz_menu_settings(data: &[u8]) {
     nikon::fuzz_menu_settings(data);
 }
 
+/// Reads `data` as the fuzz target of a Z body's menu block does: a byte
+/// that picks the layout and the plain values the file records, seven
+/// bytes of plain values, then the decrypted block
+/// ([`nikon::fuzz_menu_block`]).
+#[cfg(any(test, fuzzing))]
+pub(crate) fn fuzz_menu_block(data: &[u8]) {
+    nikon::fuzz_menu_block(data);
+}
+
 /// A MakerNote's block as the Exif IFD records it: where the block's bytes
 /// lie, and the Exif IFD whose MakerNote it is.
 ///

@@ -11,7 +11,7 @@
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-29
-- Revision: 4, 2026-12-04
+- Revision: 5, 2026-12-07
 - Issue: #247
 
 ## Context
@@ -151,15 +151,20 @@ with no Cargo feature.
     write. The camera's angles, its temperature and its battery level
     are read this way. A firmware that keeps the version and moves the
     field would give a wrong value;
-  - a Z body's menu block will be read only at a firmware the notes
-    list as measured, and only where the file checks itself. The
-    layout's checked fields, the image area, auto ISO and time zone
-    where it has them, must agree with the file's plain tags. Neither
-    the file's own check nor the record's version stands in for the
-    firmware here. The block holds many fields after the last one a
-    file can check, which bytes a later firmware adds would move
-    unseen. And the Z 9 keeps its version across firmware that moves
-    the block's fields;
+  - a Z body's menu block is read only at a firmware the notes list as
+    measured, only where the block has the length and its settings the
+    start that its pair's files give them, and only where the file
+    checks itself. The layout's checked
+    fields, the image area, auto ISO and time zone where it has them,
+    must agree with the file's plain tags. Neither the file's own check
+    nor the record's version stands in for the firmware here. The block
+    holds many fields after the last one a file can check, which bytes
+    a later firmware adds would move unseen; the length is the one
+    measure that sees such bytes, and it stands beside the firmware,
+    not in its place. And the Z 9 keeps its version across firmware
+    that moves the block's fields. A file whose block passes takes its
+    list of menu settings from the block alone, since the block and the
+    plain record 0x004E count their codes apart;
   - a check counts only where a wrong place fails it on the same files.
     An upright file cannot tell one orientation record from another,
     and a byte that never changes "changes slowly";
@@ -225,6 +230,9 @@ We rejected:
 - **A Z body's menu block on the file's own check alone**, at any
   firmware. Bytes a firmware adds after the last field checked would
   move the settings behind it, and every check would still pass.
+- **A Z body's menu block bounded by its fields alone**, with no
+  length of its own: a block a later firmware or an edit resized would
+  pass where its fields still fit, and give wrong values.
 - **A DSLR's custom settings on the shutter count's agreement.** The
   count checks which layout belongs to the body, not the place of the
   settings' bits.

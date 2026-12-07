@@ -3530,7 +3530,14 @@ const METADATA: &[SampleMetadata] = &[
         }),
         sequence_number: Some(1),
         shots_since_power_up: None,
-        menu_settings: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 79,
+            settings: [
+                (MenuItem::DiffractionCompensation, 1, Some("ON")),
+                (MenuItem::FineTuneMatrixMetering, 0, None),
+                (MenuItem::Fn1Button, 70, Some("Shooting menu bank")),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4650),
@@ -3659,7 +3666,14 @@ const METADATA: &[SampleMetadata] = &[
         }),
         sequence_number: Some(3),
         shots_since_power_up: None,
-        menu_settings: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 79,
+            settings: [
+                (MenuItem::DiffractionCompensation, 1, Some("ON")),
+                (MenuItem::FineTuneMatrixMetering, 0, None),
+                (MenuItem::Fn1Button, 70, Some("Shooting menu bank")),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4630),
@@ -3788,7 +3802,14 @@ const METADATA: &[SampleMetadata] = &[
         }),
         sequence_number: Some(1),
         shots_since_power_up: None,
-        menu_settings: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 79,
+            settings: [
+                (MenuItem::DiffractionCompensation, 1, Some("ON")),
+                (MenuItem::FineTuneMatrixMetering, 0, None),
+                (MenuItem::Fn1Button, 70, Some("Shooting menu bank")),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4630),
@@ -5634,7 +5655,14 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
-        menu_settings: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 74,
+            settings: [
+                (MenuItem::DiffractionCompensation, 1, Some("ON")),
+                (MenuItem::FineTuneMatrixMetering, 0, None),
+                (MenuItem::Fn1Button, 34, Some("White balance")),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4910),
@@ -5759,7 +5787,14 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
-        menu_settings: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 74,
+            settings: [
+                (MenuItem::DiffractionCompensation, 1, Some("ON")),
+                (MenuItem::FineTuneMatrixMetering, 0, None),
+                (MenuItem::Fn1Button, 34, Some("White balance")),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4830),
@@ -5884,7 +5919,14 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
-        menu_settings: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 74,
+            settings: [
+                (MenuItem::DiffractionCompensation, 1, Some("ON")),
+                (MenuItem::FineTuneMatrixMetering, 0, None),
+                (MenuItem::Fn1Button, 34, Some("White balance")),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4870),
@@ -7042,7 +7084,14 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
-        menu_settings: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 74,
+            settings: [
+                (MenuItem::DiffractionCompensation, 1, Some("ON")),
+                (MenuItem::FineTuneMatrixMetering, 0, None),
+                (MenuItem::Fn1Button, 34, Some("White balance")),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4820),
@@ -7167,7 +7216,14 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
-        menu_settings: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 74,
+            settings: [
+                (MenuItem::DiffractionCompensation, 1, Some("ON")),
+                (MenuItem::FineTuneMatrixMetering, 0, None),
+                (MenuItem::Fn1Button, 34, Some("White balance")),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4740),

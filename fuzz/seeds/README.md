@@ -69,6 +69,13 @@ me, Alvaro Kuolas, who maintains raw-files, as
   little-endian, a Z 7II's, big-endian, with a setting recorded twice,
   and one of a body the pages of menu settings do not name. The values
   are chosen in the test's code.
+- `menu_block/` seeds the `menu_block` target with decrypted menu
+  blocks built in code by the unit tests of
+  [`src/formats/makernote/nikon/menu_block.rs`](../../src/formats/makernote/nikon/menu_block.rs),
+  each after the byte that picks the layout and the plain values, and
+  the seven bytes that give them: a block of each of the four layouts
+  whose copies agree with the plain values. The values are chosen in the
+  test's code.
 - `photoshop/` seeds the `photoshop` target with lists of Photoshop's
   image resources built by the same file: a block among other
   resources, one with a name of odd length, and two blocks one after
@@ -79,14 +86,15 @@ The files are generated from the fixtures in
 `src/container/jpeg/mod.rs` and the integration tests' fixtures, built in
 code or committed in `tests/fixtures/`, through `tests/fuzz_seeds.rs`,
 and the records built by the unit tests of the Nikon cipher and of the
-reader of menu settings, never edited by hand, and a test for each folder
+readers of menu settings, never edited by hand, and a test for each folder
 (`the_fuzz_seeds_match_the_fixtures`, `the_jpeg_fuzz_seeds_match_the_stubs`,
 `the_jpeg_segments_fuzz_seeds_match_the_fixtures`,
 `the_open_fuzz_seeds_match_the_fixtures`,
 `the_xmp_fuzz_seeds_match_the_packets`,
 `the_iim_and_photoshop_fuzz_seeds_match_the_blocks`,
-`the_decipher_fuzz_seeds_match_the_records` and
-`the_menu_settings_fuzz_seeds_match_the_records`) fails when a file is missing or
+`the_decipher_fuzz_seeds_match_the_records`,
+`the_menu_settings_fuzz_seeds_match_the_records` and
+`the_menu_block_fuzz_seeds_match_the_blocks`) fails when a file is missing or
 differs from what it is generated from. `.gitattributes` keeps Git from
 changing their line ends on checkout, as it does to text files on
 Windows.

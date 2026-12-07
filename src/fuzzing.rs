@@ -305,6 +305,19 @@ pub fn menu_settings(data: &[u8]) {
     crate::formats::fuzz_menu_settings(data);
 }
 
+/// Reads `data` as a Z body's decrypted menu block: its first byte picks
+/// the layout and which plain values the file records, the next seven
+/// give them, and the rest is the block
+/// (`formats::makernote::nikon::menu_block::fuzz` says how). Then it asks
+/// every setting for everything it gives.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory. The list must hold at most one setting per
+/// item, in the order of the items, each value within its field's width.
+pub fn menu_block(data: &[u8]) {
+    crate::formats::fuzz_menu_block(data);
+}
+
 /// Reads `data` as an XMP packet with the default limits, as a caller
 /// reading a sidecar would. Then it asks the packet for everything it
 /// gives: each property looked up by its own name, and every value at
