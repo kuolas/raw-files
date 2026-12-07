@@ -39,6 +39,8 @@
 //! - the camera's text to show follows its rules (below);
 //! - the lens's text built from its range equals the lens model the file
 //!   records, on every file with an F-mount identifier (below);
+//! - the diffraction compensation is the one the list of menu settings
+//!   gives as its item: off for 0, on for 1, else none;
 //! - every largest preview is a whole JPEG (below);
 //! - the metadata gives the orientation the largest preview carries;
 //! - every focus point lies inside its frame, its area included, both
@@ -305,14 +307,15 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use raw_files::{
-    Altitude, ApsCCapture, Authorship, AutoHdrExposureDifference, Camera, CameraFile, DateTime,
-    Direction, Directory, FieldType, FocusLayout, FocusOrigin, FocusPoints, Format,
-    HdrExposureDifferential, HighDynamicRange, Iim, Latitude, Lens, LensIdentifier, Location,
-    Longitude, Make, MenuItem, MenuSetting, MenuSettings, Metadata, North, Orientation,
-    PictureStyle, PlacedFocusLayout, Point, Rating, Rational, Size, Value, Xmp,
+    Altitude, ApsCCapture, Authorship, AutoHdrExposureDifference, Camera, CameraFile,
+    CameraSettings, DateTime, DiffractionCompensation, Direction, Directory, FieldType,
+    FocusLayout, FocusOrigin, FocusPoints, Format, HdrExposureDifferential, HighDynamicRange, Iim,
+    Latitude, Lens, LensIdentifier, Location, Longitude, Make, MenuItem, MenuSetting, MenuSettings,
+    Metadata, North, Orientation, PictureStyle, PlacedFocusLayout, Point, Rating, Rational, Size,
+    Value, Xmp,
 };
 
-use support::samples::{iptc_core_given, roll_agrees};
+use support::samples::{diffraction_agrees, iptc_core_given, roll_agrees};
 
 /// A file that counts the bytes its reads return, into a counter the caller
 /// keeps, so that the count is still there once the library owns the file.
@@ -420,6 +423,10 @@ struct MetadataTally {
 /// firmware that give no list: a file with no key or no ShotInfo, such as
 /// a copy whose serial number was taken out, or a block the reader
 /// refuses for its length or its check.
+///
+/// The files that give a diffraction compensation are counted by Model
+/// and setting, and those whose diffraction compensation disagrees with
+/// their list's item ([`diffraction_agrees`]), which must stay none.
 #[derive(Default)]
 struct MenuSettingsCount {
     files: usize,
@@ -430,6 +437,9 @@ struct MenuSettingsCount {
     by_settings: BTreeMap<usize, usize>,
     /// By Model and Software: read, left out, no list.
     menu_blocks: BTreeMap<(String, String), [usize; 3]>,
+    /// By Model and setting.
+    diffraction: BTreeMap<(String, DiffractionCompensation), usize>,
+    diffraction_disagrees: usize,
 }
 
 /// The bodies that write a menu block, by their Model.
@@ -649,6 +659,15 @@ impl MetadataTally {
             let key = (model.to_owned(), software.to_owned());
             self.menu_settings.menu_blocks.entry(key).or_default()[column] += 1;
         }
+        if let Some(setting) = metadata.camera_settings().diffraction_compensation() {
+            let model = camera.recorded_model().unwrap_or_default().to_owned();
+            *self
+                .menu_settings
+                .diffraction
+                .entry((model, setting))
+                .or_default() += 1;
+        }
+        self.menu_settings.diffraction_disagrees += usize::from(!diffraction_agrees(metadata));
         let source = match (lens.model(), lens.recorded_model()) {
             (Some(_), _) => 0,
             (None, Some(_)) => 1,
@@ -2639,6 +2658,16 @@ impl Tally {
                 .join("; ")
         );
         println!(
+            "files with a diffraction compensation, by body and setting: {{{}}}, \
+             files whose diffraction compensation disagrees with their menu settings: {}",
+            menu.diffraction
+                .iter()
+                .map(|((model, setting), files)| format!("{model} {setting}: {files}"))
+                .collect::<Vec<_>>()
+                .join("; "),
+            menu.diffraction_disagrees
+        );
+        println!(
             "lens identifiers with no name, of those that differ, by kind: {{{}}}",
             m.lens_identifiers
                 .iter()
@@ -3384,6 +3413,10 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
             "some {format} files' lens's built text differs from the lens model they record"
         );
         assert_eq!(
+            tally.metadata.menu_settings.diffraction_disagrees, 0,
+            "some {format} files' diffraction compensation differs from their menu settings' item"
+        );
+        assert_eq!(
             tally.orientation_disagreements, 0,
             "some {format} files' metadata orientation differs from their preview's"
         );
@@ -4071,6 +4104,58 @@ fn the_metadata_tally_counts_the_menu_blocks_by_body_and_firmware() {
             ("NIKON Z 9", "Ver.05.30", [2, 0, 1]),
         ]
     );
+}
+
+#[test]
+fn the_metadata_tally_counts_diffraction_compensation_and_where_it_disagrees() {
+    let item = |value: i64| {
+        MenuSettings::default()
+            .with_setting(MenuSetting::new(MenuItem::DiffractionCompensation, value))
+    };
+    let set = |setting: DiffractionCompensation| {
+        CameraSettings::default().with_diffraction_compensation(setting)
+    };
+    let files = [
+        // On twice and off once, each from its item; a code that gives
+        // none; then an "off" with no list, an "on" beside a 0 and no
+        // value beside a 1, which disagree.
+        ("NIKON Z 9", item(1), set(DiffractionCompensation::On)),
+        ("NIKON Z 9", item(1), set(DiffractionCompensation::On)),
+        ("NIKON Z 8", item(0), set(DiffractionCompensation::Off)),
+        ("NIKON Z 8", item(2), CameraSettings::default()),
+        (
+            "NIKON D6",
+            MenuSettings::default(),
+            set(DiffractionCompensation::Off),
+        ),
+        ("NIKON Z6_3", item(0), set(DiffractionCompensation::On)),
+        ("NIKON Z6_3", item(1), CameraSettings::default()),
+    ];
+    let mut tally = MetadataTally::default();
+    for (model, menu, settings) in files {
+        tally.record(
+            &Metadata::default()
+                .with_camera(Camera::default().with_recorded_model(model))
+                .with_menu_settings(menu)
+                .with_camera_settings(settings),
+        );
+    }
+    let menu = &tally.menu_settings;
+    let counts: Vec<_> = menu
+        .diffraction
+        .iter()
+        .map(|((model, setting), &files)| (model.as_str(), setting.name(), files))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("NIKON D6", "Off", 1),
+            ("NIKON Z 8", "Off", 1),
+            ("NIKON Z 9", "On", 2),
+            ("NIKON Z6_3", "On", 1),
+        ]
+    );
+    assert_eq!(menu.diffraction_disagrees, 3);
 }
 
 #[test]
