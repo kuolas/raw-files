@@ -167,6 +167,14 @@ those names. The packs' multi selector, like the D6's multi selector
 for vertical shooting, offers two choices. The Z 9's vertical multi
 selector center takes a role, so the two are rows apart.
 
+Two tags of 0x004E have two names, one for each of the documentation's
+lists. For video, 0x00B1 is the D6's Preview button and the Fn1 button
+of the Z bodies up to November 2021. 0x00B3 is the D6's Fn1 button and
+those Z bodies' Fn2 button. In every guide, Power aperture (open) is a
+choice of the first button only, and (close) of the second. The D780
+holds 0x00B1, and the D850 and Z 30 hold both tags. Neither list names
+them, so they are in neither row.
+
 ## 3. The settings
 
 The list holds 189 settings, in this order. 33 are of the photo
@@ -377,9 +385,9 @@ The settings and their counts were measured on 4 December 2026.
 | 159 | f14; Z6III: f15; D6: f12 | Flick down | Full-frame playback flicks | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_full-frame_playback_flicks_238.html) | — | `0x013B`: D6 | — | — | — | — |
 | 160 | f14; Z6III: f15; D6: f12 | Flick advance direction | Full-frame playback flicks | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_full-frame_playback_flicks_238.html) | Z 30, Z fc, Z 7II/Z 6II, Z 5, D780, Z 50, Z 7/Z 6, D850, D7500: Setup menu > Touch controls > Full-frame playback flicks | `0x0074`: D6, D7500, D780, D850, Z 30, Z 5, Z 6II, Z 7II, Z fc | — | — | — | — |
 | 161 | f15; Z6III: f16; D6: f13 | Prefer sub-selector center | — | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_prefer_sub-selector_center_239.html) | — | `0x0170`: D6 | — | — | — | — |
-| 162 | g2; D850: g1 | Preview button | Custom controls | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_g02.html) | D850: Custom control assignment > Pv button | `0x00B1`: D6, D780, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | — | — | — | — |
-| 163 | g2; D850, D7500: g1 | Fn1 button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z fc, D780: Custom controls > Fn button; Z 7/Z 6, D850, D7500: Custom control assignment > Fn1 button | `0x00B3`: D6, D850, Z 30, Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc | 994 | 1046 | 1138 | 1454 |
-| 164 | g2; D850, D7500: g1 | Fn2 button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 7/Z 6, D850, D7500: Custom control assignment > Fn2 button | `0x00B5`: D6, D850 | 998 | 1050 | 1142 | 1460 |
+| 162 | g2; D850: g1 | Preview button | Custom controls | [D6](https://onlinemanual.nikonimglib.com/d6/en/16_menu_guide_05_g02.html) | D850: Custom control assignment > Pv button | `0x00B1`: D6 | — | — | — | — |
+| 163 | g2; D850, D7500: g1 | Fn1 button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z fc, D780: Custom controls > Fn button; Z 7/Z 6, D850, D7500: Custom control assignment > Fn1 button | `0x00B1`: Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc; `0x00B3`: D6 | 994 | 1046 | 1138 | 1454 |
+| 164 | g2; D850, D7500: g1 | Fn2 button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 7/Z 6, D850, D7500: Custom control assignment > Fn2 button | `0x00B3`: Z 5, Z 50, Z 6, Z 6II, Z 7, Z 7II, Z fc; `0x00B5`: D6, D850 | 998 | 1050 | 1142 | 1460 |
 | 165 | g2 | Fn3 button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | — | `0x013D`: D6 | 1094 | 1170 | — | — |
 | 166 | g2; Z 7II/Z 6II: g7 | Fn button for vertical shooting | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 7II/Z 6II: Assign MB-N11 buttons > Fn button | `0x0164`: Z 6II, Z 7II | — | — | — | — |
 | 167 | g2; D7500: g1 | AF-ON button | Custom controls | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmg_custom_controls_241.html) | Z 30, Z fc, Z 50: Custom controls > AE-L/AF-L button; Z 7/Z 6: Custom control assignment > AF-ON button; D7500: Custom control assignment > AE-L/AF-L button | `0x00F9`: D780, Z 30, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z fc | 1002 | 1054 | 1146 | 1466 |
