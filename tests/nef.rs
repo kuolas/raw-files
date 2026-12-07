@@ -44,9 +44,9 @@ use raw_files::{
     ColorSpace, Contrast, DateTime, Directory, ErrorKind, Exposure, ExposureProgram, FlashControl,
     FlashMode, FlashSource, FlashSync, Focus, FocusAreaMode, FocusMode, FocusOrigin, FocusPoints,
     Format, GainControl, HighIsoNoiseReduction, ImageArea, Lens, LensIdentifier, Limits, Make,
-    Metadata, MeteringMode, Options, Orientation, Point, Preview, PreviewFormat, Rational,
-    RawCompression, RawImageSize, ReleaseMode, Saturation, SceneCaptureType, Sharpness, Shutter,
-    SignedRational, Size, StabilizationMode, ValueError, VignetteControl, WhiteBalance,
+    MenuItem, Metadata, MeteringMode, Options, Orientation, Point, Preview, PreviewFormat,
+    Rational, RawCompression, RawImageSize, ReleaseMode, Saturation, SceneCaptureType, Sharpness,
+    Shutter, SignedRational, Size, StabilizationMode, ValueError, VignetteControl, WhiteBalance,
     WhiteBalanceMode,
 };
 use support::jpeg_stub::{stub, stub_len};
@@ -65,10 +65,11 @@ use support::nef::{
 };
 use support::samples::{
     CRD, Folder, HDR_OFF, Jpeg, LocationPart, Sample, SampleAngles, SampleEntries, SampleFineTune,
-    SampleFlash, SampleFocus, SampleLens, SampleMetadata, SamplePictureStyle, SamplePlacedLayout,
-    SampleSettings, SerialShape, Text, UNRATED, XMP, active_d_lighting, auto_distortion_control,
-    check, check_enciphered, check_entries, check_every, check_fixture_tables, check_metadata,
-    check_placed_layout, check_tables, packet, scene_mode, sizes, steps, vignette_control,
+    SampleFlash, SampleFocus, SampleLens, SampleMenuSettings, SampleMetadata, SamplePictureStyle,
+    SamplePlacedLayout, SampleSettings, SerialShape, Text, UNRATED, XMP, active_d_lighting,
+    auto_distortion_control, check, check_enciphered, check_entries, check_every,
+    check_fixture_tables, check_metadata, check_placed_layout, check_tables, packet, scene_mode,
+    sizes, steps, vignette_control,
 };
 use support::tiff_builder::{
     Built, EXIF_IFD, ORDERS, Order, RawValue, SHORT, SUB_IFDS, TiffBuilder,
@@ -1195,6 +1196,7 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         // From the Exif IFD: aperture priority, matrix metering, a Flash of
         // 0, no flash fired and no mode recorded, and auto white balance.
         // From the MakerNote: the color temperature auto white balance
@@ -1326,6 +1328,7 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         // As the DX shot, stripped the same way.
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
@@ -1443,6 +1446,7 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         // As the other two shots, but spot metering, Exif's MeteringMode 3,
         // and the image area of no crop.
         settings: SampleSettings {
@@ -1579,6 +1583,7 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         // From the Exif IFD: aperture priority, matrix metering, auto white
         // balance, and a Flash of 16, the flash off by the camera's setting
         // and not fired. From the MakerNote: the fine-tuning 0x000B
@@ -3525,6 +3530,7 @@ const METADATA: &[SampleMetadata] = &[
         }),
         sequence_number: Some(1),
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4650),
@@ -3653,6 +3659,7 @@ const METADATA: &[SampleMetadata] = &[
         }),
         sequence_number: Some(3),
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4630),
@@ -3781,6 +3788,7 @@ const METADATA: &[SampleMetadata] = &[
         }),
         sequence_number: Some(1),
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4630),
@@ -3894,6 +3902,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Daylight),
             color_temperature: None,
@@ -3989,6 +3998,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4084,6 +4094,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Flash),
             color_temperature: None,
@@ -4181,6 +4192,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Shade),
             color_temperature: None,
@@ -4287,6 +4299,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4393,6 +4406,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4502,6 +4516,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4620,6 +4635,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4746,6 +4762,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4864,6 +4881,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -4982,6 +5000,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -5100,6 +5119,14 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 92,
+            settings: [
+                (MenuItem::ShootingMenuBank, 1, Some("A")),
+                (MenuItem::MaximumShotsPerBurst, 200, None),
+                (MenuItem::Fn1Button, 32, None),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Daylight),
             color_temperature: None,
@@ -5218,6 +5245,14 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 91,
+            settings: [
+                (MenuItem::RolePlayedByCardInSlot2, 1, Some("Overflow")),
+                (MenuItem::AutoBracketingIncrement, 4, Some("1.0")),
+                (MenuItem::PreviewButton, 9, None),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4420),
@@ -5342,6 +5377,14 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 79,
+            settings: [
+                (MenuItem::FocusPointsUsed, 1, Some("All points")),
+                (MenuItem::MinimumShutterSpeed, 1, None),
+                (MenuItem::Fn1Button, 30, Some("White balance")),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(3050),
@@ -5466,6 +5509,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: Some(1),
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(5750),
@@ -5590,6 +5634,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4910),
@@ -5714,6 +5759,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4830),
@@ -5838,6 +5884,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4870),
@@ -5949,6 +5996,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -6049,6 +6097,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -6149,6 +6198,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -6256,6 +6306,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -6382,6 +6433,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: None,
@@ -6498,6 +6550,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4820),
@@ -6614,6 +6667,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4720),
@@ -6738,6 +6792,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: Some(1),
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(6590),
@@ -6862,6 +6917,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: Some(1),
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(7000),
@@ -6986,6 +7042,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4820),
@@ -7110,6 +7167,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(4740),
@@ -7236,6 +7294,7 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: None,
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(6020),
@@ -7364,6 +7423,14 @@ const METADATA: &[SampleMetadata] = &[
         }),
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 95,
+            settings: [
+                (MenuItem::AutoBracketingNumberOfShots, 19, None),
+                (MenuItem::FocusPointsUsed, 1, None),
+                (MenuItem::LensFn2Button, 1, Some("AF-ON")),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Auto),
             color_temperature: Some(5240),
@@ -7482,6 +7549,18 @@ const METADATA: &[SampleMetadata] = &[
         angles: None,
         sequence_number: None,
         shots_since_power_up: None,
+        menu_settings: Some(SampleMenuSettings {
+            count: 97,
+            settings: [
+                (MenuItem::StorePointsByOrientation, 2, Some("Off")),
+                (
+                    MenuItem::FocusPeakingSensitivity,
+                    3,
+                    Some("1 (low sensitivity)"),
+                ),
+                (MenuItem::Fn1Button, 29, None),
+            ],
+        }),
         settings: SampleSettings {
             white_balance_mode: Some(WhiteBalanceMode::Daylight),
             color_temperature: None,

@@ -208,7 +208,10 @@
 //!   no name, by kind. By the camera's maker, how many files have a lens's
 //!   text to show from the library's names, from the recorded model, built
 //!   from the range, or none. How many files with an F-mount identifier
-//!   were compared with their recorded model (below).
+//!   were compared with their recorded model (below). How many files
+//!   give the settings of the camera's menus, on how many bodies, how
+//!   many settings in all and how many with a value's name, and the
+//!   files by their number of settings.
 //! - **The camera**: how many files have each maker, and how many a
 //!   recorded Make that names none. How many have a model's name from
 //!   the library's table, and how many a recorded Model but no name.
@@ -305,8 +308,8 @@ use raw_files::{
     Altitude, ApsCCapture, Authorship, AutoHdrExposureDifference, Camera, CameraFile, DateTime,
     Direction, Directory, FieldType, FocusLayout, FocusOrigin, FocusPoints, Format,
     HdrExposureDifferential, HighDynamicRange, Iim, Latitude, Lens, LensIdentifier, Location,
-    Longitude, Make, Metadata, North, Orientation, PictureStyle, PlacedFocusLayout, Point, Rating,
-    Rational, Size, Value, Xmp,
+    Longitude, Make, MenuItem, MenuSetting, MenuSettings, Metadata, North, Orientation,
+    PictureStyle, PlacedFocusLayout, Point, Rating, Rational, Size, Value, Xmp,
 };
 
 use support::samples::{iptc_core_given, roll_agrees};
@@ -401,6 +404,22 @@ struct MetadataTally {
     /// included (`DateTime` equality counts both), to count the files whose
     /// time is not their own.
     capture_times: HashMap<DateTime, usize>,
+    /// The files that give the settings of the camera's menus.
+    menu_settings: MenuSettingsCount,
+}
+
+/// How many files give the settings of the camera's menus, on how many
+/// bodies, how many settings they give and how many of those have a
+/// value's name, and the files by how many settings each gives, which
+/// differ by body. The bodies are kept only to count them.
+#[derive(Default)]
+struct MenuSettingsCount {
+    files: usize,
+    /// Each body's recorded Make and Model.
+    bodies: BTreeSet<(Option<String>, Option<String>)>,
+    settings: usize,
+    named: usize,
+    by_settings: BTreeMap<usize, usize>,
 }
 
 /// How many files give one kind of lens identifier, and the bodies and
@@ -578,6 +597,21 @@ impl MetadataTally {
         }
         if let Some(make) = lens.make() {
             *self.lens_makers.entry(make.name()).or_default() += 1;
+        }
+        let settings = metadata.menu_settings();
+        if !settings.is_empty() {
+            let count = &mut self.menu_settings;
+            count.files += 1;
+            count.bodies.insert((
+                camera.recorded_make().map(str::to_owned),
+                camera.recorded_model().map(str::to_owned),
+            ));
+            count.settings += settings.len();
+            count.named += settings
+                .iter()
+                .filter(|setting| setting.value_name().is_some())
+                .count();
+            *count.by_settings.entry(settings.len()).or_default() += 1;
         }
         let source = match (lens.model(), lens.recorded_model()) {
             (Some(_), _) => 0,
@@ -2548,6 +2582,16 @@ impl Tally {
             m.lens_makers.values().sum::<usize>(),
             m.lens_makers
         );
+        let menu = &m.menu_settings;
+        println!(
+            "files with menu settings: {}, bodies: {}, settings: {}, of which named: {}, \
+             files by their number of settings: {:?}",
+            menu.files,
+            menu.bodies.len(),
+            menu.settings,
+            menu.named,
+            menu.by_settings
+        );
         println!(
             "lens identifiers with no name, of those that differ, by kind: {{{}}}",
             m.lens_identifiers
@@ -3914,6 +3958,32 @@ fn the_metadata_tally_counts_the_lens_identifiers_by_kind() {
     );
     // A lens with an identifier alone is a lens.
     assert_eq!(tally.lens, 6);
+}
+
+#[test]
+fn the_metadata_tally_counts_the_menu_settings_and_their_bodies() {
+    // The bank, named, then the flash sync speed, not named.
+    let bank = MenuSetting::new(MenuItem::ShootingMenuBank, 1).with_value_name("A");
+    let speed = MenuSetting::new(MenuItem::FlashSyncSpeed, 4);
+    let settings = |count: usize| {
+        [bank.clone(), speed.clone()]
+            .into_iter()
+            .take(count)
+            .fold(MenuSettings::default(), MenuSettings::with_setting)
+    };
+    let files = [("D6", 2), ("D6", 2), ("Z 6", 1), ("Z 9", 0)];
+    let mut tally = MetadataTally::default();
+    for (model, count) in files {
+        tally.record(
+            &Metadata::default()
+                .with_camera(Camera::default().with_recorded_model(model))
+                .with_menu_settings(settings(count)),
+        );
+    }
+    let menu = &tally.menu_settings;
+    assert_eq!((menu.files, menu.bodies.len()), (3, 2));
+    assert_eq!((menu.settings, menu.named), (5, 3));
+    assert_eq!(menu.by_settings, BTreeMap::from([(1, 1), (2, 2)]));
 }
 
 #[test]
