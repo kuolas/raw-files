@@ -22,8 +22,8 @@ why (§5). The code is written from this page.
 
 The page holds the settings of the photo shooting, video recording,
 custom settings, playback, setup and network menus. A button's value is a
-role, such as AF-ON. The roles will be named on a page of their own, in a
-further part (#270).
+role, such as AF-ON: [button-roles.md](button-roles.md) names the roles
+of each documented list.
 
 Where this page says *I* or *my own* files, it is me, Alvaro Kuolas,
 who maintains raw-files. My own cameras and shots stay private, and are
@@ -436,9 +436,9 @@ its path, joined by ">" as under Under: Manual > Dark on light.
 
 A button's value is its role, such as AF-ON. The documentation gives
 each button of 0x004E its own lists of roles, and the menu blocks one
-shared list. A button's row here says so in one line. The codes and
-their roles will be named on a page of their own, in a further part
-(#270).
+shared list. A button's row here says so in one line, which links to
+its lists on the roles page ([button-roles.md](button-roles.md)). That
+page names each code.
 
 | # | Setting | Source | Code | Name | Files that hold it |
 |---|---|---|---|---|---|
@@ -945,30 +945,30 @@ their roles will be named on a page of their own, in a further part
 |  |  | 0x004E | 2 | Prioritize precise flash control | D6: 8 |
 | 110 | Bracketing burst options | 0x004E | 1 | Enable | documented only |
 |  |  | 0x004E | 2 | Disable | D6: 8 |
-| 111 | Preview button | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 112 | Fn1 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 113 | Fn2 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 114 | Fn3 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 115 | Fn button for vertical shooting | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 116 | Vertical ISO sensitivity button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 117 | Protect/Fn4 button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 118 | AF-ON button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 111 | Preview button | 0x004E | — | A role, named on the roles page: [0x009E](button-roles.md#0x009e) | — |
+| 112 | Fn1 button | 0x004E and menu block | — | A role, named on the roles page: [0x00A0](button-roles.md#0x00a0), [ButtonsZ9](button-roles.md#buttonsz9), [ButtonsZ6III](button-roles.md#buttonsz6iii) | — |
+| 113 | Fn2 button | 0x004E and menu block | — | A role, named on the roles page: [0x00A2](button-roles.md#0x00a2), [ButtonsZ9](button-roles.md#buttonsz9), [ButtonsZ6III](button-roles.md#buttonsz6iii) | — |
+| 114 | Fn3 button | 0x004E and menu block | — | A role, named on the roles page: [0x0135](button-roles.md#0x0135), [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 115 | Fn button for vertical shooting | 0x004E and menu block | — | A role, named on the roles page: [0x0134](button-roles.md#0x0134), [0x0160](button-roles.md#0x0160), [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 116 | Vertical ISO sensitivity button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 117 | Protect/Fn4 button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 118 | AF-ON button | 0x004E and menu block | — | A role, named on the roles page: [0x00A3](button-roles.md#0x00a3), [ButtonsZ9](button-roles.md#buttonsz9), [ButtonsZ6III](button-roles.md#buttonsz6iii) | — |
 | 119 | Sub-selector | 0x004E | 1 | Same as multi selector | Z 6II: 6 |
 |  |  | 0x004E | 2 | Focus point selection | D6: 8, D850: 8, Z 30: 4, Z 5: 4, Z 6: 8, Z 7: 8, Z 7II: 6, Z fc: 6 |
-| 120 | Sub-selector center | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 121 | DISP button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 122 | OK button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 123 | WB button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 124 | Playback button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 125 | Video record button | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 126 | AF-ON button for vertical shooting | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 127 | Metering button | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 128 | ISO sensitivity button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 129 | Exposure compensation button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 130 | Flash mode button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 131 | Lens Fn button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 132 | BKT button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 133 | Lens Fn2 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 120 | Sub-selector center | 0x004E | — | A role, named on the roles page: [0x00A5](button-roles.md#0x00a5) | — |
+| 121 | DISP button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 122 | OK button | 0x004E and menu block | — | A role, named on the roles page: [0x0053](button-roles.md#0x0053), [ButtonsZ9](button-roles.md#buttonsz9), [ButtonsZ6III](button-roles.md#buttonsz6iii) | — |
+| 123 | WB button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 124 | Playback button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 125 | Video record button | 0x004E | — | A role, named on the roles page: [0x0052](button-roles.md#0x0052) | — |
+| 126 | AF-ON button for vertical shooting | 0x004E and menu block | — | A role, named on the roles page: [0x0136](button-roles.md#0x0136), [0x0161](button-roles.md#0x0161), [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 127 | Metering button | 0x004E | — | A role, named on the roles page: [0x0138](button-roles.md#0x0138) | — |
+| 128 | ISO sensitivity button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 129 | Exposure compensation button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 130 | Flash mode button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 131 | Lens Fn button | 0x004E and menu block | — | A role, named on the roles page: [0x00A7](button-roles.md#0x00a7), [ButtonsZ9](button-roles.md#buttonsz9), [ButtonsZ6III](button-roles.md#buttonsz6iii) | — |
+| 132 | BKT button | 0x004E and menu block | — | A role, named on the roles page: [0x0051](button-roles.md#0x0051), [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 133 | Lens Fn2 button | 0x004E and menu block | — | A role, named on the roles page: [0x0151](button-roles.md#0x0151), [ButtonsZ9](button-roles.md#buttonsz9), [ButtonsZ6III](button-roles.md#buttonsz6iii) | — |
 | 134 | Lens control ring | 0x004E | 1 | Aperture | Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z fc: 6 |
 |  |  | 0x004E | 2 | Exposure compensation | documented only |
 |  |  | 0x004E | 3 | ISO sensitivity | documented only |
@@ -978,10 +978,10 @@ their roles will be named on a page of their own, in a further part
 |  |  | menu block | 2 | ISO sensitivity | documented only |
 |  |  | menu block | 3 | Exposure compensation | documented only |
 |  |  | menu block | 4 | Aperture | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine |
-| 135 | Live view | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 136 | OK button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 137 | WB button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 138 | Playback button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 135 | Live view | 0x004E | — | A role, named on the roles page: [0x0056](button-roles.md#0x0056) | — |
+| 136 | OK button | 0x004E and menu block | — | A role, named on the roles page: [0x0054](button-roles.md#0x0054), [ButtonsZ9](button-roles.md#buttonsz9), [ButtonsZ6III](button-roles.md#buttonsz6iii) | — |
+| 137 | WB button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 138 | Playback button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
 | 139 | Frame advance | 0x004E | 1 | 10 frames | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | 50 frames | documented only |
 |  |  | 0x004E | 3 | Rating | documented only |
@@ -989,10 +989,10 @@ their roles will be named on a page of their own, in a further part
 |  |  | 0x004E | 5 | Photos only | documented only |
 |  |  | 0x004E | 6 | Videos only | documented only |
 |  |  | 0x004E | 7 | Folder | documented only |
-| 140 | BKT button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 141 | Flash mode button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 142 | Lens Fn2 button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 143 | Lens Fn button | menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 140 | BKT button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 141 | Flash mode button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 142 | Lens Fn2 button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 143 | Lens Fn button | menu block | — | A role, named on the roles page: [ButtonsZ9](button-roles.md#buttonsz9) | — |
 | 144 | Shutter speed lock | 0x004E | 1 | ON | documented only |
 |  |  | 0x004E | 2 | OFF | D6: 8, D850: 8, Z 30: 4, Z 5: 4, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
 |  |  | menu block | 0 | OFF | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
@@ -1046,15 +1046,15 @@ their roles will be named on a page of their own, in a further part
 |  |  | 0x004E | 2 | Left→Right | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 7II: 6, Z fc: 6 |
 | 161 | Prefer sub-selector center | 0x004E | 1 | OFF | D6: 8 |
 |  |  | 0x004E | 2 | ON | documented only |
-| 162 | Preview button | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 163 | Fn1 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 164 | Fn2 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 165 | Fn3 button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 166 | Fn button for vertical shooting | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 167 | AF-ON button | 0x004E and menu block | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 168 | Sub-selector center | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 169 | OK button | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
-| 170 | AF-ON button for vertical shooting | 0x004E | — | A role, such as AF-ON. The roles of each documented list will be named on a page of their own, in a further part (#270) | — |
+| 162 | Preview button | 0x004E | — | A role, named on the roles page: [0x00B1](button-roles.md#0x00b1) | — |
+| 163 | Fn1 button | 0x004E and menu block | — | A role, named on the roles page: [0x00B1](button-roles.md#0x00b1), [0x00B3](button-roles.md#0x00b3), [ButtonsZ9](button-roles.md#buttonsz9), [ButtonsZ6III](button-roles.md#buttonsz6iii) | — |
+| 164 | Fn2 button | 0x004E and menu block | — | A role, named on the roles page: [0x00B3](button-roles.md#0x00b3), [0x00B5](button-roles.md#0x00b5), [ButtonsZ9](button-roles.md#buttonsz9), [ButtonsZ6III](button-roles.md#buttonsz6iii) | — |
+| 165 | Fn3 button | 0x004E and menu block | — | A role, named on the roles page: [0x013D](button-roles.md#0x013d), [ButtonsZ9](button-roles.md#buttonsz9) | — |
+| 166 | Fn button for vertical shooting | 0x004E | — | A role, named on the roles page: [0x0164](button-roles.md#0x0164) | — |
+| 167 | AF-ON button | 0x004E and menu block | — | A role, named on the roles page: [0x00F9](button-roles.md#0x00f9), [ButtonsZ9](button-roles.md#buttonsz9), [ButtonsZ6III](button-roles.md#buttonsz6iii) | — |
+| 168 | Sub-selector center | 0x004E | — | A role, named on the roles page: [0x00B6](button-roles.md#0x00b6) | — |
+| 169 | OK button | 0x004E | — | A role, named on the roles page: [0x00ED](button-roles.md#0x00ed) | — |
+| 170 | AF-ON button for vertical shooting | 0x004E | — | A role, named on the roles page: [0x0165](button-roles.md#0x0165) | — |
 | 171 | Shutter-release button | 0x004E | 1 | Take photos (Z 30) | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | Record videos | documented only |
 | 172 | Lens control ring | menu block | 0 | None | Z6III at 01.00: 12 |
@@ -1133,11 +1133,7 @@ their roles will be named on a page of their own, in a further part
 |  |  | 0x004E | other | Code 2, on in the documentation, may be N-Log or HDR (HLG): no name. Code 1 is not documented | — |
 | 186 | View assist | 0x004E | 1 | On | documented only |
 |  |  | 0x004E | 2 | Off | D6: 8, D780: 4, Z 6II: 6, Z 7II: 6 |
-| 187 | Assign remote (WR) Fn button | 0x004E | 10 | by the rule below | Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
-|  |  | 0x004E | 11 | no name | D850: 8 |
-|  |  | 0x004E | 12 | by the rule below | D6: 8, D780: 4 |
-|  |  | 0x004E | 13 | no name | D7500: 4 |
-|  |  | 0x004E | other | A role of the remote's Fn button, by the documentation's lists for the D6 and for Z bodies up to November 2021. Names as the Z 9's guide writes roles, such as AF-ON. On the D7500, D780, D850 and Z 30, no name | — |
+| 187 | Assign remote (WR) Fn button | 0x004E | — | A role, named on the roles page: [0x0080](button-roles.md#0x0080) | — |
 | 188 | USB power delivery | 0x004E | 1 | ON | Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | OFF | documented only |
 | 189 | Energy saving (photo mode) | 0x004E | 1 | ON | Z 30: 4, Z 5: 4, Z 6II: 6, Z fc: 6 |
