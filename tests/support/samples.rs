@@ -29,7 +29,7 @@ use raw_files::{
     FlashMode, FlashSource, FlashSync, FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode,
     FocusOrigin, Format, GainControl, HdrExposureDifferential, HdrSmoothing, HdrStrength,
     HighDynamicRange, HighIsoNoiseReduction, ImageArea, IptcCore, JpegCompression, JpegQuality,
-    LensCompensation, LensIdentifier, Make, Metadata, MeteringMode, Orientation,
+    LensCompensation, LensIdentifier, Make, MenuItem, Metadata, MeteringMode, Orientation,
     PictureControlValue, PictureStyle, Point, Preview, PreviewFormat, Rating, Rational,
     RawCompression, RawImageSize, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
     Sharpness, Shutter, SignedRational, Size, StabilizationMode, VignetteControl,
@@ -448,7 +448,16 @@ pub struct SampleMetadata {
     pub angles: Option<SampleAngles>,
     pub sequence_number: Option<u32>,
     pub shots_since_power_up: Option<u32>,
+    pub menu_settings: Option<SampleMenuSettings>,
     pub settings: SampleSettings,
+}
+
+/// The settings of the camera's menus that a sample file gives
+/// ([`Metadata::menu_settings`]): how many, and three of them, each its
+/// item, the value the file records and the value's name.
+pub struct SampleMenuSettings {
+    pub count: usize,
+    pub settings: [(MenuItem, u32, Option<&'static str>); 3],
 }
 
 /// The camera's roll, pitch and yaw that a sample file gives
@@ -1277,6 +1286,22 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         expected.shots_since_power_up,
         "{label}: shots since power-up"
     );
+    let menu_settings = metadata.menu_settings();
+    match &expected.menu_settings {
+        None => assert!(menu_settings.is_empty(), "{label}: menu settings"),
+        Some(expected) => {
+            assert_eq!(
+                menu_settings.len(),
+                expected.count,
+                "{label}: menu settings"
+            );
+            for &(item, value, name) in &expected.settings {
+                let setting = menu_settings.setting(item);
+                let read = setting.map(|setting| (setting.value(), setting.value_name()));
+                assert_eq!(read, Some((value, name)), "{label}: {item:?}");
+            }
+        }
+    }
     // A turned picture's roll says the turn its orientation says.
     if let Some(roll) = state.roll() {
         assert_ne!(
