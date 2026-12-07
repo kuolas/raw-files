@@ -943,6 +943,15 @@ does. An entry that can break a caller opens with **Breaking:**.
     both Auto bracketing and Self-timer.
   - The list iterates, counts and gives a setting by its item, as
     `Xmp` and `Iim` do.
+  - It is read from the plain MakerNote record 0x004E, which the D6,
+    D7500, D780 and D850 and the Z 5, Z 6, Z 6II, Z 7, Z 7II, Z 30,
+    Z 50 and Z fc write: 144 settings, each named in the notes on menu
+    settings. Where the documentation gives a list per group of bodies,
+    a value is named for the body the Model names.
+  - A setting the record holds twice with two values is left out: the
+    D780 gives no Output data depth. Some codes the notes name by a
+    rule have no name yet
+    ([#273](https://github.com/kuolas/raw-files/issues/273)).
 
 ### Changed
 

@@ -218,12 +218,19 @@ its lens
 The page of [lens names](formats/lens-names.md) records every row of
 the table and how to send a lens.
 
+**Nikon's menu settings** are read as one list,
+`Metadata::menu_settings`
+([ADR011](architecture-decisions/adr011-metadata-from-standard-tags.md),
+[#247](https://github.com/kuolas/raw-files/issues/247)), from the
+plain record 0x004E. Each setting, and each value the guides name, is
+named as Nikon's guides name it, on the
+[settings page](formats/nef/menu-settings.md).
+
 These groups of values follow, each read from the same directories:
 
-- Nikon's menu settings, which a plain record and a Z body's encrypted
-  ShotInfo hold
-  ([#247](https://github.com/kuolas/raw-files/issues/247)), each where
-  the files check it;
+- the menu settings that a Z body's encrypted ShotInfo holds, where
+  the files check it
+  ([#247](https://github.com/kuolas/raw-files/issues/247));
 - what editing software, such as Nikon's, writes into the file.
 
 ### Focus points
@@ -333,12 +340,13 @@ release's changes.
   and IPTC fields
   ([#237](https://github.com/kuolas/raw-files/issues/237)), what
   enciphered and encrypted blocks hold, the camera's state among it
-  ([#247](https://github.com/kuolas/raw-files/issues/247)), and the
+  ([#247](https://github.com/kuolas/raw-files/issues/247)), Nikon's
+  menu settings from the plain record 0x004E (the same issue), and the
   lens by name
   ([#263](https://github.com/kuolas/raw-files/issues/263)).
 - **Next**: more of full metadata, group by group
   ([#50](https://github.com/kuolas/raw-files/issues/50)), beginning with
-  Nikon's menu settings
+  the rest of Nikon's menu settings
   ([#247](https://github.com/kuolas/raw-files/issues/247)).
 
 ## Open questions

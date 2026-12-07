@@ -32,9 +32,12 @@ use std::fmt;
 /// and [`iter`](Self::iter) every one, as [`Entries`](crate::Entries)
 /// gives a file's entries.
 ///
-/// A file records each setting at most once, so the list holds at most
-/// one setting per item. It holds only what the file records: a setting
-/// the file does not record is missing from the list, never "off".
+/// The list holds at most one setting per item, and only what the file
+/// records: a setting the file does not record is missing, never "off".
+/// A setting the file records may be missing too, where its reader cannot
+/// tell its value: Nikon's
+/// [notes on menu settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#812-menu-settings)
+/// name each such case, such as a setting recorded twice with two values.
 ///
 /// `MenuSettings::default()` is a list with no setting. A caller's tests
 /// start from it and add settings with [`with_setting`](Self::with_setting).
@@ -68,6 +71,13 @@ pub struct MenuSettings {
 }
 
 impl MenuSettings {
+    /// A list of `settings`, already in the order of [`MenuItem`] with one
+    /// setting per item, as the readers build it.
+    pub(crate) fn from_sorted(settings: Vec<MenuSetting>) -> Self {
+        debug_assert!(settings.windows(2).all(|pair| pair[0].item < pair[1].item));
+        MenuSettings { settings }
+    }
+
     /// Every setting, in the order of [`MenuItem`].
     pub fn iter(&self) -> std::slice::Iter<'_, MenuSetting> {
         self.settings.iter()
@@ -83,7 +93,9 @@ impl MenuSettings {
         self.settings.is_empty()
     }
 
-    /// The setting of `item`, or `None` when the file does not record it.
+    /// The setting of `item`, or `None` when the file does not record it
+    /// or its value cannot be told, as the [type's docs](MenuSettings)
+    /// say.
     ///
     /// # Examples
     ///

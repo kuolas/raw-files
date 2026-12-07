@@ -4,8 +4,9 @@ Nikon records many of a body's menu settings as numbers with no names.
 They are in the plain record 0x004E and in a block of a Z body's
 encrypted ShotInfo
 ([the NEF notes, section 8.12](makernote-and-metadata.md#812-menu-settings)).
-raw-files will give them as one list of settings
-([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)).
+raw-files gives them as one list of settings
+([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)):
+those of 0x004E, and of a menu block once the block is read.
 Each setting and each of its values is named in the words of Nikon's
 own guide
 ([ADR022](../../architecture-decisions/adr022-names-as-their-makers-write-them.md)).
@@ -434,7 +435,10 @@ a row takes. For the D7500, D780, D850 and Z 30, which neither list
 names, a code is named only where both lists name it alike. A code whose
 documented meaning is none of the recording body's own choices has no
 name, and its row says why. A value chosen in two steps is written as
-its path, joined by ">" as under Under: Manual > Dark on light.
+its path, joined by ">" as under Under: Manual > Dark on light. A
+name that another guide gives, where the row's guide lacks the value,
+is followed by that guide in brackets: Off (D850). The brackets are no
+part of the name.
 
 A button's value is its role, such as AF-ON. The documentation gives
 each button of 0x004E its own lists of roles, and the menu blocks one

@@ -62,6 +62,13 @@ me, Alvaro Kuolas, who maintains raw-files, as
   values give, a Nikon 1's, and one whose tables and values give two
   keys, in the fields the target splits its input into; and a Sony
   record enciphered whole.
+- `menu_settings/` seeds the `menu_settings` target with records of
+  Nikon's plain record 0x004E built in code by the unit tests of
+  [`src/formats/makernote/nikon/menu_settings.rs`](../../src/formats/makernote/nikon/menu_settings.rs),
+  each after the byte that picks the body and the byte order: a D6's,
+  little-endian, a Z 7II's, big-endian, with a setting recorded twice,
+  and one of a body the pages of menu settings do not name. The values
+  are chosen in the test's code.
 - `photoshop/` seeds the `photoshop` target with lists of Photoshop's
   image resources built by the same file: a block among other
   resources, one with a name of odd length, and two blocks one after
@@ -71,12 +78,15 @@ The files are generated from the fixtures in
 `src/container/tiff/robustness.rs`, the stubs in
 `src/container/jpeg/mod.rs` and the integration tests' fixtures, built in
 code or committed in `tests/fixtures/`, through `tests/fuzz_seeds.rs`,
-never edited by hand, and a test for each folder
+and the records built by the unit tests of the Nikon cipher and of the
+reader of menu settings, never edited by hand, and a test for each folder
 (`the_fuzz_seeds_match_the_fixtures`, `the_jpeg_fuzz_seeds_match_the_stubs`,
 `the_jpeg_segments_fuzz_seeds_match_the_fixtures`,
 `the_open_fuzz_seeds_match_the_fixtures`,
-`the_xmp_fuzz_seeds_match_the_packets` and
-`the_iim_and_photoshop_fuzz_seeds_match_the_blocks`) fails when a file is missing or
+`the_xmp_fuzz_seeds_match_the_packets`,
+`the_iim_and_photoshop_fuzz_seeds_match_the_blocks`,
+`the_decipher_fuzz_seeds_match_the_records` and
+`the_menu_settings_fuzz_seeds_match_the_records`) fails when a file is missing or
 differs from what it is generated from. `.gitattributes` keeps Git from
 changing their line ends on checkout, as it does to text files on
 Windows.

@@ -531,6 +531,10 @@ impl Metadata {
     ///   short;
     /// - the record names no setting the notes on menu settings list.
     ///
+    /// A setting the file records is also missing where its value cannot
+    /// be told, such as one recorded twice with two values
+    /// ([`MenuSettings`] says more).
+    ///
     /// # Examples
     ///
     /// ```

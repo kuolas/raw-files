@@ -255,6 +255,14 @@ pub(crate) fn fuzz_ciphers(data: &[u8]) {
     nikon::cipher::fuzz(data);
 }
 
+/// Reads `data` as the fuzz target of Nikon's plain record of menu
+/// settings does: a byte that picks the body and the byte order, then the
+/// record ([`nikon::fuzz_menu_settings`]).
+#[cfg(any(test, fuzzing))]
+pub(crate) fn fuzz_menu_settings(data: &[u8]) {
+    nikon::fuzz_menu_settings(data);
+}
+
 /// A MakerNote's block as the Exif IFD records it: where the block's bytes
 /// lie, and the Exif IFD whose MakerNote it is.
 ///

@@ -78,3 +78,10 @@ path = "fuzz_targets/decipher.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "menu_settings"
+path = "fuzz_targets/menu_settings.rs"
+test = false
+doc = false
+bench = false

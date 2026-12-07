@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 15, 2026-12-04
+- Revision: 16, 2026-12-07
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -616,7 +616,7 @@ block records is read where the files check it, as
   rule. The same form serves every maker.
 - **The subject distance is Exif's SubjectDistance.** The blocks'
   focus distance has no documented scale, so it is not read.
-- **Nikon's menu settings will be one list**, `Metadata::menu_settings`,
+- **Nikon's menu settings are one list**, `Metadata::menu_settings`,
   for both places that record them. They are the plain record 0x004E,
   and a Z body's menu block where
   [ADR025](adr025-enciphered-and-encrypted-blocks.md) lets it be read.
@@ -628,10 +628,24 @@ block records is read where the files check it, as
     number as recorded.
   - Like the raw view and the XMP packet, the list iterates, counts,
     and gives a setting by its item.
-- **0x004E will be read by the rule for documented codes**, tag by tag.
+  - The item also says where the setting sits: its menu and the items
+    above it, a custom setting first under its group. Names repeat
+    between menus, and the group tells apart the two Preview buttons
+    of the D6.
+- **0x004E is read by the rule for documented codes**, tag by tag.
   It is not encrypted, and each of its records names its setting. A tag
   the documentation does not name stays in the raw view, and so does a
   setting no manual names.
+  - A code is named for the body the file's Model names, where the
+    documentation gives a list per group of bodies. A body no list
+    names takes a name only where every list agrees, and no button's
+    role.
+  - Where two tags hold one setting, or one tag two settings, each tag
+    is read only on the bodies the notes list for it, those whose
+    measured files hold it, so a body reads each setting from one tag,
+    in one list's codes.
+  - A setting recorded twice is given where both values agree, and not
+    at all where they differ: nothing shows which one is the setting.
 - **A setting a plain tag already gives is not in the list**, such as
   the image area: the plain tag stays its source.
 - **Diffraction compensation will have a getter of its own**, on or off,
@@ -895,6 +909,9 @@ Rejected:
   most have no caller.
 - **The file's own key for the list**, 0x004E's tag or the block's
   byte. The two places share neither.
+- **The first or the last of two values a record gives one setting.**
+  Each D780 file records its HDMI output's bit depth as a code off the
+  list and then as one on it. Neither can be checked.
 - **Auto ISO's bounds as typed values beside diffraction
   compensation.** Sony's are not read, so one maker would fill the
   getters.
