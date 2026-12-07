@@ -52,8 +52,8 @@ one. Each format's notes say where its previews lie:
 ### Metadata
 
 What a viewer or a file renamer needs next to the preview, as
-`CameraFile::metadata` gives it. The README's
-[What it reads](../README.md#what-it-reads) lists every value, and
+`CameraFile::metadata` gives it. The
+[API documentation](https://docs.rs/raw-files) lists every value, and
 `CameraSettings` says which settings a maker's files leave out.
 
 - **Where it comes from.** The standard TIFF and Exif tags, and the
@@ -284,8 +284,10 @@ raw-files reads three formats, and refuses any other file with the
   ([ADR014](architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md),
   [format notes](formats/jpeg/README.md)).
 
-The README's [Formats](../README.md#formats) lists the files each format
-is checked on, and which of them CI downloads.
+Each format's test data lists the files it is checked on, and which of
+them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
+[ARW](formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded) and
+[JPEG](formats/jpeg/test-data.md#2-the-sample-files).
 
 Other formats come in this order:
 

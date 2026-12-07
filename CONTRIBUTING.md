@@ -262,10 +262,11 @@ Before a release, go through three things.
    A hit that still holds stays, and so does a date that says when a
    file was read or a measurement made. Then read these pages against
    the code:
-   - [What it reads](README.md#what-it-reads) in the README, the list of
-     what raw-files reads, which the others follow;
+   - the crate docs' tables in `src/lib.rs`, the list of what raw-files
+     reads, which the others follow;
+   - the [README](README.md): what it does, its formats, and its claims
+     on safety, dependencies and the Rust version;
    - the capabilities and the releases in [docs/ROADMAP.md](docs/ROADMAP.md);
-   - the crate docs' table in `src/lib.rs`;
    - the Status sections of the [NEF](docs/formats/nef/README.md#status),
      [ARW](docs/formats/arw/README.md#status) and
      [JPEG](docs/formats/jpeg/README.md#status) notes, which say what

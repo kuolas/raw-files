@@ -5,8 +5,8 @@
 //! raw-files reads Nikon NEF and Sony ARW raw files, and the JPEG files
 //! cameras write. It gives their previews, their metadata and where the
 //! camera focused. It does not decode the raw sensor data yet. The
-//! [README](https://github.com/kuolas/raw-files#readme) says what each
-//! format is checked on, and the
+//! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
+//! say what each format holds, and the
 //! [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md)
 //! says what comes next.
 //!
@@ -398,9 +398,10 @@
 //!
 //! raw-files reads Nikon NEF, Sony ARW and JPEG, and [`Format`] says which
 //! files each includes. Any other file, a DNG among them, is refused with
-//! [`UnknownFormat`](ErrorKind::UnknownFormat). The
-//! [README](https://github.com/kuolas/raw-files#formats) says what each
-//! format is checked on.
+//! [`UnknownFormat`](ErrorKind::UnknownFormat). Each format's test data
+//! lists the files it is checked on: [NEF](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
+//! [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded) and
+//! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files).
 
 mod authorship;
 mod camera;
