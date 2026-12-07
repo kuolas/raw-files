@@ -531,13 +531,17 @@ impl Metadata {
     /// - the menu block is of a body or firmware whose files were not
     ///   measured: only the Z 9 at firmware 01.00 and 05.30, and the Z 8
     ///   and the Z6III at 01.00, are read, since a later firmware may move
-    ///   the block's settings;
+    ///   the block's settings. A file that editing software saved again
+    ///   names the software in Software, so its firmware is not known;
     /// - the menu block fails its check: its copies of the image area,
     ///   auto ISO and time zone disagree with the plain values of the same
     ///   file, or it has another length than its firmware's files give it;
+    /// - the menu block cannot be read: the file gives no key to decrypt
+    ///   it, or records no Model or no Software, which name the pair;
     /// - the record or the block is not the one every measured file holds,
     ///   or is cut short;
-    /// - the record names no setting the notes on menu settings list.
+    /// - the record names no setting the notes on menu settings list;
+    /// - the file is of another maker's camera.
     ///
     /// A file takes its settings from one of the two places: the menu
     /// block where it passes its check, else 0x004E.
@@ -547,6 +551,24 @@ impl Metadata {
     /// ([`MenuSettings`] says more).
     ///
     /// # Examples
+    ///
+    /// Print every setting a file records, with its value's name where the
+    /// guides give one:
+    ///
+    /// ```no_run
+    /// use raw_files::CameraFile;
+    ///
+    /// # fn main() -> raw_files::Result<()> {
+    /// let file = CameraFile::open("photo.nef")?;
+    /// for setting in file.metadata().menu_settings() {
+    ///     let value = setting.value().to_string();
+    ///     println!("{}: {}", setting.name(), setting.value_name().unwrap_or(&value));
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Build the list for a test:
     ///
     /// ```
     /// use raw_files::{MenuItem, MenuSetting, MenuSettings, Metadata};

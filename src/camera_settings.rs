@@ -1801,12 +1801,15 @@ impl CameraSettings {
     /// Read from the menu block of a Z body's ShotInfo, a block of Nikon's
     /// MakerNote that Nikon encrypts, from the byte that
     /// [`Metadata::menu_settings`](crate::Metadata::menu_settings) reads
-    /// as its [`DiffractionCompensation`](crate::MenuItem::DiffractionCompensation)
+    /// as its [`MenuItem::DiffractionCompensation`](crate::MenuItem::DiffractionCompensation)
     /// item: on the Z 9 at firmware 01.00 and 05.30, the Z 8 at 01.00 and
     /// the Z6III at 01.00, where the block passes the checks that list
     /// says. 0 is [`Off`](DiffractionCompensation::Off) and 1
-    /// [`On`](DiffractionCompensation::On), as the Z 9's Reference Guide
-    /// names them and ExifTool's documentation lists them. Every measured
+    /// [`On`](DiffractionCompensation::On), the Z 9's Reference Guide's
+    /// OFF and ON, as ExifTool's documentation lists them. The list's
+    /// [`value_name`](crate::MenuSetting::value_name) gives the guide's
+    /// words, OFF and ON; `name()` writes them as the other two-valued
+    /// settings are written. Every measured
     /// file whose block is read holds 1. No plain tag records the setting.
     ///
     /// `None` when:
@@ -6730,7 +6733,7 @@ impl fmt::Display for LensCompensation {
 /// [`CameraSettings::diffraction_compensation`] gives it.
 ///
 /// The menu setting has the same value in the photo shooting menu and the
-/// video recording menu.
+/// video recording menu, as the Z 9's Reference Guide says.
 ///
 /// `DiffractionCompensation` is `#[non_exhaustive]`, so match on it with
 /// a wildcard arm. It orders as its variants are listed, and a new variant
