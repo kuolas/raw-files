@@ -446,12 +446,26 @@ fn settings(block: &[u8], layout: &Layout, plain: Plain) -> Option<Vec<MenuSetti
     if !agrees(held, layout, plain)? {
         return None;
     }
+    // The documentation lists the bracketing programs and increments for
+    // AE and flash bracketing alone: codes 0 to 2 of the bracketing set.
+    let exposure_bracketing = layout
+        .fields
+        .iter()
+        .find(|field| field.item == MenuItem::AutoBracketingSet)
+        .and_then(|field| field.width.read(held, usize::from(field.place)))
+        .is_some_and(|set| (0..=2).contains(&set));
     let mut settings = Vec::with_capacity(layout.fields.len());
     for field in layout.fields {
         let value = field.width.read(held, usize::from(field.place))?;
         let setting = MenuSetting::new(field.item, value, MenuSettingOrigin::MenuBlock);
+        let bracketing = matches!(
+            field.item,
+            MenuItem::AutoBracketingNumberOfShots | MenuItem::AutoBracketingIncrement
+        );
         let name = if field.role {
             role(value, layout.bit)
+        } else if bracketing && !exposure_bracketing {
+            None
         } else {
             name(field.item, value, layout.bit)
         };
@@ -1050,6 +1064,15 @@ const NAMES: &[Name] = &[
     Name::new(MenuItem::AutoBracketingNumberOfShots, 5, ALL_LAYOUTS, "5F"),
     Name::new(MenuItem::AutoBracketingNumberOfShots, 7, ALL_LAYOUTS, "7F"),
     Name::new(MenuItem::AutoBracketingNumberOfShots, 9, ALL_LAYOUTS, "9F"),
+    Name::new(MenuItem::AutoBracketingIncrement, 0, ALL_LAYOUTS, "0.3"),
+    Name::new(MenuItem::AutoBracketingIncrement, 2, ALL_LAYOUTS, "0.7"),
+    Name::new(MenuItem::AutoBracketingIncrement, 3, ALL_LAYOUTS, "1.0"),
+    Name::new(MenuItem::AutoBracketingIncrement, 4, ALL_LAYOUTS, "2.0"),
+    Name::new(MenuItem::AutoBracketingIncrement, 5, ALL_LAYOUTS, "3.0"),
+    Name::new(MenuItem::AutoBracketingIncrement, 6, ALL_LAYOUTS, "1.3"),
+    Name::new(MenuItem::AutoBracketingIncrement, 8, ALL_LAYOUTS, "1.7"),
+    Name::new(MenuItem::AutoBracketingIncrement, 9, ALL_LAYOUTS, "2.3"),
+    Name::new(MenuItem::AutoBracketingIncrement, 11, ALL_LAYOUTS, "2.7"),
     Name::new(MenuItem::ExposureSmoothing, 0, ALL_LAYOUTS, "OFF"),
     Name::new(MenuItem::ExposureSmoothing, 1, ALL_LAYOUTS, "ON"),
     Name::new(MenuItem::IntervalPriority, 0, ALL_LAYOUTS, "OFF"),
@@ -1609,7 +1632,7 @@ pub(in crate::formats) fn fuzz(data: &[u8]) {
 #[cfg(test)]
 mod tests {
     use super::super::testing::{AT, ORDERS, TAIL, entry_at, nikon_file_with, read_file};
-    use super::super::testing::{tags_block, whole};
+    use super::super::testing::{RULE_FREE_ROWS, tags_block, whole};
     use super::super::{CROP_HI_SPEED, NIKON_SETTINGS, SHOOTING_MODE, WORLD_TIME};
     use super::*;
     use crate::container::tiff::tags::{MAKER_NOTE, MODEL, SOFTWARE};
@@ -1732,6 +1755,57 @@ mod tests {
                     .any(|f| f.item == MenuItem::ShootingMenuBank)
                     .then_some(0)
             );
+        }
+    }
+
+    #[test]
+    fn a_bracketing_increment_is_named_where_the_guides_print_it_for_exposure_bracketing() {
+        // Codes 1, 7 and 10 are 0.5, 1.5 and 2.5, which no guide prints;
+        // 12 is on no list.
+        let increments = [
+            (0, Some("0.3")),
+            (3, Some("1.0")),
+            (6, Some("1.3")),
+            (11, Some("2.7")),
+            (1, None),
+            (7, None),
+            (10, None),
+            (12, None),
+        ];
+        for layout in LAYOUTS {
+            let set = place(layout, MenuItem::AutoBracketingSet);
+            let shots = place(layout, MenuItem::AutoBracketingNumberOfShots);
+            let increment = place(layout, MenuItem::AutoBracketingIncrement);
+            // AE and flash, AE, or flash bracketing: the documentation's
+            // lists of programs and increments are for these sets alone.
+            for (code, name) in increments {
+                for bracketing in [0, 1, 2] {
+                    let bytes = block(layout, &[(set, &[bracketing]), (increment, &[code])]);
+                    let settings = settings(&bytes, layout, PLAIN).expect("a passing block");
+                    assert_eq!(
+                        get(&settings, MenuItem::AutoBracketingIncrement),
+                        Some((i64::from(code), name)),
+                        "layout {:#x}, set {bracketing}, code {code}",
+                        layout.bit
+                    );
+                }
+            }
+            // White balance and ADL bracketing: neither is named.
+            for bracketing in [3, 4] {
+                let bytes = block(
+                    layout,
+                    &[(set, &[bracketing]), (shots, &[3]), (increment, &[3])],
+                );
+                let settings = settings(&bytes, layout, PLAIN).expect("a passing block");
+                assert_eq!(
+                    get(&settings, MenuItem::AutoBracketingNumberOfShots),
+                    Some((3, None))
+                );
+                assert_eq!(
+                    get(&settings, MenuItem::AutoBracketingIncrement),
+                    Some((3, None))
+                );
+            }
         }
     }
 
@@ -2483,6 +2557,11 @@ mod tests {
             if let Ok(number) = cells[0].parse() {
                 row = number;
             }
+            // These rows give every code its name or its reason (#273).
+            assert!(
+                !(RULE_FREE_ROWS.contains(&row) && cells[4] == "by the rule below"),
+                "row {row} names a code by a rule"
+            );
             let layouts = match cells[2] {
                 "menu block" => ALL_LAYOUTS,
                 "menu block, Z 9" => Z9_0100 | Z9_0530,

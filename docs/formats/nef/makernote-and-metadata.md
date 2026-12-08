@@ -3123,9 +3123,15 @@ reads it as follows:
   every list names it alike, and a button's role not at all. A button
   tag's one list of roles names them for the bodies the settings page
   lists for the tag;
-- the codes the settings page names by a rule, and not one by one,
-  have no name yet
-  ([#273](https://github.com/kuolas/raw-files/issues/273)).
+- a sensitivity's two lists are each for a few bodies. Another body
+  takes a step's name only where both lists agree on it and on every
+  lower step they share. The video's maximum sensitivity is named so up
+  to 25600; the photo's is not, since its two lists differ from their
+  first step
+  ([#273](https://github.com/kuolas/raw-files/issues/273));
+- a bracketing increment, and a menu block's number of shots, are named
+  only in AE and flash, AE or flash bracketing. The documentation lists
+  them for those bracketing sets alone.
 
 **How it was measured.** On 2026-12-04 a walker of my own read each
 Nikon file through raw-files' raw view (`CameraFile::read_value`) and

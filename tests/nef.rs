@@ -7531,7 +7531,7 @@ const METADATA: &[SampleMetadata] = &[
             count: 95,
             origin: MenuSettingOrigin::SettingsRecord,
             settings: [
-                (MenuItem::AutoBracketingNumberOfShots, 19, None),
+                (MenuItem::AutoBracketingNumberOfShots, 19, Some("0F")),
                 (MenuItem::FocusPointsUsed, 1, None),
                 (MenuItem::LensFn2Button, 1, Some("AF-ON")),
             ],

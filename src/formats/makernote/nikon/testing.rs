@@ -38,6 +38,11 @@ pub(super) const TAIL: u64 = 4096;
 /// The Nikon MakerNote tag MakerNoteVersion.
 pub(super) const MAKER_NOTE_VERSION: u16 = 0x0001;
 
+/// The rows of the settings page's section 4 that give every code its
+/// name, or say why it has none, and name no code by a rule (#273): the
+/// page tests of both menu readers fail if one does.
+pub(super) const RULE_FREE_ROWS: [u32; 6] = [6, 7, 8, 17, 18, 35];
+
 /// What a test changes in the inner TIFF structure of a MakerNote
 /// block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
