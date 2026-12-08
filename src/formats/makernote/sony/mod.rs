@@ -12,7 +12,8 @@
 //! APS-C capture setting from one of them, where the body's files check
 //! its place (ADR025), [`record_9401`] whether auto ISO was on from
 //! another, at the place its version gives on a body whose files check
-//! it, [`lens`] the lens's number and firmware, where two records
+//! it, and by the plain ExposureMode where the record holds a 0 with no
+//! bounds, [`lens`] the lens's number and firmware, where two records
 //! agree, and [`state`] the temperature around the camera, the camera's
 //! own, the battery level and the shots since power-up, from four more.
 //! FileFormat (0xB000) and SonyModelID (0xB001) are not read, and the
@@ -250,6 +251,13 @@ const SCENE_MODE: u16 = 0xB023;
 /// 3 auto and 16 to 23 its levels 1 to 8.
 const DYNAMIC_RANGE_OPTIMIZER: u16 = 0xB025;
 
+/// The Sony MakerNote tag that records the mode the camera exposed in
+/// (ExposureMode): one SHORT, a code for the program, priority and manual
+/// modes, the auto modes and each scene, such as 0 Program AE, 6 Auto and
+/// 15 Manual. Its code tells whether the camera chose the ISO where
+/// 0x9401 records a 0 with no bounds ([`record_9401`]).
+const EXPOSURE_MODE: u16 = 0xB041;
+
 /// The Sony MakerNote tag that records the JPEG quality step the camera was
 /// set to (JPEGQuality): one SHORT, 0 standard, 1 fine and 2 extra fine;
 /// 65535, which every interchangeable-lens body that records it writes,
@@ -334,6 +342,7 @@ mod rules {
     pub(super) const QUALITY: Held<[u32; 1]> = Held::new(super::QUALITY, LONG);
     pub(super) const QUALITY2: Held<[u32; 2]> = Held::new(super::QUALITY2, SHORT);
     pub(super) const JPEG_QUALITY: Held<[u32; 1]> = Held::new(super::JPEG_QUALITY, SHORT);
+    pub(super) const EXPOSURE_MODE: Held<[u32; 1]> = Held::new(super::EXPOSURE_MODE, SHORT);
     pub(super) const CREATIVE_STYLE: Rule<Text> =
         Rule::new(super::CREATIVE_STYLE, &[FieldType::Ascii]);
     pub(super) const CONTRAST: Held<[i32; 1]> = Held::new(super::CONTRAST, SLONG);
@@ -467,8 +476,9 @@ impl Reader for MakerNote {
     ///   full-frame bodies of its first layout;
     /// - **whether auto ISO was on**, from the enciphered 0x9401, at the
     ///   place its version gives, on the bodies whose files write that
-    ///   version, where the record agrees with Exif's ISO
-    ///   ([`record_9401::read`]);
+    ///   version, where the record agrees with Exif's ISO, or, for a 0
+    ///   with no bounds, where the plain ExposureMode names a mode in which
+    ///   the camera chooses the ISO ([`record_9401::read`]);
     /// - **the lens's identifier and firmware**, an E-mount lens's from
     ///   0x940C where 0x9050's or 0x9416's lens number agrees, an
     ///   A-mount lens's identifier from 0xB027 ([`lens::read`]);
@@ -508,8 +518,15 @@ impl Reader for MakerNote {
         metadata.camera_settings =
             camera_settings(src, self, metadata.camera_settings, family, picture)?;
         metadata.camera_settings.aps_c_capture_setting = fields.aps_c_capture;
-        metadata.camera_settings.auto_iso =
-            record_9401::read(src, &self.ifd, model, metadata.exposure.iso, cipher)?;
+        let exposure_mode = self.ifd.held(rules::EXPOSURE_MODE).map(|[code]| code);
+        metadata.camera_settings.auto_iso = record_9401::read(
+            src,
+            &self.ifd,
+            model,
+            metadata.exposure.iso,
+            exposure_mode,
+            cipher,
+        )?;
         let lens = lens::read(src, &self.ifd, cipher, fields.e_mount_lens)?;
         metadata.lens.identifier = lens.identifier;
         metadata.lens.firmware = lens.firmware;
@@ -4318,8 +4335,32 @@ mod tests {
     /// `iso`, if any, and whose MakerNote holds `record` as its 0x9401,
     /// read under `cipher`.
     fn auto_iso_of(model: &str, iso: Option<u32>, record: &[u8], cipher: Cipher) -> Option<bool> {
+        auto_iso_with(model, iso, record, cipher, |_, _| {})
+    }
+
+    /// Whether auto ISO was on, as [`auto_iso_of`] gives it for a file
+    /// whose MakerNote also holds `mode` as its plain ExposureMode, one
+    /// SHORT, if any.
+    fn auto_iso_in(model: &str, iso: u32, record: &[u8], mode: Option<u16>) -> Option<bool> {
+        auto_iso_with(model, Some(iso), record, Cipher::Sony, |builder, ifd| {
+            if let Some(code) = mode {
+                builder.short(ifd, EXPOSURE_MODE, &[code]);
+            }
+        })
+    }
+
+    /// Whether auto ISO was on, as [`auto_iso_of`] gives it for a file
+    /// whose MakerNote also holds what `tags` writes.
+    fn auto_iso_with(
+        model: &str,
+        iso: Option<u32>,
+        record: &[u8],
+        cipher: Cipher,
+        tags: impl FnOnce(&mut TiffBuilder, IfdId),
+    ) -> Option<bool> {
         let (mut src, makernote) = focus_file(Order::Little, b"", |builder, ifd| {
             builder.undefined(ifd, 0x9401, record);
+            tags(builder, ifd);
         });
         let mut exposure = Exposure::default();
         if let Some(iso) = iso {
@@ -4426,7 +4467,8 @@ mod tests {
             // bounds Exif's ISO lies outside.
             ("set, disagrees", Some(200), set.clone()),
             ("auto, outside", Some(12_800), auto.clone()),
-            // A 0 with no bounds, as the camera's auto modes record it.
+            // A 0 with no bounds, as the camera's auto modes record it, in
+            // a file with no ExposureMode.
             ("no bounds", Some(400), record_9401(version, at, 0, [0, 0])),
             // Exif records no ISO, or 0.
             ("no Exif ISO", None, set.clone()),
@@ -4454,6 +4496,110 @@ mod tests {
             auto_iso_of(model, Some(800), &auto[..at + 5], Cipher::Sony),
             Some(true)
         );
+    }
+
+    /// ExposureMode's codes for Program AE, Aperture-priority AE, Shutter
+    /// speed priority AE and Manual.
+    const PASM: [u16; 4] = [0, 7, 8, 15];
+
+    #[test]
+    fn a_zero_with_no_bounds_is_on_in_the_auto_and_scene_modes() {
+        for (version, at, model) in ISO_VERSIONS {
+            let record = record_9401(version, at, 0, [0, 0]);
+            // Auto, as Intelligent Auto records it, Landscape and Twilight
+            // Portrait, the three the measured files hold.
+            for code in [6, 5, 11] {
+                assert_eq!(
+                    auto_iso_in(model, 400, &record, Some(code)),
+                    Some(true),
+                    "{model} {code}"
+                );
+            }
+            // The program, priority and manual modes, and no ExposureMode.
+            for mode in PASM.map(Some).into_iter().chain([None]) {
+                assert_eq!(
+                    auto_iso_in(model, 400, &record, mode),
+                    None,
+                    "{model} {mode:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_exposure_mode_that_breaks_its_rule_gives_no_auto_iso() {
+        let (version, at, model) = ISO_VERSIONS[4];
+        let record = record_9401(version, at, 0, [0, 0]);
+        let modes: [fn(&mut TiffBuilder, IfdId); 3] = [
+            // Auto as one LONG, as two SHORTs, and as one BYTE.
+            |builder, ifd| {
+                builder.long(ifd, EXPOSURE_MODE, &[6]);
+            },
+            |builder, ifd| {
+                builder.short(ifd, EXPOSURE_MODE, &[6, 6]);
+            },
+            |builder, ifd| {
+                builder.byte(ifd, EXPOSURE_MODE, &[6]);
+            },
+        ];
+        for (index, mode) in modes.into_iter().enumerate() {
+            assert_eq!(
+                auto_iso_with(model, Some(400), &record, Cipher::Sony, mode),
+                None,
+                "{index}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_exposure_mode_leaves_a_set_byte_and_a_zero_with_bounds_as_they_are() {
+        for (version, at, model) in ISO_VERSIONS {
+            let set = record_9401(version, at, 17, [0, 0]);
+            let auto = record_9401(version, at, 0, [11, 29]);
+            for mode in [Some(6), Some(15), Some(2), None] {
+                assert_eq!(auto_iso_in(model, 400, &set, mode), Some(false));
+                assert_eq!(auto_iso_in(model, 800, &auto, mode), Some(true));
+                // And where they do not check, none, whatever the mode.
+                assert_eq!(auto_iso_in(model, 200, &set, mode), None);
+                assert_eq!(auto_iso_in(model, 12_800, &auto, mode), None);
+            }
+        }
+    }
+
+    #[test]
+    fn a_wrong_place_holding_zeros_gives_no_auto_iso_in_the_program_priority_and_manual_modes() {
+        for (version, at, model) in ISO_VERSIONS {
+            for shift in [-2, -1, 1, 2] {
+                // The ISO bytes one or two places off, ISO 400 set, then
+                // zeros where the reader looks, as a firmware that moved
+                // them could leave. Two places off, the zeros overwrite the
+                // setting byte or the bounds of the moved bytes.
+                let real = at.checked_add_signed(shift).unwrap();
+                let mut plain = vec![0x11; 4096];
+                plain[real] = 17;
+                plain[real + 2] = 11;
+                plain[real + 4] = 29;
+                for byte in [at, at + 2, at + 4] {
+                    plain[byte] = 0;
+                }
+                let mut record = cipher::encipher(&plain);
+                record[0] = version;
+                for code in PASM {
+                    assert_eq!(
+                        auto_iso_in(model, 400, &record, Some(code)),
+                        None,
+                        "{model} {shift} {code}"
+                    );
+                }
+                // What the rule cannot catch: in an auto mode the same
+                // record reads as on.
+                assert_eq!(
+                    auto_iso_in(model, 400, &record, Some(6)),
+                    Some(true),
+                    "{model} {shift}"
+                );
+            }
+        }
     }
 
     /// A 0x9402 record of 400 bytes, all 0x11 but 1 at byte 1, `ambient`

@@ -759,20 +759,96 @@ is read:
 - a set byte reads as off where its ISO agrees with Exif's within a
   sixth of a stop;
 - a 0 reads as on where both bounds are set and Exif's ISO lies between
-  them, a sixth of a stop either way.
+  them, a sixth of a stop either way;
+- a 0 whose bounds are both 0 reads as on where Sony's plain 0xB041,
+  ExposureMode, names a mode in which the camera chooses the ISO, by
+  the table below.
 
 Measured on 2026-11-30 at those versions, public / mine, every set byte
 agrees, 35 / 347 files, and every 0 with bounds holds Exif's ISO
 between them, 10 / 4,412.
 
-A 0 whose bounds are both 0 gives none: 2 / 376 files, the ILCE-QX1's
-and an ILCE-6400A's, and my ILCE-7M2's. Sony's plain 0xB041,
-ExposureMode, puts 375 of them in Auto, with 0xB052, IntelligentAuto,
-on, 1 in Landscape and 2 in Twilight Portrait. Every file with a set
-byte or with bounds is in P, A, S or M. These auto and scene modes
-record no bounds. Reading them as auto ISO by 0xB041 waits for a rule
-of its own, which says which of the documented codes it takes
-([#255](https://github.com/kuolas/raw-files/issues/255)).
+**A 0 with no bounds, read by the exposure mode.** The camera's auto
+and scene modes record a 0 whose bounds are both 0. Sony's Help Guide
+says the camera sets the ISO there [P][35]:
+
+- the ISO pages of the ILCE-7M2, the ILCE-5100, the DSC-RX100M3 and
+  the ILCE-6400 say "[ISO AUTO] is selected when using the following
+  functions: [Intelligent Auto] [Superior Auto] [Scene Selection]
+  [Sweep Panorama]". The DSC-RX100M3's Scene Selection has four scenes
+  more than the others', Pet, Gourmet, Fireworks and High Sensitivity;
+- those of the ILCE-7M3 and the ILCE-6700 name Intelligent Auto and
+  Scene Selection, the modes those bodies have;
+- the ILCE-QX1's says the ISO cannot be set in Intelligent Auto or
+  Superior Auto.
+
+One guide was read for each version, and it stands for the other
+bodies of its version. Under 0x65 two more were read: the
+DSC-RX100M3's, the one compact body, and the ILCE-QX1's, whose file is
+the one public file in an auto mode there. The table joins what the
+guides name; a body never writes a mode it does not have.
+
+Measured on 2026-12-08 at the five versions, on the bodies the table
+above gives each, 47 / 5,135 files, public / mine **[F]**:
+
+- a 0 with no bounds comes only in the modes the guides name: Auto,
+  1 / 374, Landscape, 1 / 0, and Twilight Portrait, 0 / 2. They are the
+  ILCE-QX1's file and an ILCE-6400A's, and my ILCE-7M2's;
+- every set byte and every 0 with bounds comes in P, A, S or M,
+  45 / 4,759;
+- no file can show the place in an auto mode. There some other
+  documented place holds 0, 0, 0 too, on every file, 2 / 376. Files in
+  P, A, S or M hold it at wrong places too: on the ILCE-7M2, 8 of the
+  18 other places hold it on every file;
+- across the files the place shows. On the ILCE-7M2, place 1612 alone
+  holds 0, 0, 0 on every file in an auto mode and on none of the
+  3 / 4,759 in P, A, S or M. Each other place that holds it on every
+  file in an auto mode holds it on all of those too. Under 0x86, place
+  1437 alone splits the same way, on one file in an auto mode; under
+  0x65, places 1588 and 1590 both do, on one. Under 0x37 and 0x4a no
+  measured file is in an auto mode.
+
+raw-files reads such a 0 as on in the modes the table marks "yes".
+There the value rests on the mode and the guide, and the record has
+only to agree. A wrong place that holds 0, 0, 0 gives on, which the
+mode says anyway. The place itself still rests on each version's and
+body's set files, as above, under 0x37 and 0x4a too. The rest gives
+none:
+
+- a 0 with no bounds in P, A, S or M, and so a wrong place that holds
+  0, 0, 0 there;
+- a 0 with no bounds in a mode marked "not named": no guide read names
+  it, though a compact body may have it;
+- a 0 with no bounds in a file with no 0xB041, or one that is not one
+  SHORT. It is one SHORT on all 5,325 Sony files that hold it, public
+  and mine.
+
+A set byte, or a 0 with bounds, is read by its own check whatever the
+mode: its agreement with Exif's ISO outweighs a guide's sentence. No
+measured file in an auto mode holds one.
+
+| Code | ExposureMode | Camera chooses the ISO | Sony's word | Files, public / mine | Mark |
+|---|---|---|---|---|---|
+| 6 | Auto | yes | Intelligent Auto | 10 / 374 | observed |
+| 5 | Landscape | yes | Landscape | 1 / 0 | observed |
+| 11 | Twilight Portrait | yes | Night Portrait | 0 / 2 | observed, in my files only |
+| 1, 3, 9, 13, 18, 19, 33, 35, 36, 37 | Portrait, Sports, Night Scene / Twilight, Fireworks, High Sensitivity, Macro, Food, Handheld Night Shot, Anti Motion Blur, Pet | yes | Portrait, Sports Action, Night Scene, Fireworks, High Sensitivity, Macro, Gourmet, Hand-held Twilight, Anti Motion Blur, Pet | 0 / 0 | documented only |
+| 34, 39 | Sweep Panorama, Superior Auto | yes | the same words | 0 / 0 | documented only |
+| 0 | Program AE | no | Program Auto | 23 / 3 | observed |
+| 7 | Aperture-priority AE | no | Aperture Priority | 72 / 3,515 | observed |
+| 8 | Shutter speed priority AE | no | Shutter Priority | 6 / 1,183 | observed |
+| 15 | Manual | no | Manual Exposure | 76 / 58 | observed |
+| 2, 4, 10, 12, 14, 20, 29, 38, 40, 41, 42 | Beach, Snow, Hi-Speed Shutter, Soft Snap/Portrait, Smile Shutter, Advanced Sports Shooting, Underwater, Backlight Correction HDR, Background Defocus, Soft Skin, 3D Image | not named | none | 0 / 0 | documented only |
+| 65535 | n/a | not named | none | 2 / 0 | observed |
+
+**[S][1]** for the codes and names; **[P][35]** for Sony's words, from
+the ILCE-7M2's guide, and the DSC-RX100M3's for its four scenes more.
+"Files" counts every Sony file that holds the code, 190 / 5,135
+**[F]**. That code 6 is the guides' Intelligent Auto, 3 their Sports
+Action, 11 their Night Portrait, 33 their Gourmet and 35 their
+Hand-held Twilight is my reading of the names [I]. The files with 6
+hold 0xB052, IntelligentAuto, on; those with 5 and 11 hold it off. The
+guides name a Sunset scene too, which has no code in the list.
 
 **Temperatures and the battery.** The documentation names no unit; the
 values' range says degrees Celsius.
@@ -1586,7 +1662,7 @@ of ExifTool's code is in raw-files.
 
 | Setting | Standard tag | MakerNote tag | Checked files |
 |---|---|---|---|
-| Exposure program | Exif 0x8822 ExposureProgram | 0xB041 ExposureMode, not needed for the setting | Exif on every file |
+| Exposure program | Exif 0x8822 ExposureProgram | 0xB041 ExposureMode, not needed for the setting; read as auto ISO's check ([section 4](#what-the-deciphered-blocks-hold)) | Exif on every file |
 | Metering mode | Exif 0x9207 MeteringMode | 0x202C MeteringMode2, not needed for the setting | Exif on every file |
 | Flash | Exif 0x9209 Flash | 0x2017 FlashAction | Exif on every file; 0x2017 on 26 files, of the SLT-A99V, the ILCE-7S and every later body |
 | White balance | Exif 0xA403 WhiteBalance, auto or manual, and 0x9208 LightSource | 0x0115 WhiteBalance | Exif on every file; 0x0115 on every file but the F828's, the R1's and the A100's |
@@ -2625,9 +2701,11 @@ and code 5 its Sports Action, is my reading of the names [I].
   ExposureProgram codes for portrait, action and landscape. Exif's
   SceneCaptureType says portrait beside 1, landscape beside 6 and
   night scene beside 17.
-- The list is read whole, since files hold part of it. raw-files does
-  not read 0xB041 or 0xB052, which add no mode that 0xB023 lacks on
-  the measured files.
+- The list is read whole, since files hold part of it. 0xB041 and
+  0xB052 add no mode that 0xB023 lacks on the measured files, so
+  neither gives a value of its own. raw-files reads 0xB041 only to
+  check auto ISO where 0x9401 records no bounds
+  ([section 4](#what-the-deciphered-blocks-hold)).
 
 **Exif's six values.** Each is one SHORT in the Exif IFD, with the
 standard's codes [P][30] (4.6.6.7.35, p. 69; 4.6.6.7.40 to 4.6.6.7.44,
@@ -2879,8 +2957,9 @@ the shutter used, the APS-C capture setting and auto ISO [I]:
   bodies of layout a alone, as a setting and never as the image area
   ([section 4](#what-the-deciphered-blocks-hold));
 - auto ISO from 0x9401's setting byte, at the place its version gives,
-  where the byte agrees with Exif's ISO, or its bounds hold Exif's ISO
-  ([section 4](#what-the-deciphered-blocks-hold));
+  where the byte agrees with Exif's ISO, or its bounds hold Exif's ISO,
+  or, with no bounds, 0xB041 names a mode in which the camera chooses
+  the ISO ([section 4](#what-the-deciphered-blocks-hold));
 - the color space from Exif's ColorSpace, with an InteropIndex of
   `R03` naming Adobe RGB when ColorSpace is 65535;
 - the software from IFD0;
@@ -3200,6 +3279,12 @@ lens's firmware by a program of its own: **[F]**
 | The shots since power-up | 3 |
 | The lens's firmware | 85 |
 
+Read again on 2026-12-08, with a 0 with no bounds read by the exposure
+mode ([section 4](#what-the-deciphered-blocks-hold)), auto ISO is given
+on 46 files, on on 12. The two more are the ILCE-QX1's and the
+ILCE-6400A's files in an auto or scene mode, both on. No other value
+changed. **[F]**
+
 ### 14.5 What the view leaves out
 
 - **The SR2SubIFD**, behind SR2Private's 0x7200 and 0x7201, is
@@ -3244,7 +3329,8 @@ lens's firmware by a program of its own: **[F]**
     for (24 numbers on 86 public files), and from every A-mount number
     ([lens names](../lens-names.md));
   - auto ISO on the 0x9401 versions that do not pass, on bodies no
-    measured file shows, and where a 0 has no bounds (2 / 376 files);
+    measured file shows, and where a 0 has no bounds in a mode no guide
+    read names, or with no 0xB041 (no measured file);
   - the shots since power-up, the camera's temperature and the battery
     level on every body but the ILCE-7M2;
   - the ambient temperature on the 30 bodies whose 0x9402 does not
@@ -3291,7 +3377,7 @@ values too. Counted on 2026-11-24, public files / my ILCE-7M2's
 | Whether the HDR image was made | the second half of 0x200A | 184 / 5,241 | the same; 0 on every measured file |
 | The compact bodies' second high ISO tag | 0xB050 HighISONoiseReduction2, one SHORT: 65535, "n/a", on 153 public files and on all of mine; a step on 31 | 184 / 5,241 | the documentation gives it for the DSC bodies alone, with another list of steps |
 | The style and the D-Range Optimizer once more | 0xB029 ColorMode, the style's name as a code; 0xB04F, the D-Range Optimizer in three steps | 207 and 184 / 5,241 | each repeats a value read from another tag |
-| The exposure mode and the auto flag | 0xB041 ExposureMode, 0xB052 IntelligentAuto | 186 and 184 / 5,241 | on the measured files they add no mode that the scene code lacks |
+| The exposure mode and the auto flag | 0xB041 ExposureMode, 0xB052 IntelligentAuto | 186 and 184 / 5,241 | on the measured files they add no mode that the scene code lacks; 0xB041 is read only as auto ISO's check ([section 4](#what-the-deciphered-blocks-hold)) |
 | The raw SubIFD's lens correction codes and parameters | 0x7031 to 0x7037 ([section 7](#7-raw-relevant-tags)) | 171 / 3,217 | a raw developer needs them; they wait with raw sensor data |
 
 - **The plain CameraInfo (0x0010) and CameraSettings (0x0114) blocks.**
@@ -3310,7 +3396,8 @@ values too. Counted on 2026-11-24, public files / my ILCE-7M2's
   enciphered 0x940E, for the SLT and ILCA bodies. It documents neither in
   a plain tag of the later SLT, ILCA and E-mount bodies.
   - Auto ISO is read from 0x9401 on the versions that pass their check,
-    where the file's record checks too
+    where the file's record checks too, or, for a 0 with no bounds,
+    where 0xB041 names an auto or scene mode
     ([section 4](#what-the-deciphered-blocks-hold)); elsewhere it is
     `None`.
   - The AF fine-tune is `None`: no file can check 0x940E's place.
@@ -3398,6 +3485,19 @@ Retrieved October 2026.
 - [34] Sony, Help Guide of the ILCE-7M4, "Creative Look (still
   image/movie)", read November 2026 —
   https://helpguide.sony.net/ilc/2110/v1/en/contents/TP1000640837.html
+- [35] Sony, Help Guides, the note of each ISO page that names the
+  modes in which ISO AUTO is selected, and the ILCE-7M2's and the
+  DSC-RX100M3's pages on their shooting modes, read December 2026: the
+  ILCE-7M2, https://helpguide.sony.net/ilc/1450/v1/en/print.html; the
+  ILCE-5100, https://helpguide.sony.net/ilc/1430/v1/en/print.html; the
+  DSC-RX100M3, https://helpguide.sony.net/dsc/1410/v1/en/print.html;
+  the ILCE-6400,
+  https://helpguide.sony.net/ilc/1810/v1/en/contents/TP0002264686.html;
+  the ILCE-7M3,
+  https://helpguide.sony.net/ilc/1720/v1/en/contents/TP0001653145.html;
+  the ILCE-6700,
+  https://helpguide.sony.net/ilc/2320/v1/en/contents/0408C_iso.html;
+  the ILCE-QX1, https://helpguide.sony.net/ilc/1440/v1/en/print.html
 
 ### Sample files
 
