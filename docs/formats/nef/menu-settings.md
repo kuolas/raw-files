@@ -473,7 +473,10 @@ For some tags of 0x004E the documentation gives two lists: one for the
 D6, one for the Z bodies up to November 2021. Those are the Z 5, Z 50,
 Z 6, Z 6II, Z 7, Z 7II and Z fc. The column Source then says which list
 a row takes. For the D7500, D780, D850 and Z 30, which neither list
-names, a code is named only where both lists name it alike. A code whose
+names, a code is named only where both lists name it alike. For the
+sensitivities, rows 6, 7 and 35, the second list is the Z 7 and Z 7II's
+alone. On every other body a step is named where both lists name it
+alike, and agree on every lower step they share. A code whose
 documented meaning is none of the recording body's own choices has no
 name, and its row says why. A value chosen in two steps is written as
 its path, joined by ">" as under Under: Manual > Dark on light. A
@@ -511,26 +514,218 @@ page names each code.
 |  |  | menu block | 3 | JPEG Slot 1 - JPEG Slot 2 | documented only |
 | 5 | DX crop alert | menu block | 0 | OFF | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine |
 |  |  | menu block | 1 | ON | documented only |
-| 6 | Maximum sensitivity | 0x004E | 17 | no name | Z 30: 2 |
-|  |  | 0x004E | 21 | by the rule below | Z 7II: 6 |
-|  |  | 0x004E | 22 | no name | Z 5: 4 |
-|  |  | 0x004E | 25 | by the rule below | Z 7: 8 |
-|  |  | 0x004E | 33 | no name | D7500: 4, D780: 4, Z 30: 2, Z 50: 2, Z 6II: 6, Z fc: 6 |
-|  |  | 0x004E | 35 | no name | D850: 8 |
-|  |  | 0x004E | 37 | by the rule below | D6: 8, Z 6: 8 |
-|  |  | 0x004E | other | An ISO sensitivity, as the guide writes it: 25600, or Hi 0.3 to Hi 2.0. Named by the documentation's lists for the D6, and for the Z 7 and Z 7II. Elsewhere, no name | — |
-| 7 | Maximum sensitivity with flash | 0x004E | 1 | Same as without flash | D6: 8, D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z 7: 8, Z 7II: 6, Z fc: 6 |
-|  |  | 0x004E | 6 | no name | Z 6II: 6 |
-|  |  | 0x004E | other | Else an ISO sensitivity, as the guide writes it: 25600, or Hi 0.3 to Hi 2.0. Named by the documentation's lists for the D6, and for the Z 7 and Z 7II. Elsewhere, no name | — |
+| 6 | Maximum sensitivity | 0x004E, D6 | 1 | 200 | documented only |
+|  |  | 0x004E, D6 | 2 | 250 | documented only |
+|  |  | 0x004E, D6 | 3 | 280 | documented only |
+|  |  | 0x004E, D6 | 4 | 320 | documented only |
+|  |  | 0x004E, D6 | 5 | 400 | documented only |
+|  |  | 0x004E, D6 | 6 | 500 | documented only |
+|  |  | 0x004E, D6 | 7 | 560 | documented only |
+|  |  | 0x004E, D6 | 8 | 640 | documented only |
+|  |  | 0x004E, D6 | 9 | 800 | documented only |
+|  |  | 0x004E, D6 | 10 | 1000 | documented only |
+|  |  | 0x004E, D6 | 11 | 1100 | documented only |
+|  |  | 0x004E, D6 | 12 | 1250 | documented only |
+|  |  | 0x004E, D6 | 13 | 1600 | documented only |
+|  |  | 0x004E, D6 | 14 | 2000 | documented only |
+|  |  | 0x004E, D6 | 15 | 2200 | documented only |
+|  |  | 0x004E, D6 | 16 | 2500 | documented only |
+|  |  | 0x004E, D6 | 17 | 3200 | documented only |
+|  |  | 0x004E, D6 | 18 | 4000 | documented only |
+|  |  | 0x004E, D6 | 19 | 4500 | documented only |
+|  |  | 0x004E, D6 | 20 | 5000 | documented only |
+|  |  | 0x004E, D6 | 21 | 6400 | documented only |
+|  |  | 0x004E, D6 | 22 | 8000 | documented only |
+|  |  | 0x004E, D6 | 23 | 9000 | documented only |
+|  |  | 0x004E, D6 | 24 | 10000 | documented only |
+|  |  | 0x004E, D6 | 25 | 12800 | documented only |
+|  |  | 0x004E, D6 | 26 | 16000 | documented only |
+|  |  | 0x004E, D6 | 27 | 18000 | documented only |
+|  |  | 0x004E, D6 | 28 | 20000 | documented only |
+|  |  | 0x004E, D6 | 29 | 25600 | documented only |
+|  |  | 0x004E, D6 | 30 | 32000 | documented only |
+|  |  | 0x004E, D6 | 31 | 36000 | documented only |
+|  |  | 0x004E, D6 | 32 | 40000 | documented only |
+|  |  | 0x004E, D6 | 33 | 51200 | documented only |
+|  |  | 0x004E, D6 | 34 | 64000 | documented only |
+|  |  | 0x004E, D6 | 35 | 72000 | documented only |
+|  |  | 0x004E, D6 | 36 | no name | documented only |
+|  |  | 0x004E, D6 | 37 | 102400 | D6: 8 |
+|  |  | 0x004E, D6 | 38 | Hi 0.3 | documented only |
+|  |  | 0x004E, D6 | 39 | Hi 0.5 | documented only |
+|  |  | 0x004E, D6 | 40 | Hi 0.7 | documented only |
+|  |  | 0x004E, D6 | 41 | Hi 1.0 | documented only |
+|  |  | 0x004E, D6 | 42 | Hi 2.0 | documented only |
+|  |  | 0x004E, D6 | 43 | Hi 3.0 | documented only |
+|  |  | 0x004E, D6 | 44 | Hi 4.0 | documented only |
+|  |  | 0x004E, D6 | 45 | Hi 5.0 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 1 | 100 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 2 | 125 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 4 | 160 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 5 | 200 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 6 | 250 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 8 | 320 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 9 | 400 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 10 | 500 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 12 | 640 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 13 | 800 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 14 | 1000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 16 | 1250 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 17 | 1600 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 18 | 2000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 20 | 2500 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 21 | 3200 | Z 7II: 6 |
+|  |  | 0x004E, Z 7 and Z 7II | 22 | 4000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 24 | 5000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 25 | 6400 | Z 7: 8 |
+|  |  | 0x004E, Z 7 and Z 7II | 26 | 8000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 28 | 10000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 29 | 12800 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 30 | 16000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 32 | 20000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 33 | 25600 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 38 | Hi 0.3 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 39 | Hi 0.5 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 40 | Hi 0.7 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 41 | Hi 1.0 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 42 | Hi 2.0 | documented only |
+|  |  | 0x004E, other bodies | 17 | no name | Z 30: 2 |
+|  |  | 0x004E, other bodies | 22 | no name | Z 5: 4 |
+|  |  | 0x004E, other bodies | 33 | no name | D7500: 4, D780: 4, Z 30: 2, Z 50: 2, Z 6II: 6, Z fc: 6 |
+|  |  | 0x004E, other bodies | 35 | no name | D850: 8 |
+|  |  | 0x004E, other bodies | 37 | no name | Z 6: 8 |
+|  |  | 0x004E, other bodies | other | The documentation has two lists, the D6's and the Z 7 and Z 7II's. No step is named on another body. The two lists differ from their first step, so codes 38 to 42, Hi 0.3 to Hi 2.0 in both, are no evidence. The steps' numbers are the documentation's. The D6's code 36 has no name: the documentation writes 81200, which no guide prints and which is off the series of third steps. A sensitivity is written as the Z 9's guide writes one: 25600, and Hi 0.3 to Hi 2.0. The guides print the choices as a range, such as ISO 200 to Hi 5 in the D6's | — |
+| 7 | Maximum sensitivity with flash | 0x004E, D6 | 1 | Same as without flash | D6: 8 |
+|  |  | 0x004E, D6 | 2 | 200 | documented only |
+|  |  | 0x004E, D6 | 3 | 250 | documented only |
+|  |  | 0x004E, D6 | 5 | 320 | documented only |
+|  |  | 0x004E, D6 | 6 | 400 | documented only |
+|  |  | 0x004E, D6 | 7 | 500 | documented only |
+|  |  | 0x004E, D6 | 9 | 640 | documented only |
+|  |  | 0x004E, D6 | 10 | 800 | documented only |
+|  |  | 0x004E, D6 | 11 | 1000 | documented only |
+|  |  | 0x004E, D6 | 13 | 1250 | documented only |
+|  |  | 0x004E, D6 | 14 | 1600 | documented only |
+|  |  | 0x004E, D6 | 15 | 2000 | documented only |
+|  |  | 0x004E, D6 | 17 | 2500 | documented only |
+|  |  | 0x004E, D6 | 18 | 3200 | documented only |
+|  |  | 0x004E, D6 | 19 | 4000 | documented only |
+|  |  | 0x004E, D6 | 21 | 5000 | documented only |
+|  |  | 0x004E, D6 | 22 | 6400 | documented only |
+|  |  | 0x004E, D6 | 23 | 8000 | documented only |
+|  |  | 0x004E, D6 | 25 | 10000 | documented only |
+|  |  | 0x004E, D6 | 26 | 12800 | documented only |
+|  |  | 0x004E, D6 | 27 | 16000 | documented only |
+|  |  | 0x004E, D6 | 29 | 20000 | documented only |
+|  |  | 0x004E, D6 | 30 | 25600 | documented only |
+|  |  | 0x004E, D6 | 31 | 32000 | documented only |
+|  |  | 0x004E, D6 | 33 | 40000 | documented only |
+|  |  | 0x004E, D6 | 34 | 51200 | documented only |
+|  |  | 0x004E, D6 | 35 | 64000 | documented only |
+|  |  | 0x004E, D6 | 36 | 72000 | documented only |
+|  |  | 0x004E, D6 | 37 | no name | documented only |
+|  |  | 0x004E, D6 | 38 | 102400 | documented only |
+|  |  | 0x004E, D6 | 39 | Hi 0.3 | documented only |
+|  |  | 0x004E, D6 | 40 | Hi 0.5 | documented only |
+|  |  | 0x004E, D6 | 41 | Hi 0.7 | documented only |
+|  |  | 0x004E, D6 | 42 | Hi 1.0 | documented only |
+|  |  | 0x004E, D6 | 43 | Hi 2.0 | documented only |
+|  |  | 0x004E, D6 | 44 | Hi 3.0 | documented only |
+|  |  | 0x004E, D6 | 45 | Hi 4.0 | documented only |
+|  |  | 0x004E, D6 | 46 | Hi 5.0 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 1 | Same as without flash | Z 7: 8, Z 7II: 6 |
+|  |  | 0x004E, Z 7 and Z 7II | 2 | 100 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 3 | 125 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 5 | 160 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 6 | 200 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 7 | 250 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 9 | 320 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 10 | 400 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 11 | 500 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 13 | 640 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 14 | 800 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 15 | 1000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 17 | 1250 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 18 | 1600 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 19 | 2000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 21 | 2500 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 22 | 3200 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 23 | 4000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 25 | 5000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 26 | 6400 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 27 | 8000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 29 | 10000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 30 | 12800 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 31 | 16000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 33 | 20000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 34 | 25600 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 39 | Hi 0.3 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 40 | Hi 0.5 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 41 | Hi 0.7 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 42 | Hi 1.0 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 43 | Hi 2.0 | documented only |
+|  |  | 0x004E, other bodies | 1 | Same as without flash | D7500: 4, D780: 4, D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6: 8, Z fc: 6 |
+|  |  | 0x004E, other bodies | 6 | no name | Z 6II: 6 |
+|  |  | 0x004E, other bodies | other | The documentation has two lists, the D6's and the Z 7 and Z 7II's. On another body only Same as without flash is named: the two lists differ from their first step. The steps' numbers are the documentation's. The D6's code 37 has no name: the documentation writes 81200, which no guide prints and which is off the series of third steps. A sensitivity is written as the Z 9's guide writes one: 25600, and Hi 0.3 to Hi 2.0. The guides print the choices as a range, such as ISO 200 to Hi 5 in the D6's | — |
 | 8 | Minimum shutter speed | menu block | — | not read: the documentation gives no format | — |
 |  |  | 0x004E | 1 | no name | Z 6: 8 |
 |  |  | 0x004E | 2 | no name | Z 6II: 6 |
 |  |  | 0x004E | 3 | Auto | D6: 8, D7500: 4, D780: 4, Z 30: 2, Z 5: 4, Z 50: 2, Z 7II: 6, Z fc: 4 |
-|  |  | 0x004E | 20 | by the rule below | Z 7: 8 |
-|  |  | 0x004E | 24 | by the rule below | D850: 8 |
-|  |  | 0x004E | 25 | by the rule below | Z 30: 2 |
-|  |  | 0x004E | 30 | by the rule below | Z fc: 2 |
-|  |  | 0x004E | other | Else a shutter speed, as the guide writes it: 1/4000 s, 30 s. Codes 1, 2, 4 and 5, Auto made slower or faster, have no name: the guide shows a scale | — |
+|  |  | 0x004E | 4 | no name | documented only |
+|  |  | 0x004E | 5 | no name | documented only |
+|  |  | 0x004E | 6 | 1/4000 s | documented only |
+|  |  | 0x004E | 7 | 1/3200 s | documented only |
+|  |  | 0x004E | 8 | 1/2500 s | documented only |
+|  |  | 0x004E | 9 | 1/2000 s | documented only |
+|  |  | 0x004E | 10 | 1/1600 s | documented only |
+|  |  | 0x004E | 11 | 1/1250 s | documented only |
+|  |  | 0x004E | 12 | 1/1000 s | documented only |
+|  |  | 0x004E | 13 | 1/800 s | documented only |
+|  |  | 0x004E | 14 | 1/640 s | documented only |
+|  |  | 0x004E | 15 | 1/500 s | documented only |
+|  |  | 0x004E | 16 | 1/400 s | documented only |
+|  |  | 0x004E | 17 | 1/320 s | documented only |
+|  |  | 0x004E | 18 | 1/250 s | documented only |
+|  |  | 0x004E | 19 | 1/200 s | documented only |
+|  |  | 0x004E | 20 | 1/160 s | Z 7: 8 |
+|  |  | 0x004E | 21 | 1/125 s | documented only |
+|  |  | 0x004E | 22 | 1/100 s | documented only |
+|  |  | 0x004E | 23 | 1/80 s | documented only |
+|  |  | 0x004E | 24 | 1/60 s | D850: 8 |
+|  |  | 0x004E | 25 | 1/50 s | Z 30: 2 |
+|  |  | 0x004E | 26 | 1/40 s | documented only |
+|  |  | 0x004E | 27 | 1/30 s | documented only |
+|  |  | 0x004E | 28 | 1/25 s | documented only |
+|  |  | 0x004E | 29 | 1/20 s | documented only |
+|  |  | 0x004E | 30 | 1/15 s | Z fc: 2 |
+|  |  | 0x004E | 31 | 1/13 s | documented only |
+|  |  | 0x004E | 32 | 1/10 s | documented only |
+|  |  | 0x004E | 33 | 1/8 s | documented only |
+|  |  | 0x004E | 34 | 1/6 s | documented only |
+|  |  | 0x004E | 35 | 1/5 s | documented only |
+|  |  | 0x004E | 36 | 1/4 s | documented only |
+|  |  | 0x004E | 37 | 1/3 s | documented only |
+|  |  | 0x004E | 38 | 1/2.5 s | documented only |
+|  |  | 0x004E | 39 | 1/2 s | documented only |
+|  |  | 0x004E | 40 | 1/1.6 s | documented only |
+|  |  | 0x004E | 41 | 1/1.3 s | documented only |
+|  |  | 0x004E | 42 | 1 s | documented only |
+|  |  | 0x004E | 43 | 1.3 s | documented only |
+|  |  | 0x004E | 44 | 1.6 s | documented only |
+|  |  | 0x004E | 45 | 2 s | documented only |
+|  |  | 0x004E | 46 | 2.5 s | documented only |
+|  |  | 0x004E | 47 | 3 s | documented only |
+|  |  | 0x004E | 48 | 4 s | documented only |
+|  |  | 0x004E | 49 | 5 s | documented only |
+|  |  | 0x004E | 50 | 6 s | documented only |
+|  |  | 0x004E | 51 | 8 s | documented only |
+|  |  | 0x004E | 52 | 10 s | documented only |
+|  |  | 0x004E | 53 | 13 s | documented only |
+|  |  | 0x004E | 54 | 15 s | documented only |
+|  |  | 0x004E | 55 | 20 s | documented only |
+|  |  | 0x004E | 56 | 25 s | documented only |
+|  |  | 0x004E | 57 | 30 s | documented only |
+|  |  | 0x004E | other | Codes 1, 2, 4 and 5 are Auto made slower or faster in the documentation. The guide shows them on a scale, with no words: no name. A speed is written as the Z 7/Z 6 guide writes its range: 1/4000 s to 30 s | — |
 | 9 | Diffraction compensation | menu block | 0 | OFF | documented only |
 |  |  | menu block | 1 | ON | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
 | 10 | Portrait impression balance | menu block | 0 | Off | Z 8 at 01.00: 3, Z6III at 01.00: 12 |
@@ -567,21 +762,57 @@ page names each code.
 |  |  | menu block | 2 | Flash bracketing | documented only |
 |  |  | menu block | 3 | WB bracketing | documented only |
 |  |  | menu block | 4 | ADL bracketing | documented only |
-| 17 | Number of shots | 0x004E | 19 | by the rule below | D6: 8, D780: 4, Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
-|  |  | 0x004E | other | The list depends on the bracketing set, by the documentation. Names as the Z 30's guide writes them: +3F, -3F, +2F, -2F, 3F, 5F, 7F, 9F; B3F, A3F, B2F, A2F for white balance; 0F for disabled | — |
+| 17 | Number of shots | 0x004E | 1 | B3F (Z 30) | documented only |
+|  |  | 0x004E | 2 | A3F (Z 30) | documented only |
+|  |  | 0x004E | 3 | B2F (Z 30) | documented only |
+|  |  | 0x004E | 4 | A2F (Z 30) | documented only |
+|  |  | 0x004E | 5 | 0F | documented only |
+|  |  | 0x004E | 6 | 3F | documented only |
+|  |  | 0x004E | 7 | 5F | documented only |
+|  |  | 0x004E | 8 | 7F | documented only |
+|  |  | 0x004E | 9 | 9F | documented only |
+|  |  | 0x004E | 10 | no name | documented only |
+|  |  | 0x004E | 11 | no name | documented only |
+|  |  | 0x004E | 12 | no name | documented only |
+|  |  | 0x004E | 13 | no name | documented only |
+|  |  | 0x004E | 14 | no name | documented only |
+|  |  | 0x004E | 15 | +3F (Z 30) | documented only |
+|  |  | 0x004E | 16 | -3F (Z 30) | documented only |
+|  |  | 0x004E | 17 | +2F (Z 30) | documented only |
+|  |  | 0x004E | 18 | -2F (Z 30) | documented only |
+|  |  | 0x004E | 19 | 0F | D6: 8, D780: 4, Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
+|  |  | 0x004E | 20 | 3F | documented only |
+|  |  | 0x004E | 21 | 5F | documented only |
+|  |  | 0x004E | 22 | 7F | documented only |
+|  |  | 0x004E | 23 | 9F | documented only |
+|  |  | 0x004E | other | By the documentation, codes 1 to 9 are for white balance bracketing and 10 to 14 for ADL bracketing. Codes 15 to 23 are for AE and flash bracketing. Code 19 is disabled for AE and flash bracketing and not applicable for white balance: 0F. For ADL bracketing the documentation reads only the low four bits, so the code a file holds is not known: no name. Names as the Z 9's guide writes them, and the Z 30's where the Z 9's lacks them | — |
 |  |  | menu block | 0 | 0F | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine |
+|  |  | menu block | 2 | no name | documented only |
 |  |  | menu block | 3 | 3F | Z6III at 01.00: 12 |
+|  |  | menu block | 4 | no name | documented only |
 |  |  | menu block | 5 | 5F | documented only |
 |  |  | menu block | 7 | 7F | documented only |
 |  |  | menu block | 9 | 9F | documented only |
-|  |  | menu block | other | The number of shots, then F. 2 and 4 have no name: the guides print 2F only for ADL bracketing | — |
+|  |  | menu block | other | The documentation lists the codes for AE and flash bracketing alone. So a code is named only where the bracketing set is AE and flash, AE or flash bracketing. Codes 2 and 4 have no name: the guides print 2F only for ADL bracketing | — |
 | 18 | Increment | 0x004E | 1 | 0.3 | documented only |
+|  |  | 0x004E | 3 | no name | documented only |
 |  |  | 0x004E | 4 | 1.0 | D6: 8, D780: 4, Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 5 | 2.0 | documented only |
 |  |  | 0x004E | 6 | 3.0 | documented only |
-|  |  | 0x004E | other | By the documentation's list for AE and flash bracketing. 0.5, code 3, is printed by no guide read. Its list for white balance bracketing is written 1, 2, 3 in the Z 30's guide | — |
-|  |  | menu block | 3 | by the rule below | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
-|  |  | menu block | other | The same, by the menu block's list. 0.5, 1.5 and 2.5 have no name | — |
+|  |  | 0x004E | other | The documentation lists the increments for AE and flash bracketing alone. So a code is named only where the bracketing set is AE and flash, AE or flash bracketing. The guides list the increments only at 1/3 EV steps: 0.3, 0.7, 1.0, 2.0 and 3.0. So 0.5, code 3, has no name. The documentation gives no code for 0.7, and no list for white balance bracketing | — |
+|  |  | menu block | 0 | 0.3 | documented only |
+|  |  | menu block | 1 | no name | documented only |
+|  |  | menu block | 2 | 0.7 | documented only |
+|  |  | menu block | 3 | 1.0 | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
+|  |  | menu block | 4 | 2.0 | documented only |
+|  |  | menu block | 5 | 3.0 | documented only |
+|  |  | menu block | 6 | 1.3 | documented only |
+|  |  | menu block | 7 | no name | documented only |
+|  |  | menu block | 8 | 1.7 | documented only |
+|  |  | menu block | 9 | 2.3 | documented only |
+|  |  | menu block | 10 | no name | documented only |
+|  |  | menu block | 11 | 2.7 | documented only |
+|  |  | menu block | other | The same rule holds for the menu block's list. The guides list the increments only at 1/3 EV steps, so 0.5, 1.5 and 2.5 have no name | — |
 | 19 | Amount | 0x004E | 0 | no name | D6: 8, D780: 4, Z 30: 4, Z 5: 4, Z 6II: 6, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | other | A sequence of amounts by the documentation's list, such as off, low, normal. The guides name single amounts (L, N, H, H1, H2, AUTO), not sequences: no name | — |
 | 20 | Number of shots | menu block | 2 | by the rule below | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine, Z6III at 01.00: 12 |
@@ -620,10 +851,102 @@ page names each code.
 |  |  | menu block | 4 | ProRes 422 HQ 10-bit (MOV) | documented only |
 |  |  | menu block | 5 | ProRes RAW HQ 12-bit (MOV) | documented only |
 |  |  | menu block | 6 | N-RAW 12-bit (NEV) | documented only |
-| 35 | Maximum sensitivity | 0x004E | 29 | by the rule below | D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
-|  |  | 0x004E | 33 | no name | D7500: 4, D780: 4, Z 6: 8 |
-|  |  | 0x004E | 37 | by the rule below | D6: 8 |
-|  |  | 0x004E | other | An ISO sensitivity, as the guide writes it: 25600, or Hi 0.3 to Hi 2.0. Named by the documentation's lists for the D6, and for the Z 7 and Z 7II. Elsewhere, no name | — |
+| 35 | Maximum sensitivity | 0x004E, D6 | 1 | 200 | documented only |
+|  |  | 0x004E, D6 | 2 | 250 | documented only |
+|  |  | 0x004E, D6 | 3 | 280 | documented only |
+|  |  | 0x004E, D6 | 4 | 320 | documented only |
+|  |  | 0x004E, D6 | 5 | 400 | documented only |
+|  |  | 0x004E, D6 | 6 | 500 | documented only |
+|  |  | 0x004E, D6 | 7 | 560 | documented only |
+|  |  | 0x004E, D6 | 8 | 640 | documented only |
+|  |  | 0x004E, D6 | 9 | 800 | documented only |
+|  |  | 0x004E, D6 | 10 | 1000 | documented only |
+|  |  | 0x004E, D6 | 11 | 1100 | documented only |
+|  |  | 0x004E, D6 | 12 | 1250 | documented only |
+|  |  | 0x004E, D6 | 13 | 1600 | documented only |
+|  |  | 0x004E, D6 | 14 | 2000 | documented only |
+|  |  | 0x004E, D6 | 15 | 2200 | documented only |
+|  |  | 0x004E, D6 | 16 | 2500 | documented only |
+|  |  | 0x004E, D6 | 17 | 3200 | documented only |
+|  |  | 0x004E, D6 | 18 | 4000 | documented only |
+|  |  | 0x004E, D6 | 19 | 4500 | documented only |
+|  |  | 0x004E, D6 | 20 | 5000 | documented only |
+|  |  | 0x004E, D6 | 21 | 6400 | documented only |
+|  |  | 0x004E, D6 | 22 | 8000 | documented only |
+|  |  | 0x004E, D6 | 23 | 9000 | documented only |
+|  |  | 0x004E, D6 | 24 | 10000 | documented only |
+|  |  | 0x004E, D6 | 25 | 12800 | documented only |
+|  |  | 0x004E, D6 | 26 | 16000 | documented only |
+|  |  | 0x004E, D6 | 27 | 18000 | documented only |
+|  |  | 0x004E, D6 | 28 | 20000 | documented only |
+|  |  | 0x004E, D6 | 29 | 25600 | documented only |
+|  |  | 0x004E, D6 | 30 | 32000 | documented only |
+|  |  | 0x004E, D6 | 31 | 36000 | documented only |
+|  |  | 0x004E, D6 | 32 | 40000 | documented only |
+|  |  | 0x004E, D6 | 33 | 51200 | documented only |
+|  |  | 0x004E, D6 | 34 | 64000 | documented only |
+|  |  | 0x004E, D6 | 35 | 72000 | documented only |
+|  |  | 0x004E, D6 | 36 | no name | documented only |
+|  |  | 0x004E, D6 | 37 | 102400 | D6: 8 |
+|  |  | 0x004E, D6 | 38 | Hi 0.3 | documented only |
+|  |  | 0x004E, D6 | 39 | Hi 0.5 | documented only |
+|  |  | 0x004E, D6 | 40 | Hi 0.7 | documented only |
+|  |  | 0x004E, D6 | 41 | Hi 1.0 | documented only |
+|  |  | 0x004E, D6 | 42 | Hi 2.0 | documented only |
+|  |  | 0x004E, D6 | 43 | Hi 3.0 | documented only |
+|  |  | 0x004E, D6 | 44 | Hi 4.0 | documented only |
+|  |  | 0x004E, D6 | 45 | Hi 5.0 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 1 | 200 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 2 | 250 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 4 | 320 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 5 | 400 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 6 | 500 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 8 | 640 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 9 | 800 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 10 | 1000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 12 | 1250 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 13 | 1600 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 14 | 2000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 16 | 2500 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 17 | 3200 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 18 | 4000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 20 | 5000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 21 | 6400 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 22 | 8000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 24 | 10000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 25 | 12800 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 26 | 16000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 28 | 20000 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 29 | 25600 | Z 7: 8, Z 7II: 6 |
+|  |  | 0x004E, Z 7 and Z 7II | 34 | Hi 0.3 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 35 | Hi 0.5 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 36 | Hi 0.7 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 37 | Hi 1.0 | documented only |
+|  |  | 0x004E, Z 7 and Z 7II | 38 | Hi 2.0 | documented only |
+|  |  | 0x004E, other bodies | 1 | 200 | documented only |
+|  |  | 0x004E, other bodies | 2 | 250 | documented only |
+|  |  | 0x004E, other bodies | 4 | 320 | documented only |
+|  |  | 0x004E, other bodies | 5 | 400 | documented only |
+|  |  | 0x004E, other bodies | 6 | 500 | documented only |
+|  |  | 0x004E, other bodies | 8 | 640 | documented only |
+|  |  | 0x004E, other bodies | 9 | 800 | documented only |
+|  |  | 0x004E, other bodies | 10 | 1000 | documented only |
+|  |  | 0x004E, other bodies | 12 | 1250 | documented only |
+|  |  | 0x004E, other bodies | 13 | 1600 | documented only |
+|  |  | 0x004E, other bodies | 14 | 2000 | documented only |
+|  |  | 0x004E, other bodies | 16 | 2500 | documented only |
+|  |  | 0x004E, other bodies | 17 | 3200 | documented only |
+|  |  | 0x004E, other bodies | 18 | 4000 | documented only |
+|  |  | 0x004E, other bodies | 20 | 5000 | documented only |
+|  |  | 0x004E, other bodies | 21 | 6400 | documented only |
+|  |  | 0x004E, other bodies | 22 | 8000 | documented only |
+|  |  | 0x004E, other bodies | 24 | 10000 | documented only |
+|  |  | 0x004E, other bodies | 25 | 12800 | documented only |
+|  |  | 0x004E, other bodies | 26 | 16000 | documented only |
+|  |  | 0x004E, other bodies | 28 | 20000 | documented only |
+|  |  | 0x004E, other bodies | 29 | 25600 | D850: 8, Z 30: 4, Z 5: 4, Z 50: 2, Z 6II: 6, Z fc: 6 |
+|  |  | 0x004E, other bodies | 33 | no name | D7500: 4, D780: 4, Z 6: 8 |
+|  |  | 0x004E, other bodies | other | The documentation has two lists, the D6's and the Z 7 and Z 7II's. On another body the codes both lists give from 1 to 29 are named: the two lists agree on each of them. Both start at ISO 200, as every guide's range does. The steps' numbers are the documentation's. The D6's code 36 has no name: the documentation writes 81200, which no guide prints and which is off the series of third steps. A sensitivity is written as the Z 9's guide writes one: 25600, and Hi 0.3 to Hi 2.0. The guides print the choices as a range, such as ISO 200 to Hi 5 in the D6's | — |
 | 36 | Auto ISO control (mode M) | 0x004E | 1 | ON | D780: 4, Z 30: 2, Z 5: 4, Z 50: 2, Z 6: 8, Z 6II: 6, Z 7: 8, Z 7II: 6, Z fc: 6 |
 |  |  | 0x004E | 2 | OFF | D6: 8, D7500: 4, D850: 8, Z 30: 2 |
 | 37 | Video flicker reduction | menu block | 0 | Auto | Z 8 at 01.00: 3, Z 9 at 01.00: 3, Z 9 at 05.30: 19 of mine |

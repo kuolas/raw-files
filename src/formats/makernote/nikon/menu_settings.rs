@@ -98,6 +98,10 @@ const ALL: u16 = NAMED | OTHER;
 /// lists of their own.
 const Z_LIST: u16 = Z5 | Z50 | Z6 | Z6II | Z7 | Z7II | ZFC;
 
+/// The Z 7 and Z 7II, for which the documentation gives the lists of
+/// sensitivities of their own (the settings page's rows 6, 7 and 35).
+const Z7_LIST: u16 = Z7 | Z7II;
+
 /// Each body the pages name: the Model its files record, and its bit.
 const BODIES: &[(&str, u16)] = &[
     ("NIKON D6", D6),
@@ -184,13 +188,19 @@ pub(super) fn read(record: &[u8], order: ByteOrder, model: Option<&str>) -> Menu
         }
     }
     read.sort_unstable_by_key(|&(item, _, _)| item);
+    // The documentation lists the bracketing increments for AE and flash
+    // bracketing alone: codes 1 to 3 of the bracketing set.
+    let exposure_bracketing = read.iter().any(|&(item, _, value)| {
+        item == MenuItem::AutoBracketingSet && matches!(value, Some(1..=3))
+    });
     let settings = read
         .into_iter()
         .filter_map(|(item, tag, value)| Some((item, tag, value?)))
         .map(|(item, tag, value)| {
             let setting =
                 MenuSetting::new(item, i64::from(value), MenuSettingOrigin::SettingsRecord);
-            match name(tag, value, body) {
+            let listed = item != MenuItem::AutoBracketingIncrement || exposure_bracketing;
+            match name(tag, value, body).filter(|_| listed) {
                 Some(name) => setting.with_value_name(name),
                 None => setting,
             }
@@ -406,11 +416,242 @@ const TAGS: &[Tag] = &[
 /// sorted by tag and code: the settings page's values (section 4) and
 /// the roles page's lists (section 3).
 const NAMES: &[Name] = &[
+    Name::new(0x0001, 1, D6, "200"),
+    Name::new(0x0001, 1, Z7_LIST, "100"),
+    Name::new(0x0001, 2, D6, "250"),
+    Name::new(0x0001, 2, Z7_LIST, "125"),
+    Name::new(0x0001, 3, D6, "280"),
+    Name::new(0x0001, 4, D6, "320"),
+    Name::new(0x0001, 4, Z7_LIST, "160"),
+    Name::new(0x0001, 5, D6, "400"),
+    Name::new(0x0001, 5, Z7_LIST, "200"),
+    Name::new(0x0001, 6, D6, "500"),
+    Name::new(0x0001, 6, Z7_LIST, "250"),
+    Name::new(0x0001, 7, D6, "560"),
+    Name::new(0x0001, 8, D6, "640"),
+    Name::new(0x0001, 8, Z7_LIST, "320"),
+    Name::new(0x0001, 9, D6, "800"),
+    Name::new(0x0001, 9, Z7_LIST, "400"),
+    Name::new(0x0001, 10, D6, "1000"),
+    Name::new(0x0001, 10, Z7_LIST, "500"),
+    Name::new(0x0001, 11, D6, "1100"),
+    Name::new(0x0001, 12, D6, "1250"),
+    Name::new(0x0001, 12, Z7_LIST, "640"),
+    Name::new(0x0001, 13, D6, "1600"),
+    Name::new(0x0001, 13, Z7_LIST, "800"),
+    Name::new(0x0001, 14, D6, "2000"),
+    Name::new(0x0001, 14, Z7_LIST, "1000"),
+    Name::new(0x0001, 15, D6, "2200"),
+    Name::new(0x0001, 16, D6, "2500"),
+    Name::new(0x0001, 16, Z7_LIST, "1250"),
+    Name::new(0x0001, 17, D6, "3200"),
+    Name::new(0x0001, 17, Z7_LIST, "1600"),
+    Name::new(0x0001, 18, D6, "4000"),
+    Name::new(0x0001, 18, Z7_LIST, "2000"),
+    Name::new(0x0001, 19, D6, "4500"),
+    Name::new(0x0001, 20, D6, "5000"),
+    Name::new(0x0001, 20, Z7_LIST, "2500"),
+    Name::new(0x0001, 21, D6, "6400"),
+    Name::new(0x0001, 21, Z7_LIST, "3200"),
+    Name::new(0x0001, 22, D6, "8000"),
+    Name::new(0x0001, 22, Z7_LIST, "4000"),
+    Name::new(0x0001, 23, D6, "9000"),
+    Name::new(0x0001, 24, D6, "10000"),
+    Name::new(0x0001, 24, Z7_LIST, "5000"),
+    Name::new(0x0001, 25, D6, "12800"),
+    Name::new(0x0001, 25, Z7_LIST, "6400"),
+    Name::new(0x0001, 26, D6, "16000"),
+    Name::new(0x0001, 26, Z7_LIST, "8000"),
+    Name::new(0x0001, 27, D6, "18000"),
+    Name::new(0x0001, 28, D6, "20000"),
+    Name::new(0x0001, 28, Z7_LIST, "10000"),
+    Name::new(0x0001, 29, D6, "25600"),
+    Name::new(0x0001, 29, Z7_LIST, "12800"),
+    Name::new(0x0001, 30, D6, "32000"),
+    Name::new(0x0001, 30, Z7_LIST, "16000"),
+    Name::new(0x0001, 31, D6, "36000"),
+    Name::new(0x0001, 32, D6, "40000"),
+    Name::new(0x0001, 32, Z7_LIST, "20000"),
+    Name::new(0x0001, 33, D6, "51200"),
+    Name::new(0x0001, 33, Z7_LIST, "25600"),
+    Name::new(0x0001, 34, D6, "64000"),
+    Name::new(0x0001, 35, D6, "72000"),
+    Name::new(0x0001, 37, D6, "102400"),
+    Name::new(0x0001, 38, D6 | Z7_LIST, "Hi 0.3"),
+    Name::new(0x0001, 39, D6 | Z7_LIST, "Hi 0.5"),
+    Name::new(0x0001, 40, D6 | Z7_LIST, "Hi 0.7"),
+    Name::new(0x0001, 41, D6 | Z7_LIST, "Hi 1.0"),
+    Name::new(0x0001, 42, D6 | Z7_LIST, "Hi 2.0"),
+    Name::new(0x0001, 43, D6, "Hi 3.0"),
+    Name::new(0x0001, 44, D6, "Hi 4.0"),
+    Name::new(0x0001, 45, D6, "Hi 5.0"),
     Name::new(0x0002, 1, ALL, "Same as without flash"),
+    Name::new(0x0002, 2, D6, "200"),
+    Name::new(0x0002, 2, Z7_LIST, "100"),
+    Name::new(0x0002, 3, D6, "250"),
+    Name::new(0x0002, 3, Z7_LIST, "125"),
+    Name::new(0x0002, 5, D6, "320"),
+    Name::new(0x0002, 5, Z7_LIST, "160"),
+    Name::new(0x0002, 6, D6, "400"),
+    Name::new(0x0002, 6, Z7_LIST, "200"),
+    Name::new(0x0002, 7, D6, "500"),
+    Name::new(0x0002, 7, Z7_LIST, "250"),
+    Name::new(0x0002, 9, D6, "640"),
+    Name::new(0x0002, 9, Z7_LIST, "320"),
+    Name::new(0x0002, 10, D6, "800"),
+    Name::new(0x0002, 10, Z7_LIST, "400"),
+    Name::new(0x0002, 11, D6, "1000"),
+    Name::new(0x0002, 11, Z7_LIST, "500"),
+    Name::new(0x0002, 13, D6, "1250"),
+    Name::new(0x0002, 13, Z7_LIST, "640"),
+    Name::new(0x0002, 14, D6, "1600"),
+    Name::new(0x0002, 14, Z7_LIST, "800"),
+    Name::new(0x0002, 15, D6, "2000"),
+    Name::new(0x0002, 15, Z7_LIST, "1000"),
+    Name::new(0x0002, 17, D6, "2500"),
+    Name::new(0x0002, 17, Z7_LIST, "1250"),
+    Name::new(0x0002, 18, D6, "3200"),
+    Name::new(0x0002, 18, Z7_LIST, "1600"),
+    Name::new(0x0002, 19, D6, "4000"),
+    Name::new(0x0002, 19, Z7_LIST, "2000"),
+    Name::new(0x0002, 21, D6, "5000"),
+    Name::new(0x0002, 21, Z7_LIST, "2500"),
+    Name::new(0x0002, 22, D6, "6400"),
+    Name::new(0x0002, 22, Z7_LIST, "3200"),
+    Name::new(0x0002, 23, D6, "8000"),
+    Name::new(0x0002, 23, Z7_LIST, "4000"),
+    Name::new(0x0002, 25, D6, "10000"),
+    Name::new(0x0002, 25, Z7_LIST, "5000"),
+    Name::new(0x0002, 26, D6, "12800"),
+    Name::new(0x0002, 26, Z7_LIST, "6400"),
+    Name::new(0x0002, 27, D6, "16000"),
+    Name::new(0x0002, 27, Z7_LIST, "8000"),
+    Name::new(0x0002, 29, D6, "20000"),
+    Name::new(0x0002, 29, Z7_LIST, "10000"),
+    Name::new(0x0002, 30, D6, "25600"),
+    Name::new(0x0002, 30, Z7_LIST, "12800"),
+    Name::new(0x0002, 31, D6, "32000"),
+    Name::new(0x0002, 31, Z7_LIST, "16000"),
+    Name::new(0x0002, 33, D6, "40000"),
+    Name::new(0x0002, 33, Z7_LIST, "20000"),
+    Name::new(0x0002, 34, D6, "51200"),
+    Name::new(0x0002, 34, Z7_LIST, "25600"),
+    Name::new(0x0002, 35, D6, "64000"),
+    Name::new(0x0002, 36, D6, "72000"),
+    Name::new(0x0002, 38, D6, "102400"),
+    Name::new(0x0002, 39, D6 | Z7_LIST, "Hi 0.3"),
+    Name::new(0x0002, 40, D6 | Z7_LIST, "Hi 0.5"),
+    Name::new(0x0002, 41, D6 | Z7_LIST, "Hi 0.7"),
+    Name::new(0x0002, 42, D6 | Z7_LIST, "Hi 1.0"),
+    Name::new(0x0002, 43, D6 | Z7_LIST, "Hi 2.0"),
+    Name::new(0x0002, 44, D6, "Hi 3.0"),
+    Name::new(0x0002, 45, D6, "Hi 4.0"),
+    Name::new(0x0002, 46, D6, "Hi 5.0"),
     Name::new(0x0003, 3, ALL, "Auto"),
+    Name::new(0x0003, 6, ALL, "1/4000 s"),
+    Name::new(0x0003, 7, ALL, "1/3200 s"),
+    Name::new(0x0003, 8, ALL, "1/2500 s"),
+    Name::new(0x0003, 9, ALL, "1/2000 s"),
+    Name::new(0x0003, 10, ALL, "1/1600 s"),
+    Name::new(0x0003, 11, ALL, "1/1250 s"),
+    Name::new(0x0003, 12, ALL, "1/1000 s"),
+    Name::new(0x0003, 13, ALL, "1/800 s"),
+    Name::new(0x0003, 14, ALL, "1/640 s"),
+    Name::new(0x0003, 15, ALL, "1/500 s"),
+    Name::new(0x0003, 16, ALL, "1/400 s"),
+    Name::new(0x0003, 17, ALL, "1/320 s"),
+    Name::new(0x0003, 18, ALL, "1/250 s"),
+    Name::new(0x0003, 19, ALL, "1/200 s"),
+    Name::new(0x0003, 20, ALL, "1/160 s"),
+    Name::new(0x0003, 21, ALL, "1/125 s"),
+    Name::new(0x0003, 22, ALL, "1/100 s"),
+    Name::new(0x0003, 23, ALL, "1/80 s"),
+    Name::new(0x0003, 24, ALL, "1/60 s"),
+    Name::new(0x0003, 25, ALL, "1/50 s"),
+    Name::new(0x0003, 26, ALL, "1/40 s"),
+    Name::new(0x0003, 27, ALL, "1/30 s"),
+    Name::new(0x0003, 28, ALL, "1/25 s"),
+    Name::new(0x0003, 29, ALL, "1/20 s"),
+    Name::new(0x0003, 30, ALL, "1/15 s"),
+    Name::new(0x0003, 31, ALL, "1/13 s"),
+    Name::new(0x0003, 32, ALL, "1/10 s"),
+    Name::new(0x0003, 33, ALL, "1/8 s"),
+    Name::new(0x0003, 34, ALL, "1/6 s"),
+    Name::new(0x0003, 35, ALL, "1/5 s"),
+    Name::new(0x0003, 36, ALL, "1/4 s"),
+    Name::new(0x0003, 37, ALL, "1/3 s"),
+    Name::new(0x0003, 38, ALL, "1/2.5 s"),
+    Name::new(0x0003, 39, ALL, "1/2 s"),
+    Name::new(0x0003, 40, ALL, "1/1.6 s"),
+    Name::new(0x0003, 41, ALL, "1/1.3 s"),
+    Name::new(0x0003, 42, ALL, "1 s"),
+    Name::new(0x0003, 43, ALL, "1.3 s"),
+    Name::new(0x0003, 44, ALL, "1.6 s"),
+    Name::new(0x0003, 45, ALL, "2 s"),
+    Name::new(0x0003, 46, ALL, "2.5 s"),
+    Name::new(0x0003, 47, ALL, "3 s"),
+    Name::new(0x0003, 48, ALL, "4 s"),
+    Name::new(0x0003, 49, ALL, "5 s"),
+    Name::new(0x0003, 50, ALL, "6 s"),
+    Name::new(0x0003, 51, ALL, "8 s"),
+    Name::new(0x0003, 52, ALL, "10 s"),
+    Name::new(0x0003, 53, ALL, "13 s"),
+    Name::new(0x0003, 54, ALL, "15 s"),
+    Name::new(0x0003, 55, ALL, "20 s"),
+    Name::new(0x0003, 56, ALL, "25 s"),
+    Name::new(0x0003, 57, ALL, "30 s"),
     Name::new(0x000B, 1, ALL, "ON"),
     Name::new(0x000B, 2, ALL, "OFF"),
     Name::new(0x000C, 1, ALL, "On"),
+    Name::new(0x000D, 1, ALL, "200"),
+    Name::new(0x000D, 2, ALL, "250"),
+    Name::new(0x000D, 3, D6, "280"),
+    Name::new(0x000D, 4, ALL, "320"),
+    Name::new(0x000D, 5, ALL, "400"),
+    Name::new(0x000D, 6, ALL, "500"),
+    Name::new(0x000D, 7, D6, "560"),
+    Name::new(0x000D, 8, ALL, "640"),
+    Name::new(0x000D, 9, ALL, "800"),
+    Name::new(0x000D, 10, ALL, "1000"),
+    Name::new(0x000D, 11, D6, "1100"),
+    Name::new(0x000D, 12, ALL, "1250"),
+    Name::new(0x000D, 13, ALL, "1600"),
+    Name::new(0x000D, 14, ALL, "2000"),
+    Name::new(0x000D, 15, D6, "2200"),
+    Name::new(0x000D, 16, ALL, "2500"),
+    Name::new(0x000D, 17, ALL, "3200"),
+    Name::new(0x000D, 18, ALL, "4000"),
+    Name::new(0x000D, 19, D6, "4500"),
+    Name::new(0x000D, 20, ALL, "5000"),
+    Name::new(0x000D, 21, ALL, "6400"),
+    Name::new(0x000D, 22, ALL, "8000"),
+    Name::new(0x000D, 23, D6, "9000"),
+    Name::new(0x000D, 24, ALL, "10000"),
+    Name::new(0x000D, 25, ALL, "12800"),
+    Name::new(0x000D, 26, ALL, "16000"),
+    Name::new(0x000D, 27, D6, "18000"),
+    Name::new(0x000D, 28, ALL, "20000"),
+    Name::new(0x000D, 29, ALL, "25600"),
+    Name::new(0x000D, 30, D6, "32000"),
+    Name::new(0x000D, 31, D6, "36000"),
+    Name::new(0x000D, 32, D6, "40000"),
+    Name::new(0x000D, 33, D6, "51200"),
+    Name::new(0x000D, 34, D6, "64000"),
+    Name::new(0x000D, 34, Z7_LIST, "Hi 0.3"),
+    Name::new(0x000D, 35, D6, "72000"),
+    Name::new(0x000D, 35, Z7_LIST, "Hi 0.5"),
+    Name::new(0x000D, 36, Z7_LIST, "Hi 0.7"),
+    Name::new(0x000D, 37, D6, "102400"),
+    Name::new(0x000D, 37, Z7_LIST, "Hi 1.0"),
+    Name::new(0x000D, 38, D6, "Hi 0.3"),
+    Name::new(0x000D, 38, Z7_LIST, "Hi 2.0"),
+    Name::new(0x000D, 39, D6, "Hi 0.5"),
+    Name::new(0x000D, 40, D6, "Hi 0.7"),
+    Name::new(0x000D, 41, D6, "Hi 1.0"),
+    Name::new(0x000D, 42, D6, "Hi 2.0"),
+    Name::new(0x000D, 43, D6, "Hi 3.0"),
+    Name::new(0x000D, 44, D6, "Hi 4.0"),
+    Name::new(0x000D, 45, D6, "Hi 5.0"),
     Name::new(0x000E, 1, ALL, "ON"),
     Name::new(0x000E, 2, ALL, "OFF"),
     Name::new(0x001D, 1, ALL, "Release"),
@@ -1770,6 +2011,24 @@ const NAMES: &[Name] = &[
     Name::new(0x0109, 3, ALL, "Flash bracketing"),
     Name::new(0x0109, 4, ALL, "WB bracketing"),
     Name::new(0x0109, 5, ALL, "ADL bracketing"),
+    Name::new(0x010A, 1, ALL, "B3F"),
+    Name::new(0x010A, 2, ALL, "A3F"),
+    Name::new(0x010A, 3, ALL, "B2F"),
+    Name::new(0x010A, 4, ALL, "A2F"),
+    Name::new(0x010A, 5, ALL, "0F"),
+    Name::new(0x010A, 6, ALL, "3F"),
+    Name::new(0x010A, 7, ALL, "5F"),
+    Name::new(0x010A, 8, ALL, "7F"),
+    Name::new(0x010A, 9, ALL, "9F"),
+    Name::new(0x010A, 15, ALL, "+3F"),
+    Name::new(0x010A, 16, ALL, "-3F"),
+    Name::new(0x010A, 17, ALL, "+2F"),
+    Name::new(0x010A, 18, ALL, "-2F"),
+    Name::new(0x010A, 19, ALL, "0F"),
+    Name::new(0x010A, 20, ALL, "3F"),
+    Name::new(0x010A, 21, ALL, "5F"),
+    Name::new(0x010A, 22, ALL, "7F"),
+    Name::new(0x010A, 23, ALL, "9F"),
     Name::new(0x010B, 1, ALL, "0.3"),
     Name::new(0x010B, 4, ALL, "1.0"),
     Name::new(0x010B, 5, ALL, "2.0"),
@@ -2067,6 +2326,7 @@ pub(in crate::formats) fn fuzz(data: &[u8]) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::testing::RULE_FREE_ROWS;
     use super::*;
     use crate::menu_settings::ALL_ITEMS;
     use crate::testing::format_notes;
@@ -2328,6 +2588,141 @@ mod tests {
         // Nor a body the pages do not name, or a file with no Model.
         assert_eq!(settings(Some("NIKON Z 9")), unnamed);
         assert_eq!(settings(None), unnamed);
+    }
+
+    #[test]
+    fn a_sensitivity_is_named_by_its_bodys_list_or_where_the_lists_agree_up_to_it() {
+        let order = ByteOrder::Little;
+        let one = |tag, code, model| listed(&read(&record(order, &[(tag, code)]), order, model));
+        let photo = |code: u32, name| [(MenuItem::MaximumSensitivity, i64::from(code), name)];
+        let flash =
+            |code: u32, name| [(MenuItem::MaximumSensitivityWithFlash, i64::from(code), name)];
+        let video = |code: u32, name| [(MenuItem::VideoMaximumSensitivity, i64::from(code), name)];
+        // Code 5 is ISO 400 in the D6's list, ISO 200 in the Z 7 and
+        // Z 7II's; video code 34 is 64000 in one, Hi 0.3 in the other.
+        assert_eq!(one(0x0001, 5, Some("NIKON D6")), photo(5, named("400")));
+        assert_eq!(
+            one(0x0001, 45, Some("NIKON D6")),
+            photo(45, named("Hi 5.0"))
+        );
+        assert_eq!(one(0x000D, 34, Some("NIKON D6")), video(34, named("64000")));
+        for model in [Some("NIKON Z 7"), Some("NIKON Z 7_2")] {
+            assert_eq!(one(0x0001, 5, model), photo(5, named("200")), "{model:?}");
+            assert_eq!(one(0x0002, 6, model), flash(6, named("200")), "{model:?}");
+            assert_eq!(
+                one(0x000D, 34, model),
+                video(34, named("Hi 0.3")),
+                "{model:?}"
+            );
+            // Code 3 is on the D6's lists alone.
+            assert_eq!(one(0x000D, 3, model), video(3, None), "{model:?}");
+        }
+        // Every other body: the photo and flash lists differ from their
+        // first step, so no step is named, Hi 0.3 at 38 in both included;
+        // the video lists agree up to 29, ISO 25600, and no further.
+        for model in [
+            Some("NIKON D850"),
+            Some("NIKON Z 6"),
+            Some("NIKON Z 30"),
+            None,
+        ] {
+            assert_eq!(one(0x0001, 5, model), photo(5, None), "{model:?}");
+            assert_eq!(one(0x0001, 38, model), photo(38, None), "{model:?}");
+            let same = named("Same as without flash");
+            assert_eq!(one(0x0002, 1, model), flash(1, same), "{model:?}");
+            assert_eq!(one(0x0002, 6, model), flash(6, None), "{model:?}");
+            assert_eq!(one(0x000D, 1, model), video(1, named("200")), "{model:?}");
+            assert_eq!(
+                one(0x000D, 29, model),
+                video(29, named("25600")),
+                "{model:?}"
+            );
+            assert_eq!(one(0x000D, 33, model), video(33, None), "{model:?}");
+            assert_eq!(one(0x000D, 34, model), video(34, None), "{model:?}");
+        }
+    }
+
+    #[test]
+    fn a_bracketing_program_is_named_but_for_adl_and_an_increment_for_exposure_bracketing_alone() {
+        let order = ByteOrder::Little;
+        let one = |tag, code, model| listed(&read(&record(order, &[(tag, code)]), order, model));
+        let shots =
+            |code: u32, name| [(MenuItem::AutoBracketingNumberOfShots, i64::from(code), name)];
+        let increment =
+            |code: u32, name| [(MenuItem::AutoBracketingIncrement, i64::from(code), name)];
+        for model in [
+            Some("NIKON D6"),
+            Some("NIKON Z 30"),
+            Some("NIKON Z 7"),
+            None,
+        ] {
+            // AE and flash bracketing's codes, then white balance's; 19 is
+            // disabled in one list and not applicable in the other.
+            for (code, name) in [(19, "0F"), (15, "+3F"), (21, "5F"), (1, "B3F"), (5, "0F")] {
+                assert_eq!(
+                    one(0x010A, code, model),
+                    shots(code, named(name)),
+                    "{model:?}"
+                );
+            }
+            // ADL bracketing's codes are documented by their low four bits
+            // alone; 24 is on no list.
+            for code in [10, 12, 14, 24] {
+                assert_eq!(one(0x010A, code, model), shots(code, None), "{model:?}");
+            }
+            // The increments are listed for AE and flash bracketing alone:
+            // codes 1 to 3 of the bracketing set, 0x0109.
+            let with_set = |set, code| {
+                let settings = read(
+                    &record(order, &[(0x0109, set), (0x010B, code)]),
+                    order,
+                    model,
+                );
+                let increment = settings.setting(MenuItem::AutoBracketingIncrement);
+                increment.map(|setting| setting.value_name().map(str::to_owned))
+            };
+            for set in [1, 2, 3] {
+                assert_eq!(with_set(set, 4), Some(named("1.0")), "{model:?}, set {set}");
+                // 0.5 EV, which the guides print at no step size.
+                assert_eq!(with_set(set, 3), Some(None), "{model:?}, set {set}");
+            }
+            // White balance and ADL bracketing, or no set recorded.
+            for set in [4, 5] {
+                assert_eq!(with_set(set, 4), Some(None), "{model:?}, set {set}");
+            }
+            assert_eq!(one(0x010B, 4, model), increment(4, None), "{model:?}");
+        }
+    }
+
+    #[test]
+    fn a_minimum_shutter_speed_is_named_on_every_body_but_auto_made_slower_or_faster() {
+        let order = ByteOrder::Little;
+        // Codes 1, 2, 4 and 5 are Auto made slower or faster, which the
+        // guides show on a scale; 58 is on no list.
+        let speeds = [
+            (3, named("Auto")),
+            (6, named("1/4000 s")),
+            (20, named("1/160 s")),
+            (57, named("30 s")),
+            (1, None),
+            (5, None),
+            (58, None),
+        ];
+        for model in [
+            Some("NIKON D6"),
+            Some("NIKON Z 7"),
+            Some("NIKON D850"),
+            None,
+        ] {
+            for (code, name) in speeds.clone() {
+                let settings = read(&record(order, &[(0x0003, code)]), order, model);
+                assert_eq!(
+                    listed(&settings),
+                    [(MenuItem::MinimumShutterSpeed, i64::from(code), name)],
+                    "{model:?}, code {code}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -2754,11 +3149,18 @@ mod tests {
                 current = number;
             }
             let (source, code, name) = (row[2], row[3], row[4]);
+            // These rows give every code its name or its reason (#273).
+            assert!(
+                !(RULE_FREE_ROWS.contains(&current) && name == "by the rule below"),
+                "row {current} names a code by a rule"
+            );
             let bodies = match source {
                 "0x004E" => ALL,
                 "0x004E, D6" => D6,
                 "0x004E, Z bodies to November 2021" => Z_LIST,
                 "0x004E, D7500, D780, D850, Z 30" => D7500 | D780 | D850 | Z30 | OTHER,
+                "0x004E, Z 7 and Z 7II" => Z7_LIST,
+                "0x004E, other bodies" => ALL & !(D6 | Z7_LIST),
                 _ => continue,
             };
             let Ok(code) = code.parse() else {

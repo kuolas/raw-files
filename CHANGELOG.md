@@ -963,8 +963,14 @@ does. An entry that can break a caller opens with **Breaking:**.
     settings. Where the documentation gives a list per group of bodies,
     a value is named for the body the Model names.
   - A setting the record holds twice with two values is left out: the
-    D780 gives no Output data depth. Some codes the notes name by a
-    rule have no name yet
+    D780 gives no Output data depth.
+  - The notes name each coded value one by one, or say why it has no
+    name. A setting whose value is a plain count, such as Maximum shots
+    per burst, has none. Roles included, 996 codes of 0x004E and 299 of
+    the menu blocks have a name. Among them are the sensitivities, the
+    minimum shutter speeds and the bracketing programs and increments.
+    The increments, and a menu block's bracketing programs, are named
+    only in AE or flash bracketing
     ([#273](https://github.com/kuolas/raw-files/issues/273)).
   - It is also read from the menu block of the encrypted ShotInfo of
     the Z 9 at firmware 01.00 and 05.30, and of the Z 8 and the Z6III at
