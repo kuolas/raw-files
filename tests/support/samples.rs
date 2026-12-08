@@ -30,10 +30,11 @@ use raw_files::{
     FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
     HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
     ImageArea, IptcCore, JpegCompression, JpegQuality, LensCompensation, LensIdentifier, Make,
-    MenuItem, Metadata, MeteringMode, Orientation, PictureControlValue, PictureStyle, Point,
-    Preview, PreviewFormat, Rating, Rational, RawCompression, RawImageSize, ReleaseMode,
-    Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational, Size,
-    StabilizationMode, VignetteControl, VignettingCorrection, WhiteBalanceMode,
+    MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Orientation, PictureControlValue,
+    PictureStyle, Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImageSize,
+    ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter,
+    SignedRational, Size, StabilizationMode, VignetteControl, VignettingCorrection,
+    WhiteBalanceMode,
 };
 
 /// The path of the sample file `name`, or `None`, with a note on stderr,
@@ -453,10 +454,12 @@ pub struct SampleMetadata {
 }
 
 /// The settings of the camera's menus that a sample file gives
-/// ([`Metadata::menu_settings`]): how many, and three of them, each its
-/// item, the value the file records and the value's name.
+/// ([`Metadata::menu_settings`]): how many, the place of the file every
+/// one of them comes from, and three of them, each its item, the value the
+/// file records and the value's name.
 pub struct SampleMenuSettings {
     pub count: usize,
+    pub origin: MenuSettingOrigin,
     pub settings: [(MenuItem, i64, Option<&'static str>); 3],
 }
 
@@ -473,12 +476,14 @@ pub struct SampleAngles {
 
 /// Whether the diffraction compensation that `metadata` gives agrees
 /// with its list of menu settings, which it is read from: `Off` where the
-/// list's item holds 0, `On` where it holds 1, and `None` where the list
-/// holds another code or no such item.
+/// list's item holds 0, `On` where it holds 1, both read from a menu
+/// block, and `None` where the list holds another code, no such item, or
+/// the item from another place, which counts its codes apart.
 pub fn diffraction_agrees(metadata: &Metadata) -> bool {
     let item = metadata
         .menu_settings()
         .setting(MenuItem::DiffractionCompensation)
+        .filter(|setting| setting.origin() == MenuSettingOrigin::MenuBlock)
         .map(|setting| setting.value());
     let from_list = match item {
         Some(0) => Some(DiffractionCompensation::Off),
@@ -1313,6 +1318,14 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
                 expected.count,
                 "{label}: menu settings"
             );
+            for setting in menu_settings {
+                assert_eq!(
+                    setting.origin(),
+                    expected.origin,
+                    "{label}: {:?}'s origin",
+                    setting.item()
+                );
+            }
             for &(item, value, name) in &expected.settings {
                 let setting = menu_settings.setting(item);
                 let read = setting.map(|setting| (setting.value(), setting.value_name()));

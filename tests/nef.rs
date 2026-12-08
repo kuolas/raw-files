@@ -44,10 +44,10 @@ use raw_files::{
     ColorSpace, Contrast, DateTime, DiffractionCompensation, Directory, ErrorKind, Exposure,
     ExposureProgram, FlashControl, FlashMode, FlashSource, FlashSync, Focus, FocusAreaMode,
     FocusMode, FocusOrigin, FocusPoints, Format, GainControl, HighIsoNoiseReduction, ImageArea,
-    Lens, LensIdentifier, Limits, Make, MenuItem, Metadata, MeteringMode, Options, Orientation,
-    Point, Preview, PreviewFormat, Rational, RawCompression, RawImageSize, ReleaseMode, Saturation,
-    SceneCaptureType, Sharpness, Shutter, SignedRational, Size, StabilizationMode, ValueError,
-    VignetteControl, WhiteBalance, WhiteBalanceMode,
+    Lens, LensIdentifier, Limits, Make, MenuItem, MenuSettingOrigin, Metadata, MeteringMode,
+    Options, Orientation, Point, Preview, PreviewFormat, Rational, RawCompression, RawImageSize,
+    ReleaseMode, Saturation, SceneCaptureType, Sharpness, Shutter, SignedRational, Size,
+    StabilizationMode, ValueError, VignetteControl, WhiteBalance, WhiteBalanceMode,
 };
 use support::jpeg_stub::{stub, stub_len};
 use support::nef::{
@@ -3536,6 +3536,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 79,
+            origin: MenuSettingOrigin::MenuBlock,
             settings: [
                 (MenuItem::DiffractionCompensation, 1, Some("ON")),
                 (MenuItem::FineTuneMatrixMetering, 0, None),
@@ -3673,6 +3674,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 79,
+            origin: MenuSettingOrigin::MenuBlock,
             settings: [
                 (MenuItem::DiffractionCompensation, 1, Some("ON")),
                 (MenuItem::FineTuneMatrixMetering, 0, None),
@@ -3810,6 +3812,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 79,
+            origin: MenuSettingOrigin::MenuBlock,
             settings: [
                 (MenuItem::DiffractionCompensation, 1, Some("ON")),
                 (MenuItem::FineTuneMatrixMetering, 0, None),
@@ -5160,6 +5163,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 92,
+            origin: MenuSettingOrigin::SettingsRecord,
             settings: [
                 (MenuItem::ShootingMenuBank, 1, Some("A")),
                 (MenuItem::MaximumShotsPerBurst, 200, None),
@@ -5287,6 +5291,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 91,
+            origin: MenuSettingOrigin::SettingsRecord,
             settings: [
                 (MenuItem::RolePlayedByCardInSlot2, 1, Some("Overflow")),
                 (MenuItem::AutoBracketingIncrement, 4, Some("1.0")),
@@ -5420,6 +5425,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 79,
+            origin: MenuSettingOrigin::SettingsRecord,
             settings: [
                 (MenuItem::FocusPointsUsed, 1, Some("All points")),
                 (MenuItem::MinimumShutterSpeed, 1, None),
@@ -5679,6 +5685,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 74,
+            origin: MenuSettingOrigin::MenuBlock,
             settings: [
                 (MenuItem::DiffractionCompensation, 1, Some("ON")),
                 (MenuItem::FineTuneMatrixMetering, 0, None),
@@ -5812,6 +5819,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 74,
+            origin: MenuSettingOrigin::MenuBlock,
             settings: [
                 (MenuItem::DiffractionCompensation, 1, Some("ON")),
                 (MenuItem::FineTuneMatrixMetering, 0, None),
@@ -5945,6 +5953,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 74,
+            origin: MenuSettingOrigin::MenuBlock,
             settings: [
                 (MenuItem::DiffractionCompensation, 1, Some("ON")),
                 (MenuItem::FineTuneMatrixMetering, 0, None),
@@ -7120,6 +7129,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 74,
+            origin: MenuSettingOrigin::MenuBlock,
             settings: [
                 (MenuItem::DiffractionCompensation, 1, Some("ON")),
                 (MenuItem::FineTuneMatrixMetering, 0, None),
@@ -7253,6 +7263,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 74,
+            origin: MenuSettingOrigin::MenuBlock,
             settings: [
                 (MenuItem::DiffractionCompensation, 1, Some("ON")),
                 (MenuItem::FineTuneMatrixMetering, 0, None),
@@ -7518,6 +7529,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 95,
+            origin: MenuSettingOrigin::SettingsRecord,
             settings: [
                 (MenuItem::AutoBracketingNumberOfShots, 19, None),
                 (MenuItem::FocusPointsUsed, 1, None),
@@ -7645,6 +7657,7 @@ const METADATA: &[SampleMetadata] = &[
         shots_since_power_up: None,
         menu_settings: Some(SampleMenuSettings {
             count: 97,
+            origin: MenuSettingOrigin::SettingsRecord,
             settings: [
                 (MenuItem::StorePointsByOrientation, 2, Some("Off")),
                 (
