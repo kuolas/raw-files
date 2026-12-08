@@ -77,7 +77,7 @@ The files CI downloads are listed in
 [`tests/samples.tsv`](../../../tests/samples.tsv), the source of truth for
 their names, hashes, licenses and URLs; `scripts/fetch-samples.sh`
 downloads them and checks each hash, and the tests in `tests/arw.rs` read
-them. The set is every file of [Files checked](#files-checked): 35 in the
+them. The set is every file of [Files checked](#files-checked): 36 in the
 normal tier, and the ARQ (file 3255) in the large tier, which the script
 fetches only with `RAW_FILES_LARGE=1`.
 
@@ -117,6 +117,7 @@ compared only where that tag exists):
 | Id | Body | What the file records | Focus point by ADR012's rules |
 |---|---|---|---|
 | 964 | SLT-A55V | no focus tag read | none: no FocusLocation; a point number in CameraInfo only |
+| 968 | ILCE-7M2 | FocusMode 0 | none: manual focus, and no FocusLocation either |
 | 1310 | ILCE-7RM2 | FocusLocation `[7952, 5304, 3976, 2652]`; FocusMode 0 | none: manual focus |
 | 1311 | ILCE-7RM2 | FocusLocation `[7952, 5304, 3976, 2652]`; FocusMode 0 | none: manual focus |
 | 1351 | DSC-F828 | no focus tag read | none: no focus tag at all |
@@ -160,6 +161,10 @@ lists it: a point number or a mask in a plain tag, which needs a table of
 the body's points, the A100's Minolta block, focus data in an enciphered
 block only, or nothing.
 
+File 968 joined the set on 8 December 2026. The same script read it
+that day, and exiv2 0.28.9, run as a reader to compare with, also
+reported manual focus.
+
 ### 2.3 The camera settings of each file
 
 The camera-settings facts tagged [F] in
@@ -194,6 +199,13 @@ Which files record each setting; the values are in
 | Color space | InteropIndex | 35 and the five JPEGs; `R03` on 3221 and 5858, empty on 2346 | 1351 |
 | Focal length in 35 mm terms | Exif 0xA405 | 34 and the five JPEGs; 0 on 1582 | 1351, 3221 |
 | Software | IFD0 0x0131 | 34 and the five JPEGs | 1351, 3221 |
+
+File 968 joined the set on 8 December 2026, and a script of the same
+kind read it that day. It records the same tags as file 1582, with the
+same values where the table gives them, but one: its color temperature
+is 2700. Its white balance, 0x0115, is 112, custom, where file 1582
+holds 48, shade. exiv2 0.28.9, run as a reader to compare with, read the
+same values.
 
 My own ILCE-7M2 files, which stay private, were read on 2026-10-24 with
 the same script, and only counts and the distributions of values were
@@ -563,11 +575,12 @@ the file id, its hash and what was measured.
 
 ## Files checked
 
-These 36 files were downloaded from raw.pixls.us in October 2026 and used
-for the sample checks behind the [F] tags in the ARW pages. All are CC0 in
-the catalog. Each file's SHA-256 matched the catalog before any
-parsing, and its size matched the catalog's MiB figure. All are
-little-endian TIFF with IFD0 at offset 8. **[F]**
+These 37 files were downloaded from raw.pixls.us, 36 in October 2026 and
+file 968 in December 2026, and used for the sample checks behind the [F]
+tags in the ARW pages. All are CC0 in the catalog. Each file's SHA-256
+matched the catalog before any parsing, and its size matched the
+catalog's MiB figure. All are little-endian TIFF with IFD0 at offset 8.
+**[F]**
 
 The checks used throwaway scripts written from the prose of these pages: a
 bounds-checked TIFF walker, a JPEG marker walker, the SR2 keystream, the
@@ -581,6 +594,8 @@ with, for the focus point ([section 2.2](#22-the-focus-point-of-each-file))
 and the camera settings
 ([section 2.3](#23-the-camera-settings-of-each-file)). The ARQ (3255)
 was deleted after measurement and downloaded again for those checks.
+File 968 was read with the same kinds of script, and exiv2 was run on
+it as a reader to compare with.
 
 "Mode" is the catalog's label, with its remark where that adds the crop
 or size; "Bytes" is the file size.
@@ -588,6 +603,7 @@ or size; "Bytes" is the file size.
 | Id | Body | Mode | Bytes | Used to check |
 |---|---|---|---|---|
 | 964 | SLT-A55 | 12-bit compressed | 16,973,824 | Model string `SLT-A55V`; MakerNote values four bytes after the IFD; 51 bytes after the preview's EOI |
+| 968 | ILCE-7M2 | 12-bit compressed | 24,739,840 | Firmware 1.21; the camera's temperature, the battery level and the shots since power-up, enciphered; a color temperature of 2700 in 0xB021 |
 | 1310 | ILCE-7RM2 | 12-bit compressed | 43,286,528 | 12-bit cRAW; RAWFileType 0; cipher shutter count; catalog megapixel column (42.56) |
 | 1311 | ILCE-7RM2 | 12-bit uncompressed | 85,852,160 | 12-bit data at 14-bit scale; SonyRawFileType contradicts ExifTool's meaning; no plain 0x7310 |
 | 1351 | DSC-F828 | SRF, 4:3 | 17,393,344 | SRF layout; key chain and DataKey; decrypted image is 14-bit; IFD1 640×480 JPEG |
@@ -628,6 +644,8 @@ The full hashes and download URLs:
 
 - 964 `f861454a49abe0345ff69887874d00617cdf0b96af96d605051e68deda424a08`
   https://raw.pixls.us/getfile.php/964/nice/Sony%20-%20SLT-A55%20-%2012bit%2012bit%20compressed%20(3:2).ARW
+- 968 `c9a827adf0cd6fd14e47b1d6400c87ecc3e558642831e1ba34e310426ce01fd8`
+  https://raw.pixls.us/getfile.php/968/nice/Sony%20-%20ILCE-7M2%20-%2012bit%2012bit%20compressed%20(3:2).arw
 - 1310 `a606ebf1dcc6704f03f2966326c60a87dd6bdb3704464b3897c10349a10d3a19`
   https://raw.pixls.us/getfile.php/1310/nice/Sony%20-%20ILCE-7RM2%20-%2012bit%2012bit%20compressed%20(3:2).ARW
 - 1311 `71e0888396ef52c7e6a990b4e72ebb4d8413a1fc1c35bada449870539cef6e39`
@@ -731,6 +749,6 @@ The full hashes and download URLs:
 [10] Imaging Resource usage policy — https://imaging-resource.com/USAGE.HTM ;
     DxO sample raws —
     https://support.dxo.com/hc/en-us/articles/7618135612957 **[S]**
-[11] The 36 sample files listed under [Files checked](#files-checked), by
+[11] The 37 sample files listed under [Files checked](#files-checked), by
     id, SHA-256 and URL
     **[F]**

@@ -16,7 +16,7 @@ what they are for and how a sample comes in. They are listed in
 raw.pixls.us and camera JPEGs from Wikimedia Commons, as its source
 column says.
 
-`scripts/fetch-samples.sh` downloads the pinned set, about 1.6 GB, and
+`scripts/fetch-samples.sh` downloads the pinned set, about 1.7 GB, and
 checks each file's SHA-256. It saves them into `raw-samples/` at the
 repository's root, a folder that git ignores and that `cargo clean`
 leaves alone. `cargo test` then runs those tests too. When the files are

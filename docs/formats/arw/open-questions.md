@@ -473,7 +473,7 @@ record or the code of raw-files has answered it; each names what did.
   ([test-data.md](test-data.md)), with a minimal set of 25 files and the
   one ARQ (325 MiB) in an opt-in large tier; the server ignores range
   requests, so even a preview test fetches the whole file. The sample
-  list ([tests/samples.tsv](../../../tests/samples.tsv)) does so with 35
+  list ([tests/samples.tsv](../../../tests/samples.tsv)) does so with 36
   files of the Sony family and the ARQ in the large tier, and CI keeps
   the files in a cache that a workflow on `master` fills, so a pull
   request downloads nothing unless it changes the list

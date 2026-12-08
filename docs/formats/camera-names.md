@@ -26,20 +26,19 @@ Make and Model texts in its raw files and its JPEGs.
 **The texts.** Every Make and Model text below is one that raw-files
 reads from the files named, cleaned as every text value is: cut at the
 first NUL and trimmed of spaces at both ends. The tests check each of
-them but five: the ILCE-7M2, which only my own files show, and four
-Nikon DSLRs, whose public files are not among the tests' samples. The
-tables of the public samples
-([NEF](nef/test-data.md), [ARW](arw/test-data.md),
-[JPEG](jpeg/test-data.md#2-the-sample-files)) expect each file's Make
-and Model, and the fixtures' tests their Model. ExifTool, run on the same files as a
-reader to compare with on 30 October 2026, reported the same texts.
-Numbers such as "file 5146" are raw.pixls.us ids; the camera JPEGs are
-named as `tests/samples.tsv` names them. My own files are cited by
-count. The ILCE-7M2 is the one body that no sample or fixture shows.
-My own files of it were read on 2 November 2026 by raw-files and by
-ExifTool as a reader. My own files of the D300S, D3200, D3300 and
-D7100 were read on 20 November 2026 by raw-files alone, and the public
-files of the same bodies on 24 November 2026, by raw-files alone too.
+them but four, Nikon DSLRs whose public files are not among the tests'
+samples. The tables of the public samples ([NEF](nef/test-data.md),
+[ARW](arw/test-data.md), [JPEG](jpeg/test-data.md#2-the-sample-files))
+expect each file's Make and Model, and the fixtures' tests their Model.
+ExifTool, run on the same files as a reader to compare with on 30
+October 2026, reported the same texts. Numbers such as "file 5146" are
+raw.pixls.us ids; the camera JPEGs are named as `tests/samples.tsv`
+names them. My own files are cited by count. My own files of the
+ILCE-7M2 were read on 2 November 2026 by raw-files and by ExifTool as a
+reader; its public file 968 has been a sample since 8 December 2026. My
+own files of the D300S, D3200, D3300 and D7100 were read on 20 November
+2026 by raw-files alone, and the public files of the same bodies on 24
+November 2026, by raw-files alone too.
 
 **The names.** Every name was read from the maker's own published
 documents. A product page or manual page on the maker's website was
@@ -128,7 +127,7 @@ Guide's spelling is in the last column.
 | `ILCE-1M2` | file 7835 | α1 II | [ILCE-1M2](https://www.sony.net/Products/di_photo-gallery/camera/ILCE-1M2/) | [α1II](https://helpguide.sony.net/ilc/2440/v1/en/index.html) |
 | `ILCE-6000` | `sony-ilce-6000.jpg` | α6000 | [ILCE-6000](https://www.sony.net/Products/di_photo-gallery/camera/ILCE-6000/) | [logo only](https://helpguide.sony.net/gbmig/45349331/v1/en/index.html) |
 | `ILCE-6700` | file 6736 | α6700 | [ILCE-6700](https://www.sony.net/Products/di_photo-gallery/camera/ILCE-6700/) | [α6700](https://helpguide.sony.net/ilc/2320/v1/en/index.html) |
-| `ILCE-7M2` | 76 ARW files and 72 JPEGs of my own | α7 II | [ILCE-7M2](https://www.sony.net/Products/di_photo-gallery/camera/ILCE-7M2/) | [logo only](https://helpguide.sony.net/ilc/1450/v1/en/index.html) |
+| `ILCE-7M2` | file 968; 76 ARW files and 72 JPEGs of my own | α7 II | [ILCE-7M2](https://www.sony.net/Products/di_photo-gallery/camera/ILCE-7M2/) | [logo only](https://helpguide.sony.net/ilc/1450/v1/en/index.html) |
 | `ILCE-7M3` | `sony-ilce-7m3.jpg` | α7 III | [ILCE-7M3](https://www.sony.net/Products/di_photo-gallery/camera/ILCE-7M3/) | [α7III](https://helpguide.sony.net/ilc/1720/v1/en/index.html) |
 | `ILCE-7M4` | files 6929 to 6931, 6933 and 6936 | α7 IV | [ILCE-7M4](https://www.sony.net/Products/di_photo-gallery/camera/ILCE-7M4/) | [α7IV](https://helpguide.sony.net/ilc/2110/v1/en/index.html) |
 | `ILCE-7M5` | files 8846 to 8850 | α7 V | [ILCE-7M5](https://www.sony.net/Products/di_photo-gallery/camera/ILCE-7M5/) | [α7V](https://helpguide.sony.net/ilc/2540/v1/en/index.html) |
