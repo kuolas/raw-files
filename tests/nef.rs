@@ -8098,7 +8098,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 54, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (0, 1),
+        deciphered: (1, 0),
     },
     SampleEntries {
         file: "nikon-coolpix-p7800-12bit.nrw",

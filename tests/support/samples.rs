@@ -2014,6 +2014,8 @@ pub fn check_entries(expected: &SampleEntries) {
 ///   0802), or in 1/2048 steps in one of the pairs at bytes 40, 44, 48
 ///   and 52 (0803). The levels hold on every sample; the notes count the
 ///   files on which they do not.
+/// - Nikon's ColorBalance on the COOLPIX A, decrypted from byte 284: see
+///   [`check_color_balance_0601`].
 ///
 /// It also checks that the record keeps its length and its stored head.
 fn check_deciphered<R: std::io::Read + std::io::Seek>(
@@ -2062,6 +2064,10 @@ fn check_deciphered<R: std::io::Read + std::io::Seek>(
         }
         0x0097 => {
             assert_eq!(plain.get(..4), stored.get(..4), "{label}: the version");
+            if plain.get(..4) == Some(b"0601") {
+                check_color_balance_0601(file, plain, label);
+                return;
+            }
             let length = match plain.get(..4) {
                 Some(b"0800" | b"0801" | b"0802") => 3316,
                 Some(b"0803") => 166,
@@ -2134,6 +2140,33 @@ fn check_deciphered<R: std::io::Read + std::io::Seek>(
             );
         }
         _ => {}
+    }
+}
+
+/// Checks the COOLPIX A's ColorBalance 0601, decrypted from byte 284: red
+/// and blue at bytes 290 and 292, big-endian, each 0x000C's level in
+/// 1/256 steps (NEF notes, section 4).
+fn check_color_balance_0601<R: std::io::Read + std::io::Seek>(
+    file: &CameraFile<R>,
+    plain: &[u8],
+    label: &str,
+) {
+    assert!(plain.len() >= 294, "{label}: ColorBalance 0601's length");
+    let entries = file.entries();
+    let levels = entries
+        .entry(Directory::MakerNote, 0x000C)
+        .expect("0x000C beside ColorBalance 0601");
+    let raw_files::Value::Rational(levels) = file.read_value(&levels).unwrap() else {
+        panic!("{label}: 0x000C of another type");
+    };
+    assert!(levels.len() >= 2, "{label}: 0x000C's count");
+    for (at, level) in [(290, levels[0]), (292, levels[1])] {
+        let word = u64::from(u16::from_be_bytes([plain[at], plain[at + 1]]));
+        assert_eq!(
+            word * u64::from(level.denominator),
+            u64::from(level.numerator) * 256,
+            "{label}: ColorBalance 0601's level at byte {at}"
+        );
     }
 }
 

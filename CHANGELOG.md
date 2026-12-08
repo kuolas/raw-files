@@ -735,12 +735,16 @@ does. An entry that can break a caller opens with **Breaking:**.
     opened, through two tables measured on files or from values the
     file records in the clear. On every file measured, opening reads no
     block more for it.
+  - The second table is whole. The first holds 234 of its 256 entries,
+    measured on the samples of raw.pixls.us and on Nikon JPEG files of
+    Wikimedia Commons
+    ([#284](https://github.com/kuolas/raw-files/issues/284)). A file
+    whose entry is empty is read by its own key.
   - ColorBalance is decrypted at the Z bodies' versions 0800 to 0803,
     from byte 4, and at the COOLPIX A's 0601, from byte 284: the starts
     measured on files
     ([#250](https://github.com/kuolas/raw-files/issues/250)). The one
-    COOLPIX A file measured gives no key, so its record still gives
-    `Unsupported`.
+    COOLPIX A file measured is read with the tables' key.
   - Any other entry gives `None`, and so does one of Nikon's records at
     a plain version or with no version. A Nikon version whose
     encryption is not known, or a file that gives no key, gives an

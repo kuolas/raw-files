@@ -500,11 +500,12 @@ a public one, and the measure rests on it alone. **[F]**
   The pair, red then blue, stands again from bytes 562 and 578. From any other start, at
   most 5 are zero. As recorded, bytes 4 to 283 are zero.
 
-raw-files still gives no key for this file: its serial number names an
-empty entry of the first table, and no plain value gives a. A key is
-taken only from the tables or the file's plain values
-([section 5](#5-the-decryption-algorithm)), so none is found until
-that entry is measured.
+That a, 61, is the first table's entry for the file's serial number,
+measured on three JPEG files of Wikimedia Commons by the tables' own
+procedure ([key-tables.md](key-tables.md#2-what-was-measured)).
+raw-files reads the file with the tables' key. A key is taken only
+from the tables or the file's plain values
+([section 5](#5-the-decryption-algorithm)). **[F]**
 
 **The Z bodies' 0800 to 0803 are encrypted from byte 4.** I read the
 public files and my own Z 9 files in my photo archive, my card folders
@@ -616,7 +617,9 @@ Consequences for the parser
   them; a key they contradict gives no value. [I]
 - A file whose serial number names an empty entry of T0 is read by its
   own key, found as the tables were. A file that gives neither has no
-  encrypted value: one public file, and two of mine. **[F]**
+  encrypted value. Since 8 December 2026 no measured file is such:
+  the tables read the public file, and the two JPEGs of mine in the
+  corpus subset, that gave no key before. **[F]**
 - rawspeed gives no white balance from a 0x0097 block that is too short.
   It needs at least 80 bytes at version 0100, 26 at 0103, 564 at 0204
   and 284 at 0205. [S][8] Version 0103 is 140 bytes on all three public
@@ -3813,7 +3816,7 @@ lens's firmware by a program of its own, and the menu settings on
 | Value | Files |
 |---|---|
 | ShotInfo decrypted | 246 |
-| ColorBalance decrypted | 261, read again on 8 December 2026; the COOLPIX A's file, the 262nd, gives no key |
+| ColorBalance decrypted | 262, read again on 8 December 2026 |
 | LensData decrypted | 261 |
 | The shutter count, from the plain 0x00A7 | 266 |
 | The mechanical shutter's count, from the plain 0x0037 | 111 |
@@ -3836,7 +3839,7 @@ lens's firmware by a program of its own, and the menu settings on
 
 | Value | Where | Files, public / mine | Why it waits |
 |---|---|---|---|
-| A file with no key | ColorBalance, the only encrypted record these files hold | 1 / 2 | its serial number names an empty entry of the first key table, and no plain value gives its own key |
+| A file with no key | every encrypted record of the file | 0 / 0 | its serial number names one of the 22 empty entries of the first key table, and no plain value gives its own key; since 8 December 2026 no measured file is such |
 | ColorBalance's white balance levels | 0x0097 | 262 / 30,941 | raw-development values, which wait with raw sensor data; 0x000C gives the levels in the clear |
 | The focus distance | LensData byte 9 (0101 to 0203), 10 (0204), 11 and 78 (08xx) | 252 / 30,939 | no scale is documented, and no file holds Exif's SubjectDistance to check it |
 | The camera's roll, pitch and yaw, on bodies other than the Z 9, D7200 and Z 30 | ShotInfo's orientation record, from version 0231 | 144 / 0 | every file of those bodies is upright, so no file singles the place out; the D4S's record is all zero on its 7 files ([section 7](#7-lensdata-and-shotinfo)) |

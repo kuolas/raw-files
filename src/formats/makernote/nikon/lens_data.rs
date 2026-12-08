@@ -617,7 +617,7 @@ mod tests {
         let with = |range: bool| {
             makernote_metadata(order, |inner, ifd| {
                 inner
-                    .ascii(ifd, SERIAL_NUMBER, "256")
+                    .ascii(ifd, SERIAL_NUMBER, "262")
                     .long(ifd, SHUTTER_COUNT, &[0])
                     .byte(ifd, LENS_TYPE, &[TYPE])
                     .undefined(ifd, LENS_DATA, &lens);
@@ -633,7 +633,7 @@ mod tests {
         // reads it.
         let as_bytes = makernote_metadata(order, |inner, ifd| {
             inner
-                .ascii(ifd, SERIAL_NUMBER, "256")
+                .ascii(ifd, SERIAL_NUMBER, "262")
                 .long(ifd, SHUTTER_COUNT, &[0])
                 .byte(ifd, LENS_TYPE, &[TYPE])
                 .byte(ifd, LENS_DATA, &lens)

@@ -72,9 +72,9 @@ fn nikon_apply((a, x0): (u8, u8), record: &mut [u8], from: usize) {
 const IN_TABLE: &str = "1026";
 const TABLE_KEY: (u8, u8) = (109, 167);
 
-/// A made-up serial number whose low byte, 0, names no entry of the first
-/// table, and a made-up key.
-const NOT_IN_TABLE: &str = "256";
+/// A made-up serial number whose low byte, 6, names an empty entry of the
+/// first table, and a made-up key.
+const NOT_IN_TABLE: &str = "262";
 const MADE_UP: (u8, u8) = (77, 5);
 
 /// The range of a 24-70 mm f/2.8 lens, as 0x0084 records it, and its four

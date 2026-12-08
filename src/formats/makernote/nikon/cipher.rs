@@ -31,10 +31,12 @@
 //! give two keys, or the tables a key they contradict, there is none
 //! ([ADR025](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 //!
-//! I measured both tables on 2026-11-29, from the key each file gives of
-//! its own, on the public samples of raw.pixls.us and on my own files. No
-//! entry ever showed two values. The record, with the procedure, every
-//! entry and its count of files, is the key tables page of the NEF notes
+//! I measured both tables from the key each file gives of its own: on
+//! 2026-11-29 on the public samples of raw.pixls.us and on my own files,
+//! and on 2026-12-08 on the first bytes of Nikon JPEG files of Wikimedia
+//! Commons. No entry ever showed two values. The record, with the
+//! procedure, every entry and its count of files, is the key tables page
+//! of the NEF notes
 //! ([`docs/formats/nef/key-tables.md`](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/key-tables.md)),
 //! which the tables below are written from. No reader's source was read
 //! for them, and no other project's table was compared with them
@@ -529,82 +531,250 @@ pub(in crate::formats) fn read_key<R: Read + Seek>(
 }
 
 /// The first table: a, by s, the serial number's low byte. It holds the
-/// 67 entries public files show, of 256; a file whose s names another is
-/// read by its own key. An entry that only my files show stays out: its
-/// index is the low byte of a serial number of mine (ADR025). Every value
-/// is odd.
+/// 234 entries public files show, of 256: the samples of raw.pixls.us and
+/// the JPEG files of Wikimedia Commons. A file whose s names one of the 22
+/// others is read by its own key. An entry that only my files show stays
+/// out: its index is the low byte of a serial number of mine (ADR025).
+/// Every value is odd.
 static FIRST: [Option<u8>; 256] = first();
 
 /// The first table's entries, (s, a), as the key tables page gives them
-/// (section 4.1), each with the count of public files that showed it.
-const FIRST_ENTRIES: [(u8, u8); 67] = [
-    (2, 109),   // 4 public files
-    (3, 13),    // 2 public files
-    (4, 89),    // 2 public files
-    (5, 197),   // 1 public file
-    (10, 107),  // 1 public file
-    (16, 83),   // 3 public files
-    (22, 149),  // 8 public files
-    (34, 239),  // 1 public file
-    (35, 113),  // 12 public files
-    (39, 61),   // 2 public files
-    (46, 101),  // 1 public file
-    (50, 107),  // 6 public files
-    (51, 41),   // 1 public file
-    (52, 227),  // 4 public files
-    (53, 251),  // 4 public files
-    (60, 53),   // 6 public files
-    (61, 167),  // 2 public files
-    (65, 241),  // 4 public files
-    (66, 89),   // 2 public files
-    (67, 149),  // 5 public files
-    (68, 53),   // 7 public files
-    (78, 137),  // 3 public files
-    (79, 193),  // 2 public files
-    (82, 137),  // 2 public files
-    (83, 101),  // 1 public file
-    (85, 233),  // 8 public files
-    (88, 61),   // 6 public files
-    (91, 151),  // 1 public file
-    (92, 229),  // 3 public files
-    (95, 23),   // 1 public file
-    (105, 241), // 6 public files
-    (110, 41),  // 3 public files
-    (111, 137), // 9 public files
-    (113, 43),  // 1 public file
-    (115, 23),  // 1 public file
-    (121, 109), // 7 public files
-    (128, 179), // 2 public files
-    (129, 67),  // 11 public files
-    (130, 83),  // 7 public files
-    (131, 101), // 1 public file
-    (142, 29),  // 3 public files
-    (146, 227), // 8 public files
-    (147, 79),  // 1 public file
-    (150, 41),  // 1 public file
-    (155, 149), // 1 public file
-    (164, 47),  // 1 public file
-    (167, 23),  // 1 public file
-    (168, 127), // 1 public file
-    (173, 113), // 4 public files
-    (174, 211), // 9 public files
-    (178, 163), // 1 public file
-    (179, 173), // 12 public files
-    (194, 163), // 8 public files
-    (196, 7),   // 1 public file
-    (202, 229), // 6 public files
-    (205, 157), // 7 public files
-    (207, 53),  // 1 public file
-    (214, 151), // 7 public files
-    (216, 73),  // 4 public files
-    (217, 113), // 6 public files
-    (228, 151), // 3 public files
-    (231, 59),  // 3 public files
-    (232, 127), // 1 public file
-    (240, 197), // 4 public files
-    (246, 7),   // 2 public files
-    (248, 37),  // 6 public files
-    (249, 73),  // 1 public file
+/// (section 4.1), each with its count of files of each public set.
+const FIRST_ENTRIES: [(u8, u8); 234] = [
+    (0, 193),   // 4 Commons files
+    (1, 191),   // 2 Commons files
+    (2, 109),   // 4 raw.pixls.us files
+    (3, 13),    // 2 raw.pixls.us files, 2 Commons files
+    (4, 89),    // 2 raw.pixls.us files, 5 Commons files
+    (5, 197),   // 1 raw.pixls.us file, 3 Commons files
+    (8, 131),   // 2 Commons files
+    (9, 97),    // 7 Commons files
+    (10, 107),  // 1 raw.pixls.us file, 1 Commons file
+    (11, 79),   // 5 Commons files
+    (12, 199),  // 4 Commons files
+    (13, 127),  // 2 Commons files
+    (14, 61),   // 4 Commons files
+    (15, 61),   // 3 Commons files
+    (16, 83),   // 3 raw.pixls.us files, 3 Commons files
+    (17, 89),   // 4 Commons files
+    (18, 227),  // 4 Commons files
+    (19, 199),  // 5 Commons files
+    (20, 233),  // 3 Commons files
+    (21, 47),   // 4 Commons files
+    (22, 149),  // 8 raw.pixls.us files, 1 Commons file
+    (23, 167),  // 3 Commons files
+    (24, 149),  // 2 Commons files
+    (25, 31),   // 1 Commons file
+    (26, 223),  // 3 Commons files
+    (27, 127),  // 5 Commons files
+    (28, 43),   // 2 Commons files
+    (29, 41),   // 1 Commons file
+    (30, 199),  // 1 Commons file
+    (31, 13),   // 5 Commons files
+    (32, 223),  // 1 Commons file
+    (33, 7),    // 1 Commons file
+    (34, 239),  // 1 raw.pixls.us file, 1 Commons file
+    (35, 113),  // 12 raw.pixls.us files, 4 Commons files
+    (36, 137),  // 1 Commons file
+    (37, 61),   // 3 Commons files
+    (38, 19),   // 2 Commons files
+    (39, 61),   // 2 raw.pixls.us files, 3 Commons files
+    (40, 59),   // 1 Commons file
+    (41, 19),   // 2 Commons files
+    (42, 251),  // 1 Commons file
+    (44, 137),  // 1 Commons file
+    (46, 101),  // 1 raw.pixls.us file, 1 Commons file
+    (47, 31),   // 1 Commons file
+    (48, 179),  // 2 Commons files
+    (49, 13),   // 4 Commons files
+    (50, 107),  // 6 raw.pixls.us files, 1 Commons file
+    (51, 41),   // 1 raw.pixls.us file, 1 Commons file
+    (52, 227),  // 4 raw.pixls.us files, 5 Commons files
+    (53, 251),  // 4 raw.pixls.us files, 2 Commons files
+    (54, 239),  // 6 Commons files
+    (55, 163),  // 1 Commons file
+    (58, 127),  // 2 Commons files
+    (59, 149),  // 8 Commons files
+    (60, 53),   // 6 raw.pixls.us files, 3 Commons files
+    (61, 167),  // 2 raw.pixls.us files, 2 Commons files
+    (63, 79),   // 1 Commons file
+    (64, 199),  // 1 Commons file
+    (65, 241),  // 4 raw.pixls.us files, 1 Commons file
+    (66, 89),   // 2 raw.pixls.us files, 3 Commons files
+    (67, 149),  // 5 raw.pixls.us files, 6 Commons files
+    (68, 53),   // 7 raw.pixls.us files
+    (69, 17),   // 4 Commons files
+    (70, 41),   // 3 Commons files
+    (71, 97),   // 1 Commons file
+    (72, 241),  // 1 Commons file
+    (73, 61),   // 3 Commons files
+    (74, 179),  // 1 Commons file
+    (76, 13),   // 1 Commons file
+    (77, 67),   // 4 Commons files
+    (78, 137),  // 3 raw.pixls.us files, 4 Commons files
+    (79, 193),  // 2 raw.pixls.us files, 4 Commons files
+    (80, 157),  // 6 Commons files
+    (81, 157),  // 3 Commons files
+    (82, 137),  // 2 raw.pixls.us files, 3 Commons files
+    (83, 101),  // 1 raw.pixls.us file
+    (85, 233),  // 8 raw.pixls.us files, 4 Commons files
+    (86, 223),  // 3 Commons files
+    (87, 191),  // 5 Commons files
+    (88, 61),   // 6 raw.pixls.us files, 1 Commons file
+    (89, 127),  // 12 Commons files
+    (90, 83),   // 2 Commons files
+    (91, 151),  // 1 raw.pixls.us file, 4 Commons files
+    (92, 229),  // 3 raw.pixls.us files, 3 Commons files
+    (93, 233),  // 6 Commons files
+    (94, 149),  // 3 Commons files
+    (95, 23),   // 1 raw.pixls.us file, 1 Commons file
+    (96, 29),   // 3 Commons files
+    (97, 61),   // 3 Commons files
+    (98, 139),  // 2 Commons files
+    (99, 251),  // 2 Commons files
+    (100, 199), // 3 Commons files
+    (101, 227), // 14 Commons files
+    (102, 103), // 1 Commons file
+    (103, 167), // 11 Commons files
+    (104, 7),   // 1 Commons file
+    (105, 241), // 6 raw.pixls.us files, 6 Commons files
+    (107, 167), // 3 Commons files
+    (109, 181), // 3 Commons files
+    (110, 41),  // 3 raw.pixls.us files, 2 Commons files
+    (111, 137), // 9 raw.pixls.us files, 3 Commons files
+    (112, 229), // 1 Commons file
+    (113, 43),  // 1 raw.pixls.us file, 1 Commons file
+    (114, 167), // 6 Commons files
+    (115, 23),  // 1 raw.pixls.us file, 4 Commons files
+    (116, 41),  // 2 Commons files
+    (117, 233), // 2 Commons files
+    (118, 79),  // 3 Commons files
+    (119, 197), // 3 Commons files
+    (120, 101), // 3 Commons files
+    (121, 109), // 7 raw.pixls.us files, 2 Commons files
+    (122, 107), // 1 Commons file
+    (123, 239), // 1 Commons file
+    (124, 13),  // 7 Commons files
+    (125, 137), // 4 Commons files
+    (126, 73),  // 3 Commons files
+    (127, 47),  // 1 Commons file
+    (128, 179), // 2 raw.pixls.us files, 1 Commons file
+    (129, 67),  // 11 raw.pixls.us files, 2 Commons files
+    (130, 83),  // 7 raw.pixls.us files, 3 Commons files
+    (131, 101), // 1 raw.pixls.us file, 2 Commons files
+    (132, 29),  // 1 Commons file
+    (134, 163), // 4 Commons files
+    (135, 19),  // 3 Commons files
+    (136, 137), // 3 Commons files
+    (137, 89),  // 3 Commons files
+    (138, 239), // 1 Commons file
+    (139, 107), // 2 Commons files
+    (141, 101), // 3 Commons files
+    (142, 29),  // 3 raw.pixls.us files, 2 Commons files
+    (143, 11),  // 2 Commons files
+    (145, 19),  // 4 Commons files
+    (146, 227), // 8 raw.pixls.us files, 2 Commons files
+    (147, 79),  // 1 raw.pixls.us file
+    (148, 157), // 3 Commons files
+    (149, 179), // 3 Commons files
+    (150, 41),  // 1 raw.pixls.us file, 1 Commons file
+    (151, 67),  // 2 Commons files
+    (152, 43),  // 2 Commons files
+    (153, 7),   // 2 Commons files
+    (154, 29),  // 3 Commons files
+    (155, 149), // 1 raw.pixls.us file, 2 Commons files
+    (156, 89),  // 2 Commons files
+    (157, 89),  // 2 Commons files
+    (159, 251), // 1 Commons file
+    (160, 229), // 6 Commons files
+    (161, 233), // 3 Commons files
+    (162, 97),  // 4 Commons files
+    (163, 71),  // 2 Commons files
+    (164, 47),  // 1 raw.pixls.us file, 1 Commons file
+    (165, 53),  // 4 Commons files
+    (166, 127), // 1 Commons file
+    (167, 23),  // 1 raw.pixls.us file, 2 Commons files
+    (168, 127), // 1 raw.pixls.us file, 3 Commons files
+    (169, 239), // 4 Commons files
+    (171, 149), // 3 Commons files
+    (172, 149), // 2 Commons files
+    (173, 113), // 4 raw.pixls.us files, 3 Commons files
+    (174, 211), // 9 raw.pixls.us files, 3 Commons files
+    (175, 163), // 4 Commons files
+    (176, 11),  // 3 Commons files
+    (177, 113), // 2 Commons files
+    (178, 163), // 1 raw.pixls.us file, 2 Commons files
+    (179, 173), // 12 raw.pixls.us files
+    (181, 59),  // 2 Commons files
+    (182, 181), // 6 Commons files
+    (183, 251), // 3 Commons files
+    (184, 163), // 4 Commons files
+    (185, 191), // 1 Commons file
+    (186, 79),  // 5 Commons files
+    (187, 131), // 2 Commons files
+    (188, 29),  // 4 Commons files
+    (189, 173), // 1 Commons file
+    (190, 233), // 1 Commons file
+    (191, 47),  // 2 Commons files
+    (192, 113), // 2 Commons files
+    (193, 101), // 6 Commons files
+    (194, 163), // 8 raw.pixls.us files, 4 Commons files
+    (196, 7),   // 1 raw.pixls.us file, 1 Commons file
+    (197, 53),  // 10 Commons files
+    (198, 61),  // 1 Commons file
+    (199, 13),  // 4 Commons files
+    (200, 181), // 3 Commons files
+    (201, 233), // 3 Commons files
+    (202, 229), // 6 raw.pixls.us files, 3 Commons files
+    (203, 71),  // 3 Commons files
+    (204, 59),  // 1 Commons file
+    (205, 157), // 7 raw.pixls.us files, 7 Commons files
+    (206, 239), // 2 Commons files
+    (207, 53),  // 1 raw.pixls.us file, 1 Commons file
+    (208, 163), // 2 Commons files
+    (209, 191), // 4 Commons files
+    (210, 179), // 1 Commons file
+    (211, 223), // 1 Commons file
+    (212, 83),  // 4 Commons files
+    (213, 211), // 3 Commons files
+    (214, 151), // 7 raw.pixls.us files, 1 Commons file
+    (215, 83),  // 7 Commons files
+    (216, 73),  // 4 raw.pixls.us files, 1 Commons file
+    (217, 113), // 6 raw.pixls.us files, 7 Commons files
+    (218, 7),   // 5 Commons files
+    (219, 53),  // 1 Commons file
+    (220, 97),  // 1 Commons file
+    (221, 113), // 3 Commons files
+    (222, 47),  // 2 Commons files
+    (223, 67),  // 2 Commons files
+    (224, 47),  // 2 Commons files
+    (225, 17),  // 4 Commons files
+    (226, 223), // 1 Commons file
+    (228, 151), // 3 raw.pixls.us files, 2 Commons files
+    (229, 251), // 6 Commons files
+    (230, 149), // 3 Commons files
+    (231, 59),  // 3 raw.pixls.us files, 1 Commons file
+    (232, 127), // 1 raw.pixls.us file, 1 Commons file
+    (233, 107), // 1 Commons file
+    (234, 211), // 4 Commons files
+    (235, 37),  // 1 Commons file
+    (237, 173), // 2 Commons files
+    (238, 199), // 4 Commons files
+    (240, 197), // 4 raw.pixls.us files, 1 Commons file
+    (241, 181), // 1 Commons file
+    (242, 139), // 2 Commons files
+    (243, 239), // 6 Commons files
+    (244, 47),  // 6 Commons files
+    (245, 211), // 2 Commons files
+    (246, 7),   // 2 raw.pixls.us files, 1 Commons file
+    (247, 107), // 4 Commons files
+    (248, 37),  // 6 raw.pixls.us files, 1 Commons file
+    (249, 73),  // 1 raw.pixls.us file, 2 Commons files
+    (250, 149), // 5 Commons files
+    (252, 73),  // 1 Commons file
+    (253, 109), // 4 Commons files
+    (254, 113), // 1 Commons file
+    (255, 199), // 1 Commons file
 ];
 
 /// The first table, built from its entries.
@@ -621,8 +791,8 @@ const fn first() -> [Option<u8>; 256] {
 
 /// The second table: x₀, by k, the shutter count's four bytes XOR-ed
 /// together. It is whole, as the key tables page gives it (section 4.2):
-/// 161 entries seen on public files, 1 to 5 each, and every entry on 108
-/// to 131 of my files. Its index names no camera, so it is held whole
+/// 161 entries seen on raw.pixls.us and 240 on Commons, and every entry
+/// on 108 to 131 of my files. Its index names no camera, so it is held whole
 /// (ADR025).
 #[rustfmt::skip]
 static SECOND: [u8; 256] = [
@@ -649,9 +819,9 @@ mod tests {
     use super::*;
 
     /// A made-up serial number whose low byte, 2, names the first table's
-    /// entry 109, and one whose low byte, 0, names no entry.
+    /// entry 109, and one whose low byte, 6, names an empty entry.
     const IN_TABLE: &str = "1026";
-    const NOT_IN_TABLE: &str = "256";
+    const NOT_IN_TABLE: &str = "262";
 
     /// The key the tables give `IN_TABLE` at a shutter count of 0: the
     /// first table's entry 2 and the second's entry 0.
@@ -764,6 +934,19 @@ mod tests {
         assert_eq!(Key::from_tables(Some(NOT_IN_TABLE), Some(0)), None);
         assert_eq!(Key::from_tables(Some(IN_TABLE), None), None);
         assert_eq!(Key::from_tables(None, Some(0)), None);
+    }
+
+    #[test]
+    fn an_entry_measured_on_commons_reads_a_file_with_no_plain_value() {
+        // A made-up serial number whose low byte, 59, names an entry that
+        // only Commons' files show, at 149; the file holds no record that
+        // gives its own key.
+        let clues = Clues {
+            serial_number: Some("315"),
+            shutter_count: Some(0),
+            ..Clues::default()
+        };
+        assert_eq!(Key::find(&clues), Some(Key { a: 149, x0: 167 }));
     }
 
     #[test]
@@ -1032,12 +1215,14 @@ mod tests {
             .iter()
             .map(|row| (row[0] as usize, u8::try_from(row[1]).unwrap()))
             .collect();
-        assert_eq!(first.len(), 67);
+        assert_eq!(first.len(), FIRST_ENTRIES.len());
         let mut table = [None; 256];
         for (s, a) in first {
             table[s] = Some(a);
         }
-        assert_eq!(table, FIRST);
+        for (s, (page, code)) in table.iter().zip(FIRST).enumerate() {
+            assert_eq!(*page, code, "entry {s} of the first table");
+        }
         let second: Vec<u8> = rows(second)
             .iter()
             .enumerate()
