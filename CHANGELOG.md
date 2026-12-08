@@ -281,7 +281,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   the raw data's Compression: TIFF's 1 is uncompressed whatever the
   maker. Nikon's compressed form is refined by the MakerNote's
   NEFCompression, or on the Z bodies that write none by the code at byte
-  10 of its tag 0x0051; NEFCompression's code 8, a small raw, gives none.
+  10 of its tag 0x0051, read only at the 24 bytes every measured file
+  holds; NEFCompression's code 8, a small raw, gives none.
   Sony's 7 is lossless, its 32767 lossy where the data takes one byte a
   pixel, and the ILCE-7M5's 32766 lossy. A JPEG gives none.
 - `CameraSettings::jpeg_quality` gives the quality step of the JPEG the
@@ -923,7 +924,8 @@ does. An entry that can break a caller opens with **Breaking:**.
     numbers the frames of a bracket too.
   - A Nikon file gives the burst's shot number from the plain MakerNote
     record 0x0056, which the recent Z bodies write: the Z 8, Z 9, Z f,
-    Z5II, Z6III and Z50II among the files measured.
+    Z5II, Z6III and Z50II among the files measured. The record is read
+    only at the 16 bytes every measured file holds.
 - `CameraState::shots_since_power_up` gives how many shots the camera
   had taken since it was switched on, on ILCE-7M2 files, and
   `with_shots_since_power_up` sets one

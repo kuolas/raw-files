@@ -1044,8 +1044,10 @@ fn raw_image_size(code: u32) -> Option<RawImageSize> {
 /// 0x0051, which no file holds beside it.
 ///
 /// `None` when NEFCompression breaks its rule, and when 0x0051 is missing,
-/// is not UNDEFINED, stores its value outside the block or is shorter
-/// than 12 bytes.
+/// is not UNDEFINED, stores its value outside the block or does not hold
+/// 24 bytes, the length every measured file holds. Its count is checked
+/// before anything is read, so a 0x0051 that claims a longer value costs
+/// no read.
 ///
 /// # Errors
 ///
@@ -1057,15 +1059,13 @@ fn nef_compression_code<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Resul
     let Some(record) = ifd.get(src, rules::COMPRESSION_RECORD)? else {
         return Ok(None);
     };
-    Ok(record
-        .get(10..12)
-        .map(|code| u32::from(ifd.order().u16([code[0], code[1]]))))
+    Ok(Some(u32::from(ifd.order().u16([record[10], record[11]]))))
 }
 
 /// The raw compression a NEFCompression `code` names, in the one list
 /// ExifTool's published documentation gives for NEFCompression and for
-/// tag 0x0051, read whole, since files hold part of it in each tag (NEF
-/// notes, section 8.10):
+/// tag 0x0051. The list is read whole, since files hold part of it in
+/// each tag (NEF notes, section 8.10):
 ///
 /// - 1, lossy (type 1), and 4, lossy (type 2),
 ///   [`Lossy`](RawCompression::Lossy);
@@ -1417,8 +1417,8 @@ mod tests {
     use super::super::block::read;
     use super::super::testing::{
         AT, CFA, D600_FX, ORDERS, RAW, TAIL, Tags, entry_at, exif_file, exif_metadata,
-        jpeg_metadata_of, metadata_of, nikon_file, nikon_file_with, raw_file, read_file, retyped,
-        tags_block, whole,
+        jpeg_metadata_of, metadata_of, metadata_with_value_past_far, nikon_file, nikon_file_with,
+        raw_file, read_file, retyped, tags_block, whole,
     };
     use super::super::{
         ACTIVE_D_LIGHTING, AF_INFO, AF_INFO2, AF_TUNE, COLOR_SPACE, COLOR_TEMPERATURE,
@@ -1441,6 +1441,7 @@ mod tests {
     use crate::container::tiff::{self, walk};
     use crate::error::ErrorKind;
     use crate::limits::Limits;
+    use crate::metadata::Metadata;
     use crate::testing::{FAR, FailsFar, signed_fraction};
     use crate::tiff_builder::{
         ASCII, BYTE, IfdId, Order, RawValue, SSHORT, TiffBuilder, UNDEFINED,
@@ -2843,22 +2844,71 @@ mod tests {
     }
 
     #[test]
-    fn a_0x0051_too_short_or_of_another_type_gives_no_compression() {
+    fn a_0x0051_of_another_type_gives_no_compression() {
         for order in ORDERS {
-            let record = compression_record(order, 13);
-            // 12 bytes hold the code; 11 do not.
             let read = compression_of(order, Some(34713), |inner, ifd| {
-                inner.undefined(ifd, COMPRESSION_RECORD, &record[..12]);
-            });
-            assert_eq!(read, Some(RawCompression::HighEfficiency), "{order:?}");
-            let read = compression_of(order, Some(34713), |inner, ifd| {
-                inner.undefined(ifd, COMPRESSION_RECORD, &record[..11]);
-            });
-            assert_eq!(read, None, "{order:?}, 11 bytes");
-            let read = compression_of(order, Some(34713), |inner, ifd| {
-                inner.byte(ifd, COMPRESSION_RECORD, &record);
+                inner.byte(ifd, COMPRESSION_RECORD, &compression_record(order, 13));
             });
             assert_eq!(read, None, "{order:?}, BYTEs");
+        }
+    }
+
+    #[test]
+    fn a_0x0051_of_another_length_than_24_bytes_gives_no_compression() {
+        // Every measured file holds 24 bytes. One that ends inside the
+        // code, one that ends with it, one a byte short and one a byte long
+        // give nothing, though all but the first hold the code.
+        for order in ORDERS {
+            let mut long = compression_record(order, 13);
+            long.push(0);
+            for len in [11, 12, 23, 25] {
+                let read = compression_of(order, Some(34713), |inner, ifd| {
+                    inner.undefined(ifd, COMPRESSION_RECORD, &long[..len]);
+                });
+                assert_eq!(read, None, "{order:?}, {len} bytes");
+            }
+        }
+    }
+
+    #[test]
+    fn a_0x0051_of_another_length_is_refused_before_it_is_read() {
+        // A record of its own length, one a byte longer and one of 1 MiB,
+        // within the default value cap, each starting as a sound one, as
+        // the block's last bytes, placed from FAR on, where every read
+        // fails. The count is checked before anything is read, so the two
+        // longer ones give no compression and reading the metadata
+        // succeeds. At its own length the record is read: it gives its code
+        // with a reader that does not fail, and an I/O error with this one,
+        // so it does lie past FAR.
+        let order = Order::Little;
+        for len in [24, 25, 1 << 20] {
+            let mut record = compression_record(order, 13);
+            record.resize(len, 0);
+            assert!(u64::try_from(len).unwrap() <= Limits::default().max_value_bytes());
+            let (sound, failing) = metadata_with_value_past_far(
+                order,
+                COMPRESSION_RECORD,
+                &record,
+                |builder, ifd0| {
+                    builder.short(ifd0, COMPRESSION, &[34713]);
+                },
+            );
+            let expected = if len == 24 {
+                Some(RawCompression::HighEfficiency)
+            } else {
+                None
+            };
+            let check = |metadata: &Metadata| {
+                assert_eq!(metadata.exposure.iso, Some(200), "{len}");
+                assert_eq!(metadata.camera_settings.raw_compression, expected, "{len}");
+            };
+            check(&sound);
+            if len == 24 {
+                let err = failing.expect_err("the record is read");
+                assert_eq!(err.kind(), ErrorKind::Io, "{err:?}");
+            } else {
+                check(&failing.unwrap_or_else(|err| panic!("{len}: {err:?}")));
+            }
         }
     }
 

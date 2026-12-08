@@ -358,7 +358,7 @@ sensor data. [S][1]
 | 0x0045 | CropArea | u16[4] | left, top, width, height of the output rectangle | metadata, focus points, raw data |
 | 0x004E | NikonSettings | undef | the settings of the body's menus as tagged records, not encrypted: a head of 24 bytes, then records of eight bytes, each a tag, a type and a value; on 68 public files of 12 bodies, the D6, D780, D7500, D850, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z 30, Z 50 and Z fc, and on none of mine; [section 8.12](#812-menu-settings) **[F]** | full metadata |
 | 0x004F | ColorTemperatureAuto | u16 | the color temperature, in kelvin, of the white balance the camera applied: the Z 9 records it under every setting, the D850 and the Z fc write 0 under daylight; on the D5, D850, D780 and every Z body **[F]** | metadata |
-| 0x0051 | (unnamed, Z bodies) | undef | NEFCompression as a u16 at byte 10; byte order disputed (see the note below). Present on the Z 6 (2018) too, and on the Z f, Z6III, Z 9, Z5II and Z50II (files 3587, 6887, 7808 to 7810, 7812, 7813, 5146 to 5148, 7735, 7736, 7767, 7770); absent on the Z fc (2021) and Z 30 (2022), which write 0x0093 instead (files 8559, 5812). Byte 10, read as a u16 in the MakerNote's byte order, little-endian on the three Z 9 files, is 3 (lossless) on the Z 9's lossless file, 14 (HE\*) on its HE\* file and 13 (HE) on its HE file (files 5146 to 5148) **[F]** | full metadata, raw data |
+| 0x0051 | (unnamed, Z bodies) | undef | 24 bytes: NEFCompression as a u16 at byte 10; byte order disputed (see the note below). Present on the Z 6 (2018) too, and on the Z f, Z6III, Z 9, Z5II and Z50II (files 3587, 6887, 7808 to 7810, 7812, 7813, 5146 to 5148, 7735, 7736, 7767, 7770); on 59 public files of nine bodies, these and the Z 7, Z 8 and Z 50, every one 24 bytes long ([section 8.10](#810-more-capture-settings)); absent on the Z fc (2021) and Z 30 (2022), which write 0x0093 instead (files 8559, 5812). Byte 10, read as a u16 in the MakerNote's byte order, little-endian on the three Z 9 files, is 3 (lossless) on the Z 9's lossless file, 14 (HE\*) on its HE\* file and 13 (HE) on its HE file (files 5146 to 5148) **[F]** | full metadata, raw data |
 | 0x0056 | MakerNotes0x56 | undef | 16 bytes from `0100`: the picture's place in its burst as a u32 at byte 8, 0 for a picture taken alone; on 41 public files of the Z 8, Z 9, Z f, Z5II, Z6III and Z50II; [section 8.10](#810-more-capture-settings) **[F]** | full metadata |
 | 0x0083 | LensType | byte | bits: 0 MF, 1 D, 2 G, 3 VR, 4 "1", 5 FT-1, 6 E, 7 AF-P [S][1]; equal to the eighth byte of an F-mount identifier on all 163 public and 44,272 of my files that hold one. [F] The [lens names](../lens-names.md#7-the-text-built-from-a-lenss-range) read bits 1, 2, 3 and 6 | metadata (lens) |
 | 0x0084 | Lens | rational[4] | the lens's shortest and longest focal length and the widest aperture at each; on every checked body with interchangeable lenses, from the D1H on; equal to Exif LensSpecification wherever both exist **[F]** | metadata |
@@ -2399,9 +2399,12 @@ BurstShotNumber at byte 8 as a 32-bit number, a burst's first file at
 bytes 4 to 7 and PixelShiftActive at byte 12 [S][1]. 41 public files
 hold it, of the Z 8, Z 9, Z f, Z5II, Z6III and Z50II, every one at
 `0100` and 16 bytes long, and the 2,571 files of my Z 9 card folders,
-2,544 NEF and 27 JPEG **[F]**. raw-files reads byte 8 as
-`CameraState::sequence_number`, in the MakerNote's byte order, 0 giving
-none:
+2,544 NEF and 27 JPEG **[F]**; on 2026-12-08 the 32 files of my
+corpus subset that hold it, 17 NEF and 15 JPEG, all of my Z 9, had
+that length too **[F]**. raw-files reads the record only at 16 bytes,
+and one of another length gives no number. It reads byte 8 as
+`CameraState::sequence_number`, in the MakerNote's byte order, 0
+giving none:
 
 - **0 is a picture taken alone.** It is 0 on every file with no
   release-mode bit, 26 public and 89 of mine, and 1 or more on every
@@ -2517,12 +2520,16 @@ whether the data is compressed: 1 uncompressed [P], 34713 Nikon's
 compressed form ([raw-data.md](raw-data.md)). On 34713, Nikon's
 NEFCompression refines it
 ([section 3](#3-nefcompression-and-bit-depth)): 0x0093, or byte 10 of 0x0051 on
-the Z bodies that write no 0x0093. Byte 10 of 0x0051 is read as a
-16-bit number in the MakerNote's byte order: the two readings section 2
-cites, the MakerNote's order and little-endian, agree on every Z file
-measured, whose MakerNotes are little-endian. The documentation gives
+the Z bodies that write no 0x0093. raw-files reads 0x0051 only at 24
+bytes, and one of another length gives no code. On 2026-12-08 every
+file that holds it had that length: the 59 public files, of nine Z
+bodies, and the 30 of my corpus subset, 17 NEF and 13 JPEG, all of my
+Z 9 **[F]**. Byte 10 of 0x0051 is read as a 16-bit number in the
+MakerNote's byte order: the two readings section 2 cites, the
+MakerNote's order and little-endian, agree on every Z file measured,
+whose MakerNotes are little-endian. The documentation gives
 one list of NEFCompression's codes, and files hold part of it in each
-tag, so both read it whole. raw-files reads them so:
+tag, so both read the whole list. raw-files reads the codes so:
 
 | Code | The documentation's name [S][1] | `RawCompression` | Mark | 0x0093, public / mine | 0x0051, public / mine |
 |---|---|---|---|---|---|

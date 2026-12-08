@@ -971,7 +971,9 @@ impl CameraSettings {
     /// - the file is a JPEG, which holds no raw data;
     /// - Nikon's code is 8, which names a small raw, a size and not a
     ///   compression, or one the documentation does not give, or Nikon's
-    ///   34713 comes without a code to refine it;
+    ///   34713 comes without a code to refine it, as when a Z body's tag
+    ///   0x0051 is not UNDEFINED or does not hold the 24 bytes every
+    ///   measured file holds;
     /// - Sony's 32767 holds one of its two other layouts, the 12-bit
     ///   packed data of the DSLR-A850 and A900 and the stream of the
     ///   DSLR-A200 to A390;

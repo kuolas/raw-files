@@ -8,12 +8,13 @@ use std::io::Cursor;
 
 use super::block::{HEADER_AT, MakerNote, read};
 use super::cipher::{Key, read_key};
-use super::{AF_INFO2, CROP_HI_SPEED, FOCUS_MODE, PREVIEW_IFD, Picture, metadata};
+use super::{AF_INFO2, CROP_HI_SPEED, FOCUS_MODE, ISO, PREVIEW_IFD, Picture, metadata};
 use crate::container::tiff::tags::{
     IMAGE_LENGTH, IMAGE_WIDTH, JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE,
     MAKER_NOTE, MODEL, PHOTOMETRIC_INTERPRETATION,
 };
 use crate::container::tiff::{self, walk};
+use crate::error::Result;
 use crate::focus::{Focus, FocusOrigin, FocusPoint, FocusPoints};
 use crate::formats::tiff_metadata::{self, Standard};
 use crate::formats::tiff_previews::Candidate;
@@ -22,6 +23,7 @@ use crate::io::Source;
 use crate::jpeg_stub::jpeg_stub;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
+use crate::testing::{FAR, FailsFar};
 use crate::tiff_builder::{IfdId, LONG, Order, RawValue, TiffBuilder, UNDEFINED};
 
 pub(super) use crate::tiff_builder::ORDERS;
@@ -324,6 +326,46 @@ pub(super) fn read_file(bytes: Vec<u8>) -> (Source<Cursor<Vec<u8>>>, MakerNote, 
         .expect("a MakerNote");
     let standard = tiff_metadata::read(&mut src, &tree).unwrap();
     (src, makernote, standard)
+}
+
+/// The metadata of a raw file whose MakerNote holds an ISO of 200, in
+/// its entry, and `value` as tag `tag`'s UNDEFINED value, the block's
+/// last bytes, placed from [`FAR`] on with the rest of the block before
+/// it; IFD 0 holds what `raw` adds. Read twice: by a reader that does
+/// not fail, then by a [`FailsFar`], which fails every read of the value
+/// and so shows whether the reader read it. The ISO shows that the block
+/// was read.
+pub(super) fn metadata_with_value_past_far(
+    order: Order,
+    tag: u16,
+    value: &[u8],
+    raw: impl FnOnce(&mut TiffBuilder, IfdId),
+) -> (Metadata, Result<Metadata>) {
+    let block = tags_block(order, |inner, ifd| {
+        inner.short(ifd, ISO, &[0, 200]).undefined(ifd, tag, value);
+    })
+    .0;
+    let at = FAR - (whole(&block) - whole(value));
+    let bytes = nikon_file_with(order, at, &block, 0, |builder, ifd0, exif| {
+        builder
+            .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[CFA])
+            .long(ifd0, IMAGE_WIDTH, &[RAW.width])
+            .long(ifd0, IMAGE_LENGTH, &[RAW.height]);
+        raw(builder, ifd0);
+        entry_at(builder, exif, MAKER_NOTE, UNDEFINED, at, whole(&block));
+    });
+    let sound = metadata_of(bytes.clone());
+
+    let limits = Limits::default();
+    let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
+    let file_block = tiff::Block::file(src.len());
+    let tree = walk(&mut src, &file_block, &limits).unwrap();
+    let makernote = read(&mut src, &tree, &limits)
+        .unwrap()
+        .expect("a MakerNote");
+    let standard = tiff_metadata::read(&mut src, &tree).unwrap();
+    let failing = metadata(&mut src, &makernote, standard, Picture::Raw, None);
+    (sound, failing)
 }
 
 /// The metadata of the file `bytes`, a raw file: what the standard

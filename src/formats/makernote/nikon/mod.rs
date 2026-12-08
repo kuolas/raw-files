@@ -255,7 +255,8 @@ const COLOR_TEMPERATURE: u16 = 0x004F;
 /// FirmwareVersion51: an UNDEFINED value of 24 bytes that starts with eight
 /// ASCII digits. Its bytes 10 and 11 hold NEFCompression's code, as a
 /// 16-bit number in the MakerNote's byte order; what the rest records is
-/// not known.
+/// not known. Every measured file holds 24 bytes, and its rule takes no
+/// other length.
 const COMPRESSION_RECORD: u16 = 0x0051;
 
 /// The Nikon MakerNote tag the recent Z bodies write about the burst a
@@ -266,7 +267,8 @@ const COMPRESSION_RECORD: u16 = 0x0051;
 /// order: 1 for the first frame, 0 for a picture taken alone. Bytes 4 to
 /// 7 name the burst's first file, and byte 12 is documented as whether
 /// pixel shift was on, which the Z 9's files contradict; neither is read
-/// ([`metadata::sequence_number`]).
+/// ([`metadata::sequence_number`]). Every measured file holds 16 bytes,
+/// and its rule takes no other length.
 const BURST_RECORD: u16 = 0x0056;
 
 /// The Nikon MakerNote tag that records the lens's type (LensType): one
@@ -442,9 +444,9 @@ mod rules {
         Rule::new(super::LENS_DATA, &[FieldType::Undefined, FieldType::Byte]);
     pub(super) const COOLPIX_SCENE_MODE: Rule<Text> = Rule::new(super::COOLPIX_SCENE_MODE, ASCII);
     pub(super) const VARI_PROGRAM: Rule<Text> = Rule::new(super::VARI_PROGRAM, ASCII);
-    pub(super) const COMPRESSION_RECORD: Rule<Vec<u8>> =
+    pub(super) const COMPRESSION_RECORD: Rule<[u8; 24]> =
         Rule::new(super::COMPRESSION_RECORD, &[FieldType::Undefined]);
-    pub(super) const BURST_RECORD: Rule<Vec<u8>> =
+    pub(super) const BURST_RECORD: Rule<[u8; 16]> =
         Rule::new(super::BURST_RECORD, &[FieldType::Undefined]);
 
     // The PreviewIFD.
