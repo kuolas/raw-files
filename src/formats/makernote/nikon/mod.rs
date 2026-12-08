@@ -500,10 +500,11 @@ mod rules {
 ///   auto ISO and time zone agree with CropHiSpeed, ShootingMode and
 ///   WorldTime ([`menu_block::read`]); else from the plain record 0x004E,
 ///   named for the body the Model names ([`menu_settings::read`]). A file
-///   takes its list from one of the two. Only ShotInfo's head and the
-///   block are read. Nothing standard records them. The diffraction
-///   compensation among the block's settings is a camera setting too,
-///   from the same byte ([`menu_block::diffraction_compensation`]).
+///   takes its list from one of the two, and every setting names it as its
+///   origin. Only ShotInfo's head and the block are read. Nothing
+///   standard records them. The diffraction compensation among the
+///   block's settings is a camera setting too, from the same byte
+///   ([`menu_block::diffraction_compensation`]).
 /// - **The camera's roll, pitch and yaw**, from ShotInfo's orientation
 ///   record, decrypted with `key`, on the bodies whose files single out
 ///   its place ([`shot_info::read`]). Only the record's head and the

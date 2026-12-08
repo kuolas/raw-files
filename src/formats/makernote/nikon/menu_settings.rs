@@ -54,7 +54,7 @@
 //! [`NIKON_SETTINGS`]: super::NIKON_SETTINGS
 
 use crate::io::ByteOrder;
-use crate::menu_settings::{MenuItem, MenuSetting, MenuSettings};
+use crate::menu_settings::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
 
 /// The version that starts the head's first and second groups, in ASCII,
 /// on every file that holds the record.
@@ -188,7 +188,8 @@ pub(super) fn read(record: &[u8], order: ByteOrder, model: Option<&str>) -> Menu
         .into_iter()
         .filter_map(|(item, tag, value)| Some((item, tag, value?)))
         .map(|(item, tag, value)| {
-            let setting = MenuSetting::new(item, i64::from(value));
+            let setting =
+                MenuSetting::new(item, i64::from(value), MenuSettingOrigin::SettingsRecord);
             match name(tag, value, body) {
                 Some(name) => setting.with_value_name(name),
                 None => setting,
@@ -2048,6 +2049,11 @@ pub(in crate::formats) fn fuzz(data: &[u8]) {
     let items: Vec<MenuItem> = settings.iter().map(MenuSetting::item).collect();
     assert!(items.windows(2).all(|pair| pair[0] < pair[1]), "{items:?}");
     for setting in &settings {
+        assert_eq!(
+            setting.origin(),
+            MenuSettingOrigin::SettingsRecord,
+            "{setting:?}"
+        );
         let item = setting.item();
         let _ = (
             setting.value(),
@@ -2154,6 +2160,11 @@ mod tests {
                     (MenuItem::Fn1Button, 12, named("Spot metering")),
                 ],
                 "{order:?}"
+            );
+            assert!(
+                settings
+                    .iter()
+                    .all(|setting| setting.origin() == MenuSettingOrigin::SettingsRecord)
             );
         }
     }

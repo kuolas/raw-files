@@ -721,11 +721,20 @@ fn read_metadata(metadata: &Metadata) {
         let _ = angle.to_string();
         let _ = angle.to_f64();
     }
+    let mut origins = metadata
+        .menu_settings()
+        .iter()
+        .map(|setting| setting.origin());
+    if let Some(first) = origins.next() {
+        // A file takes its list from one place.
+        assert!(origins.all(|origin| origin == first), "{first:?}");
+    }
     for setting in metadata.menu_settings() {
         let item = setting.item();
         let _ = (
             setting.value(),
             setting.value_name(),
+            setting.origin().to_string(),
             item.menu(),
             item.under(),
         );

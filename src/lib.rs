@@ -49,7 +49,7 @@
 //! | The exposure | [`Metadata::exposure`] | [`Exposure`] |
 //! | How the camera was set | [`Metadata::camera_settings`] | [`CameraSettings`] |
 //! | The state it was in, such as its shutter count | [`Metadata::camera_state`] | [`CameraState`] |
-//! | The settings of its menus, named as its maker's guide names them | [`Metadata::menu_settings`] | [`MenuSettings`] of [`MenuSetting`], each with its [`MenuItem`] and [`Menu`] |
+//! | The settings of its menus, named as its maker's guide names them | [`Metadata::menu_settings`] | [`MenuSettings`] of [`MenuSetting`], each with its [`MenuItem`], [`Menu`] and [`MenuSettingOrigin`] |
 //! | The lens, its maker and name from raw-files' table of lenses, and a text to show for it | [`Metadata::lens`] | [`Lens`], with its [`LensIdentifier`], [`FirmwareVersion`] and [`Make`] |
 //! | The size of the raw data | [`Metadata::raw_size`] | [`Size`] |
 //! | The size of the visible image | [`Metadata::image_size`] | [`Size`] |
@@ -500,7 +500,7 @@ pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageA
 pub use lens::{FirmwareVersion, Lens, LensIdentifier};
 pub use limits::Limits;
 pub use location::{Altitude, Direction, Latitude, Location, Longitude, North};
-pub use menu_settings::{Menu, MenuItem, MenuSetting, MenuSettings};
+pub use menu_settings::{Menu, MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
 pub use metadata::{Exposure, Metadata, SubjectDistance};
 pub use options::Options;
 pub use orientation::Orientation;
