@@ -83,8 +83,8 @@ software, never a value that can name a person or a place. **[F]**
 | Mine: my photography disks and cards | 30,422 | 3,217 | 132,700 |
 
 The fixtures are copies, whole or stripped, of public files and of
-mine, so their counts are given apart. A copy of my files kept on a
-backup disk is in no count. Where a count adds sets, it says so.
+mine, so their counts are given apart. A copy of my files kept in a
+backup folder is in no count. Where a count adds sets, it says so.
 
 ## 2. Where the packet and the block lie
 
