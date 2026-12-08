@@ -2007,6 +2007,13 @@ pub fn check_entries(expected: &SampleEntries) {
 /// - Sony's 0x9400: its orientation equals IFD0's, at the place the ARW
 ///   notes give for the layout its first byte as stored names
 ///   (section 4).
+/// - Nikon's ColorBalance on the Z bodies, decrypted from byte 4 as the
+///   NEF notes measured it (section 4): the head every public file
+///   holds, then the red and blue levels 0x000C gives, as 16-bit
+///   little-endian numbers in 1/512 steps at bytes 532 and 550 (0800 to
+///   0802), or in 1/2048 steps in one of the pairs at bytes 40, 44, 48
+///   and 52 (0803). The levels hold on every sample; the notes count the
+///   files on which they do not.
 ///
 /// It also checks that the record keeps its length and its stored head.
 fn check_deciphered<R: std::io::Read + std::io::Seek>(
@@ -2052,6 +2059,52 @@ fn check_deciphered<R: std::io::Read + std::io::Seek>(
                     "{label}: LensData's range byte {i}, {byte}, against {expected:.2}"
                 );
             }
+        }
+        0x0097 => {
+            assert_eq!(plain.get(..4), stored.get(..4), "{label}: the version");
+            let length = match plain.get(..4) {
+                Some(b"0800" | b"0801" | b"0802") => 3316,
+                Some(b"0803") => 166,
+                _ => return,
+            };
+            assert_eq!(plain.len(), length, "{label}: ColorBalance's length");
+            let word = |at: usize| u64::from(u16::from_le_bytes([plain[at], plain[at + 1]]));
+            // The places of the levels, and their scale.
+            let (places, scale): (&[(usize, usize)], u64) = match &plain[..4] {
+                b"0800" | b"0801" | b"0802" => {
+                    assert_eq!(plain[7], 0x40, "{label}: ColorBalance's byte 7");
+                    for at in (10..40).step_by(4) {
+                        assert_eq!(word(at), 2048, "{label}: ColorBalance's byte {at}");
+                    }
+                    (&[(532, 550)], 512)
+                }
+                b"0803" => {
+                    let head: Vec<u8> = [0_u32, 7, 40, 60, 63, 73, 93, 121, 122]
+                        .iter()
+                        .flat_map(|number| number.to_le_bytes())
+                        .collect();
+                    assert_eq!(plain[4..40], head, "{label}: ColorBalance's head");
+                    (&[(40, 42), (44, 46), (48, 50), (52, 54)], 2048)
+                }
+                _ => return,
+            };
+            let Some(levels) = entries.entry(Directory::MakerNote, 0x000C) else {
+                return;
+            };
+            let raw_files::Value::Rational(levels) = file.read_value(&levels).unwrap() else {
+                panic!("{label}: 0x000C of another type");
+            };
+            assert!(levels.len() >= 2, "{label}: 0x000C's count");
+            // Red at `red` and blue at `blue`, each 0x000C's level times the scale.
+            let hold = |&(red, blue): &(usize, usize)| {
+                [(red, levels[0]), (blue, levels[1])]
+                    .iter()
+                    .all(|&(at, level)| {
+                        word(at) * u64::from(level.denominator)
+                            == u64::from(level.numerator) * scale
+                    })
+            };
+            assert!(places.iter().any(hold), "{label}: ColorBalance's levels");
         }
         0x9400 => {
             let model = file.metadata().camera().recorded_model();

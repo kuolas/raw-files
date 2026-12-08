@@ -377,7 +377,7 @@ pub(in crate::formats) enum Encryption {
     /// An encrypted version, encrypted from this byte on.
     From(usize),
     /// A version whose encryption is not known: one no measured file
-    /// holds, or one whose start no source gives.
+    /// holds.
     Unknown,
 }
 
@@ -391,8 +391,9 @@ pub(in crate::formats) enum Encryption {
 /// The table is written from the NEF notes alone. They give
 /// ColorBalance's starts at 0205 and at 0225 to 0228 from the sources
 /// they cite, and no file confirms them, since those files' white balance
-/// levels could not be compared. At 0601 and 0800 to 0803 no source gives
-/// a start.
+/// levels could not be compared. At 0601 and 0800 to 0803 no source
+/// gives a start. The notes measured one on files: 284 at 0601, and 4 at
+/// 0800 to 0803.
 pub(in crate::formats) fn encryption(tag: u16, record: &[u8]) -> Option<Encryption> {
     if !is_record(tag) {
         return None;
@@ -402,9 +403,9 @@ pub(in crate::formats) fn encryption(tag: u16, record: &[u8]) -> Option<Encrypti
         | (COLOR_BALANCE, 100 | 102 | 103 | 500 | 502)
         | (LENS_DATA, 100 | 101) => Encryption::Plain,
         (SHOT_INFO, 204..=236 | 238..=246 | 800..=811)
-        | (COLOR_BALANCE, 205 | 218 | 219 | 221..=224 | 400..=405)
+        | (COLOR_BALANCE, 205 | 218 | 219 | 221..=224 | 400..=405 | 800..=803)
         | (LENS_DATA, 201..=204 | 401..=403 | 800..=802) => Encryption::From(FROM),
-        (COLOR_BALANCE, 204 | 206..=217 | 220 | 225..=228) => Encryption::From(284),
+        (COLOR_BALANCE, 204 | 206..=217 | 220 | 225..=228 | 601) => Encryption::From(284),
         _ => Encryption::Unknown,
     };
     Some(encryption)
@@ -960,7 +961,7 @@ mod tests {
     #[test]
     fn the_version_says_whether_and_where_a_record_is_encrypted() {
         use Encryption::{From, Plain, Unknown};
-        let cases: [(u16, &[u8], Option<Encryption>); 26] = [
+        let cases: [(u16, &[u8], Option<Encryption>); 30] = [
             (SHOT_INFO, b"0103", Some(Plain)),
             (SHOT_INFO, b"0600", Some(Plain)),
             (SHOT_INFO, b"0204", Some(From(4))),
@@ -980,8 +981,12 @@ mod tests {
             (COLOR_BALANCE, b"0224", Some(From(4))),
             (COLOR_BALANCE, b"0228", Some(From(284))),
             (COLOR_BALANCE, b"0405", Some(From(4))),
-            (COLOR_BALANCE, b"0601", Some(Unknown)),
-            (COLOR_BALANCE, b"0800", Some(Unknown)),
+            (COLOR_BALANCE, b"0601", Some(From(284))),
+            (COLOR_BALANCE, b"0602", Some(Unknown)),
+            (COLOR_BALANCE, b"0800", Some(From(4))),
+            (COLOR_BALANCE, b"0802", Some(From(4))),
+            (COLOR_BALANCE, b"0803", Some(From(4))),
+            (COLOR_BALANCE, b"0804", Some(Unknown)),
             (LENS_DATA, b"0101", Some(Plain)),
             (LENS_DATA, b"0201", Some(From(4))),
             (LENS_DATA, b"0802", Some(From(4))),

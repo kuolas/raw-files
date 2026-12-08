@@ -455,9 +455,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - [`Unsupported`](crate::ErrorKind::Unsupported) if the record is
     ///   hidden and raw-files cannot decipher it: a Nikon record at a
     ///   version whose encryption is not known, or an encrypted one in a
-    ///   file that gives no key. The encryption is not known of
-    ///   ColorBalance's 0601 and 0800 to 0803, the last four of which the
-    ///   Z bodies write, nor of a version no measured file holds.
+    ///   file that gives no key. The encryption is not known of a version
+    ///   no measured file holds.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded),
     ///   [`Malformed`](crate::ErrorKind::Malformed) and
     ///   [`Io`](crate::ErrorKind::Io) as for [`read_value`](Self::read_value).

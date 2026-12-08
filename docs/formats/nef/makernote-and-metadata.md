@@ -555,7 +555,8 @@ and from the best other start:
   pass. On 12 of my Z 9 files at 5.30, the pairs give 1.70 to 1.72 and
   1.56 to 1.58, whatever 0x000C gives.
 
-So ColorBalance is encrypted from byte 4 at 0800 to 0803. Its levels
+So ColorBalance is encrypted from byte 4 at 0800 to 0803, and
+`CameraFile::read_deciphered_value` decrypts it from there. Its levels
 give no typed value: 0x000C gives them in the clear. **[F]**
 
 0x00A8 FlashInfo and 0x00B7 AFInfo2 are not encrypted. [S][5] Encrypted
@@ -3790,14 +3791,14 @@ decrypted
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
 It gives no value for a record at a plain version or with no version,
 and an error of kind `Unsupported` at a version whose encryption is not
-known: 0601 and 0800 to 0803 of ColorBalance, and any version no file
-here holds. By the rule of section 4, on these files, public / mine:
+known, which is any version no file here holds, and in a file that
+gives no key. By the rule of section 4, on these files, public / mine:
 **[F]**
 
 | Record | Plain versions | Encrypted versions | No version |
 |---|---|---|---|
 | 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 | 02xx (0204 to 0246, but 0237) and 08xx (0800 to 0811): 247 / 30,909 | 14 / 0, Coolpix bodies |
-| 0x0097 ColorBalance | 0100, 0102, 0103, 0500, 0502: 10 / 0 | 0204 to 0228, 0400 to 0405, 0800 to 0803: 262 / 30,941; 0601 is not known | none |
+| 0x0097 ColorBalance | 0100, 0102, 0103, 0500, 0502: 10 / 0 | 0204 to 0228, 0400 to 0405, 0601, 0800 to 0803: 262 / 30,941 | none |
 | 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | none |
 
 What the library gives, read on 2026-12-02 from the 289 NEF and NRW
@@ -3809,7 +3810,7 @@ lens's firmware by a program of its own, and the menu settings on
 | Value | Files |
 |---|---|
 | ShotInfo decrypted | 246 |
-| ColorBalance decrypted | 176; on 86 more its encryption is not known |
+| ColorBalance decrypted | 261, read again on 8 December 2026; the COOLPIX A's file, the 262nd, gives no key |
 | LensData decrypted | 261 |
 | The shutter count, from the plain 0x00A7 | 266 |
 | The mechanical shutter's count, from the plain 0x0037 | 111 |

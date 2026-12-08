@@ -7800,7 +7800,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 73, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-z9-he-star.nef",
@@ -7817,7 +7817,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 72, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-z9-he.nef",
@@ -7834,7 +7834,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 72, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-d1h-12bit-uncompressed.nef",
@@ -8017,7 +8017,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 76, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-zf-14bit.nef",
@@ -8034,7 +8034,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 79, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-z6iii-14bit-3x2.nef",
@@ -8051,7 +8051,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 81, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-z6iii-14bit-16x9.nef",
@@ -8068,7 +8068,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 81, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-z6iii-14bit-1x1.nef",
@@ -8085,7 +8085,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 81, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-coolpix-a-14bit-lossy.nef",
@@ -8166,7 +8166,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 82, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-z5ii-14bit-16x9.nef",
@@ -8183,7 +8183,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 82, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-z50ii-14bit-1x1.nef",
@@ -8200,7 +8200,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 83, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-z50ii-14bit-16x9.nef",
@@ -8217,7 +8217,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 83, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-z6iii-14bit-1x1-he-star.nef",
@@ -8234,7 +8234,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 81, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-z6iii-14bit-16x9-he-star.nef",
@@ -8251,7 +8251,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 81, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-d5-14bit-lossy.nef",
@@ -8279,7 +8279,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 75, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
     SampleEntries {
         file: "nikon-zfc-12bit-lossless.nef",
@@ -8293,7 +8293,7 @@ const ENTRIES: &[SampleEntries] = &[
             ("MakerNote", 75, 0),
             ("MakerNote 0x0011", 7, 0),
         ],
-        deciphered: (2, 1),
+        deciphered: (3, 0),
     },
 ];
 
