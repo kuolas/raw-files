@@ -11,7 +11,7 @@
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-29
-- Revision: 5, 2026-12-07
+- Revision: 6, 2026-12-08
 - Issue: #247
 
 ## Context
@@ -165,6 +165,18 @@ with no Cargo feature.
     that moves the block's fields. A file whose block passes takes its
     list of menu settings from the block alone, since the block and the
     plain record 0x004E count their codes apart;
+  - where a record states a setting and leaves out the bounds that
+    would check it, a plain tag of the same file checks it, under four
+    conditions. The maker's guide for a body of the version says the
+    setting must be so under the tag's values; one list may join what
+    the guides of several bodies name, since a body never writes a mode
+    it does not have. On the measured files the unchecked state comes
+    under those values alone. Under the tag's other values it gives
+    `None`, so a wrong place fails there. And the notes say what stays
+    unchecked: under those values a wrong place agrees too. There the
+    value rests on the tag and the guide, and the place on the files
+    that check it. Sony's auto ISO is read this way where 0x9401 holds a
+    0 with no bounds and 0xB041 names an auto or scene mode;
   - a check counts only where a wrong place fails it on the same files.
     An upright file cannot tell one orientation record from another,
     and a byte that never changes "changes slowly";
@@ -245,6 +257,20 @@ We rejected:
   pass another one on every file.
 - **Every field of a layout checked on its own.** Most fields of a
   menu layout have no plain copy, so nearly all would stay gaps.
+- **A setting with no bounds giving `None`**, as Sony's 0x9401 gave
+  for a 0 with no bounds. 376 files of mine and 2 public files gave none
+  for a setting the file states, in modes where the maker's guides say
+  what it is.
+- **Sony's auto ISO from 0xB041 alone.** In P, A, S or M the
+  photographer may set the ISO, so the record is still needed there,
+  and the guides were read for seven bodies.
+- **0xB052, IntelligentAuto, as the check of a 0 with no bounds.** It is
+  on in Intelligent Auto alone and off in the scenes, where the camera
+  chooses the ISO too, and it says nothing of the record's place.
+- **A set ISO in an auto or scene mode giving `None`**, as contradicting
+  the guide. Its agreement with Exif's ISO checks the place in the file
+  itself, a stronger check than a guide's sentence. No measured file
+  holds one.
 - **A mark on the entry**, such as `Entry::is_enciphered()`. Opening a
   file would then read each Nikon record's version.
 - **`read_value` giving the deciphered bytes.** It would break "as the
@@ -286,6 +312,9 @@ We rejected:
   its menu block, however the block is laid out. Each firmware needs
   files measured before it is read.
 - A DSLR gives none of its custom settings, nor of its menu table.
+- In an auto or scene mode, a wrong place of Sony's ISO setting that
+  holds zeros is not caught file by file. The value there is the one the
+  mode and the guide give.
 - A wrong place still gives a wrong value on a firmware that no
   measured file shows, where it moves the field read and neither the
   file's own check nor the record's version shows it. The checks

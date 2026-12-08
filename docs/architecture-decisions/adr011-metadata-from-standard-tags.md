@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 19, 2026-12-07
+- Revision: 20, 2026-12-08
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -339,7 +339,9 @@ block records is read where the files check it, as
     versions whose files check its place, on the bodies whose files
     write each, where the file's own record agrees with its Exif ISO. A
     zero setting with no bounds, as the camera's auto and scene modes
-    record it, gives none.
+    record it, gives on where Sony's plain ExposureMode names a mode in
+    which the camera chooses the ISO, and none elsewhere
+    ([ADR025](adr025-enciphered-and-encrypted-blocks.md)).
   - **The exposure fine-tuning**, in EV as recorded, from Nikon's
     ExposureTuning and Sony's 0x202D.
   - **The release mode and bracketing**, from Nikon's ShootingMode and

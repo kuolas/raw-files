@@ -684,8 +684,11 @@ impl CameraSettings {
     ///   them, the ILCE-7S, ILCE-7M2, ILCE-7M3 and ILCE-6700 among them.
     ///   Another body gives `None`, whatever its version. A set ISO
     ///   reads as off only where it agrees with the file's Exif ISO, and
-    ///   auto ISO as on only where the Exif ISO lies between the bounds
-    ///   the photographer gave it.
+    ///   auto ISO as on where the Exif ISO lies between the bounds the
+    ///   photographer gave it, or, in the auto and scene modes, which
+    ///   record no bounds, where Sony's ExposureMode names a mode in which
+    ///   the camera chooses the ISO, such as Intelligent Auto or a scene
+    ///   of Scene Selection.
     ///
     /// `None` when:
     ///
@@ -698,8 +701,10 @@ impl CameraSettings {
     ///   short for the setting's place, or of a version not listed for the
     ///   body, or one that does not check: its set ISO disagrees with
     ///   Exif's, Exif records none, or 0, auto ISO's bounds do not hold
-    ///   Exif's ISO, or auto ISO has no bounds, as the camera's auto and
-    ///   scene modes record it;
+    ///   Exif's ISO, or auto ISO has one bound only, or none in a file
+    ///   whose ExposureMode is missing, is not one SHORT, is a program,
+    ///   priority or manual mode, or is a mode the guides of these bodies
+    ///   do not name, such as Beach or Snow;
     /// - the file is of an older Sony body, a DSLR, one of the first SLT
     ///   bodies or the NEX-3, NEX-5 or NEX-C3, which record the ISO
     ///   setting in a plain block whose layout raw-files does not read.

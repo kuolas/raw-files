@@ -192,11 +192,15 @@ does. An entry that can break a caller opens with **Breaking:**.
   record versions whose files check the setting's place, on the 17
   bodies whose measured files write them. Each file's record must check
   itself too: a set ISO must agree with Exif's, and under auto ISO
-  Exif's ISO must lie between the bounds the photographer gave it.
-  Other files give none: the other versions and bodies, a zero setting
-  with no bounds, as the camera's auto and scene modes record it, and
-  the older bodies, which record the ISO setting in a plain block whose
-  layout raw-files does not read.
+  Exif's ISO must lie between the bounds the photographer gave it. In
+  the camera's auto and scene modes, which record no bounds, Sony's
+  plain ExposureMode must name a mode in which the camera chooses the
+  ISO, as Sony's guides say of Intelligent Auto, Superior Auto, Sweep
+  Panorama and Scene Selection
+  ([#255](https://github.com/kuolas/raw-files/issues/255)). Other files
+  give none: the other versions and bodies, a zero setting with no
+  bounds in any other mode, and the older bodies, which record the ISO
+  setting in a plain block whose layout raw-files does not read.
 - `CameraSettings::exposure_fine_tune` gives the photographer's
   fine-tuning of the camera's metering, in EV as recorded, and
   `with_exposure_fine_tune` sets it
