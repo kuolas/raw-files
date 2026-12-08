@@ -152,7 +152,7 @@ anywhere, so a Sony check keyed on Make alone rejects a Sony-built file.
   offset 0 in every sample. In file 2346 the A100's MinoltaMakerNote offset
   (0xB028) is 1612, and a Minolta IFD parses at file offset 1612. [S][3][F]
   Anything that moves the MakerNote without fixing its offsets breaks them.
-- **Byte order.** All 36 samples are little-endian (`II`), and the MakerNote
+- **Byte order.** All 37 samples are little-endian (`II`), and the MakerNote
   uses the file's order. [F] The DSLR-A100 JPEG is big-endian, and its
   MakerNote follows the file's order too: its 28 entries read only in
   big-endian order. [F] Inner blocks with a fixed order are noted where
@@ -3407,6 +3407,9 @@ checked files is in [test-data.md](test-data.md#files-checked).
 - file 964: Sony SLT-A55, 12bit 12bit compressed (3:2) —
   https://raw.pixls.us/getfile.php/964/nice/Sony%20-%20SLT-A55%20-%2012bit%2012bit%20compressed%20(3:2).ARW
   SHA-256 `f861454a49abe0345ff69887874d00617cdf0b96af96d605051e68deda424a08`
+- file 968: Sony ILCE-7M2, 12bit 12bit compressed (3:2) —
+  https://raw.pixls.us/getfile.php/968/nice/Sony%20-%20ILCE-7M2%20-%2012bit%2012bit%20compressed%20(3:2).arw
+  SHA-256 `c9a827adf0cd6fd14e47b1d6400c87ecc3e558642831e1ba34e310426ce01fd8`
 - file 1310: Sony ILCE-7RM2, 12bit 12bit compressed (3:2) —
   https://raw.pixls.us/getfile.php/1310/nice/Sony%20-%20ILCE-7RM2%20-%2012bit%2012bit%20compressed%20(3:2).ARW
   SHA-256 `a606ebf1dcc6704f03f2966326c60a87dd6bdb3704464b3897c10349a10d3a19`

@@ -146,7 +146,7 @@ jobs:
       - run: cargo build --workspace
       # The real sample files of tests/samples.tsv, which the tests read when
       # they are present and skip otherwise (docs/TESTING.md §The sample
-      # files). The files of the normal tier are about 1.6 GB; the large
+      # files). The files of the normal tier are about 1.7 GB; the large
       # tier is left out, since RAW_FILES_LARGE is not set here, and its
       # tests skip. The code that reads them is the same on every OS, so
       # only Linux downloads them; on macOS and Windows the directory does

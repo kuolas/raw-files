@@ -48,7 +48,7 @@ byte-order mark, the number 42, and the offset of IFD0.
 
 | Evidence | Finding | Conf. |
 |---|---|---|
-| All 36 checked files (SRF, SR2, ARW 1.0 to 6.0, ARQ, Lunar) | start `49 49 2A 00` (`II`, 42) with IFD0 at offset 8 | **[F]** (all files) |
+| All 37 checked files (SRF, SR2, ARW 1.0 to 6.0, ARQ, Lunar) | start `49 49 2A 00` (`II`, 42) with IFD0 at offset 8 | **[F]** (all files) |
 | exiv2 dumps of the 209 Sony-family files on raw.pixls.us | every Sony-body file that reports a byte order reports `II` | **[S]** [21] |
 | Clévy's Sony notes | all four formats are TIFF "with Intel (little) endianess" | **[S]** [17] |
 | PRONOM signatures for ARW 1.x, ARW 2.x and SR2 | all begin `49 49 2A 00` | **[S]** [19] |
@@ -364,7 +364,7 @@ cross-check PreviewImageSize. The layouts, named by their bytes:
 |---|---|---|---|---|---|---|
 | Headerless | a bare IFD (entry count) | MakerNote start | outer TIFF header | 4 zero bytes, then values, on the A200, A700, A900, NEX-5, SLT-A55V and the R1; values immediately, with **no next-IFD pointer**, on the RX100, A99V, Lunar and every ILCE and RX from 2012 on | every ARW from the A200 on, the R1's SR2, ARQ, the Lunar | **[F]** (2271, 2521, 5858, 1457, 964, 3221; 5811, 3751, 4051, 4466 and later) |
 | `SONY DSC \0\0\0` | 12-byte header | MakerNote start + 12 | outer TIFF header | 4 zero bytes | the A100's ARW; JPEGs from DSC compacts | **[F]** (2346); [3] [9] **[S]** |
-| Other 12-byte headers: `SONY CAM \0\0\0`, `SONY MOBILE`, `\0\0SONY PIC\0`, `VHAB     \0` | 12-byte header | MakerNote start + 12 | outer TIFF header | – | JPEG files from other Sony devices, and Hasselblad rebadges according to ExifTool; no raw sample carries one | [3] **[S]**; **[F]** (none in 36 files) |
+| Other 12-byte headers: `SONY CAM \0\0\0`, `SONY MOBILE`, `\0\0SONY PIC\0`, `VHAB     \0` | 12-byte header | MakerNote start + 12 | outer TIFF header | – | JPEG files from other Sony devices, and Hasselblad rebadges according to ExifTool; no raw sample carries one | [3] **[S]**; **[F]** (none in 37 files) |
 | SRF chain | a bare IFD (SRF0, one entry) | MakerNote start | file start | – | SRF | **[F]** (1351); [1] **[S]** |
 
 Compacts' JPEGs also carry MakerNotes that start `SONY PI\0` or `PREMI\0`,
@@ -392,7 +392,7 @@ reports to this page.
 | PreviewImage | `Exif.Image` | IFD0 0x0201/0x0202 | ARW, SR2, ARQ (not SRF) | 1616x1080 from the A200 on; A100 640x480; R1 640x424 | names [2] [8] **[S]**; sizes **[F]** |
 | ThumbnailImage | `Exif.Thumbnail` | IFD1 0x0201/0x0202 | all, including SRF | 160x120; in the SRF 640x480, "actually a preview" [2] | names **[S]**; sizes **[F]** |
 | JpgFromRaw | `Exif.Image2` | IFD2 0x0201/0x0202 | ARW with FileFormat 4.0 and later | the image's full size, up to 9504x6336 seen (section 4) | ExifTool names any IFD2 0x0201 JpgFromRaw [2] **[S]**; Exiv2 lists the IFD2 JPEG as a preview [8] **[S]**; sizes **[F]**, [21] **[S]** |
-| JpgFromRaw | `Exif.SubImage1` | 0x0201 in a SubIFD | none | – | **[F]** (none in 36 files); [21] **[S]** (none in the dumps of 209 Sony-family files) |
+| JpgFromRaw | `Exif.SubImage1` | 0x0201 in a SubIFD | none | – | **[F]** (none in 37 files); [21] **[S]** (none in the dumps of 209 Sony-family files) |
 | PreviewImage (Minolta) | `Exif.SonyMinolta` | A100 MakerNote 0xB028, Minolta tags 0x0088/0x0089 | A100 | the same bytes as IFD0's JPEG | [6] [8] **[S]**; **[F]** (2346) |
 | PreviewImage (MakerNote) | not loaded by Exiv2 | MakerNote 0x2001: a 32-byte Sony header, then a JPEG whose first byte is 0x00 instead of 0xFF; tag 0x2002 is Rating, not a preview | Sony **JPEG** files | – | [1] **[S]**; absent from every checked ARW, SR2 and ARQ file **[F]** |
 | IDCPreviewImage, IDCPreviewImage1 and up | – | IFDs that Sony's Image Data Converter writes into SR2Private (0x7240, 0x7241, version IFDs 0xD001) | edited files only | – | [5] **[S]**; none in the samples (0x7241 = 0 in every file) **[F]** |
@@ -473,7 +473,7 @@ at run time (section 7).
 | SRF: F828 | – | 640x480, 151,046 bytes | – | file 1351 **[F]** |
 | SR2: R1 | 640x424, 145,173 bytes | 160x120 | – | file 3221 **[F]** |
 | ARW 1.0: A100 | 640x480, 42,850 bytes | 160x120 | – | file 2346 **[F]** |
-| ARW 2.0 to 2.3.5 (3:2): A200, A700, A900, NEX-5, A55V, RX100, A99V, Lunar, ILCE-7S (APS-C crop), ILCE-7RM2, ILCE-9, ILCE-7RM3, ARQ | 1616x1080 | 160x120 | – | files 2271, 2521, 5858, 1457, 964, 5811, 3751, 4051, 1582, 1310, 1311, 1541, 1542, 3251, 3255 **[F]** |
+| ARW 2.0 to 2.3.5 (3:2): A200, A700, A900, NEX-5, A55V, RX100, A99V, Lunar, ILCE-7S (APS-C crop), ILCE-7M2, ILCE-7RM2, ILCE-9, ILCE-7RM3, ARQ | 1616x1080 | 160x120 | – | files 2271, 2521, 5858, 1457, 964, 5811, 3751, 4051, 1582, 968, 1310, 1311, 1541, 1542, 3251, 3255 **[F]** |
 | RX100M6 at 1:1 | 1088x1080 | 160x120 | – | file 3012 **[F]** |
 | RX100M6 at 16:9 | 1920x1080 | 160x120 | – | file 3015 **[F]** |
 | 4:3 aspect (bodies not identified) | 1440x1080, from the MakerNote's PreviewImageSize in two dumps | – | – | [21] **[S]** for the tag; **[I]** for the JPEG |
@@ -583,7 +583,7 @@ Further observations:
   converter also replaces the IFD0 or IFD2 JPEG is unknown.
 - **Third-party re-saves.** A published ILCE-9 dump has IFD0 at about
   byte 49,595,930 of a 49,600,238-byte file, with an XMP packet naming
-  Photo Mechanic [18] **[S]**; which program moved it is **[I]**. All 36
+  Photo Mechanic [18] **[S]**; which program moved it is **[I]**. All 37
   checked files have IFD0 at 8 **[F]**. Exiv2 0.23 wrote NEX-6 ARWs that
   other software rejected, ExifTool then reporting a bad SR2Private entry
   [34] **[S]**. Users report that ARWs edited by ExifTool open everywhere
@@ -711,7 +711,7 @@ Applied as written, the procedure returns these (all **[F]**):
 | 1351 | SRF | IFD1 | 640x480 |
 | 3221 | SR2 | IFD0 | 640x424 |
 | 2346 | ARW 1.0 | IFD0 (the Minolta pointer is the same JPEG) | 640x480 |
-| 2271, 2521, 5858, 1457, 964, 5811, 3751, 4051, 1582, 1310, 1311, 1541, 1542, 3251 | ARW 2.0 to 2.3.5, Lunar | IFD0 | 1616x1080 |
+| 2271, 2521, 5858, 1457, 964, 5811, 3751, 4051, 1582, 968, 1310, 1311, 1541, 1542, 3251 | ARW 2.0 to 2.3.5, Lunar | IFD0 | 1616x1080 |
 | 3012, 3015 | ARW 2.3.3 at 1:1 and 16:9 | IFD0 | 1088x1080, 1920x1080 |
 | 3255 | ARQ | IFD0 | 1616x1080 |
 | 5418, 4466, 6929 to 6936, 6736, 7361, 7364, 7835, 8846 to 8850 | ARW 4.0 to 6.0 | IFD2 | the image's full size (section 4) |
@@ -945,6 +945,7 @@ parsing. Mode is the catalog's label.
 | id | Body | Mode | SHA-256 | URL |
 |---|---|---|---|---|
 | 964 | SLT-A55V | 12-bit compressed | `f861454a49abe0345ff69887874d00617cdf0b96af96d605051e68deda424a08` | https://raw.pixls.us/getfile.php/964/nice/Sony%20-%20SLT-A55%20-%2012bit%2012bit%20compressed%20(3:2).ARW |
+| 968 | ILCE-7M2 | 12-bit compressed | `c9a827adf0cd6fd14e47b1d6400c87ecc3e558642831e1ba34e310426ce01fd8` | https://raw.pixls.us/getfile.php/968/nice/Sony%20-%20ILCE-7M2%20-%2012bit%2012bit%20compressed%20(3:2).arw |
 | 1310 | ILCE-7RM2 | 12-bit compressed | `a606ebf1dcc6704f03f2966326c60a87dd6bdb3704464b3897c10349a10d3a19` | https://raw.pixls.us/getfile.php/1310/nice/Sony%20-%20ILCE-7RM2%20-%2012bit%2012bit%20compressed%20(3:2).ARW |
 | 1311 | ILCE-7RM2 | 12-bit uncompressed | `71e0888396ef52c7e6a990b4e72ebb4d8413a1fc1c35bada449870539cef6e39` | https://raw.pixls.us/getfile.php/1311/nice/Sony%20-%20ILCE-7RM2%20-%2012bit%2012bit%20uncompressed%20(3:2).ARW |
 | 1351 | DSC-F828 | SRF | `07739f94bcab0c7e198d418ac65172d0dce04bb84a7683ecffd0bfe4b32f6d79` | https://raw.pixls.us/getfile.php/1351/nice/Sony%20-%20DSC-F828%20-%204:3.SRF |

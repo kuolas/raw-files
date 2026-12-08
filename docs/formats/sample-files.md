@@ -28,7 +28,7 @@ it. A test whose file has not been downloaded says so and passes.
 
 The list of the files is [`tests/samples.tsv`](../../tests/samples.tsv):
 a header line, then one line per file, its columns separated by tabs.
-It names 82 files: 71 RAW files from raw.pixls.us and 11 camera JPEGs
+It names 83 files: 72 RAW files from raw.pixls.us and 11 camera JPEGs
 from Wikimedia Commons. Its columns:
 
 | Column | What it holds |
@@ -110,6 +110,12 @@ ways:
 - **Which texts and location parts a file gives.** Read from the
   entries raw-files lists. So these fields check the readers of the
   texts and the location, not the walk that lists the entries.
+
+A row may also be drafted from what raw-files reads, as section 6 allows
+a contributor. Every field is then checked against a read of the file
+made without raw-files, including the fields that must give none, before
+the row enters. The commit that adds the row says which tool checked
+which value.
 
 ## 5. How to check a row
 
