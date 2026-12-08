@@ -14,8 +14,9 @@
 //! from files that hold them:
 //!
 //! - files built in code: for `open`, the NEF layouts of
-//!   `tests/support/nef.rs` and the files of each generation of Sony's
-//!   family of `tests/support/arw.rs`; for `jpeg_segments`, the JPEG files
+//!   `tests/support/nef.rs`, a NEF file whose menu settings come from a Z 9
+//!   menu block, and the files of each generation of Sony's family of
+//!   `tests/support/arw.rs`; for `jpeg_segments`, the JPEG files
 //!   of `tests/support/jpeg_files.rs`, all but the RX100 IV's and the
 //!   ILCE-6000's. Each is in both byte orders, but the two JPEG files with
 //!   neither a TIFF structure nor an MPF index;
@@ -49,6 +50,8 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
+use raw_files::{CameraFile, DiffractionCompensation, MenuItem, MenuSettingOrigin};
+
 use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
 };
@@ -62,7 +65,10 @@ use support::jpeg_files::{
     d1h_jpeg, d70_jpeg, d5300_jpeg, exif_jpeg, ilce7m3_jpeg, ilce7m4_jpeg, padded_jpeg, plain_jpeg,
     z9_jpeg,
 };
-use support::nef::{d1h_file, d1h_file_with, d300_file, z6iii_file, z9_file};
+use support::nef::{
+    d1h_file, d1h_file_with, d300_file, z6iii_file, z9_file, z9_menu_block_file,
+    z9_menu_block_file_with,
+};
 use support::tiff_builder::{ORDERS, Order, TiffBuilder};
 use support::{iim_blocks, xmp_packets};
 
@@ -110,6 +116,7 @@ fn open_seeds() -> Vec<(String, Vec<u8>)> {
         ("sony-sr2", "sr2", |order| sr2_file(order).0.bytes),
         ("sony-srf", "srf", |order| srf_file(order).0.bytes),
         ("sony-a100", "arw", |order| a100_file(order).0.bytes),
+        ("nikon-z9-menu-block", "nef", z9_menu_block_file),
     ]);
     // Real files, so in one byte order only, and under the names they are
     // committed by.
@@ -316,6 +323,67 @@ fn assert_committed(target: &str, seeds: Vec<(String, Vec<u8>)>) {
 #[test]
 fn the_open_fuzz_seeds_match_the_fixtures() {
     assert_committed("open", open_seeds());
+}
+
+/// The `open` seed built with a Z 9 menu block gives its menu settings
+/// from the block, every one of them, though the file holds 0x004E too:
+/// so the seed reaches the step that takes a file's list from the block
+/// or else from 0x004E, and the fuzz target's check that a list has one
+/// origin. A reader that added 0x004E's setting to the block's list
+/// would fail here, and so would a block that failed its gate or its
+/// check, which leaves 0x004E's list and no diffraction compensation, the
+/// block's own item.
+#[test]
+fn the_menu_block_seed_gives_its_settings_from_the_block() {
+    for order in ORDERS {
+        let bytes = z9_menu_block_file(order);
+        let file = CameraFile::from_bytes(&bytes).unwrap();
+        let metadata = file.metadata();
+        let settings = metadata.menu_settings();
+        assert!(!settings.is_empty(), "{order:?}: no menu settings");
+        assert!(
+            settings
+                .iter()
+                .all(|setting| setting.origin() == MenuSettingOrigin::MenuBlock),
+            "{order:?}: {settings:?}"
+        );
+        assert_eq!(
+            metadata.camera_settings().diffraction_compensation(),
+            Some(DiffractionCompensation::Off),
+            "{order:?}"
+        );
+    }
+}
+
+/// The same file with a block that fails its gate, its settings' start
+/// moved, gives its menu settings from 0x004E: its one setting, the
+/// maximum sensitivity.
+#[test]
+fn the_menu_block_seed_with_a_failing_block_gives_0x004e_s_list() {
+    for order in ORDERS {
+        let bytes = z9_menu_block_file_with(order, 240);
+        let file = CameraFile::from_bytes(&bytes).unwrap();
+        let metadata = file.metadata();
+        let settings: Vec<_> = metadata
+            .menu_settings()
+            .iter()
+            .map(|setting| (setting.item(), setting.value(), setting.origin()))
+            .collect();
+        assert_eq!(
+            settings,
+            [(
+                MenuItem::MaximumSensitivity,
+                3,
+                MenuSettingOrigin::SettingsRecord
+            )],
+            "{order:?}"
+        );
+        assert_eq!(
+            metadata.camera_settings().diffraction_compensation(),
+            None,
+            "{order:?}"
+        );
+    }
 }
 
 /// The committed seed files of the `jpeg_segments` target hold the JPEG
