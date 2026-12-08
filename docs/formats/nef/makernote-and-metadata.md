@@ -471,7 +471,8 @@ of the same file. **[F]**
 | 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | 4; confirmed by the lens's range on every file that records one |
 
 The notes once called the Coolpix 0500 and 0502 encrypted. Their
-white balance lies at byte 5 or 6 as recorded, so they are plain.
+white balance lies as recorded, four 16-bit little-endian numbers from
+byte 4 ([section 6](#6-white-balance)), so they are plain.
 **[F]**
 
 No source gives where ColorBalance's encryption starts at the COOLPIX
@@ -709,31 +710,56 @@ Sources, in the order raw-files should try them: [S][7][8][9][16]
    per-version layout. Decryption is required from version 0200 on.
 3. A Coolpix-only 0x0014 block as a last resort, not relevant for DSLRs.
 
-The 0x0097 versions and where the four white-balance values sit:
+The 0x0097 versions the public files hold, and where the white balance
+values sit. A place counts bytes from the record's start, the version
+included. A row is measured where it gives a count of files: on the
+files it counts, the numbers equal 0x000C's levels, red, blue and the
+two greens, in 1/256 steps, unless the row says otherwise. I read them
+on 8 December 2026 from the bytes raw-files decrypts. **[F]**
 
 | Version | Bodies | Encrypted | Where the values are | Channel order |
 |---|---|---|---|---|
-| 0100 | D100 | no | four u16 at byte 72 | R, B, G, G |
-| 0102 | D2H | no | four u16 at byte 10 | R, G, G, B |
-| 0103 | D70, D70s | no | four u16 at byte 20 | R, G, B, G |
-| 0204, 0206 | D2X and similar | yes, from 284 | decrypted data, big-endian u16 at offset 6 | R, G, B |
-| 0205 | D50 | yes, from 4 | decrypted data, offset 14 | R, G, G, B |
-| 0209, 0212, 0214 | | yes | start 10 | G-first variants |
-| 0211 | | yes | start 16 | G-first variants |
-| 0215 to 0217 | | yes | start 4 | G-first variants |
-| 0219, 0221 to 0224 | | yes, from 4 | ExifTool puts the values at 0x7C after decryption | |
-| 0220 | | yes, from 284 | not decoded by ExifTool (ColorBalanceUnknown1) | |
-| 0601 | COOLPIX A | yes, from 284 | 0x000C's red and blue in 1/256 steps, big-endian at 290 and 292 (measured on one file, [section 4](#4-encrypted-blocks)) | R, B |
-| 0800 to 0802 | Z bodies | yes, from 4 | 0x000C's red and blue, 16-bit little-endian in 1/512 steps, at 532 and 550 (measured, [section 4](#4-encrypted-blocks)); not mapped by any surveyed project | R, B |
-| 0803 | Z bodies | yes, from 4 | four pairs of 16-bit little-endian numbers in 1/2048 steps, at 40, 44, 48 and 52, one of which is 0x000C's red and blue; which one differs by file (measured, [section 4](#4-encrypted-blocks)); not mapped by any surveyed project | R, B |
+| 0100 | D100 | no | four u16 at byte 72 [S]; no public file records 0x000C, so not compared | R, B, G, G [S] |
+| 0102 | D2H | no | four u16 at byte 10 [S]; no public file records 0x000C, so not compared | R, G, G, B [S] |
+| 0103 | D70, D70s | no | four u16 at byte 20 [S]; no public file records 0x000C, so not compared | R, G, B, G [S] |
+| 0204, 0206 to 0208, 0210 | D2X, D2Xs, D2Hs, D200, D40, D40X, D80, D60 | from 284 | four 16-bit big-endian numbers from byte 290: 11 files | R, G, G, B |
+| 0205 | D50 | from 4 [S] | the decrypted data's offset 14, byte 18 [S]; its one public file records no 0x000C, so not compared | R, G, G, B [S] |
+| 0209, 0212, 0214 | D3, D3S, D3X, D300, D300S, D700 | from 284 | four 16-bit big-endian numbers from byte 294: 32 files | G, R, B, G |
+| 0211 | D90, D5000 | from 284 | four 16-bit big-endian numbers from byte 300: 3 files | G, R, B, G |
+| 0213 | D3000 | from 284 | four 16-bit big-endian numbers from byte 294: 1 file | R, G, G, B |
+| 0215 to 0217, 0220 | D3100, D3200, D4, D5100, D600, D610, D7000, D800, D800E, Df | from 284 | four 16-bit big-endian numbers from byte 288: 38 files | G, R, B, G |
+| 0218 | D5200, D7100 | from 4 | red and blue, 16-bit little-endian, at bytes 8 and 10, and again at 12 and 14; no green: 6 files | R, B |
+| 0219, 0221 to 0224 | D3300, D3400, D3500, D4S, D5300, D5500, D5600, D7200, D750, D810 | from 4 | four 16-bit little-endian numbers from byte 128: 35 files. At 0219 and 0221 to 0223, red and blue also at bytes 10 and 12: 21 files | R, G, G, B |
+| 0225 to 0227 | D5, D500 (0225); D7500 (0226); D850 (0227) | from 4 | four 32-bit little-endian numbers in 1/2048 steps, from byte 180 (0225), 192 (0226) or 204 (0227): 22 files ([section 4](#4-encrypted-blocks)) | R, G, G, B |
+| 0228 | D6, D780 | from 4 | four 16-bit little-endian numbers in 1/512 steps, one every 6 bytes from byte 532: 12 files ([section 4](#4-encrypted-blocks)) | R, G, G, B |
+| 0400 | Nikon 1 J1, J2, V1 | from 4 | four 16-bit little-endian numbers from byte 34, each green 512, twice 0x000C's green: 6 files | R, G, G, B |
+| 0401 | Nikon 1 V2 | from 4 | four 16-bit little-endian numbers from byte 124: 1 file | G, R, B, G |
+| 0402, 0403 | Nikon 1 J3, S1, AW1 | from 4 | red and blue, 16-bit little-endian, at bytes 8 and 10, and again at 12 and 14; no green: 3 files | R, B |
+| 0404 | Nikon 1 J4, S2, V3 | from 4 | four 16-bit little-endian numbers from byte 166: 3 files | R, G, G, B |
+| 0405 | Nikon 1 J5 | from 4 | red and blue, 16-bit little-endian, at bytes 10 and 12; four numbers from byte 196, each green 512: 2 files | R, B |
+| 0500, 0502 | COOLPIX P7700, P7800 (0500); P330, P340 (0502) | no | four 16-bit little-endian numbers from byte 4: 4 files | G, R, B, G |
+| 0601 | COOLPIX A | from 284 | four 16-bit big-endian numbers from byte 288: 1 file ([section 4](#4-encrypted-blocks)) | G, R, B, G |
+| 0800 to 0802 | Z 6, Z 7 (0800); Z 50 (0801); Z 5, Z 6II, Z 7II, Z 30, Z fc (0802) | from 4 | four 16-bit little-endian numbers in 1/512 steps, one every 6 bytes from byte 532; red and blue again at 1384 and 1392: 42 of 44 files, all but two Z fc files ([section 4](#4-encrypted-blocks)); not mapped by any surveyed project | R, G, G, B |
+| 0803 | Z 8, Z 9, Z f, Z50II, Z5II, Z6III | from 4 | four pairs of 16-bit little-endian numbers in 1/2048 steps, at bytes 40, 44, 48 and 52, one of which is 0x000C's red and blue; which one differs by file: 41 files ([section 4](#4-encrypted-blocks)); not mapped by any surveyed project | R, B |
 
 Sources: [3][7][8][9]. ExifTool's offsets count from the start of the
 decrypted part, and LibRaw's from byte 284 of the block, where its
-324-byte part starts. So offsets in different rows are not directly
-comparable. [S] ExifTool names the channel orders RBGG
-(0100), RGGB (0102, 0205 and others), RGBG (0103), and GRBG for the
-0209/0211/0212/0214 to 0217 group. Normalize to a fixed order and divide by
-the first green. [S][3]
+324-byte part starts. The table gives each place from the record's
+start instead. [S] What the sources say, against the files: **[F]**
+
+- ExifTool names the channel orders RBGG (0100), RGGB (0102, 0205 and
+  others), RGBG (0103), and GRBG for the 0209/0211/0212/0214 to 0217
+  group. [S][3] The files agree where they can be compared, at 0209
+  to 0217, and hold RGGB at 0210 and 0213, which the group leaves out.
+  At 0100, 0102, 0103 and 0205 no public file records 0x000C.
+- The notes, from the sources, once gave 0204 and 0206 three values,
+  R, G, B. Their files hold four, R, G, G, B, like 0207, 0208 and 0210.
+- ExifTool decodes no value at 0220 (ColorBalanceUnknown1). [S][3] Its
+  files hold the values as at 0215 to 0217.
+- ExifTool puts the values at 0x7C after decryption at 0219 and 0221
+  to 0224. [S][3] That is byte 128, where the files hold them.
+
+Normalize to a fixed order and divide by the first green. [S][3]
 
 ### The Z-series answer
 
