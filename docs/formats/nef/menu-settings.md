@@ -465,6 +465,8 @@ The settings and their counts were measured on 4 December 2026.
 
 Each value is given as its code, then its name. Codes differ between
 the two sources: 0x004E usually counts from 1, a menu block from 0.
+raw-files says which source a setting's code comes from,
+`MenuSetting::origin`.
 A setting whose value is a number gives the number, with no name.
 
 For some tags of 0x004E the documentation gives two lists: one for the

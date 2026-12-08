@@ -3080,9 +3080,11 @@ raw-files gives both as one list of settings,
 It reads the menu block of the Z 8, Z 9 and Z6III where the block
 passes its gate and its check
 ([section 7](#7-lensdata-and-shotinfo)), and 0x004E on every other
-file. A file takes its list from one of the two. A setting enters only
-where the manual of a body that records it has its item. It and its
-values are named in one manual's words, the Z 9's guide first
+file. A file takes its list from one of the two. The two count their
+codes apart, so each setting says which one its number comes from,
+`MenuSetting::origin`. A setting enters only where the manual of a
+body that records it has its item. It and its values are named in one
+manual's words, the Z 9's guide first
 ([ADR022](../../architecture-decisions/adr022-names-as-their-makers-write-them.md)).
 [menu-settings.md](menu-settings.md) gives each setting, its name and
 its values, and [button-roles.md](button-roles.md) the roles of the
