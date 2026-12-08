@@ -2,11 +2,12 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 18, 2026-12-07
+- Revision: 19, 2026-12-07
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
-  #247; the lens's identifier and its text to show #263
+  #247; the lens's identifier and its text to show #263; the place
+  each menu setting comes from #282
 
 ## Context
 
@@ -625,7 +626,7 @@ block records is read where the files check it, as
   - It gives the setting's name and its value's name in the words of
     its maker's manual
     ([ADR022](adr022-names-as-their-makers-write-them.md)), and the
-    number as recorded.
+    number as recorded, with the place of the file it comes from.
   - Like the raw view and the XMP packet, the list iterates, counts,
     and gives a setting by its item.
   - The item also says where the setting sits: its menu and the items
@@ -648,8 +649,9 @@ block records is read where the files check it, as
     at all where they differ: nothing shows which one is the setting.
 - **A file takes its list from one place.** Where a Z body's menu
   block passes its gate and its check, the list is the block's and
-  0x004E is not read: the two count their codes apart, and a setting
-  does not say where it came from. No measured file holds both.
+  0x004E is not read: the two count their codes apart, and the list
+  holds one entry for a setting. Every setting says which of the two
+  its number came from. No measured file holds both.
 - **One setting gives one number**, signed where the place holds a
   signed number. A setting held in two or three numbers, such as an
   interval timer's interval, is not in the list.
@@ -917,6 +919,15 @@ Rejected:
   most have no caller.
 - **The file's own key for the list**, 0x004E's tag or the block's
   byte. The two places share neither.
+- **The place on the list, not on each setting.** An empty list would
+  have no place, a setting taken out of its list would lose what its
+  number means, and two unnamed numbers of two places would be equal.
+- **No place, the camera's model telling it.** A caller would match on
+  models, and that a body records its settings in one place rests on
+  the files measured, not on the code.
+- **One count for both places.** 0x004E has no single count either:
+  its codes differ by body. And a code no guide names cannot be
+  mapped.
 - **The first or the last of two values a record gives one setting.**
   Each D780 file records its HDMI output's bit depth as a code off the
   list and then as one on it. Neither can be checked.

@@ -571,10 +571,11 @@ impl Metadata {
     /// Build the list for a test:
     ///
     /// ```
-    /// use raw_files::{MenuItem, MenuSetting, MenuSettings, Metadata};
+    /// use raw_files::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings, Metadata};
     ///
-    /// let settings = MenuSettings::default()
-    ///     .with_setting(MenuSetting::new(MenuItem::PhotoFlickerReduction, 2).with_value_name("OFF"));
+    /// let record = MenuSettingOrigin::SettingsRecord;
+    /// let setting = MenuSetting::new(MenuItem::PhotoFlickerReduction, 2, record).with_value_name("OFF");
+    /// let settings = MenuSettings::default().with_setting(setting);
     /// let metadata = Metadata::default().with_menu_settings(settings);
     /// let flicker = metadata.menu_settings().setting(MenuItem::PhotoFlickerReduction);
     /// assert_eq!(flicker.and_then(|setting| setting.value_name()), Some("OFF"));
@@ -1362,7 +1363,7 @@ mod tests {
     use crate::focus::{FocusLayoutPoint, FocusOrigin, FocusPoint};
     use crate::geometry::Point;
     use crate::location::{Altitude, Direction, Latitude, Longitude, North};
-    use crate::menu_settings::{MenuItem, MenuSetting};
+    use crate::menu_settings::{MenuItem, MenuSetting, MenuSettingOrigin};
     use crate::testing::fraction;
     use crate::testing::{point, size, z_lens, z9_focus, z9_focus_from};
 
@@ -1555,8 +1556,15 @@ mod tests {
     /// the flash sync speed not.
     fn z9_menu_settings() -> MenuSettings {
         MenuSettings::default()
-            .with_setting(MenuSetting::new(MenuItem::ShootingMenuBank, 2).with_value_name("C"))
-            .with_setting(MenuSetting::new(MenuItem::FlashSyncSpeed, 4))
+            .with_setting(
+                MenuSetting::new(MenuItem::ShootingMenuBank, 2, MenuSettingOrigin::MenuBlock)
+                    .with_value_name("C"),
+            )
+            .with_setting(MenuSetting::new(
+                MenuItem::FlashSyncSpeed,
+                4,
+                MenuSettingOrigin::MenuBlock,
+            ))
     }
 
     /// The metadata of a Z 9 picture, every value set but the layout of the
@@ -2268,9 +2276,11 @@ mod tests {
                 CameraSettings::default().with_raw_image_size(RawImageSize::Small),
             )
             .with_camera_state(CameraState::default().with_mechanical_shutter_count(1))
-            .with_menu_settings(
-                MenuSettings::default().with_setting(MenuSetting::new(MenuItem::Language, 1)),
-            )
+            .with_menu_settings(MenuSettings::default().with_setting(MenuSetting::new(
+                MenuItem::Language,
+                1,
+                MenuSettingOrigin::SettingsRecord,
+            )))
             .with_lens(Lens::default().with_recorded_model("A"))
             .with_raw_size(size(1, 1))
             .with_image_size(size(1, 1))

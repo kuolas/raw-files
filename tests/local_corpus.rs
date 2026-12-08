@@ -318,9 +318,9 @@ use raw_files::{
     Altitude, ApsCCapture, Authorship, AutoHdrExposureDifference, Camera, CameraFile,
     CameraSettings, DateTime, DiffractionCompensation, Direction, Directory, FieldType,
     FocusLayout, FocusOrigin, FocusPoints, Format, HdrExposureDifferential, HighDynamicRange, Iim,
-    Latitude, Lens, LensIdentifier, Location, Longitude, Make, MenuItem, MenuSetting, MenuSettings,
-    Metadata, North, Orientation, PictureStyle, PlacedFocusLayout, Point, Rating, Rational, Size,
-    Value, Xmp,
+    Latitude, Lens, LensIdentifier, Location, Longitude, Make, MenuItem, MenuSetting,
+    MenuSettingOrigin, MenuSettings, Metadata, North, Orientation, PictureStyle, PlacedFocusLayout,
+    Point, Rating, Rational, Size, Value, Xmp,
 };
 
 use support::samples::{diffraction_agrees, iptc_core_given, roll_agrees};
@@ -4196,8 +4196,17 @@ fn the_metadata_tally_counts_the_lens_identifiers_by_kind() {
 #[test]
 fn the_metadata_tally_counts_the_menu_settings_and_their_bodies() {
     // The bank, named, then the flash sync speed, not named.
-    let bank = MenuSetting::new(MenuItem::ShootingMenuBank, 1).with_value_name("A");
-    let speed = MenuSetting::new(MenuItem::FlashSyncSpeed, 4);
+    let bank = MenuSetting::new(
+        MenuItem::ShootingMenuBank,
+        1,
+        MenuSettingOrigin::SettingsRecord,
+    )
+    .with_value_name("A");
+    let speed = MenuSetting::new(
+        MenuItem::FlashSyncSpeed,
+        4,
+        MenuSettingOrigin::SettingsRecord,
+    );
     let settings = |count: usize| {
         [bank.clone(), speed.clone()]
             .into_iter()
@@ -4221,7 +4230,11 @@ fn the_metadata_tally_counts_the_menu_settings_and_their_bodies() {
 
 #[test]
 fn the_metadata_tally_counts_the_menu_blocks_and_their_bodies_and_firmware() {
-    let one = MenuSettings::default().with_setting(MenuSetting::new(MenuItem::ShootingMenuBank, 0));
+    let one = MenuSettings::default().with_setting(MenuSetting::new(
+        MenuItem::ShootingMenuBank,
+        0,
+        MenuSettingOrigin::MenuBlock,
+    ));
     let files = [
         // Read, refused, read at a measured firmware; one left out; one
         // read on another body; a body that writes no block.
@@ -4254,8 +4267,11 @@ fn the_metadata_tally_counts_the_menu_blocks_and_their_bodies_and_firmware() {
 #[test]
 fn the_metadata_tally_counts_diffraction_compensation_and_where_it_disagrees() {
     let item = |value: i64| {
-        MenuSettings::default()
-            .with_setting(MenuSetting::new(MenuItem::DiffractionCompensation, value))
+        MenuSettings::default().with_setting(MenuSetting::new(
+            MenuItem::DiffractionCompensation,
+            value,
+            MenuSettingOrigin::MenuBlock,
+        ))
     };
     let set = |setting: DiffractionCompensation| {
         CameraSettings::default().with_diffraction_compensation(setting)
@@ -4344,10 +4360,11 @@ fn the_output_holds_no_text_a_file_records() {
                 .with_aps_c_capture_setting(ApsCCapture::On),
         );
     let nikon = file("NIKON CORPORATION", MARKED_MODEL, 2)
-        .with_menu_settings(
-            MenuSettings::default()
-                .with_setting(MenuSetting::new(MenuItem::DiffractionCompensation, 1)),
-        )
+        .with_menu_settings(MenuSettings::default().with_setting(MenuSetting::new(
+            MenuItem::DiffractionCompensation,
+            1,
+            MenuSettingOrigin::MenuBlock,
+        )))
         .with_camera_settings(
             CameraSettings::default().with_diffraction_compensation(DiffractionCompensation::On),
         );

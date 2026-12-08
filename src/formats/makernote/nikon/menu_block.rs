@@ -62,7 +62,7 @@ use crate::camera_settings::DiffractionCompensation;
 use crate::container::tiff::Ifd;
 use crate::error::Result;
 use crate::io::Source;
-use crate::menu_settings::{MenuItem, MenuSetting, MenuSettings};
+use crate::menu_settings::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
 
 /// Where in ShotInfo's head the count of its offsets lies.
 const COUNT_AT: usize = 36;
@@ -449,7 +449,7 @@ fn settings(block: &[u8], layout: &Layout, plain: Plain) -> Option<Vec<MenuSetti
     let mut settings = Vec::with_capacity(layout.fields.len());
     for field in layout.fields {
         let value = field.width.read(held, usize::from(field.place))?;
-        let setting = MenuSetting::new(field.item, value);
+        let setting = MenuSetting::new(field.item, value, MenuSettingOrigin::MenuBlock);
         let name = if field.role {
             role(value, layout.bit)
         } else {
@@ -1597,6 +1597,11 @@ pub(in crate::formats) fn fuzz(data: &[u8]) {
             Width::U32 => (0, 4_294_967_295),
         };
         assert!((low..=high).contains(&setting.value()), "{setting:?}");
+        assert_eq!(
+            setting.origin(),
+            MenuSettingOrigin::MenuBlock,
+            "{setting:?}"
+        );
         let _ = (setting.value_name(), setting.name(), setting.item().under());
     }
 }
@@ -1700,6 +1705,11 @@ mod tests {
             );
             let items: Vec<MenuItem> = settings.iter().map(MenuSetting::item).collect();
             assert!(items.windows(2).all(|pair| pair[0] < pair[1]));
+            assert!(
+                settings
+                    .iter()
+                    .all(|setting| setting.origin() == MenuSettingOrigin::MenuBlock)
+            );
             // A named code, a signed byte below zero, and a role.
             assert_eq!(
                 get(&settings, MenuItem::DiffractionCompensation),
@@ -2257,12 +2267,18 @@ mod tests {
             assert_eq!(settings.len(), z9.fields.len());
             let setting = settings.setting(MenuItem::PhotoFlickerReduction).unwrap();
             assert_eq!((setting.value(), setting.value_name()), (1, Some("ON")));
+            assert!(
+                settings
+                    .iter()
+                    .all(|setting| setting.origin() == MenuSettingOrigin::MenuBlock)
+            );
             // A block that fails: 0x004E's list.
             let metadata = metadata_with(order, z9, &failing, Some(&record));
             let settings = metadata.menu_settings();
             assert_eq!(settings.len(), 1, "{order:?}");
             let setting = settings.setting(MenuItem::PhotoFlickerReduction).unwrap();
             assert_eq!((setting.value(), setting.value_name()), (2, Some("OFF")));
+            assert_eq!(setting.origin(), MenuSettingOrigin::SettingsRecord);
         }
     }
 

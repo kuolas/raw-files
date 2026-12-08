@@ -8,6 +8,8 @@
 //! - [`MenuSettings`]: every setting a file records, in a fixed order.
 //! - [`MenuSetting`]: one setting, its value as recorded and the value's
 //!   name.
+//! - [`MenuSettingOrigin`]: the place of the file a setting's value comes
+//!   from.
 //! - [`MenuItem`]: which setting, named as the maker's guide names it.
 //! - [`Menu`]: the menu a setting belongs to.
 //!
@@ -15,8 +17,10 @@
 //! 0x004E of the MakerNote, which the D6, D7500, D780 and D850 and eight
 //! Z bodies write, or from the menu block of the encrypted record
 //! ShotInfo, which the Z 8, Z 9 and Z6III write and which is read at the
-//! firmware whose files were measured. The notes on menu settings give
-//! each setting, its value's names and where the file holds it
+//! firmware whose files were measured. The two count their codes apart, so
+//! each setting says which one its value comes from. The notes on menu
+//! settings give each setting, its value's names and where the file holds
+//! it
 //! ([menu-settings.md](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/menu-settings.md)).
 //!
 //! Every value can be built without a file, for a caller's tests, as every
@@ -41,6 +45,10 @@ use std::fmt;
 /// [notes on menu settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#812-menu-settings)
 /// name each such case, such as a setting recorded twice with two values.
 ///
+/// A list read from a file comes from one place of the file, so its
+/// settings have one [`origin`](MenuSetting::origin); a list a caller
+/// builds may mix them.
+///
 /// `MenuSettings::default()` is a list with no setting. A caller's tests
 /// start from it and add settings with [`with_setting`](Self::with_setting).
 /// `MenuSettings` has no `FromIterator` or `Extend`, as
@@ -52,11 +60,12 @@ use std::fmt;
 /// Look up a setting, and list them all with their menu:
 ///
 /// ```
-/// use raw_files::{MenuItem, MenuSetting, MenuSettings};
+/// use raw_files::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
 ///
+/// let record = MenuSettingOrigin::SettingsRecord;
 /// let settings = MenuSettings::default()
-///     .with_setting(MenuSetting::new(MenuItem::PhotoFlickerReduction, 2).with_value_name("OFF"))
-///     .with_setting(MenuSetting::new(MenuItem::MaximumShotsPerBurst, 200));
+///     .with_setting(MenuSetting::new(MenuItem::PhotoFlickerReduction, 2, record).with_value_name("OFF"))
+///     .with_setting(MenuSetting::new(MenuItem::MaximumShotsPerBurst, 200, record));
 /// let flicker = settings.setting(MenuItem::PhotoFlickerReduction);
 /// assert_eq!(flicker.and_then(|setting| setting.value_name()), Some("OFF"));
 /// assert_eq!(settings.len(), 2);
@@ -102,10 +111,10 @@ impl MenuSettings {
     /// # Examples
     ///
     /// ```
-    /// use raw_files::{MenuItem, MenuSetting, MenuSettings};
+    /// use raw_files::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
     ///
-    /// let settings = MenuSettings::default()
-    ///     .with_setting(MenuSetting::new(MenuItem::SelfTimerDelay, 3).with_value_name("10 s"));
+    /// let delay = MenuSetting::new(MenuItem::SelfTimerDelay, 3, MenuSettingOrigin::SettingsRecord);
+    /// let settings = MenuSettings::default().with_setting(delay.with_value_name("10 s"));
     /// let delay = settings.setting(MenuItem::SelfTimerDelay).map(|setting| setting.value());
     /// assert_eq!(delay, Some(3));
     /// assert!(settings.setting(MenuItem::FlashSyncSpeed).is_none());
@@ -126,11 +135,12 @@ impl MenuSettings {
     /// # Examples
     ///
     /// ```
-    /// use raw_files::{MenuItem, MenuSetting, MenuSettings};
+    /// use raw_files::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
     ///
+    /// let record = MenuSettingOrigin::SettingsRecord;
     /// let settings = MenuSettings::default()
-    ///     .with_setting(MenuSetting::new(MenuItem::MaximumShotsPerBurst, 100))
-    ///     .with_setting(MenuSetting::new(MenuItem::MaximumShotsPerBurst, 200));
+    ///     .with_setting(MenuSetting::new(MenuItem::MaximumShotsPerBurst, 100, record))
+    ///     .with_setting(MenuSetting::new(MenuItem::MaximumShotsPerBurst, 200, record));
     /// assert_eq!(settings.len(), 1);
     /// let shots = settings.setting(MenuItem::MaximumShotsPerBurst).map(|setting| setting.value());
     /// assert_eq!(shots, Some(200));
@@ -162,49 +172,74 @@ impl<'a> IntoIterator for &'a MenuSettings {
 }
 
 /// One setting of the camera's menus: which, the number the file records
-/// for it, and that number's name where the maker's guide gives one.
+/// for it, the place of the file that number comes from, and the number's
+/// name where the maker's guide gives one.
 ///
-/// The number is the file's own: the same setting may be 1 in one place
-/// a camera records it and 0 in another. On every measured file, a body
-/// records its settings in one place, so the numbers of two files of one
-/// body compare. Files of two bodies are compared by
-/// [`value_name`](Self::value_name), where both have one. A few codes
+/// The number is the file's own, and each place counts its codes its own
+/// way: the same setting may be 1 in one place a camera records it and 0
+/// in another. [`origin`](Self::origin) names the place. Within one place
+/// the codes may differ by body too: in Nikon's plain record,
+/// Center-weighted area set to Standard is 2 on the D6 and 1 on the Z 6.
+/// So two numbers compare where they have one origin and come from one
+/// body. Settings of two origins, or of two bodies, are compared by
+/// [`value_name`](Self::value_name), where both have one. On every
+/// measured file, a body records its settings in one place. A few codes
 /// share a name: where a guide names a role but not its second step, such
 /// as the rating that a button's role Rating gives, each code is named
 /// Rating, and [`value`](Self::value) tells them apart.
 ///
-/// `MenuSetting` has no `Default`, since it has no empty state, and is
-/// `Clone`, not `Copy`, since the value's name may be a text the caller
-/// built.
+/// Two settings are equal only when their origins are equal too, so a 1
+/// of one place never equals a 1 of the other. `MenuSetting` has no
+/// `Default`, since it has no empty state, and is `Clone`, not `Copy`,
+/// since the value's name may be a text the caller built.
 ///
 /// # Examples
 ///
 /// ```
-/// use raw_files::{MenuItem, MenuSetting};
+/// use raw_files::{MenuItem, MenuSetting, MenuSettingOrigin};
 ///
-/// let setting = MenuSetting::new(MenuItem::PhotoFlickerReduction, 2).with_value_name("OFF");
+/// let item = MenuItem::PhotoFlickerReduction;
+/// let setting = MenuSetting::new(item, 2, MenuSettingOrigin::SettingsRecord).with_value_name("OFF");
 /// assert_eq!(setting.name(), "Photo flicker reduction");
 /// assert_eq!((setting.value(), setting.value_name()), (2, Some("OFF")));
+/// assert_eq!(setting.origin(), MenuSettingOrigin::SettingsRecord);
+///
+/// // A Z body's menu block counts from 0: the same setting, off, is 0
+/// // there. The two are not equal, and their names compare.
+/// let block = MenuSetting::new(item, 0, MenuSettingOrigin::MenuBlock).with_value_name("OFF");
+/// assert_ne!(block, setting);
+/// assert_eq!(block.value_name(), setting.value_name());
+///
+/// // The same number from the two places is not the same setting either.
+/// let record = MenuSetting::new(item, 1, MenuSettingOrigin::SettingsRecord);
+/// assert_ne!(record, MenuSetting::new(item, 1, MenuSettingOrigin::MenuBlock));
 ///
 /// // A name built at run time, as a caller restoring a stored list has it.
 /// let stored = String::from("OFF");
-/// let restored = MenuSetting::new(MenuItem::PhotoFlickerReduction, 2).with_value_name(stored);
+/// let restored = MenuSetting::new(item, 2, MenuSettingOrigin::SettingsRecord).with_value_name(stored);
 /// assert_eq!(restored, setting);
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MenuSetting {
     item: MenuItem,
     value: i64,
+    origin: MenuSettingOrigin,
     value_name: Option<Cow<'static, str>>,
 }
 
 impl MenuSetting {
     /// The setting of `item` to `value`, the number as the file records
-    /// it, with no name for the value.
-    pub fn new(item: MenuItem, value: i64) -> Self {
+    /// it in the place `origin` names, with no name for the value.
+    ///
+    /// This is how the readers start every setting they return, and how a
+    /// caller starts one for its tests. The origin is given here, and only
+    /// here, so that every setting says where its number comes from as
+    /// soon as it is built.
+    pub fn new(item: MenuItem, value: i64, origin: MenuSettingOrigin) -> Self {
         MenuSetting {
             item,
             value,
+            origin,
             value_name: None,
         }
     }
@@ -229,14 +264,25 @@ impl MenuSetting {
         self.item.name()
     }
 
-    /// The number the file records for the setting, as recorded.
+    /// The number the file records for the setting, as recorded in the
+    /// place [`origin`](Self::origin) names.
     ///
-    /// An `i64` holds every number either place a camera records it in
-    /// may hold: a signed field gives a negative number, such as a
-    /// fine-tuning of the metering below zero, and a field the maker
-    /// records in fixed point gives its stored bits unscaled.
+    /// An `i64` holds every number the readers give: a signed field gives a
+    /// negative number, such as a fine-tuning of the metering below zero,
+    /// and a field the maker records in fixed point gives its stored bits
+    /// unscaled.
     pub fn value(&self) -> i64 {
         self.value
+    }
+
+    /// The place of the file the setting's number comes from, as
+    /// [`new`](Self::new) was given it. The readers give
+    /// [`SettingsRecord`](MenuSettingOrigin::SettingsRecord) for every
+    /// setting read from Nikon's plain record 0x004E, and
+    /// [`MenuBlock`](MenuSettingOrigin::MenuBlock) for every one read from
+    /// a Z body's menu block.
+    pub fn origin(&self) -> MenuSettingOrigin {
+        self.origin
     }
 
     /// The maker's words for the value, such as `OFF` or `10 s`.
@@ -251,6 +297,64 @@ impl MenuSetting {
     /// `10 s`, is a name like any other.
     pub fn value_name(&self) -> Option<&str> {
         self.value_name.as_deref()
+    }
+}
+
+/// The place of the file a menu setting's number comes from.
+///
+/// A camera may record its menu settings in more than one place, and each
+/// place counts its codes its own way: Nikon's plain record usually counts
+/// from 1 and a Z body's menu block from 0, so Photo flicker reduction off
+/// is 2 in the one and 0 in the other. A caller reads a setting's
+/// [`value`](MenuSetting::value) together with its
+/// [`origin`](MenuSetting::origin): two numbers compare where they have one
+/// origin and come from one body, and settings of two origins, or of two
+/// bodies, are compared by [`value_name`](MenuSetting::value_name). The
+/// [notes on menu settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/menu-settings.md#4-the-values)
+/// give each place's codes.
+///
+/// `MenuSettingOrigin` is `#[non_exhaustive]`, so match on it with a
+/// wildcard arm: another maker's settings, or another place a camera
+/// records them in, add a variant. It orders as its variants are listed,
+/// and a new variant is added after the existing ones, so an order once
+/// observed holds. Its [`name`](Self::name)s, which `Display` writes too,
+/// are "Settings record" and "Menu block".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::MenuSettingOrigin;
+///
+/// assert_eq!(MenuSettingOrigin::SettingsRecord.name(), "Settings record");
+/// assert_eq!(MenuSettingOrigin::MenuBlock.to_string(), "Menu block");
+/// ```
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MenuSettingOrigin {
+    /// Nikon's plain record of settings, tag 0x004E of the MakerNote,
+    /// which the D6, D7500, D780 and D850 and eight Z bodies write.
+    SettingsRecord,
+    /// A Nikon Z body's menu block, inside the encrypted record ShotInfo
+    /// of the MakerNote, which the Z 8, Z 9 and Z6III write. It is read at
+    /// the firmware whose files were measured.
+    MenuBlock,
+}
+
+impl MenuSettingOrigin {
+    /// The origin's name, for an information panel, such as "Menu block";
+    /// the type's docs list them all.
+    pub fn name(self) -> &'static str {
+        match self {
+            MenuSettingOrigin::SettingsRecord => "Settings record",
+            MenuSettingOrigin::MenuBlock => "Menu block",
+        }
+    }
+}
+
+impl fmt::Display for MenuSettingOrigin {
+    /// Writes [`name`](MenuSettingOrigin::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
     }
 }
 
@@ -2159,10 +2263,56 @@ mod tests {
     }
 
     #[test]
+    fn the_origins_have_their_names_and_order() {
+        let all = [
+            MenuSettingOrigin::SettingsRecord,
+            MenuSettingOrigin::MenuBlock,
+        ];
+        for origin in all {
+            match origin {
+                MenuSettingOrigin::SettingsRecord | MenuSettingOrigin::MenuBlock => {}
+            }
+        }
+        crate::testing::assert_names(
+            &all,
+            MenuSettingOrigin::name,
+            &["Settings record", "Menu block"],
+        );
+        assert_ordered(&all);
+    }
+
+    #[test]
+    fn the_same_item_and_value_from_two_origins_are_two_settings() {
+        let item = MenuItem::ShootingMenuBank;
+        let record = MenuSetting::new(item, 1, MenuSettingOrigin::SettingsRecord);
+        let block = MenuSetting::new(item, 1, MenuSettingOrigin::MenuBlock);
+        assert_eq!(record.origin(), MenuSettingOrigin::SettingsRecord);
+        assert_eq!(block.origin(), MenuSettingOrigin::MenuBlock);
+        assert_eq!(
+            (record.item(), record.value()),
+            (block.item(), block.value())
+        );
+        assert_ne!(record, block);
+        let set: HashSet<MenuSetting> = [record.clone(), block, record].into_iter().collect();
+        assert_eq!(set.len(), 2);
+    }
+
+    #[test]
     fn a_setting_is_found_by_its_item_and_missing_when_not_recorded() {
         let settings = MenuSettings::default()
-            .with_setting(MenuSetting::new(MenuItem::FlashSyncSpeed, 4))
-            .with_setting(MenuSetting::new(MenuItem::ShootingMenuBank, 1).with_value_name("A"));
+            .with_setting(MenuSetting::new(
+                MenuItem::FlashSyncSpeed,
+                4,
+                MenuSettingOrigin::SettingsRecord,
+            ))
+            .with_setting(
+                MenuSetting::new(
+                    MenuItem::ShootingMenuBank,
+                    1,
+                    MenuSettingOrigin::SettingsRecord,
+                )
+                .with_value_name("A"),
+            );
         let bank = settings.setting(MenuItem::ShootingMenuBank).unwrap();
         assert_eq!((bank.value(), bank.value_name()), (1, Some("A")));
         assert_eq!(bank.name(), "Shooting menu bank");
@@ -2185,10 +2335,29 @@ mod tests {
     #[test]
     fn a_setting_replaces_its_items_earlier_one_and_keeps_the_items_order() {
         let settings = MenuSettings::default()
-            .with_setting(MenuSetting::new(MenuItem::Language, 1))
-            .with_setting(MenuSetting::new(MenuItem::ShootingMenuBank, 1))
-            .with_setting(MenuSetting::new(MenuItem::FlashSyncSpeed, 4))
-            .with_setting(MenuSetting::new(MenuItem::ShootingMenuBank, 2).with_value_name("B"));
+            .with_setting(MenuSetting::new(
+                MenuItem::Language,
+                1,
+                MenuSettingOrigin::SettingsRecord,
+            ))
+            .with_setting(MenuSetting::new(
+                MenuItem::ShootingMenuBank,
+                1,
+                MenuSettingOrigin::SettingsRecord,
+            ))
+            .with_setting(MenuSetting::new(
+                MenuItem::FlashSyncSpeed,
+                4,
+                MenuSettingOrigin::SettingsRecord,
+            ))
+            .with_setting(
+                MenuSetting::new(
+                    MenuItem::ShootingMenuBank,
+                    2,
+                    MenuSettingOrigin::SettingsRecord,
+                )
+                .with_value_name("B"),
+            );
         let listed: Vec<(MenuItem, i64, Option<&str>)> = settings
             .iter()
             .map(|setting| (setting.item(), setting.value(), setting.value_name()))
@@ -2207,9 +2376,10 @@ mod tests {
 
     #[test]
     fn a_value_name_built_at_run_time_equals_the_same_name_borrowed() {
-        let borrowed = MenuSetting::new(MenuItem::Language, 1).with_value_name("English");
-        let owned =
-            MenuSetting::new(MenuItem::Language, 1).with_value_name(String::from("English"));
+        let borrowed = MenuSetting::new(MenuItem::Language, 1, MenuSettingOrigin::SettingsRecord)
+            .with_value_name("English");
+        let owned = MenuSetting::new(MenuItem::Language, 1, MenuSettingOrigin::SettingsRecord)
+            .with_value_name(String::from("English"));
         assert_eq!(borrowed, owned);
         assert_eq!(owned.value_name(), Some("English"));
     }
