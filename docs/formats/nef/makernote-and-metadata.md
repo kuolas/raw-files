@@ -467,20 +467,100 @@ of the same file. **[F]**
 | Tag | Plain versions | Encrypted versions | Decrypt from byte |
 |---|---|---|---|
 | 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 files; 14 public Coolpix files hold a block whose first bytes are not digits | 02xx (0204 to 0246, but 0237, which no file holds) and 08xx (0800 to 0811): 247 / 30,909 | 4; confirmed by the firmware's version from byte 4, from 0210 on |
-| 0x0097 ColorBalance | 0100, 0102, 0103; and the Coolpix 0500 and 0502, whose white balance lies as recorded: 10 / 0 | 0204 to 0228, 0400 to 0405, 0800 to 0803: 262 / 30,941 | 284 at 0204, 0206 to 0217 and 0220; 4 at 0218, 0219, 0221 to 0224 and 0400 to 0405; confirmed by 0x000C's levels on 28,424 files. Not confirmed, where 0x000C's levels are not in 1/256 steps and were not compared: 0205 (4, as the sources give [S]), 0225 to 0228 (284 [S]); and 0601 and 08xx, whose start no source gives |
+| 0x0097 ColorBalance | 0100, 0102, 0103; and the Coolpix 0500 and 0502, whose white balance lies as recorded: 10 / 0 | 0204 to 0228, 0400 to 0405, 0601, 0800 to 0803: 262 / 30,941 | 284 at 0204, 0206 to 0217, 0220 and 0601; 4 at 0218, 0219, 0221 to 0224, 0400 to 0405 and 0800 to 0803; confirmed by 0x000C's levels on 28,424 files, and at 0601 and 0800 to 0803 as below. Not confirmed, where 0x000C's levels are not in 1/256 steps and were not compared: 0205 (4, as the sources give [S]) and 0225 to 0228 (284 [S]) |
 | 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | 4; confirmed by the lens's range on every file that records one |
 
 The notes once called the Coolpix 0500 and 0502 encrypted. Their
-white balance lies at byte 5 or 6 as recorded, so they are plain. The
-COOLPIX A's 0601 gives no key, so whether it is encrypted is not
-known; it is counted with the encrypted versions. **[F]**
+white balance lies at byte 5 or 6 as recorded, so they are plain.
+**[F]**
+
+No source gives where ColorBalance's encryption starts at the COOLPIX
+A's 0601, nor at the Z bodies' 0800 to 0803. No surveyed project maps
+the Z bodies' white balance there either. [S][3][7] It does not matter
+for the white balance; see [section 6](#6-white-balance). I measured
+both starts on files on 8 December 2026, at every start from byte 4 to
+the record's end. A start counts where the decrypted record holds
+0x000C's red and blue levels, and every other start fails a check on
+the same files. The checks are the levels, and the bytes that come out
+the same across files. **[F]**
+
+**The COOLPIX A's 0601 is encrypted from byte 284.** One file holds it,
+a public one, and the measure rests on it alone. **[F]**
+
+- 0x000C gives its levels in 1/256 steps there, so the check of the
+  other versions applies.
+- Half its key is known. The second key table is whole, and its entry
+  for the file's shutter count gives x0
+  ([key-tables.md](key-tables.md)). Of the 256 values of a, one puts
+  0x000C's levels at bytes 290 and 292, big-endian, decrypted from 284:
+  where red lies at 0204, 0206 to 0208, 0210, 0215 to 0217 and 0220.
+- With x0 left free too, that key alone of the 65,536 does so from
+  284. With that x0, no other start and value of a gives the pair.
+- Decrypted with that key from 284, 137 of the 324 bytes are zero.
+  The pair, red then blue, stands again from bytes 562 and 578. From any other start, at
+  most 5 are zero. As recorded, bytes 4 to 283 are zero.
+
+raw-files still gives no key for this file: its serial number names an
+empty entry of the first table, and no plain value gives a. A key is
+taken only from the tables or the file's plain values
+([section 5](#5-the-decryption-algorithm)), so none is found until
+that entry is measured.
+
+**The Z bodies' 0800 to 0803 are encrypted from byte 4.** I read the
+public files and my own Z 9 files in my photo archive, my card folders
+and the corpus subset. Mine are all at 0803, from firmware 5.30 or saved
+again by NX Studio. **[F]**
+
+- Every file gives its key from LensData or ShotInfo, but two JPEGs of
+  mine. The record is 3,316 bytes long at 0800 to 0802 and 166 at 0803.
+- No byte after the version is the same, as recorded, on every file of
+  one body. The files' keys differ, so nothing after the version is
+  plain.
+- 0x000C's red and blue levels stand in the record as 16-bit
+  little-endian numbers, under one scale measured on the files. At
+  0800 to 0802 they are in 0x000C's own 1/512 steps, at bytes 532 and
+  550, and again at 1384 and 1392. At 0803 they are in 1/2048 steps, in
+  one of four pairs at bytes 40, 44, 48 and 52; which pair holds them
+  differs by file. 0x000C gives its levels in 1/512 steps on every
+  public Z file, not the 1/256 steps the earlier check compared.
+- The encryption runs to the record's end: its last byte decrypts to 0
+  on all 85 public files.
+
+The files on which the levels stand, public / mine, decrypted from 4
+and from the best other start:
+
+| Version | Bodies, firmware | Files with a key | From 4 | The best other start |
+|---|---|---|---|---|
+| 0800 | Z 6 2.00, Z 7 1.00 | 16 / 0 | 16 | 516: 16 |
+| 0801 | Z 50 1.00 | 2 / 0 | 2 | 516: 2 |
+| 0802 | Z 5 1.01, Z 6II 1.00, Z 7II 1.00, Z fc 1.00 and 1.70, Z 30 1.00 | 26 / 0 | 24 | 516: 24 |
+| 0803 | Z 8, Z 9, Z f, Z50II, Z5II, Z6III, all 1.00; mine Z 9 5.30 | 41 / 15,578 | 41 / 15,566 | none, on any file |
+
+- **Why 516 passes too.** 512 steps of the stream add nothing modulo
+  256, so starts 4 and 516 decrypt every byte from 516 on alike. The
+  levels lie past byte 516. Before it, only start 4 makes the bytes
+  come out the same across files. Counted on the public files, with no
+  place chosen first, the bytes that are the same on every file:
+
+  | Versions | Files, distinct keys, bodies | From 4 | The best other starts |
+  |---|---|---|---|
+  | 0800 to 0802 | 44, 44, 8 | 2,499 | 260: 2,378; 516: 2,167 |
+  | 0803 | 41, 40, 6 | 65 of 162 | 2 |
+
+  The 332 bytes by which 4 passes 516 are bytes 4 to 515, which 516
+  leaves as recorded. Start 260 holds no level on any file.
+- **Where the levels fail from 4, they fail from every start.** On 2
+  public Z fc files at firmware 1.70, the record's levels are about
+  7.5% above 0x000C's on both colors; two other Z fc files at 1.70
+  pass. On 12 of my Z 9 files at 5.30, the pairs give 1.70 to 1.72 and
+  1.56 to 1.58, whatever 0x000C gives.
+
+So ColorBalance is encrypted from byte 4 at 0800 to 0803. Its levels
+give no typed value: 0x000C gives them in the clear. **[F]**
 
 0x00A8 FlashInfo and 0x00B7 AFInfo2 are not encrypted. [S][5] Encrypted
 ColorBalance first appeared on the D2X, D2Hs and D50 in 2005. [S][18]
 
-Z-series ColorBalance (versions 0800 to 0803) is encrypted, and no
-surveyed project maps its white balance offsets. [S][3][7] This does
-not matter in practice; see [section 6](#6-white-balance).
 
 ## 5. The decryption algorithm
 
@@ -603,7 +683,9 @@ The 0x0097 versions and where the four white-balance values sit:
 | 0215 to 0217 | | yes | start 4 | G-first variants |
 | 0219, 0221 to 0224 | | yes, from 4 | ExifTool puts the values at 0x7C after decryption | |
 | 0220 | | yes, from 284 | not decoded by ExifTool (ColorBalanceUnknown1) | |
-| 08xx | Z bodies | yes | not mapped by any surveyed project | |
+| 0601 | COOLPIX A | yes, from 284 | 0x000C's red and blue in 1/256 steps, big-endian at 290 and 292 (measured on one file, [section 4](#4-encrypted-blocks)) | R, B |
+| 0800 to 0802 | Z bodies | yes, from 4 | 0x000C's red and blue, 16-bit little-endian in 1/512 steps, at 532 and 550 (measured, [section 4](#4-encrypted-blocks)); not mapped by any surveyed project | R, B |
+| 0803 | Z bodies | yes, from 4 | four pairs of 16-bit little-endian numbers in 1/2048 steps, at 40, 44, 48 and 52, one of which is 0x000C's red and blue; which one differs by file (measured, [section 4](#4-encrypted-blocks)); not mapped by any surveyed project | R, B |
 
 Sources: [3][7][8][9]. ExifTool's offsets count from the start of the
 decrypted part, and LibRaw's from byte 284 of the block, where its
@@ -3429,8 +3511,10 @@ MakerNote out of the critical path:
    A file whose serial number is not all digits is read by its own
    key. The D50 and D200 files show which entry each key matches
    ([section 5.1](#51-non-numeric-serial-numbers)). **[F]**
-3. **ColorBalance version 08xx (Z bodies).** Whether any Z body lacks
-   0x000C, and whether the encrypted block holds anything useful.
+3. **ColorBalance version 08xx (Z bodies).** Answered in part: the
+   record holds 0x000C's levels again, encrypted from byte 4
+   ([section 4](#4-encrypted-blocks)). Every measured Z file records
+   0x000C, so whether any Z body lacks it is still open. **[F]**
 4. **BlackLevel (0x003D) channel order.** Whether the four values are in
    the fixed color order R, G1, G2, B or in CFA position order is not
    established. LibRaw gives them in the first order, rawspeed and rawler
