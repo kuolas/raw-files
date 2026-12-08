@@ -39,8 +39,18 @@ me, Alvaro Kuolas, who maintains raw-files, as
   [`tests/support/arw.rs`](../../tests/support/arw.rs): the NEF layouts
   of four Nikon bodies, the D1H's again with the short-header MakerNote
   of the earliest Coolpix bodies, and files of each generation of Sony's
-  family, in both byte orders. Beside them are six real files committed
-  in [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they
+  family, in both byte orders.
+  - `nikon-z9-menu-block-le.nef` and `nikon-z9-menu-block-be.nef` are
+    small NEF files built there too. Each holds a Z 9 menu block that
+    passes its checks, in a ShotInfo encrypted with the key of a made-up
+    serial number. Each also holds the plain record 0x004E, with a
+    setting the block lacks. They let the target reach the step that
+    takes a file's menu settings from the block, or else from 0x004E. The real files below
+    have their serial numbers taken out, so they give no key, and no
+    block is read from them.
+
+  Beside them are six real files committed in
+  [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they
   are:
   - my own Z 9's three NEF files, `nikon-z9-dx.nef`, `nikon-z9-1x1.nef`
     and `nikon-z9-pinpoint.nef`;

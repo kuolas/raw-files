@@ -671,6 +671,87 @@ pub const IN_TABLE: &str = "1026";
 /// The key [`IN_TABLE`] and a shutter count of 0 give.
 pub const TABLE_KEY: (u8, u8) = (109, 167);
 
+/// A NEF file whose ShotInfo holds a Z 9 menu block that passes its
+/// checks, in byte order `order`, so that raw-files takes the file's menu
+/// settings from the block (NEF notes, section 7), though the file holds
+/// the plain record 0x004E too:
+///
+/// - IFD0 holds Nikon's Make, the Z 9's Model and its firmware 1.00 as
+///   Software, a pair of body and firmware whose block the notes measured;
+/// - the MakerNote holds the made-up serial number [`IN_TABLE`] and a
+///   shutter count of 0, so the key tables give the key [`TABLE_KEY`];
+/// - it holds the three plain values the block keeps a copy of: auto ISO
+///   off in ShootingMode (0x0089), the FX image area, mode 0, in
+///   CropHiSpeed (0x001B), and UTC as the zone of WorldTime (0x0024);
+/// - it holds 0x004E with one setting the block does not hold, the
+///   maximum sensitivity, tag 0x0001 (section 8.12);
+/// - ShotInfo is version 0805, encrypted with that key from byte 4; its
+///   head counts 27 offsets, as on every Z 9 file the notes measured, the
+///   one at byte 140 pointing at the block, at byte 148, and the next at
+///   the block's end, 1,896 bytes on;
+/// - the block's byte 16 says its settings start at its byte 236, as the
+///   notes give for this pair. The settings' byte 1428, the copy of the
+///   time zone, is 19, the code of UTC. Every other byte is zero, so
+///   every other setting is 0, and so are the copies of auto ISO and the
+///   image area, which agree with the file's values.
+///
+/// The file holds no image: the menu settings are all it is built for.
+pub fn z9_menu_block_file(order: Order) -> Vec<u8> {
+    z9_menu_block_file_with(order, 236)
+}
+
+/// As [`z9_menu_block_file`], with the block's settings starting at its
+/// byte `start`. A start other than 236 fails the block's gate, and
+/// raw-files takes the menu settings from 0x004E instead.
+pub fn z9_menu_block_file_with(order: Order, start: u32) -> Vec<u8> {
+    const SHOT_INFO: u16 = 0x0091;
+    const SHOOTING_MODE: u16 = 0x0089;
+    const NIKON_SETTINGS: u16 = 0x004E;
+    const SHUTTER_COUNT: u16 = 0x00A7;
+    const COUNT: usize = 27;
+    const BLOCK_AT: usize = 40 + 4 * COUNT;
+    const BLOCK_LEN: usize = 1896;
+    let mut shot_info = vec![0; BLOCK_AT + BLOCK_LEN + 16];
+    shot_info[..4].copy_from_slice(b"0805");
+    let le = |n: usize| u32::try_from(n).unwrap().to_le_bytes();
+    shot_info[36..40].copy_from_slice(&le(COUNT));
+    shot_info[140..144].copy_from_slice(&le(BLOCK_AT));
+    shot_info[144..148].copy_from_slice(&le(BLOCK_AT + BLOCK_LEN));
+    shot_info[BLOCK_AT + 16..BLOCK_AT + 20].copy_from_slice(&start.to_le_bytes());
+    shot_info[BLOCK_AT + 236 + 1428] = 19;
+    nikon_apply(TABLE_KEY, &mut shot_info, 4);
+    // 0x004E: a head of version 0100 in its first and second groups and a
+    // count of records at byte 20, then one record of a tag, the type
+    // 0x0400 and a value, in the MakerNote's byte order.
+    let mut settings = [*b"0100", [0; 4], *b"0100", [0; 4], [0; 4]].concat();
+    settings.extend_from_slice(&order.u32(1));
+    settings.extend_from_slice(&order.u16(0x0001));
+    settings.extend_from_slice(&order.u16(0x0400));
+    settings.extend_from_slice(&order.u32(3));
+    let mut world_time = order.u16(0).to_vec();
+    world_time.extend_from_slice(&[0, 0]);
+    let (makernote, _) = nikon_makernote_with(order, [0x02, 0x11], None, |inner, ifd| {
+        inner
+            .short(ifd, CROP_HI_SPEED, &[0, 8280, 5520, 8280, 5520, 0, 0])
+            .ascii(ifd, SERIAL_NUMBER, IN_TABLE)
+            .undefined(ifd, WORLD_TIME, &world_time)
+            .undefined(ifd, NIKON_SETTINGS, &settings)
+            .short(ifd, SHOOTING_MODE, &[0])
+            .undefined(ifd, SHOT_INFO, &shot_info)
+            .long(ifd, SHUTTER_COUNT, &[0]);
+    });
+    let mut builder = TiffBuilder::new(order);
+    let (ifd0, exif) = (builder.ifd(), builder.ifd());
+    builder
+        .ascii(ifd0, MAKE, "NIKON CORPORATION")
+        .ascii(ifd0, MODEL, "NIKON Z 9")
+        .ascii(ifd0, SOFTWARE, "Ver.01.00");
+    builder.exif(ifd0, exif);
+    let blob = builder.blob(&makernote);
+    builder.undefined_blob(exif, MAKER_NOTE, blob);
+    builder.build().bytes
+}
+
 /// Shapes of a MakerNote's PreviewIFD tag other than the one LONG Nikon
 /// writes, as [`TiffBuilder::raw`] takes them: a type, a count and a value
 /// field, then the shape's name. The two LONGs lie out of line at offset
