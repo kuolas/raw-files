@@ -48,6 +48,13 @@ For each file:
    XOR-ed together.
 3. Entry s of the first table is a, and entry k of the second is x_0.
 
+The procedure reads the MakerNote and IFD0 alone. A JPEG file keeps
+both in its Exif segment, which lies before its frame header, near the
+file's start. So the procedure runs on a JPEG file's first bytes, up to
+the frame header, as on the whole file. On the repository's sample
+JPEGs and on 235 Nikon JPEGs of mine, those bytes give the same key, s
+and k as the whole file. **[F]**
+
 An entry is accepted when every file that names it gives the same
 value. The first table's index is a serial number's low byte. So an
 entry seen only on files of mine stays off this page and out of the
@@ -57,42 +64,124 @@ table's index says nothing about a camera, so it is given whole
 
 ## 2. What was measured
 
-Measured on 2026-11-29 with a walker over raw-files' raw view. "Public"
-is the samples of [raw.pixls.us](https://raw.pixls.us/) and the
-repository's sample JPEGs. "Mine" is my own files: the corpus subset,
-my Z 9 card folders and my photo archive. **[F]**
+Three sets of files were measured, each on its own. **[F]**
 
-| | Public | Mine |
+- **raw.pixls.us**, on 2026-11-29: the samples of
+  [raw.pixls.us](https://raw.pixls.us/) and the repository's sample
+  JPEGs.
+- **Commons**, on 2026-12-08: the first bytes of Nikon JPEG files of
+  [Wikimedia Commons](https://commons.wikimedia.org/), picked as
+  [section 2.1](#21-the-commons-set) says. The repository's sample
+  JPEGs that Commons holds count in raw.pixls.us alone.
+- **Mine**: my own files.
+
+raw.pixls.us and Commons are the public sets. An entry of the first
+table comes from them alone.
+
+What each set gave, a file's own key solved from its plain values:
+
+| | raw.pixls.us | Commons | Mine, 2026-11-29 |
+|---|---|---|---|
+| Files with an encrypted record | 263 | 692 | 30,941 |
+| Exactly one key fits | 259 | 686 | 30,939 |
+| Both ways apply, and give the same key | 140 | 352 | 30,517 |
+| Both ways apply, and give two keys | 0 | 1 | 0 |
+| No key from the file itself | 4 | 5 | 2 |
+
+Mine, on 2026-11-29, is the corpus subset, my Z 9 card folders and my
+photo archive.
+
+How each set is read with the tables of section 4, of the files with
+an encrypted record:
+
+| | raw.pixls.us | Commons |
 |---|---|---|
-| Files with an encrypted record | 263 | 30,941 |
-| Exactly one key fits | 259 | 30,939 |
-| Both ways apply, and give the same key | 140 | 30,517 |
-| Both ways apply, and give two keys | 0 | 0 |
-| No key from the file itself | 4 | 2 |
-| Read by the tables, the file's own key agreeing | 256 | 14,881 |
-| Read by the tables alone | 3 | 0 |
-| Read by its own key alone: a serial number not all digits, or an entry left out | 3 | 16,058 |
-| Not read | 1 | 2 |
+| Read by the tables, the file's own key agreeing | 256 | 656 |
+| Read by the tables alone | 4 | 5 |
+| Read by its own key alone: a serial number not all digits, or an empty entry | 3 | 30 |
+| Not read | 0 | 1 |
+
+I read my photo archive and my Z 9 card folders again on 2026-12-08,
+44,285 files with an encrypted record. No file of mine gives a key that
+disagrees with the tables. How many the tables read is not given: it
+would tell which of my cameras' serial numbers name an empty entry.
 
 - **No entry holds two values**, over every file read.
-- **The first table**: 67 entries seen on public files, each on 1 to 12
-  of them. Four more are seen only on files of mine, and are left out.
-  Every value is odd.
-- **The second table**: all 256 entries. 161 are seen on public files,
-  1 to 5 each, and every entry on 108 to 131 of my files.
-- **The files with no key of their own.** Public, four files, all but
-  one read by the tables:
+- **The first table**: 234 entries seen on public files, of 256.
+  - 67 were seen on raw.pixls.us. Commons shows 62 of them, each with
+    the same value, and contradicts none.
+  - 167 are seen on Commons alone: 119 on files of two cameras or
+    more, 48 on files of one camera. 43 of the 48 rest on one file. A
+    camera's other files came from a second uploader, or from the
+    category of a body and a lens beside the body's own.
+  - Every value is odd.
+- **The second table**: all 256 entries. 161 are seen on raw.pixls.us
+  and 240 on Commons. Every Commons file agrees with it, and every
+  entry is seen on 108 to 131 of my files.
+- **The file with two keys** is a D850's. Its ShotInfo gives the
+  tables' key, and its LensData a key whose x_0 is one more. It enters
+  neither table, and raw-files reads none of its encrypted values.
+- **The files with no key of their own.** raw.pixls.us, four files:
   - the COOLPIX A, with no LensData and a plain ShotInfo;
   - two Nikon 1 J5 files whose LensModel is too short to solve a key;
   - a Nikon 1 V1 file behind the FT1 adapter.
 
-  Mine: two JPEGs that hold ColorBalance alone, whose entry of the first
-  table is left out. They are not read.
-- **Serial numbers that are not all digits.** Two public D200 files
-  record an empty serial number, and one D50 file a letter and digits.
-  Their own key's a equals the first table's entry 142 on the D200 and
-  entry 34 on the D50
+  The tables read all four. The COOLPIX A's own file gives no entry.
+  Its entry, 61, comes from three Commons files of other bodies. It is
+  the value its ColorBalance gives
+  ([makernote-and-metadata.md §4](makernote-and-metadata.md#4-encrypted-blocks)).
+  Commons, five files: three Nikon 1 files, a D300's and a D90's. The
+  tables read all five.
+- **Serial numbers that are not all digits.** Two raw.pixls.us D200
+  files record an empty serial number, and one D50 file a letter and
+  digits. Their own key's a equals the first table's entry 142 on the
+  D200 and entry 34 on the D50
   ([makernote-and-metadata.md §5.1](makernote-and-metadata.md#51-non-numeric-serial-numbers)).
+  On Commons, 3 files record an empty serial number and 27 a letter and
+  digits. Each is read by its own key.
+
+### 2.1 The Commons set
+
+Commons sorts pictures by the camera Exif names, in categories such as
+"Taken with Nikon D90". The set was picked from them on 2026-12-08,
+through the MediaWiki API, by these rules:
+
+1. The categories whose names start "Taken with Nikon D", "Taken with
+   Nikon Z" or "Taken with Nikon 1 ", a body's or a body's and a
+   lens's.
+2. Not the bodies whose raw.pixls.us files give no key: the D1, D1H,
+   D1X, D100, D2H, D70, D70s and Nikon 1 J5. The COOLPIX A's category
+   was left out for the same reason.
+3. The first 2,000 files of each category, in the API's order, and of
+   them the JPEG files.
+4. At most one file for each pair of uploader and body, so that most
+   files come from different cameras, and at most 60 for each body.
+5. For each file, its first 70,000 bytes, by a range request. Where the
+   frame header lies further on, the bytes up to it, to 256 KiB.
+
+| Commons files | Count |
+|---|---|
+| Asked for | 3,674 |
+| Not read: no Exif segment before the frame header, or none within 256 KiB | 39 |
+| Not read: not a Nikon file | 77 |
+| Not read: a Nikon file with no MakerNote record | 2,433 |
+| Left out: IFD0's Software names a program, not the camera's firmware | 425 |
+| Left out: no Software | 7 |
+| Kept | 693 |
+| Kept, with an encrypted record | 692 |
+| Kept, and exactly one key fits | 686, from 551 cameras |
+
+A file is kept when its Software is the camera's own text: `Ver.`, then
+the firmware's version, such as `Ver.1.02` or `Ver.01.00`. A program
+may have written its MakerNote again. The rule is a guard, not a proof:
+the D850 file of two keys passes it. Of the files it left out, 357 give
+a key of their own. Every one agrees with the second table, and 310
+name a filled entry of the first and agree with it.
+
+The list of files is kept outside the repository. The rules and the
+date let the measurement be made again. A second run will not find the
+same files: a category's order moves as files are added, and a later
+upload can replace the file behind a name.
 
 ## 3. Adding an entry
 
@@ -102,6 +191,10 @@ entry s. If that entry already holds a value, the two must be equal. A
 different value is a fault in the procedure or in the file, and enters
 nothing. Until an entry is filled, raw-files reads such a file by its
 own key.
+
+A JPEG file of Commons serves as a raw file does, if its Software is
+the camera's own text. Its first bytes, up to the frame header, hold
+everything the procedure reads.
 
 ## 4. The tables
 

@@ -597,9 +597,12 @@ The keystream:
 **The key is in the file.** The pair (a, x_0) is all a reader needs.
 Most files state it in the clear: LensData's range repeats the plain tag
 0x0084, and ShotInfo's firmware version repeats IFD0's Software. Of the
-65,536 possible pairs, exactly one fits on 259 of the 263 public files
-with an encrypted record and on 30,939 of my 30,941. Where both ways
-apply they give the same pair, on 140 public files and 30,517 of mine.
+65,536 possible pairs, exactly one fits on 259 of the 263 raw.pixls.us
+files with an encrypted record and on 30,939 of my 30,941. Where both
+ways apply they give the same pair, on 140 raw.pixls.us files and
+30,517 of mine. On the first bytes of 692 Nikon JPEG files of Wikimedia
+Commons with an encrypted record, one pair fits on 686. Both ways give
+the same pair on 352 of them, and two pairs on 1.
 [key-tables.md](key-tables.md) gives the procedure and what it measured.
 **[F]**
 
