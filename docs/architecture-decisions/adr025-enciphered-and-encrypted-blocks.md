@@ -313,9 +313,9 @@ We rejected:
 ## Consequences
 
 - A Nikon file whose serial number names an empty entry, and whose own
-  plain values give no key, gives `None` for every encrypted value. On
-  the measured files that is one public file, and two JPEGs of mine
-  that hold ColorBalance alone.
+  plain values give no key, gives `None` for every encrypted value. No
+  measured file is such. A file whose own values give two keys gives
+  `None` too: one Commons file.
 - A Nikon record of a version no measured file holds gives none of its
   values, and the second read gives `Unsupported`.
 - A body no measured file holds gives none of a checked layout's
@@ -338,6 +338,11 @@ We rejected:
   the files that hold them
   ([NEF notes §12.5](../formats/nef/makernote-and-metadata.md#125-what-the-view-leaves-out),
   [ARW notes §14.5](../formats/arw/makernote-and-metadata.md#145-what-the-view-leaves-out)).
+- An entry measured wrong would cost the files that name it: where a
+  file's own key disagrees with the tables, it gives no value. Every
+  measured file whose own key the tables can check agrees with them.
+  Of the 167 entries Commons alone shows, 48 rest on files of one
+  camera each.
 - The first table grows only from public files. Each new entry needs
   the procedure run on a public file whose serial number names an empty
   entry.
