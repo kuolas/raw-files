@@ -11,7 +11,7 @@
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-29
-- Revision: 6, 2026-12-08
+- Revision: 7, 2026-12-08
 - Issue: #247
 
 ## Context
@@ -55,7 +55,9 @@ that decision too. Nikon's two tables are published only in other
 readers' source, under licenses raw-files cannot take.
 
 We measured what the files show, on the public samples of
-[raw.pixls.us](https://raw.pixls.us/) and on my own files
+[raw.pixls.us](https://raw.pixls.us/), on the first bytes of Nikon JPEG
+files of [Wikimedia Commons](https://commons.wikimedia.org/), and on my
+own files
 ([NEF notes §5](../formats/nef/makernote-and-metadata.md#5-the-decryption-algorithm),
 [ARW notes §4](../formats/arw/makernote-and-metadata.md#4-the-makernote-substitution-cipher)):
 
@@ -67,12 +69,16 @@ We measured what the files show, on the public samples of
 - A Nikon file states its own key in the clear. LensData holds the
   lens's range, which the plain tag 0x0084 repeats. From version 0210,
   ShotInfo holds the firmware's version, which IFD0's Software repeats.
-  Of the 65,536 possible keys, exactly one fits on 259 of 263 public
-  files with an encrypted record, and on 30,939 of 30,941 of mine.
+  Of the 65,536 possible keys, exactly one fits on 259 of 263
+  raw.pixls.us files with an encrypted record, on 686 of 692 Commons
+  files, and on 30,939 of 30,941 of mine.
 - Each such file gives one entry of each table: its serial number and
   shutter count name the entry, and its key gives the value. No entry
-  ever shows two values. The second table is whole, and 67 entries of
+  ever shows two values. The second table is whole, and 234 entries of
   the first are seen on public files.
+- An edited copy may carry a MakerNote that a program wrote again. A
+  file whose Software names the camera's firmware was written by the
+  camera, as far as the file can tell.
 - A field's documented place can be wrong for a body. ExifTool's
   decoding of these blocks, run as a reader to compare with, is wrong
   on some files ([ADR011](adr011-metadata-from-standard-tags.md)). A
@@ -116,7 +122,9 @@ with no Cargo feature.
   file's key is solved from values it states in the clear. Its serial
   number and shutter count name the two entries the key fills.
   The code holds the second table whole, and every entry of the first
-  that a public file shows. The
+  that a public file shows. A public file counts for an entry when the
+  camera wrote it: its Software names the camera's firmware, not a
+  program. The
   [key tables](../formats/nef/key-tables.md) give each entry with its
   count of files, and the procedure that measured it.
 - **An entry of the first table only my bodies show stays out**, of
@@ -222,14 +230,20 @@ We rejected:
 - **Holding the blocks until legal advice.** Nothing found calls for it,
   and the record states what was checked.
 - **No table, every key solved from its file.** It loses every file
-  with no known plain value: 4 public files and 2 of mine. It also
-  ignores a second table that the files give whole.
+  with no known plain value: 4 raw.pixls.us files, 5 Commons files and
+  2 of mine. It also ignores a second table that the files give whole.
 - **Both tables transcribed from other readers' source** as format
   facts. [ADR013](adr013-clean-room-and-third-party-code.md) and
   [ADR017](adr017-per-body-tables-measured-by-the-project.md) let no
   other project's table in on its license alone.
 - **Filling the first table before reading.** Its 256 entries would
   need files of about 1,500 bodies.
+- **An entry from a file another program wrote.** A program may write
+  the MakerNote again. The files left out so agree with the tables, but
+  a table should not rest on a file whose maker cannot be told.
+- **The first table as the samples of raw.pixls.us left it**, 67
+  entries. Public JPEG files of other cameras fill most of the rest,
+  and every file whose own values give no key needs its entry.
 - **The rule for documented codes alone**, a value read where the
   documentation places it and no file contradicts it. A wrong place
   gives a wrong value silently.
@@ -292,8 +306,9 @@ We rejected:
 - **A lens's name.** The blocks give the lens's identity; a name needs a
   table of lenses, which
   [ADR022](adr022-names-as-their-makers-write-them.md) decides.
-- **Filling the first table from more public files.** Each new file
-  with an empty entry is read by its own key until then.
+- **The first table's entries that no measured public file shows**, 22
+  of 256. A file whose serial number names one is read by its own key
+  until a public file shows the entry.
 
 ## Consequences
 
@@ -324,7 +339,8 @@ We rejected:
   ([NEF notes §12.5](../formats/nef/makernote-and-metadata.md#125-what-the-view-leaves-out),
   [ARW notes §14.5](../formats/arw/makernote-and-metadata.md#145-what-the-view-leaves-out)).
 - The first table grows only from public files. Each new entry needs
-  the procedure run on a new body's file.
+  the procedure run on a public file whose serial number names an empty
+  entry.
 - A caller who needs the raw bytes still has them, from
   `CameraFile::read_value`.
 - If a maker's terms or a court later rule against decrypting, the

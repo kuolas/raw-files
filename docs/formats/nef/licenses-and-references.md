@@ -201,8 +201,11 @@ unsettled. Three options, to be decided by the maintainers:
 Per-body values take (b), which also keeps them small and verifiable
 ([open-questions.md](open-questions.md#5-questions-settled-by-a-decision-or-by-the-code)).
 The decryption tables take (b) too. Each file states its own key in
-the clear, so every entry is measured on files. No other project's
-table was read or compared
+the clear, so every entry is measured on files: the samples of
+raw.pixls.us, and the first bytes of Nikon JPEG files of Wikimedia
+Commons [32]. The Commons files were read for these facts and are not
+redistributed: the repository holds no byte, title or uploader of
+theirs, only counts. No other project's table was read or compared
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md),
 [key-tables.md](key-tables.md)). **[F]** We suggest a decision between
 (a) and (c) before any Huffman table is committed, and committing none
@@ -313,3 +316,9 @@ cite them; do not copy their tables or prose.
     https://exiftool.org/TagNames/NikonSettings.html **[S]**
 [31] ExifTool, NikonCustom tags, read December 2026 —
     https://exiftool.org/TagNames/NikonCustom.html **[S]**
+[32] Wikimedia Commons, the categories "Taken with Nikon …" and the
+    files in them, read through the MediaWiki API in December 2026; one
+    of them: https://commons.wikimedia.org/wiki/Category:Taken_with_Nikon_D90 ;
+    "Commons:Reusing content outside Wikimedia",
+    https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia
+    **[P]**
