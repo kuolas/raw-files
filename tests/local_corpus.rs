@@ -423,7 +423,11 @@ struct MetadataTally {
 /// How many files give the settings of the camera's menus, on how many
 /// bodies, how many settings they give and how many of those have a
 /// value's name, and the files by how many settings each gives, which
-/// differ by body. The bodies are kept only to count them.
+/// differ by body. The bodies are kept only to count them. The same files
+/// are counted by the place their list comes from, its settings'
+/// [`origin`](MenuSetting::origin), and those whose list holds settings of
+/// two origins, which must stay none: the reader takes a file's list from
+/// one place.
 ///
 /// The files of the bodies that write a menu block, the Z 8, Z 9 and
 /// Z6III, are also counted three ways: those whose list comes from the
@@ -444,6 +448,8 @@ struct MenuSettingsCount {
     settings: usize,
     named: usize,
     by_settings: BTreeMap<usize, usize>,
+    by_origin: BTreeMap<MenuSettingOrigin, usize>,
+    two_origins: usize,
     /// Read, left out, no list.
     menu_blocks: [usize; 3],
     /// Each recorded Model with its Software.
@@ -660,6 +666,14 @@ impl MetadataTally {
                 .filter(|setting| setting.value_name().is_some())
                 .count();
             *count.by_settings.entry(settings.len()).or_default() += 1;
+            let origins: BTreeSet<MenuSettingOrigin> =
+                settings.iter().map(MenuSetting::origin).collect();
+            match origins.first() {
+                Some(&origin) if origins.len() == 1 => {
+                    *count.by_origin.entry(origin).or_default() += 1;
+                }
+                _ => count.two_origins += 1,
+            }
         }
         if let Some(model) = camera
             .recorded_model()
@@ -2718,6 +2732,17 @@ impl Tally {
             menu.named,
             menu.by_settings
         )?;
+        writeln!(
+            out,
+            "files with menu settings, by origin: {{{}}}, files whose menu settings have two \
+             origins: {}",
+            menu.by_origin
+                .iter()
+                .map(|(origin, files)| format!("{origin}: {files}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            menu.two_origins
+        )?;
         let [read, left_out, refused] = menu.menu_blocks;
         writeln!(
             out,
@@ -3576,6 +3601,10 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
             "some {format} files' diffraction compensation differs from their menu settings' item"
         );
         assert_eq!(
+            tally.metadata.menu_settings.two_origins, 0,
+            "some {format} files' menu settings come from two places"
+        );
+        assert_eq!(
             tally.orientation_disagreements, 0,
             "some {format} files' metadata orientation differs from their preview's"
         );
@@ -4226,6 +4255,53 @@ fn the_metadata_tally_counts_the_menu_settings_and_their_bodies() {
     assert_eq!((menu.files, menu.bodies.len()), (3, 2));
     assert_eq!((menu.settings, menu.named), (5, 3));
     assert_eq!(menu.by_settings, BTreeMap::from([(1, 1), (2, 2)]));
+    assert_eq!(
+        menu.by_origin,
+        BTreeMap::from([(MenuSettingOrigin::SettingsRecord, 3)])
+    );
+    assert_eq!(menu.two_origins, 0);
+}
+
+#[test]
+fn the_metadata_tally_counts_the_menu_settings_by_origin_and_a_list_of_two_origins() {
+    let setting = |item, origin| MenuSetting::new(item, 0, origin);
+    let list = |origins: &[MenuSettingOrigin]| {
+        let items = [MenuItem::ShootingMenuBank, MenuItem::FlashSyncSpeed];
+        items
+            .into_iter()
+            .zip(origins)
+            .fold(MenuSettings::default(), |list, (item, &origin)| {
+                list.with_setting(setting(item, origin))
+            })
+    };
+    let record = MenuSettingOrigin::SettingsRecord;
+    let block = MenuSettingOrigin::MenuBlock;
+    // A record's list, two block's lists, and a list of both, which the
+    // corpus check refuses.
+    let lists = [
+        list(&[record, record]),
+        list(&[block, block]),
+        list(&[block]),
+        list(&[record, block]),
+    ];
+    let mut tally = MetadataTally::default();
+    for settings in lists {
+        tally.record(&Metadata::default().with_menu_settings(settings));
+    }
+    let menu = &tally.menu_settings;
+    assert_eq!(menu.files, 4);
+    assert_eq!(menu.by_origin, BTreeMap::from([(record, 1), (block, 2)]));
+    assert_eq!(menu.two_origins, 1);
+    let mut output = String::new();
+    let tally = Tally {
+        metadata: tally,
+        ..Tally::default()
+    };
+    report(&mut output, &BTreeMap::from([(Format::Nef, tally)]), 0, 0)
+        .expect("writing to a String never fails");
+    let line = "files with menu settings, by origin: {Settings record: 1, Menu block: 2}, \
+                files whose menu settings have two origins: 1";
+    assert!(output.contains(line), "{output}");
 }
 
 #[test]
@@ -4291,6 +4367,17 @@ fn the_metadata_tally_counts_diffraction_compensation_and_where_it_disagrees() {
         ),
         ("NIKON Z6_3", item(0), set(DiffractionCompensation::On)),
         ("NIKON Z6_3", item(1), CameraSettings::default()),
+        // A 1 of another place, which counts its codes apart, and no
+        // value: they agree, since the setting is read from a block alone.
+        (
+            "NIKON D6",
+            MenuSettings::default().with_setting(MenuSetting::new(
+                MenuItem::DiffractionCompensation,
+                1,
+                MenuSettingOrigin::SettingsRecord,
+            )),
+            CameraSettings::default(),
+        ),
     ];
     let mut tally = MetadataTally::default();
     for (model, menu, settings) in files {
