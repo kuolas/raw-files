@@ -745,6 +745,10 @@ does. An entry that can break a caller opens with **Breaking:**.
     measured on files
     ([#250](https://github.com/kuolas/raw-files/issues/250)). The one
     COOLPIX A file measured is read with the tables' key.
+  - ColorBalance is decrypted at 0225 to 0228 from byte 4, where the
+    files show it starts, and not from byte 284, which the published
+    documentation gives
+    ([#298](https://github.com/kuolas/raw-files/issues/298)).
   - Any other entry gives `None`, and so does one of Nikon's records at
     a plain version or with no version. A Nikon version whose
     encryption is not known, or a file that gives no key, gives an
