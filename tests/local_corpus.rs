@@ -5694,8 +5694,8 @@ fn the_deciphered_tally_counts_records_by_tag_and_version() {
     use support::nef::nikon_makernote_with;
     use support::tiff_builder::{Order, TiffBuilder};
     // A Sony file whose 0x9050 and 0x9400 are enciphered records, and a
-    // plain tag; a Nikon file whose ColorBalance is at 0800, whose start
-    // is not known, and whose LensData is at a plain version.
+    // plain tag; a Nikon file whose ColorBalance is at 0602, which no
+    // measured file holds, and whose LensData is at a plain version.
     let mut sony = TiffBuilder::new(Order::Little);
     let (ifd0, exif, makernote) = (sony.ifd(), sony.ifd(), sony.ifd());
     sony.ascii(ifd0, 0x010F, "SONY");
@@ -5706,7 +5706,7 @@ fn the_deciphered_tally_counts_records_by_tag_and_version() {
     sony.undefined_ifd(exif, 0x927C, makernote);
     let (block, _) = nikon_makernote_with(Order::Big, [0x02, 0x11], None, |inner, ifd| {
         inner
-            .undefined(ifd, 0x0097, b"0800 colors")
+            .undefined(ifd, 0x0097, b"0602 colors")
             .undefined(ifd, 0x0098, b"0101 a lens");
     });
     let mut nikon = TiffBuilder::new(Order::Big);
@@ -5723,7 +5723,7 @@ fn the_deciphered_tally_counts_records_by_tag_and_version() {
     assert_eq!(tally.deciphered, BTreeMap::from([(0x9050, 1), (0x9400, 1)]));
     assert_eq!(
         tally.unsupported,
-        BTreeMap::from([((0x0097, "0800".to_owned()), 1)])
+        BTreeMap::from([((0x0097, "0602".to_owned()), 1)])
     );
     assert!(tally.failed.is_empty());
 }

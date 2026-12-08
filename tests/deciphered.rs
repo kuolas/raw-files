@@ -423,7 +423,7 @@ fn a_nikon_record_at_a_plain_or_unknown_version() {
             serial_number: Some(IN_TABLE),
             range: true,
             records: vec![
-                (COLOR_BALANCE, b"0800 no start known".to_vec()),
+                (COLOR_BALANCE, b"0602 not measured".to_vec()),
                 (LENS_DATA, b"0300 not measured".to_vec()),
             ],
         };
@@ -432,6 +432,47 @@ fn a_nikon_record_at_a_plain_or_unknown_version() {
         for tag in [COLOR_BALANCE, LENS_DATA] {
             let err = deciphered(&file, tag).unwrap_err();
             assert_eq!(err.kind(), ErrorKind::Unsupported, "{order:?} {tag:#06X}");
+        }
+    }
+}
+
+#[test]
+fn color_balance_is_given_decrypted_from_its_measured_start() {
+    // ColorBalance laid out as the NEF notes give the measured versions
+    // decrypted (section 4). At 0803, encrypted from byte 4: the head of
+    // nine 32-bit numbers at bytes 4 to 39, then 0x000C's red and blue
+    // levels in 1/2048 steps in the first of the pairs from byte 40. At
+    // 0601, encrypted from byte 284: the levels in 0x000C's 1/256 steps,
+    // big-endian at bytes 290 and 292. The levels here are made up.
+    let mut z = b"0803".to_vec();
+    for number in [0_u32, 7, 40, 60, 63, 73, 93, 121, 122] {
+        z.extend_from_slice(&number.to_le_bytes());
+    }
+    z.extend_from_slice(&4332_u16.to_le_bytes());
+    z.extend_from_slice(&2808_u16.to_le_bytes());
+    z.resize(166, 0);
+    let mut coolpix = b"0601".to_vec();
+    coolpix.resize(608, 0);
+    coolpix[290..292].copy_from_slice(&1083_u16.to_be_bytes());
+    coolpix[292..294].copy_from_slice(&702_u16.to_be_bytes());
+    for (plain, from) in [(z, 4), (coolpix, 284)] {
+        let mut lens = nikon_plain()[0].1.clone();
+        nikon_apply(TABLE_KEY, &mut lens, 4);
+        let mut color = plain.clone();
+        nikon_apply(TABLE_KEY, &mut color, from);
+        for order in ORDERS {
+            let makernote = Nikon {
+                serial_number: Some(IN_TABLE),
+                range: true,
+                records: vec![(LENS_DATA, lens.clone()), (COLOR_BALANCE, color.clone())],
+            };
+            let bytes = nikon_file(order, &makernote);
+            let file = CameraFile::from_bytes(&bytes).unwrap();
+            assert_eq!(
+                deciphered(&file, COLOR_BALANCE).unwrap(),
+                Some(Value::Undefined(plain.clone())),
+                "{order:?} from byte {from}"
+            );
         }
     }
 }
