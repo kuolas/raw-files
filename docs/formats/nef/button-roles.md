@@ -260,6 +260,17 @@ guide prints its AF-area modes on its page about focus.
 | AF-area mode and AF-area mode + AF-ON | Auto-area AF | [D6](https://onlinemanual.nikonimglib.com/d6/en/06_shooting_settings_02.html) |
 | Rating | None | [Z 9](https://onlinemanual.nikonimglib.com/z9/en/csmf_custom_controls_playback_227.html) |
 
+**Rating 0.** Code 18 of the Z bodies' lists of 0x00B1 and 0x00B3 is
+Rating > None: the documentation labels it Rating (None). Four lists
+label the code at that place Rating 0. They are the Z bodies' lists of
+0x00A0 and 0x00A2 (code 45) and the lists of 0x0134 (code 24) and 0x0135
+(code 7). In all six lists, the ratings 5 down to 1 follow that code.
+But no measured file holds any of these codes, and no guide read prints
+the choices in an order that ties them to the codes. So the four codes
+labeled Rating 0 keep no second step: Rating > no name, which raw-files
+names Rating. A public file that holds one of them, on a button whose
+rating is known, would settle it.
+
 ### Codes with no name
 
 74 codes have no name in their own lists:
