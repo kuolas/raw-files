@@ -467,7 +467,7 @@ of the same file. **[F]**
 | Tag | Plain versions | Encrypted versions | Decrypt from byte |
 |---|---|---|---|
 | 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 files; 14 public Coolpix files hold a block whose first bytes are not digits | 02xx (0204 to 0246, but 0237, which no file holds) and 08xx (0800 to 0811): 247 / 30,909 | 4; confirmed by the firmware's version from byte 4, from 0210 on |
-| 0x0097 ColorBalance | 0100, 0102, 0103; and the Coolpix 0500 and 0502, whose white balance lies as recorded: 10 / 0 | 0204 to 0228, 0400 to 0405, 0601, 0800 to 0803: 262 / 30,941 | 284 at 0204, 0206 to 0217, 0220 and 0601; 4 at 0218, 0219, 0221 to 0224, 0400 to 0405 and 0800 to 0803; confirmed by 0x000C's levels on 28,424 files, and at 0601 and 0800 to 0803 as below. Not confirmed, where 0x000C's levels are not in 1/256 steps and were not compared: 0205 (4, as the sources give [S]) and 0225 to 0228 (284 [S]) |
+| 0x0097 ColorBalance | 0100, 0102, 0103; and the Coolpix 0500 and 0502, whose white balance lies as recorded: 10 / 0 | 0204 to 0228, 0400 to 0405, 0601, 0800 to 0803: 262 / 30,941 | 284 at 0204, 0206 to 0217, 0220 and 0601; 4 at 0218, 0219, 0221 to 0228, 0400 to 0405 and 0800 to 0803; confirmed by 0x000C's levels on 28,424 files, and at 0225 to 0228 (34 public files only), 0601 and 0800 to 0803 as below. Not confirmed: 0205 (4, as the sources give [S]), whose one public file records no 0x000C |
 | 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | 4; confirmed by the lens's range on every file that records one |
 
 The notes once called the Coolpix 0500 and 0502 encrypted. Their
@@ -559,6 +559,39 @@ and from the best other start:
 So ColorBalance is encrypted from byte 4 at 0800 to 0803, and
 `CameraFile::read_deciphered_value` decrypts it from there. Its levels
 give no typed value: 0x000C gives them in the clear. **[F]**
+
+**0225 to 0228 are encrypted from byte 4, not from 284.** The sources
+give 284. [S] I measured the public files on 8 December 2026 by the
+two checks above; my own files were not read for it. **[F]**
+
+- 0x000C gives its levels in 1/2048 steps at 0225 to 0227 and in
+  1/512 steps at 0228, so the earlier check, in 1/256 steps, compared
+  none of them.
+- Decrypted from 4, the record holds 0x000C's four levels on every
+  file, in 0x000C's own steps. At 0225 to 0227 they are four 32-bit
+  little-endian numbers, from byte 180, 192 and 204. At 0228 they are
+  16-bit little-endian numbers, one every 6 bytes from byte 532, as at
+  0800 to 0802 ([section 6](#6-white-balance)).
+- Decrypted from 284, the start the sources give, the levels stand on
+  no file.
+- The bytes that come out the same across one body's files rank start
+  4 first on every body with three files or more; the D5's two files
+  are too few. The next starts are 260 and 516.
+- From byte 260 on, start 260 differs from 4 by the top bit of every
+  byte, on every file, since every value of a is odd. The bytes alike
+  stay alike, but no level stands from it. From byte 516 on, start 516
+  decrypts as 4 does, as above.
+
+| Version | Bodies | Files with a key | Levels from 4 | Levels from 284 | Bytes alike on one body's files, from 4 | The best other start |
+|---|---|---|---|---|---|---|
+| 0225 | D5, D500 | 10 | 10 | 0 | D500: 2,417 of 2,452 | 260: 2,178 |
+| 0226 | D7500 | 4 | 4 | 0 | 2,428 of 2,464 | 260: 2,188 |
+| 0227 | D850 | 8 | 8 | 0 | 2,443 of 2,476 | 260: 2,201 |
+| 0228 | D6, D780 | 12 | 12 | 0 | D6: 3,275 of 3,312; D780: 3,212 of 3,312 | 260: 3,029 and 2,991 |
+
+So `CameraFile::read_deciphered_value` decrypts 0225 to 0228 from
+byte 4. 0205 is still decrypted from byte 4 as the sources give: its
+one public file records no 0x000C to check it by. **[F]**
 
 0x00A8 FlashInfo and 0x00B7 AFInfo2 are not encrypted. [S][5] Encrypted
 ColorBalance first appeared on the D2X, D2Hs and D50 in 2005. [S][18]

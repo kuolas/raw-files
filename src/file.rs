@@ -431,9 +431,9 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   each starts with. The key was found when the file was opened, from
     ///   the file: from its serial number and shutter count, through two
     ///   tables measured on files, or from values the file records in the
-    ///   clear and the record repeats. ColorBalance's versions 0205 and 0225
-    ///   to 0228 are decrypted from the byte the published documentation
-    ///   gives, which no file has confirmed.
+    ///   clear and the record repeats. ColorBalance's version 0205 is
+    ///   decrypted from the byte the published documentation gives, which
+    ///   no file has confirmed.
     ///
     /// The same holds in a JPEG file's MakerNote. Nothing marks such an
     /// entry among the [`entries`](Self::entries): this read tells which

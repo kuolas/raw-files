@@ -2016,6 +2016,8 @@ pub fn check_entries(expected: &SampleEntries) {
 ///   files on which they do not.
 /// - Nikon's ColorBalance on the COOLPIX A, decrypted from byte 284: see
 ///   [`check_color_balance_0601`].
+/// - Nikon's ColorBalance at 0225 to 0228, decrypted from byte 4: see
+///   [`check_color_balance_levels`].
 ///
 /// It also checks that the record keeps its length and its stored head.
 fn check_deciphered<R: std::io::Read + std::io::Seek>(
@@ -2066,6 +2068,20 @@ fn check_deciphered<R: std::io::Read + std::io::Seek>(
             assert_eq!(plain.get(..4), stored.get(..4), "{label}: the version");
             if plain.get(..4) == Some(b"0601") {
                 check_color_balance_0601(file, plain, label);
+                return;
+            }
+            // The record's length, then where red, green, green and blue
+            // stand, each a number of `width` bytes, and their scale.
+            let layout = match plain.get(..4) {
+                Some(b"0225") => Some((2456, [180, 184, 188, 192], 4, 2048)),
+                Some(b"0226") => Some((2468, [192, 196, 200, 204], 4, 2048)),
+                Some(b"0227") => Some((2480, [204, 208, 212, 216], 4, 2048)),
+                Some(b"0228") => Some((3316, [532, 538, 544, 550], 2, 512)),
+                _ => None,
+            };
+            if let Some((length, places, width, scale)) = layout {
+                assert_eq!(plain.len(), length, "{label}: ColorBalance's length");
+                check_color_balance_levels(file, plain, label, places, width, scale);
                 return;
             }
             let length = match plain.get(..4) {
@@ -2140,6 +2156,42 @@ fn check_deciphered<R: std::io::Read + std::io::Seek>(
             );
         }
         _ => {}
+    }
+}
+
+/// Checks Nikon's ColorBalance at 0225 to 0228, decrypted from byte 4 as
+/// the NEF notes measured it (section 4): 0x000C's four levels, red,
+/// green, green and blue, stand at `places` as little-endian numbers of
+/// `width` bytes, each the level times `scale`, which is 0x000C's own
+/// step on these files.
+fn check_color_balance_levels<R: std::io::Read + std::io::Seek>(
+    file: &CameraFile<R>,
+    plain: &[u8],
+    label: &str,
+    places: [usize; 4],
+    width: usize,
+    scale: u64,
+) {
+    let entries = file.entries();
+    let levels = entries
+        .entry(Directory::MakerNote, 0x000C)
+        .expect("0x000C beside ColorBalance 0225 to 0228");
+    let raw_files::Value::Rational(levels) = file.read_value(&levels).unwrap() else {
+        panic!("{label}: 0x000C of another type");
+    };
+    assert!(levels.len() >= 4, "{label}: 0x000C's count");
+    // 0x000C gives red, blue, then the two greens.
+    let wanted = [levels[0], levels[2], levels[3], levels[1]];
+    for (at, level) in places.into_iter().zip(wanted) {
+        let number = plain[at..at + width]
+            .iter()
+            .rev()
+            .fold(0_u64, |number, &byte| number << 8 | u64::from(byte));
+        assert_eq!(
+            number * u64::from(level.denominator),
+            u64::from(level.numerator) * scale,
+            "{label}: ColorBalance's level at byte {at}"
+        );
     }
 }
 
