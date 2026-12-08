@@ -14,7 +14,7 @@ mod support;
 
 use raw_files::{CameraFile, Directory, ErrorKind, Limits, Options, Value};
 use support::jpeg_files::{SONY_MAKE, nikon_jpeg, sony_jpeg};
-use support::nef::nikon_makernote_with;
+use support::nef::{IN_TABLE, TABLE_KEY, nikon_apply, nikon_makernote_with};
 use support::tiff_builder::{IfdId, ORDERS, Order, RawValue, TiffBuilder};
 
 /// The tags the tests write.
@@ -53,24 +53,6 @@ fn sony_encipher(plain: &[u8]) -> Vec<u8> {
 fn sony_plain() -> Vec<u8> {
     (0..64).collect()
 }
-
-/// Nikon's cipher, with the key (a, x₀), applied to `record` from its
-/// byte `from`: xₙ = xₙ₋₁ + a · cₙ₋₁ and cₙ = cₙ₋₁ + 1 from c₀ = 0x60, each
-/// byte XOR-ed with xₙ.
-fn nikon_apply((a, x0): (u8, u8), record: &mut [u8], from: usize) {
-    let (mut x, mut c) = (x0, 0x60_u8);
-    for byte in &mut record[from..] {
-        x = x.wrapping_add(a.wrapping_mul(c));
-        c = c.wrapping_add(1);
-        *byte ^= x;
-    }
-}
-
-/// A made-up serial number whose low byte, 2, names the first key table's
-/// entry 109 (`docs/formats/nef/key-tables.md`, section 4.1); with a
-/// shutter count of 0, whose bytes XOR to 0, the second table's entry 167.
-const IN_TABLE: &str = "1026";
-const TABLE_KEY: (u8, u8) = (109, 167);
 
 /// A made-up serial number whose low byte, 6, names an empty entry of the
 /// first table, and a made-up key.

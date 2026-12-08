@@ -650,6 +650,27 @@ pub fn nikon_makernote_with(
     (block, jpeg.map(|jpeg| header_at + inner.blob_offset(jpeg)))
 }
 
+/// Nikon's cipher, with the key (a, x₀), applied to `record` from its
+/// byte `from`: xₙ = xₙ₋₁ + a · cₙ₋₁ and cₙ = cₙ₋₁ + 1 from c₀ = 0x60, each
+/// byte XOR-ed with xₙ (NEF notes, section 5). It is written here apart
+/// from the library's code, so a test that encrypts with it checks the
+/// library's decryption.
+pub fn nikon_apply((a, x0): (u8, u8), record: &mut [u8], from: usize) {
+    let (mut x, mut c) = (x0, 0x60_u8);
+    for byte in &mut record[from..] {
+        x = x.wrapping_add(a.wrapping_mul(c));
+        c = c.wrapping_add(1);
+        *byte ^= x;
+    }
+}
+
+/// A made-up serial number whose low byte, 2, names the first key table's
+/// entry 109 (`docs/formats/nef/key-tables.md`, section 4.1); with a
+/// shutter count of 0, whose bytes XOR to 0, the second table's entry 167.
+pub const IN_TABLE: &str = "1026";
+/// The key [`IN_TABLE`] and a shutter count of 0 give.
+pub const TABLE_KEY: (u8, u8) = (109, 167);
+
 /// Shapes of a MakerNote's PreviewIFD tag other than the one LONG Nikon
 /// writes, as [`TiffBuilder::raw`] takes them: a type, a count and a value
 /// field, then the shape's name. The two LONGs lie out of line at offset
