@@ -205,10 +205,11 @@ const BURST_RECORD_VERSION: &[u8; 4] = b"0100";
 /// frame, or starts again at 1 with the next burst, and does nothing
 /// else (NEF notes, section 8.10).
 ///
-/// `None` when the tag is missing or is not UNDEFINED, when it is shorter
-/// than 12 bytes or starts with another version than `0100`, the one
-/// every measured file holds, and for 0, which the camera writes for a
-/// picture taken alone.
+/// `None` when the tag is missing or is not UNDEFINED, when it does not
+/// hold 16 bytes or starts with another version than `0100`, the length
+/// and the version every measured file holds, and for 0, which the camera
+/// writes for a picture taken alone. The tag's count is checked before
+/// anything is read, so one that claims a longer value costs no read.
 ///
 /// # Errors
 ///
@@ -226,10 +227,9 @@ pub(super) fn sequence_number<R: Read + Seek>(
     if !record.starts_with(BURST_RECORD_VERSION) {
         return Ok(None);
     }
-    let Some(&[b0, b1, b2, b3]) = record.get(8..12) else {
-        return Ok(None);
-    };
-    let number = ifd.order().u32([b0, b1, b2, b3]);
+    let number = ifd
+        .order()
+        .u32([record[8], record[9], record[10], record[11]]);
     Ok((number != 0).then_some(number))
 }
 
@@ -238,8 +238,8 @@ mod tests {
     use super::super::block::read;
     use super::super::testing::{
         CFA, MAKER_NOTE_VERSION, ORDERS, RAW, SERIAL, Tags, entry_at, exif_file, exif_metadata,
-        makernote_metadata, metadata_of, nikon_file_with, raw_file, retyped, tags_block, whole,
-        with_makernote,
+        makernote_metadata, metadata_of, metadata_with_value_past_far, nikon_file_with, raw_file,
+        retyped, tags_block, whole, with_makernote,
     };
     use super::super::{
         BURST_RECORD, CROP_HI_SPEED, ISO, LENS, Picture, SERIAL_NUMBER, WORLD_TIME, metadata,
@@ -253,6 +253,7 @@ mod tests {
     };
     use crate::container::tiff::{self, walk};
     use crate::datetime::DateTime;
+    use crate::error::ErrorKind;
     use crate::lens::Lens;
     use crate::limits::Limits;
     use crate::metadata::Metadata;
@@ -1435,29 +1436,67 @@ mod tests {
     }
 
     #[test]
-    fn a_burst_record_of_another_version_or_shape_gives_none() {
+    fn a_burst_record_of_another_version_or_type_gives_none() {
         for order in ORDERS {
-            let sound = burst_record(order, b"0100", 3);
             // Another version, which no file gives.
             let number = sequence_number_of(order, |builder, ifd| {
                 builder.undefined(ifd, BURST_RECORD, &burst_record(order, b"0101", 3));
             });
             assert_eq!(number, None, "{order:?}, version");
-            // A record that ends inside the shot number, and one that ends
-            // with it.
-            let number = sequence_number_of(order, |builder, ifd| {
-                builder.undefined(ifd, BURST_RECORD, &sound[..11]);
-            });
-            assert_eq!(number, None, "{order:?}, 11 bytes");
-            let number = sequence_number_of(order, |builder, ifd| {
-                builder.undefined(ifd, BURST_RECORD, &sound[..12]);
-            });
-            assert_eq!(number, Some(3), "{order:?}, 12 bytes");
             // The same bytes as BYTEs.
             let number = sequence_number_of(order, |builder, ifd| {
-                builder.byte(ifd, BURST_RECORD, &sound);
+                builder.byte(ifd, BURST_RECORD, &burst_record(order, b"0100", 3));
             });
             assert_eq!(number, None, "{order:?}, BYTE");
+        }
+    }
+
+    #[test]
+    fn a_burst_record_of_another_length_than_16_bytes_gives_none() {
+        // Every measured file holds 16 bytes. One that ends inside the shot
+        // number, one that ends with it, one a byte short and one a byte
+        // long give nothing, though all but the first hold the number.
+        for order in ORDERS {
+            let mut long = burst_record(order, b"0100", 3);
+            long.push(0);
+            for len in [11, 12, 15, 17] {
+                let number = sequence_number_of(order, |builder, ifd| {
+                    builder.undefined(ifd, BURST_RECORD, &long[..len]);
+                });
+                assert_eq!(number, None, "{order:?}, {len} bytes");
+            }
+        }
+    }
+
+    #[test]
+    fn a_burst_record_of_another_length_is_refused_before_it_is_read() {
+        // A record of its own length, one a byte longer and one of 1 MiB,
+        // within the default value cap, each starting as a sound one, as
+        // the block's last bytes, placed from FAR on, where every read
+        // fails. The count is checked before anything is read, so the two
+        // longer ones give no number and reading the metadata succeeds. At
+        // its own length the record is read: it gives its number with a
+        // reader that does not fail, and an I/O error with this one, so it
+        // does lie past FAR.
+        let order = Order::Little;
+        for len in [16, 17, 1 << 20] {
+            let mut record = burst_record(order, b"0100", 3);
+            record.resize(len, 0);
+            assert!(u64::try_from(len).unwrap() <= Limits::default().max_value_bytes());
+            let (sound, failing) =
+                metadata_with_value_past_far(order, BURST_RECORD, &record, |_, _| {});
+            let expected = if len == 16 { Some(3) } else { None };
+            let check = |metadata: &Metadata| {
+                assert_eq!(metadata.exposure.iso, Some(200), "{len}");
+                assert_eq!(metadata.camera_state.sequence_number, expected, "{len}");
+            };
+            check(&sound);
+            if len == 16 {
+                let err = failing.expect_err("the record is read");
+                assert_eq!(err.kind(), ErrorKind::Io, "{err:?}");
+            } else {
+                check(&failing.unwrap_or_else(|err| panic!("{len}: {err:?}")));
+            }
         }
     }
 }

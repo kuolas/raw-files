@@ -346,8 +346,8 @@ impl CameraState {
     ///   SequenceNumber, such as the NEX-5 and the DSLR bodies, or one
     ///   that records it as not known, or as other than one SHORT;
     /// - a Nikon body that writes no record 0x0056, such as the DSLRs and
-    ///   the earlier Z bodies, or a record that is not UNDEFINED, is
-    ///   shorter than 12 bytes or holds another version than the one
+    ///   the earlier Z bodies, or a record that is not UNDEFINED, does
+    ///   not hold 16 bytes or holds another version than the one
     ///   measured.
     pub fn sequence_number(&self) -> Option<u32> {
         self.sequence_number
