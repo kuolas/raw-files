@@ -1247,6 +1247,13 @@ does. An entry that can break a caller opens with **Breaking:**.
   ([#305](https://github.com/kuolas/raw-files/issues/305)). A list of
   another count or type is not read. A source that fails at one no
   longer makes opening the file fail.
+- A JPEG-compressed image's one strip is no longer a preview when its
+  IFD holds JPEGTables
+  ([#303](https://github.com/kuolas/raw-files/issues/303)). The strip
+  then leaves its tables out, as TIFF Technical Note 2 allows, and no
+  decoder reads it alone, so the preview it gave could not be shown. An
+  editor may compress a TIFF picture so. No file measured holds
+  JPEGTables.
 - Nine standard tags of one number are now read only as one SHORT or
   LONG, or one IFD for a pointer
   ([#158](https://github.com/kuolas/raw-files/issues/158)). Each was
