@@ -136,7 +136,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
     };
     metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
     let ifds = tiff_previews::image_ifds(src, tree)?;
-    let mut candidates = tiff_previews::declared_candidates(src, &ifds)?;
+    let mut candidates = tiff_previews::declared_candidates(src, &ifds);
     candidates.extend(found.and_then(|makernote| makernote.preview_candidate()));
     let orientation = tiff_previews::orientation(tree);
     let mut previews = tiff_previews::check(src, &candidates, orientation, limits)?;
