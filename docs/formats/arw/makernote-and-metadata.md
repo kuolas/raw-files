@@ -41,7 +41,7 @@ JPEGs from Wikimedia Commons listed in the
 [JPEG test data](../jpeg/test-data.md#2-the-sample-files) and cited as "the
 ILCE-7M3 JPEG", is in [section 1](#in-a-jpeg-file) and
 [section 9.6](#96-focus-point); how raw-files reads a JPEG is decided in
-[ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)
+[ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)
 and described in the [JPEG notes](../jpeg/README.md).
 
 Versions are named as ExifTool names them ("ARW 2.3.3"), with the four bytes
@@ -1596,7 +1596,7 @@ What the fields hold:
   ILCE-7M3's medium JPEG records the frame at its own size; whether the
   ILCE-7M4 does the same in a JPEG is unchecked. **[F]** A JPEG keeps a
   point only when its frame has the JPEG's aspect ratio
-  ([ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)).
+  ([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)).
 
 **What the samples cover.** Each kind of shot, the files that show it,
 and what raw-files gives; a row without a file is an open question

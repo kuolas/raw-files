@@ -4,8 +4,8 @@
 - Builds on: [ADR011](adr011-metadata-from-standard-tags.md), metadata
   from the standard tags;
   [ADR016](adr016-full-metadata-before-raw-data.md), full metadata
-  before raw data; [ADR014](adr014-jpeg-files-as-a-format-of-their-own.md),
-  JPEG files as a format of their own;
+  before raw data; [ADR014](adr014-picture-files-as-formats-of-their-own.md),
+  picture files as formats of their own;
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-27
@@ -209,7 +209,7 @@ from it.
   module's: a constant exists where raw-files reads the thing itself.
 - **The first copy stands**, for every kind of repeated thing:
   - the first APP1 XMP segment, as the first Exif segment
-    ([ADR014](adr014-jpeg-files-as-a-format-of-their-own.md));
+    ([ADR014](adr014-picture-files-as-formats-of-their-own.md));
   - the first resource 1028 in the `Photoshop 3.0` segments, once they
     are joined in file order: XMP Part 3 splits a long resource section
     (p. 14);

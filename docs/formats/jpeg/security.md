@@ -176,7 +176,7 @@ the ones a JPEG adds.
    for within it only. The declared size is a bound, never an allocation.
    The first entry, at offset 0, is the file itself. Only the first
    large thumbnail of each class is a candidate
-   ([ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)),
+   ([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)),
    so a list of 4,092 entries, as many as a segment holds, costs at most
    five searches for a frame header, not one per entry. (zenjpeg #223,
    CVE-2021-27921.)

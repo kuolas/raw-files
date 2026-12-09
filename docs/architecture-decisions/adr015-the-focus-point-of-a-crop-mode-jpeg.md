@@ -3,8 +3,8 @@
 - Status: Accepted
 - Builds on: [ADR012](adr012-focus-points-as-the-camera-records-them.md),
   focus points as the camera records them;
-  [ADR014](adr014-jpeg-files-as-a-format-of-their-own.md), JPEG files as
-  a format of their own
+  [ADR014](adr014-picture-files-as-formats-of-their-own.md), picture files
+  as formats of their own
 - Date: 2026-10-22
 - Issue: #35
 
@@ -24,7 +24,7 @@ aspect crop's point moves back by the origin of the centered window that
 CropArea is in the full frame, since it records positions in that frame.
 Without a CropArea, a crop is read as recorded.
 
-[ADR014](adr014-jpeg-files-as-a-format-of-their-own.md) keeps a JPEG's
+[ADR014](adr014-picture-files-as-formats-of-their-own.md) keeps a JPEG's
 focus point, after those rules, only when its frame has the JPEG's
 aspect ratio to within a pixel of rounding, so that an export cropped to
 another shape gives none. It left what a camera writes in a crop-mode

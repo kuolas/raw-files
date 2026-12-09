@@ -22,7 +22,7 @@ Kuolas, who maintains raw-files.
 | [ADR011](adr011-metadata-from-standard-tags.md) | Metadata comes from the standard tags | Accepted |
 | [ADR012](adr012-focus-points-as-the-camera-records-them.md) | Focus points as the camera records them | Accepted |
 | [ADR013](adr013-clean-room-and-third-party-code.md) | Clean-room implementation and third-party code | Accepted |
-| [ADR014](adr014-jpeg-files-as-a-format-of-their-own.md) | JPEG files as a format of their own | Accepted |
+| [ADR014](adr014-picture-files-as-formats-of-their-own.md) | Picture files as formats of their own | Accepted |
 | [ADR015](adr015-the-focus-point-of-a-crop-mode-jpeg.md) | The focus point of a crop-mode JPEG | Accepted |
 | [ADR016](adr016-full-metadata-before-raw-data.md) | Full metadata before raw data | Accepted |
 | [ADR017](adr017-per-body-tables-measured-by-the-project.md) | Per-body tables measured by the project | Accepted |

@@ -303,7 +303,7 @@ Canon ones are named `.tif`.
 raw-files reads a TIFF picture as it reads a JPEG: the same metadata,
 the same entries, and the JPEGs it holds as previews. The record on
 picture files decides what each gives
-([ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)).
+([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)).
 The tests check each point on built files
 ([test-data.md](test-data.md#2-the-built-files)).
 

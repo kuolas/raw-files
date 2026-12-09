@@ -40,7 +40,8 @@ not say which rule refused it. `Focus::with_size` and
 
 We will expose **one handle, `CameraFile<R>`, generic over any
 `R: Read + Seek`**. It is named for what it opens: a camera file, a raw
-file or a JPEG ([ADR014](adr014-jpeg-files-as-a-format-of-their-own.md)).
+file or a picture file, a JPEG or a TIFF picture
+([ADR014](adr014-picture-files-as-formats-of-their-own.md)).
 
 - `CameraFile::open(path)` returns a `CameraFile<File>`. Small reads go
   through a block cache inside raw-files, so walking a file's scattered TIFF

@@ -5,7 +5,7 @@
   focus points as the camera records them;
   [ADR017](adr017-per-body-tables-measured-by-the-project.md), per-body
   tables measured by the project;
-  [ADR014](adr014-jpeg-files-as-a-format-of-their-own.md) and
+  [ADR014](adr014-picture-files-as-formats-of-their-own.md) and
   [ADR015](adr015-the-focus-point-of-a-crop-mode-jpeg.md), the focus
   point of a JPEG
 - Date: 2026-10-26
@@ -54,7 +54,7 @@ The D600's frames show, as the record details:
 - The Medium JPEG, 4512x3008, shows a centered window of the frame, a
   few pixels smaller, scaled evenly. No tag records it either.
   In the whole frame, the JPEG reader's shape rule
-  ([ADR014](adr014-jpeg-files-as-a-format-of-their-own.md)) refuses it,
+  ([ADR014](adr014-picture-files-as-formats-of-their-own.md)) refuses it,
   so a Medium JPEG gave no point
   ([§2.9](../formats/nef/autofocus-points.md#29-the-jpeg-sizes)).
 
