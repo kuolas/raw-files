@@ -131,6 +131,11 @@ the one a tag's definition gives.
   or count is not read
   ([the TIFF notes, section 2.3](tiff/container-and-metadata.md#23-tags-that-cannot-be-read)).
   These six were not part of the count below.
+- **The preview finder reads a JPEG stored as one strip the same way**:
+  its StripOffsets and StripByteCounts as one SHORT or LONG each. A list
+  of another count stores no stream as one strip, and is not read. Each
+  of the 581 IFDs of the raw.pixls.us clone that store a JPEG so gives
+  one LONG. These two were not part of the count below either.
 - **Every file measured writes each of the nine at a count of 1.**
   Counted on 16 November 2026 through the raw view, in IFD0, the IFDs
   chained after it, the SubIFDs and the Exif IFD: the 651 public files

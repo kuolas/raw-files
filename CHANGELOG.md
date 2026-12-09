@@ -1242,6 +1242,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   takes one. What such an IFD holds is unknown, as for a BitsPerSample
   that cannot be read: it gives no preview and no raw size, and it no
   longer keeps a file from being taken for a TIFF picture.
+- A JPEG preview stored as the one strip of an IFD is now read only
+  from a StripOffsets and a StripByteCounts of one SHORT or LONG each
+  ([#305](https://github.com/kuolas/raw-files/issues/305)). A list of
+  another count or type is not read. A source that fails at one no
+  longer makes opening the file fail.
 - Nine standard tags of one number are now read only as one SHORT or
   LONG, or one IFD for a pointer
   ([#158](https://github.com/kuolas/raw-files/issues/158)). Each was

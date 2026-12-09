@@ -128,9 +128,10 @@ const CHUNKY: u32 = 1;
 /// [`tags`](crate::container::tiff::tags), and the shape their value must
 /// have to be read.
 ///
-/// Six tags are read to find the previews, as one number each, one SHORT
+/// Eight tags are read to find the previews, as one number each, one SHORT
 /// or LONG, by [`Ifd::held`]: NewSubfileType, Compression,
-/// PhotometricInterpretation, Orientation and the two JPEG tags. TIFF 6.0
+/// PhotometricInterpretation, Orientation, the two JPEG tags, and the
+/// StripOffsets and StripByteCounts of a JPEG stored as one strip. TIFF 6.0
 /// asks a reader to accept BYTE, SHORT or LONG for an unsigned integer,
 /// and says nothing of another count. BYTE is left out: no measured file
 /// writes one of these tags so. A tag of another type or count is not
@@ -138,9 +139,10 @@ const CHUNKY: u32 = 1;
 /// as missing ones do. PhotometricInterpretation or NewSubfileType then
 /// leaves the IFD's role unknown, unless another tag says it holds raw
 /// data ([`is_raw`]). The notes record the shapes measured
-/// (`docs/formats/tag-names.md`, section 2). BitsPerSample, StripOffsets
-/// and StripByteCounts hold one value per sample or strip, and are read
-/// whole ([`Ifd::u32s`]).
+/// (`docs/formats/tag-names.md`, section 2). BitsPerSample holds one value
+/// per sample, and is read whole when it holds no more than raw data has
+/// ([`is_raw`]). The lists of strips of a preview of pixels are read whole
+/// ([`pixel_preview`]).
 ///
 /// The test for a picture ([`picture_size`]) reads four more:
 /// ImageWidth, ImageLength and SamplesPerPixel as one SHORT or LONG each,
@@ -168,6 +170,11 @@ mod rules {
         Held::new(tags::JPEG_INTERCHANGE_FORMAT, NUMBER);
     pub(super) const JPEG_INTERCHANGE_FORMAT_LENGTH: Held<[u32; 1]> =
         Held::new(tags::JPEG_INTERCHANGE_FORMAT_LENGTH, NUMBER);
+    /// The StripOffsets and StripByteCounts of an image stored as one
+    /// strip, such as a JPEG stream.
+    pub(super) const ONE_STRIP_OFFSET: Held<[u32; 1]> = Held::new(tags::STRIP_OFFSETS, NUMBER);
+    pub(super) const ONE_STRIP_BYTE_COUNT: Held<[u32; 1]> =
+        Held::new(tags::STRIP_BYTE_COUNTS, NUMBER);
 
     // The test for a picture.
     pub(super) const IMAGE_WIDTH: Held<[u32; 1]> = Held::new(tags::IMAGE_WIDTH, NUMBER);
@@ -233,7 +240,7 @@ pub(crate) fn find<R: Read + Seek>(
 ) -> Result<Vec<Preview>> {
     let orientation = orientation(tree);
     let ifds = image_ifds(src, tree)?;
-    let mut candidates = declared_candidates(src, &ifds)?;
+    let mut candidates = declared_candidates(src, &ifds);
     candidates.extend_from_slice(extra);
     let mut previews = check(src, &candidates, orientation, limits)?;
     let pixels = pixel_previews(src, &ifds, orientation)?;
@@ -274,22 +281,13 @@ pub(crate) fn image_ifds<'t, R: Read + Seek>(
 /// The candidates that `ifds` declare, in their order: a step of [`find`].
 ///
 /// The IFDs are those of a tree that may hold a preview ([`image_ifds`]).
-/// Each gives the stream it declares ([`declared`]), unless a strip list
-/// it declares the stream by cannot be read, such as one over the cap on
-/// one value.
-///
-/// # Errors
-///
-/// `Io` when the reader fails.
+/// Each gives the stream it declares ([`declared`]). Nothing is read from
+/// the file.
 pub(crate) fn declared_candidates<R: Read + Seek>(
-    src: &mut Source<R>,
+    src: &Source<R>,
     ifds: &[&Ifd],
-) -> Result<Vec<Candidate>> {
-    let mut candidates = Vec::new();
-    for ifd in ifds {
-        candidates.extend(skip_damage(declared(src, ifd))?.flatten());
-    }
-    Ok(candidates)
+) -> Vec<Candidate> {
+    ifds.iter().filter_map(|ifd| declared(src, ifd)).collect()
 }
 
 /// The previews among `candidates`, in their order, each shown upright by
@@ -711,28 +709,26 @@ pub(crate) fn add_new(previews: &mut Vec<Preview>, more: impl IntoIterator<Item 
 /// ([`Block`]). In a JPEG file, the thumbnail must then lie inside the
 /// Exif segment as well as the file.
 ///
-/// # Errors
-///
-/// `LimitExceeded` when the StripOffsets or the StripByteCounts, which
-/// [`Ifd::u32s`] reads whole, is longer than the cap the IFD was read
-/// under; `Io` when the reader fails. The other tags are held in their
-/// entries ([`Ifd::held`]), so reading them cannot fail.
-fn declared<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Candidate>> {
+/// Every tag it reads is one number, held in its entry ([`Ifd::held`]).
+/// A list of strips of another count is not read: it stores no stream as
+/// one strip.
+fn declared(src: &Source<impl Read + Seek>, ifd: &Ifd) -> Option<Candidate> {
     let block = ifd.block().within_file(src.len());
     let offset = ifd.held(rules::JPEG_INTERCHANGE_FORMAT);
     let length = ifd.held(rules::JPEG_INTERCHANGE_FORMAT_LENGTH);
     if let (Some([offset]), Some([length])) = (offset, length) {
-        return Ok(candidate(&block, offset, length));
+        return candidate(&block, offset, length);
     }
     if !matches!(ifd.held(rules::COMPRESSION), Some([OLD_STYLE_JPEG | JPEG])) {
-        return Ok(None);
+        return None;
     }
-    let offsets = ifd.u32s(src, STRIP_OFFSETS)?;
-    let lengths = ifd.u32s(src, STRIP_BYTE_COUNTS)?;
-    Ok(match (offsets.as_deref(), lengths.as_deref()) {
-        (Some(&[offset]), Some(&[length])) => candidate(&block, offset, length),
+    match (
+        ifd.held(rules::ONE_STRIP_OFFSET),
+        ifd.held(rules::ONE_STRIP_BYTE_COUNT),
+    ) {
+        (Some([offset]), Some([length])) => candidate(&block, offset, length),
         _ => None,
-    })
+    }
 }
 
 /// The candidate of `length` bytes at `offset`, as a tag of an IFD read in
@@ -1034,6 +1030,41 @@ mod tests {
             builder.long(ifd, STRIP_BYTE_COUNTS, &[len, len]);
         });
         assert_eq!(previews, []);
+    }
+
+    #[test]
+    fn a_jpeg_of_several_strips_is_passed_over_unread() {
+        // A SubIFD's JPEG declared in two strips, whose lists lie past the
+        // first cached block, where the reader fails: they are refused by
+        // their count, unread, and IFD0's JPEG of one strip is found.
+        for order in ORDERS {
+            let stub = jpeg_stub(160, 120, 0xC0);
+            let mut builder = TiffBuilder::new(order);
+            let ifd0 = builder.ifd();
+            let sub = builder.ifd();
+            builder.subifds(ifd0, &[sub]);
+            let blob = builder.blob(&stub);
+            builder.short(ifd0, COMPRESSION, &[6]);
+            builder.long_blob(ifd0, STRIP_OFFSETS, blob);
+            builder.long_blob_len(ifd0, STRIP_BYTE_COUNTS, blob);
+            let far = u32::try_from(2 * FAR).unwrap();
+            let pair: Vec<u8> = [far, far].iter().flat_map(|&v| order.u32(v)).collect();
+            builder.blob_at(2 * FAR, &pair);
+            builder.short(sub, COMPRESSION, &[6]);
+            builder.raw(sub, STRIP_OFFSETS, LONG, 2, RawValue::Offset(far));
+            builder.raw(sub, STRIP_BYTE_COUNTS, LONG, 2, RawValue::Offset(far));
+            let bytes = builder.build().bytes;
+
+            let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
+            let file_block = Block::file(src.len());
+            let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+            let previews = find(&mut src, &tree, &[], &Limits::default());
+            assert_eq!(
+                sizes(&previews.expect("nothing far is read")),
+                [size(160, 120)],
+                "{order:?}"
+            );
+        }
     }
 
     #[test]
@@ -2100,11 +2131,7 @@ mod tests {
                     &Limits::default(),
                 )
                 .unwrap();
-                assert_eq!(
-                    declared(&mut src, &ifd).unwrap(),
-                    None,
-                    "strip {strip} ({order:?})"
-                );
+                assert_eq!(declared(&src, &ifd), None, "strip {strip} ({order:?})");
             }
         }
     }

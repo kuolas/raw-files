@@ -162,7 +162,7 @@ fn parse<R: Read + Seek>(
             let orientation = tiff_previews::orientation(tree);
             (
                 tiff_metadata::read(src, tree)?,
-                tiff_previews::declared_candidates(src, &ifds)?,
+                tiff_previews::declared_candidates(src, &ifds),
                 tiff_previews::pixel_previews(src, &ifds, orientation)?,
                 picture::lookup(src, tree, limits)?,
             )
