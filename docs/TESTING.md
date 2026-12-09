@@ -118,19 +118,20 @@ prints every total first, then fails when:
   cases are counted, not failed:
   - a file named `.tif` or `.tiff` that raw-files refuses as a file of
     an unknown format, which is no TIFF picture: a raw file of another
-    maker, or an editor's export of 16 bits;
+    maker, or an editor's export of a shape no camera writes, such as
+    grayscale;
   - a file that opens as TIFF whose picture is not among its previews:
-    a picture in YCbCr, in planes of one sample each, or in strips that
-    do not follow one another, is no preview;
+    a picture of 16-bit samples, compressed other than as one JPEG
+    stream, with an alpha channel, in YCbCr, in planes of one sample
+    each, or in strips that do not follow one another, is no preview;
   - a preview longer than the default cap on preview bytes, which
     reading it under the default limits refuses: a TIFF picture's
     pixels, or a JPEG file, which is its own largest preview;
   - a file named `.tif` or `.tiff` that opens as a raw format and has no
-    preview, as an editor's export of 16 bits under a Nikon or a Sony
-    Make does, which raw-files still takes for a raw file
-    ([#303](https://github.com/kuolas/raw-files/issues/303)), when it
-    holds no thumbnail of 8-bit pixels: one that does gives that
-    thumbnail as its preview;
+    preview, as an editor's grayscale export under a Nikon or a Sony
+    Make does, which raw-files takes for a raw file, when it holds no
+    thumbnail of 8-bit pixels: one that does gives that thumbnail as its
+    preview;
 - a file's largest preview is not a whole JPEG, or one of its previews
   of pixels is not exactly its width times its height times 3 bytes;
 - a value of a file's entries cannot be read;

@@ -13,9 +13,12 @@
 //! than the cap on one value. Its metadata is its standard tags', with
 //! the XMP packet of its first directory. Its thumbnail and its picture
 //! are previews in `PreviewFormat::Rgb8`, whose bytes are the pixels as
-//! built; a picture in YCbCr is none. Under Nikon's Make its MakerNote is
-//! read: its small JPEG is a preview too, its focus point is kept when
-//! its frame has the picture's shape, and its JPEG quality and
+//! built; a picture in YCbCr is none. So is an editor's export of 16-bit
+//! samples, compressed with LZW or Deflate, or with an alpha channel,
+//! under Nikon's and Sony's Make, which opens as TIFF all the same; one
+//! stored as one JPEG stream is a JPEG preview. Under Nikon's Make its
+//! MakerNote is read: its small JPEG is a preview too, its focus point is
+//! kept when its frame has the picture's shape, and its JPEG quality and
 //! compression are not the file's, which holds no JPEG the camera wrote.
 //! The entries list the tree, then the MakerNote.
 
@@ -44,6 +47,21 @@ const XMP: u16 = 0x02BC;
 
 /// The Orientation tag: 6 to turn the image a quarter clockwise.
 const ORIENTATION: u16 = 0x0112;
+
+/// The BitsPerSample tag: one value for each sample of a pixel.
+const BITS_PER_SAMPLE: u16 = 0x0102;
+
+/// The Compression tag: 1 for none, 5 for LZW, 8 for Deflate.
+const COMPRESSION: u16 = 0x0103;
+
+/// The SamplesPerPixel tag: 3 for RGB, 4 with an alpha channel.
+const SAMPLES_PER_PIXEL: u16 = 0x0115;
+
+/// The StripOffsets tag: where each strip of the image starts.
+const STRIP_OFFSETS: u16 = 0x0111;
+
+/// The StripByteCounts tag: how many bytes each strip takes.
+const STRIP_BYTE_COUNTS: u16 = 0x0117;
 
 /// A picture of the shape of the Z 9's focus frame, 3:2, small enough to
 /// build quickly.
@@ -239,6 +257,96 @@ fn a_picture_marked_as_the_full_resolution_image_has_no_raw_size() {
     assert_a_picture(&file, PICTURE, "NewSubfileType 0");
     // It is still the picture, and a preview.
     assert_eq!(shapes(file.previews()), pixels(PICTURE));
+}
+
+#[test]
+fn an_editors_export_under_a_raw_makers_make_opens_as_tiff() {
+    // Pictures as an editor exports them, which no camera writes, under the
+    // Makes whose raw formats raw-files reads: each is a TIFF picture, not
+    // a NEF or an ARW. Its pixels are no preview of pixels, so its
+    // thumbnail, 8-bit RGB as the sample's, is its one preview.
+    type Change = fn(&mut tiff_picture::Sample);
+    let changes: [(&str, Change); 4] = [
+        ("16-bit samples", |sample| {
+            let ifd0 = sample.ifd0;
+            sample.builder.remove(ifd0, BITS_PER_SAMPLE).short(
+                ifd0,
+                BITS_PER_SAMPLE,
+                &[16, 16, 16],
+            );
+        }),
+        ("LZW", |sample| {
+            let ifd0 = sample.ifd0;
+            sample
+                .builder
+                .remove(ifd0, COMPRESSION)
+                .short(ifd0, COMPRESSION, &[5]);
+        }),
+        ("Deflate", |sample| {
+            let ifd0 = sample.ifd0;
+            sample
+                .builder
+                .remove(ifd0, COMPRESSION)
+                .short(ifd0, COMPRESSION, &[8]);
+        }),
+        ("an alpha channel", |sample| {
+            let ifd0 = sample.ifd0;
+            sample
+                .builder
+                .remove(ifd0, BITS_PER_SAMPLE)
+                .short(ifd0, BITS_PER_SAMPLE, &[8, 8, 8, 8])
+                .remove(ifd0, SAMPLES_PER_PIXEL)
+                .short(ifd0, SAMPLES_PER_PIXEL, &[4]);
+        }),
+    ];
+    for (make, model) in [(NIKON, "NIKON D7100"), ("SONY", "ILCE-7M2")] {
+        for (what, change) in changes {
+            let mut sample = tiff_picture::sample(make, model);
+            change(&mut sample);
+            let file = open(sample.bytes());
+            let what = format!("{make}, {what}");
+            assert_a_picture(&file, PICTURE, &what);
+            assert_eq!(shapes(file.previews()), [pixels(PICTURE)[0]], "{what}");
+            assert_eq!(
+                file.metadata().camera().recorded_model(),
+                Some(model),
+                "{what}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_picture_stored_as_one_jpeg_stream_is_a_jpeg_preview() {
+    // An editor's export compressed as JPEG, the whole picture one stream
+    // in one strip: the stream is a preview of the picture, whether IFD0
+    // says it is the full-resolution image or says nothing.
+    for full_resolution in [false, true] {
+        let mut sample = tiff_picture::sample(NIKON, "NIKON D7100");
+        let ifd0 = sample.ifd0;
+        let stream = sample
+            .builder
+            .blob(&support::jpeg_stub::jpeg_stub(640, 480, 0xC0));
+        sample
+            .builder
+            .remove(ifd0, COMPRESSION)
+            .short(ifd0, COMPRESSION, &[7])
+            .remove(ifd0, STRIP_OFFSETS)
+            .remove(ifd0, STRIP_BYTE_COUNTS)
+            .long_blob(ifd0, STRIP_OFFSETS, stream)
+            .long_blob_len(ifd0, STRIP_BYTE_COUNTS, stream);
+        if full_resolution {
+            sample.builder.long(ifd0, NEW_SUBFILE_TYPE, &[0]);
+        }
+        let file = open(sample.bytes());
+        let what = format!("NewSubfileType 0: {full_resolution}");
+        assert_a_picture(&file, PICTURE, &what);
+        assert_eq!(
+            shapes(file.previews()),
+            [pixels(PICTURE)[0], (PreviewFormat::Jpeg, size(PICTURE))],
+            "{what}"
+        );
+    }
 }
 
 #[test]

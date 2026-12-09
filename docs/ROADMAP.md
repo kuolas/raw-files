@@ -288,7 +288,7 @@ raw-files reads four formats, and refuses any other file with the
 - **JPEG**, as a camera writes it beside its raw file or instead of it
   ([ADR014](architecture-decisions/adr014-picture-files-as-formats-of-their-own.md),
   [format notes](formats/jpeg/README.md)).
-- **TIFF**, the uncompressed picture some cameras write in place of a
+- **TIFF**, the picture some cameras write uncompressed in place of a
   JPEG, and editors export
   ([ADR014](architecture-decisions/adr014-picture-files-as-formats-of-their-own.md),
   [format notes](formats/tiff/README.md)).

@@ -6,9 +6,9 @@
   from the standard tags; [ADR012](adr012-focus-points-as-the-camera-records-them.md),
   focus points as the camera records them
 - Date: 2026-10-21
-- Revision: 4, 2026-12-09
+- Revision: 5, 2026-12-09
 - Issue: #35; the handle's name #107; the MPF previews #53; TIFF
-  pictures #302
+  pictures #302; editors' TIFF exports #303
 
 ## Context
 
@@ -187,7 +187,12 @@ MakerNote, in the layout NEF files use, holds a JPEG of 640 by 424 in
 its PreviewIFD.
 
 Editors export TIFFs of the same form, and of others: 16-bit samples,
-compressed pixels, tiles or an alpha channel.
+compressed pixels, tiles or an alpha channel. Five files of my own
+archive are editors' exports of 16-bit RGB under a Nikon Make, which
+raw-files opened as NEF files. Nikon's NX Studio exports 16-bit samples
+compressed with LZW. Point 2 below, widened to 16 bits, compression
+and an alpha channel, still passes the same 50 files of raw.pixls.us,
+and no other.
 
 ## Decision
 
@@ -216,10 +221,11 @@ about its own picture.
 - **A TIFF picture is told from a raw file by what its IFDs describe,
   never by its Make.** A TIFF file is a picture when all four hold:
   1. it is not a DNG: its IFD0 holds no DNGVersion;
-  2. its first IFD describes an uncompressed image of three 8-bit
-     samples, RGB or YCbCr, in strips and with no tile tag, with a width
-     and a height, and NewSubfileType is missing or its bit 0, the mark
-     of a reduced copy, is clear;
+  2. its first IFD describes an image in RGB or YCbCr, of three
+     samples to a pixel or four with an alpha channel, all of 8 bits or
+     all of 16, compressed or not, in strips and with no tile tag, with
+     a width and a height, and NewSubfileType is missing or its bit 0,
+     the mark of a reduced copy, is clear;
   3. no other IFD describes raw data: samples of a color filter array,
      sequential as in Sony's ARQ files or not, samples wider than 8
      bits, tiles, or NewSubfileType 0. The Exif, GPS and
@@ -302,8 +308,8 @@ about its own picture.
 - **The image size is the picture's.** A picture file has no raw size.
   A JPEG's image size is the size in the file's frame header, and a TIFF
   picture's the width and height of its first IFD, even where that IFD
-  says it is the full-resolution image, as raw data does. The Exif pixel
-  dimensions are not read, as
+  says it is the full-resolution image, or holds 16-bit samples, as raw
+  data does. The Exif pixel dimensions are not read, as
   [ADR011](adr011-metadata-from-standard-tags.md) decided for raw files,
   and a Nikon CropArea does not change the image size of a picture
   file.
@@ -323,10 +329,14 @@ about its own picture.
   stores, `PreviewFormat::Rgb8`, as the record on the API's shape lets
   a preview be ([ADR009](adr009-public-api-shape.md)). The picture is
   IFD0's, whatever its NewSubfileType says, and is given only when it is
-  8-bit RGB, each pixel's samples together, in strips that are one run
-  of its size's length: a picture in YCbCr, in planes of one sample
-  each, or in strips that are not one run, is no preview, and the file
-  still opens. The JPEGs are the streams its IFDs declare and, on
+  uncompressed 8-bit RGB, three samples to a pixel, each pixel's
+  samples together, in strips that are one run of its size's length. A
+  picture of 16-bit samples, compressed other than as one JPEG stream,
+  with an alpha channel, in YCbCr, in planes of one sample each, or in
+  strips that are not one run, is no preview, and the file still opens.
+  The JPEGs are the streams its IFDs declare, IFD0's whatever its
+  NewSubfileType says, so a picture stored as one JPEG stream is one,
+  and, on
   a Nikon file, the JPEG of the MakerNote's PreviewIFD, under the rule
   that holds in a NEF. Each is checked as every preview is, and every
   preview takes IFD0's orientation.
@@ -362,6 +372,15 @@ Rejected:
   makers measured.
 - **The Make, as for NEF and ARW, to tell a TIFF picture.** A camera's
   picture carries the Make of its raw files.
+- **Point 2 as the standard defines a camera's picture alone**:
+  uncompressed, three samples of 8 bits to a pixel, as this record
+  first had it. It took an editor's export under a Nikon or a Sony
+  Make for a raw file when it held 16-bit samples, compressed pixels or
+  an alpha channel. Five of my own exports opened as NEF files so.
+- **Tiled or grayscale first IFDs in point 2 too.** Both together would
+  let in the 4 Leaf MOS files of raw.pixls.us, whose first IFD holds
+  tiled grayscale raw data. Grayscale is how a monochrome sensor's raw
+  data is stored, and no editor's tiled export was measured.
 - **The Make asked before the picture's points in the NEF and ARW
   claims.** A picture whose Make is too long to read would fail to open,
   and the order of the list would decide which format claims it.
@@ -444,10 +463,10 @@ Rejected:
 ## What this decision does not cover
 
 Other containers that cameras and phones write, such as HEIF; TIFF
-files of other forms, compressed, of 16 bits, tiled, with an alpha
-channel or of several pictures; a raw format nobody measured whose
-first IFD holds a picture and that shows neither sign of points 3 and
-4; the XMP
+files of other forms, in grayscale or CMYK, of five samples or more to
+a pixel, of 32 bits, tiled, or of several pictures; a raw format nobody
+measured whose first IFD holds a picture and that shows neither sign of
+points 3 and 4; the XMP
 segment, which can record an editor's crop, rating or labels; the other
 images of an MPF list read for what they are, such as a gain map to
 rebuild a high dynamic range picture, or the frames of a panorama; the
@@ -488,10 +507,16 @@ the XMP and IPTC segments.
 - A raw file that only point 3 refuses, as the Mamiya ZD's, opens as a
   small TIFF picture when the IFD that holds its raw data lies beyond
   the walk: behind a damaged link, or past the caller's `Limits`.
-- An editor's TIFF of 16 bits, compressed or with an alpha channel fails
-  point 2. Under a Nikon or a Sony Make it is still taken for a NEF or
-  an ARW ([#303](https://github.com/kuolas/raw-files/issues/303)); under
-  another Make it is refused.
+- An editor's TIFF of 16 bits, compressed or with an alpha channel
+  opens as TIFF, under a Nikon or a Sony Make too
+  ([#303](https://github.com/kuolas/raw-files/issues/303)). Its picture
+  is no preview unless it is stored as one JPEG stream, so it gives its
+  thumbnail and its JPEGs, or no preview at all.
+- An editor's TIFF in grayscale or CMYK, of five samples or more, of 32
+  bits or tiled fails point 2, and a 16-bit one whose other IFDs hold a
+  16-bit image fails point 3. Under a Nikon or a Sony Make it is still
+  taken for a NEF or an ARW; under another Make it is refused
+  ([#314](https://github.com/kuolas/raw-files/issues/314)).
 - Opening a JPEG reads its segments up to the scan, the Exif and MPF
   segments, and the start of each large thumbnail kept up to its frame
   header, which can lie after the image's own application segments: one

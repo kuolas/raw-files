@@ -4,11 +4,12 @@
 //! finds the file's previews and reads its metadata.
 //!
 //! A TIFF picture is a TIFF file whose first directory holds the picture
-//! itself, as plain pixels: what some cameras write in place of a JPEG,
-//! and editors export. The Exif standard calls it an uncompressed file
-//! (CIPA DC-008-2026, 4.5.2 and 4.5.3). raw-files opens it as a format of
-//! its own, as it opens a JPEG, through the same handle and into the same
-//! types as a raw file (ADR014). It holds no raw data.
+//! itself: what some cameras write in place of a JPEG, and editors export.
+//! The Exif standard calls a camera's an uncompressed file (CIPA
+//! DC-008-2026, 4.5.2 and 4.5.3). An editor may also export 16-bit
+//! samples, an alpha channel or compressed pixels. raw-files opens it as
+//! a format of its own, as it opens a JPEG, through the same handle and
+//! into the same types as a raw file (ADR014). It holds no raw data.
 //!
 //! The parts, in the order a file is read:
 //!
@@ -27,9 +28,11 @@
 //! A TIFF picture's own pixels, the picture in IFD0 and the thumbnail in
 //! IFD1, are previews in [`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)
 //! when each lies in the file as one run of 8-bit RGB pixels
-//! ([`tiff_previews::pixel_preview`]). A picture in YCbCr, in planes of
-//! one sample each, or in strips that are not one run, is no preview, and
-//! the file still opens.
+//! ([`tiff_previews::pixel_preview`]). A picture stored as one JPEG
+//! stream is a JPEG preview. A picture of 16-bit samples, compressed in
+//! another way, with an alpha channel, in YCbCr, in planes of one sample
+//! each, or in strips that are not one run, is no preview, and the file
+//! still opens.
 //!
 //! Damage costs only what it touches, as in a raw file. A MakerNote that
 //! does not hold together costs what it would have given, and an XMP
@@ -97,7 +100,9 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// - **The previews** are the JPEGs the tree's IFDs declare and the
 ///   MakerNote's own ([`picture::MakerNote::preview_candidate`]), checked
 ///   as in a raw file ([`tiff_previews::declared_candidates`],
-///   [`tiff_previews::check`]), and the pixels: first IFD0's picture,
+///   [`tiff_previews::check`]). IFD0 is asked first, whatever its
+///   NewSubfileType says, so a picture stored as one JPEG stream is a
+///   preview. Then the pixels: first IFD0's picture,
 ///   whatever its NewSubfileType says ([`tiff_previews::pixel_preview`]),
 ///   then those of the tree's other IFDs that are not raw data, the
 ///   thumbnail among them ([`tiff_previews::pixel_previews`]). Each
@@ -136,7 +141,10 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
     };
     metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
     let ifds = tiff_previews::image_ifds(src, tree)?;
-    let mut candidates = tiff_previews::declared_candidates(src, &ifds);
+    // IFD0's own JPEG, as its pixels below, whatever its NewSubfileType
+    // says; then the other IFDs'. A position gives one candidate.
+    let mut candidates = tiff_previews::declared_candidates(src, &[tree.ifd0()]);
+    candidates.extend(tiff_previews::declared_candidates(src, &ifds));
     candidates.extend(found.and_then(|makernote| makernote.preview_candidate()));
     let orientation = tiff_previews::orientation(tree);
     let mut previews = tiff_previews::check(src, &candidates, orientation, limits)?;

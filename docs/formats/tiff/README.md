@@ -2,17 +2,19 @@
 
 What raw-files needs to know about the TIFF files that hold a picture
 and no raw data. Some cameras write one in place of a JPEG, and editors
-export files of the same form. The Exif standard (CIPA DC-008) defines
-the file, on top of TIFF 6.0. These pages cite both by section and page.
+export files of the same form, or with 16-bit samples, an alpha channel
+or compressed pixels. The Exif standard (CIPA DC-008) defines the
+camera's file, on top of TIFF 6.0. These pages cite both by section and page.
 
 Where these notes say *I* or *my own* files, it is me, Alvaro Kuolas, who
 maintains raw-files, writing about my own cameras and shots: they stay
 private, and are cited by counts or by frame numbers.
 
 raw-files opens a TIFF picture as a format of its own, `Format::Tiff`,
-whatever camera wrote it, with its metadata, and with its picture, its
-thumbnail and the JPEGs it holds as previews
-([#302](https://github.com/kuolas/raw-files/issues/302)). These pages
+whatever camera or editor wrote it, with its metadata, and with its
+picture, its thumbnail and the JPEGs it holds as previews
+([#302](https://github.com/kuolas/raw-files/issues/302),
+[#303](https://github.com/kuolas/raw-files/issues/303)). These pages
 say how a TIFF picture is told from a raw file, which comes first: NEF
 and ARW files are TIFF files too, and a picture carries the same Make
 as its camera's raw files. Then they say what raw-files reads from it.
@@ -26,7 +28,7 @@ shows is tagged **[F]**. Two things were checked against files:
 
 | Topic | Checked against files | Where |
 |---|---|---|
-| How a picture is told from a raw file | The 1,084 files of raw.pixls.us that start with a TIFF header, and raw files of my own | [container-and-metadata.md, section 2.4](container-and-metadata.md#24-the-measurement) |
+| How a picture is told from a raw file | The 1,084 files of raw.pixls.us that start with a TIFF header, and files of my own, five editors' exports among them | [container-and-metadata.md, section 2.4](container-and-metadata.md#24-the-measurement) |
 | What a camera's TIFF picture holds | The directories of one TIFF that a Nikon D810 wrote | [container-and-metadata.md, section 1.3](container-and-metadata.md#13-one-file-a-d810-wrote) |
 | What raw-files reads from a TIFF picture | Files built as the standard's sample, with and without a Nikon MakerNote | [container-and-metadata.md, section 3](container-and-metadata.md#3-what-raw-files-reads) |
 | When pixels are a preview | Files built as the standard's sample, with their strips changed | [container-and-metadata.md, section 4](container-and-metadata.md#4-pixels-as-previews) |
@@ -85,17 +87,20 @@ Files are cited in three ways:
 ## TIFF pictures at a glance
 
 - **A TIFF picture is a TIFF 6.0 file whose first IFD holds the picture
-  itself**, as plain pixels: three 8-bit samples to a pixel, in RGB or
-  in YCbCr, not compressed. The Exif standard calls it an uncompressed
-  file. [P]
+  itself.** A camera stores it as plain pixels: three 8-bit samples to
+  a pixel, in RGB or in YCbCr, not compressed. The Exif standard calls
+  it an uncompressed file. [P] An editor may export 16-bit samples, an
+  alpha channel or compressed pixels, and raw-files takes that for a
+  picture too. [F]
 - **The camera's metadata lies in the same IFDs as in a raw file**:
   IFD0, the Exif IFD and the MakerNote. [P][F]
 - **The thumbnail is plain pixels too**, in IFD1. The standard forbids a
   JPEG thumbnail beside an uncompressed picture. [P] raw-files gives the
   picture and the thumbnail as previews, as the pixels the file stores,
   beside the JPEGs a file holds, such as the one in a Nikon MakerNote.
-  Each is a preview only when it is 8-bit RGB with each pixel's samples
-  together, in one run of strips.
+  Each is a preview only when it is uncompressed 8-bit RGB with each
+  pixel's samples together, in one run of strips. A picture stored as
+  one JPEG stream is a JPEG preview.
 - **A raw file's first IFD holds a small copy of the picture and says
   so**, in every NEF and ARW file measured. That mark, and three more
   points, tell a picture from a raw file. [F]

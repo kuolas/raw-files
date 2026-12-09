@@ -12,8 +12,8 @@ comes from. The code is written from these pages
 - [jpeg/](jpeg/README.md): the JPEG files cameras write, with their
   Exif and MPF data.
 - [tiff/](tiff/README.md): the TIFF pictures some cameras write in
-  place of a JPEG, how one is told from a raw file, and what raw-files
-  reads from it.
+  place of a JPEG and editors export, how one is told from a raw file,
+  and what raw-files reads from it.
 
 Each folder's README lists its pages and says where to start.
 
