@@ -94,6 +94,28 @@ fn entries_are_sorted_unless_asked_not_to_be() {
 }
 
 #[test]
+fn a_removed_tag_leaves_the_file_as_if_it_was_never_added() {
+    for order in ORDERS {
+        // Orientation added twice and a Model, all three removed again,
+        // then one Orientation added: the file of `tiny`. A tag the IFD
+        // does not hold is removed without effect.
+        let mut builder = TiffBuilder::new(order);
+        let ifd = builder.ifd();
+        builder
+            .short(ifd, 0x0112, &[6])
+            .ascii(ifd, 0x010F, "Nikon")
+            .ascii(ifd, 0x0110, "A model whose value lies out of line")
+            .short(ifd, 0x0112, &[8]);
+        builder
+            .remove(ifd, 0x0112)
+            .remove(ifd, 0x0110)
+            .remove(ifd, 0x8769)
+            .short(ifd, 0x0112, &[1]);
+        assert_eq!(builder.build().bytes, tiny(order), "{order:?}");
+    }
+}
+
+#[test]
 fn out_of_line_values_and_ifds_are_word_aligned() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
