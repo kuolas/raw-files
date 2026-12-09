@@ -3,8 +3,9 @@
 //! A TIFF picture, laid out as the Exif standard lays out its sample
 //! uncompressed RGB file (CIPA DC-008-2026, Annex A.1, Tables 39 and 40).
 //! Some cameras write such a file in place of a JPEG. The tests of how a
-//! picture is told from a raw file build this one, and change one tag of
-//! it at a time.
+//! picture is told from a raw file, and of the TIFF reader, build this
+//! one, and change one tag of it at a time. The integration tests also
+//! give it a Nikon MakerNote (`tests/support/nikon_tiff.rs`).
 //!
 //! The layout, which [`sample`] writes, big-endian as the standard's
 //! sample:
@@ -33,7 +34,7 @@
 //! - The thumbnail's pixels follow the IFDs. The picture's start at
 //!   [`PICTURE_AT`], past where the standard's sample has them, at 15,844.
 //!   So a longer Make, or the entries and IFDs a test adds, move nothing
-//!   the 96 strip offsets point at. The builder fails a test whose
+//!   the strip offsets point at. The builder fails a test whose
 //!   additions reach that offset.
 //!
 //! The pixels are a pattern and no picture: each byte is its place in its
@@ -107,7 +108,7 @@ pub const PICTURE: (u32, u32) = (640, 480);
 /// The thumbnail's width and height in pixels.
 pub const THUMBNAIL: (u32, u32) = (80, 60);
 
-/// Where the picture's pixels start, the first of its 96 strips.
+/// Where the picture's pixels start, at the first of its strips.
 pub const PICTURE_AT: u32 = 0x6000;
 
 /// How many rows of the picture each of its strips holds.
@@ -143,16 +144,27 @@ impl Sample {
 /// it out, from a camera whose Make is `make` and whose Model is `model`.
 /// The standard's own sample names `DSCompany` and `Example`.
 pub fn sample(make: &str, model: &str) -> Sample {
+    sample_sized(make, model, PICTURE)
+}
+
+/// The standard's sample file, as [`sample`] builds it, with a picture of
+/// `width` by `height` pixels in place of [`PICTURE`]. Its strips still
+/// hold 5 rows each, the last one fewer when the height is not a multiple
+/// of 5. A test whose MakerNote needs a picture of another shape builds
+/// one, and the fuzz seed one smaller than the sample's.
+pub fn sample_sized(make: &str, model: &str, (width, height): (u32, u32)) -> Sample {
     let mut builder = TiffBuilder::new(Order::Big);
     let (ifd0, exif, ifd1) = (builder.ifd(), builder.ifd(), builder.ifd());
 
-    let (width, height) = PICTURE;
-    let strip_len = width * PICTURE_ROWS_PER_STRIP * SAMPLES;
-    let offsets: Vec<u32> = (0..height / PICTURE_ROWS_PER_STRIP)
-        .map(|strip| PICTURE_AT + strip * strip_len)
-        .collect();
-    let lengths = vec![strip_len; offsets.len()];
-    image(&mut builder, ifd0, PICTURE);
+    let row_len = width * SAMPLES;
+    let (offsets, lengths): (Vec<u32>, Vec<u32>) = (0..height.div_ceil(PICTURE_ROWS_PER_STRIP))
+        .map(|strip| {
+            let first = strip * PICTURE_ROWS_PER_STRIP;
+            let rows = PICTURE_ROWS_PER_STRIP.min(height - first);
+            (PICTURE_AT + first * row_len, rows * row_len)
+        })
+        .unzip();
+    image(&mut builder, ifd0, (width, height));
     builder
         .ascii(ifd0, IMAGE_DESCRIPTION, "Exif_TIFF_RGB")
         .ascii(ifd0, MAKE, make)
@@ -183,7 +195,7 @@ pub fn sample(make: &str, model: &str) -> Sample {
         .long(ifd1, ROWS_PER_STRIP, &[THUMBNAIL.1])
         .long_blob_len(ifd1, STRIP_BYTE_COUNTS, thumbnail);
 
-    builder.blob_at(u64::from(PICTURE_AT), &pattern(PICTURE));
+    builder.blob_at(u64::from(PICTURE_AT), &pattern((width, height)));
     Sample {
         builder,
         ifd0,

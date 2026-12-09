@@ -195,11 +195,12 @@ fn a_tiff_file_of_no_known_format_is_of_unknown_format() {
     }
 }
 
-/// Checks that the TIFF picture of a camera whose Make is `make` is
-/// refused as an unknown format: the Exif standard's sample uncompressed
-/// file, as it is and with the NewSubfileType 0 an editor writes. No raw
-/// format may take it for its own, whatever its Make.
-fn assert_a_tiff_picture_is_of_unknown_format(make: &str) {
+/// Checks that the TIFF picture of a camera whose Make is `make` opens as
+/// TIFF: the Exif standard's sample uncompressed file, as it is and with
+/// the NewSubfileType 0 an editor writes. No raw format may take it for
+/// its own, whatever its Make, and its picture is its image size, not a
+/// raw size.
+fn assert_a_tiff_picture_opens_as_tiff(make: &str) {
     for new_subfile_type in [None, Some(0)] {
         let mut picture = tiff_picture::sample(make, "Example");
         if let Some(value) = new_subfile_type {
@@ -209,35 +210,39 @@ fn assert_a_tiff_picture_is_of_unknown_format(make: &str) {
         }
         let bytes = picture.bytes();
         let what = format!("{make}, NewSubfileType {new_subfile_type:?}");
-        let err = match CameraFile::from_bytes(&bytes) {
-            Ok(file) => panic!("{what}: opened as {:?}", file.format()),
-            Err(err) => err,
-        };
-        assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{what}");
-        assert_eq!(
-            err.to_string(),
-            "the file is a TIFF file, but not of a format this version recognizes",
-            "{what}"
-        );
-        let err = CameraFile::from_reader(Cursor::new(bytes)).unwrap_err();
-        assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{what}");
+        let (width, height) = tiff_picture::PICTURE;
+        for file in [
+            CameraFile::from_bytes(&bytes).map(|file| (file.format(), file.metadata().clone())),
+            CameraFile::from_reader(Cursor::new(bytes.clone()))
+                .map(|file| (file.format(), file.metadata().clone())),
+        ] {
+            let (format, metadata) = file.unwrap_or_else(|err| panic!("{what}: {err}"));
+            assert_eq!(format, Format::Tiff, "{what}");
+            assert!(!format.is_raw(), "{what}");
+            assert_eq!(
+                metadata.image_size(),
+                Some(raw_files::Size { width, height }),
+                "{what}"
+            );
+            assert_eq!(metadata.raw_size(), None, "{what}");
+        }
     }
 }
 
 #[test]
-fn a_tiff_picture_with_nikons_make_is_refused_as_an_unknown_format() {
-    assert_a_tiff_picture_is_of_unknown_format("NIKON CORPORATION");
+fn a_tiff_picture_with_nikons_make_opens_as_tiff() {
+    assert_a_tiff_picture_opens_as_tiff("NIKON CORPORATION");
 }
 
 #[test]
-fn a_tiff_picture_with_sonys_make_is_refused_as_an_unknown_format() {
-    assert_a_tiff_picture_is_of_unknown_format("SONY");
+fn a_tiff_picture_with_sonys_make_opens_as_tiff() {
+    assert_a_tiff_picture_opens_as_tiff("SONY");
 }
 
 #[test]
-fn a_tiff_picture_of_another_maker_is_refused_as_an_unknown_format() {
-    // The standard's own sample: no raw format read its Make before.
-    assert_a_tiff_picture_is_of_unknown_format("DSCompany");
+fn a_tiff_picture_of_another_maker_opens_as_tiff() {
+    // The standard's own sample: no raw format reads its Make.
+    assert_a_tiff_picture_opens_as_tiff("DSCompany");
 }
 
 #[test]

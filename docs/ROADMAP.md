@@ -273,7 +273,7 @@ converts it to a standard color space. Not started.
 
 ## Formats
 
-raw-files reads three formats, and refuses any other file with the
+raw-files reads four formats, and refuses any other file with the
 `UnknownFormat` error:
 
 - **NEF**, Nikon's raw format, with the NRW files of Coolpix cameras
@@ -284,11 +284,16 @@ raw-files reads three formats, and refuses any other file with the
 - **JPEG**, as a camera writes it beside its raw file or instead of it
   ([ADR014](architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md),
   [format notes](formats/jpeg/README.md)).
+- **TIFF**, the uncompressed picture some cameras write in place of a
+  JPEG, and editors export
+  ([ADR014](architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md),
+  [format notes](formats/tiff/README.md)).
 
 Each format's test data lists the files it is checked on, and which of
 them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
-[ARW](formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded) and
-[JPEG](formats/jpeg/test-data.md#2-the-sample-files).
+[ARW](formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
+[JPEG](formats/jpeg/test-data.md#2-the-sample-files) and
+[TIFF](formats/tiff/test-data.md#2-the-built-files).
 
 Other formats come in this order:
 

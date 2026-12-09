@@ -2,9 +2,9 @@
 
 //! raw-files: a camera RAW library in pure Rust.
 //!
-//! raw-files reads Nikon NEF and Sony ARW raw files, and the JPEG files
-//! cameras write. It gives their previews, their metadata and where the
-//! camera focused. It does not decode the raw sensor data yet. The
+//! raw-files reads Nikon NEF and Sony ARW raw files, and the JPEG and TIFF
+//! pictures cameras write. It gives their previews, their metadata and where
+//! the camera focused. It does not decode the raw sensor data yet. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
 //! [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md)
@@ -324,7 +324,7 @@
 //!     Format::from_extension(extension)
 //! }
 //!
-//! for name in ["DSC_0001.NEF", "DSC_0001.JPG", "notes.txt"] {
+//! for name in ["DSC_0001.NEF", "DSC_0001.JPG", "DSC_0002.TIF", "notes.txt"] {
 //!     let kind = match format_of(name) {
 //!         Some(format) if format.is_raw() => "a raw file",
 //!         Some(_) => "a picture with no raw data",
@@ -334,6 +334,7 @@
 //! }
 //! assert_eq!(format_of("DSC_0001.NEF").map(Format::is_raw), Some(true));
 //! assert_eq!(format_of("DSC_0001.JPG").map(Format::is_raw), Some(false));
+//! assert_eq!(format_of("DSC_0002.TIF").map(Format::is_raw), Some(false));
 //! assert_eq!(format_of("notes.txt"), None);
 //! ```
 //!
@@ -361,21 +362,22 @@
 //! - **A cap fails only what it must.** A cap the walk cannot go on without
 //!   fails the open with [`LimitExceeded`](ErrorKind::LimitExceeded): the
 //!   first directory's size, or the total number of directories. So does a
-//!   Make longer than the cap on one value in a TIFF file other than a DNG,
-//!   every RAW file among them, since the Make tells its format. A preview
-//!   larger than allowed fails that read alone. A value larger than allowed
-//!   fails its own [`CameraFile::read_value`] or
+//!   Make longer than the cap on one value in a TIFF file other than a DNG or
+//!   a TIFF picture, every RAW file among them, since the Make tells its
+//!   format. A preview larger than allowed fails that read alone. A value
+//!   larger than allowed fails its own [`CameraFile::read_value`] or
 //!   [`CameraFile::read_deciphered_value`], is `None` to the metadata, and
-//!   costs the previews and directories located by it. A directory past
-//!   the first that crosses a cap, or one nested too deep, is left out like
-//!   a damaged one. In a JPEG file, a cap crossed inside its Exif or MPF
+//!   costs the previews and directories located by it. A directory past the
+//!   first that crosses a cap, or one nested too deep, is left out like a
+//!   damaged one. In a JPEG file, a cap crossed inside its Exif or MPF
 //!   segment costs at most that segment, not the file. A walk over a JPEG
-//!   stream stops at its cap on markers as at a damaged segment. So a
-//!   preview whose frame header lies past the cap is left out, and a JPEG
-//!   file whose frame header does is of unknown format.
+//!   stream stops at its cap on markers as at a damaged segment. So a preview
+//!   whose frame header lies past the cap is left out, and a JPEG file whose
+//!   frame header does is of unknown format.
 //! - **The format comes from the file's content, never from its name.** A
 //!   renamed file opens as what it is. A DNG is refused even when its Make
-//!   names Nikon or Sony. [`Format::from_extension`] serves file pickers and
+//!   names Nikon or Sony, and a TIFF picture opens as TIFF whatever its
+//!   Make. [`Format::from_extension`] serves file pickers and
 //!   folder scans, which choose before opening anything.
 //! - **Opening reads little.** It reads the structure and each preview's
 //!   frame header, a few blocks through a cache rather than the whole file.
@@ -396,12 +398,16 @@
 //!
 //! # Formats
 //!
-//! raw-files reads Nikon NEF, Sony ARW and JPEG, and [`Format`] says which
-//! files each includes. Any other file, a DNG among them, is refused with
-//! [`UnknownFormat`](ErrorKind::UnknownFormat). Each format's test data
+//! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and
+//! [`Format`] says which files each includes. Any other file, a DNG among
+//! them, is refused with [`UnknownFormat`](ErrorKind::UnknownFormat). A
+//! TIFF of another form, such as an editor's 16-bit export, is refused too,
+//! but under a Nikon or a Sony Make it is still taken for a raw file
+//! ([#303](https://github.com/kuolas/raw-files/issues/303)). Each format's test data
 //! lists the files it is checked on: [NEF](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
-//! [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded) and
-//! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files).
+//! [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
+//! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files) and
+//! [TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files).
 
 mod authorship;
 mod camera;

@@ -71,7 +71,8 @@ Where it belongs, by the format or part of the library it touches:
 - `arw` — Sony ARW files.
 - `jpeg` — camera JPEG files and the JPEG container, with its Exif and MPF
   segments.
-- `tiff` — the TIFF container the RAW formats are built on.
+- `tiff` — the TIFF container the RAW formats are built on, and the
+  TIFF pictures cameras write.
 - `makernote` — the MakerNote blocks, where each camera maker records data
   of its own.
 - `metadata` — capture data and camera settings, read through the

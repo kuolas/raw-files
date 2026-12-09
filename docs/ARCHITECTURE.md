@@ -23,9 +23,10 @@ down to the values every part shares:
 1. **The handle**: `CameraFile` and `Options`, in `src/file.rs` and
    `src/options.rs`. A caller opens a file through them.
 2. **The format readers**, in `src/formats/`. Each claims the files of
-   its format, finds their previews and reads their metadata. NEF, ARW
-   and JPEG share the preview finder and the reader of the standard
-   tags, and NEF and ARW share `parse_tiff`. The readers of the
+   its format, finds their previews and reads their metadata. NEF, ARW,
+   JPEG and TIFF share the preview finder and the reader of the standard
+   tags. NEF and ARW, the raw formats, share `parse_tiff`; JPEG and TIFF,
+   the picture formats, share `picture.rs`. The readers of the
    MakerNote, where each maker records data of its own, are in
    `makernote/`, one per maker, each with the same entry points. The
    ciphers of the records a maker hides are beside its reader, in
@@ -90,11 +91,13 @@ adds a row.
 | `src/formats/makernote/sony/record_9050.rs` | Sony's enciphered record 0x9050: each body's layout of it, by the Model, and the shutter count, whether the release was electronic, the APS-C capture setting and the E-mount lens's number, read at the layout's places where the record's own exposure time agrees with Exif's. | `makernote/mod.rs` (for `Cipher`), `camera_settings` (for `ApsCCapture`), `container`, `io`, `error`, `rational` |
 | `src/formats/makernote/sony/record_9401.rs` | Sony's enciphered record 0x9401: the place of its ISO setting at each version whose files check it, by the record's first byte, and the bodies that write each version, by the Model, and whether auto ISO was on, read where the setting agrees with Exif's ISO, or its bounds hold it, or, with no bounds, where the plain ExposureMode it is given names a mode in which the camera chooses the ISO. | `makernote/mod.rs` (for `Cipher`), `container`, `io`, `error` |
 | `src/formats/makernote/sony/state.rs` | The camera's state from Sony's enciphered records: the temperature around the camera from 0x9402, on the bodies whose files check it, where the record's focus mode agrees with the plain one, and the camera's own from 0x9403, the battery level from 0x9406 and the shots since power-up from 0x9400, on the ILCE-7M2; each where the record starts with the byte its body's files write. | `makernote/sony/mod.rs` (for the rules), `makernote/mod.rs` (for `Cipher`), `container`, `io`, `error` |
-| `src/formats/nef/mod.rs` | The Nikon NEF reader: its claim by Make, of a file that is no picture, and its parse, the shared `parse_tiff` with the Nikon MakerNote reader. | `formats/mod.rs` (for `parse_tiff`), `makernote/mod.rs` (for `Reader`), `makernote/nikon/`, `container`, `io`, `format`, `limits`, `error` |
+| `src/formats/nef/mod.rs` | The Nikon NEF reader: its claim of a file that is no picture, by Make, and its parse, the shared `parse_tiff` with the Nikon MakerNote reader. | `formats/mod.rs` (for `parse_tiff`), `makernote/mod.rs` (for `Reader`), `makernote/nikon/`, `container`, `io`, `format`, `limits`, `error` |
 | `src/formats/nef/previews.rs` | Where a NEF file keeps its previews, the shared finder over the whole tree with the MakerNote's preview as its one extra candidate, and the tests of what the reader finds there. | nothing outside its tests |
-| `src/formats/arw/mod.rs` | The Sony ARW reader, for SRF, SR2 and ARQ files too: its claim by Make, of a file that is no picture, and its parse, the shared `parse_tiff` with the Sony MakerNote reader and SR2Private. | `formats/mod.rs` (for `parse_tiff`), `makernote/mod.rs` (for `Reader`), `makernote/sony/`, `container`, `io`, `format`, `entries`, `limits`, `error` |
+| `src/formats/arw/mod.rs` | The Sony ARW reader, for SRF, SR2 and ARQ files too: its claim of a file that is no picture, by Make, and its parse, the shared `parse_tiff` with the Sony MakerNote reader and SR2Private. | `formats/mod.rs` (for `parse_tiff`), `makernote/mod.rs` (for `Reader`), `makernote/sony/`, `container`, `io`, `format`, `entries`, `limits`, `error` |
 | `src/formats/arw/previews.rs` | Where a Sony file keeps its previews, the shared finder over the whole tree with no candidate of its own, and the tests of what the reader finds there. | nothing outside its tests |
-| `src/formats/jpeg/mod.rs` | The JPEG reader: its claim by the first frame header, its parse of the Exif segment, MakerNote, XMP packet, IIM block, previews and entries, and the list of makers whose MakerNote it reads, one line each. | `makernote/mod.rs` (for `Reader` and `Picture`), `makernote/nikon/`, `makernote/sony/`, `tiff_metadata`, `tiff_previews`, `container`, `io`, `format`, `preview`, `metadata`, `camera_settings` (for `CameraSettings`, to clear the raw values), `entries`, `geometry`, `orientation`, `limits`, `error` |
+| `src/formats/jpeg/mod.rs` | The JPEG reader: its claim by the first frame header, and its parse of the Exif segment, MakerNote, XMP packet, IIM block, previews and entries. | `picture` (for the MakerNote and the metadata), `makernote/mod.rs` (for `Cipher`), `tiff_metadata`, `tiff_previews`, `container`, `io`, `format`, `preview`, `entries`, `geometry`, `orientation`, `limits`, `error` |
+| `src/formats/tiff/mod.rs` | The TIFF reader: its claim of a TIFF picture by `is_picture`, whatever its Make, and its parse of the MakerNote, standard tags, XMP packet, IIM block, previews and entries, the picture's size its first IFD's. | `formats/mod.rs` (for `is_picture` and the XMP and IIM reads), `picture` (for the MakerNote and the metadata), `makernote/mod.rs` (for `Cipher`), `tiff_metadata`, `tiff_previews`, `container`, `io`, `format`, `entries`, `limits`, `error` |
+| `src/formats/picture.rs` | What the picture formats, JPEG and TIFF, share: the MakerNote read by the reader of the maker IFD0's Make names, the list of makers whose MakerNote they read, one line each, and the metadata of a file whose pixels are the picture, with its own size, no raw values, and the focus points kept only when their frame has its shape. | `makernote/mod.rs` (for `Reader`, `Picture` and `Cipher`), `makernote/nikon/`, `makernote/sony/`, `formats/mod.rs` (for `make_starts_with`), `tiff_metadata` (for `Standard`), `tiff_previews` (for `Candidate`), `container`, `io`, `metadata`, `camera_settings` (for `CameraSettings`, to clear the raw values), `entries`, `geometry`, `limits`, `error` |
 
 ### The containers
 
@@ -150,7 +153,7 @@ adds a row.
 | `src/rating.rs` | `Rating`: the rating XMP records, rejected, unrated or a number of stars kept as written, and its read from `xmp:Rating`'s text. | `rational`, `value_error` |
 | `src/xmp/rdf.rs` | The RDF walk: the properties of a packet read from the XML reader's tree by XMP Part 1's rules, a property that breaks them left out, every value counted against the cap. | `xmp`, `xml`, `namespaces`, `error`, `limits` |
 | `src/namespaces.rs` | `namespaces`: the URIs of the XMP namespaces of the rating, the label, IPTC Core and the qualifiers `xml:lang` and `rdf:type`, one constant each, cited to its standard. | — |
-| `src/format.rs` | `Format`: the camera file formats the library reads, NEF, ARW and JPEG, with their names, extensions and whether each holds raw data. | — |
+| `src/format.rs` | `Format`: the camera file formats the library reads, NEF, ARW, JPEG and TIFF, with their names, extensions and whether each holds raw data. | — |
 
 ### The tests
 
@@ -164,6 +167,7 @@ adds a row.
 | `tests/support/jpeg_builder.rs` | The JPEG file builder: segments, Exif, XMP and Photoshop's among them, the stub as main image, an MPF index and the images after it, with where each part landed. | `tests/support/jpeg_stub.rs`, `tests/support/tiff_builder.rs` (for `Order`) (`std` only) |
 | `tests/support/jpeg_files.rs` | Whole JPEG files: plain, Exif, padded, and Nikon and Sony camera layouts with their MakerNotes, for the JPEG reader's, robustness and fuzz-seed tests. | `tests/support/jpeg_builder.rs`, `tests/support/jpeg_stub.rs`, `tests/support/tiff_builder.rs`, `tests/support/nef.rs`, `tests/support/arw.rs` |
 | `tests/support/nef.rs` | For the integration tests: files laid out like the NEF files of a Z 9, D300, Z6III and D1H, and the Nikon MakerNote builder. | `tests/support/tiff_builder.rs`, `tests/support/jpeg_stub.rs` |
+| `tests/support/nikon_tiff.rs` | For the integration tests: a Nikon camera's TIFF picture, the Exif standard's sample with a Nikon MakerNote that holds a small JPEG, an AFInfo2 and JPEG settings, for the TIFF reader's and fuzz-seed tests. | `tests/support/tiff_picture.rs`, `tests/support/nef.rs`, `tests/support/jpeg_stub.rs`, `tests/support/tiff_builder.rs` |
 | `tests/support/arw.rs` | For the integration tests: files laid out like each generation of Sony's RAW family, ARW 4 to the A100's ARW 1.0, with stub JPEGs. | `tests/support/tiff_builder.rs`, `tests/support/jpeg_stub.rs` |
 | `tests/support/samples.rs` | For the integration tests: where the downloaded samples of `tests/samples.tsv` are found, the types of the tables of expected values, the checks against them for a sample or a committed fixture, and the check that a format's tables name the files the list names. | the library, `tests/support/fixtures.rs` |
 | `tests/support/iim_blocks.rs` | IIM blocks and lists of Photoshop's image resources built in code: one block in the shape editors write, one of every dataset IPTC Core reads, one with no character set declared, and resource lists holding them, for the fuzz seeds and the tests. | — (`std` only) |
@@ -181,6 +185,7 @@ adds a row.
 | `tests/nef.rs` | Tests only: the NEF reader from outside the crate, on files built in code, the committed files of `tests/fixtures/` and the downloaded samples. | `tests/support`, `tests/fixtures`, the downloaded samples |
 | `tests/arw.rs` | Tests only: the ARW reader from outside the crate, on each Sony layout built in code and on the downloaded Sony samples. | `tests/support`, the downloaded samples |
 | `tests/jpeg.rs` | Tests only: the JPEG reader from outside the crate, on files built in code, on the committed JPEGs of `tests/fixtures/` and on the downloaded samples. | `tests/support`, `tests/fixtures`, the downloaded samples |
+| `tests/tiff.rs` | Tests only: the TIFF reader from outside the crate, on TIFF pictures built in code: the format, the picture's size and no raw size under any Make, the standard tags, the XMP packet, and a Nikon MakerNote's JPEG, focus point and entries. | `tests/support` |
 | `tests/fuzz_seeds.rs` | Tests only: writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets from the fixtures, packets and blocks, checks the committed seed files against them, and checks that the packets and blocks read. | `tests/support`, `tests/fixtures` |
 | `tests/robustness.rs` | Tests only: opening damaged RAW and JPEG files, cut at every length and overwritten byte by byte: each opens or fails, never panics. | `tests/support`, `tests/fixtures` |
 | `tests/local_corpus.rs` | Tests only: the reader run over a folder of your own camera files, ignored by default, and unit tests of its checks and tallies. | the library |

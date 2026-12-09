@@ -33,7 +33,8 @@ use std::io;
 /// ```
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
-/// An error from reading a camera file, a RAW file or a JPEG.
+/// An error from reading a camera file: a RAW file, a JPEG or a TIFF
+/// picture.
 ///
 /// [`kind()`](Error::kind) says what went wrong, by category, and
 /// [`offset()`](Error::offset) says where in the file, when that is known.
@@ -129,8 +130,8 @@ pub enum ErrorKind {
     /// The reader failed, including when the file shrank while it was being
     /// read.
     Io,
-    /// The file is not a RAW file or a JPEG file that this version of
-    /// raw-files recognizes.
+    /// The file is not a RAW file, a JPEG file or a TIFF picture that this
+    /// version of raw-files recognizes.
     UnknownFormat,
     /// The file was recognized, but this variant of its format, or this
     /// feature of it, is not supported. This version of raw-files returns
@@ -201,7 +202,8 @@ impl Error {
         Self::new(ErrorKind::Malformed, message.into(), Some(offset), None)
     }
 
-    /// The file is not a RAW file or a JPEG file this version recognizes.
+    /// The file is not a RAW file, a JPEG file or a TIFF picture this
+    /// version recognizes.
     pub(crate) fn unknown_format(message: impl Into<Cow<'static, str>>) -> Self {
         Self::new(ErrorKind::UnknownFormat, message.into(), None, None)
     }

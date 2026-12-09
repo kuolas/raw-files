@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What the formats of picture files share: files whose pixels are the
-//! picture, such as a JPEG, and hold no raw data.
+//! picture, a JPEG or a TIFF picture, and hold no raw data.
 //!
 //! A picture file records what a raw file records about the picture, in
 //! the same standard tags and MakerNotes, and raw-files reads it into the
@@ -41,7 +41,10 @@ use crate::metadata::Metadata;
 ///
 /// The image size is `size`, the picture's own, which its format reads
 /// from where the picture is described: a JPEG's frame header (T.81 B.2.2
-/// and Figure B.3, p. 35). The tree's other sizes do not change it. The
+/// and Figure B.3, p. 35), or a TIFF picture's IFD0 (CIPA DC-008-2026,
+/// 4.5.2). The tree's other sizes do not change it. A TIFF picture whose
+/// IFD0 says it is the full-resolution image would else get a raw size
+/// from the shared reader, which takes such an IFD for raw data. The
 /// Exif pixel dimensions are not read, since an editor may leave them
 /// unchanged. There is no raw size, raw bit depth, raw compression or
 /// storage of raw data: a picture file holds no raw data. All are set

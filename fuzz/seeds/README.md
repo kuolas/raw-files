@@ -48,6 +48,13 @@ me, Alvaro Kuolas, who maintains raw-files, as
     takes a file's menu settings from the block, or else from 0x004E. The real files below
     have their serial numbers taken out, so they give no key, and no
     block is read from them.
+  - `tiff-picture-nikon.tif` is a TIFF picture built by
+    [`tests/support/nikon_tiff.rs`](../../tests/support/nikon_tiff.rs):
+    the Exif standard's sample uncompressed file, big-endian as the
+    sample is, so in one byte order only, with a Nikon MakerNote that
+    holds a small JPEG. Its picture is 16 by 10 pixels, so that the
+    seed stays small. It lets the target reach the TIFF reader, and the
+    Nikon MakerNote reader through it.
 
   Beside them are six real files committed in
   [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they

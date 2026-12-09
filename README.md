@@ -5,10 +5,10 @@
 [![CI](https://github.com/kuolas/raw-files/actions/workflows/ci.yml/badge.svg)](https://github.com/kuolas/raw-files/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/crates/l/raw-files.svg)](LICENSE)
 
-Read Nikon and Sony raw files and camera JPEGs, in pure Rust.
+Read Nikon and Sony raw files, and camera JPEGs and TIFFs, in pure Rust.
 
-raw-files opens Nikon and Sony raw files, and the JPEG files cameras
-write. It gives their previews, what the camera recorded about each
+raw-files opens Nikon and Sony raw files, and the JPEG and TIFF
+pictures cameras write. It gives their previews, what the camera recorded about each
 picture, and where it focused. It is made for programs that show, sort
 or rename photos, such as viewers, catalogs and file renamers.
 
@@ -47,8 +47,14 @@ and which files give it.
 - **Sony ARW**, with its older SRF and SR2 forms, the ARQ files, and
   the ARW files of the Sony-built Hasselblad bodies.
 - **JPEG**, as a camera writes it beside its raw file or instead of it.
+- **TIFF**, the uncompressed picture some cameras write in place of a
+  JPEG: 8-bit RGB or YCbCr in strips, from any maker. Its JPEG previews
+  are read; its own pixels are not previews yet.
 
-Any other file, a DNG among them, is refused with an error. DNG, Canon
+Any other file, a DNG among them, is refused with an error. A TIFF of
+another form, such as an editor's 16-bit export, is refused too, but
+under a Nikon or a Sony Make it is still taken for a raw file
+([#303](https://github.com/kuolas/raw-files/issues/303)). DNG, Canon
 and Fujifilm are planned, in the order the
 [roadmap](docs/ROADMAP.md#formats) gives.
 
@@ -57,8 +63,9 @@ raw-files. raw-files is checked on public sample files from
 [raw.pixls.us](https://raw.pixls.us/) and Wikimedia Commons, and on
 files from my own Nikon cameras. Each format's test data lists them:
 [NEF](docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
-[ARW](docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded) and
-[JPEG](docs/formats/jpeg/test-data.md#2-the-sample-files).
+[ARW](docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
+[JPEG](docs/formats/jpeg/test-data.md#2-the-sample-files) and
+[TIFF](docs/formats/tiff/test-data.md#2-the-built-files).
 
 ## Example
 
@@ -122,8 +129,8 @@ Everyone taking part is expected to follow the
   examples and the guarantees.
 - [Roadmap](docs/ROADMAP.md): what raw-files aims for and what comes
   next.
-- [Format notes](docs/formats/README.md): what NEF, ARW and camera JPEG
-  files hold, and where each fact comes from.
+- [Format notes](docs/formats/README.md): what NEF, ARW, camera JPEG
+  and TIFF files hold, and where each fact comes from.
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release.
 - For working on raw-files: [CONTRIBUTING.md](CONTRIBUTING.md),
   [docs/TESTING.md](docs/TESTING.md),

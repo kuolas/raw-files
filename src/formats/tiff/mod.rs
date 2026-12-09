@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The TIFF reader: how the crate recognizes a TIFF picture, and how it
+//! finds the file's previews and reads its metadata.
+//!
+//! A TIFF picture is a TIFF file whose first directory holds the picture
+//! itself, as plain pixels: what some cameras write in place of a JPEG,
+//! and editors export. The Exif standard calls it an uncompressed file
+//! (CIPA DC-008-2026, 4.5.2 and 4.5.3). raw-files opens it as a format of
+//! its own, as it opens a JPEG, through the same handle and into the same
+//! types as a raw file (ADR014). It holds no raw data.
+//!
+//! The parts, in the order a file is read:
+//!
+//! - [`claims`] says whether a TIFF file is a picture, by the four points
+//!   that tell one from a raw file ([`is_picture`]). The Make does not
+//!   decide: a picture of any maker is claimed.
+//! - [`parse`] reads the MakerNote with the reader of the maker that
+//!   IFD0's Make names ([`picture::lookup`]), as every picture format
+//!   does, and the standard tags with the shared reader. Then
+//!   [`picture::metadata`] sets the picture's own size, IFD0's, and keeps
+//!   the focus points only when their frame has the picture's shape.
+//! - `parse` then reads IFD0's XMP packet and IIM block, as in a raw file,
+//!   and checks the JPEGs the tree and the MakerNote declare.
+//!
+//! A TIFF picture's own pixels, the picture in IFD0 and the thumbnail in
+//! IFD1, are not JPEG streams, and are not previews. So a file whose
+//! MakerNote holds no JPEG has none.
+//!
+//! Damage costs only what it touches, as in a raw file. A MakerNote that
+//! does not hold together costs what it would have given, and an XMP
+//! packet or an IIM block that does not read costs only itself. Only a
+//! failure of the reader is an error.
+//!
+//! What the file is, and how a picture is told from a raw file, is in the
+//! TIFF notes (`docs/formats/tiff/container-and-metadata.md`, sections 1
+//! to 3).
+
+use std::io::{Read, Seek};
+
+use super::makernote::Cipher;
+use super::picture;
+use super::tiff_metadata;
+use super::tiff_previews;
+use super::{FormatSpec, Parsed, TIFF_UNCLAIMED, embedded_xmp, is_picture, tiff_iim};
+use crate::container::tiff::tags::XMP;
+use crate::container::tiff::{Entry, Tree};
+use crate::entries::{Entries, Lookup};
+use crate::error::{Error, Result};
+use crate::format::Format;
+use crate::io::Source;
+use crate::limits::Limits;
+
+/// The TIFF format's entry in the TIFF container's list of formats.
+pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
+    FormatSpec {
+        format: Format::Tiff,
+        claims,
+        parse,
+    }
+}
+
+/// Whether the TIFF file whose IFDs are `tree` is a TIFF picture
+/// ([`is_picture`]), whatever its Make.
+///
+/// The NEF and ARW readers claim a file only when it is no picture, so no
+/// file is claimed by two formats, and the order of the list does not
+/// decide.
+///
+/// # Errors
+///
+/// As for [`is_picture`]: `Io` when the reader fails.
+fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
+    is_picture(src, tree)
+}
+
+/// Reads the previews, the metadata and the entries of a TIFF picture that
+/// [`claims`] accepted, whose IFDs are `tree`.
+///
+/// The MakerNote is read once, within `limits`, by the reader of the maker
+/// that IFD0's Make names ([`picture::lookup`]), and the standard tags by
+/// the shared reader. Then:
+///
+/// - **The metadata** is the standard tags', with what the MakerNote adds
+///   for a picture ([`picture::metadata`]). The image size is IFD0's
+///   ImageWidth and ImageLength, as the claim read them
+///   ([`tiff_previews::picture_size`]). There is no raw size, and no JPEG
+///   quality or JPEG compression: the file holds no JPEG the camera wrote,
+///   though its MakerNote may record the camera's JPEG setting.
+/// - **The XMP packet** is IFD0's tag 0x02BC, read as in a raw file
+///   ([`embedded_xmp`]), and **the IIM block** IFD0's tag 0x83BB, else
+///   resource 1028 of its tag 0x8649 ([`tiff_iim`]).
+/// - **The previews** are the JPEGs the tree's IFDs declare and the
+///   MakerNote's own ([`picture::MakerNote::preview_candidate`]), found as
+///   in a raw file ([`tiff_previews::find`]): each checked as every preview
+///   is, and shown upright by IFD0's orientation.
+/// - **The entries** are those of every directory of the tree, then the
+///   MakerNote's, or the MakerNote IFD listed as skipped.
+/// - **The cipher** of the records the MakerNote hides is its maker's,
+///   with Nikon's key found from the file ([`picture::MakerNote::cipher`]).
+///
+/// # Errors
+///
+/// `Io` when the reader fails. `UnknownFormat`, with the message detection
+/// gives a TIFF file no format claims, for a tree whose IFD0 gives no
+/// picture's size, which [`claims`] refuses and detection never passes
+/// here.
+fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
+    let Some(size) = tiff_previews::picture_size(src, tree.ifd0())? else {
+        return Err(Error::unknown_format(TIFF_UNCLAIMED));
+    };
+    let makernote = picture::lookup(src, tree, limits)?;
+    let standard = tiff_metadata::read(src, tree)?;
+    let cipher = match &makernote {
+        Lookup::Found(makernote) => makernote.cipher(src, &standard.metadata)?,
+        Lookup::Skipped(_) | Lookup::Absent => Cipher::None,
+    };
+    let found = makernote.as_ref().found().map(Box::as_ref);
+    let mut metadata = picture::metadata(src, standard, found, cipher, size)?;
+    metadata.camera_settings.jpeg_quality = None;
+    metadata.camera_settings.jpeg_compression = None;
+    metadata.xmp = match tree.ifd0().entry(XMP).and_then(Entry::byte_range) {
+        Some(packet) => embedded_xmp(src, packet, limits)?,
+        None => None,
+    };
+    metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
+    let candidate = found.and_then(|makernote| makernote.preview_candidate());
+    let previews = tiff_previews::find(src, tree, candidate.as_slice(), limits)?;
+    let mut entries = Entries::of_tree(tree);
+    match &makernote {
+        Lookup::Found(makernote) => makernote.add_entries(&mut entries),
+        Lookup::Skipped(skipped) => entries.skip(*skipped),
+        Lookup::Absent => {}
+    }
+    Ok(Parsed {
+        previews,
+        metadata,
+        entries,
+        cipher,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::ErrorKind;
+    use crate::formats::testing;
+    use crate::tiff_builder::{Order, TiffBuilder};
+
+    #[test]
+    fn parse_refuses_what_the_claim_refuses() {
+        // A first IFD of a reduced copy, as a NEF's: no picture.
+        let mut builder = TiffBuilder::new(Order::Little);
+        let ifd0 = builder.ifd();
+        builder.long(ifd0, 0x00FE, &[1]);
+        let (mut src, tree) = testing::read(builder.build().bytes);
+        assert!(!claims(&mut src, &tree).unwrap());
+        let Err(err) = parse(&mut src, &tree, &Limits::default()) else {
+            panic!("parsed a tree the claim refuses");
+        };
+        assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{err:?}");
+        assert_eq!(err.to_string(), TIFF_UNCLAIMED);
+    }
+}

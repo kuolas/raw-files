@@ -568,7 +568,8 @@ fn metadata<R: Read + Seek>(
         return Ok(metadata);
     };
     // Read once, for the image size and the focus point. Without a raw
-    // size, as in a JPEG, CropArea is never a size (ADR014).
+    // size, as in a JPEG or a TIFF picture, CropArea is never a size
+    // (ADR014).
     let crop = crop_area(src, makernote, metadata.raw_size)?;
     if !from_default_crop && let CropArea::Size(image) = crop {
         metadata.image_size = Some(image);
@@ -662,7 +663,8 @@ fn metadata<R: Read + Seek>(
     // Set once the settings are rebuilt, which would else have to keep it.
     metadata.camera_settings.diffraction_compensation = diffraction_compensation;
     // What a crop without a CropArea is placed on: a raw file has no
-    // pixels of its own for it, a JPEG has the image size its reader gave.
+    // pixels of its own for it, a picture file, a JPEG or a TIFF picture,
+    // has the image size its reader gave.
     let pixels = match picture {
         Picture::Raw => None,
         Picture::Rendered => metadata.image_size,

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The formats of the camera files raw-files reads: RAW files, and the
-//! JPEG files cameras write.
+//! JPEG and TIFF pictures cameras write.
 
 use std::fmt;
 
-/// A format of the camera files raw-files can open: a RAW format, or JPEG,
-/// the format of the pictures cameras write beside their raw files or
-/// instead of them.
+/// A format of the camera files raw-files can open: a RAW format, or JPEG
+/// or TIFF, the formats of the pictures cameras write beside their raw
+/// files or instead of them.
 ///
 /// `Format` is `#[non_exhaustive]`: formats are added in later releases, so
 /// match on it with a wildcard arm. It orders as its variants are listed,
@@ -28,9 +28,11 @@ use std::fmt;
 /// assert_eq!(Format::from_extension(".ARW"), Some(Format::Arw));
 /// assert_eq!(Format::from_extension("sr2"), Some(Format::Arw));
 /// assert_eq!(Format::from_extension("jpg"), Some(Format::Jpeg));
+/// assert_eq!(Format::from_extension("TIF"), Some(Format::Tiff));
 /// assert_eq!(Format::Nef.to_string(), "Nikon NEF");
 /// assert_eq!(Format::Arw.to_string(), "Sony ARW");
 /// assert_eq!(Format::Jpeg.to_string(), "JPEG");
+/// assert_eq!(Format::Tiff.to_string(), "TIFF");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
@@ -39,8 +41,7 @@ pub enum Format {
     /// whose first directory's Make names Nikon.
     ///
     /// Two kinds of TIFF file with that Make are not NEF files: a DNG,
-    /// and a TIFF picture. A TIFF picture is the uncompressed picture
-    /// some cameras write in place of a JPEG, and its first directory
+    /// and a TIFF picture ([`Tiff`](Self::Tiff)), whose first directory
     /// holds the picture itself, where a NEF's holds a small copy.
     Nef,
     /// Sony ARW, with the SRF and SR2 files of Sony's earliest bodies and
@@ -74,6 +75,30 @@ pub enum Format {
     /// on the picture on a crop mode, or of a Sony camera, as in an ARW. It
     /// is given only when its frame has the picture's shape.
     Jpeg,
+    /// TIFF: a picture stored as plain pixels in a TIFF file, as some
+    /// cameras write it in place of a JPEG, and as editors export it. The
+    /// Exif standard calls it an uncompressed file. It holds no raw data.
+    ///
+    /// The file's first directory holds the picture itself: three 8-bit
+    /// samples to a pixel, RGB or YCbCr, uncompressed, in strips. A raw
+    /// file's first directory holds a small copy, and says so. A TIFF file
+    /// of another kind, such as a compressed or a 16-bit one, is not of
+    /// this format.
+    ///
+    /// Its previews are the JPEGs it holds: from a Nikon camera that
+    /// writes one, such as the D810, the small preview of its MakerNote.
+    /// Its picture and its thumbnail are plain pixels, which are not
+    /// previews, so a file that holds no JPEG has none.
+    ///
+    /// Its metadata is read as a JPEG's: what its standard tags record,
+    /// and, from a Nikon or a Sony camera, what its MakerNote adds. Its
+    /// image size is the size of the picture, and it has no raw size. It
+    /// has no JPEG quality or JPEG compression, since it holds no JPEG the
+    /// camera wrote.
+    ///
+    /// Its focus point comes from the MakerNote, as a JPEG's does, and is
+    /// given only when its frame has the picture's shape.
+    Tiff,
 }
 
 impl Format {
@@ -82,7 +107,7 @@ impl Format {
     /// Detection tries the formats in this order, asking only those that
     /// the file's container, TIFF or JPEG, can hold.
     pub fn all() -> &'static [Format] {
-        &[Format::Nef, Format::Arw, Format::Jpeg]
+        &[Format::Nef, Format::Arw, Format::Jpeg, Format::Tiff]
     }
 
     /// The name of the format as a person would say it, for example in a
@@ -92,6 +117,7 @@ impl Format {
             Format::Nef => "Nikon NEF",
             Format::Arw => "Sony ARW",
             Format::Jpeg => "JPEG",
+            Format::Tiff => "TIFF",
         }
     }
 
@@ -102,18 +128,20 @@ impl Format {
             Format::Nef => &["nef", "nrw"],
             Format::Arw => &["arw", "srf", "sr2", "arq"],
             Format::Jpeg => &["jpg", "jpeg"],
+            Format::Tiff => &["tif", "tiff"],
         }
     }
 
     /// Whether files of this format hold a camera's raw sensor data, as NEF
-    /// and ARW files do and JPEG files do not.
+    /// and ARW files do and JPEG and TIFF files do not.
     ///
     /// A program that treats raw files and other images apart, such as a
     /// browser that pairs a raw file with the JPEG of the same shot, can ask
     /// this instead of matching every variant of this `#[non_exhaustive]`
     /// enum, which may gain formats that hold no raw data. It is `true` for
-    /// NEF and ARW, and `false` for JPEG. It says nothing of the container or
-    /// of the codecs that compress the data.
+    /// NEF and ARW, and `false` for JPEG and TIFF. It says nothing of the
+    /// container or of the codecs that compress the data: a NEF and a TIFF
+    /// picture are both TIFF files.
     ///
     /// # Examples
     ///
@@ -124,6 +152,7 @@ impl Format {
     /// assert!(Format::from_extension("arw").is_some_and(Format::is_raw));
     /// assert!(!Format::Jpeg.is_raw());
     /// assert_eq!(Format::from_extension("jpg").map(Format::is_raw), Some(false));
+    /// assert_eq!(Format::from_extension("tif").map(Format::is_raw), Some(false));
     /// ```
     #[must_use]
     pub fn is_raw(self) -> bool {
@@ -131,7 +160,7 @@ impl Format {
         // holds raw data.
         match self {
             Format::Nef | Format::Arw => true,
-            Format::Jpeg => false,
+            Format::Jpeg | Format::Tiff => false,
         }
     }
 
@@ -171,16 +200,19 @@ mod tests {
         // compile until it is named here, beside the list `all` must give.
         for &format in Format::all() {
             match format {
-                Format::Nef | Format::Arw | Format::Jpeg => {}
+                Format::Nef | Format::Arw | Format::Jpeg | Format::Tiff => {}
             }
         }
         // `all` gives every format, in detection order, and that order is
         // the one the variants are declared in, which `Ord` follows.
-        assert_eq!(Format::all(), &[Format::Nef, Format::Arw, Format::Jpeg]);
+        assert_eq!(
+            Format::all(),
+            &[Format::Nef, Format::Arw, Format::Jpeg, Format::Tiff]
+        );
         assert_names(
             Format::all(),
             Format::name,
-            &["Nikon NEF", "Sony ARW", "JPEG"],
+            &["Nikon NEF", "Sony ARW", "JPEG", "TIFF"],
         );
         assert_ordered(Format::all());
     }
@@ -202,13 +234,15 @@ mod tests {
         assert_eq!(Format::Nef.extensions(), &["nef", "nrw"]);
         assert_eq!(Format::Arw.extensions(), &["arw", "srf", "sr2", "arq"]);
         assert_eq!(Format::Jpeg.extensions(), &["jpg", "jpeg"]);
+        assert_eq!(Format::Tiff.extensions(), &["tif", "tiff"]);
     }
 
     #[test]
-    fn is_raw_holds_for_nef_and_arw_and_not_for_jpeg() {
+    fn is_raw_holds_for_nef_and_arw_and_not_for_jpeg_or_tiff() {
         assert!(Format::Nef.is_raw());
         assert!(Format::Arw.is_raw());
         assert!(!Format::Jpeg.is_raw());
+        assert!(!Format::Tiff.is_raw());
     }
 
     #[test]
@@ -225,7 +259,8 @@ mod tests {
     #[test]
     fn from_extension_rejects_everything_else() {
         for ext in [
-            "", ".", "jp", "jpgx", ".jpe", "nef ", "..nef", "arw ", "..arw", "jpg ", "..jpg",
+            "", ".", "jp", "jpgx", ".jpe", "nef ", "..nef", "arw ", "..arw", "jpg ", "..jpg", "ti",
+            "tifff", "tif ", "..tif",
         ] {
             assert_eq!(Format::from_extension(ext), None, "{ext:?}");
         }

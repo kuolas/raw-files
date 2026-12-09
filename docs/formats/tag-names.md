@@ -16,8 +16,8 @@ Where this page says *my own* files, it is me, Alvaro Kuolas, who
 maintains raw-files, writing about files from my own cameras: they stay
 private, and are cited by counts only.
 
-The page serves every format raw-files reads: NEF, ARW and camera JPEG
-files hold the same kinds of directory, and a tag's name depends on the
+The page serves every format raw-files reads: NEF, ARW, camera JPEG
+and TIFF files hold the same kinds of directory, and a tag's name depends on the
 kind of directory it is in, not on the format.
 
 ## Contents

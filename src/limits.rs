@@ -216,9 +216,10 @@ impl Limits {
     /// - A preview or a directory that the file locates by such a value is
     ///   left out, with all it holds, such as the SubIFDs of a list longer
     ///   than the cap.
-    /// - A RAW file, or any TIFF file but a DNG, whose Make is longer
-    ///   fails to open with `LimitExceeded`: its format is told by its
-    ///   Make. A JPEG file still opens, without what its MakerNote gives.
+    /// - A RAW file, or any TIFF file but a DNG or a TIFF picture, whose
+    ///   Make is longer fails to open with `LimitExceeded`: its format is
+    ///   told by its Make. A JPEG file or a TIFF picture still opens,
+    ///   without what its MakerNote gives.
     ///
     /// A tag that names one number or fraction, such as the ISO or the
     /// exposure time, is never refused for its length: raw-files reads its

@@ -67,11 +67,11 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// is when all three hold:
 ///
 /// - it is not a DNG ([`is_dng`]);
+/// - it is not a picture ([`is_picture`]);
 /// - its IFD0's Make starts with `SONY`, the Sony reader's
 ///   [`MAKE`](Reader::MAKE) ([`make_starts_with`]), or starts with
 ///   `HASSELBLAD` in an IFD0 that holds Sony's private pointer
-///   ([`private_pointer`]);
-/// - it is not a picture ([`is_picture`]).
+///   ([`private_pointer`]).
 ///
 /// Every Sony body writes `SONY`, some padded with spaces, which
 /// [`make_starts_with`] trims
@@ -100,21 +100,23 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// tells the two apart. A Sony RAW file's IFD0 holds a small copy of the
 /// picture and says so, or, in an SRF, raw data. A TIFF picture's holds
 /// the picture itself (`docs/formats/tiff/container-and-metadata.md`,
-/// section 2). The Make is asked first, so a file of another maker costs
-/// what it did.
+/// section 2). The picture is asked before the Make, so that a picture is
+/// read as TIFF whatever its Make, even one too long to read. That costs
+/// a Sony RAW file no read: its IFD0 fails on tags held in their entries
+/// before any value is read, on NewSubfileType, or in an SRF on the
+/// StripOffsets it lacks.
 ///
 /// # Errors
 ///
 /// As for [`make_starts_with`] and [`is_picture`].
 fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
-    if is_dng(tree) {
+    if is_dng(tree) || is_picture(src, tree)? {
         return Ok(false);
     }
     // The pointer is tested before the Hasselblad Make because it costs no
     // read, and the Make was read once already.
-    let by_make = make_starts_with(src, tree, sony::MakerNote::MAKE)?
-        || (private_pointer(tree).is_some() && make_starts_with(src, tree, HASSELBLAD)?);
-    Ok(by_make && !is_picture(src, tree)?)
+    Ok(make_starts_with(src, tree, sony::MakerNote::MAKE)?
+        || (private_pointer(tree).is_some() && make_starts_with(src, tree, HASSELBLAD)?))
 }
 
 /// The rule of the one tag this reader reads itself: IFD0's

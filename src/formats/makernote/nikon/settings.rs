@@ -163,9 +163,10 @@ const NIKON_COMPRESSED: u32 = 34713;
 ///   (`standard.holds_raw_data`): a TIFF image holds none, whatever its
 ///   body. An ImageSizeRAW that breaks its rule, that the IFD skipped as
 ///   damaged ([`holds_no`]), or whose code [`raw_image_size`] does not
-///   read, such as 2, the medium size, gives none. In a JPEG, whose
-///   `picture` is [`Picture::Rendered`], the tag follows the JPEG's own size,
-///   and a JPEG holds no raw data (ADR014).
+///   read, such as 2, the medium size, gives none. In a picture file, a
+///   JPEG or a TIFF picture, whose `picture` is [`Picture::Rendered`], it
+///   gives none: in a JPEG the tag follows the JPEG's own size, and a
+///   picture file holds no raw data (ADR014).
 /// - **The raw compression**, for a raw file's picture whose
 ///   `standard.raw_compression` is Nikon's compressed form, 34713, is the
 ///   one NEFCompression's code names, read from NEFCompression or, on the
@@ -173,10 +174,12 @@ const NIKON_COMPRESSED: u32 = 34713;
 ///   [`nef_compression`]). Under any other Compression it stays as
 ///   `settings` has it: uncompressed for 1, else `None`.
 /// - **The JPEG quality** is the one Quality's text names
-///   ([`jpeg_quality_of_text`]), read by the text rule, for a JPEG's
-///   picture alone: a raw file's Quality says `RAW`, whatever JPEG the
-///   camera wrote beside it. **The JPEG compression** is JPGCompression's
-///   code ([`jpeg_compression`]), for a JPEG's picture alone too.
+///   ([`jpeg_quality_of_text`]), read by the text rule, for a picture
+///   file's picture alone: a raw file's Quality says `RAW`, whatever JPEG
+///   the camera wrote beside it. **The JPEG compression** is
+///   JPGCompression's code ([`jpeg_compression`]), for a picture file's
+///   picture alone too. The TIFF reader clears both for a TIFF picture,
+///   which holds no JPEG.
 /// - **The color space** is ColorSpace's code ([`color_space`]), only when
 ///   `standard.exif_records_color_space` is `false`. Where the Exif IFD
 ///   keeps a ColorSpace, it alone decides

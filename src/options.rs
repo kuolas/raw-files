@@ -12,8 +12,8 @@ use crate::iim::Iim;
 use crate::limits::Limits;
 use crate::xmp::Xmp;
 
-/// How to open a camera file, a RAW file or a JPEG, or read an XMP
-/// sidecar or an IIM block: today, with which [`Limits`].
+/// How to open a camera file, a RAW file, a JPEG or a TIFF picture, or read
+/// an XMP sidecar or an IIM block: today, with which [`Limits`].
 ///
 /// The defaults suit untrusted files, and opening with them is what
 /// [`CameraFile::open`], [`CameraFile::from_bytes`] and

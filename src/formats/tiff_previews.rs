@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The preview finder that the TIFF-based formats share, and the JPEG
-//! format, whose Exif segment holds a TIFF structure. It finds the JPEG
-//! previews a camera embedded in a file, and measures each from its own
+//! The preview finder that the TIFF-based formats share, raw and picture, and
+//! the JPEG format, whose Exif segment holds a TIFF structure. It finds the
+//! JPEG previews a camera embedded in a file, and measures each from its own
 //! frame header.
 //!
 //! A TIFF-based RAW file describes each of its images with an IFD: the raw
@@ -23,7 +23,9 @@
 //!
 //! The finder also says when an IFD describes a picture stored as plain
 //! pixels ([`picture_size`]). Detection asks it of IFD0, to tell a TIFF
-//! picture from a raw file.
+//! picture from a raw file, and the TIFF reader takes the picture's size
+//! from it. A TIFF picture's own pixels are not a preview: only JPEG
+//! streams are.
 //!
 //! Every preview is shown upright by IFD0's Orientation ([`orientation`]).
 //! Nothing here trusts a size from a tag: a preview's size is its frame

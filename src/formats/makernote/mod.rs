@@ -7,8 +7,8 @@
 //! MakerNote, in a layout each maker sets. It records what the standard
 //! tags lack, such as the point where the camera focused. A reader here
 //! serves every format whose files carry its MakerNote: NEF or ARW files,
-//! and JPEG files, whose Exif segment holds the same MakerNote. It never
-//! depends on a format's folder.
+//! JPEG files, whose Exif segment holds the same MakerNote, and TIFF
+//! pictures. It never depends on a format's folder.
 //!
 //! - [`nikon`] reads Nikon's MakerNote: its small preview, the visible
 //!   image size, the focus point, the camera settings and the values older
@@ -164,10 +164,10 @@ pub(in crate::formats) enum Picture {
     /// of its own, so a crop that the MakerNote does not locate is read as
     /// recorded (ADR012).
     Raw,
-    /// A picture file's, such as a JPEG's: the picture is the file's own
-    /// pixels, rendered by the camera or an editor, of the size the file
-    /// describes, which the metadata's image size already holds. A crop
-    /// that the MakerNote does not locate is placed on those pixels
+    /// A picture file's, a JPEG's or a TIFF picture's: the picture is the
+    /// file's own pixels, rendered by the camera or an editor, of the size
+    /// the file describes, which the metadata's image size already holds. A
+    /// crop that the MakerNote does not locate is placed on those pixels
     /// (ADR015).
     Rendered,
 }
