@@ -2,10 +2,10 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 9, 2026-12-09
+- Revision: 10, 2026-12-09
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
-  walk's cap #144; pixels as previews #302
+  walk's cap #144; pixels as previews #302; changed defaults #308
 
 ## Context
 
@@ -139,7 +139,10 @@ file or a picture file, a JPEG or a TIFF picture
   - the markers a walk over a JPEG stream reads.
 
   Its defaults are safe for untrusted input, and `Limits::unlimited()`
-  sets every cap to the largest value its type holds.
+  sets every cap to the largest value its type holds. A minor release
+  may raise a default, so that what it learns to read can be read. A
+  lowered default is a breaking change, since what was read may then
+  fail. A program that needs a bound sets the cap itself.
 - raw-files stays **one crate**. The raw-data and development APIs arrive
   behind an `unstable` Cargo feature, outside the compatibility promise,
   until an application has used them.
@@ -227,6 +230,14 @@ Rejected:
   `Limits::unlimited()` would not lift it, and a caller could not change
   it. The limits of the `image` and `tiff` crates are each one value
   whose constructor lifts every cap.
+- **Defaults tuned in any minor release**, as the docs of `Limits` once
+  said. After 1.0 a minor release may not break a caller, and a lowered
+  default can make a file that opened fail.
+- **Defaults changed only in a major release.** New cameras outgrow a
+  default, as a 45.7 megapixel TIFF picture outgrew a preview cap of
+  128 MiB, and their pictures could not be read until the next major
+  release. The `image` crate says its default may change in a major
+  version.
 - **A separate builder type**, as the builder pattern of the Rust API
   Guidelines has it (C-BUILDER). Every value of such a record is
   optional, so the empty record is already a valid start for every

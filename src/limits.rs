@@ -6,8 +6,12 @@
 /// untrusted file cannot exhaust memory or time.
 ///
 /// The defaults are safe for untrusted input and sit above what the camera
-/// files measured need. They may be tuned in minor releases, so do not rely
-/// on their exact values. A preview longer than the cap on preview bytes is
+/// files measured need. A minor release may raise a default, so that what
+/// it learns to read can be read; any file may then take more memory or
+/// time. A lowered default is a breaking change, since what was read may
+/// then fail, and only a release that may break the API makes one. So a
+/// program that needs a bound on what raw-files allocates or walks sets
+/// that cap itself. A preview longer than the cap on preview bytes is
 /// still listed, and reading it fails until the cap is raised
 /// ([`max_preview_bytes`](Self::max_preview_bytes)). A cap the reader
 /// cannot go on without fails with

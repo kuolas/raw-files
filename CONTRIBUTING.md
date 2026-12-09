@@ -466,8 +466,12 @@ A few conventions:
   them: a release's opening links to the API docs of that version.
 - **An entry that can break a caller opens with `**Breaking:**`**, and
   comes first in its section. A change is breaking when a caller must
-  change their code, or their limits, to keep what the last release
-  gave them. The release's opening says how many entries are marked.
+  change their code, or their limits, to keep the results the last
+  release gave them. Those results are a file that opened and a
+  preview or value that was read. So a lowered default of `Limits` is
+  breaking. A raised one, which only a minor release makes, is not,
+  though any file may then take more memory or time. The release's
+  opening says how many entries are marked.
 - **Comments describe the code as it is**, not its history ("added in v0.2"
   belongs in git). A comment marking a known shortcut cites its issue —
   `// See #123` — rather than a bare `TODO`.

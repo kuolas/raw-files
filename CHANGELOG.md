@@ -1201,17 +1201,6 @@ does. An entry that can break a caller opens with **Breaking:**.
       let name = format!("preview.{extension}");
   }
   ```
-- **Breaking:** `Limits::default()` lets one preview take 256 MiB, where
-  it let one take 128 MiB
-  ([#302](https://github.com/kuolas/raw-files/issues/302)). A TIFF
-  picture's picture is a preview of pixels, and a 45.7 megapixel
-  camera's, such as the Nikon D850's or Z 7's, is 136,323,072 bytes. A
-  program that kept the old bound on what `CameraFile::read_preview`
-  allocates sets it again:
-
-  ```rust
-  let limits = Limits::default().with_max_preview_bytes(128 * 1024 * 1024);
-  ```
 - **Breaking:** the thumbnail most NEF files keep in IFD0, uncompressed,
   is now a preview of pixels, `PreviewFormat::Rgb8`
   ([#302](https://github.com/kuolas/raw-files/issues/302)). So is a
@@ -1223,6 +1212,18 @@ does. An entry that can break a caller opens with **Breaking:**.
   preview as a JPEG asks `Preview::format` first. A NEF's largest
   preview is still its largest JPEG. A NEF that holds no JPEG, such as
   a D1's, now has one preview, its thumbnail, where it had none.
+- `Limits::default()` lets one preview take 256 MiB, where it let one
+  take 128 MiB
+  ([#302](https://github.com/kuolas/raw-files/issues/302)). A TIFF
+  picture's picture is a preview of pixels, and a 45.7 megapixel
+  camera's, such as the Nikon D850's or Z 7's, is 136,323,072 bytes.
+  A preview of up to 256 MiB, which failed to read, now reads. A
+  program that kept the old bound on what `CameraFile::read_preview`
+  allocates sets it again:
+
+  ```rust
+  let limits = Limits::default().with_max_preview_bytes(128 * 1024 * 1024);
+  ```
 - A tag that raw-files reads only at an exact count is now skipped,
   unread, when it holds another count
   ([#109](https://github.com/kuolas/raw-files/issues/109)). A tag of
