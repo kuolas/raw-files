@@ -477,7 +477,8 @@ the XMP and IPTC segments.
   read: its first IFD fails point 2 on tags held in their entries. A
   TIFF picture costs a read of its BitsPerSample in each claim. A
   camera's is a few bytes, which the reader's cache holds after the
-  first. A long one is read again each time
+  first. One of more than four values is not read: no raw data has
+  more samples to a pixel
   ([#305](https://github.com/kuolas/raw-files/issues/305)).
 - A TIFF picture from a D810 gives three previews: its thumbnail of
   160 by 120 and its picture of 7360 by 4912, as pixels, and its

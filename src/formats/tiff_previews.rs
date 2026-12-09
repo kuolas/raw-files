@@ -90,6 +90,11 @@ const LINEAR_RAW: u32 = 32892;
 /// and raw data more.
 const PREVIEW_BITS: u32 = 8;
 
+/// The most values a BitsPerSample of raw data is read with: one value for
+/// each sample of a pixel. The raw data of the public files measured has
+/// one to three, and an RGB image with an alpha channel four.
+const MAX_RAW_SAMPLES: u32 = 4;
+
 /// The NewSubfileType value of the full-resolution image, which in a RAW
 /// file is the raw data.
 const FULL_RESOLUTION: u32 = 0;
@@ -246,7 +251,7 @@ pub(crate) fn find<R: Read + Seek>(
 /// ([`Link::holds_no_image`](crate::container::tiff::Link::holds_no_image)).
 /// An IFD that describes raw data ([`is_raw`]) is passed over with whatever
 /// it points at. So is an IFD whose role cannot be read, such as a role tag
-/// of another shape, or a BitsPerSample over the cap on one value: what it
+/// of another shape, or a BitsPerSample of more than four values: what it
 /// says of itself is unknown, so it is passed over as raw data is, rather
 /// than read as if the tag were missing.
 ///
@@ -377,17 +382,32 @@ pub(crate) fn orientation(tree: &Tree) -> Orientation {
 /// missing, or, for BitsPerSample, of a type other than SHORT, LONG or IFD.
 /// A tile tag counts by its presence alone, whatever its type.
 ///
+/// A BitsPerSample of more than four values ([`MAX_RAW_SAMPLES`]) is not
+/// read, and what the IFD holds is then unknown, as when its value cannot
+/// be read: a tile tag or NewSubfileType 0 beside it does not change
+/// that. Several steps ask every IFD each time a file opens, so a long
+/// value would be read again for each.
+///
 /// # Errors
 ///
 /// `Malformed` when the PhotometricInterpretation or the NewSubfileType is
 /// not one SHORT or LONG ([`role`]) and no other tag says the IFD holds
-/// raw data; `LimitExceeded` when the
-/// BitsPerSample, which [`Ifd::u32s`] reads whole, is longer than the cap
+/// raw data, or, when the PhotometricInterpretation does not say raw
+/// data, when the BitsPerSample is a SHORT, LONG or IFD of more than four
+/// values; `LimitExceeded` when the BitsPerSample is longer than the cap
 /// the IFD was read under; `Io` when the reader fails.
 pub(crate) fn is_raw<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<bool> {
     let photometric = role(ifd, rules::PHOTOMETRIC_INTERPRETATION);
     if matches!(photometric, Ok(Some(CFA | LINEAR_RAW))) {
         return Ok(true);
+    }
+    if ifd.entry(BITS_PER_SAMPLE).is_some_and(|entry| {
+        entry.count() > MAX_RAW_SAMPLES && Ifd::U32S_TYPES.contains(&entry.field_type())
+    }) {
+        return Err(Error::malformed(
+            "a BitsPerSample holds more values than raw data has samples",
+            ifd.offset(),
+        ));
     }
     // Samples wider than a JPEG preview's are raw data, whatever the
     // PhotometricInterpretation says. So raw data that calls itself YCbCr
@@ -1289,7 +1309,9 @@ mod tests {
     }
 
     /// More SHORTs than the 1 MiB one value may take under the default
-    /// limits: a value that lies inside the file and cannot be read.
+    /// limits: a value that lies inside the file and cannot be read. A
+    /// BitsPerSample of so many is refused by its count first, as more
+    /// values than raw data has.
     const TOO_MANY_SHORTS: u32 = 512 * 1024 + 1;
 
     /// Gives `ifd` tag `tag` with [`TOO_MANY_SHORTS`] SHORTs at offset
@@ -1317,6 +1339,125 @@ mod tests {
                 [size(160, 120)],
                 "{order:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_bits_per_sample_longer_than_raw_data_has_is_not_read() {
+        // 16-bit samples, stored past the first cached block, where the
+        // reader fails. Five are refused by their count, unread: the IFD's
+        // role is unknown. Four are read, so the reader's failure is the
+        // error, and a reader that does not fail finds raw data.
+        for order in ORDERS {
+            for (count, read, typ) in [
+                (5, false, SHORT),
+                (4, true, SHORT),
+                (5, false, LONG),
+                (4, true, LONG),
+            ] {
+                let mut builder = TiffBuilder::new(order);
+                let ifd0 = builder.ifd();
+                let bits: Vec<u8> = (0..count)
+                    .flat_map(|_| match typ {
+                        SHORT => order.u16(16).to_vec(),
+                        _ => order.u32(16).to_vec(),
+                    })
+                    .collect();
+                builder.blob_at(2 * FAR, &bits);
+                let far = u32::try_from(2 * FAR).unwrap();
+                builder.raw(ifd0, BITS_PER_SAMPLE, typ, count, RawValue::Offset(far));
+                let bytes = builder.build().bytes;
+                let what = format!("{order:?} {count} values of type {typ}");
+
+                let mut src = Source::new(FailsFar(Cursor::new(bytes.clone()))).unwrap();
+                let file_block = Block::file(src.len());
+                let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+                let err = is_raw(&mut src, tree.ifd0()).expect_err(&what);
+                let kind = if read {
+                    ErrorKind::Io
+                } else {
+                    ErrorKind::Malformed
+                };
+                assert_eq!(err.kind(), kind, "{what}");
+
+                let mut src = Source::new(Cursor::new(bytes)).unwrap();
+                let file_block = Block::file(src.len());
+                let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+                let raw = is_raw(&mut src, tree.ifd0()).ok();
+                assert_eq!(raw, read.then_some(true), "{what}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_bits_per_sample_over_the_cap_on_one_value_leaves_the_role_unknown() {
+        // Three LONGs, 12 bytes, past a cap of 8: the count is fine, so the
+        // value is read, and refused by the cap. The IFD is passed over.
+        let limits = Limits::default().with_max_value_bytes(8);
+        for order in ORDERS {
+            let mut builder = TiffBuilder::new(order);
+            let ifd0 = builder.ifd();
+            jpeg(&mut builder, ifd0, 640, 480);
+            builder.long(ifd0, BITS_PER_SAMPLE, &[8, 8, 8]);
+            let bytes = builder.build().bytes;
+            let mut src = Source::new(Cursor::new(bytes)).unwrap();
+            let file_block = Block::file(src.len());
+            let tree = walk(&mut src, &file_block, &limits).unwrap();
+            let err = is_raw(&mut src, tree.ifd0()).expect_err("over the cap");
+            assert_eq!(err.kind(), ErrorKind::LimitExceeded, "{order:?}");
+            assert!(image_ifds(&mut src, &tree).unwrap().is_empty(), "{order:?}");
+        }
+    }
+
+    #[test]
+    fn a_bits_per_sample_longer_than_raw_data_has_hides_the_other_signs() {
+        // Five values leave the role unknown, as a value that cannot be read
+        // does, though a tile tag or NewSubfileType 0 says raw data. Only a
+        // PhotometricInterpretation of raw data is asked before it.
+        type Sign = fn(&mut TiffBuilder, IfdId);
+        let signs: [(&str, Sign, Option<bool>); 3] = [
+            (
+                "a tile tag",
+                |b, ifd| {
+                    b.long(ifd, TILE_WIDTH, &[256]);
+                },
+                None,
+            ),
+            (
+                "NewSubfileType 0",
+                |b, ifd| {
+                    b.long(ifd, NEW_SUBFILE_TYPE, &[0]);
+                },
+                None,
+            ),
+            (
+                "a CFA",
+                |b, ifd| {
+                    b.short(ifd, PHOTOMETRIC_INTERPRETATION, &[CFA as u16]);
+                },
+                Some(true),
+            ),
+        ];
+        for order in ORDERS {
+            for (what, sign, expected) in signs {
+                let mut builder = TiffBuilder::new(order);
+                let ifd0 = builder.ifd();
+                builder.short(ifd0, BITS_PER_SAMPLE, &[16; 5]);
+                sign(&mut builder, ifd0);
+                let bytes = builder.build().bytes;
+                let mut src = Source::new(Cursor::new(bytes)).unwrap();
+                let file_block = Block::file(src.len());
+                let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+                let raw = is_raw(&mut src, tree.ifd0());
+                assert_eq!(
+                    raw.as_ref().ok().copied(),
+                    expected,
+                    "{order:?} {what}: {raw:?}"
+                );
+                if let Err(err) = raw {
+                    assert_eq!(err.kind(), ErrorKind::Malformed, "{order:?} {what}");
+                }
+            }
         }
     }
 
