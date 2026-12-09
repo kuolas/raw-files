@@ -1014,7 +1014,7 @@ fn auto_hdr(code: u32) -> Option<AutoHdr> {
 /// "n/a", among them.
 fn high_iso_noise_reduction(code: u32, picture: Picture) -> Option<HighIsoNoiseReduction> {
     Some(match code {
-        0 if picture == Picture::Jpeg => HighIsoNoiseReduction::Off,
+        0 if picture == Picture::Rendered => HighIsoNoiseReduction::Off,
         1 => HighIsoNoiseReduction::Low,
         2 => HighIsoNoiseReduction::Normal,
         3 => HighIsoNoiseReduction::High,
@@ -1129,7 +1129,7 @@ fn scene_selection(code: u32) -> Option<SceneSelection> {
 ///    written with the file. Its 0, no JPEG, names none, and in a raw file
 ///    ends the search: with no JPEG written, a step the tags below record
 ///    would be the menu's.
-/// 2. Quality, in a JPEG alone, whose `picture` is [`Picture::Jpeg`]
+/// 2. Quality, in a JPEG alone, whose `picture` is [`Picture::Rendered`]
 ///    ([`quality_step`]). In a raw file its codes say whether a JPEG was
 ///    written beside it, and name no step; so does its 6 in a JPEG of a
 ///    raw and JPEG pair.
@@ -1151,7 +1151,7 @@ fn jpeg_quality(ifd: &Ifd, picture: Picture) -> Option<JpegQuality> {
         }
     }
     let quality = ifd.held(rules::QUALITY).map(|[code]| code);
-    if picture == Picture::Jpeg
+    if picture == Picture::Rendered
         && let Some(step) = quality.and_then(quality_step)
     {
         return Some(step);
@@ -3875,7 +3875,7 @@ mod tests {
                 .clone()
                 .with_high_iso_noise_reduction(HighIsoNoiseReduction::Off);
             assert_eq!(
-                read(&mut src, Picture::Jpeg),
+                read(&mut src, Picture::Rendered),
                 found.clone().with_camera_settings(jpeg_settings),
                 "{order:?}"
             );
@@ -5392,7 +5392,7 @@ mod tests {
             (5, None),
         ];
         for order in ORDERS {
-            for picture in [Picture::Raw, Picture::Jpeg] {
+            for picture in [Picture::Raw, Picture::Rendered] {
                 for (code, expected) in cases {
                     let read = jpeg_quality_of(order, picture, |builder, ifd| {
                         builder.short(ifd, QUALITY2, &[3, code]);
@@ -5424,7 +5424,7 @@ mod tests {
                 let tags = |builder: &mut TiffBuilder, ifd| {
                     builder.long(ifd, QUALITY, &[code]);
                 };
-                let read = jpeg_quality_of(order, Picture::Jpeg, tags);
+                let read = jpeg_quality_of(order, Picture::Rendered, tags);
                 assert_eq!(read, expected, "{order:?}, {code}");
                 let read = jpeg_quality_of(order, Picture::Raw, tags);
                 assert_eq!(read, None, "{order:?}, {code} in a raw file");
@@ -5442,7 +5442,7 @@ mod tests {
             (3, None),
         ];
         for order in ORDERS {
-            for picture in [Picture::Raw, Picture::Jpeg] {
+            for picture in [Picture::Raw, Picture::Rendered] {
                 for (code, expected) in steps {
                     // Without Quality, as on the DSC-R1, and beside a
                     // Quality of 6, a raw file with a JPEG, as on the
@@ -5476,7 +5476,7 @@ mod tests {
     fn the_first_tag_that_names_a_step_gives_the_jpeg_quality() {
         for order in ORDERS {
             // Quality2 before Quality and JPEGQuality.
-            let read = jpeg_quality_of(order, Picture::Jpeg, |builder, ifd| {
+            let read = jpeg_quality_of(order, Picture::Rendered, |builder, ifd| {
                 builder
                     .long(ifd, QUALITY, &[2])
                     .short(ifd, QUALITY2, &[1, 3])
@@ -5484,7 +5484,7 @@ mod tests {
             });
             assert_eq!(read, Some(JpegQuality::ExtraFine), "{order:?}");
             // A Quality2 of 0, no JPEG, gives way to Quality in a JPEG.
-            let read = jpeg_quality_of(order, Picture::Jpeg, |builder, ifd| {
+            let read = jpeg_quality_of(order, Picture::Rendered, |builder, ifd| {
                 builder
                     .long(ifd, QUALITY, &[5])
                     .short(ifd, QUALITY2, &[1, 0])
@@ -5492,7 +5492,7 @@ mod tests {
             });
             assert_eq!(read, Some(JpegQuality::ExtraFine), "{order:?}");
             // Quality before JPEGQuality in a JPEG.
-            let read = jpeg_quality_of(order, Picture::Jpeg, |builder, ifd| {
+            let read = jpeg_quality_of(order, Picture::Rendered, |builder, ifd| {
                 builder
                     .long(ifd, QUALITY, &[9])
                     .short(ifd, JPEG_QUALITY, &[2]);
@@ -5545,7 +5545,7 @@ mod tests {
             ];
             for (case, tags) in cases {
                 assert_eq!(
-                    jpeg_quality_of(order, Picture::Jpeg, tags),
+                    jpeg_quality_of(order, Picture::Rendered, tags),
                     None,
                     "{order:?}, {case}"
                 );
@@ -5578,7 +5578,7 @@ mod tests {
                 "{order:?}"
             );
             assert_eq!(
-                read(&mut src, Picture::Jpeg)
+                read(&mut src, Picture::Rendered)
                     .camera_settings
                     .raw_compression,
                 None,
@@ -5861,7 +5861,7 @@ mod tests {
     #[test]
     fn each_d_range_optimizer_code_gives_its_step_in_a_raw_file_and_a_jpeg() {
         for order in ORDERS {
-            for picture in [Picture::Raw, Picture::Jpeg] {
+            for picture in [Picture::Raw, Picture::Rendered] {
                 for (code, step) in D_RANGE_OPTIMIZERS {
                     let settings = picture_settings_of(order, picture, |builder, ifd| {
                         builder.long(ifd, DYNAMIC_RANGE_OPTIMIZER, &[code]);
@@ -5944,7 +5944,7 @@ mod tests {
         // Every half step between, 2.0 EV to 5.5 EV.
         cases.extend((0x12..=0x19).map(|code| (code, half_steps(u32::from(code) - 0x10 + 2))));
         for order in ORDERS {
-            for picture in [Picture::Raw, Picture::Jpeg] {
+            for picture in [Picture::Raw, Picture::Rendered] {
                 for &(code, expected) in &cases {
                     // The second number, whether the camera made the HDR
                     // picture, is not read: 0, 1 "good", and 2 and 3, two
@@ -6030,7 +6030,7 @@ mod tests {
         ];
         for order in ORDERS {
             for (code, raw, jpeg) in cases {
-                for (picture, expected) in [(Picture::Raw, raw), (Picture::Jpeg, jpeg)] {
+                for (picture, expected) in [(Picture::Raw, raw), (Picture::Rendered, jpeg)] {
                     let settings = picture_settings_of(order, picture, |builder, ifd| {
                         builder.short(ifd, HIGH_ISO_NOISE_REDUCTION, &[code]);
                     });
@@ -6048,7 +6048,7 @@ mod tests {
         for order in ORDERS {
             // One LONG, two SHORTs, and one SSHORT.
             for place in 0..3 {
-                let settings = picture_settings_of(order, Picture::Jpeg, |builder, ifd| {
+                let settings = picture_settings_of(order, Picture::Rendered, |builder, ifd| {
                     match place {
                         0 => builder.long(ifd, HIGH_ISO_NOISE_REDUCTION, &[2]),
                         1 => builder.short(ifd, HIGH_ISO_NOISE_REDUCTION, &[2, 2]),
@@ -6098,7 +6098,7 @@ mod tests {
             (0x0000_FFFF, None),
         ];
         for order in ORDERS {
-            for picture in [Picture::Raw, Picture::Jpeg] {
+            for picture in [Picture::Raw, Picture::Rendered] {
                 for (value, expected) in cases {
                     let long = picture_settings_of(order, picture, |builder, ifd| {
                         builder.long(ifd, LONG_EXPOSURE_NOISE_REDUCTION, &[value]);
@@ -6123,7 +6123,7 @@ mod tests {
     fn each_multi_frame_noise_reduction_code_gives_on_or_off() {
         let cases = [(0, Some(false)), (1, Some(true)), (2, None), (255, None)];
         for order in ORDERS {
-            for picture in [Picture::Raw, Picture::Jpeg] {
+            for picture in [Picture::Raw, Picture::Rendered] {
                 for (code, expected) in cases {
                     let settings = picture_settings_of(order, picture, |builder, ifd| {
                         builder.long(ifd, MULTI_FRAME_NOISE_REDUCTION, &[code]);
@@ -6187,7 +6187,7 @@ mod tests {
     #[test]
     fn each_lens_compensation_code_gives_its_value_in_a_raw_file_and_a_jpeg() {
         for order in ORDERS {
-            for picture in [Picture::Raw, Picture::Jpeg] {
+            for picture in [Picture::Raw, Picture::Rendered] {
                 for (code, expected) in LENS_COMPENSATIONS {
                     // Each tag on its own, so that a tag read for another
                     // is caught.
@@ -6320,7 +6320,7 @@ mod tests {
     #[test]
     fn each_scene_mode_code_gives_its_scene_in_a_raw_file_and_a_jpeg() {
         for order in ORDERS {
-            for picture in [Picture::Raw, Picture::Jpeg] {
+            for picture in [Picture::Raw, Picture::Rendered] {
                 for (code, expected) in SCENE_SELECTIONS {
                     let settings = picture_settings_of(order, picture, |builder, ifd| {
                         builder.long(ifd, SCENE_MODE, &[code]);

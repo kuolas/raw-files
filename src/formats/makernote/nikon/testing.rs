@@ -398,7 +398,7 @@ pub(super) fn jpeg_metadata_of(bytes: Vec<u8>, [width, height]: [u32; 2]) -> Met
     assert_eq!(standard.metadata.raw_size, None);
     standard.metadata.image_size = Some(Size { width, height });
     let key = read_key(&mut src, &makernote, &standard.metadata).unwrap();
-    metadata(&mut src, &makernote, standard, Picture::Jpeg, key).unwrap()
+    metadata(&mut src, &makernote, standard, Picture::Rendered, key).unwrap()
 }
 
 /// A ShotInfo of `len` bytes at `version`, as a camera stores it,

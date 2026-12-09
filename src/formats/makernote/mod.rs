@@ -164,11 +164,12 @@ pub(in crate::formats) enum Picture {
     /// of its own, so a crop that the MakerNote does not locate is read as
     /// recorded (ADR012).
     Raw,
-    /// A JPEG's: the picture is the file's own pixels, of the size its
-    /// frame header gives, which the metadata's image size already holds.
-    /// A crop that the MakerNote does not locate is placed on those pixels
+    /// A picture file's, such as a JPEG's: the picture is the file's own
+    /// pixels, rendered by the camera or an editor, of the size the file
+    /// describes, which the metadata's image size already holds. A crop
+    /// that the MakerNote does not locate is placed on those pixels
     /// (ADR015).
-    Jpeg,
+    Rendered,
 }
 
 /// How the records that a file's MakerNote hides are read back: whose

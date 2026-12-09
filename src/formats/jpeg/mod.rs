@@ -14,14 +14,14 @@
 //! The parts, in the order a file is read:
 //!
 //! - [`claims`] says whether a file is a JPEG, by the frame header the JPEG
-//!   container kept ([`picture`]).
+//!   container kept ([`picture_frame`]).
 //! - [`parse`] walks the Exif segment's TIFF structure, and reads its
 //!   standard metadata with the shared reader. Then it reads the MakerNote
-//!   with the reader of the maker that IFD0's Make names ([`lookup`]), one
-//!   of the list of [`makers`].
-//! - [`metadata`] sets the picture's own size, and keeps the focus points
-//!   only when their frame has the picture's shape. `parse` then reads the
-//!   first XMP segment's packet.
+//!   with the reader of the maker that IFD0's Make names
+//!   ([`picture::lookup`]), as every picture format does.
+//! - [`picture::metadata`] sets the picture's own size, the frame header's,
+//!   and keeps the focus points only when their frame has the picture's
+//!   shape. `parse` then reads the first XMP segment's packet.
 //! - `parse` then reads the MPF list, and [`previews`] checks the
 //!   candidates with the shared finder and adds the file itself.
 //!
@@ -41,22 +41,19 @@
 
 use std::io::{Read, Seek};
 
-use super::makernote::nikon;
-use super::makernote::sony;
-use super::makernote::{Cipher, Picture, Reader};
-use super::tiff_metadata::{self, RawStorage, Standard};
+use super::makernote::Cipher;
+use super::picture;
+use super::tiff_metadata::{self, Standard};
 use super::tiff_previews::{self, Candidate};
-use super::{FormatSpec, JPEG_UNCLAIMED, Parsed, embedded_xmp, make_starts_with, resource_iim};
-use crate::camera_settings::CameraSettings;
+use super::{FormatSpec, JPEG_UNCLAIMED, Parsed, embedded_xmp, resource_iim};
 use crate::container::jpeg::{Frame, Segments, mpf};
-use crate::container::tiff::{Tree, walk};
+use crate::container::tiff::walk;
 use crate::entries::{Directory, Entries, Lookup};
 use crate::error::{Error, Result, skip_damage};
 use crate::format::Format;
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::limits::Limits;
-use crate::metadata::Metadata;
 use crate::orientation::Orientation;
 use crate::preview::{Preview, PreviewFormat};
 
@@ -78,12 +75,12 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Segments> {
 /// [`segments`](crate::container::jpeg::segments) keeps a frame header
 /// only when neither side is zero, so a frame header that gives no size
 /// never reaches here.
-fn picture(segments: &Segments) -> Option<Frame> {
+fn picture_frame(segments: &Segments) -> Option<Frame> {
     segments.frame.filter(|frame| !frame.is_lossless())
 }
 
 /// Whether the file whose segments are `segments` is a JPEG file: whether
-/// its first frame header gives a size and is not lossless ([`picture`]).
+/// its first frame header gives a size and is not lossless ([`picture_frame`]).
 ///
 /// Nothing else decides. A file without an Exif segment, or whose Exif
 /// segment is damaged, is a JPEG all the same, and the file's name is never
@@ -94,7 +91,7 @@ fn picture(segments: &Segments) -> Option<Frame> {
 ///
 /// None. It returns a `Result` because every format's claim does.
 fn claims<R: Read + Seek>(_: &mut Source<R>, segments: &Segments) -> Result<bool> {
-    Ok(picture(segments).is_some())
+    Ok(picture_frame(segments).is_some())
 }
 
 /// Reads the previews, the metadata and the entries of a JPEG file that
@@ -104,31 +101,31 @@ fn claims<R: Read + Seek>(_: &mut Source<R>, segments: &Segments) -> Result<bool
 /// `limits`, and the shared reader reads its standard metadata. Then:
 ///
 /// - **The MakerNote** is read once, within `limits`, by the reader of the
-///   maker that IFD0's Make names ([`lookup`]). It gives the values
+///   maker that IFD0's Make names ([`picture::lookup`]). It gives the values
 ///   the standard tags lack, as in a raw file.
 /// - **The previews' candidates** are three kinds:
 ///   - the thumbnail in IFD1 of the Exif segment's structure, which the
 ///     shared finder gathers as in a raw file (CIPA DC-008 4.5.8, pp. 25
 ///     to 26);
 ///   - the JPEG of the Nikon MakerNote's PreviewIFD, as a Nikon D70's JPEG
-///     holds one ([`MakerNote::preview_candidate`]);
+///     holds one ([`picture::MakerNote::preview_candidate`]);
 ///   - the large thumbnails of the MPF list, the first of each class, read
 ///     within `limits` ([`mpf::index`]).
-/// - **The entries** are those of the Exif segment's tree, then those of
-///   the MakerNote's directories ([`MakerNote::add_entries`]), then the MP
-///   Index IFD's.
-/// - **The cipher** of the records the MakerNote hides is its maker's,
-///   with Nikon's key found from the file ([`MakerNote::cipher`]), read
+/// - **The entries** are those of the Exif segment's tree, then those of the
+///   MakerNote's directories ([`picture::MakerNote::add_entries`]), then the
+///   MP Index IFD's.
+/// - **The cipher** of the records the MakerNote hides is its maker's, with
+///   Nikon's key found from the file ([`picture::MakerNote::cipher`]), read
 ///   from the standard tags' values as in a raw file.
 ///
-/// [`metadata`] sets the picture's size and keeps the focus points that
-/// fit it, after the MakerNote is read and before the MPF list. The XMP
-/// packet is the first XMP segment's, read and parsed within `limits`
-/// ([`embedded_xmp`]); an XMP packet in the Exif segment's IFD0 is not
-/// read. The IIM block is resource 1028 of Photoshop's image resources,
-/// the first, in the APP13 segments of Photoshop's joined in file order
-/// ([`resource_iim`]); IFD0's tags 0x83BB and 0x8649 in the Exif segment
-/// are not read, as XMP Part 3 says it holds neither (p. 75).
+/// [`picture::metadata`] sets the picture's size, the frame header's, and
+/// keeps the focus points that fit it, after the MakerNote is read and before
+/// the MPF list. The XMP packet is the first XMP segment's, read and parsed
+/// within `limits` ([`embedded_xmp`]); an XMP packet in the Exif segment's
+/// IFD0 is not read. The IIM block is resource 1028 of Photoshop's image
+/// resources, the first, in the APP13 segments of Photoshop's joined in file
+/// order ([`resource_iim`]); IFD0's tags 0x83BB and 0x8649 in the Exif
+/// segment are not read, as XMP Part 3 says it holds neither (p. 75).
 /// [`previews`] checks the candidates.
 ///
 /// # Errors
@@ -141,7 +138,7 @@ fn parse<R: Read + Seek>(
     segments: &Segments,
     limits: &Limits,
 ) -> Result<Parsed> {
-    let Some(frame) = picture(segments) else {
+    let Some(frame) = picture_frame(segments) else {
         return Err(Error::unknown_format(JPEG_UNCLAIMED));
     };
     let size = Size {
@@ -158,7 +155,7 @@ fn parse<R: Read + Seek>(
         Some(tree) => (
             tiff_metadata::read(src, tree)?,
             tiff_previews::tree_candidates(src, tree)?,
-            lookup(src, tree, limits)?,
+            picture::lookup(src, tree, limits)?,
         ),
         None => (Standard::default(), Vec::new(), Lookup::Absent),
     };
@@ -166,7 +163,7 @@ fn parse<R: Read + Seek>(
         Lookup::Found(makernote) => makernote.cipher(src, &standard.metadata)?,
         Lookup::Skipped(_) | Lookup::Absent => Cipher::None,
     };
-    let mut metadata = metadata(
+    let mut metadata = picture::metadata(
         src,
         standard,
         makernote.as_ref().found().map(Box::as_ref),
@@ -215,84 +212,6 @@ fn parse<R: Read + Seek>(
     })
 }
 
-/// The metadata of a JPEG file whose picture is `size`: `standard`, with
-/// the values `makernote` adds, read from `src`, the records it hides read
-/// back by `cipher`. `standard` is what the
-/// shared reader read from the Exif segment's tree, or the default when
-/// there is none.
-///
-/// The image size is `size`, the frame header's, the picture's own (T.81
-/// B.2.2 and Figure B.3, p. 35), whatever sizes the tree gives. The Exif
-/// pixel dimensions are not read, since an editor may leave them unchanged.
-/// There is no raw size, raw bit depth, raw compression or storage of raw
-/// data: a JPEG holds no raw data. All are set before the MakerNote's
-/// values are read, so that its reader takes the sizes for the JPEG's and
-/// finds no raw data to say how it is compressed. With no raw size,
-/// CropArea gives no image size, and a crop is placed on the picture's
-/// pixels (ADR014). Whether the Exif IFD holds a ColorSpace is kept as
-/// read, so that the MakerNote's color space never overrules it.
-///
-/// The focus points, and the layout placed on the picture, are each kept
-/// only when their frame has the picture's shape, to within one pixel of
-/// rounding in either size, in the stored orientation
-/// ([`Size::same_shape`], ADR014). A camera's own JPEG passes,
-/// and so does an export scaled from it. An export cut to another shape, or
-/// turned upright in its pixels, gives no point, even when it keeps the
-/// camera's MakerNote. The test sees only the points the MakerNote reader
-/// gave, so three cases come out otherwise:
-///
-/// - a Nikon crop-mode JPEG cut again passes. Its points are placed on the
-///   export's own pixels, and are misplaced if the cut changed the shape
-///   (ADR015).
-/// - a D600 JPEG cut or scaled to exactly the Medium size passes, read as
-///   a Medium JPEG. Its points are placed in the Medium window, by far
-///   misplaced on a cut (ADR018).
-/// - an export scaled from such a Medium JPEG takes the whole frame, since
-///   the window is kept for the Medium size alone, and gives no point. At
-///   about 750 pixels tall or less, the one pixel of rounding passes the
-///   whole frame, and the point lands under a pixel off.
-///
-/// The notes measure the Medium window and these exports
-/// (`docs/formats/nef/autofocus-points.md`, section 2.9).
-///
-/// # Errors
-///
-/// `Io` when the reader fails.
-fn metadata<R: Read + Seek>(
-    src: &mut Source<R>,
-    standard: Standard,
-    makernote: Option<&dyn MakerNote<R>>,
-    cipher: Cipher,
-    size: Size,
-) -> Result<Metadata> {
-    let standard = Standard {
-        metadata: Metadata {
-            raw_size: None,
-            image_size: Some(size),
-            camera_settings: CameraSettings {
-                raw_bit_depth: None,
-                raw_compression: None,
-                ..standard.metadata.camera_settings
-            },
-            ..standard.metadata
-        },
-        raw_storage: RawStorage::default(),
-        from_default_crop: false,
-        ..standard
-    };
-    let mut metadata = match makernote {
-        Some(makernote) => makernote.metadata(src, standard, cipher)?,
-        None => standard.metadata,
-    };
-    metadata.focus_points = metadata
-        .focus_points
-        .filter(|points| points.frame().same_shape(size));
-    metadata.placed_focus_layout = metadata
-        .placed_focus_layout
-        .filter(|layout| layout.frame().same_shape(size));
-    Ok(metadata)
-}
-
 /// The previews of a JPEG file whose picture is `size`: those of
 /// `candidates` that the shared finder accepts ([`tiff_previews::check`]),
 /// then the file itself. Every preview takes `orientation`, the metadata's,
@@ -326,144 +245,6 @@ fn previews<R: Read + Seek>(
         orientation,
     ));
     Ok(previews)
-}
-
-/// The MakerNote of a JPEG file, read once by its maker's reader, which
-/// every use of it starts from: the MakerNote readers' trait
-/// ([`Reader`]), for a JPEG's picture and the one source type `R`. It
-/// lets the JPEG reader hold any maker's MakerNote as one value, since
-/// which maker's it is shows only in the file's Make. `Reader` itself
-/// cannot be held so, since its methods are generic over the source.
-trait MakerNote<R> {
-    /// `standard`, with the values the MakerNote adds, read from `src` by
-    /// its maker's reader for a JPEG's picture, with the records it hides
-    /// read back by `cipher` ([`Reader::metadata`], [`Picture::Jpeg`]).
-    ///
-    /// # Errors
-    ///
-    /// `Io` when the reader fails.
-    fn metadata(&self, src: &mut Source<R>, standard: Standard, cipher: Cipher)
-    -> Result<Metadata>;
-
-    /// Where the MakerNote's preview is, as a candidate for the shared
-    /// finder ([`Reader::preview_candidate`]).
-    fn preview_candidate(&self) -> Option<Candidate>;
-
-    /// Adds the MakerNote's directories to `entries`
-    /// ([`Reader::add_entries`]).
-    fn add_entries(&self, entries: &mut Entries);
-
-    /// How the records the MakerNote hides are read back, with what the
-    /// file gives to decipher them, read from `src` and from `standard`
-    /// ([`Reader::cipher`]).
-    ///
-    /// # Errors
-    ///
-    /// `Io` when the reader fails.
-    fn cipher(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher>;
-}
-
-impl<M: Reader, R: Read + Seek> MakerNote<R> for M {
-    fn metadata(
-        &self,
-        src: &mut Source<R>,
-        standard: Standard,
-        cipher: Cipher,
-    ) -> Result<Metadata> {
-        Reader::metadata(self, src, standard, Picture::Jpeg, cipher)
-    }
-
-    fn preview_candidate(&self) -> Option<Candidate> {
-        Reader::preview_candidate(self)
-    }
-
-    fn add_entries(&self, entries: &mut Entries) {
-        Reader::add_entries(self, entries);
-    }
-
-    fn cipher(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher> {
-        Reader::cipher(self, src, standard)
-    }
-}
-
-/// A maker whose MakerNote the JPEG reader reads: the name its Make starts
-/// with, and how its reader looks the MakerNote up.
-struct Maker<R> {
-    /// The name the maker's Make starts with ([`Reader::MAKE`]).
-    make: &'static [u8],
-    /// The maker's reader's [`Reader::lookup`], giving a [`MakerNote`].
-    lookup: ReadMakerNote<R>,
-}
-
-/// How a maker's reader looks up the MakerNote of a JPEG file, as
-/// [`Reader::lookup`] does.
-type ReadMakerNote<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Box<dyn MakerNote<R>>>>;
-
-impl<R: Read + Seek> Maker<R> {
-    /// The maker whose MakerNote `M` reads.
-    fn read_by<M: Reader + 'static>() -> Self {
-        Self {
-            make: M::MAKE,
-            lookup: |src, tree, limits| {
-                Ok(M::lookup(src, tree, limits)?
-                    .map(|makernote| Box::new(makernote) as Box<dyn MakerNote<R>>))
-            },
-        }
-    }
-}
-
-/// Every maker whose MakerNote the JPEG reader reads, one line each. IFD0's
-/// Make is compared with each maker's name in this order, as the raw
-/// formats' claims compare it ([`make_starts_with`]). No Make starts with
-/// two of their names, so the order does not matter.
-///
-/// The test of Sony's Make is the ARW claim's first. The claim's second
-/// test, a Hasselblad Make with Sony's private pointer, is a raw file's
-/// structure, which a JPEG lacks.
-fn makers<R: Read + Seek>() -> [Maker<R>; 2] {
-    [
-        Maker::read_by::<nikon::MakerNote>(),
-        Maker::read_by::<sony::MakerNote>(),
-    ]
-}
-
-/// The maker that the IFD0 of `tree` names in its Make ([`makers`]).
-/// `None` for any other Make, or none.
-///
-/// # Errors
-///
-/// As for [`make_starts_with`].
-fn maker<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<Option<Maker<R>>> {
-    for maker in makers() {
-        if make_starts_with(src, tree, maker.make)? {
-            return Ok(Some(maker));
-        }
-    }
-    Ok(None)
-}
-
-/// The MakerNote of the JPEG file in `src`, whose Exif segment's TIFF
-/// structure is `tree`, read within `limits` by the reader of the maker
-/// that IFD0's Make names ([`maker`]). Make decides, as in a raw file
-/// ([`Reader::MAKE`]).
-///
-/// [`Lookup::Absent`] under any other Make: no other maker's MakerNote is
-/// read. A Make that cannot be read is taken for another maker's, so that
-/// it costs only the MakerNote. [`Lookup::Skipped`] when the maker's
-/// reader lists its IFD as skipped.
-///
-/// # Errors
-///
-/// `Io` when the reader fails.
-fn lookup<R: Read + Seek>(
-    src: &mut Source<R>,
-    tree: &Tree,
-    limits: &Limits,
-) -> Result<Lookup<Box<dyn MakerNote<R>>>> {
-    Ok(match skip_damage(maker(src, tree))?.flatten() {
-        Some(maker) => (maker.lookup)(src, tree, limits)?,
-        None => Lookup::Absent,
-    })
 }
 
 #[cfg(test)]

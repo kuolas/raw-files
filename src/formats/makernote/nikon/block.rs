@@ -883,7 +883,7 @@ mod tests {
             let (mut src, makernote, standard) = read_file(bytes);
             let expected = standard.metadata.clone();
             let metadata = makernote
-                .metadata(&mut src, standard, Picture::Jpeg, Cipher::Nikon(None))
+                .metadata(&mut src, standard, Picture::Rendered, Cipher::Nikon(None))
                 .unwrap();
             assert_eq!(metadata.exposure.iso, iso, "{header:?}");
             if iso.is_none() {
