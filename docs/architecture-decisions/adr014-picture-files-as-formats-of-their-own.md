@@ -220,10 +220,10 @@ about its own picture.
      samples, RGB or YCbCr, in strips and with no tile tag, with a width
      and a height, and NewSubfileType is missing or its bit 0, the mark
      of a reduced copy, is clear;
-  3. no other IFD describes raw data: samples of a color filter array
-     or of linear raw, samples wider than 8 bits, tiles, or
-     NewSubfileType 0. The Exif, GPS and Interoperability IFDs hold no
-     image and are not asked;
+  3. no other IFD describes raw data: samples of a color filter array,
+     sequential as in Sony's ARQ files or not, samples wider than 8
+     bits, tiles, or NewSubfileType 0. The Exif, GPS and
+     Interoperability IFDs hold no image and are not asked;
   4. the Exif IFD's PixelXDimension and PixelYDimension, where it holds
      both, equal the first IFD's width and height.
 

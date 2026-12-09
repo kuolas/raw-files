@@ -72,8 +72,9 @@
 //! - [`arq_file`] is a pixel-shift composite that Sony's software made from
 //!   the frames of an ILCE-7RM3: an ARW 2 file, whose IFD0's Software is
 //!   `ILCE-7RM3 v3.00`, the public ARQ sample's, and whose raw SubIFD holds
-//!   linear raw data (PhotometricInterpretation 32892), every color at
-//!   every pixel, four 16-bit samples per pixel, uncompressed.
+//!   the raw data of a sequential color filter (PhotometricInterpretation
+//!   32892), every color at every pixel, four 16-bit samples per pixel,
+//!   uncompressed.
 //! - [`sr2_file`] is a file of the DSC-R1: IFD0 declares a JPEG of 640 by
 //!   424 pixels and IFD1 the thumbnail, both reduced-resolution images
 //!   with Compression 6; the raw SubIFD is 14-bit color filter array
@@ -244,9 +245,9 @@ const RGB: u16 = 2;
 const YCBCR: u16 = 6;
 /// PhotometricInterpretation of a color filter array, raw sensor data.
 const CFA: u16 = 32803;
-/// PhotometricInterpretation of linear raw data, every color at every
-/// pixel.
-const LINEAR_RAW: u16 = 32892;
+/// PhotometricInterpretation of a sequential color filter, every color at
+/// every pixel.
+const SEQUENTIAL_CFA: u16 = 32892;
 /// The lossless frame header's marker, SOF3.
 const LOSSLESS: u8 = 0xC3;
 
@@ -411,7 +412,7 @@ pub fn arq_file(order: Order) -> (Built, ArwBlobs) {
             .long(raw, IMAGE_WIDTH, &[8000])
             .long(raw, IMAGE_LENGTH, &[5320])
             .short(raw, COMPRESSION, &[UNCOMPRESSED])
-            .short(raw, PHOTOMETRIC_INTERPRETATION, &[LINEAR_RAW])
+            .short(raw, PHOTOMETRIC_INTERPRETATION, &[SEQUENTIAL_CFA])
             .short(raw, BITS_PER_SAMPLE, &[16, 16, 16, 16])
             .short(raw, SAMPLES_PER_PIXEL, &[4]);
     })
