@@ -59,7 +59,7 @@ impl Default for Limits {
             max_ifds: 256,
             max_ifd_entries: 1_000,
             max_ifd_depth: 5,
-            max_preview_bytes: 128 * 1024 * 1024,
+            max_preview_bytes: 256 * 1024 * 1024,
             max_value_bytes: 1024 * 1024,
             max_jpeg_markers: 1_024,
             max_xml_depth: 64,
@@ -188,6 +188,13 @@ impl Limits {
 
     /// How many bytes one preview may take at most, which is the most that
     /// `read_preview` will allocate.
+    ///
+    /// The default, 256 MiB, holds a preview of pixels of up to 89 million
+    /// pixels, at 3 bytes each
+    /// ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)), such as the
+    /// picture of a TIFF picture. A 45.7 megapixel camera's, such as the
+    /// Nikon D850's or Z 7's, is 8256 by 5504 pixels, 136,323,072 bytes,
+    /// more than 128 MiB. A larger picture is read under a raised cap.
     pub fn max_preview_bytes(self) -> u64 {
         self.max_preview_bytes
     }
@@ -325,7 +332,7 @@ mod tests {
         assert_eq!(limits.max_ifds(), 256);
         assert_eq!(limits.max_ifd_entries(), 1_000);
         assert_eq!(limits.max_ifd_depth(), 5);
-        assert_eq!(limits.max_preview_bytes(), 128 * 1024 * 1024);
+        assert_eq!(limits.max_preview_bytes(), 256 * 1024 * 1024);
         assert_eq!(limits.max_value_bytes(), 1024 * 1024);
         assert_eq!(limits.max_jpeg_markers(), 1_024);
         assert_eq!(limits.max_xml_depth(), 64);
