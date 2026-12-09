@@ -124,6 +124,13 @@ the one a tag's definition gives.
   NewSubfileType of another shape leaves what its IFD holds unknown, so
   the IFD gives no preview and no raw size, unless another tag says it
   is raw data.
+- **The test for a TIFF picture reads five more the same way**:
+  ImageWidth, ImageLength and SamplesPerPixel in the first IFD, and
+  PixelXDimension and PixelYDimension in the Exif IFD. It reads
+  BitsPerSample as exactly three SHORTs or LONGs. One of another type
+  or count is not read
+  ([the TIFF notes, section 2.3](tiff/container-and-metadata.md#23-tags-that-cannot-be-read)).
+  These six were not part of the count below.
 - **Every file measured writes each of the nine at a count of 1.**
   Counted on 16 November 2026 through the raw view, in IFD0, the IFDs
   chained after it, the SubIFDs and the Exif IFD: the 651 public files

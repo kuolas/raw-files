@@ -16,7 +16,8 @@
 //! The parts, in the order a file is read:
 //!
 //! - [`claims`] says whether a file is a Sony RAW file, by IFD0's Make,
-//!   and for a Hasselblad Make by Sony's private pointer.
+//!   for a Hasselblad Make by Sony's private pointer, and by whether the
+//!   file is a picture.
 //! - [`parse`] reads the file as every TIFF-based format does
 //!   ([`parse_tiff`]), with [`sony`], the reader every format whose files
 //!   carry Sony's MakerNote shares, and Sony's private directory
@@ -39,7 +40,7 @@ mod previews;
 
 use std::io::{Read, Seek};
 
-use super::{FormatSpec, Parsed, is_dng, make_starts_with, parse_tiff};
+use super::{FormatSpec, Parsed, is_dng, is_picture, make_starts_with, parse_tiff};
 use crate::container::tiff::{Ifd, Tree, ifd_in};
 use crate::entries::{Directory, Lookup, SkippedDirectory};
 use crate::error::ErrorKind;
@@ -62,15 +63,18 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
     }
 }
 
-/// Whether the file whose TIFF structure is `tree` is a Sony RAW file:
-/// whether it is not a DNG ([`is_dng`]), and its IFD0's Make starts with
-/// `SONY`, the Sony reader's [`MAKE`](Reader::MAKE)
-/// ([`make_starts_with`]). A Make that starts with `HASSELBLAD`
-/// passes too, in an IFD0 that holds Sony's private pointer
-/// ([`private_pointer`]).
+/// Whether the file whose TIFF structure is `tree` is a Sony RAW file. It
+/// is when all three hold:
 ///
-/// For a file that is not a DNG, a Sony Make decides alone. Every Sony body
-/// writes `SONY`, some padded with spaces, which [`make_starts_with`] trims
+/// - it is not a DNG ([`is_dng`]);
+/// - its IFD0's Make starts with `SONY`, the Sony reader's
+///   [`MAKE`](Reader::MAKE) ([`make_starts_with`]), or starts with
+///   `HASSELBLAD` in an IFD0 that holds Sony's private pointer
+///   ([`private_pointer`]);
+/// - it is not a picture ([`is_picture`]).
+///
+/// Every Sony body writes `SONY`, some padded with spaces, which
+/// [`make_starts_with`] trims
 /// (`docs/formats/arw/makernote-and-metadata.md`, section 9.3). The SRF
 /// files of the earliest bodies carry no private pointer, so the pointer is
 /// not asked of a Sony Make.
@@ -91,20 +95,26 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// Sony-built Hasselblad without the pointer would call for checking it
 /// again.
 ///
+/// Under either Make, the file must not be a picture. A TIFF picture
+/// carries its camera's Make as a raw file does, and what IFD0 describes
+/// tells the two apart. A Sony RAW file's IFD0 holds a small copy of the
+/// picture and says so, or, in an SRF, raw data. A TIFF picture's holds
+/// the picture itself (`docs/formats/tiff/container-and-metadata.md`,
+/// section 2). The Make is asked first, so a file of another maker costs
+/// what it did.
+///
 /// # Errors
 ///
-/// As for [`make_starts_with`].
+/// As for [`make_starts_with`] and [`is_picture`].
 fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
     if is_dng(tree) {
         return Ok(false);
     }
-    if make_starts_with(src, tree, sony::MakerNote::MAKE)? {
-        return Ok(true);
-    }
-    // The pointer is tested first because it costs no read, and the Make
-    // was read once already.
-    let sony_pointer = private_pointer(tree).is_some();
-    Ok(sony_pointer && make_starts_with(src, tree, HASSELBLAD)?)
+    // The pointer is tested before the Hasselblad Make because it costs no
+    // read, and the Make was read once already.
+    let by_make = make_starts_with(src, tree, sony::MakerNote::MAKE)?
+        || (private_pointer(tree).is_some() && make_starts_with(src, tree, HASSELBLAD)?);
+    Ok(by_make && !is_picture(src, tree)?)
 }
 
 /// The rule of the one tag this reader reads itself: IFD0's
@@ -193,8 +203,9 @@ mod tests {
         WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
     };
     use crate::container::tiff::tags::{
-        CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL, MAKE, MAKER_NOTE,
-        SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS, WHITE_BALANCE as EXIF_WHITE_BALANCE,
+        BITS_PER_SAMPLE, CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL,
+        MAKE, MAKER_NOTE, NEW_SUBFILE_TYPE, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,
+        STRIP_BYTE_COUNTS, STRIP_OFFSETS, WHITE_BALANCE as EXIF_WHITE_BALANCE,
     };
     use crate::container::tiff::{Block, walk};
     use crate::entries::Value;
@@ -202,10 +213,11 @@ mod tests {
     use crate::formats::makernote::sony::{
         ELECTRONIC_FRONT_CURTAIN, FINE_TUNE, FOCUS_LOCATION, FOCUS_MODE, WHITE_BALANCE,
     };
-    use crate::formats::testing::{Src, file};
+    use crate::formats::testing::{Src, file, read};
     use crate::geometry::{Point, Size};
     use crate::rational::SignedRational;
     use crate::tiff_builder::{BYTE, IfdId, ORDERS, Order, RawValue, TiffBuilder, UNDEFINED};
+    use crate::tiff_picture::{self, Sample};
     use std::io::Cursor;
 
     /// Whether the ARW reader claims the file that `build` describes.
@@ -318,6 +330,68 @@ mod tests {
                 .ascii(ifd, MAKE, "SONY")
                 .byte(ifd, DNG_VERSION, &[1, 4, 0, 0])
                 .byte(ifd, DNG_PRIVATE_DATA, &[0; 32]);
+        }));
+    }
+
+    /// Whether the ARW reader claims the Exif standard's sample
+    /// uncompressed file under the Make `make`, once `change` has changed
+    /// it.
+    fn claimed_picture(make: &str, change: impl FnOnce(&mut Sample)) -> bool {
+        let mut picture = tiff_picture::sample(make, "Example");
+        change(&mut picture);
+        let (mut src, tree) = read(picture.bytes());
+        claims(&mut src, &tree).unwrap()
+    }
+
+    #[test]
+    fn a_tiff_picture_from_a_sony_camera_is_not_claimed() {
+        // The picture itself in IFD0, under Sony's Make.
+        assert!(!claimed_picture("SONY", |_| {}));
+    }
+
+    #[test]
+    fn a_tiff_picture_with_a_hasselblad_make_and_the_pointer_is_not_claimed() {
+        // The second way into the claim ends the same way.
+        assert!(!claimed_picture("HASSELBLAD", |picture| {
+            picture
+                .builder
+                .byte(picture.ifd0, DNG_PRIVATE_DATA, &PRIVATE_POINTER);
+        }));
+    }
+
+    #[test]
+    fn a_file_whose_first_ifd_is_a_reduced_copy_is_claimed() {
+        // The same files with the mark IFD0 has in an ARW: it says it is a
+        // copy.
+        assert!(claimed_picture("SONY", |picture| {
+            picture.builder.long(picture.ifd0, NEW_SUBFILE_TYPE, &[1]);
+        }));
+        assert!(claimed_picture("HASSELBLAD", |picture| {
+            picture
+                .builder
+                .long(picture.ifd0, NEW_SUBFILE_TYPE, &[1])
+                .byte(picture.ifd0, DNG_PRIVATE_DATA, &PRIVATE_POINTER);
+        }));
+    }
+
+    #[test]
+    fn a_file_whose_first_ifd_holds_14_bit_samples_or_no_strips_is_claimed() {
+        // An SRF's IFD0 holds its raw data: 14-bit samples, and no strips.
+        // Each of the two alone makes the file no picture.
+        assert!(claimed_picture("SONY", |picture| {
+            let ifd0 = picture.ifd0;
+            picture.builder.remove(ifd0, BITS_PER_SAMPLE).short(
+                ifd0,
+                BITS_PER_SAMPLE,
+                &[14, 14, 14],
+            );
+        }));
+        assert!(claimed_picture("SONY", |picture| {
+            let ifd0 = picture.ifd0;
+            picture
+                .builder
+                .remove(ifd0, STRIP_OFFSETS)
+                .remove(ifd0, STRIP_BYTE_COUNTS);
         }));
     }
 

@@ -11,6 +11,9 @@ comes from. The code is written from these pages
   SR2 and ARQ.
 - [jpeg/](jpeg/README.md): the JPEG files cameras write, with their
   Exif and MPF data.
+- [tiff/](tiff/README.md): the TIFF pictures some cameras write in
+  place of a JPEG, and how one is told from a raw file. raw-files does
+  not read them yet.
 
 Each folder's README lists its pages and says where to start.
 
@@ -51,10 +54,11 @@ A claim in the notes carries a tag that says where it comes from:
 Where a sample contradicts a source, the pages follow the sample and
 record the disagreement.
 
-The READMEs of the three folders give the tags in these same words:
+The READMEs of the four folders give the tags in these same words:
 [NEF](nef/README.md#confidence-tags),
-[ARW](arw/README.md#confidence-tags) and
-[JPEG](jpeg/README.md#confidence-tags). Each also says how its sample
+[ARW](arw/README.md#confidence-tags),
+[JPEG](jpeg/README.md#confidence-tags) and
+[TIFF](tiff/README.md#confidence-tags). Each also says how its sample
 files are cited. A page beside the folders that uses the tags uses them
 in this meaning. A page that gives the tags a meaning of its own says so
 at its top.

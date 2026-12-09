@@ -35,14 +35,22 @@ use std::fmt;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum Format {
-    /// Nikon NEF, including the NRW files of Coolpix cameras: a TIFF file,
-    /// not a DNG, whose first directory's Make names Nikon.
+    /// Nikon NEF, including the NRW files of Coolpix cameras: a TIFF file
+    /// whose first directory's Make names Nikon.
+    ///
+    /// Two kinds of TIFF file with that Make are not NEF files: a DNG,
+    /// and a TIFF picture. A TIFF picture is the uncompressed picture
+    /// some cameras write in place of a JPEG, and its first directory
+    /// holds the picture itself, where a NEF's holds a small copy.
     Nef,
     /// Sony ARW, with the SRF and SR2 files of Sony's earliest bodies and
-    /// the ARQ pixel-shift composites made by Sony's software: a TIFF file,
-    /// not a DNG, whose first directory's Make names Sony, or names
-    /// Hasselblad for the Sony-built Hasselblad bodies (the Lunar among
-    /// them), which write Sony's structure.
+    /// the ARQ pixel-shift composites made by Sony's software: a TIFF file
+    /// whose first directory's Make names Sony, or names Hasselblad for
+    /// the Sony-built Hasselblad bodies (the Lunar among them), which
+    /// write Sony's structure.
+    ///
+    /// A DNG and a TIFF picture are not ARW files, whatever their Make,
+    /// as for [`Nef`](Self::Nef).
     Arw,
     /// JPEG: a JPEG file as a camera writes it beside its raw files or
     /// instead of them, or as an editor exports it. It holds no raw data.

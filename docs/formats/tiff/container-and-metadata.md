@@ -1,0 +1,291 @@
+# TIFF pictures: the container and the metadata
+
+What a TIFF picture is, and how raw-files tells one from a raw file.
+Back to [the TIFF overview](README.md).
+
+Claims carry the confidence tags of the TIFF notes
+([README](README.md#confidence-tags)), which also says how files are
+cited. Numbers in brackets point to the
+[Sources](licenses-and-references.md#sources) of the references page.
+
+raw-files refuses a TIFF picture as a file of an unknown format. Reading
+one is planned
+([#302](https://github.com/kuolas/raw-files/issues/302)); this page
+will then say what raw-files reads from it.
+
+## Contents
+
+1. [The Exif uncompressed file](#1-the-exif-uncompressed-file)
+2. [How a picture is told from a raw file](#2-how-a-picture-is-told-from-a-raw-file)
+
+## 1. The Exif uncompressed file
+
+### 1.1 What the standard defines
+
+The Exif standard defines two kinds of picture file. A compressed file
+is a JPEG, with the camera's data in its Exif segment
+([the JPEG notes](../jpeg/README.md)). An uncompressed file is a TIFF
+6.0 file that holds the picture as plain pixels. [1]
+
+- **The picture is in the first IFD**, which the standard calls the 0th
+  IFD. It is stored in one of two forms TIFF 6.0 defines: RGB, as its
+  "RGB Full Color Images" (Section 6, p. 24), or YCbCr, as its "YCbCr
+  Images" (Section 21, p. 89). [1] (4.5.1, p. 17) [2] **[P]**
+- **Each sample is 8 bits.** RGB is sampled 4:4:4, and YCbCr 4:2:2 or
+  4:2:0. [1] (4.4.3, p. 15) **[P]**
+- **The pixels run in rows from the top**, each row from left to right.
+  [1] (4.4.4, p. 16) **[P]**
+- **The file's parts follow one another** in this order: the header, the
+  0th IFD and its values, the 1st IFD and its values, the thumbnail's
+  pixels, then the picture's. As in TIFF, where an IFD's values lie is
+  not fixed. [1] (4.5.2, pp. 18 to 19, Figure 6) **[P]**
+- **The camera's data is where a JPEG's Exif segment has it**: the
+  standard tags in the 0th IFD, and the Exif IFD behind its pointer.
+  [1] (4.5.2, p. 18) **[P]**
+- **A YCbCr file adds three tags**: YCbCrCoefficients, YCbCrSubSampling
+  and YCbCrPositioning. Everything else is recorded as in an RGB file.
+  [1] (4.5.3, p. 20) **[P]**
+- **The thumbnail is in the 1st IFD**, which the 0th IFD's next-IFD
+  pointer leads to. A file need not have one, and then the pointer is
+  zero. Beside an uncompressed picture, the thumbnail "shall not be
+  recorded as JPEG compressed data": it is plain pixels too, in RGB or
+  YCbCr. [1] (4.5.2, p. 19; 4.5.8, p. 25; Table 3, p. 26) **[P]**
+- **PixelXDimension and PixelYDimension belong to a compressed file.**
+  The standard calls each "specific to compressed data", and says that
+  it "shall not exist in an uncompressed file". [1] (4.6.6.3.1 and
+  4.6.6.3.2, p. 48) **[P]**
+- **The file's name ends in `.TIF`.** [1] (4.8.3.1, p. 119) **[P]**
+
+The standard's Annex A.1 gives a sample RGB file, entry by entry. It is
+informative, not a rule. [1] (Tables 39 and 40, pp. 182 to 185) **[P]**
+
+| Part | What the sample holds |
+|---|---|
+| The header | Big-endian (`MM`), with the 0th IFD at offset 8 |
+| The 0th IFD | 20 entries. The picture is 640 by 480: ImageWidth and ImageLength (LONG), BitsPerSample 8, 8, 8, Compression 1, PhotometricInterpretation 2, SamplesPerPixel 3 and PlanarConfiguration 1. Its pixels lie in 96 strips of 5 rows, 9,600 bytes each (StripOffsets, RowsPerStrip, StripByteCounts). The other entries are ImageDescription, Make, Model, Orientation, XResolution, YResolution, ResolutionUnit, DateTime, Copyright and the Exif IFD's pointer. There is no NewSubfileType |
+| The Exif IFD | 8 entries: ExifVersion, DateTimeOriginal, DateTimeDigitized, the three SubSecTime tags, FlashpixVersion and ColorSpace. Neither PixelXDimension nor PixelYDimension |
+| The 1st IFD | 13 entries: a thumbnail of 80 by 60 in the same form, in one strip of 14,400 bytes |
+| The pixels | The thumbnail's, then the picture's |
+
+The tests build this file
+([`tests/support/tiff_picture.rs`](../../../tests/support/tiff_picture.rs)).
+Annex A.2 gives a YCbCr sample the same way (Tables 41 and 42, from
+p. 185). No test builds it.
+
+### 1.2 What Nikon's manual says
+
+The D300S is one of the Nikon bodies that write such a file. Its manual
+says [3] **[P]**:
+
+- **The image quality TIFF (RGB)** records an uncompressed TIFF in RGB,
+  at 8 bits a channel (p. 68).
+- **The file's extension is `.TIF`** (p. 258).
+- **The picture has one of the camera's three sizes**: 4,288 by 2,848,
+  3,216 by 2,136 or 2,144 by 1,424 (p. 71).
+- **A file takes about 36.6 MB, 20.6 MB or 9.3 MB** at those sizes
+  (p. 394). Width times height times 3 bytes gives 36.6, 20.6 and 9.2
+  MB. **[I]**
+- **A TIFF taken in the Adobe RGB color space embeds an ICC profile**
+  (p. 167).
+
+No D300S file was read, so nothing here says how the D300S lays its
+file out.
+
+### 1.3 One file a D810 wrote
+
+I read the directories of one TIFF that a Nikon D810 wrote, on 8
+December 2026. Its Software is `Ver.1.00`. The
+[README](README.md#confidence-tags) says why the file has no name here.
+It is laid out as the standard says. **[F]**
+
+| Part | What the D810 file holds |
+|---|---|
+| The header | Little-endian, with IFD0 at offset 8 |
+| IFD0 | 23 entries. The picture is 7,360 by 4,912, with BitsPerSample 8, 8, 8, Compression 1 and PhotometricInterpretation 2. Its pixels are one strip of 4,912 rows and 108,456,960 bytes, which is 7,360 × 4,912 × 3, at offset 6,819,840. Among the other entries: Make, Model, Orientation, Software, DateTime, Artist, Copyright, an XMP packet of 12,288 bytes (tag 0x02BC, type BYTE), and the pointers to the Exif and GPS IFDs. There is no NewSubfileType and no SubIFDs tag |
+| The Exif IFD | 36 entries, with a MakerNote and neither PixelXDimension nor PixelYDimension |
+| The MakerNote | 6,748,688 bytes at offset 71,152, in the layout NEF files use: `Nikon`, a version of 2.11 and a TIFF header of its own. Its IFD has 60 entries. Its PreviewIFD (tag 0x0011) holds a baseline JPEG of 640 by 424, 134,377 bytes long. The MakerNote ends where the picture starts |
+| IFD1 | 13 entries: a thumbnail of 160 by 120, with BitsPerSample 8, 8, 8, Compression 1 and PhotometricInterpretation 2, in one strip of 57,600 bytes at offset 13,552. There is no NewSubfileType |
+| The file | 115,276,800 bytes |
+
+Two things differ from the standard's sample, and neither breaks it.
+The picture is one strip, where the sample has 96. And the file holds a
+JPEG of the picture, inside the MakerNote, where a NEF of the same
+maker keeps one too
+([the NEF notes](../nef/container-and-previews.md#21-where-the-makernotes-preview-lies)).
+
+## 2. How a picture is told from a raw file
+
+### 2.1 Why the Make is not enough
+
+A NEF and an ARW are TIFF files. raw-files takes a TIFF file for a NEF
+when the Make of its first IFD starts with `NIKON`, and for an ARW when
+it starts with `SONY`, unless the file is a DNG. A TIFF picture carries
+its camera's Make too. So the Make cannot tell a camera's picture from
+its raw file, and what the IFDs describe must.
+
+A file built as the standard's sample, under the Make `NIKON
+CORPORATION`, opened as a NEF before raw-files asked more than the
+Make, and under `SONY` as an ARW
+([#301](https://github.com/kuolas/raw-files/issues/301)).
+
+### 2.2 The four points
+
+A TIFF file is a picture when all four hold. A NEF or an ARW is claimed
+only when its file is no picture.
+
+1. **It is not a DNG.** A DNG holds DNGVersion in its first IFD, and is
+   a raw file by that tag.
+2. **The first IFD describes a picture stored as plain pixels:**
+   - its image is not compressed: Compression is 1, or missing;
+   - its samples are RGB or YCbCr: PhotometricInterpretation is 2 or 6;
+   - a pixel is three samples of 8 bits: SamplesPerPixel is 3, and
+     BitsPerSample is 8, 8, 8;
+   - it is stored in strips: it has a StripOffsets tag, and no tile
+     tag;
+   - it is not marked as a reduced copy of another image:
+     NewSubfileType is missing, or its bit 0 is clear;
+   - it has a width and a height above zero.
+3. **No other IFD describes raw data.** An IFD does when:
+   - its samples are a color filter array, or the four-sample raw of
+     Sony's ARQ files (PhotometricInterpretation 32803 or 32892);
+   - its samples are wider than 8 bits;
+   - it is stored in tiles;
+   - it says it is the full-resolution image (NewSubfileType 0).
+
+   The Exif, GPS and Interoperability IFDs hold no image and are not
+   asked.
+4. **The Exif IFD's PixelXDimension and PixelYDimension, where it holds
+   both, equal the first IFD's width and height.**
+
+raw-files asks point 4 before point 3: its two tags are held in their
+entries, so it reads nothing more from the file.
+
+Each point has its reason:
+
+- **Point 2 is the standard's definition**
+  ([section 1.1](#11-what-the-standard-defines)). TIFF 6.0 gives a
+  missing Compression the value 1 (Section 8, p. 31). It makes bit 0 of
+  NewSubfileType the mark of "a reduced-resolution version of another
+  image in this TIFF file", and 0 its default (Section 8, p. 36). [2]
+  **[P]** So a first IFD that records 0 says what one without the tag
+  says, and only bit 0 counts. **[I]**
+- **A raw file's first IFD fails point 2.** In every NEF, NRW, ARW, ARQ
+  and SR2 file measured it is marked as a reduced copy. In the one SRF
+  file it holds 14-bit samples and no strips. **[F]**
+  ([section 2.4](#24-the-measurement))
+- **Point 3 is for a raw file whose first IFD is a small picture that
+  is not marked as a copy.** The Mamiya ZD file (562) has a first IFD
+  of 144 by 192 in 8-bit RGB with NewSubfileType 0. Its first SubIFD
+  is a color filter array of 4,016 by 5,344. **[F]**
+- **Point 4 is for a raw file whose other IFDs say nothing of its raw
+  data.** A Phase One IQ180 file (6392) has a first IFD of 644 by 480
+  in 8-bit RGB with NewSubfileType 0, and an Exif IFD that records
+  10,328 by 7,760. No IFD of its tree describes raw data. **[F]** The
+  standard gives the two tags to a compressed file alone, so a camera's
+  picture has neither. **[P]** A picture that holds them all the same,
+  with its own size, passes. **[I]**
+
+### 2.3 Tags that cannot be read
+
+Damage costs only what it touches.
+
+- **A tag of point 2 of another type or count is not read**, and then
+  the file is no picture. ImageWidth, ImageLength, SamplesPerPixel,
+  Compression, PhotometricInterpretation and NewSubfileType are each
+  read as one SHORT or LONG. BitsPerSample is read as three. Only a
+  missing Compression or NewSubfileType passes. Such a file may still
+  be claimed as a NEF or an ARW, as it was before.
+- **StripOffsets and the tile tags count by their presence**, whatever
+  their type. Whether the strips hold the pixels they should is not
+  asked.
+- **An IFD of point 3 whose role cannot be read says nothing.** It is
+  one whose PhotometricInterpretation or NewSubfileType is not one
+  SHORT or LONG, with no other sign of raw data
+  ([tag-names.md, section 2](../tag-names.md#2-field-types)).
+- **So does an IFD whose BitsPerSample cannot be read**, such as one
+  over the cap on one value. A tile tag or NewSubfileType 0 beside it
+  does not change that.
+  - A color filter array or Sony's four-sample raw is the exception:
+    `is_raw` reads the PhotometricInterpretation first, and such an IFD
+    is raw data.
+  - The preview finder and the search for the raw size treat such an
+    IFD in the same way.
+- **A size tag of point 4 of another type or count is not held.** The
+  Exif IFD then does not hold both, and point 4 passes.
+
+### 2.4 The measurement
+
+I ran the four points on 8 December 2026, with raw-files' own readers,
+on every file that starts with a TIFF header. **[F]**
+
+| Files | TIFF files | Fail point 1 or 2 | Pass both, refused by 3 or 4 | Pictures |
+|---|---|---|---|---|
+| Public: my copy of [raw.pixls.us](https://raw.pixls.us/), every file | 1,084 | 1,034 | 50 | 0 |
+| My own: raw files picked to cover my cameras' bodies and settings | 192 | 192 | 0 | 0 |
+| My own: every file of my photo archive | 15,921 | 15,921 | 0 | 0 |
+
+Of the 1,084 public files, 279 are DNGs, and 458 of the 15,921 of my
+archive. Each of them fails point 2 as well, so point 1 decides for no
+file measured.
+
+The first IFD of the public raw files of the two formats raw-files
+reads, 498 files:
+
+| Files | Count | The first IFD |
+|---|---|---|
+| NEF | 277 | NewSubfileType 1 |
+| NRW | 12 | NewSubfileType 1 |
+| ARW | 206 | NewSubfileType 1 |
+| ARQ | 1 | NewSubfileType 1 |
+| SR2 | 1 | NewSubfileType 1 |
+| SRF | 1 | No NewSubfileType; BitsPerSample 14, 14, 14; no StripOffsets |
+
+The 50 public files that pass points 1 and 2 are raw files of four
+makers. Each has a first IFD in 8-bit RGB that is not marked as a
+reduced copy: NewSubfileType is 0 on 49 of them and 2 on one.
+
+| Maker | Files | The first IFD | Refused by | What refuses it |
+|---|---|---|---|---|
+| Phase One | 43 | 208 by 156 to 2,560 by 1,920 | Point 4 | The Exif IFD records another size: 10,328 by 7,760 on an IQ180 file (6392), 4,096 by 5,456 on a P25 file (7520), 11,664 by 8,750 on an iXM-100 file (3559) |
+| Leaf | 4 | 608 by 456 | Point 4 | The Exif IFD records 7,320 by 5,484 (file 1972) |
+| Mamiya | 1 | 144 by 192 | Point 3 | A SubIFD holds a color filter array (file 562). The Exif IFD has no size tags |
+| Canon | 2 | 288 by 192 | Points 3 and 4 | IFD1 holds 16-bit samples, and the Exif IFD records 2,464 by 1,648 (the EOS-1D file, 1958; the other is the EOS-1Ds file, 3194) |
+
+The 50 are named `.iiq` (35), `.tif` (14) and `.mef` (1). So a file's
+name does not tell a picture either: 12 Phase One raw files and the two
+Canon ones are named `.tif`.
+
+### 2.5 What the points do not see
+
+- **A raw format nobody measured** whose first IFD is a small picture
+  not marked as a copy, whose other IFDs describe no raw data, and
+  whose Exif IFD holds no size tags. Its file would be taken for a
+  small picture. **[I]**
+- **A TIFF of several pictures**, such as a scan of several pages. A
+  second full-resolution IFD is raw data to point 3, so the file is no
+  picture. Under a Nikon or a Sony Make it is claimed as a raw file.
+  **[I]**
+- **An editor's export that is not stored as a camera stores a
+  picture**: 16-bit samples, compressed pixels, or an alpha channel.
+  It fails point 2, so under a Nikon or a Sony Make it is claimed as a
+  raw file, as before
+  ([#303](https://github.com/kuolas/raw-files/issues/303)). **[I]**
+- **SubfileType**, the tag NewSubfileType replaced in TIFF 6.0, is not
+  asked: a first IFD marked as a reduced copy by SubfileType alone
+  passes point 2. None of the 1,084 public files and 192 of mine of
+  section 2.4 holds the tag in its first IFD. **[F]**
+- **Damage that takes out both marks of a raw file.** A NEF whose first
+  IFD loses its NewSubfileType entry to damage, and whose SubIFDs the
+  walk cannot follow, passes all four points and is refused. **[I]**
+- **An IFD the walk does not reach** is not asked by point 3: one behind
+  a damaged link, or deeper than the caller's `Limits` let the walk go.
+  A raw file that only point 3 refuses, as the Mamiya ZD file, then
+  passes. **[I]**
+- **A picture whose Exif IFD keeps the size tags of another picture**,
+  as an editor may leave them after scaling the pixels. Point 4 refuses
+  it. **[I]**
+- **No camera's TIFF picture went through the four points.** The D810
+  file's directories were read by a script
+  ([section 1.3](#13-one-file-a-d810-wrote)), and raw-files did not
+  open the file
+  ([open-questions.md](open-questions.md#1-facts-to-establish-from-files)).

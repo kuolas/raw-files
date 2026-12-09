@@ -1254,6 +1254,14 @@ does. An entry that can break a caller opens with **Breaking:**.
   LONG or IFD entry. So a pointer written as two SHORTs was read as its
   first SHORT. Every other value of a MakerNote already had its type
   and count checked.
+- Opening a file no longer takes a TIFF picture from a Nikon or a Sony
+  camera for a NEF or an ARW
+  ([#301](https://github.com/kuolas/raw-files/issues/301)). Some
+  cameras write a picture as an uncompressed TIFF file in place of a
+  JPEG, under the Make of their raw files. Such a file opened as a raw
+  file, with `Format::is_raw` true. Its picture was given as its raw
+  size, or no size at all. A NEF or an ARW is now told from such a
+  picture by what its directories describe, not by the Make alone.
 
 ## [0.10.0] - 2026-11-11
 
