@@ -418,3 +418,13 @@ preview, and the file still opens with its other previews:
 
 The color profile a TIFF picture may embed is not carried with the
 preview. The metadata gives the picture's color space.
+
+### 4.3 How large a picture is
+
+A picture of pixels is large: the D810's is 108,456,960 bytes. **[F]**
+A Nikon D850's or Z 7's, at 8256 by 5504, would be 136,323,072, more
+than 128 MiB. **[I]** `Limits::max_preview_bytes` caps how many bytes
+one preview may read, 256 MiB by default: a picture of up to 89 million
+pixels. A larger one is listed with the previews, and read under a
+raised cap. A caller that wants a small preview asks for one with
+`CameraFile::preview_at_least`.

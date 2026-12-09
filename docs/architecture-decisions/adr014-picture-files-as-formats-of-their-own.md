@@ -506,7 +506,7 @@ the XMP and IPTC segments.
   the whole file. Its bytes can run past the main image's end marker,
   through the MPF images and Sony's zeros, so a check that a preview ends
   with an end marker must allow what follows it.
-- A JPEG larger than the limit on preview bytes, 128 MiB by default,
+- A JPEG larger than the limit on preview bytes, 256 MiB by default,
   opens, but its own preview cannot be read without raising the limit.
 - An Exif segment whose TIFF header or IFD0 cannot be read costs the
   metadata, the thumbnail and the MakerNote's preview; the file and its
