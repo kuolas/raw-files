@@ -50,18 +50,19 @@ and which files give it.
   the ARW files of the Sony-built Hasselblad bodies.
 - **JPEG**, as a camera writes it beside its raw file or instead of it.
 - **TIFF**, the uncompressed picture some cameras write in place of a
-  JPEG: 8-bit RGB or YCbCr in strips, from any maker. An editor's
-  export opens too, with 16-bit samples, an alpha channel or compressed
-  pixels. Its picture and its thumbnail are previews, as the pixels the
-  file stores, when they are uncompressed 8-bit RGB with each pixel's
-  samples together, in one run of strips, and so are the JPEGs it
-  holds.
+  JPEG: 8-bit RGB or YCbCr in strips, from any maker. An editor's export
+  opens too: grayscale or CMYK, of 16-bit or 32-bit samples, with extra
+  samples such as an alpha channel, compressed, or in tiles unless it is
+  grayscale. Its picture and its thumbnail are previews, as the pixels
+  the file stores, when they are uncompressed 8-bit RGB with each
+  pixel's samples together, in one run of strips, and so are the JPEGs
+  it holds.
 
 Any other file, a DNG among them, is refused with an error. A TIFF of
-another form, such as an editor's grayscale or 32-bit export, is
+another form, such as an editor's bilevel or palette export, is
 refused too, but under a Nikon or a Sony Make it is still taken for a
-raw file ([#314](https://github.com/kuolas/raw-files/issues/314)). DNG, Canon and Fujifilm are planned, in the order the
-[roadmap](docs/ROADMAP.md#formats) gives.
+raw file when it is stored in strips. DNG, Canon and Fujifilm are
+planned, in the order the [roadmap](docs/ROADMAP.md#formats) gives.
 
 Where this page says *my own*, it is me, Alvaro Kuolas, who maintains
 raw-files. raw-files is checked on public sample files from

@@ -126,10 +126,11 @@ the one a tag's definition gives.
   is raw data.
 - **The test for a TIFF picture reads five more the same way**:
   ImageWidth, ImageLength and SamplesPerPixel in the first IFD, and
-  PixelXDimension and PixelYDimension in the Exif IFD. It reads
-  BitsPerSample as exactly three or four SHORTs or LONGs, as many as
-  SamplesPerPixel says, and does not read Compression. One of another
-  type or count is not read
+  PixelXDimension and PixelYDimension in the Exif IFD. A missing
+  SamplesPerPixel is 1, as TIFF 6.0 has it. It reads BitsPerSample as
+  SHORTs or LONGs only when they are as many as SamplesPerPixel says, at
+  most eight, and does not read Compression. One of another type or
+  count is not read
   ([the TIFF notes, section 2.3](tiff/container-and-metadata.md#23-tags-that-cannot-be-read)).
   These six were not part of the count below.
 - **The preview finder reads a JPEG stored as one strip the same way**:

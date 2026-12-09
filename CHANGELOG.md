@@ -1014,31 +1014,34 @@ does. An entry that can break a caller opens with **Breaking:**.
 - TIFF pictures open, as `Format::Tiff`: the uncompressed pictures some
   cameras write in place of a JPEG, and editors' exports
   ([#302](https://github.com/kuolas/raw-files/issues/302),
-  [#303](https://github.com/kuolas/raw-files/issues/303)). The Exif
+  [#303](https://github.com/kuolas/raw-files/issues/303),
+  [#314](https://github.com/kuolas/raw-files/issues/314)). The Exif
   standard calls a camera's an uncompressed file.
-  - A file is one when its first directory holds the picture itself, in
-    strips, and nothing in it describes raw data. Any maker's file
-    opens.
-  - The picture is RGB or YCbCr, three samples to a pixel or four with
-    an alpha channel, all of 8 bits or all of 16, compressed or not. So
-    an editor's export of 16-bit samples, compressed or with an alpha
-    channel opens as TIFF under a Nikon or a Sony Make, not as a NEF or
-    an ARW ([#303](https://github.com/kuolas/raw-files/issues/303)).
+  - A file is one when its first directory holds the picture itself,
+    and nothing in it describes raw data. Any maker's file opens.
+  - The picture is grayscale, RGB, YCbCr or CMYK, with up to four
+    samples beyond the colors', such as an alpha channel, all of 8, 16
+    or 32 bits. It is compressed or not, in strips, or in tiles unless
+    it is grayscale. So an editor's export of these shapes opens as
+    TIFF under a Nikon or a Sony Make, not as a NEF or an ARW
+    ([#303](https://github.com/kuolas/raw-files/issues/303),
+    [#314](https://github.com/kuolas/raw-files/issues/314)).
   - Its metadata is read as a JPEG's: the standard tags and, from a
     Nikon or a Sony camera, the MakerNote. The image size is the
     picture's, and there is no raw size.
   - Its previews are its picture and its thumbnail, as the pixels the
     file stores (`PreviewFormat::Rgb8`), and the JPEGs it holds, such as
     the small one in a Nikon MakerNote. A picture stored as one JPEG
-    stream is a JPEG preview. A picture of 16-bit samples, compressed in
-    another way, with an alpha channel, in YCbCr, in planes of one
+    stream is a JPEG preview. A picture whose pixels are not three 8-bit
+    RGB samples, compressed in another way, in tiles, in planes of one
     sample each, or in strips that do not follow one another, is no
     preview, and the file still opens. Such a file may have no preview
     at all.
-  - A grayscale, CMYK, 32-bit or tiled TIFF is no TIFF picture, nor one
-    of five samples or more to a pixel. It is refused as before, but
-    under a Nikon or a Sony Make it is still taken for a NEF or an ARW
-    ([#314](https://github.com/kuolas/raw-files/issues/314)).
+  - A bilevel, palette or CIE L\*a\*b\* TIFF is no TIFF picture, nor one
+    of five or more samples beyond its colors'. It is refused as
+    before. Under a Nikon or a Sony Make it is still taken for a NEF or
+    an ARW when its first directory is in strips, and refused when it
+    is in tiles.
 - `PreviewFormat::Rgb8` is a preview of pixels, as the file stores them,
   where every preview was a JPEG stream
   ([#302](https://github.com/kuolas/raw-files/issues/302)):
@@ -1187,13 +1190,17 @@ does. An entry that can break a caller opens with **Breaking:**.
 - **Breaking:** opening a TIFF picture succeeds, as `Format::Tiff`
   ([#301](https://github.com/kuolas/raw-files/issues/301),
   [#302](https://github.com/kuolas/raw-files/issues/302),
-  [#303](https://github.com/kuolas/raw-files/issues/303)). 0.10.0
+  [#303](https://github.com/kuolas/raw-files/issues/303),
+  [#314](https://github.com/kuolas/raw-files/issues/314)). 0.10.0
   refused one with the `UnknownFormat` error. Under a Nikon or a Sony
   Make it opened one as a NEF or an ARW, with `Format::is_raw` true,
   and gave its picture as the raw size, or no size at all. A NEF or an
   ARW is now told from a picture by what its directories describe, not
   by the Make alone. A program that took every file that opens for a
-  raw file should ask `Format::is_raw`.
+  raw file should ask `Format::is_raw`. A TIFF file whose first
+  directory is in tiles and that is no picture is now refused with
+  `UnknownFormat` under a Nikon or a Sony Make too, where 0.10.0 opened
+  it as a NEF or an ARW.
 - **Breaking:** `PreviewFormat::mime_type` and `PreviewFormat::extension`
   return `Option<&'static str>`, `None` for pixels, which are no file of
   their own ([#302](https://github.com/kuolas/raw-files/issues/302)).

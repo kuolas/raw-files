@@ -7,28 +7,33 @@
 //! (`docs/formats/tiff/test-data.md`).
 //!
 //! Each file opens as `Format::Tiff`, whatever its Make, with no raw size
-//! and the picture's own size as its image size: the standard's sample
-//! as it is, under Nikon's, Sony's and another Make, with the
-//! NewSubfileType 0 an editor writes, in YCbCr, and with a Make longer
-//! than the cap on one value. Its metadata is its standard tags', with
-//! the XMP packet of its first directory. Its thumbnail and its picture
-//! are previews in `PreviewFormat::Rgb8`, whose bytes are the pixels as
-//! built; a picture in YCbCr is none. So is an editor's export of 16-bit
-//! samples, compressed with LZW or Deflate, or with an alpha channel,
-//! under Nikon's and Sony's Make, which opens as TIFF all the same; one
-//! stored as one JPEG stream is a JPEG preview. Under Nikon's Make its
-//! MakerNote is read: its small JPEG is a preview too, its focus point is
-//! kept when its frame has the picture's shape, and its JPEG quality and
-//! compression are not the file's, which holds no JPEG the camera wrote.
-//! The entries list the tree, then the MakerNote.
+//! and the picture's own size as its image size: the standard's sample as
+//! it is, under Nikon's, Sony's and another Make, with the NewSubfileType 0
+//! an editor writes, in YCbCr, and with a Make longer than the cap on one
+//! value. Its metadata is its standard tags', with the XMP packet of its
+//! first directory. Its thumbnail and its picture are previews in
+//! `PreviewFormat::Rgb8`, whose bytes are the pixels as built; a picture in
+//! YCbCr is none. So is an editor's export in 8-bit grayscale or CMYK, of
+//! 16-bit or 32-bit samples, compressed with LZW or Deflate, with an alpha
+//! channel, or in tiles with no strips, under Nikon's and Sony's Make,
+//! which opens as TIFF all the same; one stored as one JPEG stream is a
+//! JPEG preview. Under Nikon's Make its MakerNote is read: its small JPEG
+//! is a preview too, its focus point is kept when its frame has the
+//! picture's shape, and its JPEG quality and compression are not the
+//! file's, which holds no JPEG the camera wrote. The entries list the tree,
+//! then the MakerNote.
+//!
+//! Two kinds of built file are refused as of an unknown format: a tiled
+//! grayscale export under Nikon's and Sony's Make, and a grayscale
+//! picture behind an Olympus ORF header.
 
 mod support;
 
 use std::io::Cursor;
 
 use raw_files::{
-    CameraFile, Directory, Format, Limits, Options, Orientation, Point, Preview, PreviewFormat,
-    Size, Xmp,
+    CameraFile, Directory, ErrorKind, Format, Limits, Options, Orientation, Point, Preview,
+    PreviewFormat, Size, Xmp,
 };
 use support::nef::{PREVIEW_JPEG, Z9_FOCUS_CENTER, Z9_FOCUS_FRAME};
 use support::nikon_tiff::{NIKON, nikon_tiff};
@@ -56,6 +61,9 @@ const COMPRESSION: u16 = 0x0103;
 
 /// The SamplesPerPixel tag: 3 for RGB, 4 with an alpha channel.
 const SAMPLES_PER_PIXEL: u16 = 0x0115;
+
+/// The TileWidth tag, whose presence says the image is in tiles.
+const TILE_WIDTH: u16 = 0x0142;
 
 /// The StripOffsets tag: where each strip of the image starts.
 const STRIP_OFFSETS: u16 = 0x0111;
@@ -266,7 +274,37 @@ fn an_editors_export_under_a_raw_makers_make_opens_as_tiff() {
     // a NEF or an ARW. Its pixels are no preview of pixels, so its
     // thumbnail, 8-bit RGB as the sample's, is its one preview.
     type Change = fn(&mut tiff_picture::Sample);
-    let changes: [(&str, Change); 4] = [
+    let changes: [(&str, Change); 7] = [
+        ("8-bit grayscale", |sample| {
+            let ifd0 = sample.ifd0;
+            sample
+                .builder
+                .remove(ifd0, BITS_PER_SAMPLE)
+                .short(ifd0, BITS_PER_SAMPLE, &[8])
+                .remove(ifd0, SAMPLES_PER_PIXEL)
+                .short(ifd0, SAMPLES_PER_PIXEL, &[1])
+                .remove(ifd0, PHOTOMETRIC_INTERPRETATION)
+                .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[1]);
+        }),
+        ("CMYK", |sample| {
+            let ifd0 = sample.ifd0;
+            sample
+                .builder
+                .remove(ifd0, BITS_PER_SAMPLE)
+                .short(ifd0, BITS_PER_SAMPLE, &[8, 8, 8, 8])
+                .remove(ifd0, SAMPLES_PER_PIXEL)
+                .short(ifd0, SAMPLES_PER_PIXEL, &[4])
+                .remove(ifd0, PHOTOMETRIC_INTERPRETATION)
+                .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[5]);
+        }),
+        ("32-bit samples", |sample| {
+            let ifd0 = sample.ifd0;
+            sample.builder.remove(ifd0, BITS_PER_SAMPLE).short(
+                ifd0,
+                BITS_PER_SAMPLE,
+                &[32, 32, 32],
+            );
+        }),
         ("16-bit samples", |sample| {
             let ifd0 = sample.ifd0;
             sample.builder.remove(ifd0, BITS_PER_SAMPLE).short(
@@ -313,6 +351,73 @@ fn an_editors_export_under_a_raw_makers_make_opens_as_tiff() {
                 "{what}"
             );
         }
+    }
+}
+
+#[test]
+fn a_tiled_rgb_export_under_a_raw_makers_make_opens_as_tiff() {
+    // RGB in tiles alone, no strips: a picture, though no NEF or ARW has a
+    // tiled first IFD. Its pixels are no preview; its thumbnail is.
+    for (make, model) in [(NIKON, "NIKON D7100"), ("SONY", "ILCE-7M2")] {
+        let mut sample = tiff_picture::sample(make, model);
+        let ifd0 = sample.ifd0;
+        sample
+            .builder
+            .remove(ifd0, STRIP_OFFSETS)
+            .remove(ifd0, STRIP_BYTE_COUNTS)
+            .long(ifd0, TILE_WIDTH, &[256])
+            .long(ifd0, 0x0143, &[256])
+            .long(ifd0, 0x0144, &[1024, 2048, 3072, 4096, 5120, 6144])
+            .long(ifd0, 0x0145, &[196_608; 6]);
+        let file = open(sample.bytes());
+        assert_a_picture(&file, PICTURE, make);
+        assert_eq!(shapes(file.previews()), [pixels(PICTURE)[0]], "{make}");
+    }
+}
+
+#[test]
+fn a_tiled_grayscale_export_under_a_raw_makers_make_is_refused() {
+    // Grayscale in tiles is no picture, as a Leaf MOS raw file holds its
+    // raw data so, and no NEF or ARW has a tiled first IFD: the file is
+    // refused, not taken for a raw file by its Make.
+    for (make, model) in [(NIKON, "NIKON D7100"), ("SONY", "ILCE-7M2")] {
+        let mut sample = tiff_picture::sample(make, model);
+        let ifd0 = sample.ifd0;
+        sample
+            .builder
+            .remove(ifd0, BITS_PER_SAMPLE)
+            .short(ifd0, BITS_PER_SAMPLE, &[16])
+            .remove(ifd0, SAMPLES_PER_PIXEL)
+            .short(ifd0, SAMPLES_PER_PIXEL, &[1])
+            .remove(ifd0, PHOTOMETRIC_INTERPRETATION)
+            .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[1])
+            .long(ifd0, TILE_WIDTH, &[256]);
+        let err = CameraFile::from_reader(Cursor::new(sample.bytes())).expect_err(make);
+        assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{make}");
+    }
+}
+
+#[test]
+fn an_orf_shaped_picture_is_no_tiff_file() {
+    // Olympus ORF files keep their raw data in their first IFD as one
+    // 16-bit grayscale sample in strips, the shape of an editor's
+    // grayscale picture; only their header's number, not 42, tells them
+    // apart, and the TIFF container refuses it. Should it accept that
+    // number one day, the picture test must ask for 42.
+    for magic in [0x4F52, 0x5352] {
+        let mut sample = tiff_picture::sample("OLYMPUS IMAGING CORP.", "E-M5");
+        let ifd0 = sample.ifd0;
+        sample
+            .builder
+            .magic(magic)
+            .remove(ifd0, BITS_PER_SAMPLE)
+            .short(ifd0, BITS_PER_SAMPLE, &[16])
+            .remove(ifd0, SAMPLES_PER_PIXEL)
+            .short(ifd0, SAMPLES_PER_PIXEL, &[1])
+            .remove(ifd0, PHOTOMETRIC_INTERPRETATION)
+            .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[1]);
+        let err = CameraFile::from_reader(Cursor::new(sample.bytes())).expect_err("ORF");
+        assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{magic:#06X}");
     }
 }
 

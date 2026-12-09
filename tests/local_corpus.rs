@@ -40,13 +40,13 @@
 //!   named as a TIFF that raw-files refuses as a file of an unknown format,
 //!   which is no TIFF picture, such as a raw file of another maker named
 //!   `.tif`; a file that opens as TIFF whose picture is not among its
-//!   previews, as a picture of 16-bit samples, compressed other than as
-//!   one JPEG stream, with an alpha channel, in YCbCr, in planes or in
-//!   strips that are not one run (below), with no preview at all included; a preview longer than the
-//!   default cap on preview bytes, which the default limits refuse to
-//!   read; and a file named as a TIFF that opens as a raw format with no
-//!   preview, as an editor's grayscale export under a Nikon or a Sony Make
-//!   does, which raw-files takes for a raw file;
+//!   previews, as a picture whose pixels are not three 8-bit RGB samples,
+//!   compressed other than as one JPEG stream, in tiles, in planes or in
+//!   strips that are not one run (below), with no preview at all included;
+//!   a preview longer than the default cap on preview bytes, which the
+//!   default limits refuse to read; and a file named as a TIFF that opens
+//!   as a raw format with no preview, as an editor's bilevel export under a
+//!   Nikon or a Sony Make does, which raw-files takes for a raw file;
 //! - every entry's value can be read;
 //! - the camera's text to show follows its rules (below);
 //! - the lens's text built from its range equals the lens model the file
@@ -141,8 +141,8 @@
 //! Every one is read and checked, not only the largest, as a NEF's
 //! thumbnail of pixels is its smallest: last, after the bytes read for
 //! the largest are counted. A file that opens as TIFF has its picture
-//! among its previews, but for a picture of 16-bit samples, compressed
-//! other than as one JPEG stream, with an alpha channel, in YCbCr, in
+//! among its previews, but for a picture whose pixels are not three 8-bit
+//! RGB samples, compressed other than as one JPEG stream, in tiles, in
 //! planes or in strips that are not one run, which is no preview
 //! (`docs/formats/tiff/container-and-metadata.md`, section 4): such a file is counted, not failed, whatever previews it
 //! has.
@@ -2574,8 +2574,8 @@ struct Tally {
     refused_tiff: usize,
     no_preview: usize,
     /// Files that opened as TIFF whose picture is not among their previews,
-    /// none at all included: a picture of 16-bit samples, compressed other
-    /// than as one JPEG stream, with an alpha channel, in YCbCr, in planes
+    /// none at all included: a picture whose pixels are not three 8-bit RGB
+    /// samples, compressed other than as one JPEG stream, in tiles, in planes
     /// or in strips that are not one run is no preview. Printed, not asserted: no camera file of any of
     /// these kinds has been measured, and a person reads the count.
     tiff_picture_not_a_preview: usize,
@@ -2586,7 +2586,7 @@ struct Tally {
     /// the file holds it, and a caller raises the cap to read it.
     preview_over_cap: usize,
     /// Files whose extension names TIFF that opened as a raw format with no
-    /// preview: an editor's grayscale export under a Nikon or a Sony Make,
+    /// preview: an editor's bilevel export under a Nikon or a Sony Make,
     /// which raw-files takes for a raw file. Printed, not asserted: a raw
     /// file renamed `.tif` has its previews.
     named_tiff_raw_without_preview: usize,
@@ -3508,7 +3508,7 @@ fn main_image_end(bytes: &[u8]) -> Option<usize> {
 /// format is counted apart, not as a failure. So is a file that opens as
 /// TIFF and whose picture is not among its previews; a largest preview
 /// longer than the default cap on preview bytes; and a file named as a TIFF
-/// that opens as a raw format with no preview, as an editor's grayscale
+/// that opens as a raw format with no preview, as an editor's bilevel
 /// export under a Nikon Make does.
 fn check(path: &Path, named: Format, tally: &mut Tally) {
     let (Ok(file), Ok(metadata)) = (File::open(path), fs::metadata(path)) else {
@@ -6329,7 +6329,7 @@ fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothi
     // whose picture is smaller than its MakerNote's JPEG, and still among
     // its previews; one in YCbCr, whose picture is no preview, though its
     // thumbnail is; a TIFF file of no format raw-files reads, as a Canon
-    // raw file named `.tif` is; and an editor's grayscale export the NEF
+    // raw file named `.tif` is; and an editor's bilevel export the NEF
     // reader takes.
     let dir = env::temp_dir().join(format!("raw-files-corpus-tiff-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -6356,20 +6356,21 @@ fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothi
         .long(ifd0, 0x00FE, &[1]);
     fs::write(&refused, builder.build().bytes).unwrap();
 
-    // An editor's grayscale export under Nikon's Make, of one 16-bit
-    // sample, which the NEF reader still takes: its first IFD fails the
-    // picture's point 2, which asks for RGB or YCbCr. With its 8-bit
+    // An editor's bilevel export under Nikon's Make, of one 1-bit sample,
+    // which the NEF reader still takes: its first IFD fails the picture's
+    // point 2, which asks for samples of 8, 16 or 32 bits. With its 8-bit
     // thumbnail, the NEF reader gives that as its preview, as it gives a
     // NEF's; without one, it has none, which is counted.
-    let mut gray = support::tiff_picture::sample("NIKON CORPORATION", "NIKON D7100");
-    gray.builder
-        .remove(gray.ifd0, 0x0102)
-        .short(gray.ifd0, 0x0102, &[16])
-        .remove(gray.ifd0, 0x0115)
-        .short(gray.ifd0, 0x0115, &[1])
-        .remove(gray.ifd0, 0x0106)
-        .short(gray.ifd0, 0x0106, &[1]);
-    let bytes = gray.bytes();
+    let mut bilevel = support::tiff_picture::sample("NIKON CORPORATION", "NIKON D7100");
+    bilevel
+        .builder
+        .remove(bilevel.ifd0, 0x0102)
+        .short(bilevel.ifd0, 0x0102, &[1])
+        .remove(bilevel.ifd0, 0x0115)
+        .short(bilevel.ifd0, 0x0115, &[1])
+        .remove(bilevel.ifd0, 0x0106)
+        .short(bilevel.ifd0, 0x0106, &[0]);
+    let bytes = bilevel.bytes();
     let with_thumbnail = CameraFile::from_bytes(&bytes).unwrap();
     assert_eq!(with_thumbnail.format(), Format::Nef);
     let previews: Vec<_> = with_thumbnail
@@ -6388,8 +6389,8 @@ fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothi
         )]
     );
     let export = dir.join("export.tif");
-    gray.builder.next(gray.ifd0, None);
-    fs::write(&export, gray.bytes()).unwrap();
+    bilevel.builder.next(bilevel.ifd0, None);
+    fs::write(&export, bilevel.bytes()).unwrap();
 
     let mut tally = Tally::default();
     for path in [&picture, &nikon, &ycbcr, &refused, &export] {

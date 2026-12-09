@@ -229,12 +229,12 @@ or one that no format claims, is `UnknownFormat`.
 The TIFF container's list holds NEF, ARW and TIFF. Each claim asks
 `is_picture`, which tells a TIFF picture from a raw file by what the
 IFDs describe. TIFF claims a picture, whatever its Make. NEF and ARW
-claim only a file that is neither a picture nor a DNG, and tell it
-apart by its Make. So no file is claimed by two formats, and the order
-does not decide. A NEF's Make starts with `NIKON`. An ARW's starts with
-`SONY`, or with `HASSELBLAD` beside IFD0's pointer to Sony's private
-directory, SR2Private.
-Each reader finds the previews with `tiff_previews`:
+claim only a file that is neither a picture nor a DNG, and whose first
+IFD is not in tiles, and tell it apart by its Make. So no file is
+claimed by two formats, and the order does not decide. A NEF's Make
+starts with `NIKON`. An ARW's starts with `SONY`, or with `HASSELBLAD`
+beside IFD0's pointer to Sony's private directory, SR2Private. Each
+reader finds the previews with `tiff_previews`:
 
 - the JPEGs the IFDs and the MakerNote declare;
 - the pixels of every IFD that is not raw data, and of a TIFF
