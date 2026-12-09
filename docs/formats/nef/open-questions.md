@@ -79,7 +79,8 @@ checked.
   bytes at 3,688 on file 1786, and both files were read **[F]**. The D1
   (file 201, not in the CI set) has no PreviewIFD and no JPEG at all: its
   only image besides the raw is the 160×120 uncompressed strip of IFD0,
-  so it opens with no preview **[F]**. The D100's MakerNote preview, its
+  so it opens with that thumbnail of pixels as its only preview **[F]**
+  ([container-and-previews.md, section 7.3](container-and-previews.md#73-the-thumbnail-of-pixels)). The D100's MakerNote preview, its
   only JPEG, is 570×375 (file 2996).
 - **Coolscan NEF.** The exact structure of a scanner NEF, and which IFD holds
   NikonScanIFD (0x0E10).

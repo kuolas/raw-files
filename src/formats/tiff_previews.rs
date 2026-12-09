@@ -3,23 +3,26 @@
 //! The preview finder that the TIFF-based formats share, raw and picture, and
 //! the JPEG format, whose Exif segment holds a TIFF structure. It finds the
 //! JPEG previews a camera embedded in a file, and measures each from its own
-//! frame header; and the previews a file stores as pixels.
+//! frame header; and the previews a file stores as pixels, such as a NEF's
+//! thumbnail.
 //!
 //! A TIFF-based RAW file describes each of its images with an IFD: the raw
 //! sensor data, a full-size JPEG preview, a thumbnail. The formats differ
 //! in where they put which, but a preview is told from the rest the same
 //! way in all of them. So [`find`] does it once, over the whole tree, and a
 //! format adds only the candidates it knows of outside the tree, such as a
-//! preview its MakerNote points at. [`find`] takes two steps, which a
+//! preview its MakerNote points at. [`find`] takes four steps, which a
 //! format may also take apart:
 //!
-//! - [`tree_candidates`] gathers the candidates the tree's IFDs declare. It
-//!   skips every IFD that holds no image, describes raw data ([`is_raw`])
-//!   or cannot be read.
+//! - [`image_ifds`] picks, once, the IFDs of the tree that may hold a
+//!   preview: every IFD but those that hold no image, describe raw data
+//!   ([`is_raw`]) or cannot be read.
+//! - [`declared_candidates`] gathers the candidates those IFDs declare.
 //! - [`check`] keeps the candidates that hold a JPEG stream a viewer can
 //!   show, and measures each. A format may check candidates without a
 //!   tree: a JPEG file with no usable Exif segment still has the images of
 //!   its MPF list.
+//! - [`pixel_previews`] gives the previews those IFDs store as pixels.
 //!
 //! The finder also says when an IFD describes a picture stored as plain
 //! pixels ([`picture_size`]). Detection asks it of IFD0, to tell a TIFF
@@ -28,10 +31,12 @@
 //!
 //! Pixels are a preview too, in [`PreviewFormat::Rgb8`], when they lie in
 //! the file exactly as a caller reads them: uncompressed 8-bit RGB, one
-//! run of bytes ([`pixel_preview`]). [`tree_pixel_previews`] asks every IFD
-//! of a tree that is not raw data; the TIFF reader also asks IFD0, its
-//! picture, whatever [`is_raw`] says of it. A preview of pixels has no
-//! frame header: its size is its IFD's, which its length must bear out.
+//! run of bytes ([`pixel_preview`]). Most NEF files keep such a thumbnail
+//! in IFD0, and a JPEG's Exif segment may. [`pixel_previews`] asks every
+//! IFD of a tree that is not raw data; the TIFF reader also asks IFD0, its
+//! picture, whatever [`is_raw`] says of it. A preview of pixels
+//! has no frame header: its size is its IFD's, which its length must bear
+//! out.
 //!
 //! Every preview is shown upright by IFD0's Orientation ([`orientation`]).
 //! Nothing here trusts a size from a tag alone: a JPEG preview's size is
@@ -190,13 +195,22 @@ pub(crate) struct Candidate {
     pub length: u64,
 }
 
-/// Finds the JPEG previews of the TIFF-based file in `src`, whose IFDs are
-/// `tree`, and of the candidates `extra` that its format found outside the
-/// tree. Each is shown upright by IFD0's orientation ([`orientation`]),
-/// and probed within `limits`.
+/// Finds the previews of the TIFF-based raw file in `src`, whose IFDs are
+/// `tree`: the JPEGs the tree declares and the candidates `extra` that its
+/// format found outside the tree hold, each probed within `limits`
+/// ([`check`]), then the previews the tree stores as pixels
+/// ([`pixel_previews`]), such as a NEF's thumbnail in IFD0. Both ask the
+/// IFDs that may hold a preview ([`image_ifds`]). Each preview is shown
+/// upright by IFD0's orientation ([`orientation`]).
 ///
-/// The previews are in the order they were found: the tree's, in its
-/// order, then `extra`'s. The file handle sorts them.
+/// The previews are in the order they were found: the tree's JPEGs, in its
+/// order, then `extra`'s, then the pixels, in the tree's order. A preview
+/// of pixels at the position of one found before it is dropped
+/// ([`add_new`]). The file handle sorts them.
+///
+/// A TIFF picture's previews are not found here: its reader asks IFD0 for
+/// the picture before the tree's other pixels, whatever [`is_raw`] says of
+/// IFD0, and takes the steps itself.
 ///
 /// # Errors
 ///
@@ -213,49 +227,69 @@ pub(crate) fn find<R: Read + Seek>(
     limits: &Limits,
 ) -> Result<Vec<Preview>> {
     let orientation = orientation(tree);
-    let mut candidates = tree_candidates(src, tree)?;
+    let ifds = image_ifds(src, tree)?;
+    let mut candidates = declared_candidates(src, &ifds)?;
     candidates.extend_from_slice(extra);
-    check(src, &candidates, orientation, limits)
+    let mut previews = check(src, &candidates, orientation, limits)?;
+    let pixels = pixel_previews(src, &ifds, orientation)?;
+    add_new(&mut previews, pixels);
+    Ok(previews)
 }
 
-/// The candidates that the IFDs of `tree` declare, in the tree's order:
-/// the first step of [`find`].
+/// The IFDs of `tree` that may hold a preview, in the tree's order: the
+/// IFDs both steps over the tree ask, [`declared_candidates`] for JPEGs
+/// and [`pixel_previews`] for pixels. A reader picks them once and passes
+/// them to both.
 ///
 /// Every IFD is asked but the Exif, GPS and Interoperability IFDs, which
 /// never hold an image
 /// ([`Link::holds_no_image`](crate::container::tiff::Link::holds_no_image)).
-/// An IFD that describes raw data ([`is_raw`]) is skipped with whatever it
-/// points at. So is an IFD whose tags these rules read cannot be read,
-/// such as a value over the cap on one value, or a role tag of another
-/// shape. Each other IFD gives the
-/// stream it declares ([`declared`]).
+/// An IFD that describes raw data ([`is_raw`]) is passed over with whatever
+/// it points at. So is an IFD whose role cannot be read, such as a role tag
+/// of another shape, or a BitsPerSample over the cap on one value: what it
+/// says of itself is unknown, so it is passed over as raw data is, rather
+/// than read as if the tag were missing.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
-pub(crate) fn tree_candidates<R: Read + Seek>(
+pub(crate) fn image_ifds<'t, R: Read + Seek>(
     src: &mut Source<R>,
-    tree: &Tree,
+    tree: &'t Tree,
+) -> Result<Vec<&'t Ifd>> {
+    let mut ifds = Vec::new();
+    for (link, ifd) in tree.iter() {
+        if !link.holds_no_image() && skip_damage(is_raw(src, ifd))? == Some(false) {
+            ifds.push(ifd);
+        }
+    }
+    Ok(ifds)
+}
+
+/// The candidates that `ifds` declare, in their order: a step of [`find`].
+///
+/// The IFDs are those of a tree that may hold a preview ([`image_ifds`]).
+/// Each gives the stream it declares ([`declared`]), unless a strip list
+/// it declares the stream by cannot be read, such as one over the cap on
+/// one value.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(crate) fn declared_candidates<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifds: &[&Ifd],
 ) -> Result<Vec<Candidate>> {
     let mut candidates = Vec::new();
-    for (link, ifd) in tree.iter() {
-        if link.holds_no_image() {
-            continue;
-        }
-        // An IFD whose tags cannot be read is skipped as raw data is,
-        // rather than read as if the tag were missing: what it says of
-        // itself is unknown.
-        if skip_damage(is_raw(src, ifd))? != Some(false) {
-            continue;
-        }
+    for ifd in ifds {
         candidates.extend(skip_damage(declared(src, ifd))?.flatten());
     }
     Ok(candidates)
 }
 
 /// The previews among `candidates`, in their order, each shown upright by
-/// `orientation`: the second step of [`find`], which a format may also
-/// take without a tree.
+/// `orientation`: a step of [`find`], which a format may also take
+/// without a tree.
 ///
 /// A candidate is dropped when:
 ///
@@ -602,33 +636,29 @@ fn run<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd, length: u64) -> Result<Op
     Ok(block.at(first).filter(|&start| block.fits(start, length)))
 }
 
-/// The previews of pixels of every IFD of `tree` that is not raw data, in
-/// the tree's order, each shown upright by `orientation`
-/// ([`pixel_preview`]).
+/// The previews of pixels of `ifds`, in their order, each shown upright by
+/// `orientation` ([`pixel_preview`]): the last step of [`find`].
 ///
-/// Every IFD is asked but the Exif, GPS and Interoperability IFDs, which
-/// never hold an image
-/// ([`Link::holds_no_image`](crate::container::tiff::Link::holds_no_image)).
-/// An IFD that describes
-/// raw data ([`is_raw`]), or whose role cannot be read, is passed over, as
-/// [`tree_candidates`] passes it over. So IFD0 of a TIFF picture marked as
-/// the full-resolution image gives nothing here: the TIFF reader asks it
-/// alone ([`pixel_preview`]), and keeps one preview of a position
-/// ([`add_new`]).
+/// The IFDs are those of a tree that may hold a preview ([`image_ifds`]),
+/// which [`declared_candidates`] asks too: none that describes raw data.
+/// So IFD0 of a TIFF picture marked as the full-resolution image is not
+/// among them: the TIFF reader asks it alone ([`pixel_preview`]), and
+/// keeps one preview of a position ([`add_new`]).
+///
+/// In a JPEG file the IFDs are those of its Exif segment, read in the
+/// segment's block, so a thumbnail's pixels must lie inside the segment, as
+/// a JPEG thumbnail must.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
-pub(crate) fn tree_pixel_previews<R: Read + Seek>(
+pub(crate) fn pixel_previews<R: Read + Seek>(
     src: &mut Source<R>,
-    tree: &Tree,
+    ifds: &[&Ifd],
     orientation: Orientation,
 ) -> Result<Vec<Preview>> {
     let mut previews = Vec::new();
-    for (link, ifd) in tree.iter() {
-        if link.holds_no_image() || skip_damage(is_raw(src, ifd))? != Some(false) {
-            continue;
-        }
+    for ifd in ifds {
         previews.extend(pixel_preview(src, ifd, orientation)?);
     }
     Ok(previews)
@@ -2255,7 +2285,8 @@ mod tests {
     fn the_tree_gives_the_pixels_of_every_ifd_that_is_not_raw_data() {
         // The picture and the thumbnail, in the tree's order.
         let (mut src, tree) = read(sample_after(|_, _| {}));
-        let previews = tree_pixel_previews(&mut src, &tree, Orientation::Rotate90).unwrap();
+        let ifds = image_ifds(&mut src, &tree).unwrap();
+        let previews = pixel_previews(&mut src, &ifds, Orientation::Rotate90).unwrap();
         assert_eq!(sizes(&previews), [size(640, 480), size(80, 60)]);
         assert!(
             previews
@@ -2267,7 +2298,8 @@ mod tests {
         let (mut src, tree) = read(sample_after(|builder, ifd| {
             builder.long(ifd, NEW_SUBFILE_TYPE, &[0]);
         }));
-        let previews = tree_pixel_previews(&mut src, &tree, Orientation::NoTransforms).unwrap();
+        let ifds = image_ifds(&mut src, &tree).unwrap();
+        let previews = pixel_previews(&mut src, &ifds, Orientation::NoTransforms).unwrap();
         assert_eq!(sizes(&previews), [size(80, 60)]);
         // IFD0 alone still gives it.
         let picture = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap();
@@ -2291,5 +2323,131 @@ mod tests {
             [preview(100, 2), preview(200, 3), preview(200, 4)],
         );
         assert_eq!(sizes(&previews), [size(1, 1), size(3, 1)]);
+    }
+
+    /// Makes `ifd` an uncompressed 8-bit RGB image of `width` by `height`
+    /// in one strip of `len` bytes, marked as `subfile`'s NewSubfileType,
+    /// as a NEF's IFD0 thumbnail is with 1; returns the strip.
+    fn rgb_image(
+        builder: &mut TiffBuilder,
+        ifd: IfdId,
+        (width, height): (u32, u32),
+        len: usize,
+        subfile: u32,
+    ) -> BlobId {
+        let strip = builder.blob(&vec![0x5A; len]);
+        builder
+            .long(ifd, NEW_SUBFILE_TYPE, &[subfile])
+            .long(ifd, IMAGE_WIDTH, &[width])
+            .long(ifd, IMAGE_LENGTH, &[height])
+            .short(ifd, BITS_PER_SAMPLE, &[8, 8, 8])
+            .short(ifd, COMPRESSION, &[1])
+            .short(ifd, PHOTOMETRIC_INTERPRETATION, &[2])
+            .short(ifd, SAMPLES_PER_PIXEL, &[3])
+            .long_blob(ifd, STRIP_OFFSETS, strip)
+            .long_blob_len(ifd, STRIP_BYTE_COUNTS, strip);
+        strip
+    }
+
+    #[test]
+    fn find_gives_a_raw_files_thumbnail_of_pixels_after_its_jpegs() {
+        // A NEF's layout: IFD0 a 16 × 12 thumbnail, SubIFD0 a JPEG,
+        // SubIFD1 the raw data, CFA.
+        for order in ORDERS {
+            let mut builder = TiffBuilder::new(order);
+            let ifd0 = builder.ifd();
+            let subs = [builder.ifd(), builder.ifd()];
+            builder.short(ifd0, ORIENTATION, &[6]);
+            let thumbnail = rgb_image(&mut builder, ifd0, (16, 12), 16 * 12 * 3, 1);
+            jpeg(&mut builder, subs[0], 640, 424);
+            builder.long(subs[1], NEW_SUBFILE_TYPE, &[0]).short(
+                subs[1],
+                PHOTOMETRIC_INTERPRETATION,
+                &[CFA as u16],
+            );
+            builder.subifds(ifd0, &subs);
+            let built = builder.build();
+            let previews = found(&built.bytes);
+            assert_eq!(
+                sizes(&previews),
+                [size(640, 424), size(16, 12)],
+                "{order:?}"
+            );
+            let pixels = previews[1];
+            assert_eq!(pixels.format(), PreviewFormat::Rgb8, "{order:?}");
+            let start = built.blob_offset(thumbnail);
+            assert_eq!(pixels.byte_range(), start..start + 16 * 12 * 3, "{order:?}");
+            assert!(
+                previews
+                    .iter()
+                    .all(|p| p.orientation() == Orientation::Rotate90),
+                "{order:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn find_gives_the_thumbnail_alone_when_the_file_holds_no_jpeg() {
+        // A D1's layout: IFD0's thumbnail and the raw data, no JPEG.
+        let mut builder = TiffBuilder::new(Order::Big);
+        let ifd0 = builder.ifd();
+        let sub = builder.ifd();
+        rgb_image(&mut builder, ifd0, (160, 120), 160 * 120 * 3, 1);
+        builder.long(sub, NEW_SUBFILE_TYPE, &[0]);
+        builder.subifds(ifd0, &[sub]);
+        let previews = found(&builder.build().bytes);
+        assert_eq!(sizes(&previews), [size(160, 120)]);
+        assert_eq!(previews[0].format(), PreviewFormat::Rgb8);
+    }
+
+    #[test]
+    fn a_thumbnail_strip_shorter_than_its_image_gives_no_preview() {
+        // 64 bytes for a 160 × 120 thumbnail, as a stripped copy of a NEF
+        // holds: no pixels, and the JPEG beside it is still found.
+        let mut builder = TiffBuilder::new(Order::Little);
+        let ifd0 = builder.ifd();
+        let sub = builder.ifd();
+        rgb_image(&mut builder, ifd0, (160, 120), 64, 1);
+        jpeg(&mut builder, sub, 640, 424);
+        builder.subifds(ifd0, &[sub]);
+        assert_eq!(sizes(&found(&builder.build().bytes)), [size(640, 424)]);
+    }
+
+    #[test]
+    fn an_8_bit_rgb_image_marked_full_resolution_in_a_raw_file_is_no_preview() {
+        // A COOLSCAN NEF's layout: IFD0 a 320 × 218 thumbnail, and a
+        // SubIFD of 8-bit RGB pixels that says it is the full-resolution
+        // image, so raw data to the finder, though its strip is whole.
+        let mut builder = TiffBuilder::new(Order::Little);
+        let ifd0 = builder.ifd();
+        let sub = builder.ifd();
+        rgb_image(&mut builder, ifd0, (320, 218), 320 * 218 * 3, 1);
+        rgb_image(&mut builder, sub, (87, 59), 87 * 59 * 3, 0);
+        builder.subifds(ifd0, &[sub]);
+        assert_eq!(sizes(&found(&builder.build().bytes)), [size(320, 218)]);
+    }
+
+    #[test]
+    fn pixels_at_the_position_of_a_jpeg_found_before_them_are_dropped() {
+        // IFD0 declares a JPEG, and the SubIFD names its first bytes as
+        // one row of pixels: one preview, the JPEG.
+        let mut builder = TiffBuilder::new(Order::Little);
+        let ifd0 = builder.ifd();
+        let sub = builder.ifd();
+        let blob = jpeg(&mut builder, ifd0, 640, 424);
+        let width = u32::try_from(stub_len() / 3).unwrap();
+        builder
+            .long(sub, NEW_SUBFILE_TYPE, &[1])
+            .long(sub, IMAGE_WIDTH, &[width])
+            .long(sub, IMAGE_LENGTH, &[1])
+            .short(sub, BITS_PER_SAMPLE, &[8, 8, 8])
+            .short(sub, PHOTOMETRIC_INTERPRETATION, &[2])
+            .short(sub, SAMPLES_PER_PIXEL, &[3])
+            .long_blob(sub, STRIP_OFFSETS, blob)
+            .long(sub, STRIP_BYTE_COUNTS, &[width * 3]);
+        builder.subifds(ifd0, &[sub]);
+        let previews = found(&builder.build().bytes);
+        assert_eq!(sizes(&previews), [size(640, 424)]);
+        assert_eq!(previews[0].format(), PreviewFormat::Jpeg);
     }
 }

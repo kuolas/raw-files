@@ -267,14 +267,17 @@ about its own picture.
   file itself is a preview: its whole byte range, exactly as stored, the
   MPF images and any padding after the main image included, with the size
   of its frame header. A decoder stops at the end of the first image. The
-  others are IFD1's JPEG thumbnail; the large thumbnails of the MPF list,
+  others are IFD1's thumbnail; the large thumbnails of the MPF list,
   at their offsets from the list's header, as the next point says; and,
   on a Nikon file, the JPEG of the MakerNote's PreviewIFD, under the rule
   that holds in a NEF: it must lie wholly inside the length the
   MakerNote declares. Each must lie inside the file, the thumbnail
-  inside the Exif segment, and must start with SOI and hold, within its own bytes, a frame header that
-  gives a size and is not lossless, as every preview raw-files reports.
-  Each takes IFD0's orientation.
+  inside the Exif segment. Each JPEG must start with SOI and hold,
+  within its own bytes, a frame header that gives a size and is not
+  lossless, as every JPEG preview raw-files reports. A thumbnail stored
+  uncompressed, which the Exif standard allows, is a preview of the
+  pixels the file stores, under the rule that holds in a TIFF picture
+  (below). Each takes IFD0's orientation.
 - **Of the MPF list, only the large thumbnails, the first of each
   class.** A preview is an entry whose MP type is 0x010001 to 0x010005,
   and of each class only the first in the list's order. Every other

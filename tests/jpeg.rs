@@ -113,6 +113,25 @@ const PHOTOMETRIC_INTERPRETATION: u16 = 0x0106;
 /// The PhotometricInterpretation of raw data: a color filter array.
 const CFA: u16 = 32803;
 
+/// The sizes of the samples of a pixel, in bits (BitsPerSample).
+const BITS_PER_SAMPLE: u16 = 0x0102;
+
+/// How the image an IFD describes is compressed (Compression).
+const COMPRESSION: u16 = 0x0103;
+
+/// Where each strip of the image an IFD describes starts (StripOffsets).
+const STRIP_OFFSETS: u16 = 0x0111;
+
+/// How the picture is turned (Orientation).
+const ORIENTATION: u16 = 0x0112;
+
+/// How many samples a pixel has (SamplesPerPixel).
+const SAMPLES_PER_PIXEL: u16 = 0x0115;
+
+/// How many bytes each strip of the image an IFD describes holds
+/// (StripByteCounts).
+const STRIP_BYTE_COUNTS: u16 = 0x0117;
+
 /// Where the visible image starts in raw data, column then row
 /// (DefaultCropOrigin).
 const DEFAULT_CROP_ORIGIN: u16 = 0xC61F;
@@ -643,6 +662,118 @@ fn a_thumbnail_outside_the_exif_segment_is_not_a_preview() {
         &previews,
         &main_metadata(Orientation::Rotate90),
         "thumbnail outside the segment",
+    );
+}
+
+/// The size of the uncompressed thumbnail of [`pixels_exif`]: small, as
+/// the whole Exif segment holds at most 64 KB.
+const PIXELS_THUMBNAIL: (u32, u32) = (80, 60);
+
+/// The bytes of [`PIXELS_THUMBNAIL`]'s pixels, three to a pixel, each its
+/// position modulo 251.
+fn thumbnail_pixels() -> Vec<u8> {
+    let (width, height) = PIXELS_THUMBNAIL;
+    let len = usize::try_from(width * height * 3).unwrap();
+    (0..len).map(|i| u8::try_from(i % 251).unwrap()).collect()
+}
+
+/// The TIFF structure of an Exif segment, little-endian: IFD0 with
+/// Orientation 6, and IFD1 an uncompressed 8-bit RGB thumbnail of
+/// [`PIXELS_THUMBNAIL`] in one strip, as CIPA DC-008 4.5.8 allows. The
+/// strip lies at `strip_at`, counted from the TIFF header, when given, and
+/// otherwise where the builder puts [`thumbnail_pixels`]. Returns the bytes
+/// and where the builder put the pixels in them.
+fn pixels_exif(strip_at: Option<u32>) -> (Vec<u8>, Range<u64>) {
+    let (width, height) = PIXELS_THUMBNAIL;
+    let mut tiff = TiffBuilder::new(Order::Little);
+    let (ifd0, ifd1) = (tiff.ifd(), tiff.ifd());
+    tiff.short(ifd0, ORIENTATION, &[ROTATE_90])
+        .next(ifd0, Some(ifd1));
+    let blob = tiff.blob(&thumbnail_pixels());
+    tiff.long(ifd1, IMAGE_WIDTH, &[width])
+        .long(ifd1, IMAGE_LENGTH, &[height])
+        .short(ifd1, BITS_PER_SAMPLE, &[8, 8, 8])
+        .short(ifd1, COMPRESSION, &[1])
+        .short(ifd1, PHOTOMETRIC_INTERPRETATION, &[2])
+        .short(ifd1, SAMPLES_PER_PIXEL, &[3]);
+    match strip_at {
+        Some(at) => {
+            tiff.long(ifd1, STRIP_OFFSETS, &[at]).long(
+                ifd1,
+                STRIP_BYTE_COUNTS,
+                &[width * height * 3],
+            );
+        }
+        None => {
+            tiff.long_blob(ifd1, STRIP_OFFSETS, blob)
+                .long_blob_len(ifd1, STRIP_BYTE_COUNTS, blob);
+        }
+    }
+    let built = tiff.build();
+    let at = built.blob_offset(blob);
+    (built.bytes, at..at + u64::from(width * height * 3))
+}
+
+#[test]
+fn an_uncompressed_thumbnail_in_ifd1_is_a_preview_of_pixels() {
+    let (tiff, thumbnail) = pixels_exif(None);
+    let mut builder = JpegBuilder::new();
+    builder.exif(&tiff).frame(MAIN.0, MAIN.1, 0xC0);
+    let built = builder.build();
+    let (width, height) = PIXELS_THUMBNAIL;
+    let previews = [
+        (
+            in_file(&built, &thumbnail),
+            Size { width, height },
+            PreviewFormat::Rgb8,
+            Orientation::Rotate90,
+        ),
+        (
+            whole(&built),
+            size_of(MAIN),
+            PreviewFormat::Jpeg,
+            Orientation::Rotate90,
+        ),
+    ];
+    assert_opens(
+        &built.bytes,
+        &previews,
+        &main_metadata(Orientation::Rotate90),
+        "uncompressed thumbnail",
+    );
+    let file = CameraFile::from_bytes(&built.bytes).unwrap();
+    let pixels = file.previews()[0];
+    assert_eq!(file.read_preview(&pixels).unwrap(), thumbnail_pixels());
+}
+
+#[test]
+fn an_uncompressed_thumbnail_outside_the_exif_segment_is_not_a_preview() {
+    // IFD1's strip lies after the main image's EOI: inside the file,
+    // outside the Exif segment, the pixels whole there. Built once to
+    // learn where they land, then again with the offset that points
+    // there, as for a JPEG thumbnail.
+    let build = |strip_at: u32| {
+        let (tiff, _) = pixels_exif(Some(strip_at));
+        let mut builder = JpegBuilder::new();
+        builder
+            .exif(&tiff)
+            .frame(MAIN.0, MAIN.1, 0xC0)
+            .after_eoi(&thumbnail_pixels());
+        builder.build()
+    };
+    let first = build(0);
+    let at = first.after_eoi(0) - first.exif_tiff(0).start;
+    let built = build(u32::try_from(at).unwrap());
+    assert_eq!(built.after_eoi(0), first.after_eoi(0));
+    assert_eq!(built.exif_tiff(0), first.exif_tiff(0));
+    assert!(built.after_eoi(0) >= built.exif_tiff(0).end);
+
+    let previews = expected(&[(whole(&built), MAIN)], Orientation::Rotate90);
+    assert_opens(
+        &built.bytes,
+        &previews,
+        &main_metadata(Orientation::Rotate90),
+        "uncompressed thumbnail outside the segment",
     );
 }
 

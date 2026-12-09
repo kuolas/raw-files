@@ -30,8 +30,9 @@ use crate::preview::{self, Preview};
 /// NEF and Sony's ARW, and the JPEG and TIFF pictures cameras write beside
 /// them or instead of them. [`format`](Self::format) says which a file is,
 /// and [`Format::is_raw`] whether it holds raw data. A JPEG file is one of
-/// its own previews, its whole byte range. A TIFF picture's picture is one
-/// of its previews too, as the pixels the file stores.
+/// its own previews, its whole byte range. A preview may also be pixels,
+/// as the file stores them: a TIFF picture's picture, or the small
+/// thumbnail most NEF files keep ([`PreviewFormat`](crate::PreviewFormat)).
 ///
 /// Opening reads only the file's structure, through a cache of 64 KiB
 /// blocks, so a few blocks rather than the whole file, and finds the
@@ -222,14 +223,16 @@ impl<R: Read + Seek> CameraFile<R> {
     /// The file's previews, smallest first: by pixel area, then by byte
     /// length.
     ///
-    /// A RAW file's are the JPEG images the camera embedded in it. A TIFF
+    /// A RAW file's are the JPEG images the camera embedded in it, and the
+    /// small thumbnail most NEF files keep as pixels
+    /// ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)). A TIFF
     /// picture's are its picture and its thumbnail, as the pixels the file
-    /// stores ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)), and
-    /// the JPEGs it holds, such as the preview in a Nikon MakerNote. A JPEG
-    /// file's are the smaller copies of the picture it carries, and the
-    /// file itself:
+    /// stores, and the JPEGs it holds, such as the preview in a Nikon
+    /// MakerNote. A JPEG file's are the smaller copies of the picture it
+    /// carries, and the file itself:
     ///
-    /// - the thumbnail of its Exif segment;
+    /// - the thumbnail of its Exif segment, a JPEG stream or, stored
+    ///   uncompressed, pixels;
     /// - the large thumbnails its Multi-Picture Format (MPF) list holds, at
     ///   most one of each of the five classes;
     /// - on some Nikon bodies, the preview in its MakerNote;

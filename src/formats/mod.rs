@@ -267,10 +267,11 @@ type PrivateIfd<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Ifd>>;
 /// The MakerNote is read first, once for the whole file, then the private
 /// directory, both within `limits`. Then:
 ///
-/// - **The previews** are the JPEGs that the tree's IFDs declare, which
-///   the shared TIFF preview finder finds over the whole tree, and the
-///   MakerNote's own ([`Reader::preview_candidate`]). Each is probed within
-///   `limits`.
+/// - **The previews** are those the shared TIFF preview finder finds over
+///   the whole tree ([`tiff_previews::find`]): the JPEGs that the tree's
+///   IFDs declare and the MakerNote's own ([`Reader::preview_candidate`]),
+///   each probed within `limits`; then the previews of pixels the tree's
+///   IFDs store, such as the thumbnail most NEF files keep in IFD0.
 /// - **The metadata** is what the shared TIFF metadata reader reads from
 ///   the standard tags. When there is a MakerNote, its reader adds what it
 ///   records and the standard tags lack, for a raw file's picture

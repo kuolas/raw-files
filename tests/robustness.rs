@@ -109,7 +109,9 @@ use support::jpeg_files::{
     z9_jpeg,
 };
 use support::jpeg_stub::stub;
-use support::nef::{d1h_file, d300_file, z6iii_file, z9_file, z9_file_with};
+use support::nef::{
+    d1h_file, d300_file, d300_file_with_blobs, d300_thumbnail, z6iii_file, z9_file, z9_file_with,
+};
 use support::tiff_builder::{ORDERS, Order};
 
 /// A fixture to damage: its name for failure messages, its bytes, and how
@@ -124,8 +126,9 @@ struct Fixture {
     /// Lengths past `sweep_end` to cut the file at.
     more_lengths: Vec<usize>,
     /// Spans before `sweep_end` that are cut at every length but not
-    /// overwritten: zeros in a camera's stripped JPEG, which no reader
-    /// parses ([`stripped_jpeg_unread`]).
+    /// overwritten: bytes no reader parses, such as the zeros in a
+    /// camera's stripped JPEG ([`stripped_jpeg_unread`]) or the D300
+    /// fixture's thumbnail, whose pixels are read only as they are.
     unread: Vec<Range<usize>>,
 }
 
@@ -179,12 +182,18 @@ fn fixtures() -> Vec<Fixture> {
         });
     }
     for order in ORDERS {
-        let bytes = d300_file(order, 8).bytes;
+        let (built, blobs) = d300_file_with_blobs(order, 8);
+        let start = usize::try_from(built.blob_offset(blobs.thumbnail)).unwrap();
+        let thumbnail = Range {
+            start,
+            end: start + d300_thumbnail().len(),
+        };
+        let bytes = built.bytes;
         fixtures.push(Fixture {
             name: format!("D300, {order:?}"),
             sweep_end: bytes.len(),
             more_lengths: Vec::new(),
-            unread: Vec::new(),
+            unread: vec![thumbnail],
             bytes,
         });
     }

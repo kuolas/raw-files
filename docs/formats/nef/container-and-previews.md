@@ -4,7 +4,9 @@ A Nikon NEF is a TIFF file with Nikon's own additions, and it carries several
 JPEG images next to the raw sensor data: a full-size or near-full-size
 preview, sometimes a second one of about 1620x1080 pixels, and a small
 thumbnail. This page describes where those JPEGs are, what tells them
-apart, and the algorithm raw-files should use to return the largest.
+apart, and the algorithm raw-files should use to return the largest. Most
+NEF files also keep a thumbnail of plain pixels in IFD0, which raw-files
+gives as a preview too ([section 7.3](#73-the-thumbnail-of-pixels)).
 
 Back to [the NEF overview](README.md).
 
@@ -223,7 +225,9 @@ rewrites a MakerNote can leave such a pointer behind, and the
 MakerNote's declared length is the one bound its offsets can be checked
 against. The eight Coolpix files still give two previews each: IFD0's
 160x120 JPEG and the full-size one. The two COOLSCAN files, from Nikon's
-film scanners, give none: their MakerNote's JPEG is their only one.
+film scanners, give no JPEG: their MakerNote's is their only one. Each
+gives its IFD0 thumbnail of pixels, 320x218 on file 4282 and 320x213 on
+file 4269, its only preview ([section 7.3](#73-the-thumbnail-of-pixels)).
 **[F]**
 
 ## 3. Where a JPEG can live
@@ -236,7 +240,7 @@ this page. [3] [23] **[S]**
 | JpgFromRaw | first full-size JPEG SubIFD (0x0201/0x0202, or a strip) | full sensor size on many bodies | **[S]** name; **[S]** sizes |
 | OtherImage | a second JPEG SubIFD | about 1620x1080 on 2012+ bodies | **[S]** |
 | PreviewImage | MakerNote PreviewIFD (tag 0x0011), own 0x0201/0x0202 | 640x424 or smaller; the smallest of the JPEGs. On the Z 9, 640x424 but not the smallest: IFD0's JPEG is smaller | **[S]**; Z 9 **[F]** |
-| ThumbnailTIFF | IFD0 | 160x120 uncompressed RGB, not a JPEG; on the Z 9 a 160x120 JPEG (note 1) | **[S]** [15]; Z 9 **[F]** |
+| ThumbnailTIFF | IFD0 | 160x120 uncompressed RGB, not a JPEG, which raw-files gives as pixels (section 7.3); on the Z 9 a 160x120 JPEG (note 1) | **[S]** [15]; the pixels and the Z 9 **[F]** |
 
 One forum snippet, for a file labeled only "D75" (the body is not
 identified further), shows exactly this set: JpgFromRaw 6016x4016, OtherImage
@@ -245,7 +249,9 @@ identified further), shows exactly this set: JpgFromRaw 6016x4016, OtherImage
 Notes on each location:
 
 1. **IFD0.** On DSLR NEFs a thumbnail strip that is uncompressed RGB, never
-   a JPEG; one issue's IFD0 strip pointed at zeroed data. [16] **[S]** On
+   a JPEG; one issue's IFD0 strip pointed at zeroed data. [16] **[S]** No
+   measured file's strip is all zeros: 236 of the 277 public NEF files and
+   all 12,266 of mine keep such a strip, whole (section 7.3). **[F]** On
    Coolpix NRW files IFD0 holds a JPEG. [14] **[S]** Some Z 9 NEFs have
    one too, as ExifTool's author acknowledged when it reported them as
    NRW files (section 5). [3] [21] **[S]** Files 5146 to 5148 confirm
@@ -299,7 +305,7 @@ measure at run time (section 7).
 
 | Body | Findings | Conf. |
 |---|---|---|
-| D1, D1H, D1X, D100 | IFD0 thumbnail 160x120, uncompressed; D100 and D1x have no JPEG SubIFD; the MakerNote PreviewIFD holds a JPEG thumbnail whose size is not stated | **[S]** (Clévy) [15]; size unknown |
+| D1, D1H, D1X, D100 | IFD0 thumbnail 160x120, uncompressed; D100 and D1x have no JPEG SubIFD; the MakerNote PreviewIFD holds a JPEG thumbnail whose size is not stated | **[S]** (Clévy) [15]; size unknown. The thumbnail is 160x120 on files 201, 5364, 1785, 1786 and 2996, and the MakerNote's JPEG 570x375 on the last four **[F]** |
 | D200 | PreviewIFD 570x375; JpgFromRaw 3872x2592 | **[S]** [19] |
 | D800 | embedded 7360x4912 JPEG reported (forum report, via search; no URL kept); a listing shows JpgFromRaw about 4.8 MB and PreviewImage about 104 KB [23]; second JPEG 1632x1080 [27] | **[S]** |
 | D810 | PreviewImage is the smallest of several JPEGs | **[S]** [23] |
@@ -493,7 +499,9 @@ there. **[F]**
    SOF area is cheap and reliable.
 7. **Return the bytes unmodified**, as a slice of the file (or an owned copy,
    as the API settles). If no candidate survives, return an error (for
-   example for a Coolscan file), never a panic.
+   example for a Coolscan file), never a panic. raw-files returns no
+   error: a file without a preview opens with an empty list. A Coolscan
+   file has one, the thumbnail of pixels of section 7.3.
 
 ### 7.2 Why this shape
 
@@ -504,6 +512,45 @@ there. **[F]**
   (on the Z 9, third of four, above IFD0's 160x120 JPEG **[F]**).
 - The next-IFD chain and the 0x014A array both have to be walked, because a
   file may have been rewritten by different software.
+
+### 7.3 The thumbnail of pixels
+
+The thumbnail in IFD0 is no JPEG: its pixels lie in the file as they
+are, uncompressed 8-bit RGB. raw-files gives it as a preview of pixels,
+`PreviewFormat::Rgb8`, by the rule of the TIFF notes
+([../tiff/container-and-metadata.md, section 4](../tiff/container-and-metadata.md#4-pixels-as-previews)):
+an IFD that is not raw data, of three 8-bit samples to a pixel,
+uncompressed, whose strips are one run of exactly width x height x 3
+bytes. Its size is IFD0's; its orientation is IFD0's, as every preview's.
+It is the smallest preview but on a body that also keeps a 160x120 JPEG,
+and the only one of a file with no JPEG.
+
+Measured on 2026-12-09, by walks of IFD0 and the SubIFDs of my own
+writing, never raw-files: **[F]**
+
+- **The public files.** 236 of the 277 NEF files of the raw.pixls.us
+  collection keep one, each in one strip of exactly its size's length:
+  234 of 160x120, and the COOLSCAN IV ED's 320x218 and the COOLSCAN V
+  ED's 320x213 (files 4282 and 4269). None is all zeros. The other 41,
+  and the 12 NRW files, keep a JPEG in IFD0, as the Z bodies and the
+  Coolpix bodies do (note 1 of section 3), or nothing there.
+- **The CI set.** 21 of its files keep one, each 160x120; the tests
+  check each one's place and length
+  ([test-data.md](test-data.md#21-the-ci-set)).
+- **My own files.** All 12,266 of my NEF files, of five bodies (D300S,
+  D3200, D600, D7100 and D7200), keep a 160x120 thumbnail in one strip of
+  exactly 57,600 bytes. No ARW, SRF, SR2 or ARQ file holds such an image,
+  public or mine (3,161 of mine).
+- **One image is not a preview.** File 4282 also keeps an 8-bit RGB
+  image of 869x593 in a SubIFD, whole, which says it is the
+  full-resolution image (NewSubfileType 0): the scan itself, which file
+  4269 keeps in the same place at 16 bits, 818x546. raw-files takes that
+  for raw data, as every IFD that says so, and gives no preview from it.
+
+A copy of a NEF can keep a strip shorter than its image, such as the
+64 zero bytes that stand for the thumbnail in the D600 files committed
+with raw-files' tests ([the fixtures' notes](../../../tests/fixtures/README.md)).
+Its length is not its size's, so it is no preview.
 
 ## 8. Orientation
 
@@ -575,7 +622,7 @@ what they show.
    Also for the D1X: the MakerNote's 570x375 is its only JPEG (files 1785
    and 1786). And for the D1 (file 201, not in the CI set): it has no
    PreviewIFD and no JPEG at all, only IFD0's 160x120 uncompressed strip,
-   so a D1 file gives no preview.
+   so that thumbnail of pixels is a D1 file's only preview (section 7.3).
 4. Whether any body embeds a progressive or non-baseline JPEG, or unusual
    chroma subsampling. The Z 9's four JPEGs are baseline; their subsampling
    was not read.

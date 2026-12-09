@@ -39,7 +39,10 @@ me, Alvaro Kuolas, who maintains raw-files, as
   [`tests/support/arw.rs`](../../tests/support/arw.rs): the NEF layouts
   of four Nikon bodies, the D1H's again with the short-header MakerNote
   of the earliest Coolpix bodies, and files of each generation of Sony's
-  family, in both byte orders.
+  family, in both byte orders. The D300's hold their thumbnail's whole
+  57,600 bytes of pixels, as the sample they copy does, so that the
+  target reaches a NEF's preview of pixels: 58,718 bytes each, where the
+  other layouts stand a few bytes in for each image.
   - `nikon-z9-menu-block-le.nef` and `nikon-z9-menu-block-be.nef` are
     small NEF files built there too. Each holds a Z 9 menu block that
     passes its checks, in a ShotInfo encrypted with the key of a made-up

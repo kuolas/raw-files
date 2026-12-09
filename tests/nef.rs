@@ -56,20 +56,21 @@ use support::nef::{
 };
 use support::nef::{
     D300_FULL_SIZE_JPEG, D300_LENS, D300_PREVIEW_JPEG, D300_RAW, D300_SERIAL_NUMBER,
-    FULL_SIZE_JPEG, IFD0_JPEG, LENS_MODEL_Z14_30, LENS_MODEL_Z24_200, MAKER_NOTE, MEDIUM_JPEG,
-    PREVIEW_IFD, PREVIEW_IFD_SHAPES, PREVIEW_JPEG, RAW_STRIP_START, Z6III_FOCUS_AREA,
+    D300_THUMBNAIL, FULL_SIZE_JPEG, IFD0_JPEG, LENS_MODEL_Z14_30, LENS_MODEL_Z24_200, MAKER_NOTE,
+    MEDIUM_JPEG, PREVIEW_IFD, PREVIEW_IFD_SHAPES, PREVIEW_JPEG, RAW_STRIP_START, Z6III_FOCUS_AREA,
     Z6III_FOCUS_CENTER, Z6III_FOCUS_FRAME, Z6III_FULL_SIZE_JPEG, Z6III_IMAGE, Z6III_IN_FOCUS,
     Z6III_MEDIUM_JPEG, Z6III_PREVIEW_JPEG, Z6III_RAW, Z9_FOCUS_AREA, Z9_FOCUS_CENTER,
-    Z9_FOCUS_FRAME, Z9Blobs, d300_file, d300_file_with_blobs, nikon_makernote_with, z6iii_file,
-    z6iii_file_with_blobs, z9_file, z9_file_with, z9_file_with_blobs,
+    Z9_FOCUS_FRAME, Z9Blobs, d300_file, d300_file_with_blobs, d300_thumbnail, nikon_makernote_with,
+    thumbnail_only_file, z6iii_file, z6iii_file_with_blobs, z9_file, z9_file_with,
+    z9_file_with_blobs,
 };
 use support::samples::{
-    CRD, Folder, HDR_OFF, Jpeg, LocationPart, Sample, SampleAngles, SampleEntries, SampleFineTune,
-    SampleFlash, SampleFocus, SampleLens, SampleMenuSettings, SampleMetadata, SamplePictureStyle,
-    SamplePlacedLayout, SampleSettings, SerialShape, Text, UNRATED, XMP, active_d_lighting,
-    auto_distortion_control, check, check_enciphered, check_entries, check_every,
-    check_fixture_tables, check_metadata, check_placed_layout, check_tables, packet, scene_mode,
-    sizes, steps, vignette_control,
+    CRD, Folder, HDR_OFF, Jpeg, LocationPart, Rgb8, Sample, SampleAngles, SampleEntries,
+    SampleFineTune, SampleFlash, SampleFocus, SampleLens, SampleMenuSettings, SampleMetadata,
+    SamplePictureStyle, SamplePlacedLayout, SampleSettings, SerialShape, Text, UNRATED, XMP,
+    active_d_lighting, auto_distortion_control, check, check_enciphered, check_entries,
+    check_every, check_fixture_tables, check_metadata, check_placed_layout, check_tables, packet,
+    scene_mode, sizes, steps, vignette_control,
 };
 use support::tiff_builder::{
     Built, EXIF_IFD, ORDERS, Order, RawValue, SHORT, SUB_IFDS, TiffBuilder,
@@ -449,36 +450,73 @@ fn the_z6iii_metadata_built_by_hand_equals_what_open_reads() {
 }
 
 #[test]
-fn the_d300_file_opens_as_nef_with_its_two_jpegs_smallest_first() {
-    // The MakerNote's small JPEG and SubIFD0's full-size one; IFD0's
-    // uncompressed thumbnail is not a JPEG, and the raw strip is not a
-    // preview, as on the public D300 sample 928.
+fn the_d300_file_lists_its_thumbnail_as_an_rgb8_preview_of_160_by_120() {
+    // IFD0's uncompressed thumbnail, then the MakerNote's small JPEG and
+    // SubIFD0's full-size one, smallest first, as on the public D300
+    // sample 928. The raw strip is not a preview.
     for order in ORDERS {
-        let (built, blobs) = d300_file_with_blobs(order, 1);
+        let (built, blobs) = d300_file_with_blobs(order, 8);
         let file = CameraFile::from_bytes(&built.bytes).unwrap();
         assert_eq!(file.format(), Format::Nef, "{order:?}");
         let previews = file.previews();
         assert_eq!(
             sizes(previews),
-            [size_of(D300_PREVIEW_JPEG), size_of(D300_FULL_SIZE_JPEG)],
+            [
+                size_of(D300_THUMBNAIL),
+                size_of(D300_PREVIEW_JPEG),
+                size_of(D300_FULL_SIZE_JPEG)
+            ],
+            "{order:?}"
+        );
+        let thumbnail = previews[0];
+        assert_eq!(thumbnail.format(), PreviewFormat::Rgb8, "{order:?}");
+        assert_eq!(
+            thumbnail.byte_range().start,
+            built.blob_offset(blobs.thumbnail),
+            "{order:?}"
+        );
+        assert_eq!(thumbnail.byte_len(), 160 * 120 * 3, "{order:?}");
+        assert_eq!(thumbnail.orientation(), Orientation::Rotate270, "{order:?}");
+        assert_eq!(
+            file.read_preview(&thumbnail).unwrap(),
+            d300_thumbnail(),
             "{order:?}"
         );
         let offsets = [
             built.blob_offset(blobs.makernote) + blobs.preview_in_makernote,
             built.blob_offset(blobs.full_size_jpeg),
         ];
-        for (preview, offset) in previews.iter().zip(offsets) {
+        for (preview, offset) in previews[1..].iter().zip(offsets) {
             assert_eq!(preview.format(), PreviewFormat::Jpeg, "{order:?}");
             assert_eq!(preview.byte_range().start, offset, "{order:?}");
             assert_eq!(preview.byte_len(), stub_len(), "{order:?}");
         }
+        // The largest is still the full-size JPEG, and a small box takes
+        // the thumbnail.
+        assert_eq!(file.largest_preview(), previews.last().copied());
+        assert_eq!(file.preview_at_least(size_of((100, 100))), Some(thumbnail));
         let starts: Vec<u64> = previews.iter().map(|p| p.byte_range().start).collect();
-        for strip in [blobs.thumbnail, blobs.raw] {
-            assert!(
-                !starts.contains(&built.blob_offset(strip)),
-                "{order:?}: {starts:?}"
-            );
-        }
+        assert!(
+            !starts.contains(&built.blob_offset(blobs.raw)),
+            "{order:?}: {starts:?}"
+        );
+    }
+}
+
+#[test]
+fn a_nef_without_a_jpeg_gives_its_thumbnail_as_its_largest_preview() {
+    // As a D1's file is laid out: IFD0's 160 × 120 thumbnail, then the raw
+    // data in a SubIFD, and no JPEG anywhere.
+    for order in ORDERS {
+        let built = thumbnail_only_file(order);
+        let pixels = d300_thumbnail();
+        let file = CameraFile::from_bytes(&built.bytes).unwrap();
+        assert_eq!(file.format(), Format::Nef, "{order:?}");
+        let largest = file.largest_preview().expect("the thumbnail");
+        assert_eq!(file.previews(), [largest], "{order:?}");
+        assert_eq!(largest.format(), PreviewFormat::Rgb8, "{order:?}");
+        assert_eq!(largest.size(), size_of((160, 120)), "{order:?}");
+        assert_eq!(file.read_preview(&largest).unwrap(), pixels, "{order:?}");
     }
 }
 
@@ -699,9 +737,10 @@ fn assert_the_d1h_file(
 #[test]
 fn the_d1h_file_opens_as_nef_with_its_makernotes_jpeg_alone() {
     // The one JPEG, in the PreviewIFD of the headerless MakerNote, whose
-    // offsets count from the start of the file; IFD0's uncompressed
-    // thumbnail is not a JPEG, and the raw strip is not a preview, as on
-    // the public D1H sample 5364.
+    // offsets count from the start of the file, as on the public D1H
+    // sample 5364. IFD0's uncompressed thumbnail is no preview: its strip
+    // stands for the sample's and is shorter than its image. The raw strip
+    // is not a preview either.
     for order in ORDERS {
         let (built, blobs) = d1h_file_with_blobs(order);
         // The MakerNote's block holds the PreviewIFD and the whole JPEG, as
@@ -2596,55 +2635,88 @@ const OTHER_SAMPLES: &[Sample] = &[
     Sample {
         file: "nikon-d1h-12bit-uncompressed.nef",
         orientation: Orientation::NoTransforms,
-        previews: &[Jpeg {
-            width: 570,
-            height: 375,
-            offset: 3_688,
-            len: 24_567,
-            after_eoi: 0,
-        }],
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 28_256,
+            },
+            Jpeg {
+                width: 570,
+                height: 375,
+                offset: 3_688,
+                len: 24_567,
+                after_eoi: 0,
+            },
+        ],
     },
     // D1X, 12-bit lossy (raw.pixls.us 1785)
     Sample {
         file: "nikon-d1x-12bit-lossy.nef",
         orientation: Orientation::NoTransforms,
-        previews: &[Jpeg {
-            width: 570,
-            height: 375,
-            offset: 4_878,
-            len: 27_540,
-            after_eoi: 0,
-        }],
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 32_418,
+            },
+            Jpeg {
+                width: 570,
+                height: 375,
+                offset: 4_878,
+                len: 27_540,
+                after_eoi: 0,
+            },
+        ],
     },
     // D1X, 12-bit uncompressed (raw.pixls.us 1786)
     Sample {
         file: "nikon-d1x-12bit-uncompressed.nef",
         orientation: Orientation::NoTransforms,
-        previews: &[Jpeg {
-            width: 570,
-            height: 375,
-            offset: 3_688,
-            len: 26_984,
-            after_eoi: 0,
-        }],
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 30_672,
+            },
+            Jpeg {
+                width: 570,
+                height: 375,
+                offset: 3_688,
+                len: 26_984,
+                after_eoi: 0,
+            },
+        ],
     },
     // D100, 12-bit uncompressed (raw.pixls.us 2996)
     Sample {
         file: "nikon-d100-12bit-uncompressed.nef",
         orientation: Orientation::NoTransforms,
-        previews: &[Jpeg {
-            width: 570,
-            height: 375,
-            offset: 6_260,
-            len: 107_689,
-            after_eoi: 0,
-        }],
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 113_950,
+            },
+            Jpeg {
+                width: 570,
+                height: 375,
+                offset: 6_260,
+                len: 107_689,
+                after_eoi: 0,
+            },
+        ],
     },
     // D70, 12-bit lossy (raw.pixls.us 2060)
     Sample {
         file: "nikon-d70-12bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 34_730,
+            },
             Jpeg {
                 width: 564,
                 height: 372,
@@ -2666,6 +2738,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-d200-12bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 121_708,
+            },
             Jpeg {
                 width: 570,
                 height: 375,
@@ -2687,6 +2764,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-d300-12bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 98_692,
+            },
             Jpeg {
                 width: 570,
                 height: 375,
@@ -2708,6 +2790,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-d700-12bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 117_638,
+            },
             Jpeg {
                 width: 570,
                 height: 375,
@@ -2729,6 +2816,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-d7000-12bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 123_516,
+            },
             Jpeg {
                 width: 570,
                 height: 375,
@@ -2750,6 +2842,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-d750-12bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 161_104,
+            },
             Jpeg {
                 width: 640,
                 height: 424,
@@ -2778,6 +2875,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-d810-12bit-small.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 206_912,
+            },
             Jpeg {
                 width: 640,
                 height: 424,
@@ -2806,6 +2908,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-d850-12bit-lossless-small.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 203_304,
+            },
             Jpeg {
                 width: 640,
                 height: 424,
@@ -2834,6 +2941,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-d780-12bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 215_936,
+            },
             Jpeg {
                 width: 640,
                 height: 424,
@@ -2862,6 +2974,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-z6-12bit-small.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 213_952,
+            },
             Jpeg {
                 width: 640,
                 height: 424,
@@ -3030,6 +3147,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-coolpix-a-14bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 123_516,
+            },
             Jpeg {
                 width: 570,
                 height: 375,
@@ -3071,19 +3193,31 @@ const OTHER_SAMPLES: &[Sample] = &[
     Sample {
         file: "nikon-e5700-12bit-uncompressed.nef",
         orientation: Orientation::NoTransforms,
-        previews: &[Jpeg {
-            width: 640,
-            height: 480,
-            offset: 14_409,
-            len: 38_758,
-            after_eoi: 0,
-        }],
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 55_369,
+            },
+            Jpeg {
+                width: 640,
+                height: 480,
+                offset: 14_409,
+                len: 38_758,
+                after_eoi: 0,
+            },
+        ],
     },
     // Nikon 1 J1, 12-bit lossy (raw.pixls.us 2956)
     Sample {
         file: "nikon-1-j1-12bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 812_136,
+            },
             Jpeg {
                 width: 1616,
                 height: 1080,
@@ -3105,6 +3239,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-d5600-12bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 167_788,
+            },
             Jpeg {
                 width: 640,
                 height: 424,
@@ -3343,6 +3482,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-d5-14bit-lossy.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 216_932,
+            },
             Jpeg {
                 width: 640,
                 height: 424,
@@ -3371,6 +3515,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-z30-12bit-lossless.nef",
         orientation: Orientation::Rotate270,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 198_312,
+            },
             Jpeg {
                 width: 640,
                 height: 424,
@@ -3399,6 +3548,11 @@ const OTHER_SAMPLES: &[Sample] = &[
         file: "nikon-zfc-12bit-lossless.nef",
         orientation: Orientation::NoTransforms,
         previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 210_864,
+            },
             Jpeg {
                 width: 640,
                 height: 424,

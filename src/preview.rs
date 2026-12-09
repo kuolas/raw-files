@@ -2,8 +2,9 @@
 
 //! Previews: the images a camera writes into a file to show the picture,
 //! such as the JPEGs beside a RAW file's raw data, the smaller copies a
-//! JPEG file carries, the JPEG file itself among them, or the pixels of a
-//! TIFF picture; and how to choose among them.
+//! JPEG file carries, the JPEG file itself among them, or pixels, such as
+//! a TIFF picture's or a NEF's small thumbnail; and how to choose among
+//! them.
 
 use std::fmt;
 use std::ops::Range;
@@ -162,7 +163,9 @@ pub enum PreviewFormat {
     ///
     /// Such a preview is the picture of a TIFF picture, or the thumbnail
     /// beside it: the Exif standard's uncompressed RGB image (CIPA
-    /// DC-008-2026, 4.5.2). Its colors are in the color space the metadata
+    /// DC-008-2026, 4.5.2). It is also the small thumbnail most NEF files
+    /// keep, 160 by 120 pixels, and a JPEG's Exif thumbnail when it is
+    /// stored uncompressed. Its colors are in the color space the metadata
     /// gives.
     ///
     /// # Examples

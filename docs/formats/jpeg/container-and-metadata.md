@@ -589,6 +589,16 @@ IFD1, the IFD that IFD0's next-IFD pointer leads to, holds the thumbnail.
   with no application segments, comments or restart markers, stored inside
   the Exif segment. [P][3] (4.5.8, pp. 25 to 26; 4.6.5.1.4, p. 33;
   4.6.5.2.4 and 4.6.5.2.5, p. 40; Table 21, pp. 98 to 99; Figure 7, p. 21)
+- **An uncompressed thumbnail** has Compression 1: its pixels follow in
+  strips that StripOffsets and StripByteCounts give, from the TIFF
+  header, as RGB or YCbCr. [P][3] (4.5.8, pp. 25 to 26; Table 3)
+  raw-files gives one of 8-bit RGB, in strips that are one run of exactly
+  width × height × 3 bytes inside the segment, as a preview of pixels,
+  `PreviewFormat::Rgb8`, by the rule of the TIFF notes
+  ([section 4](../tiff/container-and-metadata.md#4-pixels-as-previews));
+  one in YCbCr, or not one run, gives none. [I] No measured file has one:
+  85,526 of my 132,183 JPEG files hold a thumbnail in IFD1, and each is
+  a JPEG; the raw.pixls.us collection holds no JPEG files. [F]
 - **No size is set for it**: Exif 3.1 places no limit on its size, and it
   is optional. [P][3] (4.5.8, pp. 25 to 26) The 160×120 pixels often quoted
   is not in that edition.
@@ -974,14 +984,15 @@ decided, as steps. [I]
    preview, its MPF list's large thumbnails and its image size, which the
    frame header gives, not the segment.
 5. **The previews** are the file itself (its whole byte range, with the
-   main frame header's size); IFD1's JPEG thumbnail; each MPF entry of a
+   main frame header's size); IFD1's thumbnail, a JPEG or, uncompressed,
+   pixels inside the segment (section 6); each MPF entry of a
    large thumbnail (MP type 0x010001 to 0x010005), the first of each
    class in the list's order, at the MP header's position plus its
    offset, inside the file; and on a Nikon file the MakerNote
-   PreviewIFD's JPEG inside the MakerNote's declared length. Each must
-   start with SOI and hold, within its own bytes, a frame header that
-   has no zero side and is not
-   lossless; each takes IFD0's orientation.
+   PreviewIFD's JPEG inside the MakerNote's declared length. Each JPEG
+   must start with SOI and hold, within its own bytes, a frame header
+   that has no zero side and is not lossless; each preview takes IFD0's
+   orientation.
 6. **The metadata** comes from the standard tags, then the MakerNote by
    IFD0's Make, as for a NEF or an ARW; the image size is the main frame
    header's, and there is no raw size. The digitized time comes from

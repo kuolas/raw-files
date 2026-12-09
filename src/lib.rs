@@ -97,8 +97,9 @@
 //!
 //! # Examples
 //!
-//! Read the largest preview of a NEF file, with its size and the
-//! orientation to show it in:
+//! Read the largest preview of a NEF file, with its size, its format (a
+//! JPEG stream, or pixels when a file holds no JPEG) and the orientation
+//! to show it in:
 //!
 //! ```no_run
 //! use raw_files::CameraFile;
@@ -106,11 +107,12 @@
 //! # fn main() -> raw_files::Result<()> {
 //! let file = CameraFile::open("photo.nef")?;
 //! if let Some(preview) = file.largest_preview() {
-//!     let jpeg = file.read_preview(&preview)?;
+//!     let bytes = file.read_preview(&preview)?;
 //!     println!(
-//!         "{} pixels, {} bytes. To show it upright: {}",
+//!         "{} pixels, {}, {} bytes. To show it upright: {}",
 //!         preview.size(),
-//!         jpeg.len(),
+//!         preview.format(),
+//!         bytes.len(),
 //!         preview.orientation(),
 //!     );
 //! }
