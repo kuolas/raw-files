@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Previews: the images a camera writes into a file to show the picture,
-//! such as the JPEGs beside a RAW file's raw data or the smaller copies a
-//! JPEG file carries, the JPEG file itself among them, and how to choose
-//! among them.
+//! such as the JPEGs beside a RAW file's raw data, the smaller copies a
+//! JPEG file carries, the JPEG file itself among them, or the pixels of a
+//! TIFF picture; and how to choose among them.
 
 use std::fmt;
 use std::ops::Range;
@@ -12,21 +12,25 @@ use crate::{Orientation, Size};
 
 /// One preview the file holds, an image of the picture that a camera or an
 /// editor wrote into it, or the file itself when it is a JPEG: where its
-/// bytes are, its measured size, its format and the orientation a viewer
-/// must apply.
+/// bytes are, its size, its format and the orientation a viewer must apply.
 ///
 /// A `Preview` describes the image; it does not hold its bytes.
 /// [`CameraFile::read_preview`](crate::CameraFile::read_preview) reads
-/// them. It is a small `Copy` value, kept after the handle is gone.
+/// them, exactly as the file stores them: a JPEG stream, or pixels
+/// ([`PreviewFormat`]). It is a small `Copy` value, kept after the handle
+/// is gone.
 ///
-/// The size comes from the JPEG's own frame header, never from the tags
-/// that describe the preview: those are often missing, zero or wrong.
+/// The size of a JPEG preview comes from its own frame header, never from
+/// the tags that describe the preview: those are often missing, zero or
+/// wrong. The size of a preview of pixels is its directory's, which the
+/// length of its pixels bears out ([`size`](Self::size)).
 ///
 /// # Examples
 ///
 /// A `Preview` describes where the bytes are, so a caller that holds the file
 /// in memory need not copy them: this borrows the largest preview from the
-/// buffer and saves it under the extension its format uses.
+/// buffer and saves it under the extension its format uses, when it is a
+/// format with a file of its own.
 ///
 /// ```no_run
 /// use raw_files::CameraFile;
@@ -34,12 +38,12 @@ use crate::{Orientation, Size};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let bytes = std::fs::read("photo.nef")?;
 /// let file = CameraFile::from_bytes(&bytes)?;
-/// if let Some(preview) = file.largest_preview() {
+/// if let Some(preview) = file.largest_preview()
+///     && let Some(extension) = preview.format().extension()
+/// {
 ///     let range = preview.byte_range();
 ///     let (start, end) = (usize::try_from(range.start)?, usize::try_from(range.end)?);
-///     let jpeg = &bytes[start..end];
-///     let name = format!("preview.{}", preview.format().extension());
-///     std::fs::write(name, jpeg)?;
+///     std::fs::write(format!("preview.{extension}"), &bytes[start..end])?;
 /// }
 /// # Ok(())
 /// # }
@@ -77,8 +81,13 @@ impl Preview {
     }
 
     /// The width and height in pixels, as stored, before the
-    /// [`orientation`](Self::orientation) is applied, read from the JPEG's
-    /// frame header rather than from the file's tags.
+    /// [`orientation`](Self::orientation) is applied.
+    ///
+    /// A JPEG preview's size is read from its frame header rather than
+    /// from the file's tags. A preview of pixels has no header: its size is
+    /// the one its directory gives, and the preview is offered only when
+    /// its length is exactly the bytes that size takes
+    /// ([`PreviewFormat::Rgb8`]).
     pub fn size(&self) -> Size {
         self.size
     }
@@ -119,45 +128,100 @@ impl Preview {
 ///
 /// As text, [`name`](Self::name) and [`Display`](fmt::Display), an
 /// encoding is its name as a person would say it: "JPEG", as
-/// [`Format::Jpeg`](crate::Format::Jpeg)'s name is.
+/// [`Format::Jpeg`](crate::Format::Jpeg)'s name is, or "Uncompressed RGB",
+/// the Exif standard's words for pixels stored as they are.
+///
+/// A JPEG stream is a file of its own, with a media type and an
+/// extension. Pixels are not: [`mime_type`](Self::mime_type) and
+/// [`extension`](Self::extension) are `None` for them, and a caller hands
+/// them to an image library or encodes them itself.
 ///
 /// # Examples
 ///
 /// ```
 /// use raw_files::PreviewFormat;
 ///
-/// assert_eq!(PreviewFormat::Jpeg.mime_type(), "image/jpeg");
-/// assert_eq!(PreviewFormat::Jpeg.extension(), "jpg");
+/// assert_eq!(PreviewFormat::Jpeg.mime_type(), Some("image/jpeg"));
+/// assert_eq!(PreviewFormat::Jpeg.extension(), Some("jpg"));
 /// assert_eq!(PreviewFormat::Jpeg.to_string(), "JPEG");
+///
+/// assert_eq!(PreviewFormat::Rgb8.mime_type(), None);
+/// assert_eq!(PreviewFormat::Rgb8.extension(), None);
+/// assert_eq!(PreviewFormat::Rgb8.to_string(), "Uncompressed RGB");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum PreviewFormat {
     /// A baseline or progressive JPEG stream, which any image viewer shows.
     Jpeg,
+    /// Pixels as the file stores them, uncompressed: rows from the top,
+    /// each row its pixels from the left, each pixel its red, green and
+    /// blue bytes in that order, with no padding between pixels or rows.
+    /// The preview's [`byte_len`](Preview::byte_len) is exactly its width
+    /// times its height times 3.
+    ///
+    /// Such a preview is the picture of a TIFF picture, or the thumbnail
+    /// beside it: the Exif standard's uncompressed RGB image (CIPA
+    /// DC-008-2026, 4.5.2). Its colors are in the color space the metadata
+    /// gives.
+    ///
+    /// # Examples
+    ///
+    /// Takes the red, green and blue of the pixel in column `x` and row
+    /// `y` of the stored image, before the orientation is applied, from a
+    /// preview's bytes:
+    ///
+    /// ```
+    /// use raw_files::Size;
+    ///
+    /// fn pixel(bytes: &[u8], size: Size, x: u32, y: u32) -> Option<[u8; 3]> {
+    ///     if x >= size.width || y >= size.height {
+    ///         return None;
+    ///     }
+    ///     let index = (u64::from(y) * u64::from(size.width) + u64::from(x)) * 3;
+    ///     let start = usize::try_from(index).ok()?;
+    ///     let rgb = bytes.get(start..start.checked_add(3)?)?;
+    ///     rgb.try_into().ok()
+    /// }
+    ///
+    /// // Two pixels in one row: red, then blue.
+    /// let bytes = [255, 0, 0, 0, 0, 255];
+    /// let size = Size { width: 2, height: 1 };
+    /// assert_eq!(pixel(&bytes, size, 1, 0), Some([0, 0, 255]));
+    /// assert_eq!(pixel(&bytes, size, 2, 0), None);
+    /// ```
+    Rgb8,
 }
 
 impl PreviewFormat {
     /// The encoding's name as a person would say it, for an information
-    /// panel: "JPEG". [`Display`](fmt::Display) writes the same.
+    /// panel: "JPEG" or "Uncompressed RGB". [`Display`](fmt::Display)
+    /// writes the same.
     pub fn name(self) -> &'static str {
         match self {
             Self::Jpeg => "JPEG",
+            Self::Rgb8 => "Uncompressed RGB",
         }
     }
 
-    /// The media type of the encoding, for an HTTP header or a clipboard.
-    pub fn mime_type(self) -> &'static str {
+    /// The media type of the encoding, for an HTTP header or a clipboard:
+    /// `image/jpeg` for a JPEG stream. `None` for pixels, which are no
+    /// file of their own.
+    pub fn mime_type(self) -> Option<&'static str> {
         match self {
-            Self::Jpeg => "image/jpeg",
+            Self::Jpeg => Some("image/jpeg"),
+            Self::Rgb8 => None,
         }
     }
 
     /// The usual file name extension for the encoding, in lower case and
-    /// without the dot, for saving a preview to its own file.
-    pub fn extension(self) -> &'static str {
+    /// without the dot, for saving a preview to its own file: `jpg` for a
+    /// JPEG stream. `None` for pixels, which a caller encodes before it
+    /// saves them.
+    pub fn extension(self) -> Option<&'static str> {
         match self {
-            Self::Jpeg => "jpg",
+            Self::Jpeg => Some("jpg"),
+            Self::Rgb8 => None,
         }
     }
 }
@@ -237,22 +301,28 @@ mod tests {
         // The match has no wildcard arm, so a variant added later does not
         // compile until it is named here, beside the list it belongs in.
         // Once it is in the list, the names fail until its name is listed.
-        let all = [PreviewFormat::Jpeg];
+        let all = [PreviewFormat::Jpeg, PreviewFormat::Rgb8];
         for format in all {
             match format {
-                PreviewFormat::Jpeg => {}
+                PreviewFormat::Jpeg | PreviewFormat::Rgb8 => {}
             }
         }
         // The names are stable once released: a program may show or store
         // them, so a changed one fails here.
-        assert_names(&all, PreviewFormat::name, &["JPEG"]);
+        assert_names(&all, PreviewFormat::name, &["JPEG", "Uncompressed RGB"]);
         assert_ordered(&all);
     }
 
     #[test]
     fn jpeg_mime_type_and_extension() {
-        assert_eq!(PreviewFormat::Jpeg.mime_type(), "image/jpeg");
-        assert_eq!(PreviewFormat::Jpeg.extension(), "jpg");
+        assert_eq!(PreviewFormat::Jpeg.mime_type(), Some("image/jpeg"));
+        assert_eq!(PreviewFormat::Jpeg.extension(), Some("jpg"));
+    }
+
+    #[test]
+    fn pixels_have_no_mime_type_or_extension() {
+        assert_eq!(PreviewFormat::Rgb8.mime_type(), None);
+        assert_eq!(PreviewFormat::Rgb8.extension(), None);
     }
 
     #[test]

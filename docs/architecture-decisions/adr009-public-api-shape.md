@@ -2,10 +2,10 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 8, 2026-11-16
+- Revision: 9, 2026-12-09
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
-  walk's cap #144
+  walk's cap #144; pixels as previews #302
 
 ## Context
 
@@ -28,6 +28,18 @@ by category; callers mostly need to tell "not supported" from "corrupt".
 
 For input, the options were a byte slice (simple, but the whole file must be
 in memory), a `Read + Seek` source, or both through separate types.
+
+A preview was first always a JPEG stream. A TIFF picture stores its
+picture and its thumbnail as pixels instead, 8-bit red, green and blue
+in strips ([ADR014](adr014-picture-files-as-formats-of-their-own.md)),
+and so do most NEF files their small thumbnail
+([the NEF notes](../formats/nef/container-and-previews.md)). Other
+libraries hand such an image over in three ways, by their
+documentation: LibRaw gives a thumbnail as a JPEG as it is or as a
+bitmap of 8-bit RGB triplets with its width and height; exiv2 hands
+every preview over as a file, pixels wrapped in a small TIFF; and the
+`image` crate names the layout `ColorType::Rgb8`, and builds an image
+from a width, a height and those bytes.
 
 A program also builds values without a file, for its tests: a time, a
 fraction, a location, a focus point. Their constructors check their
@@ -69,6 +81,16 @@ file or a picture file, a JPEG or a TIFF picture
   decoder trait; dispatch stays inside the crate.
 - No third-party types in the public API. Conversions to other crates' types
   can come later behind optional features.
+- A preview is bytes the file holds, exactly as stored, never bytes
+  built for the caller: a JPEG stream, or pixels stored as they are,
+  `PreviewFormat::Rgb8`. Pixels are given in one layout: rows from the
+  top, each pixel its red, green and blue bytes, no padding, so a
+  preview's byte length is its width times its height times 3. Only an
+  image the file stores as one run of bytes in that layout is offered.
+  Every preview has its `byte_range` in the file and its size, and
+  `PreviewFormat` says how to read its bytes. `PreviewFormat::mime_type`
+  and `PreviewFormat::extension` return an `Option`: pixels are no file
+  of their own, and have neither.
 - An error from reading a file is one opaque `Error` with a
   `#[non_exhaustive]` `ErrorKind` (I/O, unknown format, unsupported,
   malformed, limit exceeded) and, when known, the byte offset in the file.
@@ -167,6 +189,19 @@ Rejected:
   their second, so a caller would build a tuple again.
 - **`SystemTime` for the moment.** Its range and precision differ from
   one platform to another.
+- **A preview built for the caller**, such as pixels wrapped in a small
+  TIFF, as exiv2 hands one over. The bytes would not be in the file, so
+  `Preview::byte_range` could not give them, and raw-files would write
+  files.
+- **A TIFF picture itself as its preview**, as a JPEG file is its own.
+  A caller would need a TIFF decoder to reach pixels that lie in the
+  file as they are.
+- **Pixels in a list beside `previews()`.** A program choosing what to
+  show would look in two places, and `preview_at_least` could not choose
+  among both.
+- **A media type and an extension for pixels**, to keep the two getters
+  without an `Option`. Pixels with no header are no file of their own,
+  so either would name a file raw-files does not give.
 - **Separate types for slices and readers.** Two code paths to keep in step.
   `Cursor<&[u8]>` covers slices through the one handle, and
   `Preview::byte_range` lets a slice caller borrow a preview's bytes instead

@@ -10,7 +10,8 @@ maintains raw-files, writing about my own cameras and shots: they stay
 private, and are cited by counts or by frame numbers.
 
 raw-files opens a TIFF picture as a format of its own, `Format::Tiff`,
-whatever camera wrote it, with its metadata and the JPEGs it holds
+whatever camera wrote it, with its metadata, and with its picture, its
+thumbnail and the JPEGs it holds as previews
 ([#302](https://github.com/kuolas/raw-files/issues/302)). These pages
 say how a TIFF picture is told from a raw file, which comes first: NEF
 and ARW files are TIFF files too, and a picture carries the same Make
@@ -28,6 +29,7 @@ shows is tagged **[F]**. Two things were checked against files:
 | How a picture is told from a raw file | The 1,084 files of raw.pixls.us that start with a TIFF header, and raw files of my own | [container-and-metadata.md, section 2.4](container-and-metadata.md#24-the-measurement) |
 | What a camera's TIFF picture holds | The directories of one TIFF that a Nikon D810 wrote | [container-and-metadata.md, section 1.3](container-and-metadata.md#13-one-file-a-d810-wrote) |
 | What raw-files reads from a TIFF picture | Files built as the standard's sample, with and without a Nikon MakerNote | [container-and-metadata.md, section 3](container-and-metadata.md#3-what-raw-files-reads) |
+| When pixels are a preview | Files built as the standard's sample, with their strips changed | [container-and-metadata.md, section 4](container-and-metadata.md#4-pixels-as-previews) |
 
 No camera's TIFF picture is among the test files: I found none under an
 open license
@@ -42,7 +44,7 @@ picture in YCbCr.
 
 | Page | Read it for |
 |---|---|
-| [container-and-metadata.md](container-and-metadata.md) | What the Exif standard calls an uncompressed file, what Nikon's manual and one D810 file say of it, how raw-files tells a picture from a raw file, and what it reads from one |
+| [container-and-metadata.md](container-and-metadata.md) | What the Exif standard calls an uncompressed file, what Nikon's manual and one D810 file say of it, how raw-files tells a picture from a raw file, what it reads from one, and when its pixels are a preview |
 | [licenses-and-references.md](licenses-and-references.md) | Where the standards are published and on what terms, why no camera's file is a sample, and the clean-room rule |
 | [test-data.md](test-data.md) | The files the tests build, what they do not cover, and how the local corpus test counts TIFF files |
 | [open-questions.md](open-questions.md) | Facts still to establish |
@@ -89,9 +91,10 @@ Files are cited in three ways:
 - **The camera's metadata lies in the same IFDs as in a raw file**:
   IFD0, the Exif IFD and the MakerNote. [P][F]
 - **The thumbnail is plain pixels too**, in IFD1. The standard forbids a
-  JPEG thumbnail beside an uncompressed picture. [P] raw-files gives
-  neither the picture nor the thumbnail as a preview, only the JPEGs a
-  file holds, such as the one in a Nikon MakerNote.
+  JPEG thumbnail beside an uncompressed picture. [P] raw-files gives the
+  picture and the thumbnail as previews, as the pixels the file stores,
+  when each is 8-bit RGB in one run of strips, beside the JPEGs a file
+  holds, such as the one in a Nikon MakerNote.
 - **A raw file's first IFD holds a small copy of the picture and says
   so**, in every NEF and ARW file measured. That mark, and three more
   points, tell a picture from a raw file. [F]
@@ -106,6 +109,7 @@ Files are cited in three ways:
 - **Why a file is, or is not, taken for a picture**: the same page,
   section 2.
 - **What a TIFF picture gives**: the same page, section 3.
+- **When its pixels are a preview**: the same page, section 4.
 
 ## License hygiene
 

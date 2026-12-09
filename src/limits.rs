@@ -5,9 +5,11 @@
 /// Caps on what a file can make raw-files allocate or walk, so that an
 /// untrusted file cannot exhaust memory or time.
 ///
-/// The defaults are safe for untrusted input and sit above anything a real
-/// camera file needs. They may be tuned in minor releases, so do not rely on
-/// their exact values. A cap the reader cannot go on without fails with
+/// The defaults are safe for untrusted input and sit above what the camera
+/// files measured need. They may be tuned in minor releases, so do not rely
+/// on their exact values. A preview longer than the cap on preview bytes is
+/// still listed, and reading it fails until the cap is raised
+/// ([`max_preview_bytes`](Self::max_preview_bytes)). A cap the reader cannot go on without fails with
 /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded); past the
 /// first directory, a directory that crosses a cap is left out as a damaged
 /// one is. In a JPEG file, a cap crossed inside its Exif or MPF segment

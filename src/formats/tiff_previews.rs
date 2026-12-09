@@ -3,7 +3,7 @@
 //! The preview finder that the TIFF-based formats share, raw and picture, and
 //! the JPEG format, whose Exif segment holds a TIFF structure. It finds the
 //! JPEG previews a camera embedded in a file, and measures each from its own
-//! frame header.
+//! frame header; and the previews a file stores as pixels.
 //!
 //! A TIFF-based RAW file describes each of its images with an IFD: the raw
 //! sensor data, a full-size JPEG preview, a thumbnail. The formats differ
@@ -24,12 +24,20 @@
 //! The finder also says when an IFD describes a picture stored as plain
 //! pixels ([`picture_size`]). Detection asks it of IFD0, to tell a TIFF
 //! picture from a raw file, and the TIFF reader takes the picture's size
-//! from it. A TIFF picture's own pixels are not a preview: only JPEG
-//! streams are.
+//! from it.
+//!
+//! Pixels are a preview too, in [`PreviewFormat::Rgb8`], when they lie in
+//! the file exactly as a caller reads them: uncompressed 8-bit RGB, one
+//! run of bytes ([`pixel_preview`]). [`tree_pixel_previews`] asks every IFD
+//! of a tree that is not raw data; the TIFF reader also asks IFD0, its
+//! picture, whatever [`is_raw`] says of it. A preview of pixels has no
+//! frame header: its size is its IFD's, which its length must bear out.
 //!
 //! Every preview is shown upright by IFD0's Orientation ([`orientation`]).
-//! Nothing here trusts a size from a tag: a preview's size is its frame
-//! header's. Nothing the file holds is an error of the finder's. Damage
+//! Nothing here trusts a size from a tag alone: a JPEG preview's size is
+//! its frame header's, and a size a tag gives a preview of pixels is kept
+//! only when the pixels' length matches it. Nothing the file holds is an
+//! error of the finder's. Damage
 //! costs only the IFD or the candidate it touches ([`skip_damage`]), and
 //! only a failure of the reader is an error. Every offset and length is
 //! checked before it is used, so no input makes the finder panic
@@ -37,8 +45,9 @@
 //!
 //! Where each format keeps its previews is in its notes: section 3 of
 //! `docs/formats/nef/container-and-previews.md` and of
-//! `docs/formats/arw/container-and-previews.md`, and sections 6, 7 and 10
-//! of `docs/formats/jpeg/container-and-metadata.md`.
+//! `docs/formats/arw/container-and-previews.md`, sections 6, 7 and 10
+//! of `docs/formats/jpeg/container-and-metadata.md`, and section 4 of
+//! `docs/formats/tiff/container-and-metadata.md`.
 
 use std::collections::BTreeSet;
 use std::io::{Read, Seek};
@@ -100,6 +109,11 @@ const REDUCED_RESOLUTION: u32 = 1;
 /// The samples of a pixel in RGB or in YCbCr.
 const COLOR_SAMPLES: u32 = 3;
 
+/// The PlanarConfiguration value of samples that lie together, each
+/// pixel's after the one before: TIFF 6.0's "chunky" format, and the
+/// default when the tag is missing (TIFF 6.0, page 38).
+const CHUNKY: u32 = 1;
+
 /// The rules of the tags the finder reads by a rule: their numbers, from
 /// [`tags`](crate::container::tiff::tags), and the shape their value must
 /// have to be read.
@@ -123,6 +137,11 @@ const COLOR_SAMPLES: u32 = 3;
 /// and BitsPerSample as exactly three, by [`Ifd::get`]. To that test, a
 /// tag of another type or count is one that cannot be read, and its IFD
 /// describes no picture.
+///
+/// The test for a preview of pixels ([`pixel_preview`]) reads the same,
+/// and PlanarConfiguration as one SHORT or LONG. To it too, a tag of
+/// another type or count is one that cannot be read, and its IFD gives no
+/// preview of pixels.
 mod rules {
     use crate::container::tiff::tags;
     use crate::container::tiff::{FieldType, Held, Rule};
@@ -144,6 +163,8 @@ mod rules {
     pub(super) const IMAGE_WIDTH: Held<[u32; 1]> = Held::new(tags::IMAGE_WIDTH, NUMBER);
     pub(super) const IMAGE_LENGTH: Held<[u32; 1]> = Held::new(tags::IMAGE_LENGTH, NUMBER);
     pub(super) const SAMPLES_PER_PIXEL: Held<[u32; 1]> = Held::new(tags::SAMPLES_PER_PIXEL, NUMBER);
+    pub(super) const PLANAR_CONFIGURATION: Held<[u32; 1]> =
+        Held::new(tags::PLANAR_CONFIGURATION, NUMBER);
     /// The BitsPerSample of an image of three samples to a pixel: one
     /// number for each sample.
     pub(super) const BITS_PER_SAMPLE_OF_THREE: Rule<[u32; 3]> =
@@ -169,7 +190,7 @@ pub(crate) struct Candidate {
     pub length: u64,
 }
 
-/// Finds the previews of the TIFF-based file in `src`, whose IFDs are
+/// Finds the JPEG previews of the TIFF-based file in `src`, whose IFDs are
 /// `tree`, and of the candidates `extra` that its format found outside the
 /// tree. Each is shown upright by IFD0's orientation ([`orientation`]),
 /// and probed within `limits`.
@@ -450,6 +471,181 @@ fn missing_or(ifd: &Ifd, rule: Held<[u32; 1]>, fits: impl FnOnce(u32) -> bool) -
     }
 }
 
+/// The preview of pixels that `ifd` describes, shown upright by
+/// `orientation`, whatever [`is_raw`] says of the IFD; `None` when it
+/// describes none. The TIFF reader asks IFD0 so, for the picture of a TIFF
+/// picture, which an editor marks as the full-resolution image.
+///
+/// The IFD describes one when its image lies in the file exactly as
+/// [`PreviewFormat::Rgb8`] has a caller read it (TIFF 6.0, section 6,
+/// page 24):
+///
+/// - it is not compressed: Compression is 1, or missing, which TIFF 6.0
+///   reads as 1 (page 17);
+/// - its samples are RGB, PhotometricInterpretation 2, three to a pixel
+///   (SamplesPerPixel 3), of 8 bits each (BitsPerSample 8, 8, 8);
+/// - a pixel's samples lie together: PlanarConfiguration is 1, or missing,
+///   which TIFF 6.0 reads as 1 (page 38);
+/// - it is stored in strips, with no tile tag;
+/// - its width and height (ImageWidth and ImageLength) are above zero;
+/// - its strips are one run: each strip starts where the one before ends,
+///   in the order StripOffsets lists them, and together they are exactly
+///   width × height × 3 bytes (page 40). Rows of 8-bit samples need no
+///   padding to end on a byte (page 17), so that is every pixel;
+/// - the run lies wholly inside the IFD's block and the file.
+///
+/// The preview is that run, and its size is the IFD's width and height,
+/// which the run's length bears out. A RowsPerStrip that does not match
+/// the strips is not asked: the strips are what a caller reads.
+///
+/// Left out, as no measured file stores a preview so: YCbCr samples, which
+/// a caller would convert; strips that are not one run, which a caller
+/// would join; and planes of one sample each.
+///
+/// Each tag of one number is read by its rule ([`rules`]), so one of
+/// another type or count makes no preview. Nothing is read from the file
+/// but BitsPerSample's three values and the two lists of strips, and only
+/// once every tag held in its entry fits. A list longer than the cap on
+/// one value the IFD was read under ([`Ifd::u32s`]) costs the preview,
+/// and every sum is checked, so no list or size makes the finder panic or
+/// overflow.
+///
+/// # Errors
+///
+/// `Io` when the reader fails. A value that cannot be read for any other
+/// reason costs the preview.
+pub(crate) fn pixel_preview<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    orientation: Orientation,
+) -> Result<Option<Preview>> {
+    let uncompressed = missing_or(ifd, rules::COMPRESSION, |code| code == UNCOMPRESSED);
+    let chunky = missing_or(ifd, rules::PLANAR_CONFIGURATION, |code| code == CHUNKY);
+    let rgb = ifd.held(rules::PHOTOMETRIC_INTERPRETATION) == Some([RGB]);
+    let three_samples = ifd.held(rules::SAMPLES_PER_PIXEL) == Some([COLOR_SAMPLES]);
+    let untiled = !TILE_TAGS.iter().any(|&tag| ifd.entry(tag).is_some());
+    if !(uncompressed && chunky && rgb && three_samples && untiled) {
+        return Ok(None);
+    }
+    let (Some([width]), Some([height])) =
+        (ifd.held(rules::IMAGE_WIDTH), ifd.held(rules::IMAGE_LENGTH))
+    else {
+        return Ok(None);
+    };
+    // Each factor is under 2^32, so the area fits in a u64; three times it
+    // may not.
+    let Some(length) = (u64::from(width) * u64::from(height)).checked_mul(u64::from(COLOR_SAMPLES))
+    else {
+        return Ok(None);
+    };
+    if length == 0 {
+        return Ok(None);
+    }
+    if ifd.get(src, rules::BITS_PER_SAMPLE_OF_THREE)? != Some([PREVIEW_BITS; 3]) {
+        return Ok(None);
+    }
+    let Some(offset) = run(src, ifd, length)? else {
+        return Ok(None);
+    };
+    let size = Size { width, height };
+    Ok(Some(Preview::new(
+        offset,
+        length,
+        size,
+        PreviewFormat::Rgb8,
+        orientation,
+    )))
+}
+
+/// Where the strips of `ifd` start, as a position in the file, when they
+/// are one run of exactly `length` bytes inside the IFD's block and the
+/// file; `None` when they are not, or when either list of strips is
+/// missing, of another type, longer than the cap on one value, empty, or
+/// of another count than the other.
+///
+/// The offsets count from the base of the block the IFD was read in
+/// ([`Ifd::block`]), as every offset inside its TIFF structure does; two
+/// strips are in a row when one's offset plus its length is the next one's
+/// offset. The sums are `u64`, checked.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn run<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd, length: u64) -> Result<Option<u64>> {
+    let Some(offsets) = skip_damage(ifd.u32s(src, STRIP_OFFSETS))?.flatten() else {
+        return Ok(None);
+    };
+    let Some(lengths) = skip_damage(ifd.u32s(src, STRIP_BYTE_COUNTS))?.flatten() else {
+        return Ok(None);
+    };
+    let Some(&first) = offsets.first() else {
+        return Ok(None);
+    };
+    if offsets.len() != lengths.len() {
+        return Ok(None);
+    }
+    // Where the run would go on: the end of the strips so far.
+    let mut end = u64::from(first);
+    for (&offset, &strip) in offsets.iter().zip(&lengths) {
+        if u64::from(offset) != end {
+            return Ok(None);
+        }
+        let Some(next) = end.checked_add(u64::from(strip)) else {
+            return Ok(None);
+        };
+        end = next;
+    }
+    if end - u64::from(first) != length {
+        return Ok(None);
+    }
+    let block = ifd.block().within_file(src.len());
+    Ok(block.at(first).filter(|&start| block.fits(start, length)))
+}
+
+/// The previews of pixels of every IFD of `tree` that is not raw data, in
+/// the tree's order, each shown upright by `orientation`
+/// ([`pixel_preview`]).
+///
+/// Every IFD is asked but the Exif, GPS and Interoperability IFDs, which
+/// never hold an image
+/// ([`Link::holds_no_image`](crate::container::tiff::Link::holds_no_image)).
+/// An IFD that describes
+/// raw data ([`is_raw`]), or whose role cannot be read, is passed over, as
+/// [`tree_candidates`] passes it over. So IFD0 of a TIFF picture marked as
+/// the full-resolution image gives nothing here: the TIFF reader asks it
+/// alone ([`pixel_preview`]), and keeps one preview of a position
+/// ([`add_new`]).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(crate) fn tree_pixel_previews<R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &Tree,
+    orientation: Orientation,
+) -> Result<Vec<Preview>> {
+    let mut previews = Vec::new();
+    for (link, ifd) in tree.iter() {
+        if link.holds_no_image() || skip_damage(is_raw(src, ifd))? != Some(false) {
+            continue;
+        }
+        previews.extend(pixel_preview(src, ifd, orientation)?);
+    }
+    Ok(previews)
+}
+
+/// Adds to `previews` each of `more` whose position none of them has yet,
+/// in order: two previews at one position are the same preview, as two
+/// candidates at one position are in [`check`].
+pub(crate) fn add_new(previews: &mut Vec<Preview>, more: impl IntoIterator<Item = Preview>) {
+    for preview in more {
+        let start = preview.byte_range().start;
+        if !previews.iter().any(|seen| seen.byte_range().start == start) {
+            previews.push(preview);
+        }
+    }
+}
+
 /// Where `ifd` says its JPEG stream is, if it says so:
 ///
 /// - the stream that JPEGInterchangeFormat and JPEGInterchangeFormatLength
@@ -519,7 +715,7 @@ mod tests {
     use super::*;
     use crate::container::tiff::tags::{
         COMPRESSION, JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, NEW_SUBFILE_TYPE,
-        ORIENTATION, PHOTOMETRIC_INTERPRETATION, SAMPLES_PER_PIXEL,
+        ORIENTATION, PHOTOMETRIC_INTERPRETATION, PLANAR_CONFIGURATION, SAMPLES_PER_PIXEL,
     };
     use crate::container::tiff::{parse_ifd, walk};
     use crate::error::ErrorKind;
@@ -1740,5 +1936,360 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Where the sample's picture starts.
+    const PICTURE_AT: u32 = tiff_picture::PICTURE_AT;
+
+    /// The length of the sample's picture: 640 × 480 × 3 bytes.
+    const PICTURE_LEN: u32 = 640 * 480 * 3;
+
+    /// Half of it, for a picture in two strips.
+    const HALF: u32 = PICTURE_LEN / 2;
+
+    /// The bytes a file of the sample goes on past its picture, so that a
+    /// run a little longer than the picture, or a strip moved a little
+    /// later, still lies inside the file: less than three rows of it.
+    const SLACK: u64 = 4_096;
+
+    /// The Exif standard's sample uncompressed file, once `change` has
+    /// changed IFD0, followed by [`SLACK`] bytes.
+    fn sample_after(change: impl FnOnce(&mut TiffBuilder, IfdId)) -> Vec<u8> {
+        let mut sample = tiff_picture::sample("DSCompany", "Example");
+        change(&mut sample.builder, sample.ifd0);
+        let mut bytes = sample.bytes();
+        let len = u64::try_from(bytes.len()).unwrap();
+        // The picture ends the file: the slack is all there is after it.
+        assert_eq!(len, u64::from(PICTURE_AT) + u64::from(PICTURE_LEN));
+        bytes.resize(usize::try_from(len + SLACK).unwrap(), 0);
+        bytes
+    }
+
+    /// The preview of pixels IFD0 of the sample gives, once `change` has
+    /// changed it.
+    fn pixels_after(change: impl FnOnce(&mut TiffBuilder, IfdId)) -> Option<Preview> {
+        let (mut src, tree) = read(sample_after(change));
+        pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap()
+    }
+
+    /// Puts strips at `offsets`, of `lengths`, in place of `ifd`'s.
+    fn strips_at(builder: &mut TiffBuilder, ifd: IfdId, offsets: &[u32], lengths: &[u32]) {
+        builder
+            .remove(ifd, STRIP_OFFSETS)
+            .remove(ifd, STRIP_BYTE_COUNTS)
+            .long(ifd, STRIP_OFFSETS, offsets)
+            .long(ifd, STRIP_BYTE_COUNTS, lengths);
+    }
+
+    /// The range of the sample's picture.
+    fn picture_range() -> Range<u64> {
+        u64::from(PICTURE_AT)..u64::from(PICTURE_AT) + u64::from(PICTURE_LEN)
+    }
+
+    #[test]
+    fn the_samples_picture_in_96_strips_in_a_row_is_a_preview_of_pixels() {
+        // Annex A.1's 640 × 480 in strips of 5 rows, one after the other.
+        let preview = pixels_after(|_, _| {}).expect("the picture");
+        assert_eq!(preview.byte_range(), picture_range());
+        assert_eq!(preview.size(), size(640, 480));
+        assert_eq!(preview.format(), PreviewFormat::Rgb8);
+        assert_eq!(preview.orientation(), Orientation::NoTransforms);
+    }
+
+    #[test]
+    fn a_picture_in_one_strip_of_the_exact_length_is_a_preview_of_pixels() {
+        let preview = pixels_after(|builder, ifd| {
+            strips_at(builder, ifd, &[PICTURE_AT], &[PICTURE_LEN]);
+        });
+        assert_eq!(preview.map(|p| p.byte_range()), Some(picture_range()));
+    }
+
+    #[test]
+    fn strips_with_a_gap_between_them_are_no_preview() {
+        // The same two halves in a row are one.
+        let in_a_row = pixels_after(|builder, ifd| {
+            strips_at(
+                builder,
+                ifd,
+                &[PICTURE_AT, PICTURE_AT + HALF],
+                &[HALF, HALF],
+            );
+        });
+        assert_eq!(in_a_row.map(|p| p.byte_range()), Some(picture_range()));
+        // One byte between them: the length is right and inside the file.
+        let gap = pixels_after(|builder, ifd| {
+            strips_at(
+                builder,
+                ifd,
+                &[PICTURE_AT, PICTURE_AT + HALF + 1],
+                &[HALF, HALF],
+            );
+        });
+        assert_eq!(gap, None);
+    }
+
+    #[test]
+    fn strips_out_of_order_are_no_preview() {
+        // Three thirds, the first in its place and the last two swapped:
+        // the bytes from the first strip on are the right length, inside
+        // the file, but the rows are not the picture's from the top.
+        let third = PICTURE_LEN / 3;
+        let preview = pixels_after(|builder, ifd| {
+            let offsets = [PICTURE_AT, PICTURE_AT + 2 * third, PICTURE_AT + third];
+            strips_at(builder, ifd, &offsets, &[third; 3]);
+        });
+        assert_eq!(preview, None);
+    }
+
+    #[test]
+    fn strips_one_byte_short_or_long_are_no_preview() {
+        for length in [PICTURE_LEN - 1, PICTURE_LEN + 1] {
+            let preview = pixels_after(|builder, ifd| {
+                strips_at(builder, ifd, &[PICTURE_AT], &[length]);
+            });
+            assert_eq!(preview, None, "{length} bytes");
+        }
+    }
+
+    #[test]
+    fn strips_whose_lists_are_missing_empty_or_of_two_counts_are_no_preview() {
+        // Both lists empty, then of two counts.
+        for (offsets, lengths) in [
+            (&[][..], &[][..]),
+            (&[PICTURE_AT][..], &[HALF, HALF][..]),
+            (&[PICTURE_AT, PICTURE_AT + HALF], &[PICTURE_LEN]),
+        ] {
+            let preview = pixels_after(|builder, ifd| {
+                strips_at(builder, ifd, offsets, lengths);
+            });
+            assert_eq!(preview, None, "{offsets:?} {lengths:?}");
+        }
+        for tag in [STRIP_OFFSETS, STRIP_BYTE_COUNTS] {
+            let preview = pixels_after(|builder, ifd| {
+                builder.remove(ifd, tag);
+            });
+            assert_eq!(preview, None, "no {tag:#06X}");
+        }
+    }
+
+    #[test]
+    fn samples_that_are_not_three_of_8_bits_in_rgb_are_no_preview() {
+        let preview = pixels_after(|builder, ifd| {
+            shorts(builder, ifd, BITS_PER_SAMPLE, &[16, 16, 16]);
+        });
+        assert_eq!(preview, None, "16-bit samples");
+        // YCbCr, which a caller would convert, and the others.
+        for code in [0, 1, 3, 5, 6, 8, 32803] {
+            let preview = pixels_after(|builder, ifd| {
+                shorts(builder, ifd, PHOTOMETRIC_INTERPRETATION, &[code]);
+            });
+            assert_eq!(preview, None, "PhotometricInterpretation {code}");
+        }
+        let preview = pixels_after(|builder, ifd| {
+            builder.remove(ifd, PHOTOMETRIC_INTERPRETATION);
+        });
+        assert_eq!(preview, None, "no PhotometricInterpretation");
+        for samples in [1, 4] {
+            let preview = pixels_after(|builder, ifd| {
+                shorts(builder, ifd, SAMPLES_PER_PIXEL, &[samples]);
+            });
+            assert_eq!(preview, None, "SamplesPerPixel {samples}");
+        }
+    }
+
+    #[test]
+    fn only_samples_that_lie_together_are_a_preview() {
+        // Planes of one sample each, which a caller would join, are none.
+        let planes = pixels_after(|builder, ifd| {
+            shorts(builder, ifd, PLANAR_CONFIGURATION, &[2]);
+        });
+        assert_eq!(planes, None);
+        // A missing PlanarConfiguration is 1, by TIFF 6.0.
+        let missing = pixels_after(|builder, ifd| {
+            builder.remove(ifd, PLANAR_CONFIGURATION);
+        });
+        assert_eq!(missing.map(|p| p.byte_range()), Some(picture_range()));
+    }
+
+    #[test]
+    fn a_compressed_image_is_no_preview_of_pixels() {
+        for code in [5, 6, 7, 8, 32773] {
+            let preview = pixels_after(|builder, ifd| {
+                shorts(builder, ifd, COMPRESSION, &[code]);
+            });
+            assert_eq!(preview, None, "Compression {code}");
+        }
+        // A missing Compression is 1, by TIFF 6.0.
+        let missing = pixels_after(|builder, ifd| {
+            builder.remove(ifd, COMPRESSION);
+        });
+        assert_eq!(missing.map(|p| p.byte_range()), Some(picture_range()));
+    }
+
+    #[test]
+    fn an_image_with_a_tile_tag_is_no_preview_of_pixels() {
+        for tag in TILE_TAGS {
+            let preview = pixels_after(|builder, ifd| {
+                builder.long(ifd, tag, &[256]);
+            });
+            assert_eq!(preview, None, "tile tag {tag:#06X}");
+        }
+    }
+
+    #[test]
+    fn an_image_of_a_width_or_a_height_of_zero_is_no_preview() {
+        for tag in [IMAGE_WIDTH, IMAGE_LENGTH] {
+            let preview = pixels_after(|builder, ifd| {
+                builder.remove(ifd, tag).long(ifd, tag, &[0]);
+            });
+            assert_eq!(preview, None, "{tag:#06X} 0");
+        }
+    }
+
+    #[test]
+    fn a_width_and_a_height_whose_product_overflows_are_no_preview() {
+        // 65536 × 65536 is past u32; u32::MAX × u32::MAX × 3 past u64.
+        for side in [65_536, u32::MAX] {
+            let preview = pixels_after(|builder, ifd| {
+                builder
+                    .remove(ifd, IMAGE_WIDTH)
+                    .remove(ifd, IMAGE_LENGTH)
+                    .long(ifd, IMAGE_WIDTH, &[side])
+                    .long(ifd, IMAGE_LENGTH, &[side]);
+                strips_at(builder, ifd, &[PICTURE_AT], &[u32::MAX]);
+            });
+            assert_eq!(preview, None, "{side} × {side}");
+        }
+    }
+
+    #[test]
+    fn a_run_past_the_end_of_the_file_is_no_preview() {
+        // Three rows more than the picture, in one strip: one run of the
+        // right length, which ends past the slack.
+        let rows = 483;
+        let preview = pixels_after(|builder, ifd| {
+            builder
+                .remove(ifd, IMAGE_LENGTH)
+                .long(ifd, IMAGE_LENGTH, &[rows]);
+            strips_at(builder, ifd, &[PICTURE_AT], &[640 * rows * 3]);
+        });
+        assert_eq!(preview, None);
+    }
+
+    #[test]
+    fn a_run_past_its_block_is_no_preview() {
+        // The bounds end with the picture, then one byte before its end:
+        // the file goes on past both.
+        let bytes = sample_after(|_, _| {});
+        for (end, expected) in [
+            (picture_range().end, Some(picture_range())),
+            (picture_range().end - 1, None),
+        ] {
+            let mut src = Source::new(Cursor::new(bytes.clone())).unwrap();
+            let tree = walk(&mut src, &Block::new(0, 0..end), &Limits::default()).unwrap();
+            let preview = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap();
+            assert_eq!(
+                preview.map(|p| p.byte_range()),
+                expected,
+                "bounds end {end}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_strip_list_over_the_cap_on_one_value_costs_the_preview() {
+        // 8 bytes hold BitsPerSample's three SHORTs, and one strip's
+        // LONG, but not 96 strips' offsets.
+        let limits = Limits::default().with_max_value_bytes(8);
+        for (one_strip, expected) in [(true, Some(picture_range())), (false, None)] {
+            let bytes = sample_after(|builder, ifd| {
+                if one_strip {
+                    strips_at(builder, ifd, &[PICTURE_AT], &[PICTURE_LEN]);
+                }
+            });
+            let mut src = Source::new(Cursor::new(bytes)).unwrap();
+            let file_block = Block::file(src.len());
+            let tree = walk(&mut src, &file_block, &limits).unwrap();
+            let preview = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap();
+            assert_eq!(
+                preview.map(|p| p.byte_range()),
+                expected,
+                "one strip: {one_strip}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_reader_failure_reading_the_strips_is_an_error() {
+        // The 96 offsets lie after the picture, past the first cached
+        // block, where the reader fails; everything before them reads.
+        let mut sample = tiff_picture::sample("DSCompany", "Example");
+        let list_at = u64::from(PICTURE_AT) + u64::from(PICTURE_LEN);
+        let offsets: Vec<u8> = (0..96u32)
+            .flat_map(|strip| (PICTURE_AT + strip * 9_600).to_be_bytes())
+            .collect();
+        sample.builder.blob_at(list_at, &offsets);
+        let list_at = u32::try_from(list_at).unwrap();
+        sample.builder.remove(sample.ifd0, STRIP_OFFSETS).raw(
+            sample.ifd0,
+            STRIP_OFFSETS,
+            LONG,
+            96,
+            RawValue::Offset(list_at),
+        );
+        let bytes = sample.bytes();
+        // The file is sound, for a reader that does not fail.
+        let (mut src, tree) = read(bytes.clone());
+        let picture = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap();
+        assert_eq!(picture.map(|p| p.byte_range()), Some(picture_range()));
+
+        let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
+        let file_block = Block::file(src.len());
+        let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+        let err = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms)
+            .expect_err("the read fails");
+        assert_eq!(err.kind(), ErrorKind::Io, "{err:?}");
+    }
+
+    #[test]
+    fn the_tree_gives_the_pixels_of_every_ifd_that_is_not_raw_data() {
+        // The picture and the thumbnail, in the tree's order.
+        let (mut src, tree) = read(sample_after(|_, _| {}));
+        let previews = tree_pixel_previews(&mut src, &tree, Orientation::Rotate90).unwrap();
+        assert_eq!(sizes(&previews), [size(640, 480), size(80, 60)]);
+        assert!(
+            previews
+                .iter()
+                .all(|p| p.orientation() == Orientation::Rotate90)
+        );
+        // IFD0 marked as the full-resolution image is raw data to the
+        // tree, as it is to the search for JPEGs: only the thumbnail.
+        let (mut src, tree) = read(sample_after(|builder, ifd| {
+            builder.long(ifd, NEW_SUBFILE_TYPE, &[0]);
+        }));
+        let previews = tree_pixel_previews(&mut src, &tree, Orientation::NoTransforms).unwrap();
+        assert_eq!(sizes(&previews), [size(80, 60)]);
+        // IFD0 alone still gives it.
+        let picture = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap();
+        assert_eq!(picture.map(|p| p.byte_range()), Some(picture_range()));
+    }
+
+    #[test]
+    fn add_new_keeps_one_preview_of_a_position() {
+        let preview = |offset, width| {
+            Preview::new(
+                offset,
+                10,
+                size(width, 1),
+                PreviewFormat::Rgb8,
+                Orientation::NoTransforms,
+            )
+        };
+        let mut previews = vec![preview(100, 1)];
+        add_new(
+            &mut previews,
+            [preview(100, 2), preview(200, 3), preview(200, 4)],
+        );
+        assert_eq!(sizes(&previews), [size(1, 1), size(3, 1)]);
     }
 }

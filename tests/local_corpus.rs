@@ -35,21 +35,25 @@
 //! file of a format raw-files reads. It fails when an entry of the
 //! folder cannot be read. It also fails unless, in every section:
 //!
-//! - every file opens and has a preview, but for three cases, counted and
-//!   not failed: a file named as a TIFF that raw-files refuses as a file
-//!   of an unknown format, which is no TIFF picture, such as a raw file
-//!   of another maker named `.tif`; a file that opens as TIFF with no
-//!   preview, since its own pixels are not previews; and a file named as a
-//!   TIFF that opens as a raw format with no preview, as an editor's 16-bit
-//!   export under a Nikon or a Sony Make does, which raw-files still takes
-//!   for a raw file (#303);
+//! - every file opens, has a preview and reads its largest, but for four
+//!   cases, counted and not failed: a file named as a TIFF that raw-files
+//!   refuses as a file of an unknown format, which is no TIFF picture,
+//!   such as a raw file of another maker named `.tif`; a file that opens
+//!   as TIFF whose picture is not among its previews, as a picture in
+//!   YCbCr, in planes or in strips that are not one run (below), with no
+//!   preview at all included; a largest preview longer than the default
+//!   cap on preview bytes, which the default limits refuse to read; and a
+//!   file named as a TIFF that opens as a raw format with no preview, as
+//!   an editor's 16-bit export under a Nikon or a Sony Make does, which
+//!   raw-files still takes for a raw file (#303);
 //! - every entry's value can be read;
 //! - the camera's text to show follows its rules (below);
 //! - the lens's text built from its range equals the lens model the file
 //!   records, on every file with an F-mount identifier (below);
 //! - the diffraction compensation is the one the list of menu settings
 //!   gives as its item: off for 0, on for 1, else none;
-//! - every largest preview is a whole JPEG (below);
+//! - every largest preview is a whole JPEG, or pixels of its size's length
+//!   (below);
 //! - the metadata gives the orientation the largest preview carries;
 //! - every focus point lies inside its frame, its area included, both
 //!   as read and once placed on the largest preview;
@@ -130,6 +134,14 @@
 //! bytes of other data follow the image's own end marker. The D600 and
 //! the D3200 sometimes write it
 //! (`docs/formats/nef/container-and-previews.md`, section 5).
+//!
+//! A largest preview of pixels, `PreviewFormat::Rgb8`, has no marker: it
+//! is whole when it is exactly its width times its height times 3 bytes,
+//! as read. A file that opens as TIFF has its picture among its previews,
+//! but for a picture in YCbCr, in planes or in strips that are not one
+//! run, which is no preview (`docs/formats/tiff/container-and-metadata.md`,
+//! section 4): such a file is counted, not failed, whatever previews it
+//! has.
 //!
 //! ## The focus point, the list and the layout
 //!
@@ -328,7 +340,7 @@ use raw_files::{
     FocusLayout, FocusOrigin, FocusPoints, Format, HdrExposureDifferential, HighDynamicRange, Iim,
     Latitude, Lens, LensIdentifier, Location, Longitude, Make, MenuItem, MenuSetting,
     MenuSettingOrigin, MenuSettings, Metadata, North, Orientation, PictureStyle, PlacedFocusLayout,
-    Point, Rating, Rational, Size, Value, Xmp,
+    Point, PreviewFormat, Rating, Rational, Size, Value, Xmp,
 };
 
 use support::samples::{diffraction_agrees, iptc_core_given, roll_agrees};
@@ -2556,16 +2568,27 @@ struct Tally {
     /// a file is no TIFF picture, and the extension is all they share.
     refused_tiff: usize,
     no_preview: usize,
-    /// Files that opened as TIFF with no preview: their picture and their
-    /// thumbnail are plain pixels, which are not previews, and only a JPEG
-    /// in their MakerNote is one. Printed, not asserted.
-    tiff_without_preview: usize,
+    /// Files that opened as TIFF whose picture is not among their previews,
+    /// none at all included: a picture in YCbCr, in planes or in strips
+    /// that are not one run is no preview. Printed, not asserted: no camera
+    /// file of any of these kinds has been measured, and a person reads
+    /// the count.
+    tiff_picture_not_a_preview: usize,
+    /// Files whose largest preview is longer than the default cap on
+    /// preview bytes, which reading it under the default limits refuses: a
+    /// TIFF picture's pixels, or a JPEG file. Printed, not asserted: the
+    /// preview is listed as the file holds it, and a caller raises the cap
+    /// to read it.
+    preview_over_cap: usize,
     /// Files whose extension names TIFF that opened as a raw format with no
     /// preview: an editor's export of 16 bits under a Nikon or a Sony Make,
     /// which raw-files still takes for a raw file (#303). Printed, not
     /// asserted: a raw file renamed `.tif` has its previews.
     named_tiff_raw_without_preview: usize,
     not_whole_jpeg: usize,
+    /// Files whose largest preview is pixels, and not exactly its size's
+    /// bytes as read.
+    not_whole_pixels: usize,
     /// NEF files whose largest preview ends before its declared length in
     /// the shape [`ends_early`] accepts: a whole JPEG with up to
     /// [`LEFTOVERS_AFTER_END`] bytes of other data after its end marker.
@@ -2638,8 +2661,8 @@ impl Tally {
         if self.formats.contains_key(&Format::Tiff) {
             writeln!(
                 out,
-                "TIFF pictures without a preview: {}",
-                self.tiff_without_preview
+                "TIFF pictures whose picture is no preview: {}",
+                self.tiff_picture_not_a_preview
             )?;
         }
         if format == Format::Tiff {
@@ -2650,6 +2673,24 @@ impl Tally {
             )?;
         }
         writeln!(out, "not a whole JPEG: {}", self.not_whole_jpeg)?;
+        // Only a TIFF picture's largest preview is pixels, until a raw
+        // file's or a JPEG file's thumbnail of pixels is its only one.
+        if self.formats.contains_key(&Format::Tiff) {
+            writeln!(
+                out,
+                "pixels not of their size's length: {}",
+                self.not_whole_pixels
+            )?;
+        }
+        // Only a picture's own preview has been over the cap, and only a
+        // TIFF picture's measured large enough to come near it.
+        if self.formats.contains_key(&Format::Tiff) || self.preview_over_cap > 0 {
+            writeln!(
+                out,
+                "largest previews longer than the cap on preview bytes: {}",
+                self.preview_over_cap
+            )?;
+        }
         // Only a NEF file's preview can end early, and only a file that
         // opened as JPEG can have other data after the end.
         if self.formats.contains_key(&Format::Nef) {
@@ -3444,9 +3485,10 @@ fn main_image_end(bytes: &[u8]) -> Option<usize> {
 /// its largest preview and records what happened.
 ///
 /// A file named as a TIFF that raw-files refuses as a file of an unknown
-/// format is counted apart, not as a failure. A file that opens as TIFF
-/// and has no preview is counted apart too, and so is a file named as a
-/// TIFF that opens as a raw format with no preview, as an editor's 16-bit
+/// format is counted apart, not as a failure. So is a file that opens as
+/// TIFF and whose picture is not among its previews; a largest preview
+/// longer than the default cap on preview bytes; and a file named as a TIFF
+/// that opens as a raw format with no preview, as an editor's 16-bit
 /// export under a Nikon Make does (#303).
 fn check(path: &Path, named: Format, tally: &mut Tally) {
     let (Ok(file), Ok(metadata)) = (File::open(path), fs::metadata(path)) else {
@@ -3502,9 +3544,17 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
     }
     // The records a maker hides are read last, at each way out, so that
     // reading them adds nothing to the bytes counted for the preview.
+    let image_size = camera_file.metadata().image_size();
+    if format == Format::Tiff
+        && !camera_file.previews().iter().any(|preview| {
+            preview.format() == PreviewFormat::Rgb8 && Some(preview.size()) == image_size
+        })
+    {
+        tally.tiff_picture_not_a_preview += 1;
+    }
     let Some(preview) = camera_file.largest_preview() else {
         if format == Format::Tiff {
-            tally.tiff_without_preview += 1;
+            // Counted above.
         } else if named == Format::Tiff && format.is_raw() {
             tally.named_tiff_raw_without_preview += 1;
         } else {
@@ -3542,15 +3592,28 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
                     tally.iim.record(&camera_file, Some(&whole));
                 }
             }
-            match wholeness(&bytes, preview.byte_len(), format) {
-                Wholeness::Whole => {}
-                Wholeness::EndsEarly => tally.ends_early += 1,
-                Wholeness::OtherDataAfterEnd => tally.other_data_after_end += 1,
-                Wholeness::NotWhole => tally.not_whole_jpeg += 1,
+            if preview.format() == PreviewFormat::Rgb8 {
+                let size = preview.size();
+                let pixels = u64::from(size.width) * u64::from(size.height) * 3;
+                if u64::try_from(bytes.len()).ok() != Some(pixels) {
+                    tally.not_whole_pixels += 1;
+                }
+            } else {
+                match wholeness(&bytes, preview.byte_len(), format) {
+                    Wholeness::Whole => {}
+                    Wholeness::EndsEarly => tally.ends_early += 1,
+                    Wholeness::OtherDataAfterEnd => tally.other_data_after_end += 1,
+                    Wholeness::NotWhole => tally.not_whole_jpeg += 1,
+                }
             }
         }
         Err(error) => {
-            tally.fail(error.kind());
+            // A failed allocation is a LimitExceeded too, and a failure.
+            if preview.byte_len() > raw_files::Limits::default().max_preview_bytes() {
+                tally.preview_over_cap += 1;
+            } else {
+                tally.fail(error.kind());
+            }
             tally.deciphered.record(&camera_file);
             return;
         }
@@ -3691,6 +3754,10 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
         assert_eq!(
             tally.not_whole_jpeg, 0,
             "some largest previews of {format} files are not whole JPEGs"
+        );
+        assert_eq!(
+            tally.not_whole_pixels, 0,
+            "some largest previews of {format} files are pixels not of their size's length"
         );
         assert_eq!(
             tally.focus.outside_frame, 0,
@@ -6137,11 +6204,64 @@ fn a_camera_of_fewer_than_twenty_steps_is_not_judged() {
     assert_eq!(tally_of(21).falling(0), 1);
 }
 
+/// A TIFF picture whose picture, of 270,000,000 bytes, is longer than the
+/// default cap on preview bytes, 268,435,456, lies in a sparse file: on
+/// Unix, extending a file writes none of its bytes, so the test allocates
+/// nothing large.
+#[cfg(unix)]
 #[test]
-fn a_tiff_file_refused_or_without_a_preview_is_counted_and_fails_nothing() {
-    // A TIFF picture, which opens as TIFF with no preview, a TIFF file of
-    // no format raw-files reads, as a Canon raw file named `.tif` is, and
-    // an editor's export the NEF reader takes.
+fn a_picture_longer_than_the_cap_on_preview_bytes_is_counted_and_fails_nothing() {
+    let (width, height) = (10_000u32, 9_000u32);
+    let length = width * height * 3;
+    let mut sample = support::tiff_picture::sample("DSCompany", "Example");
+    let ifd0 = sample.ifd0;
+    // ImageWidth, ImageLength, StripOffsets and StripByteCounts: one strip.
+    sample
+        .builder
+        .remove(ifd0, 0x0100)
+        .remove(ifd0, 0x0101)
+        .remove(ifd0, 0x0111)
+        .remove(ifd0, 0x0117)
+        .long(ifd0, 0x0100, &[width])
+        .long(ifd0, 0x0101, &[height])
+        .long(ifd0, 0x0111, &[support::tiff_picture::PICTURE_AT])
+        .long(ifd0, 0x0117, &[length]);
+    let dir = env::temp_dir().join(format!("raw-files-corpus-cap-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("large.tif");
+    fs::write(&path, sample.bytes()).unwrap();
+    File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_len(u64::from(support::tiff_picture::PICTURE_AT) + u64::from(length))
+        .unwrap();
+
+    let mut tally = Tally::default();
+    tally.seen += 1;
+    check(&path, Format::Tiff, &mut tally);
+    fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(tally.formats, BTreeMap::from([(Format::Tiff, 1)]));
+    assert_eq!(tally.preview_over_cap, 1);
+    assert_eq!(tally.tiff_picture_not_a_preview, 0);
+    assert!(tally.failures.is_empty(), "{:?}", tally.failures);
+
+    let mut output = String::new();
+    report(&mut output, &BTreeMap::from([(Format::Tiff, tally)]), 0, 0).unwrap();
+    assert!(
+        output.contains("largest previews longer than the cap on preview bytes: 1\n"),
+        "{output}"
+    );
+}
+
+#[test]
+fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothing() {
+    // A TIFF picture, whose largest preview is its picture; a Nikon one
+    // whose picture is smaller than its MakerNote's JPEG, and still among
+    // its previews; one in YCbCr, whose picture is no preview, though its
+    // thumbnail is; a TIFF file of no format raw-files reads, as a Canon
+    // raw file named `.tif` is; and an editor's export the NEF reader
+    // takes.
     let dir = env::temp_dir().join(format!("raw-files-corpus-tiff-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let picture = dir.join("picture.tif");
@@ -6150,6 +6270,15 @@ fn a_tiff_file_refused_or_without_a_preview_is_counted_and_fails_nothing() {
         support::tiff_picture::sample("DSCompany", "Example").bytes(),
     )
     .unwrap();
+    let nikon = dir.join("nikon.tif");
+    fs::write(&nikon, support::nikon_tiff::nikon_tiff((96, 64)).0).unwrap();
+    let ycbcr = dir.join("ycbcr.tif");
+    let mut sample = support::tiff_picture::sample("DSCompany", "Example");
+    sample
+        .builder
+        .remove(sample.ifd0, 0x0106)
+        .short(sample.ifd0, 0x0106, &[6]);
+    fs::write(&ycbcr, sample.bytes()).unwrap();
     let refused = dir.join("refused.tif");
     let mut builder = support::tiff_builder::TiffBuilder::new(support::tiff_builder::Order::Little);
     let ifd0 = builder.ifd();
@@ -6169,18 +6298,20 @@ fn a_tiff_file_refused_or_without_a_preview_is_counted_and_fails_nothing() {
     fs::write(&export, sixteen.bytes()).unwrap();
 
     let mut tally = Tally::default();
-    for path in [&picture, &refused, &export] {
+    for path in [&picture, &nikon, &ycbcr, &refused, &export] {
         tally.seen += 1;
         check(path, Format::Tiff, &mut tally);
     }
     fs::remove_dir_all(&dir).unwrap();
-    assert_eq!(tally.opened, 2);
+    assert_eq!(tally.opened, 4);
     assert_eq!(
         tally.formats,
-        BTreeMap::from([(Format::Nef, 1), (Format::Tiff, 1)])
+        BTreeMap::from([(Format::Nef, 1), (Format::Tiff, 3)])
     );
     assert_eq!(tally.refused_tiff, 1);
-    assert_eq!(tally.tiff_without_preview, 1);
+    assert_eq!(tally.tiff_picture_not_a_preview, 1);
+    assert_eq!(tally.not_whole_pixels, 0);
+    assert_eq!(tally.not_whole_jpeg, 0);
     assert_eq!(tally.named_tiff_raw_without_preview, 1);
     assert!(tally.failures.is_empty(), "{:?}", tally.failures);
     assert_eq!(tally.no_preview, 0);
@@ -6192,7 +6323,11 @@ fn a_tiff_file_refused_or_without_a_preview_is_counted_and_fails_nothing() {
         "{output}"
     );
     assert!(
-        output.contains("TIFF pictures without a preview: 1\n"),
+        output.contains("TIFF pictures whose picture is no preview: 1\n"),
+        "{output}"
+    );
+    assert!(
+        output.contains("pixels not of their size's length: 0\n"),
         "{output}"
     );
     assert!(
@@ -6212,4 +6347,5 @@ fn a_tiff_file_refused_or_without_a_preview_is_counted_and_fails_nothing() {
     assert!(!nef.contains("refused as a file"), "{nef}");
     assert!(!nef.contains("TIFF pictures"), "{nef}");
     assert!(!nef.contains("opened as a raw format"), "{nef}");
+    assert!(!nef.contains("pixels not of"), "{nef}");
 }

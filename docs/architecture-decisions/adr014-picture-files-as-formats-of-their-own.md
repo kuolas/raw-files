@@ -315,15 +315,18 @@ about its own picture.
   XMP packet and IIM block are read from IFD0, as in a NEF
   ([ADR024](adr024-xmp-and-iptc.md)), and its entries are those of its
   IFDs, then its MakerNote's.
-- **A TIFF picture's previews are the JPEGs it holds.** They are the
-  streams its IFDs declare and, on a Nikon file, the JPEG of the
-  MakerNote's PreviewIFD, under the rule that holds in a NEF. Each is
-  checked as every preview is, and takes IFD0's orientation. Its picture
-  and its thumbnail are plain pixels. Whether pixels the file holds can
-  be a preview is the record on the API's shape's to decide
-  ([ADR009](adr009-public-api-shape.md)): while a preview is a JPEG
-  stream, neither is one, and a file that holds no JPEG has no
-  preview.
+- **A TIFF picture's previews are its pixels and the JPEGs it holds.**
+  Its picture and its thumbnail are previews as the pixels the file
+  stores, `PreviewFormat::Rgb8`, as the record on the API's shape lets
+  a preview be ([ADR009](adr009-public-api-shape.md)). The picture is
+  IFD0's, whatever its NewSubfileType says, and is given only when it is
+  8-bit RGB, each pixel's samples together, in strips that are one run
+  of its size's length: a picture in YCbCr, in planes of one sample
+  each, or in strips that are not one run, is no preview, and the file
+  still opens. The JPEGs are the streams its IFDs declare and, on
+  a Nikon file, the JPEG of the MakerNote's PreviewIFD, under the rule
+  that holds in a NEF. Each is checked as every preview is, and every
+  preview takes IFD0's orientation.
 - **The focus point only where its frame fits the picture.** The rules of
   [ADR012](adr012-focus-points-as-the-camera-records-them.md) apply
   first, unchanged. Then the point is kept only when its frame has the
@@ -473,9 +476,11 @@ the XMP and IPTC segments.
   camera's is a few bytes, which the reader's cache holds after the
   first. A long one is read again each time
   ([#305](https://github.com/kuolas/raw-files/issues/305)).
-- A TIFF picture from a D810 gives one preview, its MakerNote's JPEG of
-  640 by 424. One whose MakerNote holds no JPEG, as the standard's
-  sample, gives none.
+- A TIFF picture from a D810 gives three previews: its thumbnail of
+  160 by 120 and its picture of 7360 by 4912, as pixels, and its
+  MakerNote's JPEG of 640 by 424 between them. One whose MakerNote holds
+  no JPEG, as the standard's sample, gives its thumbnail and its
+  picture.
 - A raw file that only point 3 refuses, as the Mamiya ZD's, opens as a
   small TIFF picture when the IFD that holds its raw data lies beyond
   the walk: behind a damaged link, or past the caller's `Limits`.
