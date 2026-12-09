@@ -323,6 +323,12 @@ fn parse_entry(raw: &[u8; 12], inside: &Block, order: ByteOrder) -> Option<Entry
 }
 
 impl Ifd {
+    /// The field types whose values [`u32s`](Self::u32s) reads: SHORT, LONG
+    /// and IFD. A caller that refuses a value by its count before reading
+    /// it asks the same types.
+    pub(crate) const U32S_TYPES: &[FieldType] =
+        &[FieldType::Short, FieldType::Long, FieldType::Ifd];
+
     /// The absolute offset of the IFD: where its entry count is.
     pub(crate) fn offset(&self) -> u64 {
         self.offset
@@ -404,12 +410,7 @@ impl Ifd {
         src: &mut Source<R>,
         tag: u16,
     ) -> Result<Option<Vec<u32>>> {
-        let Some((entry, bytes)) = self.value(
-            src,
-            tag,
-            &[FieldType::Short, FieldType::Long, FieldType::Ifd],
-        )?
-        else {
+        let Some((entry, bytes)) = self.value(src, tag, Self::U32S_TYPES)? else {
             return Ok(None);
         };
         let order = self.order;

@@ -1232,6 +1232,16 @@ does. An entry that can break a caller opens with **Breaking:**.
   WorldTime and CropHiSpeed, and a DNG default crop. A hostile file now
   costs less reading. A source that fails at such a value no longer
   makes opening the file fail.
+- A BitsPerSample of more than four values, in an IFD of a NEF, ARW,
+  TIFF or JPEG file, is no longer read when raw-files asks whether the
+  IFD holds raw data
+  ([#305](https://github.com/kuolas/raw-files/issues/305)). Raw data
+  has at most four samples to a pixel, and several steps ask every IFD
+  each time a file opens. A file of 1 MB with 255 IFDs sharing one
+  BitsPerSample of 1 MiB took 1,276 reads of 1.34 GB to open, and now
+  takes one. What such an IFD holds is unknown, as for a BitsPerSample
+  that cannot be read: it gives no preview and no raw size, and it no
+  longer keeps a file from being taken for a TIFF picture.
 - Nine standard tags of one number are now read only as one SHORT or
   LONG, or one IFD for a pointer
   ([#158](https://github.com/kuolas/raw-files/issues/158)). Each was

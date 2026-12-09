@@ -210,8 +210,11 @@ Damage costs only what it touches.
   SHORT or LONG, with no other sign of raw data
   ([tag-names.md, section 2](../tag-names.md#2-field-types)).
 - **So does an IFD whose BitsPerSample cannot be read**, such as one
-  over the cap on one value. A tile tag or NewSubfileType 0 beside it
-  does not change that.
+  over the cap on one value, or one of more than four values. Raw data
+  has at most four samples to a pixel, so a longer BitsPerSample is not
+  read at all: it would be read again by each step that asks every IFD
+  ([#305](https://github.com/kuolas/raw-files/issues/305)). A tile tag
+  or NewSubfileType 0 beside it does not change that.
   - A color filter array or Sony's four-sample raw is the exception:
     `is_raw` reads the PhotometricInterpretation first, and such an IFD
     is raw data.
