@@ -707,7 +707,7 @@ On the camera files [F]:
 
 raw-files takes as previews only the large thumbnails of an MPF list,
 and of each class only the first in the list's order, as
-[ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)
+[ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)
 decided. [I]
 
 - The other types are other images or data, such as a gain map or one
@@ -748,7 +748,7 @@ p. 99; 4.7.1.8, p. 104; 4.5.7, p. 25)
 - The file's own preview, as raw-files reports it, is the whole file, so
   its bytes may end with MPF images and zeros after the main image's EOI;
   a decoder stops at that EOI. [I] (see
-  [ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md))
+  [ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md))
 
 ## 9. Sizes and orientation
 
@@ -758,7 +758,7 @@ p. 99; 4.7.1.8, p. 104; 4.5.7, p. 25)
   Table 18, p. 95; 4.8.1, pp. 115 to 119) On all eight camera files they
   equal the main frame header's size. [F] raw-files takes the image
   size from the frame header, the picture itself, and does not read them (see
-  [ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)).
+  [ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)).
 - **Orientation (0x0112)** is a SHORT, 1 by default, whose values 1 to 8
   say where the stored image's first row and first column belong when it is
   shown. It is recommended in IFD0 and optional in IFD1. [P][3] (4.6.5.1.6,
@@ -949,7 +949,7 @@ of 64 KiB. [F]
 
 ## 12. Recommendation for raw-files
 
-What [ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)
+What [ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)
 decided, as steps. [I]
 
 1. **Recognize the container.** A file whose first bytes are `FF D8 FF`
@@ -1042,7 +1042,7 @@ decided, as steps. [I]
   [test-data.md](test-data.md#3-how-the-files-were-chosen))
 - **An export may keep the camera's MakerNote** with a focus frame that no
   longer matches its pixels; see
-  [ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md). [I]
+  [ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md). [I]
 
 ## 14. The directories a file holds
 

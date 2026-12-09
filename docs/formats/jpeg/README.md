@@ -16,7 +16,7 @@ lists as a format beside NEF and ARW: a JPEG opens as a format of its
 own, with its metadata, its previews and, when the camera recorded one
 that fits its picture, its focus point. Why raw-files reads JPEG files,
 and how, is decided in
-[ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md),
+[ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md),
 and how the focus point of a Nikon JPEG shot in a crop mode is placed on
 its picture, in
 [ADR015](../../architecture-decisions/adr015-the-focus-point-of-a-crop-mode-jpeg.md).
@@ -111,7 +111,7 @@ hand are listed the same way in
 - **An exported JPEG may keep the camera's MakerNote** after its pixels
   were cropped or turned, so a focus point is kept only when its frame
   has the picture's aspect ratio
-  ([ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)).
+  ([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)).
   [I]
 
 ## Where to start

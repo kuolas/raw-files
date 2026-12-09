@@ -282,11 +282,11 @@ raw-files reads four formats, and refuses any other file with the
   same family and the ARW files of Hasselblad's Sony-built bodies
   ([format notes](formats/arw/README.md)).
 - **JPEG**, as a camera writes it beside its raw file or instead of it
-  ([ADR014](architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md),
+  ([ADR014](architecture-decisions/adr014-picture-files-as-formats-of-their-own.md),
   [format notes](formats/jpeg/README.md)).
 - **TIFF**, the uncompressed picture some cameras write in place of a
   JPEG, and editors export
-  ([ADR014](architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md),
+  ([ADR014](architecture-decisions/adr014-picture-files-as-formats-of-their-own.md),
   [format notes](formats/tiff/README.md)).
 
 Each format's test data lists the files it is checked on, and which of

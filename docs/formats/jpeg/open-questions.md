@@ -11,7 +11,7 @@ describes the files.
 
 1. **Telling an export from a camera's JPEG.** An exported JPEG may keep
    the camera's MakerNote while its pixels were cropped, scaled or turned.
-   [ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)
+   [ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)
    keeps a focus point only when its frame has the picture's aspect
    ratio, which an export cropped to the same shape passes with its point
    in the wrong place. A crop-mode JPEG that an editor cut again, keeping
@@ -150,7 +150,7 @@ describes the files.
   file, an original kept for preservation. Each is a whole JPEG stream
   that passes every check a preview's bytes pass. So only the large
   thumbnails are previews, the first of each class
-  ([ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)).
+  ([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)).
   Every camera file in the set lists only large thumbnails after its
   first image, and keeps them all
   ([section 7.3](container-and-metadata.md#73-which-images-are-previews)).

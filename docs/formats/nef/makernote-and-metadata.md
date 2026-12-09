@@ -50,7 +50,7 @@ their Commons file name, listed in the
 [JPEG test data](../jpeg/test-data.md#6-early-coolpix-files-checked-by-hand)
 and described in [section 1](#in-a-jpeg-file) too. How raw-files reads
 a JPEG is decided in
-[ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)
+[ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)
 and described in the [JPEG notes](../jpeg/README.md).
 
 ## Contents
@@ -199,7 +199,7 @@ header.
   declared length, as the PreviewIFD of the D70's NEF does (file 2060);
   the D5300 JPEG has no PreviewIFD. raw-files offers the D70's as a
   preview of the JPEG, under the same in-block rule as in a NEF
-  ([ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)).
+  ([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)).
   **[F]**
 
 The two older layouts appear in the JPEGs of early Coolpix bodies.
@@ -1650,7 +1650,7 @@ What the fields hold:
   (ADR018). A JPEG keeps a point only when its
   frame has the JPEG's aspect ratio, so that an export cropped to another
   shape, which may keep the camera's MakerNote, gives none
-  ([ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)),
+  ([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)),
   except an export cut from a crop-mode JPEG, whose point is placed on
   the export's own pixels (below), and an export of a D600 JPEG cut or
   scaled to exactly 4512x3008, which is read as a Medium JPEG (next

@@ -426,7 +426,7 @@ when I counted them, the 2 DX JPEGs in the window. The 16th, a Medium
 JPEG of 4512x3008, gave none: its shape, exactly 3:2, is further from
 the table's 6016x4016 frame than the one pixel of rounding by which a
 JPEG's point must fit its picture
-([ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)),
+([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)),
 while a Small JPEG of 3008x2008, half the frame, kept its point. The
 table now keeps the window of the frame that a Medium JPEG shows,
 which has its shape, and places such a JPEG's points in it (section

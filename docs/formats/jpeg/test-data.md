@@ -271,7 +271,7 @@ fixtures, in `fuzz/seeds/jpeg_segments/` (see
 
 - **Exported files.** No exported JPEG is in the set: an export's
   pixels and its kept MakerNote are the case the focus rule of
-  [ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)
+  [ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)
   guards against, which the built fixtures cover. [I]
 - **A portrait picture**: every file has orientation 1. [F]
 - **A camera crop mode**, a Nikon JPEG with a CropArea, and a Nikon JPEG

@@ -1,4 +1,4 @@
-# ADR014: JPEG files as a format of their own
+# ADR014: Picture files as formats of their own
 
 - Status: Accepted
 - Builds on: [ADR009](adr009-public-api-shape.md), the shape of the
@@ -6,14 +6,17 @@
   from the standard tags; [ADR012](adr012-focus-points-as-the-camera-records-them.md),
   focus points as the camera records them
 - Date: 2026-10-21
-- Revision: 3, 2026-11-18
-- Issue: #35; the handle's name #107; the MPF previews #53
+- Revision: 4, 2026-12-09
+- Issue: #35; the handle's name #107; the MPF previews #53; TIFF
+  pictures #302
 
 ## Context
 
 Many photographers have the camera write a JPEG beside each raw file, or
 shoot JPEGs alone, and keep the JPEGs an editor exports beside the raw
-files they came from. A culler shows all of these in one list. From a
+files they came from. Some cameras can write the picture as an
+uncompressed TIFF file in place of the JPEG, and editors export TIFF
+files too. A culler shows all of these in one list. From a
 JPEG it needs what it takes from a raw file: the capture time, the camera
 and lens, the exposure and the orientation, small previews for its grid,
 and the focus point to judge sharpness. It also needs to tell a raw file
@@ -140,16 +143,61 @@ camera's picture, which may no longer be the file's.
 
 A program that takes any file whose extension `Format::from_extension`
 knows for a raw file would take every `.jpg` for one, once JPEG is a
-`Format`.
+`Format`, and every `.tif` once TIFF is one.
+
+The Exif standard (CIPA DC-008-2026) defines the TIFF a camera writes,
+which it calls an uncompressed file:
+
+- It is a TIFF 6.0 file. Its first IFD holds the picture itself, as
+  plain pixels: three samples of 8 bits to a pixel, RGB or YCbCr, not
+  compressed, in strips (4.4.3, 4.5.1 to 4.5.3).
+- Its Exif IFD holds the same tags as a JPEG's Exif segment, its
+  MakerNote among them. IFD1 holds a thumbnail, which beside an
+  uncompressed picture is uncompressed too (4.5.8).
+- PixelXDimension and PixelYDimension, which a JPEG's Exif IFD records,
+  "shall not exist" in it (4.6.6.3.1, 4.6.6.3.2). Its name ends in
+  `.TIF` (4.8.3.1).
+
+Nikon's D300S manual names such a file among the image qualities, TIFF
+(RGB). It carries its camera's Make, as the camera's raw files do, and a
+NEF or an ARW is a TIFF file too. So the Make cannot tell the picture
+from the raw file. What the first IFD describes can. We read the 1,084
+files of raw.pixls.us that start with a TIFF header:
+
+- In every NEF, NRW, ARW, ARQ and SR2 file, the first IFD is marked as a
+  reduced copy of the picture (NewSubfileType 1). In the one SRF file it
+  holds 14-bit samples and no strips.
+- 50 raw files of other makers have a first IFD in 8-bit RGB that is not
+  marked as a copy. The Mamiya ZD file keeps its raw data in another
+  IFD. The 43 Phase One and 4 Leaf files keep it inside the MakerNote,
+  and their Exif IFD records the real picture's size, not the first
+  IFD's. The two Canon files, of the EOS-1D and EOS-1Ds, show both
+  signs.
+- No file of the 1,084 holds a picture in its first IFD and shows
+  neither sign.
+
+No TIFF a camera wrote is published under an open license that we
+found: on Wikimedia Commons, each one of a camera's own size among the
+files of 26 Nikon bodies was saved by an editor. One TIFF that a D810
+wrote, which its owner publishes on his own site, was read where it
+lies and not kept. It is laid out as the standard says: a picture of
+7,360 by 4,912 in one strip, a thumbnail of 160 by 120 in IFD1, no
+NewSubfileType, no Exif size tags, and an XMP packet in IFD0. Its Nikon
+MakerNote, in the layout NEF files use, holds a JPEG of 640 by 424 in
+its PreviewIFD.
+
+Editors export TIFFs of the same form, and of others: 16-bit samples,
+compressed pixels, tiles or an alpha channel.
 
 ## Decision
 
 We will accept a file format for what raw-files can read from its
 files, its metadata and its previews, whatever its container, the
 codecs inside it, and whether it holds raw data. On that ground we will
-open a JPEG file as a format of its own, `Format::Jpeg`, through the
-same handle and into the same types as a raw file, and report from it
-what the file records about its own picture.
+open a JPEG file as a format of its own, `Format::Jpeg`, and a TIFF
+picture as another, `Format::Tiff`, through the same handle and into the
+same types as a raw file, and report from each what the file records
+about its own picture.
 
 - **Detected by its content: the container first, then the format.**
   `open` recognizes the container by the file's first bytes and builds
@@ -162,17 +210,42 @@ what the file records about its own picture.
   start of the scan, for at most as many steps as `Limits` allows, and it
   opens as `Format::Jpeg` when they hold a frame header that gives a
   size, neither side zero, and is not lossless. A NEF's embedded JPEG,
-  saved on its own, is a JPEG.
+  saved on its own, is a JPEG. A TIFF file's formats are NEF, ARW and
+  TIFF, and each claims files the others refuse, so their order does
+  not decide.
+- **A TIFF picture is told from a raw file by what its IFDs describe,
+  never by its Make.** A TIFF file is a picture when all four hold:
+  1. it is not a DNG: its IFD0 holds no DNGVersion;
+  2. its first IFD describes an uncompressed image of three 8-bit
+     samples, RGB or YCbCr, in strips and with no tile tag, with a width
+     and a height, and NewSubfileType is missing or its bit 0, the mark
+     of a reduced copy, is clear;
+  3. no other IFD describes raw data: samples of a color filter array
+     or of linear raw, samples wider than 8 bits, tiles, or
+     NewSubfileType 0. The Exif, GPS and Interoperability IFDs hold no
+     image and are not asked;
+  4. the Exif IFD's PixelXDimension and PixelYDimension, where it holds
+     both, equal the first IFD's width and height.
+
+  A tag of point 2 that cannot be read makes the file no picture, and
+  an IFD of point 3 whose role cannot be read says nothing. `Format::Tiff`
+  claims a picture, whatever its Make, as a JPEG opens whatever its
+  maker. NEF and ARW claim a file only when it is no picture, and ask
+  before they read the Make, so that a picture whose Make is too long to
+  read opens too. A NEF's or an ARW's first IFD fails point 2 on tags
+  held in their entries, so asking costs it no read.
 - **Whether a format holds raw data is said by the format.** `Format::Jpeg`
-  is listed by `Format::all` and found by `Format::from_extension` (`jpg`,
-  `jpeg`). `Format::is_raw` is true for a format whose files hold a
-  camera's raw sensor data, as NEF and ARW do, and false for JPEG, so
-  that a program tells raw formats from the others without matching
-  every variant of an enum that will gain more. It says nothing of the
-  container or the codecs. The handle's documentation says that it opens
-  a camera file raw-files reads, a raw file or a JPEG; its name is
+  and `Format::Tiff` are listed by `Format::all` and found by
+  `Format::from_extension` (`jpg`, `jpeg`; `tif`, `tiff`).
+  `Format::is_raw` is true for a format whose files hold a camera's raw
+  sensor data, as NEF and ARW do, and false for JPEG and TIFF, so that a
+  program tells raw formats from the others without matching every
+  variant of an enum that will gain more. It says nothing of the
+  container or the codecs: a NEF and a TIFF picture are both TIFF files.
+  The handle's documentation says that it opens a camera file raw-files
+  reads, a raw file, a JPEG or a TIFF picture; its name is
   [ADR009](adr009-public-api-shape.md)'s.
-- **The first Exif segment holds the metadata.** It is the first APP1
+- **A JPEG's first Exif segment holds the metadata.** It is the first APP1
   segment before the scan whose payload starts with `Exif` and two zero
   bytes, wherever it lies. A later one is skipped, as color profiles
   and the other application segments are. The XMP and IPTC segments
@@ -190,7 +263,7 @@ what the file records about its own picture.
   thumbnail and the MakerNote's preview, never the file: the file itself
   and the large thumbnails of its MPF list, a segment of its own, remain
   previews.
-- **The previews are the file and the smaller images it holds.** The
+- **A JPEG's previews are the file and the smaller images it holds.** The
   file itself is a preview: its whole byte range, exactly as stored, the
   MPF images and any padding after the main image included, with the size
   of its frame header. A decoder stops at the end of the first image. The
@@ -223,27 +296,45 @@ what the file records about its own picture.
     read. Each large thumbnail kept is still checked as every preview
     is, and its size is measured from its own frame header, not taken
     from its class.
-- **The image size is the picture's.** A JPEG has no raw size. The image
-  size is the size in the file's frame header. The Exif pixel dimensions
-  are not read, as [ADR011](adr011-metadata-from-standard-tags.md)
-  decided for raw files, and a Nikon CropArea does not change the image
-  size of a JPEG.
+- **The image size is the picture's.** A picture file has no raw size.
+  A JPEG's image size is the size in the file's frame header, and a TIFF
+  picture's the width and height of its first IFD, even where that IFD
+  says it is the full-resolution image, as raw data does. The Exif pixel
+  dimensions are not read, as
+  [ADR011](adr011-metadata-from-standard-tags.md) decided for raw files,
+  and a Nikon CropArea does not change the image size of a picture
+  file.
 - **The metadata is read as in a raw file.** The reader of
   [ADR011](adr011-metadata-from-standard-tags.md) reads IFD0 and the Exif
   IFD. Then, by IFD0's Make, the Nikon or the Sony MakerNote reader reads
-  what it reads in a NEF or an ARW, with the TIFF header inside the Exif
-  segment in place of the start of the file wherever the maker counts
-  from the outer TIFF header.
+  what it reads in a NEF or an ARW, with the TIFF header inside a JPEG's
+  Exif segment in place of the start of the file wherever the maker
+  counts from the outer TIFF header. A TIFF picture has no JPEG quality
+  or JPEG compression: it holds no JPEG the camera wrote, though its
+  MakerNote may record the camera's setting for one. A TIFF picture's
+  XMP packet and IIM block are read from IFD0, as in a NEF
+  ([ADR024](adr024-xmp-and-iptc.md)), and its entries are those of its
+  IFDs, then its MakerNote's.
+- **A TIFF picture's previews are the JPEGs it holds.** They are the
+  streams its IFDs declare and, on a Nikon file, the JPEG of the
+  MakerNote's PreviewIFD, under the rule that holds in a NEF. Each is
+  checked as every preview is, and takes IFD0's orientation. Its picture
+  and its thumbnail are plain pixels. Whether pixels the file holds can
+  be a preview is the record on the API's shape's to decide
+  ([ADR009](adr009-public-api-shape.md)): while a preview is a JPEG
+  stream, neither is one, and a file that holds no JPEG has no
+  preview.
 - **The focus point only where its frame fits the picture.** The rules of
   [ADR012](adr012-focus-points-as-the-camera-records-them.md) apply
   first, unchanged. Then the point is kept only when its frame has the
-  JPEG's aspect ratio, to within one pixel of rounding in either of the
-  two sizes: when the frame's width times the JPEG's height and the
-  frame's height times the JPEG's width differ by at most the longest of
-  the four sides, all in the stored orientation. A camera's own JPEG
-  passes. An export cropped to another shape, or turned upright in its
-  pixels, gives no focus point. A point that is kept is scaled onto any
-  preview as in a raw file.
+  picture's aspect ratio, to within one pixel of rounding in either of
+  the two sizes: when the frame's width times the picture's height and
+  the frame's height times the picture's width differ by at most the
+  longest of the four sides, all in the stored orientation. A camera's
+  own JPEG passes, and so does a camera's TIFF picture. An export
+  cropped to another shape, or turned upright in its pixels, gives no
+  focus point. A point that is kept is scaled onto any preview as in a
+  raw file.
 - **The walk is capped by a limit.** The segment walk stops after
   `Limits::max_jpeg_markers` steps, a marker or a fill byte each. So
   does each search for a preview's frame header, a walk of its own. A
@@ -258,6 +349,25 @@ what the file records about its own picture.
 
 Rejected:
 
+- **TIFF pictures of Nikon and Sony alone**, or of Nikon alone, the
+  makers whose raw files the picture's points were first measured on. A
+  JPEG opens whatever its maker, and an editor's export of the same form
+  carries any Make. Points 3 and 4 keep out the raw files of the other
+  makers measured.
+- **The Make, as for NEF and ARW, to tell a TIFF picture.** A camera's
+  picture carries the Make of its raw files.
+- **The Make asked before the picture's points in the NEF and ARW
+  claims.** A picture whose Make is too long to read would fail to open,
+  and the order of the list would decide which format claims it.
+- **A TIFF file itself as a preview, as a JPEG file is one.** A caller
+  would need a TIFF decoder to show pixels that lie in the file as they
+  are.
+- **A TIFF picture's JPEG quality and compression read from its
+  MakerNote**, as a JPEG's are. The file holds no JPEG the camera wrote,
+  and the MakerNote may record the camera's setting for one.
+- **A record of its own for TIFF pictures.** Two records would decide
+  one problem: what raw-files reads from a file whose pixels are the
+  picture.
 - **Refusing a JPEG without Exif with the `UnknownFormat` error, or a
   damaged Exif segment with an error of its own.** A culler would lose a
   picture it can still show, for the want of the data beside it.
@@ -296,10 +406,11 @@ Rejected:
 - **Two Exif segments taken as damage.** A program that adds a segment
   after the camera's would cost the file its metadata; skipping the later
   one keeps the camera's.
-- **The Exif pixel dimensions as the image size, or the frame's size as
-  the raw size too.** The pixel dimensions are a tag that an editor may
-  leave unchanged, while the frame header is the picture; and a raw size
-  would claim raw data that a JPEG does not hold.
+- **The Exif pixel dimensions as the image size, or the picture's size
+  as the raw size too.** The pixel dimensions are a tag that an editor
+  may leave unchanged, while the frame header, or a TIFF picture's first
+  IFD, is the picture; and a raw size would claim raw data that a
+  picture file does not hold.
 - **The Exif structure bounded by the file only.** The standard puts all
   of it inside the segment, and a value outside, such as the ILCE-6000's
   pointer into its MPF image, is not one the standard tags describe.
@@ -309,9 +420,9 @@ Rejected:
   has touched**, judged by marks such as a JFIF segment or a raw file's
   CropArea. Such marks do not tell whether the pixels still have the
   camera's framing, and whether the frame fits the picture does.
-- **Leaving `jpg` out of `Format::from_extension`.** It and `Format::all`
-  would disagree, and a file picker built from them would not offer
-  JPEGs.
+- **Leaving `jpg` or `tif` out of `Format::from_extension`.** It and
+  `Format::all` would disagree, and a file picker built from them would
+  not offer JPEGs or TIFF pictures.
 - **A note in the changelog in place of `Format::is_raw`.** The next
   format that is not raw, such as HEIF, would set the same trap.
 - **A fixed cap on the walk's steps, outside `Limits`.**
@@ -326,7 +437,11 @@ Rejected:
 
 ## What this decision does not cover
 
-Other containers that cameras and phones write, such as HEIF; the XMP
+Other containers that cameras and phones write, such as HEIF; TIFF
+files of other forms, compressed, of 16 bits, tiled, with an alpha
+channel or of several pictures; a raw format nobody measured whose
+first IFD holds a picture and that shows neither sign of points 3 and
+4; the XMP
 segment, which can record an editor's crop, rating or labels; the other
 images of an MPF list read for what they are, such as a gain map to
 rebuild a high dynamic range picture, or the frames of a panorama; the
@@ -341,12 +456,33 @@ the XMP and IPTC segments.
 
 ## Consequences
 
-- A culler lists JPEGs beside raw files through one API, gets the same
-  `Metadata` from both, and tells them apart with `Format::is_raw`.
-- `Format::from_extension("jpg")` returns `Some(Format::Jpeg)` where it
-  returned `None`. A program that took any known extension for a raw file
-  must switch to `Format::is_raw`; the changelog says so, since a check of
-  the API's signatures cannot see a change of behavior.
+- A culler lists JPEGs and TIFF pictures beside raw files through one
+  API, gets the same `Metadata` from each, and tells them apart with
+  `Format::is_raw`.
+- `Format::from_extension("jpg")` returns `Some(Format::Jpeg)`, and
+  `Format::from_extension("tif")` `Some(Format::Tiff)`, where each
+  returned `None`. A program that took any known extension for a raw
+  file must switch to `Format::is_raw`; the changelog says so, since a
+  check of the API's signatures cannot see a change of behavior.
+- A TIFF picture from a Nikon or a Sony camera opens as TIFF, where the
+  Make alone took it for a NEF or an ARW, and one of any other maker
+  opens where it was refused.
+- Opening a NEF or an ARW asks the picture's points first, and costs no
+  read: its first IFD fails point 2 on tags held in their entries. A
+  TIFF picture costs a read of its BitsPerSample in each claim. A
+  camera's is a few bytes, which the reader's cache holds after the
+  first. A long one is read again each time
+  ([#305](https://github.com/kuolas/raw-files/issues/305)).
+- A TIFF picture from a D810 gives one preview, its MakerNote's JPEG of
+  640 by 424. One whose MakerNote holds no JPEG, as the standard's
+  sample, gives none.
+- A raw file that only point 3 refuses, as the Mamiya ZD's, opens as a
+  small TIFF picture when the IFD that holds its raw data lies beyond
+  the walk: behind a damaged link, or past the caller's `Limits`.
+- An editor's TIFF of 16 bits, compressed or with an alpha channel fails
+  point 2. Under a Nikon or a Sony Make it is still taken for a NEF or
+  an ARW ([#303](https://github.com/kuolas/raw-files/issues/303)); under
+  another Make it is refused.
 - Opening a JPEG reads its segments up to the scan, the Exif and MPF
   segments, and the start of each large thumbnail kept up to its frame
   header, which can lie after the image's own application segments: one
@@ -394,8 +530,8 @@ the XMP and IPTC segments.
   alone; the A100's, whose tags are of an older layout, gives nothing.
   Canon and other makers' JPEGs give the standard metadata and previews,
   and no focus point.
-- A JPEG has no raw data: the raw-data APIs, once they exist, report none
-  for it.
+- A JPEG or a TIFF picture has no raw data: the raw-data APIs, once they
+  exist, report none for it.
 - A format in a new container, such as CR3 or HEIF, adds that
   container's structure beside the TIFF and JPEG ones, its formats are
   asked of it in the same way, and it is accepted on the same ground:
