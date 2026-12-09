@@ -7,7 +7,10 @@
 //! bytes. It writes a valid file unless told otherwise, and every rule it
 //! follows can be broken on purpose: a wrong byte-order mark or magic
 //! number, an IFD0 offset anywhere, entries out of order, a next-IFD
-//! pointer to anywhere, an entry with any type, count and value field.
+//! pointer to anywhere, an entry with any type, count and value field. A
+//! test that starts from a file a helper describes takes an entry out
+//! again with [`TiffBuilder::remove`], to leave it out or to add it with
+//! another value.
 //!
 //! The layout, in order:
 //!
@@ -431,6 +434,15 @@ impl TiffBuilder {
             count,
             value: Value::Raw(value),
         });
+        self
+    }
+
+    /// Removes every entry of `ifd` whose tag is `tag`, so that a test
+    /// changes one tag of a file a helper described: it leaves the tag
+    /// out, or adds it again with another value. An IFD without the tag
+    /// stays as it is.
+    pub fn remove(&mut self, ifd: IfdId, tag: u16) -> &mut Self {
+        self.ifd_mut(ifd).entries.retain(|entry| entry.tag != tag);
         self
     }
 
