@@ -117,18 +117,18 @@ cases apart, and fails on none:
   previews**: a picture in YCbCr, in planes of one sample each, or in
   strips that are not one run, is no preview
   ([container-and-metadata.md, section 4.2](container-and-metadata.md#42-what-the-rule-leaves-out));
-- **a largest preview longer than the default cap on preview bytes**,
-  which the default limits refuse to read, such as the picture of a
-  TIFF picture of more than 89 million pixels;
+- **a preview longer than the default cap on preview bytes**, which
+  the default limits refuse to read, such as the picture of a TIFF
+  picture of more than 89 million pixels;
 - **a file named as a TIFF that opens as a raw format and has no
   preview**: an editor's export of 16 bits under a Nikon or a Sony
   Make, which raw-files still takes for a raw file
   ([#303](https://github.com/kuolas/raw-files/issues/303)).
 
 Any other file named `.tif` that opens as another format, such as a NEF
-renamed, is checked as that format's files are. A largest preview of
-pixels must be exactly its width times its height times 3 bytes, as
-read.
+renamed, is checked as that format's files are. Every preview of
+pixels a file holds is read, and one within the cap must be exactly its
+width times its height times 3 bytes.
 
 What raw-files gives such files, as I measured it on 9 December 2026
 with raw-files' own readers **[F]**:

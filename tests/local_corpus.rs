@@ -17,8 +17,8 @@
 //!
 //! It walks the folder and its subfolders, and opens every file whose
 //! extension names a format raw-files reads. Of each file it reads the
-//! metadata, the previews, the bytes of the largest preview and the
-//! value of every entry.
+//! metadata, the previews, the bytes of the largest preview and of every
+//! preview of pixels, and the value of every entry.
 //!
 //! It skips the AppleDouble files and counts them. Such a file's name
 //! starts with `._`. Apple's macOS writes one beside a file to hold its
@@ -35,25 +35,25 @@
 //! file of a format raw-files reads. It fails when an entry of the
 //! folder cannot be read. It also fails unless, in every section:
 //!
-//! - every file opens, has a preview and reads its largest, but for four
-//!   cases, counted and not failed: a file named as a TIFF that raw-files
-//!   refuses as a file of an unknown format, which is no TIFF picture,
-//!   such as a raw file of another maker named `.tif`; a file that opens
-//!   as TIFF whose picture is not among its previews, as a picture in
-//!   YCbCr, in planes or in strips that are not one run (below), with no
-//!   preview at all included; a largest preview longer than the default
-//!   cap on preview bytes, which the default limits refuse to read; and a
-//!   file named as a TIFF that opens as a raw format with no preview, as
-//!   an editor's 16-bit export under a Nikon or a Sony Make does, which
-//!   raw-files still takes for a raw file (#303);
+//! - every file opens, has a preview and reads its largest and every
+//!   preview of pixels, but for four cases, counted and not failed: a file
+//!   named as a TIFF that raw-files refuses as a file of an unknown format,
+//!   which is no TIFF picture, such as a raw file of another maker named
+//!   `.tif`; a file that opens as TIFF whose picture is not among its
+//!   previews, as a picture in YCbCr, in planes or in strips that are not
+//!   one run (below), with no preview at all included; a preview longer
+//!   than the default cap on preview bytes, which the default limits refuse
+//!   to read; and a file named as a TIFF that opens as a raw format with no
+//!   preview, as an editor's 16-bit export under a Nikon or a Sony Make
+//!   does, which raw-files still takes for a raw file (#303);
 //! - every entry's value can be read;
 //! - the camera's text to show follows its rules (below);
 //! - the lens's text built from its range equals the lens model the file
 //!   records, on every file with an F-mount identifier (below);
 //! - the diffraction compensation is the one the list of menu settings
 //!   gives as its item: off for 0, on for 1, else none;
-//! - every largest preview is a whole JPEG, or pixels of its size's length
-//!   (below);
+//! - every largest preview is a whole JPEG, and every preview of pixels
+//!   is of its size's length (below);
 //! - the metadata gives the orientation the largest preview carries;
 //! - every focus point lies inside its frame, its area included, both
 //!   as read and once placed on the largest preview;
