@@ -104,13 +104,18 @@ fn claims<R: Read + Seek>(_: &mut Source<R>, segments: &Segments) -> Result<bool
 ///   maker that IFD0's Make names ([`picture::lookup`]). It gives the values
 ///   the standard tags lack, as in a raw file.
 /// - **The previews' candidates** are three kinds:
-///   - the thumbnail in IFD1 of the Exif segment's structure, which the
-///     shared finder gathers as in a raw file (CIPA DC-008 4.5.8, pp. 25
-///     to 26);
+///   - the JPEG thumbnail in IFD1 of the Exif segment's structure, which
+///     the shared finder gathers as in a raw file (CIPA DC-008 4.5.8, pp.
+///     25 to 26);
 ///   - the JPEG of the Nikon MakerNote's PreviewIFD, as a Nikon D70's JPEG
 ///     holds one ([`picture::MakerNote::preview_candidate`]);
 ///   - the large thumbnails of the MPF list, the first of each class, read
 ///     within `limits` ([`mpf::index`]).
+/// - **The previews of pixels** are those the Exif segment's IFDs store,
+///   such as an uncompressed thumbnail in IFD1, which the standard allows
+///   (CIPA DC-008 4.5.8, pp. 25 to 26), found by the shared finder as in a
+///   raw file ([`tiff_previews::pixel_previews`]). The tree is read
+///   in the segment's block, so the pixels must lie inside the segment.
 /// - **The entries** are those of the Exif segment's tree, then those of the
 ///   MakerNote's directories ([`picture::MakerNote::add_entries`]), then the
 ///   MP Index IFD's.
@@ -151,13 +156,18 @@ fn parse<R: Read + Seek>(
         Some(exif) => skip_damage(walk(src, exif, limits))?,
         None => None,
     };
-    let (standard, mut candidates, makernote) = match &tree {
-        Some(tree) => (
-            tiff_metadata::read(src, tree)?,
-            tiff_previews::tree_candidates(src, tree)?,
-            picture::lookup(src, tree, limits)?,
-        ),
-        None => (Standard::default(), Vec::new(), Lookup::Absent),
+    let (standard, mut candidates, pixels, makernote) = match &tree {
+        Some(tree) => {
+            let ifds = tiff_previews::image_ifds(src, tree)?;
+            let orientation = tiff_previews::orientation(tree);
+            (
+                tiff_metadata::read(src, tree)?,
+                tiff_previews::declared_candidates(src, &ifds)?,
+                tiff_previews::pixel_previews(src, &ifds, orientation)?,
+                picture::lookup(src, tree, limits)?,
+            )
+        }
+        None => (Standard::default(), Vec::new(), Vec::new(), Lookup::Absent),
     };
     let cipher = match &makernote {
         Lookup::Found(makernote) => makernote.cipher(src, &standard.metadata)?,
@@ -203,7 +213,7 @@ fn parse<R: Read + Seek>(
             })
         }));
     }
-    let previews = previews(src, &candidates, size, metadata.orientation, limits)?;
+    let previews = previews(src, &candidates, pixels, size, metadata.orientation, limits)?;
     Ok(Parsed {
         previews,
         metadata,
@@ -214,17 +224,19 @@ fn parse<R: Read + Seek>(
 
 /// The previews of a JPEG file whose picture is `size`: those of
 /// `candidates` that the shared finder accepts ([`tiff_previews::check`]),
-/// then the file itself. Every preview takes `orientation`, the metadata's,
-/// from IFD0 of the Exif segment, or none without one. The candidates are
-/// probed within `limits`.
+/// then those of `pixels` at a position none of them has
+/// ([`tiff_previews::add_new`]), then the file itself. Every preview takes
+/// `orientation`, the metadata's, from IFD0 of the Exif segment, or none
+/// without one, which the previews of `pixels` already have. The
+/// candidates are probed within `limits`.
 ///
 /// The file itself is its whole byte range, exactly as stored, with `size`,
 /// built from the frame header the claim checked, not probed again. A
 /// viewer opens the whole file, and a decoder stops at the main image's end
 /// marker. So the MPF images and any padding after it do no harm (CIPA
 /// DC-008 4.7, p. 99). No other preview starts at the file's first byte:
-/// the thumbnail lies inside the Exif segment, and an MPF image after the
-/// main image.
+/// the thumbnail, a JPEG or pixels, lies inside the Exif segment, and an
+/// MPF image after the main image.
 ///
 /// # Errors
 ///
@@ -232,11 +244,13 @@ fn parse<R: Read + Seek>(
 fn previews<R: Read + Seek>(
     src: &mut Source<R>,
     candidates: &[Candidate],
+    pixels: Vec<Preview>,
     size: Size,
     orientation: Orientation,
     limits: &Limits,
 ) -> Result<Vec<Preview>> {
     let mut previews = tiff_previews::check(src, candidates, orientation, limits)?;
+    tiff_previews::add_new(&mut previews, pixels);
     previews.push(Preview::new(
         0,
         src.len(),

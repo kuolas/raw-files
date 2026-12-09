@@ -95,13 +95,16 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 ///   ([`embedded_xmp`]), and **the IIM block** IFD0's tag 0x83BB, else
 ///   resource 1028 of its tag 0x8649 ([`tiff_iim`]).
 /// - **The previews** are the JPEGs the tree's IFDs declare and the
-///   MakerNote's own ([`picture::MakerNote::preview_candidate`]), found as
-///   in a raw file ([`tiff_previews::find`]), and the pixels: IFD0's
-///   picture, whatever its NewSubfileType says
-///   ([`tiff_previews::pixel_preview`]), and those of the tree's other
-///   IFDs that are not raw data, the thumbnail among them
-///   ([`tiff_previews::tree_pixel_previews`]). Each is shown upright by
-///   IFD0's orientation, and a position gives one preview.
+///   MakerNote's own ([`picture::MakerNote::preview_candidate`]), checked
+///   as in a raw file ([`tiff_previews::declared_candidates`],
+///   [`tiff_previews::check`]), and the pixels: first IFD0's picture,
+///   whatever its NewSubfileType says ([`tiff_previews::pixel_preview`]),
+///   then those of the tree's other IFDs that are not raw data, the
+///   thumbnail among them ([`tiff_previews::pixel_previews`]). Each
+///   is shown upright by IFD0's orientation, and a position gives one
+///   preview, the first found: so the picture keeps its place against
+///   another IFD that names the same bytes. A raw file's finder
+///   ([`tiff_previews::find`]) takes the same steps but the picture's.
 /// - **The entries** are those of every directory of the tree, then the
 ///   MakerNote's, or the MakerNote IFD listed as skipped.
 /// - **The cipher** of the records the MakerNote hides is its maker's,
@@ -132,12 +135,14 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         None => None,
     };
     metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
-    let candidate = found.and_then(|makernote| makernote.preview_candidate());
-    let mut previews = tiff_previews::find(src, tree, candidate.as_slice(), limits)?;
+    let ifds = tiff_previews::image_ifds(src, tree)?;
+    let mut candidates = tiff_previews::declared_candidates(src, &ifds)?;
+    candidates.extend(found.and_then(|makernote| makernote.preview_candidate()));
     let orientation = tiff_previews::orientation(tree);
+    let mut previews = tiff_previews::check(src, &candidates, orientation, limits)?;
     let picture = tiff_previews::pixel_preview(src, tree.ifd0(), orientation)?;
     tiff_previews::add_new(&mut previews, picture);
-    let pixels = tiff_previews::tree_pixel_previews(src, tree, orientation)?;
+    let pixels = tiff_previews::pixel_previews(src, &ifds, orientation)?;
     tiff_previews::add_new(&mut previews, pixels);
     let mut entries = Entries::of_tree(tree);
     match &makernote {
@@ -158,7 +163,10 @@ mod tests {
     use super::*;
     use crate::error::ErrorKind;
     use crate::formats::testing;
+    use crate::geometry::Size;
+    use crate::preview::PreviewFormat;
     use crate::tiff_builder::{Order, TiffBuilder};
+    use crate::tiff_picture;
 
     #[test]
     fn parse_refuses_what_the_claim_refuses() {
@@ -173,5 +181,38 @@ mod tests {
         };
         assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{err:?}");
         assert_eq!(err.to_string(), TIFF_UNCLAIMED);
+    }
+
+    #[test]
+    fn the_picture_keeps_its_place_against_an_ifd_that_names_its_bytes() {
+        // IFD0 marked as the full-resolution image, as an editor marks it,
+        // so raw data to the tree; IFD1 names the picture's first bytes as
+        // its 80 × 60 thumbnail. One preview of that position: the picture,
+        // asked first.
+        let mut sample = tiff_picture::sample("DSCompany", "Example");
+        let (width, height) = tiff_picture::THUMBNAIL;
+        sample
+            .builder
+            .long(sample.ifd0, 0x00FE, &[0])
+            .remove(sample.ifd1, 0x0111)
+            .remove(sample.ifd1, 0x0117)
+            .long(sample.ifd1, 0x0111, &[tiff_picture::PICTURE_AT])
+            .long(sample.ifd1, 0x0117, &[width * height * 3]);
+        let (mut src, tree) = testing::read(sample.bytes());
+        let parsed = parse(&mut src, &tree, &Limits::default()).unwrap();
+        let shapes: Vec<_> = parsed
+            .previews
+            .iter()
+            .map(|p| (p.format(), p.size(), p.byte_range().start))
+            .collect();
+        let (width, height) = tiff_picture::PICTURE;
+        assert_eq!(
+            shapes,
+            [(
+                PreviewFormat::Rgb8,
+                Size { width, height },
+                u64::from(tiff_picture::PICTURE_AT)
+            )]
+        );
     }
 }

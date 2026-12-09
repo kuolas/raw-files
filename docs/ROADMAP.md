@@ -42,8 +42,10 @@ and the [format notes](formats/README.md) what each body records.
 
 ### Previews
 
-The JPEG previews a file holds, returned without decoding the raw data,
-and the pixels of a TIFF picture, as the file stores them.
+The previews a file holds, returned as the file stores them, without
+decoding the raw data: JPEG streams, and pixels where the file stores
+them as they are, such as a TIFF picture's own picture or the small
+thumbnail of most NEF files.
 `CameraFile::previews` lists them, and `CameraFile::read_preview` reads
 one. Each format's notes say where its previews lie:
 [NEF](formats/nef/container-and-previews.md),

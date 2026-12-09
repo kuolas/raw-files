@@ -229,20 +229,43 @@ pub fn check_fixture_tables(previews: &[Sample], metadata: &[SampleMetadata]) {
     );
 }
 
-/// One JPEG a sample file holds, as the notes on its format record it and
-/// the reader must report it: its size in pixels from its own frame header,
-/// where its bytes are, and how many bytes the declared length runs past
-/// the end-of-image marker (a preview can be padded, as some Sony files'
-/// are: the thumbnails of the DSLR-A200, A700 and A900 and the 1616 by
-/// 1080 previews of the SLT-A55 and NEX-5, see the ARW notes; and a JPEG
-/// file's own preview, the whole file, which runs through the zeros that
-/// some Sony bodies write after the last image, see the JPEG notes).
-pub struct Jpeg {
-    pub width: u32,
-    pub height: u32,
-    pub offset: u64,
-    pub len: u64,
-    pub after_eoi: u64,
+/// One preview a sample file holds, as the notes on its format record it
+/// and the reader must report it. A row names it by its variant alone,
+/// `Jpeg { .. }` or `Rgb8 { .. }`, which this module also exports.
+pub enum Stored {
+    /// A JPEG: its size in pixels from its own frame header, where its
+    /// bytes are, and how many bytes the declared length runs past the
+    /// end-of-image marker (a preview can be padded, as some Sony files'
+    /// are: the thumbnails of the DSLR-A200, A700 and A900 and the 1616 by
+    /// 1080 previews of the SLT-A55 and NEX-5, see the ARW notes; and a
+    /// JPEG file's own preview, the whole file, which runs through the
+    /// zeros that some Sony bodies write after the last image, see the
+    /// JPEG notes).
+    Jpeg {
+        width: u32,
+        height: u32,
+        offset: u64,
+        len: u64,
+        after_eoi: u64,
+    },
+    /// Pixels, `PreviewFormat::Rgb8`: the size its directory gives, and
+    /// where its one run of strips starts. Its length is the size's, width
+    /// × height × 3 bytes, as a NEF's thumbnail in IFD0 is.
+    Rgb8 {
+        width: u32,
+        height: u32,
+        offset: u64,
+    },
+}
+
+pub use Stored::{Jpeg, Rgb8};
+
+impl Stored {
+    /// The preview's size in pixels.
+    fn size(&self) -> Size {
+        let (Self::Jpeg { width, height, .. } | Self::Rgb8 { width, height, .. }) = *self;
+        Size { width, height }
+    }
 }
 
 /// A sample file of `tests/samples.tsv`, or a committed fixture, and what
@@ -252,7 +275,7 @@ pub struct Jpeg {
 pub struct Sample {
     pub file: &'static str,
     pub orientation: Orientation,
-    pub previews: &'static [Jpeg],
+    pub previews: &'static [Stored],
 }
 
 /// The stored size of each preview, in order.
@@ -302,11 +325,12 @@ pub fn panic_message(payload: &(dyn Any + Send)) -> &str {
 }
 
 /// Checks that `sample` opens as `format` with exactly its expected
-/// previews, smallest first: each a JPEG at its offset and of its length,
-/// with IFD0's orientation, that reads whole as stored, its padding after
-/// the end-of-image marker included; and that the largest is the last, or
-/// that there is none when the file has no preview. The file is in
-/// `folder`; a sample not downloaded is skipped.
+/// previews, smallest first, each with IFD0's orientation: each JPEG at its
+/// offset and of its length, that reads whole as stored, its padding after
+/// the end-of-image marker included; each preview of pixels at its offset,
+/// of its size's length, that reads whole; and that the largest is the
+/// last, or that there is none when the file has no preview. The file is
+/// in `folder`; a sample not downloaded is skipped.
 pub fn check(sample: &Sample, format: Format, folder: Folder) {
     let Some(path) = folder.path(sample.file) else {
         return;
@@ -315,35 +339,36 @@ pub fn check(sample: &Sample, format: Format, folder: Folder) {
     let file =
         CameraFile::open(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     assert_eq!(file.format(), format, "{label}");
-    let expected_sizes: Vec<Size> = sample
-        .previews
-        .iter()
-        .map(|jpeg| Size {
-            width: jpeg.width,
-            height: jpeg.height,
-        })
-        .collect();
+    let expected_sizes: Vec<Size> = sample.previews.iter().map(Stored::size).collect();
     assert_eq!(sizes(file.previews()), expected_sizes, "{label}");
 
     let previews = file.previews();
-    for (preview, jpeg) in previews.iter().zip(sample.previews) {
+    for (preview, stored) in previews.iter().zip(sample.previews) {
         let size = preview.size();
-        assert_eq!(
-            preview.format(),
-            PreviewFormat::Jpeg,
-            "{label} {size:?}: format"
-        );
         assert_eq!(
             preview.orientation(),
             sample.orientation,
             "{label} {size:?}: orientation"
         );
+        let (format, offset, len) = match *stored {
+            Jpeg { offset, len, .. } => (PreviewFormat::Jpeg, offset, len),
+            Rgb8 {
+                width,
+                height,
+                offset,
+            } => (
+                PreviewFormat::Rgb8,
+                offset,
+                u64::from(width) * u64::from(height) * 3,
+            ),
+        };
+        assert_eq!(preview.format(), format, "{label} {size:?}: format");
         assert_eq!(
             preview.byte_range().start,
-            jpeg.offset,
+            offset,
             "{label} {size:?}: offset"
         );
-        assert_eq!(preview.byte_len(), jpeg.len, "{label} {size:?}: length");
+        assert_eq!(preview.byte_len(), len, "{label} {size:?}: length");
 
         // The declared length is returned as stored, so a preview padded
         // after its end-of-image marker comes back with the padding.
@@ -353,14 +378,15 @@ pub fn check(sample: &Sample, format: Format, folder: Folder) {
             preview.byte_len(),
             "{label} {size:?}"
         );
-        assert_eq!(bytes[..3], [0xFF, 0xD8, 0xFF], "{label} {size:?}");
-        let eoi = usize::try_from(jpeg.len - jpeg.after_eoi - 2).unwrap();
-        assert_eq!(
-            bytes[eoi..eoi + 2],
-            [0xFF, 0xD9],
-            "{label} {size:?}: the end-of-image marker, followed by {} bytes",
-            jpeg.after_eoi
-        );
+        if let Jpeg { len, after_eoi, .. } = *stored {
+            assert_eq!(bytes[..3], [0xFF, 0xD8, 0xFF], "{label} {size:?}");
+            let eoi = usize::try_from(len - after_eoi - 2).unwrap();
+            assert_eq!(
+                bytes[eoi..eoi + 2],
+                [0xFF, 0xD9],
+                "{label} {size:?}: the end-of-image marker, followed by {after_eoi} bytes"
+            );
+        }
     }
 
     let place = |preview: &Preview| (preview.size(), preview.byte_range());

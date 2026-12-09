@@ -395,7 +395,18 @@ The first IFD of a TIFF picture gives its picture by this rule, whatever
 its NewSubfileType says: an editor marks the picture as the
 full-resolution image, as a raw file marks its raw data. Every other
 directory that is not raw data, the thumbnail's among them, is asked as
-well. Two directories that name the same pixels give one preview.
+well. Two directories that name the same pixels give one preview: the
+picture, asked first.
+
+The same rule gives the previews of pixels of the other formats, from
+every directory that is not raw data: the thumbnail most NEF files keep
+in IFD0
+([../nef/container-and-previews.md, section 7.3](../nef/container-and-previews.md#73-the-thumbnail-of-pixels)),
+and the thumbnail of a JPEG's Exif segment when it is uncompressed,
+inside the segment
+([../jpeg/container-and-metadata.md, section 6](../jpeg/container-and-metadata.md#6-the-thumbnail-in-ifd1)).
+In a raw file, a directory that says it is the full-resolution image is
+raw data, whatever its pixels, and gives no preview.
 
 The standard's sample of Annex A.1 stores its picture in 96 strips of 5
 rows, one after the other, and its thumbnail in one strip. [1] (Tables

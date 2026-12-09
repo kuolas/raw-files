@@ -245,7 +245,9 @@ the D600's layout, and all 56 come out alike, 2,452 bytes each.
   JPEG (SubIFD0's full-size one, 6016 by 4016, or 3936 by 2624 in DX,
   SubIFD2's of 1632 by 1080 and the MakerNote's preview of 570 by 375)
   by the stub JPEG of 122 bytes with no image in it, whose frame header
-  keeps the original's size.
+  keeps the original's size. The thumbnail's 64 bytes are not its
+  160 by 120 pixels, so it gives no preview, where the original gives
+  one, of pixels.
 - **Removed:** the camera's serial number (the MakerNote's
   SerialNumber); the shutter count (the MakerNote's ShutterCount); the
   time the camera was switched on (the MakerNote's PowerUpTime); the

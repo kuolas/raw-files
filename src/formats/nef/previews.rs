@@ -4,9 +4,11 @@
 //!
 //! A Nikon camera writes several JPEG previews beside the raw data: in the
 //! SubIFDs, in IFD0 on some recent bodies, and in the MakerNote's
-//! PreviewIFD. The shared TIFF preview finder finds them over the whole
-//! tree. The PreviewIFD's JPEG is the one candidate from outside the tree,
-//! out of the MakerNote that the NEF reader reads once for the whole file
+//! PreviewIFD. Most bodies keep, beside the JPEGs, a small thumbnail of
+//! plain pixels in IFD0, a preview of pixels. The shared TIFF preview
+//! finder finds them all over the whole tree. The PreviewIFD's JPEG is the
+//! one candidate from outside the tree, out of the MakerNote that the NEF
+//! reader reads once for the whole file
 //! ([`parse_tiff`](crate::formats::parse_tiff)). This module holds no code
 //! of its own, only the tests of what the reader finds.
 //!

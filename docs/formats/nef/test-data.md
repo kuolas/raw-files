@@ -101,49 +101,54 @@ Z5II, Z50II and Z6III files its "8bit" is not the files': they hold
 byte 10 of MakerNote tag 0x0051 says: 13 on files 7808 to 7810, 7735,
 7736, 7767 and 7770, and 14 on 7812 and 7813
 ([makernote-and-metadata.md](makernote-and-metadata.md#2-key-tags)).
-**[F]** "Previews" are the JPEGs the tests expect the reader to give,
+**[F]** "Previews" are the previews the tests expect the reader to give,
 smallest first, and what the file shows about them, with the outer byte
-order (`MM` big-endian, `II` little-endian); they were read from a walk
-of each file's IFDs and MakerNote, of the first 20 files on 2026-10-16,
-of the last ten on 2026-10-20 and of the D1X files on 2026-10-23, and the
-reader gives the same. Each
-JPEG is in one piece, through 0x0201 and 0x0202, and ends with the
-end-of-image marker exactly at its declared length. **[F]**
+order (`MM` big-endian, `II` little-endian). The JPEGs were read from a
+walk of each file's IFDs and MakerNote, of the first 20 files on
+2026-10-16, of the last ten on 2026-10-20 and of the D1X files on
+2026-10-23, and the reader gives the same. Each JPEG is in one piece,
+through 0x0201 and 0x0202, and ends with the end-of-image marker exactly
+at its declared length. **[F]** The thumbnails of pixels, in IFD0 of 21
+files, were read from IFD0's tags on 2026-12-09: each is uncompressed
+8-bit RGB, NewSubfileType 1, in one strip of exactly 160 x 120 x 3 bytes,
+and none is all zeros
+([container-and-previews.md](container-and-previews.md#73-the-thumbnail-of-pixels)).
+**[F]**
 
 | Id | Body | Mode | Previews | SHA-256 | License |
 |---|---|---|---|---|---|
-| 5364 | D1H | 12bit 12bit uncompressed (3:2) | One, its only JPEG: a 570x375 preview (24,567 bytes at 3688) in the PreviewIFD of its headerless MakerNote, whose offsets count from the file's own TIFF header. The reader reads that layout, so the file gives that preview, and the ISO and the lens range the MakerNote records, which its Exif tags lack. `MM` | `d110b80a8b10a3a67b5cd1c15ef33f1a6397557b73d5d3f4e565739f0c072571` | CC0 |
-| 1785 | D1X | 12bit 12bit compressed (3.0422960725076) | One, its only JPEG: a 570x375 preview (27,540 bytes at 4878) in the PreviewIFD of its headerless MakerNote, ending exactly at the MakerNote's declared end. The raw is lossy (Compression 34713, NEFCompression 1, type 1). `MM` | `ff80b83537a909e6adabeb091a12e4d5c83993e011672705366e7de39601695b` | CC0 |
-| 1786 | D1X | 12bit 12bit uncompressed (3.0422960725076) | One, its only JPEG: a 570x375 preview (26,984 bytes at 3688) in the PreviewIFD of its headerless MakerNote, ending exactly at the MakerNote's declared end. `MM` | `9fabb93479b17c6de96ec5e5247de3b0a0a6e90101a8c8fc03356937af5d7014` | CC0 |
-| 2996 | D100 | 12bit 12bit compressed (Uncompressed) (3:2) | One, the MakerNote's 570x375, its only JPEG. MakerNote `02 00`; `MM` | `1889abfd1ed64048c90b0c3384e1e0be9bbb021692249427e90848d5d1e9c8f0` | CC0 |
-| 2060 | D70 | 12bit 12bit compressed (Lossy (type 1)) (3:2) | Two: the MakerNote's 564x372 and 3008x2000 in SubIFD0. MakerNote `02 10`; `MM` | `dd6405aeb33b0cd5bf66c98ba98ccbb478a765450cfd130810e470dab8d1f4b4` | CC0 |
-| 8079 | D200 | 12bit compressed (Lossy (type 1)) (3:2) | Two: 570x375 and 3872x2592. `MM` | `b0800a1166b952430b255600373573e1d528adf8de98857781e06a98472b3c35` | CC0 |
-| 928 | D300 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Two: 570x375 and 4288x2848. `MM` | `f1162624678ae9b0e0e835fcbe77d97584fc88ceefd996e38ee126942b54bc8c` | CC0 |
-| 2255 | D700 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Two: 570x375 and 4256x2832. `MM` | `bfd5e164c3fa10ffdc38237000ccb63f52a53bcd080ceb48de1443534dd17036` | CC0 |
-| 961 | D7000 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Two: 570x375 and 4928x3264. `MM` | `986db2bf9ed08cf095bb94cfbaf02f0e89d123edad28b63c05133e7815749486` | CC0 |
-| 895 | D750 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Three: 640x424, 1620x1080 in SubIFD2 and 6016x4016. MakerNote `02 11`; `II`, as on every later body of the set | `e4a3f85e014275fc0a47600a373af95ec850872a5f6cf87649bcaa42b77ef2e4` | CC0 |
-| 2036 | D810 | 12bit 12bit compressed ((8)), small raw (3:2) | Three: 640x424, 1620x1080 and 3680x2456, the size of its small raw. `II` | `0cb5b8193ddc1de57fcc5f2091d0f7e8476f3b3af4beeb1ccc73d45f1c7a6bed` | CC0 |
-| 1835 | D850 | 12bit 12bit compressed (Lossless) (3:2) | Three: 640x424, 1620x1080 and 4128x2752, smaller than its 6216x4136 raw. `II` | `31b7fe298a5c91694c6ca8b3284a0a016e572a02c3964b502d4732e8e9283da8` | CC0 |
-| 3827 | D780 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Three: 640x424, 1620x1080 and 6048x4024. `II` | `986488947e552af25c6824667aed5a1622140a581dc57efd4b00f0b55b5e4ae0` | CC0 |
-| 3587 | Z 6 | 12bit 12bit compressed (3:2) | Three: 640x424, 1620x1080 and 3024x2016, smaller than its 4548x3030 raw; a 12-bit 758x505 SubIFD and an empty one are not previews. `II` | `f0ab08da469ee205f2bc08efd9005778c64cdcb064893cee03768e32e5da1a36` | CC0 |
+| 5364 | D1H | 12bit 12bit uncompressed (3:2) | Two: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 28,256), and its only JPEG, a 570x375 preview (24,567 bytes at 3688) in the PreviewIFD of its headerless MakerNote, whose offsets count from the file's own TIFF header. The reader reads that layout, so the file gives that preview, and the ISO and the lens range the MakerNote records, which its Exif tags lack. `MM` | `d110b80a8b10a3a67b5cd1c15ef33f1a6397557b73d5d3f4e565739f0c072571` | CC0 |
+| 1785 | D1X | 12bit 12bit compressed (3.0422960725076) | Two: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 32,418), and its only JPEG, a 570x375 preview (27,540 bytes at 4878) in the PreviewIFD of its headerless MakerNote, ending exactly at the MakerNote's declared end. The raw is lossy (Compression 34713, NEFCompression 1, type 1). `MM` | `ff80b83537a909e6adabeb091a12e4d5c83993e011672705366e7de39601695b` | CC0 |
+| 1786 | D1X | 12bit 12bit uncompressed (3.0422960725076) | Two: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 30,672), and its only JPEG, a 570x375 preview (26,984 bytes at 3688) in the PreviewIFD of its headerless MakerNote, ending exactly at the MakerNote's declared end. `MM` | `9fabb93479b17c6de96ec5e5247de3b0a0a6e90101a8c8fc03356937af5d7014` | CC0 |
+| 2996 | D100 | 12bit 12bit compressed (Uncompressed) (3:2) | Two: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 113,950), and the MakerNote's 570x375, its only JPEG. MakerNote `02 00`; `MM` | `1889abfd1ed64048c90b0c3384e1e0be9bbb021692249427e90848d5d1e9c8f0` | CC0 |
+| 2060 | D70 | 12bit 12bit compressed (Lossy (type 1)) (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 34,730), the MakerNote's 564x372 and 3008x2000 in SubIFD0. MakerNote `02 10`; `MM` | `dd6405aeb33b0cd5bf66c98ba98ccbb478a765450cfd130810e470dab8d1f4b4` | CC0 |
+| 8079 | D200 | 12bit compressed (Lossy (type 1)) (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 121,708), 570x375 and 3872x2592. `MM` | `b0800a1166b952430b255600373573e1d528adf8de98857781e06a98472b3c35` | CC0 |
+| 928 | D300 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 98,692), 570x375 and 4288x2848. `MM` | `f1162624678ae9b0e0e835fcbe77d97584fc88ceefd996e38ee126942b54bc8c` | CC0 |
+| 2255 | D700 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 117,638), 570x375 and 4256x2832. `MM` | `bfd5e164c3fa10ffdc38237000ccb63f52a53bcd080ceb48de1443534dd17036` | CC0 |
+| 961 | D7000 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 123,516), 570x375 and 4928x3264. `MM` | `986db2bf9ed08cf095bb94cfbaf02f0e89d123edad28b63c05133e7815749486` | CC0 |
+| 895 | D750 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 161,104), 640x424, 1620x1080 in SubIFD2 and 6016x4016. MakerNote `02 11`; `II`, as on every later body of the set | `e4a3f85e014275fc0a47600a373af95ec850872a5f6cf87649bcaa42b77ef2e4` | CC0 |
+| 2036 | D810 | 12bit 12bit compressed ((8)), small raw (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 206,912), 640x424, 1620x1080 and 3680x2456, the size of its small raw. `II` | `0cb5b8193ddc1de57fcc5f2091d0f7e8476f3b3af4beeb1ccc73d45f1c7a6bed` | CC0 |
+| 1835 | D850 | 12bit 12bit compressed (Lossless) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 203,304), 640x424, 1620x1080 and 4128x2752, smaller than its 6216x4136 raw. `II` | `31b7fe298a5c91694c6ca8b3284a0a016e572a02c3964b502d4732e8e9283da8` | CC0 |
+| 3827 | D780 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 215,936), 640x424, 1620x1080 and 6048x4024. `II` | `986488947e552af25c6824667aed5a1622140a581dc57efd4b00f0b55b5e4ae0` | CC0 |
+| 3587 | Z 6 | 12bit 12bit compressed (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 213,952), 640x424, 1620x1080 and 3024x2016, smaller than its 4548x3030 raw; a 12-bit 758x505 SubIFD and an empty one are not previews. `II` | `f0ab08da469ee205f2bc08efd9005778c64cdcb064893cee03768e32e5da1a36` | CC0 |
 | 6887 | Z f | 8bit 8bit lossy compressed (3:2) | Four, as on the Z 9: 160x120 in IFD0, 640x424, 1620x1080 and 6048x4032; a 384x256 gray SubIFD and two empty ones are not previews. `II` | `98d6ca8e6c98048ca7ffed68ccaeda7b2b9f03807f0d320d97d5678db21748c2` | CC0 |
 | 7810 | Z6III | 8bit compressed (3:2) | Four: 160x120, 640x424, 1620x1080 and 3984x2656, from a 4000x2672 raw. `II` | `a8fa2cacadcf9dc85475ebcf37fcc32614072bc155e39d01491cb9e293c1343d` | CC0 |
 | 7809 | Z6III | 8bit compressed (16:9) | Four: 160x120, then 640x360, 1920x1080 and 6048x3400, 16:9 like its 6064x3416 raw. `II` | `890e6bf952bf87d37491f8a6bd7bbfae3c464e08063767d57bf0d97d588d30df` | CC0 |
 | 7808 | Z6III | 8bit compressed (1:1) | Four: 160x120, then 480x480, 1080x1080 and 4032x4032, square, from a 4048x4040 raw. `II` | `da2fd1a263bb9985776d8c40aa2bdcb89dd7d8cc55bfa44dd851727c43709af8` | CC0 |
-| 2238 | Coolpix A | 14bit 14bit compressed (Lossy (type 2)) (3:2) | Two: 570x375 and 4928x3264, as on the D7000. MakerNote `02 11`; `MM` | `c5ca0333a7cda8a2fc33fb2157d18dfa89f1844548dc49c2fd2e67f502f72e25` | CC0 |
+| 2238 | Coolpix A | 14bit 14bit compressed (Lossy (type 2)) (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 123,516), 570x375 and 4928x3264, as on the D7000. MakerNote `02 11`; `MM` | `c5ca0333a7cda8a2fc33fb2157d18dfa89f1844548dc49c2fd2e67f502f72e25` | CC0 |
 | 1425 | Coolpix P7800 | 12bit 12bit compressed ((7)) (4:3) | Two of its three: 160x120 in IFD0 and 4000x3000. Its 640x480 MakerNote JPEG starts at byte 4546, where the MakerNote's declared 2,816 bytes end, so the reader does not read it; nine other public files keep their MakerNote preview outside the MakerNote too ([container-and-previews.md](container-and-previews.md#21-where-the-makernotes-preview-lies)). An NRW file; MakerNote `02 00`; `II` | `27ac09537dd0f75523864dcf221278e2db354d490534bc13b6eabdc031060e51` | CC0 |
-| 4456 | E5700 | 12bit 12bit uncompressed (4:3) | One, the MakerNote's 640x480, its only JPEG; its two SubIFDs are raw data. MakerNote `02 00`; `II` | `6efeb5049cb4957f0586c47478caed2c5cfdce23eed6b65f5e65ab50ab7c1294` | CC0 |
-| 2956 | Nikon 1 J1 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Two: the MakerNote's 1616x1080, the largest MakerNote JPEG of the set, and 3872x2592. `II` | `1d3b7c26b012cf585d46a28c9c83876d687a6e215b7d0bdf8d062c82ab626401` | CC0 |
-| 1415 | D5600 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Three: 640x424, 1620x1080 in SubIFD2 and 6000x4000, inside its 6016x4016 raw; IFD0 holds an uncompressed 160x120 thumbnail, not a JPEG. `II` | `82e15f02c4037820e80f14bacfacdc52ea29721b3c70d2cf08b237b50ce8db05` | CC0 |
+| 4456 | E5700 | 12bit 12bit uncompressed (4:3) | Two: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 55,369), and the MakerNote's 640x480, its only JPEG; its two SubIFDs are raw data. MakerNote `02 00`; `II` | `6efeb5049cb4957f0586c47478caed2c5cfdce23eed6b65f5e65ab50ab7c1294` | CC0 |
+| 2956 | Nikon 1 J1 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 812,136), the MakerNote's 1616x1080, the largest MakerNote JPEG of the set, and 3872x2592. `II` | `1d3b7c26b012cf585d46a28c9c83876d687a6e215b7d0bdf8d062c82ab626401` | CC0 |
+| 1415 | D5600 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 167,788), 640x424, 1620x1080 in SubIFD2 and 6000x4000, inside its 6016x4016 raw. `II` | `82e15f02c4037820e80f14bacfacdc52ea29721b3c70d2cf08b237b50ce8db05` | CC0 |
 | 7735 | Z5II | 8bit compressed (1:1) | Four: 160x120, then 480x480, 1080x1080 and 4032x4032, square, from a 4048x4040 raw. `II` | `465aba7a444c013063b3a85d7dca1595e4ce1c77fdd115b781b952d490af7258` | CC0 |
 | 7736 | Z5II | 8bit compressed (16:9) | Four: 160x120, then 640x360, 1920x1080 and 6048x3400, 16:9 like its 6064x3416 raw. `II` | `6d087e8860491a9a871edbd145fa9a423ad41e06d787be4e0fec30b925c38218` | CC0 |
 | 7767 | Z50II | 8bit compressed (1:1) | Four: 160x120, then 480x480, 1080x1080 and 3712x3712, square, from a 3728x3728 raw. `II` | `99b2a569356fb084d6946fa6e0b501b014e6e004be0a8e8d564a7b9dab91857e` | CC0 |
 | 7770 | Z50II | 8bit compressed (16:9) | Four: 160x120, then 640x360, 1920x1080 and 5568x3128, 16:9 like its 5600x3144 raw. `II` | `663fd340edbf91cae2e754c2c5c0b2e49e3a25b7a471c1379ecffdb01cfe1599` | CC0 |
 | 7812 | Z6III | 8bit compressed (1:1) | Four, of the sizes of file 7808's: 160x120, 480x480, 1080x1080 and 4032x4032. `II` | `b026ebf6a3ee851925a8a9a44134e39cf3cddd6b383d39aafff15df2b418c89e` | CC0 |
 | 7813 | Z6III | 8bit compressed (16:9) | Four, of the sizes of file 7809's: 160x120, 640x360, 1920x1080 and 6048x3400. `II` | `b84499212126ef8bab31aa2b150f6dbf8cb6e0e2aab7ca669d85c3259784ecc5` | CC0 |
-| 2218 | D5 | 14bit 14bit compressed (Lossy (type 2)) (3:2) | Three: 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5584x3728 raw; IFD0 holds an uncompressed 160x120 thumbnail, not a JPEG. Each JPEG has only its quantization table before its frame header, and its Huffman table after it. `II` | `febde1abbb52dcd207f10d44412742af491d63ef96a9cbd8a491a33b98944eeb` | CC0 |
-| 5812 | Z 30 | 12bit 12bit compressed (Lossless) (3:2) | Three: 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5600x3728 raw; IFD0 holds an uncompressed 160x120 thumbnail, not a JPEG, and asks for a rotation (Orientation 8), which every preview takes. `II` | `75249c11a3a845367c7a322a1c4e7076f33c785ec2518fc6594c34c185b41161` | CC0 |
-| 8559 | Z fc | 12bit compressed (Lossless) (3:2) | Three, of the sizes of file 5812's: 640x424, 1620x1080 and 5568x3712; IFD0 holds an uncompressed 160x120 thumbnail. `II` | `a213f29e52f02c0155030d204bf885c7b85ae65a78057a751ccb3ade2d141798` | CC0 |
+| 2218 | D5 | 14bit 14bit compressed (Lossy (type 2)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 216,932), 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5584x3728 raw. Each JPEG has only its quantization table before its frame header, and its Huffman table after it. `II` | `febde1abbb52dcd207f10d44412742af491d63ef96a9cbd8a491a33b98944eeb` | CC0 |
+| 5812 | Z 30 | 12bit 12bit compressed (Lossless) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 198,312), 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5600x3728 raw. IFD0 asks for a rotation (Orientation 8), which every preview takes. `II` | `75249c11a3a845367c7a322a1c4e7076f33c785ec2518fc6594c34c185b41161` | CC0 |
+| 8559 | Z fc | 12bit compressed (Lossless) (3:2) | Four, of the sizes of file 5812's: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 210,864), 640x424, 1620x1080 and 5568x3712. `II` | `a213f29e52f02c0155030d204bf885c7b85ae65a78057a751ccb3ade2d141798` | CC0 |
 
 ### 2.2 Files checked for metadata
 

@@ -57,10 +57,12 @@ pub enum Format {
     /// instead of them, or as an editor exports it. It holds no raw data.
     ///
     /// Its previews are the file itself and the smaller images it carries:
-    /// the thumbnail of its Exif segment, the images its Multi-Picture
-    /// Format (MPF) list holds after the main one, and, from a Nikon
-    /// camera that writes one, such as the D70, the small preview of its
-    /// MakerNote.
+    /// the thumbnail of its Exif segment, a JPEG stream or, where it is
+    /// stored uncompressed, its pixels
+    /// ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)); the images
+    /// its Multi-Picture Format (MPF) list holds after the main one; and,
+    /// from a Nikon camera that writes one, such as the D70, the small
+    /// preview of its MakerNote.
     ///
     /// Its metadata is what its Exif segment records, read as in a raw
     /// file: the camera, its serial number, the capture time, the

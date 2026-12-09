@@ -1040,7 +1040,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `Preview::byte_range` gives where the pixels lie in the file, as it
     does for a JPEG. raw-files neither builds nor converts any bytes.
 
-  A TIFF picture's picture and thumbnail are such previews. A program
+  A TIFF picture's picture and thumbnail are such previews, and so is
+  the small thumbnail of most NEF files (under Changed). A program
   that saves a preview to a file encodes the pixels first, with an
   image library: the `image` crate's `RgbImage::from_raw` takes them as
   they are.
@@ -1211,6 +1212,17 @@ does. An entry that can break a caller opens with **Breaking:**.
   ```rust
   let limits = Limits::default().with_max_preview_bytes(128 * 1024 * 1024);
   ```
+- **Breaking:** the thumbnail most NEF files keep in IFD0, uncompressed,
+  is now a preview of pixels, `PreviewFormat::Rgb8`
+  ([#302](https://github.com/kuolas/raw-files/issues/302)). So is a
+  JPEG's Exif thumbnail when it is stored uncompressed. 236 of the
+  277 NEF files of raw.pixls.us keep one, 160 by 120 pixels on every
+  body but Nikon's film scanners. Such a NEF lists one more preview, of
+  160 by 120, so `CameraFile::preview_at_least` with a box of up to 160
+  by 120 gives pixels where it gave a JPEG. A program that saves that
+  preview as a JPEG asks `Preview::format` first. A NEF's largest
+  preview is still its largest JPEG. A NEF that holds no JPEG, such as
+  a D1's, now has one preview, its thumbnail, where it had none.
 - A tag that raw-files reads only at an exact count is now skipped,
   unread, when it holds another count
   ([#109](https://github.com/kuolas/raw-files/issues/109)). A tag of

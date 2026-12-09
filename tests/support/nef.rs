@@ -86,10 +86,10 @@
 //!   sample's firmware with the trailing space the Nikon DSLRs write, with
 //!   the Orientation given. Its image is an uncompressed thumbnail
 //!   (Compression 1), 160 by 120 pixels of RGB (PhotometricInterpretation
-//!   2), three 8-bit samples per pixel, in one strip, which is not a JPEG
-//!   and so not a preview. The strip is 64 zero bytes that stand for the
-//!   sample's 57,600. IFD0 points at two SubIFDs, in the order below, and
-//!   at the Exif IFD.
+//!   2), three 8-bit samples per pixel, in one strip of exactly 160 × 120
+//!   × 3 = 57,600 bytes, as the sample's: a preview of pixels
+//!   ([`d300_thumbnail`] gives its bytes). IFD0 points at two SubIFDs, in
+//!   the order below, and at the Exif IFD.
 //! - SubIFD0 is a reduced-resolution image that declares the full-size
 //!   JPEG, 4288 by 2848 pixels, through its JPEGInterchangeFormat and
 //!   JPEGInterchangeFormatLength tags, with Compression 6.
@@ -164,8 +164,10 @@
 //!   sample's firmware with its trailing space, with no Orientation. Its
 //!   image is an uncompressed thumbnail, 160 by 120 pixels of RGB, three
 //!   8-bit samples per pixel, in one strip of 64 zero bytes that stand for
-//!   the sample's 57,600, which is not a JPEG and so not a preview. IFD0
-//!   points at one SubIFD and at the Exif IFD.
+//!   the sample's 57,600. A strip shorter than its image is no preview, so
+//!   the MakerNote's JPEG is the file's only one, as the tests of a
+//!   MakerNote that fails need. IFD0 points at one SubIFD and at the Exif
+//!   IFD.
 //! - SubIFD0 is the raw data: the full-resolution image (NewSubfileType
 //!   0), 2012 by 1324 pixels, of 12-bit samples of a color filter array,
 //!   uncompressed (Compression 1), in one strip of 64 zero bytes that stand
@@ -204,6 +206,10 @@
 //! Every text value of the D1H file is ASCII, padded with spaces as the
 //! sample pads it, ending in one NUL, or in two for the last of
 //! [`D1H_TEXT_TAGS`], as on the sample.
+//!
+//! One more file holds no JPEG at all, as a D1's holds none
+//! ([`thumbnail_only_file`]): only IFD0's thumbnail of pixels and the raw
+//! data, so the thumbnail is its only preview.
 //!
 //! Every stub JPEG is a baseline one. The tags that the shared builder has
 //! no constant for are named here.
@@ -393,8 +399,19 @@ pub const D300_FULL_SIZE_JPEG: (u16, u16) = (4288, 2848);
 /// The D300 file's MakerNote's small JPEG; see [`D300_FULL_SIZE_JPEG`].
 pub const D300_PREVIEW_JPEG: (u16, u16) = (570, 375);
 /// The size in pixels of the D300 file's uncompressed thumbnail in IFD0,
-/// which is not a JPEG.
+/// a preview of pixels.
 pub const D300_THUMBNAIL: (u16, u16) = (160, 120);
+
+/// The D300 file's thumbnail, as its strip holds it: [`D300_THUMBNAIL`]'s
+/// pixels, three bytes each, each byte its position in the strip modulo
+/// 251, so that a preview read from the wrong place differs.
+pub fn d300_thumbnail() -> Vec<u8> {
+    let (width, height) = D300_THUMBNAIL;
+    let len = usize::from(width) * usize::from(height) * 3;
+    (0..len)
+        .map(|i| u8::try_from(i % 251).expect("under 251"))
+        .collect()
+}
 /// The D300 file's raw size, SubIFD1's: width, then height.
 pub const D300_RAW: (u32, u32) = (4352, 2868);
 /// The D300 file's serial number, in its MakerNote only: made up, as no
@@ -412,7 +429,7 @@ const D300_TIME_ZONE: u16 = 60;
 /// one, as on the public sample 5364.
 pub const D1H_PREVIEW_JPEG: (u16, u16) = (570, 375);
 /// The size in pixels of the D1H file's uncompressed thumbnail in IFD0,
-/// which is not a JPEG.
+/// whose strip is too short to be a preview.
 pub const D1H_THUMBNAIL: (u16, u16) = (160, 120);
 /// The D1H file's raw size, SubIFD0's: width, then height.
 pub const D1H_RAW: (u32, u32) = (2012, 1324);
@@ -1010,6 +1027,36 @@ pub fn z6iii_file_with_blobs(order: Order, orientation: u16) -> (Built, Z9Blobs)
     (builder.build(), blobs)
 }
 
+/// A NEF laid out as a D1's, with no JPEG anywhere, in byte order
+/// `order`: IFD0 a reduced-resolution image (NewSubfileType 1), Make
+/// `NIKON CORPORATION` and Model `NIKON D1`, whose image is an
+/// uncompressed 160 by 120 thumbnail of 8-bit RGB in one strip of
+/// [`d300_thumbnail`]'s 57,600 bytes; and one SubIFD of raw data, the
+/// full-resolution image of a 12-bit color filter array, with no strip.
+pub fn thumbnail_only_file(order: Order) -> Built {
+    let mut builder = TiffBuilder::new(order);
+    let ifd0 = builder.ifd();
+    let sub = builder.ifd();
+    let (width, height) = D300_THUMBNAIL;
+    builder
+        .long(ifd0, NEW_SUBFILE_TYPE, &[REDUCED_RESOLUTION])
+        .long(ifd0, IMAGE_WIDTH, &[u32::from(width)])
+        .long(ifd0, IMAGE_LENGTH, &[u32::from(height)])
+        .short(ifd0, BITS_PER_SAMPLE, &[8, 8, 8])
+        .short(ifd0, COMPRESSION, &[UNCOMPRESSED])
+        .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[RGB])
+        .ascii(ifd0, MAKE, "NIKON CORPORATION")
+        .ascii(ifd0, MODEL, "NIKON D1")
+        .short(ifd0, SAMPLES_PER_PIXEL, &[3]);
+    strip(&mut builder, ifd0, &d300_thumbnail());
+    builder.subifds(ifd0, &[sub]);
+    builder
+        .long(sub, NEW_SUBFILE_TYPE, &[FULL_RESOLUTION])
+        .short(sub, BITS_PER_SAMPLE, &[12])
+        .short(sub, PHOTOMETRIC_INTERPRETATION, &[CFA]);
+    builder.build()
+}
+
 /// Where the blobs of a D300 file are, as [`d300_file_with_blobs`] laid
 /// them out.
 #[derive(Clone, Copy, Debug)]
@@ -1055,7 +1102,7 @@ pub fn d300_file_with_blobs(order: Order, orientation: u16) -> (Built, D300Blobs
         .short(ifd0, ORIENTATION, &[orientation])
         .ascii(ifd0, SOFTWARE, "Ver.1.10 ")
         .short(ifd0, SAMPLES_PER_PIXEL, &[3]);
-    let thumbnail = strip(&mut builder, ifd0, &[0; 64]);
+    let thumbnail = strip(&mut builder, ifd0, &d300_thumbnail());
     builder.subifds(ifd0, &subs).exif(ifd0, exif);
 
     builder

@@ -20,9 +20,10 @@ The [roadmap](docs/ROADMAP.md) says what comes next.
 
 ## What it does
 
-- **Previews.** The JPEG previews a file holds, read without touching
-  the raw data, and a TIFF picture's own pixels, with the orientation to
-  show them upright.
+- **Previews.** The previews a file holds, read without touching the
+  raw data, with the orientation to show them upright: JPEG streams, and
+  pixels where the file stores them as they are, such as a TIFF
+  picture's own picture or the small thumbnail of most NEF files.
 - **Metadata.** When and where the picture was taken, the camera and
   the lens, the exposure, and how the camera was set. Each maker's
   settings keep its own names, such as Nikon's Picture Control or
