@@ -118,7 +118,8 @@ maker keeps one too
 ### 2.1 Why the Make is not enough
 
 A NEF and an ARW are TIFF files. raw-files tells a TIFF file that is
-neither a DNG nor a picture (section 2.2) by the Make of its first IFD.
+neither a DNG nor a picture, and whose first IFD is not in tiles
+(section 2.2), by the Make of its first IFD.
 It is a NEF when the Make starts with `NIKON`. It is an ARW when the
 Make starts with `SONY`, or with `HASSELBLAD` beside the pointer to
 Sony's private directory. A TIFF picture carries its camera's Make too. So the
@@ -132,6 +133,10 @@ Make, and under `SONY` as an ARW
 
 ### 2.2 The four points
 
+A TIFF file is one whose header holds the number 42 after its
+byte-order mark. raw-files refuses a file with any other number as no
+TIFF file, before any point is asked.
+
 A TIFF file is a picture when all four hold. raw-files then opens it as
 `Format::Tiff`, whatever its Make. A NEF or an ARW is claimed only when
 its file is no picture, so no file is taken for two formats.
@@ -139,25 +144,31 @@ its file is no picture, so no file is taken for two formats.
 1. **It is not a DNG.** A DNG holds DNGVersion in its first IFD, and is
    a raw file by that tag.
 2. **The first IFD describes a picture:**
-   - its samples are RGB or YCbCr: PhotometricInterpretation is 2 or 6;
-   - a pixel is three samples, or four with an alpha channel:
-     SamplesPerPixel is 3 or 4;
-   - every sample is 8 bits, or every sample 16: BitsPerSample is 8,
-     8, 8 or 16, 16, 16, with a fourth value for a fourth sample;
-   - it is stored in strips: it has a StripOffsets tag, and no tile
-     tag;
+   - its samples are grayscale, RGB, YCbCr or CMYK:
+     PhotometricInterpretation is 0 or 1 (grayscale), 2 (RGB), 6
+     (YCbCr) or 5 (CMYK);
+   - a pixel holds its colors' samples, one, three or four, and up to
+     four more, such as an alpha channel or spot colors:
+     SamplesPerPixel is 1 to 5 in grayscale, 3 to 7 in RGB or YCbCr,
+     and 4 to 8 in CMYK;
+   - a missing SamplesPerPixel is 1, as TIFF 6.0 has it;
+   - every sample is 8 bits, every sample 16 or every sample 32:
+     BitsPerSample gives one such value for each sample;
+   - it is stored in strips, with a StripOffsets tag, or in tiles, with
+     a tile tag, unless it is grayscale;
    - it is not marked as a reduced copy of another image:
      NewSubfileType is missing, or its bit 0 is clear;
    - it has a width and a height above zero.
 
    Compression is not asked: the picture may be compressed in any way,
-   such as LZW, Deflate, PackBits or JPEG. Nor is SampleFormat: 16-bit
-   samples of floating point, as an editor may export a picture of high
-   dynamic range, pass as integers do.
+   such as LZW, Deflate, PackBits or JPEG. Nor is SampleFormat: samples
+   of floating point, as an editor may export a picture of high dynamic
+   range, pass as integers do.
 3. **No other IFD describes raw data.** An IFD does when:
-   - its samples are a color filter array, or the four-sample raw of
-     Sony's ARQ files (PhotometricInterpretation 32803 or 32892);
-   - its samples are wider than 8 bits;
+   - its samples are a color filter array, the four-sample raw of Sony's
+     ARQ files, or DNG's linear raw (PhotometricInterpretation 32803,
+     32892 or 34892), whatever their width;
+   - its samples are wider than the first IFD's;
    - it is stored in tiles;
    - it says it is the full-resolution image (NewSubfileType 0).
 
@@ -173,15 +184,22 @@ picture opens as TIFF even when its Make is too long to read. In a NEF
 or an ARW, the first IFD fails point 2 on tags held in their entries,
 such as NewSubfileType, so asking costs no read.
 
+The NEF and ARW readers also refuse a file whose first IFD has a tile
+tag, of any type, before they read the Make. No NEF, NRW, ARW, SRF,
+SR2 or ARQ file measured has one ([section 2.4](#24-the-measurement)).
+**[F]** So a tiled file that is no picture, such as an editor's tiled
+grayscale export, is refused under any Make, not taken for a raw file.
+
 Each point has its reason:
 
 - **Point 2 is the standard's definition, widened to editors'
   exports** ([section 1.1](#11-what-the-standard-defines)). A camera
   stores the picture uncompressed, three samples of 8 bits to a pixel.
-  **[P]** An editor may export 16-bit samples, an alpha channel or
-  compressed pixels under the camera's Make. Five of my own files are
-  such exports, and Nikon's NX Studio writes them too
-  ([section 2.4](#24-the-measurement)). **[F]** TIFF 6.0 makes bit 0
+  **[P]** An editor may export grayscale, CMYK, 16-bit or 32-bit
+  samples, extra samples, tiles or compressed pixels under the camera's
+  Make. Five of my own files are 16-bit exports, and Nikon's NX Studio
+  and Adobe Photoshop write others ([section 2.4](#24-the-measurement)).
+  **[F]** TIFF 6.0 makes bit 0
   of NewSubfileType the mark of "a reduced-resolution version of
   another image in this TIFF file", and 0 its default (Section 8,
   p. 36). [2] **[P]** So a first IFD that records 0 says what one
@@ -190,10 +208,17 @@ Each point has its reason:
   and SR2 file measured it is marked as a reduced copy. In the one SRF
   file it holds 14-bit samples and no strips. **[F]**
   ([section 2.4](#24-the-measurement))
+- **Point 2 leaves grayscale in tiles out.** The first IFD of 4 Leaf
+  MOS raw files of raw.pixls.us holds tiled 16-bit grayscale raw data.
+  **[F]**
 - **Point 3 is for a raw file whose first IFD is a small picture that
   is not marked as a copy.** The Mamiya ZD file (562) has a first IFD
   of 144 by 192 in 8-bit RGB with NewSubfileType 0. Its first SubIFD
   is a color filter array of 4,016 by 5,344. **[F]**
+- **Point 3 weighs samples against the first IFD's.** A 16-bit picture
+  may keep a 16-bit thumbnail, which is no raw data beside it. **[I]**
+  The Canon EOS-1D file (1958) holds 16-bit samples in IFD1 beside an
+  8-bit first IFD, and point 3 still refuses it. **[F]**
 - **Point 4 is for a raw file whose other IFDs say nothing of its raw
   data.** A Phase One IQ180 file (6392) has a first IFD of 644 by 480
   in 8-bit RGB with NewSubfileType 0, and an Exif IFD that records
@@ -209,13 +234,14 @@ Damage costs only what it touches.
 - **A tag of point 2 of another type or count is not read**, and then
   the file is no picture. ImageWidth, ImageLength, SamplesPerPixel,
   PhotometricInterpretation and NewSubfileType are each read as one
-  SHORT or LONG. BitsPerSample is read as three values or four, as many
-  as SamplesPerPixel says. Only a missing NewSubfileType passes.
+  SHORT or LONG. BitsPerSample is read only when it holds as many
+  values as SamplesPerPixel says, at most eight. Only a missing
+  NewSubfileType passes, and a missing SamplesPerPixel, which is 1.
   Compression is not read. Such a file may still be claimed as a NEF or
-  an ARW, as it was before.
+  an ARW, as it was before, unless its first IFD is in tiles.
 - **StripOffsets and the tile tags count by their presence**, whatever
-  their type. Whether the strips hold the pixels they should is not
-  asked.
+  their type. Whether the strips or tiles hold the pixels they should
+  is not asked.
 - **An IFD of point 3 whose role cannot be read says nothing.** It is
   one whose PhotometricInterpretation or NewSubfileType is not one
   SHORT or LONG, with no other sign of raw data
@@ -239,9 +265,14 @@ Damage costs only what it touches.
 I ran the four points on 8 December 2026, with raw-files' own readers,
 on every file that starts with a TIFF header. Point 2 then asked for a
 camera's picture alone: uncompressed, three samples of 8 bits. On 9
-December 2026 I ran them again with point 2 as section 2.2 gives it.
-That second run used a script of my own that walks the IFDs, not
-raw-files. **[F]**
+December 2026 I ran them twice more, with a script of my own that walks
+the IFDs, not raw-files. **[F]**
+
+- The second run's point 2 took RGB or YCbCr, three samples to a pixel
+  or four, all of 8 bits or all of 16, compressed or not, in strips.
+- The third run asked points 2 and 3 as section 2.2 gives them. It gave
+  the second run's counts, below: the same 50 public files pass point
+  2, and the same 5 files of my archive are pictures.
 
 | Files | TIFF files | Fail point 1 or 2 | Pass both, refused by 3 or 4 | Pictures |
 |---|---|---|---|---|
@@ -251,26 +282,42 @@ raw-files. **[F]**
 
 Of the 1,084 public files, 279 are DNGs. Each of them fails point 2 as
 well, so point 1 decides for no public file. My archive also holds 458
-DNGs, which the second run left out: point 1 refuses them, and each
-failed the first run's point 2 too.
+DNGs, which the second and third runs left out: point 1 refuses them,
+and each failed the first run's point 2 too.
 
-The two runs agree on the public files, where the same 50 pass point
+The three runs agree on the public files, where the same 50 pass point
 2, and on the 192 of my own, none of which passes it. raw-files built
-with the widened point 2 opens none of the 1,084 public files as TIFF:
-289 open as NEF, 209 as ARW, and the rest are refused. **[F]**
+with the second run's point 2, and again with the third's, opens none
+of the 1,084 public files as TIFF: 289 open as NEF, 209 as ARW, and
+the rest are refused. **[F]**
 
 The 5 pictures of my archive are editors' exports of 16-bit RGB,
 uncompressed, under a Nikon Make, written by Adobe Lightroom Classic
 and by DxO's Silver Efex Pro 2 and Analog Efex Pro 2. Before point 2
 was widened, raw-files opened them as NEF files. raw-files built with
-the widened point 2 opens the 5 as TIFF, and the other 15,458 files as
-NEF (12,297) or ARW (3,161). **[F]**
+the second run's point 2, and again with the third's, opens the 5 as
+TIFF, and the other 15,458 files as NEF (12,297) or ARW (3,161).
+**[F]**
 
 Exports of Nikon's NX Studio, of 16-bit samples compressed with LZW,
 are among copies of my files on another drive, which no count here
 includes. They pass point 2 by the script, and raw-files built with
-the widened point 2 opens them as TIFF, each with no raw size and one
-preview. **[F]**
+the second run's point 2 opens them as TIFF, each with no raw size and
+one preview. **[F]**
+
+Among the same copies are exports of Adobe Photoshop with no Make: CMYK
+of 8 bits, and grayscale of 8 and of 16 bits. Each passes point 2 by
+the script, as the third run asks it. **[F]**
+
+The third run also asked for a tile tag in the first IFD of every NEF,
+NRW, ARW, SRF, SR2 and ARQ file of the three sets: none of the 16,117
+has one. **[F]** So the NEF and ARW readers refuse a tiled first IFD
+([section 2.2](#22-the-four-points)).
+
+The monochrome raw files of raw.pixls.us fail point 1 or 2. The Leica
+M Monochrom's and M Monochrom (Typ 246)'s are DNGs. The first IFD of
+the Pentax K-3 Mark III Monochrome's PEF holds 14-bit LinearRaw samples
+(PhotometricInterpretation 34892), not grayscale. **[F]**
 
 The first IFD of the public raw files of the two formats raw-files
 reads, 498 files:
@@ -306,24 +353,39 @@ Canon ones are named `.tif`.
   whose Exif IFD holds no size tags. Its file would be taken for a
   small picture. **[I]**
 - **A TIFF of several pictures**, such as a scan of several pages. A
-  second full-resolution IFD is raw data to point 3, so the file is no
-  picture. Under a Nikon or a Sony Make it is claimed as a raw file,
-  and under another Make it is refused. **[I]**
-- **An editor's export of a shape point 2 does not take**
-  ([#314](https://github.com/kuolas/raw-files/issues/314)). Under a Nikon or a Sony Make it is claimed as a raw
-  file, and under another Make it is refused. **[I]** The shapes:
-  - grayscale, which is how a monochrome sensor's raw data is stored;
-  - CMYK;
-  - five samples or more to a pixel, with two or more alpha or spot
-    channels;
-  - 32-bit samples, of which no export was measured;
-  - tiles: with grayscale, they would let in the 4 Leaf MOS files of
-    raw.pixls.us, whose first IFD holds tiled grayscale raw data. **[F]**
-
-  A 16-bit picture whose other IFDs hold a 16-bit image too, such as a
-  thumbnail or a second page, passes point 2 but not point 3, which
-  takes samples wider than 8 bits for raw data. None of the exports
-  measured holds one. **[I]**
+  second page marked as the full-resolution image (NewSubfileType 0) is
+  raw data to point 3, so the file is no picture: under a Nikon or a
+  Sony Make it is claimed as a raw file when its first IFD is in
+  strips, and refused when it is in tiles, and under another Make it is
+  refused. A page marked as a page (NewSubfileType 2), or not marked,
+  is no raw data to point 3, whatever its width up to the first page's,
+  so the file opens as a TIFF picture of its first page. **[I]**
+- **A tiled pyramid**: a picture in tiles, with smaller copies of it in
+  other tiled IFDs. Tiles in another IFD are raw data to point 3, so
+  the file is no picture. Its first IFD is tiled, so it is refused
+  under any Make. **[I]**
+- **An editor's export of a shape point 2 does not take.** Under a
+  Nikon or a Sony Make it is claimed as a raw file when its first IFD
+  is in strips, and refused when it is in tiles. Under another Make it
+  is refused. **[I]** The shapes:
+  - five samples or more beyond the colors' own, such as five alpha or
+    spot channels;
+  - bilevel, of 1-bit samples;
+  - a palette (PhotometricInterpretation 3);
+  - CIE L\*a\*b\* (PhotometricInterpretation 8), and the ICC, ITU
+    and LogLuv forms of it (9, 10, 32844, 32845);
+  - CMYK of fewer inks than four, such as a duotone of two;
+  - samples of another width than 8, 16 or 32 bits, such as 24-bit or
+    64-bit floating point;
+  - grayscale in tiles: the first IFD of 4 Leaf MOS raw files of
+    raw.pixls.us holds tiled 16-bit grayscale raw data. **[F]**
+- **A raw format whose header holds another number than 42.** 99 of
+  the 112 ORF and ORI files of raw.pixls.us keep one 16-bit grayscale
+  sample to a pixel, in strips, in their first IFD. They would pass all
+  four points. **[F]** Their header starts `IIRO` or `IIRS`: the
+  number 0x4F52 or 0x5352 where TIFF's holds 42. So raw-files refuses
+  them as no TIFF file. Should the TIFF container accept those numbers,
+  the test for a picture must ask for 42. A test pins this. **[I]**
 - **SubfileType**, the tag NewSubfileType replaced in TIFF 6.0, is not
   asked: a first IFD marked as a reduced copy by SubfileType alone
   passes point 2. None of the 1,084 public files and 192 of mine of
@@ -369,8 +431,8 @@ The tests check each point on built files
 - **No raw size**, no raw bit depth and no raw compression. A picture
   whose first IFD records NewSubfileType 0 says it is the
   full-resolution image, as raw data does, and still has no raw size.
-  So does a picture of 16-bit samples, which are wider than 8 bits, as
-  raw data's are.
+  So does a picture of samples wider than 8 bits, or in tiles, as raw
+  data is.
 - **The MakerNote** is read by the reader of the maker IFD0's Make
   names, Nikon's or Sony's, as in a JPEG. It adds what it records and
   the standard tags lack. A MakerNote of another maker is not read.
@@ -390,8 +452,9 @@ The tests check each point on built files
 - **The picture and the thumbnail** are previews, as the pixels the
   file stores, `PreviewFormat::Rgb8`, when each lies in the file as one
   run of uncompressed 8-bit RGB ([section 4](#4-pixels-as-previews)).
-  An editor's picture of 16-bit samples, compressed other than as one
-  JPEG stream, or with an alpha channel is none. Such a file gives its
+  An editor's picture is none when its pixels are not three 8-bit RGB
+  samples, when it is compressed other than as one JPEG stream, or
+  when it is in tiles. Such a file gives its
   thumbnail and its JPEGs, or no preview at all. A picture stored as
   one JPEG stream in one strip, with no JPEGTables, is a JPEG preview,
   whatever IFD0's NewSubfileType says. The picture is the largest preview whenever it is
@@ -472,17 +535,21 @@ strip of exactly its size's length
 ### 4.2 What the rule leaves out
 
 Each of these gives no preview, and the file still opens with its other
-previews. The first three are editors' exports, which the four points
+previews. The first five are editors' exports, which the four points
 take for pictures ([section 2.2](#22-the-four-points)):
 
 - **A picture of 16-bit samples**, as five of my own files are
-  ([section 2.4](#24-the-measurement)). A caller would have to scale
-  the samples to show it. **[F]**
+  ([section 2.4](#24-the-measurement)), or of 32-bit samples. A caller
+  would have to scale the samples to show it. **[F]** **[I]**
 - **A compressed picture**, as Nikon's NX Studio exports one, with LZW.
   A caller would have to decode it. One stored as one JPEG stream is a
   JPEG preview instead (section 3). **[F]**
-- **A picture with an alpha channel**, four samples to a pixel. A
-  caller would have to drop the fourth sample. **[I]**
+- **A picture with an alpha channel**, four samples to a pixel, or with
+  other extra samples. A caller would have to drop them. **[I]**
+- **A picture in grayscale or CMYK**, as Adobe Photoshop exports one
+  ([section 2.4](#24-the-measurement)). A caller would have to convert
+  it to show it. **[F]**
+- **A picture in tiles.** A caller would have to join its tiles. **[I]**
 
 No measured file is stored in any of these other ways:
 

@@ -6,9 +6,9 @@
   from the standard tags; [ADR012](adr012-focus-points-as-the-camera-records-them.md),
   focus points as the camera records them
 - Date: 2026-10-21
-- Revision: 5, 2026-12-09
+- Revision: 6, 2026-12-09
 - Issue: #35; the handle's name #107; the MPF previews #53; TIFF
-  pictures #302; editors' TIFF exports #303
+  pictures #302; editors' TIFF exports #303; their other shapes #314
 
 ## Context
 
@@ -186,13 +186,31 @@ NewSubfileType, no Exif size tags, and an XMP packet in IFD0. Its Nikon
 MakerNote, in the layout NEF files use, holds a JPEG of 640 by 424 in
 its PreviewIFD.
 
-Editors export TIFFs of the same form, and of others: 16-bit samples,
-compressed pixels, tiles or an alpha channel. Five files of my own
-archive are editors' exports of 16-bit RGB under a Nikon Make, which
-raw-files opened as NEF files. Nikon's NX Studio exports 16-bit samples
-compressed with LZW. Point 2 below, widened to 16 bits, compression
-and an alpha channel, still passes the same 50 files of raw.pixls.us,
-and no other.
+Editors export TIFFs of the same form, and of others: grayscale or
+CMYK, 16-bit or 32-bit samples, compressed pixels, tiles, or extra
+samples such as an alpha channel. Five files of my own archive are
+editors' exports of 16-bit RGB under a Nikon Make, which raw-files
+opened as NEF files. Nikon's NX Studio exports 16-bit samples
+compressed with LZW. Adobe Photoshop exports CMYK of 8 bits, and
+grayscale of 8 and 16 bits, among copies of my files on another drive,
+which no count here includes. Point 2 below, widened to these shapes,
+still passes the same 50 files of raw.pixls.us, and no other.
+
+Two kinds of raw file look like such an export in their first IFD:
+
+- The first IFD of 4 Leaf MOS raw files of raw.pixls.us holds tiled
+  16-bit grayscale raw data.
+- 99 of the 112 ORF and ORI files of raw.pixls.us hold one 16-bit
+  grayscale sample to a pixel, in strips, in their first IFD. Their
+  header holds another number than TIFF's 42, so they are not among
+  the 1,084.
+
+In the files of raw.pixls.us, no monochrome camera keeps its raw data
+as a grayscale first IFD. The Leica M Monochrom's and M Monochrom (Typ 246)'s
+are DNGs, and the Pentax K-3 Mark III Monochrome's PEF holds 14-bit
+LinearRaw samples in its first IFD. None of 16,117 NEF, NRW, ARW, SRF,
+SR2 and ARQ files, of raw.pixls.us and of my own, has a first IFD in
+tiles.
 
 ## Decision
 
@@ -221,14 +239,16 @@ about its own picture.
 - **A TIFF picture is told from a raw file by what its IFDs describe,
   never by its Make.** A TIFF file is a picture when all four hold:
   1. it is not a DNG: its IFD0 holds no DNGVersion;
-  2. its first IFD describes an image in RGB or YCbCr, of three
-     samples to a pixel or four with an alpha channel, all of 8 bits or
-     all of 16, compressed or not, in strips and with no tile tag, with
-     a width and a height, and NewSubfileType is missing or its bit 0,
-     the mark of a reduced copy, is clear;
+  2. its first IFD describes an image in grayscale, RGB, YCbCr or
+     CMYK, with its colors' samples and up to four more, such as an
+     alpha channel, all of 8, 16 or 32 bits, compressed or not, in
+     strips, or in tiles unless it is grayscale, with a width and a
+     height, and NewSubfileType is missing or its bit 0, the mark of a
+     reduced copy, is clear. A missing SamplesPerPixel is 1, as TIFF
+     6.0 has it;
   3. no other IFD describes raw data: samples of a color filter array,
-     sequential as in Sony's ARQ files or not, samples wider than 8
-     bits, tiles, or NewSubfileType 0. The Exif, GPS and
+     sequential as in Sony's ARQ files or not, or of linear raw; samples
+     wider than the first IFD's; tiles; or NewSubfileType 0. The Exif, GPS and
      Interoperability IFDs hold no image and are not asked;
   4. the Exif IFD's PixelXDimension and PixelYDimension, where it holds
      both, equal the first IFD's width and height.
@@ -239,7 +259,11 @@ about its own picture.
   maker. NEF and ARW claim a file only when it is no picture, and ask
   before they read the Make, so that a picture whose Make is too long to
   read opens too. A NEF's or an ARW's first IFD fails point 2 on tags
-  held in their entries, so asking costs it no read.
+  held in their entries, so asking costs it no read. NEF and ARW also
+  refuse a file whose first IFD has a tile tag, as no NEF or ARW
+  measured has: a tiled file that is no picture, such as a grayscale
+  export, is refused under any Make. A TIFF file here is one whose
+  header holds 42; the container refuses any other number.
 - **Whether a format holds raw data is said by the format.** `Format::Jpeg`
   and `Format::Tiff` are listed by `Format::all` and found by
   `Format::from_extension` (`jpg`, `jpeg`; `tif`, `tiff`).
@@ -308,9 +332,9 @@ about its own picture.
 - **The image size is the picture's.** A picture file has no raw size.
   A JPEG's image size is the size in the file's frame header, and a TIFF
   picture's the width and height of its first IFD, even where that IFD
-  says it is the full-resolution image, or holds 16-bit samples, as raw
-  data does. The Exif pixel dimensions are not read, as
-  [ADR011](adr011-metadata-from-standard-tags.md) decided for raw files,
+  says it is the full-resolution image, holds samples wider than 8 bits
+  or lies in tiles, as raw data does. The Exif pixel dimensions are not
+  read, as [ADR011](adr011-metadata-from-standard-tags.md) decided for raw files,
   and a Nikon CropArea does not change the image size of a picture
   file.
 - **The metadata is read as in a raw file.** The reader of
@@ -331,9 +355,9 @@ about its own picture.
   IFD0's, whatever its NewSubfileType says, and is given only when it is
   uncompressed 8-bit RGB, three samples to a pixel, each pixel's
   samples together, in strips that are one run of its size's length. A
-  picture of 16-bit samples, compressed other than as one JPEG stream,
-  with an alpha channel, in YCbCr, in planes of one sample each, or in
-  strips that are not one run, is no preview, and the file still opens.
+  picture of other samples, compressed other than as one JPEG stream,
+  in tiles, in planes of one sample each, or in strips that are not one
+  run, is no preview, and the file still opens.
   The JPEGs are the streams its IFDs declare, IFD0's whatever its
   NewSubfileType says, so a picture stored as one JPEG stream is one,
   and, on
@@ -377,10 +401,27 @@ Rejected:
   first had it. It took an editor's export under a Nikon or a Sony
   Make for a raw file when it held 16-bit samples, compressed pixels or
   an alpha channel. Five of my own exports opened as NEF files so.
-- **Tiled or grayscale first IFDs in point 2 too.** Both together would
-  let in the 4 Leaf MOS files of raw.pixls.us, whose first IFD holds
-  tiled grayscale raw data. Grayscale is how a monochrome sensor's raw
-  data is stored, and no editor's tiled export was measured.
+- **Point 2 as RGB or YCbCr alone**, three samples to a pixel or four,
+  all of 8 bits or all of 16, in strips, as this record had it next. It
+  took an editor's grayscale, CMYK, 32-bit or tiled export under a
+  Nikon or a Sony Make for a raw file. Widening it lets in no more of
+  the public raw files measured.
+- **Grayscale in tiles in point 2 too.** It would let in the 4 Leaf
+  MOS files of raw.pixls.us, whose first IFD holds tiled grayscale raw
+  data.
+- **Samples wider than 8 bits as raw data in point 3, whatever the
+  picture's.** A 16-bit picture whose thumbnail is 16-bit too would be
+  taken for a raw file. Samples wider than the picture's own still
+  refuse the Canon EOS-1D file, whose IFD1 holds 16-bit samples beside
+  an 8-bit first IFD.
+- **NEF and ARW claiming a file only on a sign of raw data**, in place
+  of refusing a tiled first IFD. A NEF whose raw data cannot be read
+  for damage would be refused, where damage elsewhere in raw-files
+  costs only the part of the file it touches.
+- **NEF and ARW refusing every first IFD that holds a whole image** when
+  no other IFD describes raw data. It would refuse the exports point 2
+  still leaves out, such as bilevel or palette ones, and cost a NEF no
+  read, but no measured file needs it.
 - **The Make asked before the picture's points in the NEF and ARW
   claims.** A picture whose Make is too long to read would fail to open,
   and the order of the list would decide which format claims it.
@@ -462,22 +503,24 @@ Rejected:
 
 ## What this decision does not cover
 
-Other containers that cameras and phones write, such as HEIF; TIFF
-files of other forms, in grayscale or CMYK, of five samples or more to
-a pixel, of 32 bits, tiled, or of several pictures; a raw format nobody
-measured whose first IFD holds a picture and that shows neither sign of
-points 3 and 4; the XMP
+Other containers that cameras and phones write, such as HEIF; TIFF files
+of other forms, bilevel, with a palette, in a Lab or LogLuv form, in
+CMYK of fewer than four inks, of samples of another width than 8, 16 or
+32 bits, of five or more samples beyond the colors', grayscale in tiles,
+of several pictures whose second page is marked as the full-resolution
+image, or a tiled pyramid; a raw format nobody measured whose first IFD
+holds a picture and that shows neither sign of points 3 and 4; the XMP
 segment, which can record an editor's crop, rating or labels; the other
 images of an MPF list read for what they are, such as a gain map to
 rebuild a high dynamic range picture, or the frames of a panorama; the
 MP Attribute IFD that an image other than the first may carry; images
-that a file holds after its first without an MPF list; the MakerNotes
-of other makers; telling an exported JPEG from a camera's by
-anything but the shape of its picture; decoding a JPEG's pixels; writing
-or editing files; and pairing a JPEG with the raw file of the same shot.
-Each is a decision of its own, which builds on this one. One is taken:
-the record on XMP and IPTC ([ADR024](adr024-xmp-and-iptc.md)) decides
-the XMP and IPTC segments.
+that a file holds after its first without an MPF list; the MakerNotes of
+other makers; telling an exported JPEG from a camera's by anything but
+the shape of its picture; decoding a JPEG's pixels; writing or editing
+files; and pairing a JPEG with the raw file of the same shot. Each is a
+decision of its own, which builds on this one. One is taken: the record
+on XMP and IPTC ([ADR024](adr024-xmp-and-iptc.md)) decides the XMP and
+IPTC segments.
 
 ## Consequences
 
@@ -496,8 +539,9 @@ the XMP and IPTC segments.
   read: its first IFD fails point 2 on tags held in their entries. A
   TIFF picture costs a read of its BitsPerSample in each claim. A
   camera's is a few bytes, which the reader's cache holds after the
-  first. One of more than four values is not read: no raw data has
-  more samples to a pixel
+  first. Point 2 reads at most eight values, as many as SamplesPerPixel
+  says. Point 3 reads no BitsPerSample of more than four values: no raw
+  data has more samples to a pixel
   ([#305](https://github.com/kuolas/raw-files/issues/305)).
 - A TIFF picture from a D810 gives three previews: its thumbnail of
   160 by 120 and its picture of 7360 by 4912, as pixels, and its
@@ -507,16 +551,25 @@ the XMP and IPTC segments.
 - A raw file that only point 3 refuses, as the Mamiya ZD's, opens as a
   small TIFF picture when the IFD that holds its raw data lies beyond
   the walk: behind a damaged link, or past the caller's `Limits`.
-- An editor's TIFF of 16 bits, compressed or with an alpha channel
-  opens as TIFF, under a Nikon or a Sony Make too
-  ([#303](https://github.com/kuolas/raw-files/issues/303)). Its picture
+- An editor's TIFF in grayscale or CMYK, of 16 or 32 bits, compressed,
+  tiled or with extra samples opens as TIFF, but for grayscale in
+  tiles, under a Nikon or a Sony Make too
+  ([#303](https://github.com/kuolas/raw-files/issues/303),
+  [#314](https://github.com/kuolas/raw-files/issues/314)). Its picture
   is no preview unless it is stored as one JPEG stream, so it gives its
   thumbnail and its JPEGs, or no preview at all.
-- An editor's TIFF in grayscale or CMYK, of five samples or more, of 32
-  bits or tiled fails point 2, and a 16-bit one whose other IFDs hold a
-  16-bit image fails point 3. Under a Nikon or a Sony Make it is still
-  taken for a NEF or an ARW; under another Make it is refused
-  ([#314](https://github.com/kuolas/raw-files/issues/314)).
+- An editor's TIFF that is bilevel, with a palette, in a Lab or LogLuv
+  form, in CMYK of fewer than four inks, of samples of another width
+  than 8, 16 or 32 bits, or of five or more samples beyond the colors'
+  fails point 2. Under a
+  Nikon or a Sony Make it is still taken for a NEF or an ARW when its
+  first IFD is in strips. One whose first IFD is in tiles, such as
+  grayscale in tiles, is refused under any Make, where it opened as a
+  NEF or an ARW under those Makes.
+- The first IFD of most ORF files would pass all four points, and only
+  their header's number, not 42, keeps them out. Should the TIFF
+  container accept that number, the test for a picture must ask for
+  42.
 - Opening a JPEG reads its segments up to the scan, the Exif and MPF
   segments, and the start of each large thumbnail kept up to its frame
   header, which can lie after the image's own application segments: one

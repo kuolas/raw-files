@@ -42,7 +42,8 @@ pub enum Format {
     ///
     /// Two kinds of TIFF file with that Make are not NEF files: a DNG,
     /// and a TIFF picture ([`Tiff`](Self::Tiff)), whose first directory
-    /// holds the picture itself, where a NEF's holds a small copy.
+    /// holds the picture itself, where a NEF's holds a small copy. Nor is
+    /// a file whose first directory is stored in tiles, as no NEF's is.
     Nef,
     /// Sony ARW, with the SRF and SR2 files of Sony's earliest bodies and
     /// the ARQ pixel-shift composites made by Sony's software: a TIFF file
@@ -50,8 +51,9 @@ pub enum Format {
     /// the Sony-built Hasselblad bodies (the Lunar among them), which
     /// write Sony's structure.
     ///
-    /// A DNG and a TIFF picture are not ARW files, whatever their Make,
-    /// as for [`Nef`](Self::Nef).
+    /// A DNG, a TIFF picture and a file whose first directory is stored
+    /// in tiles are not ARW files, whatever their Make, as for
+    /// [`Nef`](Self::Nef).
     Arw,
     /// JPEG: a JPEG file as a camera writes it beside its raw files or
     /// instead of them, or as an editor exports it. It holds no raw data.
@@ -81,20 +83,20 @@ pub enum Format {
     /// place of a JPEG, and as editors export it. The Exif standard calls
     /// a camera's an uncompressed file. It holds no raw data.
     ///
-    /// The file's first directory holds the picture itself, in strips: RGB
-    /// or YCbCr, three samples to a pixel or four with an alpha channel,
-    /// all of 8 bits or all of 16, compressed or not. A raw file's first
-    /// directory holds a small copy, and says so. A TIFF file of another
-    /// kind, such as a grayscale, a CMYK, a 32-bit or a tiled one, is not
-    /// of this format
-    /// ([#314](https://github.com/kuolas/raw-files/issues/314)).
+    /// The file's first directory holds the picture itself: grayscale,
+    /// RGB, YCbCr or CMYK, with up to four samples beyond the colors',
+    /// such as an alpha channel, all of 8, 16 or 32 bits, compressed or
+    /// not, in strips, or in tiles unless it is grayscale. A raw file's
+    /// first directory holds a small copy, and says so. A TIFF file of
+    /// another kind, such as a bilevel or a palette one, is not of this
+    /// format.
     ///
     /// Its previews are its picture and its thumbnail, as the pixels the
     /// file stores ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)),
     /// and the JPEGs it holds: from a Nikon camera that writes one, such as
     /// the D810, the small preview of its MakerNote. A picture stored as
-    /// one JPEG stream is a JPEG preview. A picture of 16-bit samples,
-    /// compressed in another way, with an alpha channel, in YCbCr, in
+    /// one JPEG stream is a JPEG preview. A picture whose pixels are not
+    /// three 8-bit RGB samples, compressed in another way, in tiles, in
     /// planes of one sample each, or in strips that do not follow one
     /// another, is no preview, and the file still opens. Such a file may
     /// have no preview at all.

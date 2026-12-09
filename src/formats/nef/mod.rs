@@ -28,7 +28,9 @@ mod previews;
 
 use std::io::{Read, Seek};
 
-use super::{FormatSpec, Parsed, is_dng, is_picture, make_starts_with, parse_tiff};
+use super::{
+    FormatSpec, Parsed, first_ifd_is_tiled, is_dng, is_picture, make_starts_with, parse_tiff,
+};
 use crate::container::tiff::Tree;
 use crate::error::Result;
 use crate::format::Format;
@@ -46,9 +48,11 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 }
 
 /// Whether the file whose TIFF structure is `tree` is a NEF. It is when
-/// all three hold:
+/// all four hold:
 ///
 /// - it is not a DNG ([`is_dng`]);
+/// - its IFD0 is not stored in tiles ([`first_ifd_is_tiled`]), as no
+///   NEF's or NRW's measured is;
 /// - it is not a picture ([`is_picture`]);
 /// - its IFD0's Make starts with `NIKON`, the Nikon reader's
 ///   [`MAKE`](Reader::MAKE) ([`make_starts_with`]).
@@ -67,13 +71,16 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// picture is asked before the Make, so that a picture is read as TIFF
 /// whatever its Make, even one too long to read. That costs a NEF no
 /// read: its IFD0 fails on tags held in their entries, NewSubfileType
-/// among them, before any value is read.
+/// among them, before any value is read. A tiled IFD0 is refused before
+/// the Make too, so that an editor's tiled export that is no picture,
+/// such as grayscale in tiles, is not taken for a NEF.
 ///
 /// # Errors
 ///
 /// As for [`make_starts_with`] and [`is_picture`].
 fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
     Ok(!is_dng(tree)
+        && !first_ifd_is_tiled(tree)
         && !is_picture(src, tree)?
         && make_starts_with(src, tree, nikon::MakerNote::MAKE)?)
 }

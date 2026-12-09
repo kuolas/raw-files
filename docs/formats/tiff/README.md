@@ -2,8 +2,9 @@
 
 What raw-files needs to know about the TIFF files that hold a picture
 and no raw data. Some cameras write one in place of a JPEG, and editors
-export files of the same form, or with 16-bit samples, an alpha channel
-or compressed pixels. The Exif standard (CIPA DC-008) defines the
+export files of the same form, or of others: grayscale or CMYK, 16-bit
+or 32-bit samples, extra samples such as an alpha channel, compressed
+pixels or tiles. The Exif standard (CIPA DC-008) defines the
 camera's file, on top of TIFF 6.0. These pages cite both by section and page.
 
 Where these notes say *I* or *my own* files, it is me, Alvaro Kuolas, who
@@ -14,7 +15,8 @@ raw-files opens a TIFF picture as a format of its own, `Format::Tiff`,
 whatever camera or editor wrote it, with its metadata, and with its
 picture, its thumbnail and the JPEGs it holds as previews
 ([#302](https://github.com/kuolas/raw-files/issues/302),
-[#303](https://github.com/kuolas/raw-files/issues/303)). These pages
+[#303](https://github.com/kuolas/raw-files/issues/303),
+[#314](https://github.com/kuolas/raw-files/issues/314)). These pages
 say how a TIFF picture is told from a raw file, which comes first: NEF
 and ARW files are TIFF files too, and a picture carries the same Make
 as its camera's raw files. Then they say what raw-files reads from it.
@@ -89,9 +91,10 @@ Files are cited in three ways:
 - **A TIFF picture is a TIFF 6.0 file whose first IFD holds the picture
   itself.** A camera stores it as plain pixels: three 8-bit samples to
   a pixel, in RGB or in YCbCr, not compressed. The Exif standard calls
-  it an uncompressed file. [P] An editor may export 16-bit samples, an
-  alpha channel or compressed pixels, and raw-files takes that for a
-  picture too. [F]
+  it an uncompressed file. [P] An editor may export grayscale or CMYK,
+  16-bit or 32-bit samples, extra samples, compressed pixels or tiles,
+  and raw-files takes that for a picture too, but for grayscale in
+  tiles. [F]
 - **The camera's metadata lies in the same IFDs as in a raw file**:
   IFD0, the Exif IFD and the MakerNote. [P][F]
 - **The thumbnail is plain pixels too**, in IFD1. The standard forbids a

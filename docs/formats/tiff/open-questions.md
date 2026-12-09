@@ -39,13 +39,16 @@ that files can establish. Part 2 lists sources that were not read. Part
 - **An editor's export.** Five of my own, 16-bit and uncompressed, went
   through the four points by a script, and are pictures
   ([container-and-metadata.md, section 2.4](container-and-metadata.md#24-the-measurement)).
-  An editor's export in grayscale, CMYK, of 32 bits or tiled was not
-  measured ([#314](https://github.com/kuolas/raw-files/issues/314)). Whether editors keep a camera's size tags after scaling a
-  picture is not measured. **[F]** **[I]**
+  Adobe Photoshop's exports in CMYK and grayscale, with no Make, pass
+  point 2 by the script too. An editor's export of 32 bits, with extra
+  samples or in tiles was not measured. Whether editors keep a camera's size tags
+  after scaling a picture is not measured. **[F]** **[I]**
 - **A raw format that passes all four points.** None of the 1,084
   public files does
   ([container-and-metadata.md, section 2.5](container-and-metadata.md#25-what-the-points-do-not-see)).
-  A raw file of a format not among them might. **[F]** **[I]**
+  The ORF files of raw.pixls.us would, but for their header's number,
+  which is not 42. A raw file of a format not among them might. **[F]**
+  **[I]**
 
 ## 2. Sources not consulted
 
@@ -68,6 +71,11 @@ that files can establish. Part 2 lists sources that were not read. Part
   only when the four points say the file is no picture
   ([container-and-metadata.md, section 2](container-and-metadata.md#2-how-a-picture-is-told-from-a-raw-file);
   [#301](https://github.com/kuolas/raw-files/issues/301)).
+- **An editor's export in grayscale, CMYK, of 32 bits, with extra
+  samples or in tiles is a picture**, but for grayscale in tiles. A file
+  whose first IFD is in tiles is no NEF or ARW
+  ([container-and-metadata.md, section 2.2](container-and-metadata.md#22-the-four-points);
+  [#314](https://github.com/kuolas/raw-files/issues/314)).
 - **Any maker's picture, not Nikon's and Sony's alone.** The four
   points name no maker, so that a TIFF picture can open whatever its
   Make, as a JPEG does

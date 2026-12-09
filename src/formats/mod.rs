@@ -157,25 +157,30 @@ pub(super) fn is_dng(tree: &Tree) -> bool {
 /// raw file: a TIFF file whose first directory holds the picture itself.
 /// The Exif standard calls a camera's an uncompressed file (CIPA
 /// DC-008-2026, 4.5.2 and 4.5.3). Some cameras write one in place of a
-/// JPEG. Editors export files of the same form, and also with 16-bit
-/// samples, with an alpha channel, or compressed.
+/// JPEG. Editors export files of the same form, and of others: grayscale
+/// or CMYK, 16-bit or 32-bit samples, extra samples, compressed, or in
+/// tiles.
 ///
 /// A picture carries its camera's Make, as a raw file does, so the Make
 /// cannot tell the two apart. The file is a picture when all four hold:
 ///
 /// 1. **It is not a DNG** ([`is_dng`]).
-/// 2. **IFD0 describes a picture** ([`tiff_previews::picture_size`]):
-///    RGB or YCbCr, three samples to a pixel or four with an alpha
-///    channel, all of 8 bits or all of 16, compressed or not, in strips,
-///    with a width and a height, and not marked as a reduced copy. The
-///    standard puts the picture in the first IFD in one of these two
-///    color forms (4.5.1), uncompressed, at 8 bits a sample (4.4.3). The
-///    other shapes are an editor's. In a raw file, IFD0 holds a small copy
-///    and says so, or holds the raw data.
-/// 3. **No other IFD describes raw data** ([`tiff_previews::is_raw`]).
-///    Some raw files keep a small picture in IFD0 that is not marked as a
-///    copy, and the raw data in a SubIFD or in IFD1. The Exif, GPS and
-///    Interoperability IFDs hold no image and are not asked.
+/// 2. **IFD0 describes a picture** ([`tiff_previews::picture`]):
+///    grayscale, RGB, YCbCr or CMYK, with up to four samples beyond the
+///    colors', all of 8, 16 or 32 bits, compressed or not, in strips or,
+///    unless grayscale, in tiles, with a width and a height, and not
+///    marked as a reduced copy. The standard puts the picture in the
+///    first IFD in RGB or YCbCr (4.5.1), uncompressed, at 8 bits a sample
+///    (4.4.3). The other shapes are an editor's. In a raw file, IFD0
+///    holds a small copy and says so, or holds the raw data.
+/// 3. **No other IFD describes raw data**
+///    ([`tiff_previews::is_raw_beside`]): it is raw data as
+///    [`tiff_previews::is_raw`] says, but with samples wider than IFD0's,
+///    not than 8 bits, as the sign. So a 16-bit picture keeps a 16-bit
+///    thumbnail. Some raw files keep a small picture in IFD0 that is not
+///    marked as a copy, and the raw data in a SubIFD or in IFD1. The
+///    Exif, GPS and Interoperability IFDs hold no image and are not
+///    asked.
 /// 4. **The Exif IFD's PixelXDimension and PixelYDimension, where it
 ///    holds both, equal IFD0's size**
 ///    ([`tiff_metadata::exif_pixel_dimensions`]). The standard gives the
@@ -191,8 +196,16 @@ pub(super) fn is_dng(tree: &Tree) -> bool {
 ///
 /// The TIFF reader claims a file when it is a picture, and the NEF and
 /// ARW readers only when it is none, asked before the Make: no file is
-/// claimed by two formats. The TIFF notes give the files each point was
-/// measured on (`docs/formats/tiff/container-and-metadata.md`, section 2).
+/// claimed by two formats. The NEF and ARW readers also refuse a file
+/// whose IFD0 is in tiles ([`first_ifd_is_tiled`]). The TIFF notes give
+/// the files each point was measured on
+/// (`docs/formats/tiff/container-and-metadata.md`, section 2).
+///
+/// Only a file whose TIFF header holds the number 42 reaches this test.
+/// Most Olympus ORF files hold one 16-bit grayscale sample to a pixel,
+/// in strips, in IFD0, and would pass all four points; their header's
+/// other number keeps them out. A container that accepts that number
+/// would have this test ask for 42.
 ///
 /// Damage costs only what it touches ([`skip_damage`]). A tag of point 2 that
 /// cannot be read makes the file no picture, so a maker's reader may still
@@ -207,21 +220,36 @@ pub(super) fn is_picture<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Re
     if is_dng(tree) {
         return Ok(false);
     }
-    let Some(size) = tiff_previews::picture_size(src, tree.ifd0())? else {
+    let Some(picture) = tiff_previews::picture(src, tree.ifd0())? else {
         return Ok(false);
     };
-    if tiff_metadata::exif_pixel_dimensions(tree).is_some_and(|exif| exif != size) {
+    if tiff_metadata::exif_pixel_dimensions(tree).is_some_and(|exif| exif != picture.size) {
         return Ok(false);
     }
+    // Samples no wider than the picture's own are no sign of raw data: a
+    // 16-bit picture keeps a 16-bit thumbnail.
+    let widest = picture.bits;
     for (link, ifd) in tree.iter() {
         if link == Link::Ifd0 || link.holds_no_image() {
             continue;
         }
-        if skip_damage(tiff_previews::is_raw(src, ifd))? == Some(true) {
+        if skip_damage(tiff_previews::is_raw_beside(src, ifd, widest))? == Some(true) {
             return Ok(false);
         }
     }
     Ok(true)
+}
+
+/// Whether IFD0 of the file whose TIFF structure is `tree` is stored in
+/// tiles: it has a tile tag, of any type. No NEF or ARW measured has one,
+/// so their readers do not claim such a file, which may be an editor's
+/// export of a shape no test takes for a picture, such as grayscale in
+/// tiles (`docs/formats/tiff/container-and-metadata.md`, sections 2.2
+/// and 2.4).
+pub(super) fn first_ifd_is_tiled(tree: &Tree) -> bool {
+    tiff_previews::TILE_TAGS
+        .iter()
+        .any(|&tag| tree.ifd0().entry(tag).is_some())
 }
 
 /// Whether the Make of the IFD0 of the file whose TIFF structure is `tree`
@@ -926,39 +954,35 @@ mod tests {
         // Point 2, one tag at a time; the finder's tests go through every
         // tag and shape.
         type Change = fn(&mut TiffBuilder, IfdId);
-        let changes: [(&str, Change); 9] = [
+        let changes: [(&str, Change); 7] = [
             ("a reduced copy, as IFD0 of a NEF", |builder, ifd0| {
                 builder.long(ifd0, NEW_SUBFILE_TYPE, &[1]);
             }),
             ("12-bit samples", |builder, ifd0| {
                 samples(builder, ifd0, &[12, 12, 12]);
             }),
-            ("32-bit samples", |builder, ifd0| {
-                samples(builder, ifd0, &[32, 32, 32]);
-            }),
             ("samples of two widths", |builder, ifd0| {
                 samples(builder, ifd0, &[16, 16, 8]);
             }),
-            ("five samples", |builder, ifd0| {
-                samples(builder, ifd0, &[8; 5]);
+            ("five samples more than its colors", |builder, ifd0| {
+                samples(builder, ifd0, &[8; 8]);
             }),
-            ("grayscale", |builder, ifd0| {
-                samples(builder, ifd0, &[8]);
-                builder.remove(ifd0, PHOTOMETRIC_INTERPRETATION).short(
-                    ifd0,
-                    PHOTOMETRIC_INTERPRETATION,
-                    &[1],
-                );
-            }),
+            (
+                "grayscale in tiles, as a Leaf MOS raw file",
+                |builder, ifd0| {
+                    samples(builder, ifd0, &[16]);
+                    builder
+                        .remove(ifd0, PHOTOMETRIC_INTERPRETATION)
+                        .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[1])
+                        .long(ifd0, TILE_WIDTH, &[256]);
+                },
+            ),
             ("a color filter array", |builder, ifd0| {
                 builder.remove(ifd0, PHOTOMETRIC_INTERPRETATION).short(
                     ifd0,
                     PHOTOMETRIC_INTERPRETATION,
                     &[CFA],
                 );
-            }),
-            ("a tile tag", |builder, ifd0| {
-                builder.long(ifd0, TILE_WIDTH, &[256]);
             }),
             ("no width", |builder, ifd0| {
                 builder.remove(ifd0, IMAGE_WIDTH);
@@ -983,18 +1007,47 @@ mod tests {
 
     #[test]
     fn an_editors_export_is_a_picture() {
-        // Point 2 as an editor exports a picture: 16-bit samples, an alpha
-        // channel, compressed pixels. The Make is Nikon's, so a file that
-        // were no picture would be claimed as a NEF.
+        // Point 2 as an editor exports a picture: 16-bit or 32-bit samples,
+        // an alpha channel or more extra samples, compressed pixels,
+        // grayscale, CMYK, tiles. The Make is Nikon's, so a file that were
+        // no picture would be claimed as a NEF.
         type Change = fn(&mut TiffBuilder, IfdId);
         fn compressed(builder: &mut TiffBuilder, ifd0: IfdId, code: u16) {
             builder
                 .remove(ifd0, COMPRESSION)
                 .short(ifd0, COMPRESSION, &[code]);
         }
-        let changes: [(&str, Change); 8] = [
+        fn photometric(builder: &mut TiffBuilder, ifd0: IfdId, code: u16) {
+            builder.remove(ifd0, PHOTOMETRIC_INTERPRETATION).short(
+                ifd0,
+                PHOTOMETRIC_INTERPRETATION,
+                &[code],
+            );
+        }
+        let changes: [(&str, Change); 14] = [
             ("16-bit samples", |builder, ifd0| {
                 samples(builder, ifd0, &[16, 16, 16]);
+            }),
+            ("32-bit samples", |builder, ifd0| {
+                samples(builder, ifd0, &[32, 32, 32]);
+            }),
+            ("two extra samples", |builder, ifd0| {
+                samples(builder, ifd0, &[8; 5]);
+            }),
+            ("8-bit grayscale", |builder, ifd0| {
+                samples(builder, ifd0, &[8]);
+                photometric(builder, ifd0, 1);
+            }),
+            ("16-bit grayscale, white as zero", |builder, ifd0| {
+                samples(builder, ifd0, &[16]);
+                photometric(builder, ifd0, 0);
+            }),
+            ("CMYK", |builder, ifd0| {
+                samples(builder, ifd0, &[8; 4]);
+                photometric(builder, ifd0, 5);
+            }),
+            ("RGB in tiles", |builder, ifd0| {
+                builder.long(ifd0, TILE_WIDTH, &[256]);
             }),
             ("an alpha channel", |builder, ifd0| {
                 samples(builder, ifd0, &[8; 4]);
@@ -1019,11 +1072,32 @@ mod tests {
     }
 
     #[test]
-    fn a_16_bit_export_with_a_16_bit_thumbnail_is_no_picture() {
-        // Point 3 takes samples wider than 8 bits in any other IFD for raw
-        // data, so a 16-bit picture whose thumbnail is 16-bit too is none:
-        // a case left open (#314). Its thumbnail of 8 bits leaves it one.
-        for (thumbnail, picture) in [(&[16, 16, 16], false), (&[8, 8, 8], true)] {
+    fn linear_raw_beside_a_16_bit_picture_makes_no_picture() {
+        // Raw data marked only as linear raw, of the picture's own width:
+        // its PhotometricInterpretation says raw data, whatever its width.
+        let picture = picture_after(|sample| {
+            samples(&mut sample.builder, sample.ifd0, &[16, 16, 16]);
+            subifd(sample, sample.ifd0, |builder, sub| {
+                builder
+                    .short(sub, PHOTOMETRIC_INTERPRETATION, &[34892])
+                    .short(sub, SAMPLES_PER_PIXEL, &[3])
+                    .short(sub, BITS_PER_SAMPLE, &[16, 16, 16]);
+            });
+        });
+        assert!(!picture);
+    }
+
+    #[test]
+    fn another_ifd_no_wider_than_the_picture_is_no_raw_data() {
+        // Point 3 takes samples wider than the picture's own for raw data,
+        // not samples wider than 8 bits: a 16-bit picture whose thumbnail
+        // is 16-bit too is one. An 8-bit picture beside 16-bit samples, as
+        // the Canon EOS-1D's, is none (below).
+        for (thumbnail, picture) in [
+            (&[16, 16, 16], true),
+            (&[8, 8, 8], true),
+            (&[32, 32, 32], false),
+        ] {
             let mut sample = tiff_picture::sample("NIKON CORPORATION", "NIKON D810");
             samples(&mut sample.builder, sample.ifd0, &[16, 16, 16]);
             let ifd1 = sample.ifd1;

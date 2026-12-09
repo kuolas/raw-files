@@ -55,9 +55,13 @@ A test changes one thing at a time:
   PlanarConfiguration of 2, a tile tag, a width or a height of 0, and a
   width and a height whose product does not fit in 32 bits. None gives
   a preview of pixels.
-- **An editor's export** under Nikon's and Sony's Makes: 16-bit
-  samples, LZW, Deflate, or an alpha channel. Each opens as TIFF, with
-  the camera's model, and its thumbnail is its one preview.
+- **An editor's export** under Nikon's and Sony's Makes: 8-bit
+  grayscale, CMYK, 16-bit or 32-bit samples, LZW, Deflate, or an alpha
+  channel. Each opens as TIFF, with the camera's model, and its
+  thumbnail is its one preview. So does RGB in tiles, with no strips.
+  A tiled grayscale export under the same Makes is refused.
+- **An ORF's header** on a grayscale picture: 0x4F52 or 0x5352 in place
+  of 42. The file is refused as no TIFF file.
 - **An XMP packet** in the first IFD's tag 0x02BC. It is read as in a
   raw file.
 - **A Make longer than the cap on one value.** The file opens as TIFF
@@ -113,22 +117,22 @@ raw-files reads, `.tif` and `.tiff` among them
 ([docs/TESTING.md](../../TESTING.md#the-local-corpus-test)). A TIFF
 file that is no picture is common: raw files of other makers are named
 `.tif`, and so may be an editor's export of a shape no camera writes,
-such as grayscale. So the test counts four cases apart, and fails on
+such as a palette. So the test counts four cases apart, and fails on
 none:
 
 - **a file named as a TIFF that raw-files refuses** as a file of an
   unknown format;
 - **a file that opens as TIFF whose picture is not among its
-  previews**: a picture of 16-bit samples, compressed other than as
-  one JPEG stream, with an alpha channel, in YCbCr, in planes of one
+  previews**: a picture whose pixels are not three 8-bit RGB samples,
+  compressed other than as one JPEG stream, in tiles, in planes of one
   sample each, or in strips that are not one run, is no preview
   ([container-and-metadata.md, section 4.2](container-and-metadata.md#42-what-the-rule-leaves-out));
 - **a preview longer than the default cap on preview bytes**, which
   the default limits refuse to read, such as the picture of a TIFF
   picture of more than 89 million pixels;
 - **a file named as a TIFF that opens as a raw format and has no
-  preview**: an editor's grayscale export under a Nikon or a Sony
-  Make, which raw-files takes for a raw file.
+  preview**: an editor's bilevel export under a Nikon or a Sony Make,
+  which raw-files takes for a raw file.
 
 Any other file named `.tif` that opens as another format, such as a NEF
 renamed, is checked as that format's files are. Every preview of
@@ -136,7 +140,9 @@ pixels a file holds is read, and one within the cap must be exactly its
 width times its height times 3 bytes.
 
 What raw-files gives such files, as I measured it on 9 December 2026
-with raw-files' own readers, point 2 taking editors' exports **[F]**:
+with raw-files' own readers, point 2 as the second run of
+[container-and-metadata.md, section 2.4](container-and-metadata.md#24-the-measurement)
+asked it **[F]**:
 
 | Files | Named `.tif` or `.tiff` | Refused | Opened as TIFF | Opened as NEF, with previews | Opened as NEF, no preview |
 |---|---|---|---|---|---|

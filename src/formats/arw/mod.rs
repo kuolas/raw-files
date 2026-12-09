@@ -40,7 +40,9 @@ mod previews;
 
 use std::io::{Read, Seek};
 
-use super::{FormatSpec, Parsed, is_dng, is_picture, make_starts_with, parse_tiff};
+use super::{
+    FormatSpec, Parsed, first_ifd_is_tiled, is_dng, is_picture, make_starts_with, parse_tiff,
+};
 use crate::container::tiff::{Ifd, Tree, ifd_in};
 use crate::entries::{Directory, Lookup, SkippedDirectory};
 use crate::error::ErrorKind;
@@ -64,9 +66,11 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 }
 
 /// Whether the file whose TIFF structure is `tree` is a Sony RAW file. It
-/// is when all three hold:
+/// is when all four hold:
 ///
 /// - it is not a DNG ([`is_dng`]);
+/// - its IFD0 is not stored in tiles ([`first_ifd_is_tiled`]), as no
+///   ARW's, SRF's, SR2's or ARQ's measured is;
 /// - it is not a picture ([`is_picture`]);
 /// - its IFD0's Make starts with `SONY`, the Sony reader's
 ///   [`MAKE`](Reader::MAKE) ([`make_starts_with`]), or starts with
@@ -95,7 +99,8 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// Sony-built Hasselblad without the pointer would call for checking it
 /// again.
 ///
-/// Under either Make, the file must not be a picture. A TIFF picture
+/// Under either Make, the file must not be tiled in IFD0, nor be a
+/// picture. A TIFF picture
 /// carries its camera's Make as a raw file does, and what IFD0 describes
 /// tells the two apart. A Sony RAW file's IFD0 holds a small copy of the
 /// picture and says so, or, in an SRF, raw data. A TIFF picture's holds
@@ -104,13 +109,15 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// read as TIFF whatever its Make, even one too long to read. That costs
 /// a Sony RAW file no read: its IFD0 fails on tags held in their entries
 /// before any value is read, on NewSubfileType, or in an SRF on the
-/// StripOffsets it lacks.
+/// StripOffsets it lacks. A tiled IFD0 is refused before the Make too,
+/// so that an editor's tiled export that is no picture, such as
+/// grayscale in tiles, is not taken for a Sony RAW file.
 ///
 /// # Errors
 ///
 /// As for [`make_starts_with`] and [`is_picture`].
 fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
-    if is_dng(tree) || is_picture(src, tree)? {
+    if is_dng(tree) || first_ifd_is_tiled(tree) || is_picture(src, tree)? {
         return Ok(false);
     }
     // The pointer is tested before the Hasselblad Make because it costs no

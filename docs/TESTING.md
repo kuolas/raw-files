@@ -119,16 +119,16 @@ prints every total first, then fails when:
   - a file named `.tif` or `.tiff` that raw-files refuses as a file of
     an unknown format, which is no TIFF picture: a raw file of another
     maker, or an editor's export of a shape no camera writes, such as
-    grayscale;
+    a palette;
   - a file that opens as TIFF whose picture is not among its previews:
-    a picture of 16-bit samples, compressed other than as one JPEG
-    stream, with an alpha channel, in YCbCr, in planes of one sample
+    a picture whose pixels are not three 8-bit RGB samples, compressed
+    other than as one JPEG stream, in tiles, in planes of one sample
     each, or in strips that do not follow one another, is no preview;
   - a preview longer than the default cap on preview bytes, which
     reading it under the default limits refuses: a TIFF picture's
     pixels, or a JPEG file, which is its own largest preview;
   - a file named `.tif` or `.tiff` that opens as a raw format and has no
-    preview, as an editor's grayscale export under a Nikon or a Sony
+    preview, as an editor's bilevel export under a Nikon or a Sony
     Make does, which raw-files takes for a raw file, when it holds no
     thumbnail of 8-bit pixels: one that does gives that thumbnail as its
     preview;

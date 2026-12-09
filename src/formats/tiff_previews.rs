@@ -25,7 +25,7 @@
 //! - [`pixel_previews`] gives the previews those IFDs store as pixels.
 //!
 //! The finder also says when an IFD describes a picture, as a camera or
-//! an editor stores one in IFD0 ([`picture_size`]). Detection asks it of
+//! an editor stores one in IFD0 ([`picture`]). Detection asks it of
 //! IFD0, to tell a TIFF picture from a raw file, and the TIFF reader takes
 //! the picture's size from it.
 //!
@@ -62,7 +62,7 @@ use crate::container::tiff::tags::{
     BITS_PER_SAMPLE, JPEG_TABLES, STRIP_BYTE_COUNTS, STRIP_OFFSETS, TILE_BYTE_COUNTS, TILE_LENGTH,
     TILE_OFFSETS, TILE_WIDTH,
 };
-use crate::container::tiff::{Block, Held, Ifd, Tree};
+use crate::container::tiff::{Block, Entry, Held, Ifd, Tree};
 use crate::error::{Error, Result, skip_damage};
 use crate::geometry::Size;
 use crate::io::{Source, within};
@@ -84,9 +84,14 @@ const CFA: u32 = 32803;
 /// The PhotometricInterpretation value of a sequential color filter: raw
 /// data with every color at every pixel, as Sony's pixel-shift ARQ files
 /// hold it, four samples to a pixel. The ARW notes name it
-/// (`docs/formats/arw/container-and-previews.md`, section 1). DNG's
-/// LinearRaw, 34892, is another value.
+/// (`docs/formats/arw/container-and-previews.md`, section 1).
 const SEQUENTIAL_CFA: u32 = 32892;
+
+/// The PhotometricInterpretation value of linear raw data (LinearRaw,
+/// from the DNG specification): every color at every pixel, after the
+/// color filter array is undone, or a monochrome sensor's one sample, as
+/// the Pentax K-3 Mark III Monochrome's PEF holds its raw data.
+const LINEAR_RAW: u32 = 34892;
 
 /// The widest sample a preview has: a JPEG preview holds 8-bit samples,
 /// and raw data more.
@@ -101,8 +106,9 @@ const MAX_RAW_SAMPLES: u32 = 4;
 /// file is the raw data.
 const FULL_RESOLUTION: u32 = 0;
 
-/// The tags of an image stored in tiles, which only raw data is.
-const TILE_TAGS: [u16; 4] = [TILE_WIDTH, TILE_LENGTH, TILE_OFFSETS, TILE_BYTE_COUNTS];
+/// The tags of an image stored in tiles. Of a camera file's IFDs, only
+/// raw data is so; an editor may store a picture so too ([`picture`]).
+pub(super) const TILE_TAGS: [u16; 4] = [TILE_WIDTH, TILE_LENGTH, TILE_OFFSETS, TILE_BYTE_COUNTS];
 
 /// The Compression value of an image stored as its samples, with no
 /// compression. TIFF 6.0 gives it to an IFD without the tag too.
@@ -121,13 +127,21 @@ const REDUCED_RESOLUTION: u32 = 1;
 /// The samples of a pixel in RGB or in YCbCr.
 const COLOR_SAMPLES: u32 = 3;
 
-/// The samples of a pixel in RGB or in YCbCr with an alpha channel, as an
-/// editor may export a picture.
-const WITH_ALPHA: u32 = 4;
+/// The PhotometricInterpretation values of grayscale, with white as zero
+/// or black as zero, and of CMYK (TIFF 6.0, "Separated"): pictures an
+/// editor exports, with RGB and YCbCr.
+const WHITE_IS_ZERO: u32 = 0;
+const BLACK_IS_ZERO: u32 = 1;
+const CMYK: u32 = 5;
+
+/// The most samples a picture's pixel may have beyond its colors, such as
+/// an alpha channel or spot colors.
+const MAX_EXTRA_SAMPLES: u32 = 4;
 
 /// The widths of the samples of a picture: 8 bits, as the Exif standard
-/// has a camera write them, or 16, as an editor exports a raw file.
-const PICTURE_BITS: [u32; 2] = [8, 16];
+/// has a camera write them; 16, as an editor exports a raw file; or 32,
+/// as an editor exports a picture of high dynamic range.
+const PICTURE_BITS: [u32; 3] = [8, 16, 32];
 
 /// The PlanarConfiguration value of samples that lie together, each
 /// pixel's after the one before: TIFF 6.0's "chunky" format, and the
@@ -154,11 +168,12 @@ const CHUNKY: u32 = 1;
 /// ([`is_raw`]). The lists of strips of a preview of pixels are read whole
 /// ([`pixel_preview`]).
 ///
-/// The test for a picture ([`picture_size`]) reads four more:
+/// The test for a picture ([`picture`]) reads four more:
 /// ImageWidth, ImageLength and SamplesPerPixel as one SHORT or LONG each,
-/// and BitsPerSample by [`Ifd::get`] as exactly three, or four, as many as
-/// SamplesPerPixel says. To that test, a tag of another type or count is
-/// one that cannot be read, and its IFD describes no picture.
+/// and BitsPerSample by [`Ifd::get`] only when its count is the one
+/// SamplesPerPixel says, at most eight. To that test, a tag of another
+/// type or count is one that cannot be read, and its IFD describes no
+/// picture; only a missing SamplesPerPixel is read as 1.
 ///
 /// The test for a preview of pixels ([`pixel_preview`]) reads the same,
 /// with BitsPerSample as exactly three, and PlanarConfiguration as one
@@ -196,9 +211,9 @@ mod rules {
     /// number for each sample.
     pub(super) const BITS_PER_SAMPLE_OF_THREE: Rule<[u32; 3]> =
         Rule::new(tags::BITS_PER_SAMPLE, NUMBER);
-    /// The BitsPerSample of an image of four samples to a pixel, three
-    /// colors and an alpha channel.
-    pub(super) const BITS_PER_SAMPLE_OF_FOUR: Rule<[u32; 4]> =
+    /// The BitsPerSample of a picture, one number for each sample, read
+    /// once its count is known to be its SamplesPerPixel.
+    pub(super) const BITS_PER_SAMPLE_OF_ANY: Rule<Vec<u32>> =
         Rule::new(tags::BITS_PER_SAMPLE, NUMBER);
 }
 
@@ -380,8 +395,8 @@ pub(crate) fn orientation(tree: &Tree) -> Orientation {
 /// Whether `ifd` describes raw data, by the role its tags give it, so that
 /// nothing it points at is a preview. It does when:
 ///
-/// - its samples are a color filter array (CFA), or a sequential color
-///   filter, as in Sony's pixel-shift ARQ files;
+/// - its samples are a color filter array (CFA), a sequential color
+///   filter, as in Sony's pixel-shift ARQ files, or linear raw;
 /// - its samples are wider than 8 bits;
 /// - it is stored in tiles;
 /// - it says it is the full-resolution image.
@@ -409,8 +424,25 @@ pub(crate) fn orientation(tree: &Tree) -> Orientation {
 /// values; `LimitExceeded` when the BitsPerSample is longer than the cap
 /// the IFD was read under; `Io` when the reader fails.
 pub(crate) fn is_raw<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<bool> {
+    is_raw_beside(src, ifd, PREVIEW_BITS)
+}
+
+/// Whether `ifd` describes raw data, as [`is_raw`] says, but with samples
+/// wider than `widest` bits, not than 8, as the sign of raw data. The test
+/// for a picture asks the other IFDs so, with the width of the first
+/// IFD's samples ([`is_picture`](super::is_picture)): a 16-bit picture's
+/// 16-bit thumbnail is then no raw data.
+///
+/// # Errors
+///
+/// As for [`is_raw`].
+pub(super) fn is_raw_beside<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    widest: u32,
+) -> Result<bool> {
     let photometric = role(ifd, rules::PHOTOMETRIC_INTERPRETATION);
-    if matches!(photometric, Ok(Some(CFA | SEQUENTIAL_CFA))) {
+    if matches!(photometric, Ok(Some(CFA | SEQUENTIAL_CFA | LINEAR_RAW))) {
         return Ok(true);
     }
     if ifd.entry(BITS_PER_SAMPLE).is_some_and(|entry| {
@@ -426,7 +458,7 @@ pub(crate) fn is_raw<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<b
     // (6) is caught, while an 8-bit YCbCr image is a preview.
     if ifd
         .u32s(src, BITS_PER_SAMPLE)?
-        .is_some_and(|bits| bits.iter().any(|&b| b > PREVIEW_BITS))
+        .is_some_and(|bits| bits.iter().any(|&b| b > widest))
     {
         return Ok(true);
     }
@@ -463,16 +495,36 @@ fn role(ifd: &Ifd, rule: Held<[u32; 1]>) -> Result<Option<u32>> {
     }
 }
 
-/// The size of the picture `ifd` describes, when it describes one as the
-/// Exif standard has a camera store the picture of an uncompressed file in
-/// its first IFD (CIPA DC-008-2026, 4.5.2 and 4.5.3), or as an editor
-/// exports one. `None` when it describes no such picture. It does when:
+/// A picture a first IFD describes: its size, and the width of each of
+/// its samples.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Picture {
+    pub(super) size: Size,
+    pub(super) bits: u32,
+}
+
+/// The size of the picture `ifd` describes, when it describes one
+/// ([`picture`]); `None` when it describes none.
 ///
-/// - its samples are RGB or YCbCr (PhotometricInterpretation 2 or 6),
-///   three to a pixel, or four with an alpha channel (SamplesPerPixel 3
-///   or 4), all of 8 bits or all of 16 (BitsPerSample 8, 8, 8 or 16, 16,
-///   16, with a fourth value for a fourth sample);
-/// - it is stored in strips: it has a StripOffsets tag and no tile tag;
+/// # Errors
+///
+/// As for [`picture`].
+pub(super) fn picture_size<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Size>> {
+    Ok(picture(src, ifd)?.map(|picture| picture.size))
+}
+
+/// The picture `ifd` describes, when it describes one as the Exif standard
+/// has a camera store the picture of an uncompressed file in its first IFD
+/// (CIPA DC-008-2026, 4.5.2 and 4.5.3), or as an editor exports one.
+/// `None` when it describes no such picture. It does when:
+///
+/// - its samples are grayscale (PhotometricInterpretation 0 or 1), RGB or
+///   YCbCr (2 or 6), or CMYK (5), with as many samples to a pixel as the
+///   colors, one, three or four, or up to four more, such as an alpha
+///   channel (SamplesPerPixel);
+/// - its samples are all of 8 bits, all of 16 or all of 32, one value for
+///   each (BitsPerSample);
+/// - it is stored in strips, or in tiles unless it is grayscale;
 /// - it is not marked as a reduced copy of another image: NewSubfileType
 ///   is missing, or its bit 0 is clear;
 /// - it gives a width and a height, neither zero (ImageWidth and
@@ -480,50 +532,60 @@ fn role(ifd: &Ifd, rule: Held<[u32; 1]>) -> Result<Option<u32>> {
 ///
 /// Its Compression is not asked: the Exif standard stores the picture
 /// uncompressed, and an editor may compress it, with LZW or Deflate. Nor
-/// is its SampleFormat: 16-bit samples of floating point pass. The
-/// Exif standard keeps 8 bits a sample (4.4.3), and an editor offers 16
-/// for a raw file's export. Widened so, the test passes no more of the
+/// is its SampleFormat: samples of floating point pass. The Exif standard
+/// keeps three 8-bit samples (4.4.3); the rest is what editors export.
+/// Grayscale in tiles is left out: four Leaf MOS raw files hold their raw
+/// data so in their first IFD. Widened so, the test passes no more of the
 /// public raw files measured than the camera's alone did, and points 3
 /// and 4 of [`is_picture`](super::is_picture) refuse those
 /// (`docs/formats/tiff/container-and-metadata.md`, section 2.4).
 ///
 /// This test does not ask [`is_raw`], which takes an IFD that says it is
-/// the full-resolution image, or holds samples wider than 8 bits, for raw
-/// data. A picture is the full-resolution image of its own file, and an
-/// editor writes NewSubfileType 0 there.
+/// the full-resolution image, holds samples wider than 8 bits or is stored
+/// in tiles, for raw data. A picture is the full-resolution image of its
+/// own file, and an editor writes NewSubfileType 0 there.
 ///
 /// Each tag whose value is read is read by its rule ([`rules`]). One of
 /// another type or count cannot be read, and then the IFD describes no
-/// picture. Only a missing NewSubfileType says something, what TIFF 6.0
-/// has it say. StripOffsets and the tile tags count by their presence,
+/// picture. Only a missing NewSubfileType or SamplesPerPixel says
+/// something, what TIFF 6.0 has it say: no reduced copy, one sample.
+/// StripOffsets and the tile tags count by their presence,
 /// whatever their type, as a tile tag does in [`is_raw`]. Whether the
-/// strips hold the pixels they should is not checked.
+/// strips or tiles hold the pixels they should is not checked.
 ///
 /// # Errors
 ///
-/// `Io` when the reader fails. Only the values of BitsPerSample lie
-/// outside their entry. They are read last, when every other tag fits, so
-/// an IFD the other tags rule out costs no read: IFD0 of a raw file is
-/// one.
-pub(super) fn picture_size<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Size>> {
+/// `Io` when the reader fails. Only the values of BitsPerSample may lie
+/// outside their entry, at most eight. They are read last, when every
+/// other tag fits, so an IFD the other tags rule out costs no read: IFD0
+/// of a raw file is one.
+pub(super) fn picture<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Picture>> {
     let whole = missing_or(ifd, rules::NEW_SUBFILE_TYPE, |bits| {
         bits & REDUCED_RESOLUTION == 0
     });
-    let color = matches!(
-        ifd.held(rules::PHOTOMETRIC_INTERPRETATION),
-        Some([RGB | YCBCR])
-    );
-    let samples = ifd.held(rules::SAMPLES_PER_PIXEL);
-    let in_strips = ifd.entry(STRIP_OFFSETS).is_some()
-        && !TILE_TAGS.iter().any(|&tag| ifd.entry(tag).is_some());
-    if !(whole && color && in_strips) {
-        return Ok(None);
-    }
-    let alpha = match samples {
-        Some([COLOR_SAMPLES]) => false,
-        Some([WITH_ALPHA]) => true,
+    let photometric = ifd.held(rules::PHOTOMETRIC_INTERPRETATION);
+    let gray = matches!(photometric, Some([WHITE_IS_ZERO | BLACK_IS_ZERO]));
+    let colors = match photometric {
+        Some([WHITE_IS_ZERO | BLACK_IS_ZERO]) => 1,
+        Some([RGB | YCBCR]) => COLOR_SAMPLES,
+        Some([CMYK]) => 4,
         _ => return Ok(None),
     };
+    let tiled = TILE_TAGS.iter().any(|&tag| ifd.entry(tag).is_some());
+    let stored = if tiled {
+        !gray
+    } else {
+        ifd.entry(STRIP_OFFSETS).is_some()
+    };
+    // A missing SamplesPerPixel is 1, as TIFF 6.0 has it.
+    let samples = match ifd.held(rules::SAMPLES_PER_PIXEL) {
+        Some([samples]) => samples,
+        None if ifd.entry(rules::SAMPLES_PER_PIXEL.tag()).is_none() => 1,
+        None => return Ok(None),
+    };
+    if !(whole && stored && (colors..=colors + MAX_EXTRA_SAMPLES).contains(&samples)) {
+        return Ok(None);
+    }
     let (Some([width]), Some([height])) =
         (ifd.held(rules::IMAGE_WIDTH), ifd.held(rules::IMAGE_LENGTH))
     else {
@@ -532,18 +594,21 @@ pub(super) fn picture_size<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Re
     if width == 0 || height == 0 {
         return Ok(None);
     }
-    let same_bits = |bits: &[u32]| {
-        bits.first()
-            .is_some_and(|first| PICTURE_BITS.contains(first) && bits.iter().all(|b| b == first))
+    // As many values as samples, which the count is asked for first.
+    if ifd.entry(BITS_PER_SAMPLE).map(Entry::count) != Some(samples) {
+        return Ok(None);
+    }
+    let Some(bits) = ifd.get(src, rules::BITS_PER_SAMPLE_OF_ANY)? else {
+        return Ok(None);
     };
-    let bits_fit = if alpha {
-        ifd.get(src, rules::BITS_PER_SAMPLE_OF_FOUR)?
-            .is_some_and(|bits| same_bits(&bits))
-    } else {
-        ifd.get(src, rules::BITS_PER_SAMPLE_OF_THREE)?
-            .is_some_and(|bits| same_bits(&bits))
+    let Some(&first) = bits.first() else {
+        return Ok(None);
     };
-    Ok(bits_fit.then_some(Size { width, height }))
+    let same = PICTURE_BITS.contains(&first) && bits.iter().all(|&b| b == first);
+    Ok(same.then_some(Picture {
+        size: Size { width, height },
+        bits: first,
+    }))
 }
 
 /// Whether the tag of `ifd` that `rule` names is missing, or holds one
@@ -1926,10 +1991,11 @@ mod tests {
     }
 
     #[test]
-    fn samples_that_are_neither_rgb_nor_ycbcr_are_no_picture() {
-        // White and black as zero, a palette, CMYK, CIE L*a*b*, a color
-        // filter array and Sony's four-sample raw.
-        for code in [0, 1, 3, 5, 8, 32803, 32892] {
+    fn samples_of_no_kind_a_picture_takes_are_no_picture() {
+        // A palette, a transparency mask, CIE L*a*b*, a color filter array,
+        // Sony's four-sample raw and DNG's linear raw; and CMYK of three
+        // samples, one fewer than its colors.
+        for code in [3, 4, 5, 8, 32803, 32892, 34892] {
             let picture = picture_size_after(|builder, ifd| {
                 shorts(builder, ifd, PHOTOMETRIC_INTERPRETATION, &[code]);
             });
@@ -1942,25 +2008,50 @@ mod tests {
     }
 
     #[test]
-    fn three_or_four_samples_all_of_8_or_all_of_16_bits_are_a_picture() {
-        for (samples, bits) in [
-            (3, &[8, 8, 8][..]),
-            (3, &[16, 16, 16]),
-            (4, &[8, 8, 8, 8]),
-            (4, &[16, 16, 16, 16]),
+    fn each_kind_of_picture_at_each_width() {
+        // Grayscale with white or black as zero, RGB, YCbCr and CMYK, with
+        // their colors' samples and up to four more, of 8, 16 or 32 bits.
+        for (photometric, samples, bits) in [
+            (1, 1, &[8][..]),
+            (1, 1, &[16]),
+            (0, 2, &[8, 8]),
+            (1, 5, &[16; 5]),
+            (2, 3, &[8, 8, 8]),
+            (2, 3, &[16, 16, 16]),
+            (2, 3, &[32, 32, 32]),
+            (2, 4, &[8; 4]),
+            (2, 7, &[16; 7]),
+            (6, 3, &[8, 8, 8]),
+            (5, 4, &[8; 4]),
+            (5, 8, &[16; 8]),
         ] {
             let picture = picture_size_after(|builder, ifd| {
+                shorts(builder, ifd, PHOTOMETRIC_INTERPRETATION, &[photometric]);
                 shorts(builder, ifd, SAMPLES_PER_PIXEL, &[samples]);
                 shorts(builder, ifd, BITS_PER_SAMPLE, bits);
             });
-            assert_eq!(picture, PICTURE, "{samples} samples of {bits:?}");
+            let what = format!("{photometric}: {samples} samples of {bits:?}");
+            assert_eq!(picture, PICTURE, "{what}");
         }
-        // Four samples with a fourth of another width are none.
+        // Grayscale with no SamplesPerPixel, which TIFF 6.0 reads as 1.
         let picture = picture_size_after(|builder, ifd| {
-            shorts(builder, ifd, SAMPLES_PER_PIXEL, &[4]);
-            shorts(builder, ifd, BITS_PER_SAMPLE, &[8, 8, 8, 16]);
+            shorts(builder, ifd, PHOTOMETRIC_INTERPRETATION, &[1]);
+            builder.remove(ifd, SAMPLES_PER_PIXEL);
+            shorts(builder, ifd, BITS_PER_SAMPLE, &[8]);
         });
-        assert_eq!(picture, None, "four samples of two widths");
+        assert_eq!(picture, PICTURE, "grayscale, no SamplesPerPixel");
+        // Five more samples than colors, or four of two widths, are none.
+        for (photometric, samples, bits) in [(2, 8, &[8; 8][..]), (2, 4, &[8, 8, 8, 16])] {
+            let picture = picture_size_after(|builder, ifd| {
+                shorts(builder, ifd, PHOTOMETRIC_INTERPRETATION, &[photometric]);
+                shorts(builder, ifd, SAMPLES_PER_PIXEL, &[samples]);
+                shorts(builder, ifd, BITS_PER_SAMPLE, bits);
+            });
+            assert_eq!(
+                picture, None,
+                "{photometric}: {samples} samples of {bits:?}"
+            );
+        }
     }
 
     #[test]
@@ -1969,7 +2060,7 @@ mod tests {
             &[8, 8, 16][..],
             &[14, 14, 14],
             &[12, 12, 12],
-            &[32, 32, 32],
+            &[64, 64, 64],
             &[8, 8, 7],
             &[8, 8],
             &[8, 8, 8, 8],
@@ -1998,17 +2089,38 @@ mod tests {
     }
 
     #[test]
-    fn an_image_in_tiles_or_without_strips_is_no_picture() {
+    fn tiles_make_a_picture_but_in_grayscale() {
+        // RGB in tiles is a picture; grayscale in tiles, as four Leaf MOS
+        // raw files hold their raw data, is none; and an image in neither
+        // strips nor tiles is none.
         for tag in TILE_TAGS {
             let picture = picture_size_after(|builder, ifd| {
                 builder.long(ifd, tag, &[256]);
             });
-            assert_eq!(picture, None, "tile tag {tag:#06X}");
+            assert_eq!(picture, PICTURE, "tile tag {tag:#06X}");
+            let picture = picture_size_after(|builder, ifd| {
+                builder.long(ifd, tag, &[256]);
+                shorts(builder, ifd, PHOTOMETRIC_INTERPRETATION, &[1]);
+                shorts(builder, ifd, SAMPLES_PER_PIXEL, &[1]);
+                shorts(builder, ifd, BITS_PER_SAMPLE, &[16]);
+            });
+            assert_eq!(picture, None, "grayscale, tile tag {tag:#06X}");
         }
         let picture = picture_size_after(|builder, ifd| {
             builder.remove(ifd, STRIP_OFFSETS);
         });
         assert_eq!(picture, None, "no StripOffsets");
+        // A picture in tiles alone, with no strips at all.
+        let picture = picture_size_after(|builder, ifd| {
+            builder
+                .remove(ifd, STRIP_OFFSETS)
+                .remove(ifd, STRIP_BYTE_COUNTS)
+                .long(ifd, TILE_WIDTH, &[256])
+                .long(ifd, TILE_LENGTH, &[256])
+                .long(ifd, TILE_OFFSETS, &[1024, 2048, 3072, 4096, 5120, 6144])
+                .long(ifd, TILE_BYTE_COUNTS, &[196_608; 6]);
+        });
+        assert_eq!(picture, PICTURE, "tiles, no strips");
     }
 
     #[test]

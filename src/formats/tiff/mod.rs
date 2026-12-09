@@ -6,8 +6,9 @@
 //! A TIFF picture is a TIFF file whose first directory holds the picture
 //! itself: what some cameras write in place of a JPEG, and editors export.
 //! The Exif standard calls a camera's an uncompressed file (CIPA
-//! DC-008-2026, 4.5.2 and 4.5.3). An editor may also export 16-bit
-//! samples, an alpha channel or compressed pixels. raw-files opens it as
+//! DC-008-2026, 4.5.2 and 4.5.3). An editor may also export grayscale
+//! or CMYK, 16-bit or 32-bit samples, extra samples such as an alpha
+//! channel, compressed pixels or tiles. raw-files opens it as
 //! a format of its own, as it opens a JPEG, through the same handle and
 //! into the same types as a raw file (ADR014). It holds no raw data.
 //!
@@ -29,10 +30,10 @@
 //! IFD1, are previews in [`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)
 //! when each lies in the file as one run of 8-bit RGB pixels
 //! ([`tiff_previews::pixel_preview`]). A picture stored as one JPEG
-//! stream is a JPEG preview. A picture of 16-bit samples, compressed in
-//! another way, with an alpha channel, in YCbCr, in planes of one sample
-//! each, or in strips that are not one run, is no preview, and the file
-//! still opens.
+//! stream is a JPEG preview. A picture whose pixels are not three 8-bit
+//! RGB samples, compressed in another way, in tiles, in planes of one
+//! sample each, or in strips that are not one run, is no preview, and
+//! the file still opens.
 //!
 //! Damage costs only what it touches, as in a raw file. A MakerNote that
 //! does not hold together costs what it would have given, and an XMP
