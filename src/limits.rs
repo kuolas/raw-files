@@ -9,7 +9,8 @@
 /// files measured need. They may be tuned in minor releases, so do not rely
 /// on their exact values. A preview longer than the cap on preview bytes is
 /// still listed, and reading it fails until the cap is raised
-/// ([`max_preview_bytes`](Self::max_preview_bytes)). A cap the reader cannot go on without fails with
+/// ([`max_preview_bytes`](Self::max_preview_bytes)). A cap the reader
+/// cannot go on without fails with
 /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded); past the
 /// first directory, a directory that crosses a cap is left out as a damaged
 /// one is. In a JPEG file, a cap crossed inside its Exif or MPF segment

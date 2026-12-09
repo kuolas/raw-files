@@ -85,8 +85,8 @@ fn main() -> raw_files::Result<()> {
         println!("taken {time}");
     }
     if let Some(preview) = file.largest_preview() {
-        let jpeg = file.read_preview(&preview)?;
-        println!("a {} preview of {} bytes", preview.size(), jpeg.len());
+        let bytes = file.read_preview(&preview)?;
+        println!("a {} preview of {} bytes", preview.size(), bytes.len());
     }
     Ok(())
 }

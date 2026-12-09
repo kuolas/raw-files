@@ -93,8 +93,9 @@ Files are cited in three ways:
 - **The thumbnail is plain pixels too**, in IFD1. The standard forbids a
   JPEG thumbnail beside an uncompressed picture. [P] raw-files gives the
   picture and the thumbnail as previews, as the pixels the file stores,
-  when each is 8-bit RGB in one run of strips, beside the JPEGs a file
-  holds, such as the one in a Nikon MakerNote.
+  beside the JPEGs a file holds, such as the one in a Nikon MakerNote.
+  Each is a preview only when it is 8-bit RGB with each pixel's samples
+  together, in one run of strips.
 - **A raw file's first IFD holds a small copy of the picture and says
   so**, in every NEF and ARW file measured. That mark, and three more
   points, tell a picture from a raw file. [F]

@@ -67,7 +67,7 @@ adds a row.
 | File | Holds | May depend on |
 |---|---|---|
 | `src/formats/mod.rs` | The format table, one list per container; detection, where the first format that claims a file reads it into a `Parsed`; `is_picture`, which tells a TIFF picture from a raw file; `parse_tiff`, the steps every TIFF-based format takes; and the reads of the XMP packet and the IIM block a file embeds, the latter through Photoshop's resources where a file keeps it there. | `container`, `io`, `format`, `preview`, `metadata`, `entries`, `limits`, `error`, `xmp`, `iim`, `makernote/mod.rs` (for `Reader`, `Picture` and `add_entries_of`), `makernote/points/`, `tiff_metadata`, `tiff_previews` |
-| `src/formats/tiff_previews.rs` | The preview finder the TIFF-based formats and the JPEG format share: which IFDs hold JPEG previews, each checked and measured from its own frame header; which hold previews of pixels, 8-bit RGB in one run of strips; and whether an IFD describes a picture stored as plain pixels. | `container`, `io`, `preview`, `orientation`, `error`, `geometry`, `limits` |
+| `src/formats/tiff_previews.rs` | The preview finder the TIFF-based formats and the JPEG format share: which IFDs hold JPEG previews, each checked and measured from its own frame header; which hold previews of pixels, uncompressed 8-bit RGB with each pixel's samples together, in one run of strips; and whether an IFD describes a picture stored as plain pixels. | `container`, `io`, `preview`, `orientation`, `error`, `geometry`, `limits` |
 | `src/formats/tiff_metadata.rs` | The metadata reader the TIFF-based formats and the JPEG reader share: it reads what the standard TIFF, Exif and GPS tags record; and the Exif IFD's two size tags, for the test of a TIFF picture alone. | `container`, `io`, `metadata`, `lens`, `authorship`, `location`, `camera`, `camera_settings`, `camera_state`, `menu_settings`, `datetime`, `geometry`, `rational`, `entries` (for `clean_text`), `error`, `tiff_previews` (for `orientation` and `is_raw`) |
 | `src/formats/makernote/mod.rs` | The MakerNote readers, one per maker, shared by every format whose files carry a MakerNote: the trait each implements (`Reader`), `Picture`, the block and color temperature bound they share, and `Cipher`, which says how the records a file's MakerNote hides are deciphered, read when the file is opened and kept by the handle. | `container`, `io`, `limits`, `error`, `entries`, `metadata`, `tiff_metadata` (for `Standard`), `tiff_previews` (for `Candidate`) |
 | `src/formats/makernote/nikon/mod.rs` | The Nikon MakerNote reader's `metadata`, which its side of the `Reader` trait calls, and the rules of the tags its parts read; a short-header MakerNote's tags have none. | the files of `makernote/nikon/`, `makernote/mod.rs` (for `Picture`), `makernote/points/`, `camera` (for the body's facts), `camera_settings` (for `FocusMode`), `container` (for the rules), `error`, `focus`, `geometry`, `io`, `metadata`, `rational` (for the rules), `tiff_metadata` (for what it read) |
@@ -225,6 +225,25 @@ whether it claims the structure. The first that does reads the
 previews, the metadata and the entries from it. The handle keeps all
 three, the previews sorted smallest first. A file of neither container,
 or one that no format claims, is `UnknownFormat`.
+
+The TIFF container's list holds NEF, ARW and TIFF. Each claim asks
+`is_picture`, which tells a TIFF picture from a raw file by what the
+IFDs describe. TIFF claims a picture, whatever its Make. NEF and ARW
+claim only a file that is neither a picture nor a DNG, and tell it
+apart by its Make. So no file is claimed by two formats, and the order
+does not decide. A NEF's Make starts with `NIKON`. An ARW's starts with
+`SONY`, or with `HASSELBLAD` beside IFD0's pointer to Sony's private
+directory, SR2Private.
+Each reader finds the previews with `tiff_previews`:
+
+- the JPEGs the IFDs and the MakerNote declare;
+- the pixels of every IFD that is not raw data, and of a TIFF
+  picture's first IFD, when they are stored uncompressed as 8-bit RGB,
+  each pixel's samples together, in one run of strips.
+
+It reads the standard tags with `tiff_metadata`. It reads the MakerNote
+with its maker's reader: Nikon's for a NEF, Sony's for an ARW, and for
+a TIFF picture the one IFD0's Make names.
 
 The JPEG container's list holds one format, JPEG. Its reader walks the
 TIFF structure of the file's Exif segment, inside that segment. It

@@ -71,7 +71,8 @@ that files can establish. Part 2 lists sources that were not read. Part
   ([#302](https://github.com/kuolas/raw-files/issues/302)).
 - **A TIFF picture's pixels are previews.** The picture and the
   thumbnail are offered as the pixels the file stores,
-  `PreviewFormat::Rgb8`, when each is 8-bit RGB in one run
+  `PreviewFormat::Rgb8`, when each is 8-bit RGB with each pixel's
+  samples together, in one run of strips
   ([container-and-metadata.md, section 4](container-and-metadata.md#4-pixels-as-previews);
   [#302](https://github.com/kuolas/raw-files/issues/302)).
 - **A file's name does not decide.** 14 public raw files that pass the

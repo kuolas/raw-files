@@ -117,12 +117,13 @@ maker keeps one too
 
 ### 2.1 Why the Make is not enough
 
-A NEF and an ARW are TIFF files. raw-files takes a TIFF file for a NEF
-when the Make of its first IFD starts with `NIKON`, and for an ARW when
-it starts with `SONY`, unless the file is a DNG or a picture (section
-2.2). A TIFF picture carries
-its camera's Make too. So the Make cannot tell a camera's picture from
-its raw file, and what the IFDs describe must.
+A NEF and an ARW are TIFF files. raw-files tells a TIFF file that is
+neither a DNG nor a picture (section 2.2) by the Make of its first IFD.
+It is a NEF when the Make starts with `NIKON`. It is an ARW when the
+Make starts with `SONY`, or with `HASSELBLAD` beside the pointer to
+Sony's private directory. A TIFF picture carries its camera's Make too. So the
+Make cannot tell a camera's picture from its raw file, and what the
+IFDs describe must.
 
 A file built as the standard's sample, under the Make `NIKON
 CORPORATION`, opened as a NEF before raw-files asked more than the
