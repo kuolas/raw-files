@@ -163,7 +163,12 @@ fn parse<R: Read + Seek>(
             (
                 tiff_metadata::read(src, tree)?,
                 tiff_previews::declared_candidates(src, &ifds),
-                tiff_previews::pixel_previews(src, &ifds, orientation)?,
+                tiff_previews::pixel_previews(
+                    src,
+                    &ifds,
+                    orientation,
+                    &mut tiff_previews::ListBudget::default(),
+                )?,
                 picture::lookup(src, tree, limits)?,
             )
         }

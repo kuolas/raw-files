@@ -2,10 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 10, 2026-12-09
+- Revision: 11, 2026-12-09
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
-  walk's cap #144; pixels as previews #302; changed defaults #308
+  walk's cap #144; pixels as previews #302; changed defaults #308; the
+  lists of strips read #312
 
 ## Context
 
@@ -142,7 +143,10 @@ file or a picture file, a JPEG or a TIFF picture
   sets every cap to the largest value its type holds. A minor release
   may raise a default, so that what it learns to read can be read. A
   lowered default is a breaking change, since what was read may then
-  fail. A program that needs a bound sets the cap itself.
+  fail. A program that needs a bound sets the cap itself. A bound that
+  follows from the file's own length is no cap. The lists of strips
+  read for previews of pixels while one file opens add up to at most
+  that length, which a sound file does not reach.
 - raw-files stays **one crate**. The raw-data and development APIs arrive
   behind an `unstable` Cargo feature, outside the compatibility promise,
   until an application has used them.
@@ -230,6 +234,9 @@ Rejected:
   `Limits::unlimited()` would not lift it, and a caller could not change
   it. The limits of the `image` and `tiff` crates are each one value
   whose constructor lifts every cap.
+- **The bound on the lists of strips as a cap of `Limits`.** A sound
+  file does not reach it, so a caller would have no reason to change
+  it, and after 1.0 a cap could not be taken away again.
 - **Defaults tuned in any minor release**, as the docs of `Limits` once
   said. After 1.0 a minor release may not break a caller, and a lowered
   default can make a file that opened fail.

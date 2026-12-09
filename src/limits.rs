@@ -11,8 +11,11 @@
 /// time. A lowered default is a breaking change, since what was read may
 /// then fail, and only a release that may break the API makes one. So a
 /// program that needs a bound on what raw-files allocates or walks sets
-/// that cap itself. A preview longer than the cap on preview bytes is
-/// still listed, and reading it fails until the cap is raised
+/// that cap itself. Apart from the caps, one bound follows from the file:
+/// the lists of strips read for previews of pixels while one file opens
+/// add up to at most its length. A sound file does not reach it. A
+/// preview longer than the cap on preview bytes is still listed, and
+/// reading it fails until the cap is raised
 /// ([`max_preview_bytes`](Self::max_preview_bytes)). A cap the reader
 /// cannot go on without fails with
 /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded); past the

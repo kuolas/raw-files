@@ -51,6 +51,32 @@ impl Seek for FailsFar {
     }
 }
 
+/// A reader over bytes in memory that serves `far` reads from [`FAR`] on,
+/// and fails every one after them with an I/O error, for the tests that
+/// a value is read from the file no more than so many times.
+pub(crate) struct FarReads {
+    pub(crate) inner: Cursor<Vec<u8>>,
+    pub(crate) far: usize,
+}
+
+impl Read for FarReads {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.inner.position() >= FAR {
+            if self.far == 0 {
+                return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+            }
+            self.far -= 1;
+        }
+        self.inner.read(buf)
+    }
+}
+
+impl Seek for FarReads {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.inner.seek(pos)
+    }
+}
+
 /// Checks that `all`'s names are `expected`, in order, and so as many,
 /// that `Display` writes each name, and that every name is distinct,
 /// ASCII and in sentence case.
