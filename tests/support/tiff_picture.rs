@@ -223,8 +223,8 @@ fn image(builder: &mut TiffBuilder, ifd: IfdId, (width, height): (u32, u32)) {
 }
 
 /// The pixels of an image of `width` by `height`: each byte its place in
-/// the image, modulo 251.
-fn pattern((width, height): (u32, u32)) -> Vec<u8> {
+/// the image, modulo 251. A test compares a preview's bytes with them.
+pub fn pattern((width, height): (u32, u32)) -> Vec<u8> {
     (0..width * height * SAMPLES)
         .map(|place| u8::try_from(place % 251).expect("a remainder under 251"))
         .collect()

@@ -33,15 +33,28 @@ Every test file is the standard's sample uncompressed RGB file of Annex
 A.1 (CIPA DC-008-2026, Tables 39 and 40), as
 [`tests/support/tiff_picture.rs`](../../../tests/support/tiff_picture.rs)
 builds it: big-endian, a picture of 640 by 480 in 96 strips, an Exif
-IFD of eight entries, and a thumbnail of 80 by 60 in IFD1. A test
-changes one thing at a time:
+IFD of eight entries, and a thumbnail of 80 by 60 in IFD1. Each byte of
+the pixels is its place in its image, modulo 251, so a test that reads a
+preview of pixels compares every byte. As built, the file's previews are
+its thumbnail and its picture, smallest first, with IFD0's orientation.
+A test changes one thing at a time:
 
 - **The Make**: Nikon's, Sony's, Hasselblad's, or the sample's own
   `DSCompany`. The file opens as TIFF under each.
 - **NewSubfileType 0**, which an editor writes in the first IFD. The
-  file is still a picture, and has no raw size.
+  file is still a picture, has no raw size, and its picture is a
+  preview.
 - **PhotometricInterpretation 6**, YCbCr, with the rest unchanged. The
-  file opens as TIFF.
+  file opens as TIFF, and its picture is no preview.
+- **The picture's strips**: one strip of the exact length, two halves
+  with a gap between them, three thirds out of order, one strip a byte
+  short or a byte long, a run past the end of the file or of its
+  block, and lists longer than the cap on one value. Only one run of
+  exactly the picture's bytes is a preview.
+- **The picture's other tags**: 16-bit samples, YCbCr, a
+  PlanarConfiguration of 2, a tile tag, a width or a height of 0, and a
+  width and a height whose product does not fit in 32 bits. None gives
+  a preview of pixels.
 - **An XMP packet** in the first IFD's tag 0x02BC. It is read as in a
   raw file.
 - **A Make longer than the cap on one value.** The file opens as TIFF
@@ -57,10 +70,11 @@ adds a Nikon MakerNote to the sample, in the layout the D810's file
 has. Its PreviewIFD holds a stub JPEG of 640 by 424, the D810's size.
 Its IFD holds the Z 9's AFInfo2, whose frame is 3:2, and a Quality and
 a JPGCompression that a Nikon JPEG would give as its own. Built with a
-picture of 96 by 64, which is 3:2, the file gives that JPEG as its one
-preview and the AFInfo2's focus point. Built at 640 by 480, which is
-4:3, it gives no focus point. In both, its JPEG quality and compression
-are `None`.
+picture of 96 by 64, which is 3:2, the file gives that JPEG as its
+largest preview, after the thumbnail and the picture, and the AFInfo2's
+focus point. Built at 640 by 480, which is 4:3, it gives the JPEG
+between the thumbnail and the picture, and no focus point. In both, its
+JPEG quality and compression are `None`.
 
 The fuzz target `open` starts from this Nikon file too, built with a
 picture of 16 by 10 so that the seed stays small:
@@ -94,20 +108,27 @@ The local corpus test opens every file whose extension names a format
 raw-files reads, `.tif` and `.tiff` among them
 ([docs/TESTING.md](../../TESTING.md#the-local-corpus-test)). A TIFF
 file that is no picture is common: raw files of other makers are named
-`.tif`, and so are editors' exports of 16 bits. So the test counts three
+`.tif`, and so are editors' exports of 16 bits. So the test counts four
 cases apart, and fails on none:
 
 - **a file named as a TIFF that raw-files refuses** as a file of an
   unknown format;
-- **a file that opens as TIFF and has no preview**, since its own
-  pixels are not previews;
+- **a file that opens as TIFF whose picture is not among its
+  previews**: a picture in YCbCr, in planes of one sample each, or in
+  strips that are not one run, is no preview
+  ([container-and-metadata.md, section 4.2](container-and-metadata.md#42-what-the-rule-leaves-out));
+- **a largest preview longer than the default cap on preview bytes**,
+  which the default limits refuse to read, such as the picture of a
+  TIFF picture of more than 89 million pixels;
 - **a file named as a TIFF that opens as a raw format and has no
   preview**: an editor's export of 16 bits under a Nikon or a Sony
   Make, which raw-files still takes for a raw file
   ([#303](https://github.com/kuolas/raw-files/issues/303)).
 
 Any other file named `.tif` that opens as another format, such as a NEF
-renamed, is checked as that format's files are.
+renamed, is checked as that format's files are. A largest preview of
+pixels must be exactly its width times its height times 3 bytes, as
+read.
 
 What raw-files gives such files, as I measured it on 9 December 2026
 with raw-files' own readers **[F]**:

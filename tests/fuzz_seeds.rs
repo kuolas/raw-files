@@ -52,7 +52,7 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
-use raw_files::{CameraFile, DiffractionCompensation, MenuItem, MenuSettingOrigin};
+use raw_files::{CameraFile, DiffractionCompensation, MenuItem, MenuSettingOrigin, PreviewFormat};
 
 use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
@@ -341,14 +341,23 @@ fn the_open_fuzz_seeds_match_the_fixtures() {
 }
 
 /// The `open` seed of a TIFF picture opens as TIFF, with its MakerNote's
-/// JPEG as its preview: so the seed reaches the TIFF reader, and the Nikon
-/// MakerNote reader through it.
+/// JPEG and its picture and thumbnail as pixels for previews: so the seed
+/// reaches the TIFF reader, the Nikon MakerNote reader through it, and
+/// the rule that makes pixels a preview.
 #[test]
-fn the_tiff_picture_seed_opens_as_tiff_with_its_makernotes_jpeg() {
+fn the_tiff_picture_seed_opens_as_tiff_with_its_makernotes_jpeg_and_its_pixels() {
     let path = seeds_dir("open").join("tiff-picture-nikon.tif");
     let file = CameraFile::open(&path).unwrap();
     assert_eq!(file.format(), raw_files::Format::Tiff);
-    assert_eq!(file.previews().len(), 1);
+    let formats: Vec<_> = file.previews().iter().map(|p| p.format()).collect();
+    assert_eq!(
+        formats,
+        [
+            PreviewFormat::Rgb8,
+            PreviewFormat::Rgb8,
+            PreviewFormat::Jpeg
+        ]
+    );
 }
 
 /// The `open` seed built with a Z 9 menu block gives its menu settings

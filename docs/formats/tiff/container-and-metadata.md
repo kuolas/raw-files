@@ -16,6 +16,7 @@ it ([#302](https://github.com/kuolas/raw-files/issues/302)).
 1. [The Exif uncompressed file](#1-the-exif-uncompressed-file)
 2. [How a picture is told from a raw file](#2-how-a-picture-is-told-from-a-raw-file)
 3. [What raw-files reads](#3-what-raw-files-reads)
+4. [Pixels as previews](#4-pixels-as-previews)
 
 ## 1. The Exif uncompressed file
 
@@ -300,10 +301,12 @@ Canon ones are named `.tif`.
 
 ## 3. What raw-files reads
 
-raw-files reads a TIFF picture as it reads a JPEG: the same metadata,
-the same entries, and the JPEGs it holds as previews. The record on
-picture files decides what each gives
-([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)).
+raw-files reads a TIFF picture as it reads a JPEG: the same metadata and
+the same entries. Its previews are its own pixels and the JPEGs it holds.
+The record on picture files decides what each gives
+([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)),
+and the record on the API's shape what a preview may be
+([ADR009](../../architecture-decisions/adr009-public-api-shape.md)).
 The tests check each point on built files
 ([test-data.md](test-data.md#2-the-built-files)).
 
@@ -334,16 +337,84 @@ The tests check each point on built files
 
 ### 3.2 The previews
 
-- **The JPEGs the file holds** are its previews: those its IFDs
+- **The picture and the thumbnail** are previews, as the pixels the
+  file stores, `PreviewFormat::Rgb8`, when each lies in the file as one
+  run ([section 4](#4-pixels-as-previews)). The picture is the largest
+  preview whenever it is larger than every JPEG the file holds, as in
+  the D810 file. The standard's sample gives both, and so would the D810 file,
+  by what was written down of its directories. **[P]** **[I]**
+- **The JPEGs the file holds** are previews too: those its IFDs
   declare, and the one in a Nikon MakerNote's PreviewIFD. The D810
   file holds one of 640 by 424 there. **[F]** Each is checked as every
-  preview is, and takes IFD0's orientation.
-- **The picture and the thumbnail are not previews.** They are plain
-  pixels, and a preview is a JPEG stream. So a file whose MakerNote
-  holds no JPEG, as the standard's sample, has no preview.
+  preview is.
+- **Every preview takes IFD0's orientation**, the picture's.
 
 ### 3.3 The entries
 
 The entries are those of every IFD of the tree, then those of the
 MakerNote's IFDs, as in a NEF. A MakerNote IFD that cannot be read is
 listed as skipped.
+
+## 4. Pixels as previews
+
+A TIFF picture holds its picture as pixels a caller can read as they
+are: rows from the top, each pixel its red, green and blue bytes. So
+raw-files offers them as a preview, in a format of its own,
+`PreviewFormat::Rgb8`, with no media type and no file extension
+([#302](https://github.com/kuolas/raw-files/issues/302)). The preview's
+bytes are the pixels in the file, never bytes built for the caller, so
+`Preview::byte_range` gives them, as it gives a JPEG's.
+
+### 4.1 The rule
+
+A directory gives a preview of pixels when every point holds:
+
+- **It is not compressed.** Compression is 1, or missing, which TIFF
+  6.0 reads as 1. [2] (Section 3, p. 17) **[P]**
+- **Its pixels are 8-bit RGB.** PhotometricInterpretation is 2,
+  SamplesPerPixel 3 and BitsPerSample 8, 8, 8: the Baseline RGB image of
+  TIFF 6.0, and the Exif standard's uncompressed RGB primary image. [2]
+  (Section 6, p. 24) [1] (4.5.2, p. 18) **[P]**
+- **A pixel's samples lie together.** PlanarConfiguration is 1, or
+  missing, which TIFF 6.0 reads as 1. [2] (Section 8, p. 38) **[P]**
+- **It is stored in strips**, with no tile tag.
+- **Its width and its height are above zero.**
+- **Its strips are one run.** Each strip starts where the one before
+  it ends, in the order StripOffsets lists them, and together they are
+  exactly width × height × 3 bytes. A row of 8-bit samples ends on a
+  byte, so no row is padded. [2] (Section 3, p. 17; Section 8, p. 40)
+  **[P]**
+- **The run lies inside the file**, and inside the block the directory
+  was read in.
+
+The preview's size is the directory's width and height, which the
+run's length bears out. RowsPerStrip is not asked: the strips are what
+a caller reads, however many rows each holds.
+
+The first IFD of a TIFF picture gives its picture by this rule, whatever
+its NewSubfileType says: an editor marks the picture as the
+full-resolution image, as a raw file marks its raw data. Every other
+directory that is not raw data, the thumbnail's among them, is asked as
+well. Two directories that name the same pixels give one preview.
+
+The standard's sample of Annex A.1 stores its picture in 96 strips of 5
+rows, one after the other, and its thumbnail in one strip. [1] (Tables
+39 and 40, pp. 182 to 185) **[P]** The D810 file stores each in one
+strip of exactly its size's length
+([section 1.3](#13-one-file-a-d810-wrote)). **[F]**
+
+### 4.2 What the rule leaves out
+
+No measured file is stored in any of these ways, so each gives no
+preview, and the file still opens with its other previews:
+
+- **A picture in YCbCr.** A caller would have to convert it to show
+  it. The four points take such a file for a picture
+  ([section 2.2](#22-the-four-points)). **[I]**
+- **Strips that are not one run**, with a gap between two of them or
+  listed out of order. A caller would have to join them. **[I]**
+- **Planes of one sample each**, PlanarConfiguration 2, which TIFF 6.0
+  does not recommend for interchange. [2] (Section 8, p. 38) **[P]**
+
+The color profile a TIFF picture may embed is not carried with the
+preview. The metadata gives the picture's color space.

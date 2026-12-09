@@ -85,10 +85,12 @@ pub enum Format {
     /// of another kind, such as a compressed or a 16-bit one, is not of
     /// this format.
     ///
-    /// Its previews are the JPEGs it holds: from a Nikon camera that
-    /// writes one, such as the D810, the small preview of its MakerNote.
-    /// Its picture and its thumbnail are plain pixels, which are not
-    /// previews, so a file that holds no JPEG has none.
+    /// Its previews are its picture and its thumbnail, as the pixels the
+    /// file stores ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)),
+    /// and the JPEGs it holds: from a Nikon camera that writes one, such as
+    /// the D810, the small preview of its MakerNote. A picture in YCbCr, in
+    /// planes of one sample each, or in strips that do not follow one
+    /// another, is no preview, and the file still opens.
     ///
     /// Its metadata is read as a JPEG's: what its standard tags record,
     /// and, from a Nikon or a Sony camera, what its MakerNote adds. Its

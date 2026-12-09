@@ -11,21 +11,26 @@
 //! as it is, under Nikon's, Sony's and another Make, with the
 //! NewSubfileType 0 an editor writes, in YCbCr, and with a Make longer
 //! than the cap on one value. Its metadata is its standard tags', with
-//! the XMP packet of its first directory. Under Nikon's Make its
-//! MakerNote is read: its small JPEG is the file's one preview, its focus
-//! point is kept when its frame has the picture's shape, and its JPEG
-//! quality and compression are not the file's, which holds no JPEG the
-//! camera wrote. The entries list the tree, then the MakerNote.
+//! the XMP packet of its first directory. Its thumbnail and its picture
+//! are previews in `PreviewFormat::Rgb8`, whose bytes are the pixels as
+//! built; a picture in YCbCr is none. Under Nikon's Make its MakerNote is
+//! read: its small JPEG is a preview too, its focus point is kept when
+//! its frame has the picture's shape, and its JPEG quality and
+//! compression are not the file's, which holds no JPEG the camera wrote.
+//! The entries list the tree, then the MakerNote.
 
 mod support;
 
 use std::io::Cursor;
 
-use raw_files::{CameraFile, Directory, Format, Limits, Options, Point, PreviewFormat, Size, Xmp};
+use raw_files::{
+    CameraFile, Directory, Format, Limits, Options, Orientation, Point, Preview, PreviewFormat,
+    Size, Xmp,
+};
 use support::nef::{PREVIEW_JPEG, Z9_FOCUS_CENTER, Z9_FOCUS_FRAME};
 use support::nikon_tiff::{NIKON, nikon_tiff};
 use support::size_of;
-use support::tiff_picture::{self, PICTURE};
+use support::tiff_picture::{self, PICTURE, PICTURE_AT, THUMBNAIL, pattern};
 use support::xmp_packets;
 
 /// The NewSubfileType tag: 0 marks the full-resolution image.
@@ -36,6 +41,9 @@ const PHOTOMETRIC_INTERPRETATION: u16 = 0x0106;
 
 /// The XMP tag of IFD0, a packet of type BYTE.
 const XMP: u16 = 0x02BC;
+
+/// The Orientation tag: 6 to turn the image a quarter clockwise.
+const ORIENTATION: u16 = 0x0112;
 
 /// A picture of the shape of the Z 9's focus frame, 3:2, small enough to
 /// build quickly.
@@ -49,6 +57,23 @@ fn size((width, height): (u32, u32)) -> Size {
 /// The file `bytes` opened from a reader.
 fn open(bytes: Vec<u8>) -> CameraFile<Cursor<Vec<u8>>> {
     CameraFile::from_reader(Cursor::new(bytes)).expect("a TIFF picture opens")
+}
+
+/// The format and the size of each of `previews`, in order.
+fn shapes(previews: &[Preview]) -> Vec<(PreviewFormat, Size)> {
+    previews
+        .iter()
+        .map(|preview| (preview.format(), preview.size()))
+        .collect()
+}
+
+/// The thumbnail's and the picture's previews, as the sample of a picture
+/// of `picture` gives them.
+fn pixels(picture: (u32, u32)) -> [(PreviewFormat, Size); 2] {
+    [
+        (PreviewFormat::Rgb8, size(THUMBNAIL)),
+        (PreviewFormat::Rgb8, size(picture)),
+    ]
 }
 
 /// Checks what every TIFF picture gives, whatever it holds: its format,
@@ -73,17 +98,73 @@ fn a_nikon_picture_gives_its_makernotes_jpeg_and_focus_point() {
         Options::new().from_reader(Cursor::new(bytes)).unwrap(),
     ] {
         assert_a_picture(&file, THREE_BY_TWO, "Nikon");
+        // The picture is smaller than the MakerNote's JPEG.
         let previews = file.previews();
-        assert_eq!(previews.len(), 1, "{previews:?}");
-        assert_eq!(previews[0].format(), PreviewFormat::Jpeg);
-        assert_eq!(previews[0].size(), size_of(PREVIEW_JPEG));
-        assert_eq!(previews[0].byte_range(), jpeg);
+        let [thumbnail, picture] = pixels(THREE_BY_TWO);
+        assert_eq!(
+            shapes(previews),
+            [
+                thumbnail,
+                picture,
+                (PreviewFormat::Jpeg, size_of(PREVIEW_JPEG))
+            ]
+        );
+        assert_eq!(previews[2].byte_range(), jpeg);
         let focus = file.metadata().focus().expect("the AFInfo2's point");
         assert_eq!(focus.frame(), size(Z9_FOCUS_FRAME));
         let (x, y) = Z9_FOCUS_CENTER;
         assert_eq!(focus.center(), Point { x, y });
         assert_eq!(file.metadata().camera().recorded_model(), Some("NIKON Z 9"));
     }
+}
+
+#[test]
+fn a_tiff_pictures_largest_preview_is_its_picture_in_rgb8() {
+    let file = open(tiff_picture::sample("DSCompany", "Example").bytes());
+    let picture = file.largest_preview().expect("the picture is a preview");
+    assert_eq!(picture.format(), PreviewFormat::Rgb8);
+    assert_eq!(picture.size(), size(PICTURE));
+    assert_eq!(picture.byte_range().start, u64::from(PICTURE_AT));
+    assert_eq!(file.read_preview(&picture).unwrap(), pattern(PICTURE));
+}
+
+#[test]
+fn a_tiff_picture_gives_its_thumbnail_and_its_picture_smallest_first() {
+    let mut sample = tiff_picture::sample("DSCompany", "Example");
+    sample
+        .builder
+        .remove(sample.ifd0, ORIENTATION)
+        .short(sample.ifd0, ORIENTATION, &[6]);
+    let file = open(sample.bytes());
+    let previews = file.previews();
+    assert_eq!(shapes(previews), pixels(PICTURE));
+    let mut buf = Vec::new();
+    for (preview, pixels) in previews.iter().zip([THUMBNAIL, PICTURE]) {
+        // IFD1 has no Orientation: IFD0's holds for every preview.
+        assert_eq!(preview.orientation(), Orientation::Rotate90);
+        let (width, height) = pixels;
+        assert_eq!(preview.byte_len(), u64::from(width * height * 3));
+        file.read_preview_into(preview, &mut buf).unwrap();
+        assert_eq!(buf, pattern(pixels), "{pixels:?}");
+    }
+}
+
+#[test]
+fn a_nikon_pictures_makernote_jpeg_lies_between_its_thumbnail_and_its_picture() {
+    let (bytes, jpeg) = nikon_tiff(PICTURE);
+    let file = open(bytes);
+    let previews = file.previews();
+    let [thumbnail, picture] = pixels(PICTURE);
+    assert_eq!(
+        shapes(previews),
+        [
+            thumbnail,
+            (PreviewFormat::Jpeg, size_of(PREVIEW_JPEG)),
+            picture
+        ]
+    );
+    assert_eq!(previews[1].byte_range(), jpeg);
+    assert_eq!(file.read_preview(&previews[2]).unwrap(), pattern(PICTURE));
 }
 
 #[test]
@@ -103,7 +184,6 @@ fn a_picture_of_another_shape_than_the_makernotes_frame_gives_no_focus_point() {
     let file = open(bytes);
     assert_a_picture(&file, PICTURE, "4:3");
     assert_eq!(file.metadata().focus(), None);
-    assert_eq!(file.previews().len(), 1);
 }
 
 #[test]
@@ -130,9 +210,8 @@ fn a_picture_of_each_make_opens_as_tiff_with_its_standard_tags() {
     ] {
         let file = open(tiff_picture::sample(make, model).bytes());
         assert_a_picture(&file, PICTURE, make);
-        // No MakerNote, and a picture and a thumbnail of plain pixels: no
-        // preview.
-        assert!(file.previews().is_empty(), "{make}");
+        // No MakerNote: the thumbnail and the picture alone.
+        assert_eq!(shapes(file.previews()), pixels(PICTURE), "{make}");
         let camera = file.metadata().camera();
         assert_eq!(camera.recorded_make(), Some(make));
         assert_eq!(camera.recorded_model(), Some(model));
@@ -156,7 +235,10 @@ fn a_picture_marked_as_the_full_resolution_image_has_no_raw_size() {
     // carries too.
     let mut sample = tiff_picture::sample(NIKON, "NIKON D810");
     sample.builder.long(sample.ifd0, NEW_SUBFILE_TYPE, &[0]);
-    assert_a_picture(&open(sample.bytes()), PICTURE, "NewSubfileType 0");
+    let file = open(sample.bytes());
+    assert_a_picture(&file, PICTURE, "NewSubfileType 0");
+    // It is still the picture, and a preview.
+    assert_eq!(shapes(file.previews()), pixels(PICTURE));
 }
 
 #[test]
@@ -166,7 +248,10 @@ fn a_picture_in_ycbcr_opens_as_tiff() {
         .builder
         .remove(sample.ifd0, PHOTOMETRIC_INTERPRETATION)
         .short(sample.ifd0, PHOTOMETRIC_INTERPRETATION, &[6]);
-    assert_a_picture(&open(sample.bytes()), PICTURE, "YCbCr");
+    let file = open(sample.bytes());
+    assert_a_picture(&file, PICTURE, "YCbCr");
+    // Pixels in YCbCr are no preview; the thumbnail, in RGB, is one.
+    assert_eq!(shapes(file.previews()), [pixels(PICTURE)[0]]);
 }
 
 #[test]

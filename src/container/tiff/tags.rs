@@ -124,6 +124,10 @@ pub(crate) const SAMPLES_PER_PIXEL: u16 = crate::tags::tiff::SAMPLES_PER_PIXEL;
 /// strip (StripByteCounts).
 pub(crate) const STRIP_BYTE_COUNTS: u16 = crate::tags::tiff::STRIP_BYTE_COUNTS;
 
+/// Whether a pixel's samples lie together, 1, or each sample in a plane of
+/// its own, 2 (PlanarConfiguration): 1 when the tag is missing.
+pub(crate) const PLANAR_CONFIGURATION: u16 = crate::tags::tiff::PLANAR_CONFIGURATION;
+
 /// The name and version of the firmware or program that wrote the file, as
 /// text (Software), read from IFD0. A camera writes its firmware version
 /// there, such as `Ver.01.00`, and a program that rewrites the file its own

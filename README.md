@@ -21,7 +21,8 @@ The [roadmap](docs/ROADMAP.md) says what comes next.
 ## What it does
 
 - **Previews.** The JPEG previews a file holds, read without touching
-  the raw data, with the orientation to show them upright.
+  the raw data, and a TIFF picture's own pixels, with the orientation to
+  show them upright.
 - **Metadata.** When and where the picture was taken, the camera and
   the lens, the exposure, and how the camera was set. Each maker's
   settings keep its own names, such as Nikon's Picture Control or
@@ -48,8 +49,10 @@ and which files give it.
   the ARW files of the Sony-built Hasselblad bodies.
 - **JPEG**, as a camera writes it beside its raw file or instead of it.
 - **TIFF**, the uncompressed picture some cameras write in place of a
-  JPEG: 8-bit RGB or YCbCr in strips, from any maker. Its JPEG previews
-  are read; its own pixels are not previews yet.
+  JPEG: 8-bit RGB or YCbCr in strips, from any maker. Its picture and
+  its thumbnail are previews, as the pixels the file stores, when they
+  are RGB with each pixel's samples together, in one run of strips, and
+  so are the JPEGs it holds.
 
 Any other file, a DNG among them, is refused with an error. A TIFF of
 another form, such as an editor's 16-bit export, is refused too, but

@@ -1021,12 +1021,29 @@ does. An entry that can break a caller opens with **Breaking:**.
   - Its metadata is read as a JPEG's: the standard tags and, from a
     Nikon or a Sony camera, the MakerNote. The image size is the
     picture's, and there is no raw size.
-  - Its previews are the JPEGs it holds, such as the small one in a
-    Nikon MakerNote. Its own picture and thumbnail are plain pixels,
-    which are not previews.
+  - Its previews are its picture and its thumbnail, as the pixels the
+    file stores (`PreviewFormat::Rgb8`), and the JPEGs it holds, such as
+    the small one in a Nikon MakerNote. A picture in YCbCr, in planes of
+    one sample each, or in strips that do not follow one another, is no
+    preview, and the file still opens.
   - A compressed, 16-bit or tiled TIFF is no TIFF picture. It is refused
     as before, but under a Nikon or a Sony Make it is still taken for a
     NEF or an ARW ([#303](https://github.com/kuolas/raw-files/issues/303)).
+- `PreviewFormat::Rgb8` is a preview of pixels, as the file stores them,
+  where every preview was a JPEG stream
+  ([#302](https://github.com/kuolas/raw-files/issues/302)):
+  - its bytes are rows from the top, each pixel its red, green and blue
+    bytes, with no padding, so its byte length is its width times its
+    height times 3;
+  - its size is the one its directory gives, which that length bears
+    out;
+  - `Preview::byte_range` gives where the pixels lie in the file, as it
+    does for a JPEG. raw-files neither builds nor converts any bytes.
+
+  A TIFF picture's picture and thumbnail are such previews. A program
+  that saves a preview to a file encodes the pixels first, with an
+  image library: the `image` crate's `RgbImage::from_raw` takes them as
+  they are.
 
 ### Changed
 
@@ -1165,6 +1182,24 @@ does. An entry that can break a caller opens with **Breaking:**.
   ARW is now told from a picture by what its directories describe, not
   by the Make alone. A program that took every file that opens for a
   raw file should ask `Format::is_raw`.
+- **Breaking:** `PreviewFormat::mime_type` and `PreviewFormat::extension`
+  return `Option<&'static str>`, `None` for pixels, which are no file of
+  their own ([#302](https://github.com/kuolas/raw-files/issues/302)).
+  A JPEG stream still gives `image/jpeg` and `jpg`. Not every preview is
+  a JPEG stream any more: a TIFF picture's largest preview is its
+  pixels, so a program that saved the largest preview as a `.jpg` asks
+  `Preview::format` first. A program that saved every preview under its
+  extension saves only those that have one, and hands pixels to an image
+  library:
+
+  ```rust
+  // 0.10.0
+  let name = format!("preview.{}", preview.format().extension());
+  // 0.11.0
+  if let Some(extension) = preview.format().extension() {
+      let name = format!("preview.{extension}");
+  }
+  ```
 - A tag that raw-files reads only at an exact count is now skipped,
   unread, when it holds another count
   ([#109](https://github.com/kuolas/raw-files/issues/109)). A tag of

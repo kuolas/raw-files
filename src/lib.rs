@@ -23,7 +23,7 @@
 //! | What | Method | Type |
 //! |---|---|---|
 //! | The previews | [`CameraFile::previews`], [`CameraFile::largest_preview`], [`CameraFile::preview_at_least`] | [`Preview`] |
-//! | A preview's bytes | [`CameraFile::read_preview`], [`CameraFile::read_preview_into`] | bytes |
+//! | A preview's bytes, a JPEG stream or pixels | [`CameraFile::read_preview`], [`CameraFile::read_preview_into`] | bytes, as [`PreviewFormat`] says |
 //! | What the camera recorded about the picture | [`CameraFile::metadata`] | [`Metadata`] |
 //! | Every entry of the file's TIFF directories | [`CameraFile::entries`] | [`Entries`] of [`Entry`] |
 //! | One entry, by its directory and a tag of [`tags`] | [`Entries::entry`] | [`Entry`] |
@@ -379,8 +379,9 @@
 //!   names Nikon or Sony, and a TIFF picture opens as TIFF whatever its
 //!   Make. [`Format::from_extension`] serves file pickers and
 //!   folder scans, which choose before opening anything.
-//! - **Opening reads little.** It reads the structure and each preview's
-//!   frame header, a few blocks through a cache rather than the whole file.
+//! - **Opening reads little.** It reads the structure, each JPEG preview's
+//!   frame header and where a preview of pixels lies, a few blocks through
+//!   a cache rather than the whole file.
 //!   A preview's bytes are read only when asked for. Listing the entries
 //!   reads nothing more. [`CameraFile::read_value`] and
 //!   [`CameraFile::read_deciphered_value`] read a value each time it is

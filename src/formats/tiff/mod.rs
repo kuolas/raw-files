@@ -21,11 +21,15 @@
 //!   [`picture::metadata`] sets the picture's own size, IFD0's, and keeps
 //!   the focus points only when their frame has the picture's shape.
 //! - `parse` then reads IFD0's XMP packet and IIM block, as in a raw file,
-//!   and checks the JPEGs the tree and the MakerNote declare.
+//!   checks the JPEGs the tree and the MakerNote declare, and offers the
+//!   pixels of the picture and of the thumbnail as previews.
 //!
 //! A TIFF picture's own pixels, the picture in IFD0 and the thumbnail in
-//! IFD1, are not JPEG streams, and are not previews. So a file whose
-//! MakerNote holds no JPEG has none.
+//! IFD1, are previews in [`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)
+//! when each lies in the file as one run of 8-bit RGB pixels
+//! ([`tiff_previews::pixel_preview`]). A picture in YCbCr, in planes of
+//! one sample each, or in strips that are not one run, is no preview, and
+//! the file still opens.
 //!
 //! Damage costs only what it touches, as in a raw file. A MakerNote that
 //! does not hold together costs what it would have given, and an XMP
@@ -92,8 +96,12 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 ///   resource 1028 of its tag 0x8649 ([`tiff_iim`]).
 /// - **The previews** are the JPEGs the tree's IFDs declare and the
 ///   MakerNote's own ([`picture::MakerNote::preview_candidate`]), found as
-///   in a raw file ([`tiff_previews::find`]): each checked as every preview
-///   is, and shown upright by IFD0's orientation.
+///   in a raw file ([`tiff_previews::find`]), and the pixels: IFD0's
+///   picture, whatever its NewSubfileType says
+///   ([`tiff_previews::pixel_preview`]), and those of the tree's other
+///   IFDs that are not raw data, the thumbnail among them
+///   ([`tiff_previews::tree_pixel_previews`]). Each is shown upright by
+///   IFD0's orientation, and a position gives one preview.
 /// - **The entries** are those of every directory of the tree, then the
 ///   MakerNote's, or the MakerNote IFD listed as skipped.
 /// - **The cipher** of the records the MakerNote hides is its maker's,
@@ -125,7 +133,12 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
     };
     metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
     let candidate = found.and_then(|makernote| makernote.preview_candidate());
-    let previews = tiff_previews::find(src, tree, candidate.as_slice(), limits)?;
+    let mut previews = tiff_previews::find(src, tree, candidate.as_slice(), limits)?;
+    let orientation = tiff_previews::orientation(tree);
+    let picture = tiff_previews::pixel_preview(src, tree.ifd0(), orientation)?;
+    tiff_previews::add_new(&mut previews, picture);
+    let pixels = tiff_previews::tree_pixel_previews(src, tree, orientation)?;
+    tiff_previews::add_new(&mut previews, pixels);
     let mut entries = Entries::of_tree(tree);
     match &makernote {
         Lookup::Found(makernote) => makernote.add_entries(&mut entries),

@@ -113,18 +113,23 @@ prints every total first, then fails when:
 
 - something inside the folder cannot be listed;
 - the folder holds no file of a format raw-files reads;
-- a file does not open, or has no preview. Three cases are counted, not
-  failed:
+- a file does not open, has no preview or cannot read its largest. Four
+  cases are counted, not failed:
   - a file named `.tif` or `.tiff` that raw-files refuses as a file of
     an unknown format, which is no TIFF picture: a raw file of another
     maker, or an editor's export of 16 bits;
-  - a file that opens as TIFF and has no preview, since its own pixels
-    are not previews;
+  - a file that opens as TIFF whose picture is not among its previews:
+    a picture in YCbCr, in planes of one sample each, or in strips that
+    do not follow one another, is no preview;
+  - a largest preview longer than the default cap on preview bytes,
+    which reading it under the default limits refuses: a TIFF picture's
+    pixels, or a JPEG file, which is its own largest preview;
   - a file named `.tif` or `.tiff` that opens as a raw format and has no
     preview, as an editor's export of 16 bits under a Nikon or a Sony
     Make does, which raw-files still takes for a raw file
     ([#303](https://github.com/kuolas/raw-files/issues/303));
-- a file's largest preview is not a whole JPEG;
+- a file's largest preview is not a whole JPEG, or, when it is pixels,
+  not exactly its width times its height times 3 bytes;
 - a value of a file's entries cannot be read;
 - the metadata or the focus point of a file breaks one of the checks;
 - a camera's shutter count or mechanical shutter's count, over at

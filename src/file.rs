@@ -27,10 +27,11 @@ use crate::preview::{self, Preview};
 /// fetch a preview's bytes or an entry's value from.
 ///
 /// It opens the camera files raw-files reads: RAW files, such as Nikon's
-/// NEF and Sony's ARW, and the JPEG files cameras write beside them or
-/// instead of them. [`format`](Self::format) says which a file is, and
-/// [`Format::is_raw`] whether it holds raw data. A JPEG file is one of its
-/// own previews, its whole byte range.
+/// NEF and Sony's ARW, and the JPEG and TIFF pictures cameras write beside
+/// them or instead of them. [`format`](Self::format) says which a file is,
+/// and [`Format::is_raw`] whether it holds raw data. A JPEG file is one of
+/// its own previews, its whole byte range. A TIFF picture's picture is one
+/// of its previews too, as the pixels the file stores.
 ///
 /// Opening reads only the file's structure, through a cache of 64 KiB
 /// blocks, so a few blocks rather than the whole file, and finds the
@@ -57,7 +58,8 @@ use crate::preview::{self, Preview};
 /// # Examples
 ///
 /// Save the smallest preview that fills a 1024 × 768 box, with the
-/// orientation it must be shown in:
+/// orientation it must be shown in, when it is a JPEG stream or another
+/// format with a file of its own:
 ///
 /// ```no_run
 /// use std::fs;
@@ -71,9 +73,13 @@ use crate::preview::{self, Preview};
 ///         println!("no previews");
 ///         return Ok(());
 ///     };
+///     let Some(extension) = preview.format().extension() else {
+///         println!("a preview of pixels, which an image library encodes");
+///         return Ok(());
+///     };
 ///     let mut bytes = Vec::new();
 ///     file.read_preview_into(&preview, &mut bytes)?;
-///     fs::write("preview.jpg", &bytes)?;
+///     fs::write(format!("preview.{extension}"), &bytes)?;
 ///     println!(
 ///         "{} pixels. To show it upright: {}",
 ///         preview.size(),
@@ -216,7 +222,10 @@ impl<R: Read + Seek> CameraFile<R> {
     /// The file's previews, smallest first: by pixel area, then by byte
     /// length.
     ///
-    /// A RAW file's are the JPEG images the camera embedded in it. A JPEG
+    /// A RAW file's are the JPEG images the camera embedded in it. A TIFF
+    /// picture's are its picture and its thumbnail, as the pixels the file
+    /// stores ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)), and
+    /// the JPEGs it holds, such as the preview in a Nikon MakerNote. A JPEG
     /// file's are the smaller copies of the picture it carries, and the
     /// file itself:
     ///
@@ -234,9 +243,16 @@ impl<R: Read + Seek> CameraFile<R> {
     /// thumbnail of a class. Which is which is read from the type the list
     /// gives each image.
     ///
-    /// Empty when the file holds no preview the library can show. The sizes
-    /// are measured from each preview's own data, not taken from the tags
-    /// that describe it.
+    /// A preview longer than [`Limits::max_preview_bytes`] is listed all
+    /// the same, as the file holds it: reading it fails with
+    /// [`LimitExceeded`](crate::ErrorKind::LimitExceeded) until the cap is
+    /// raised.
+    ///
+    /// Empty when the file holds no preview the library can show. A JPEG
+    /// preview's size is measured from its own data, not taken from the
+    /// tags that describe it. A preview of pixels has its directory's size,
+    /// which the length of its pixels bears out
+    /// ([`Preview::size`]).
     ///
     /// # Examples
     ///

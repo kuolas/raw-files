@@ -22,9 +22,15 @@ that files can establish. Part 2 lists sources that were not read. Part
   not known. **[I]**
 - **A picture in YCbCr.** The standard defines one, and no file read
   holds one. The four points take it for a picture by its
-  PhotometricInterpretation alone. **[P]** **[I]**
+  PhotometricInterpretation alone, and its picture is no preview
+  ([container-and-metadata.md, section 4.2](container-and-metadata.md#42-what-the-rule-leaves-out)).
+  A camera's file in YCbCr would say whether converting it is worth a
+  preview. **[P]** **[I]**
 - **A picture in more than one strip from a camera.** The standard's
-  sample has 96 strips, and the D810 file one. **[P]** **[F]**
+  sample has 96 strips, one after the other, and the D810 file one.
+  Whether a camera ever leaves a gap between strips, or lists them out
+  of order, which costs the picture's preview, is not known from a
+  file. **[P]** **[F]** **[I]**
 - **Size tags in a camera's picture.** The standard says an
   uncompressed file has neither PixelXDimension nor PixelYDimension,
   and the D810 file has neither. A camera that writes them with another
@@ -63,6 +69,11 @@ that files can establish. Part 2 lists sources that were not read. Part
   points name no maker, so that a TIFF picture can open whatever its
   Make, as a JPEG does
   ([#302](https://github.com/kuolas/raw-files/issues/302)).
+- **A TIFF picture's pixels are previews.** The picture and the
+  thumbnail are offered as the pixels the file stores,
+  `PreviewFormat::Rgb8`, when each is 8-bit RGB in one run
+  ([container-and-metadata.md, section 4](container-and-metadata.md#4-pixels-as-previews);
+  [#302](https://github.com/kuolas/raw-files/issues/302)).
 - **A file's name does not decide.** 14 public raw files that pass the
   first two points are named `.tif`
   ([container-and-metadata.md, section 2.4](container-and-metadata.md#24-the-measurement)).
