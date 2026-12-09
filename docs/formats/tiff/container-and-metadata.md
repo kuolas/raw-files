@@ -1,22 +1,21 @@
 # TIFF pictures: the container and the metadata
 
-What a TIFF picture is, and how raw-files tells one from a raw file.
-Back to [the TIFF overview](README.md).
+What a TIFF picture is, how raw-files tells one from a raw file, and
+what it reads from one. Back to [the TIFF overview](README.md).
 
 Claims carry the confidence tags of the TIFF notes
 ([README](README.md#confidence-tags)), which also says how files are
 cited. Numbers in brackets point to the
 [Sources](licenses-and-references.md#sources) of the references page.
 
-raw-files refuses a TIFF picture as a file of an unknown format. Reading
-one is planned
-([#302](https://github.com/kuolas/raw-files/issues/302)); this page
-will then say what raw-files reads from it.
+raw-files opens a TIFF picture as `Format::Tiff`, whatever camera wrote
+it ([#302](https://github.com/kuolas/raw-files/issues/302)).
 
 ## Contents
 
 1. [The Exif uncompressed file](#1-the-exif-uncompressed-file)
 2. [How a picture is told from a raw file](#2-how-a-picture-is-told-from-a-raw-file)
+3. [What raw-files reads](#3-what-raw-files-reads)
 
 ## 1. The Exif uncompressed file
 
@@ -119,7 +118,8 @@ maker keeps one too
 
 A NEF and an ARW are TIFF files. raw-files takes a TIFF file for a NEF
 when the Make of its first IFD starts with `NIKON`, and for an ARW when
-it starts with `SONY`, unless the file is a DNG. A TIFF picture carries
+it starts with `SONY`, unless the file is a DNG or a picture (section
+2.2). A TIFF picture carries
 its camera's Make too. So the Make cannot tell a camera's picture from
 its raw file, and what the IFDs describe must.
 
@@ -130,8 +130,9 @@ Make, and under `SONY` as an ARW
 
 ### 2.2 The four points
 
-A TIFF file is a picture when all four hold. A NEF or an ARW is claimed
-only when its file is no picture.
+A TIFF file is a picture when all four hold. raw-files then opens it as
+`Format::Tiff`, whatever its Make. A NEF or an ARW is claimed only when
+its file is no picture, so no file is taken for two formats.
 
 1. **It is not a DNG.** A DNG holds DNGVersion in its first IFD, and is
    a raw file by that tag.
@@ -158,7 +159,11 @@ only when its file is no picture.
    both, equal the first IFD's width and height.**
 
 raw-files asks point 4 before point 3: its two tags are held in their
-entries, so it reads nothing more from the file.
+entries, so it reads nothing more from the file. The NEF and ARW
+readers ask the four points before they read the Make, so that a
+picture opens as TIFF even when its Make is too long to read. In a NEF
+or an ARW, the first IFD fails point 2 on tags held in their entries,
+such as NewSubfileType, so asking costs no read.
 
 Each point has its reason:
 
@@ -263,8 +268,8 @@ Canon ones are named `.tif`.
   small picture. **[I]**
 - **A TIFF of several pictures**, such as a scan of several pages. A
   second full-resolution IFD is raw data to point 3, so the file is no
-  picture. Under a Nikon or a Sony Make it is claimed as a raw file.
-  **[I]**
+  picture. Under a Nikon or a Sony Make it is claimed as a raw file,
+  and under another Make it is refused. **[I]**
 - **An editor's export that is not stored as a camera stores a
   picture**: 16-bit samples, compressed pixels, or an alpha channel.
   It fails point 2, so under a Nikon or a Sony Make it is claimed as a
@@ -276,16 +281,69 @@ Canon ones are named `.tif`.
   section 2.4 holds the tag in its first IFD. **[F]**
 - **Damage that takes out both marks of a raw file.** A NEF whose first
   IFD loses its NewSubfileType entry to damage, and whose SubIFDs the
-  walk cannot follow, passes all four points and is refused. **[I]**
+  walk cannot follow, passes all four points. It opens as a TIFF
+  picture of its small first image, with the NEF's metadata and its
+  MakerNote's JPEG. **[I]**
 - **An IFD the walk does not reach** is not asked by point 3: one behind
   a damaged link, or deeper than the caller's `Limits` let the walk go.
   A raw file that only point 3 refuses, as the Mamiya ZD file, then
-  passes. **[I]**
+  passes, and opens as a small TIFF picture. **[I]**
 - **A picture whose Exif IFD keeps the size tags of another picture**,
   as an editor may leave them after scaling the pixels. Point 4 refuses
-  it. **[I]**
+  it: under a Nikon or a Sony Make it is claimed as a raw file, and
+  under another Make it is refused. **[I]**
 - **No camera's TIFF picture went through the four points.** The D810
   file's directories were read by a script
   ([section 1.3](#13-one-file-a-d810-wrote)), and raw-files did not
   open the file
   ([open-questions.md](open-questions.md#1-facts-to-establish-from-files)).
+
+## 3. What raw-files reads
+
+raw-files reads a TIFF picture as it reads a JPEG: the same metadata,
+the same entries, and the JPEGs it holds as previews. The record on
+picture files decides what each gives
+([ADR014](../../architecture-decisions/adr014-jpeg-files-as-a-format-of-their-own.md)).
+The tests check each point on built files
+([test-data.md](test-data.md#2-the-built-files)).
+
+### 3.1 The metadata
+
+- **The standard tags** of IFD0 and the Exif and GPS IFDs, read as in a
+  raw file: the camera, the capture time, the exposure, the lens, the
+  orientation and the rest.
+- **The image size is the picture's**: the first IFD's ImageWidth and
+  ImageLength, as the four points read them. The Exif IFD's
+  PixelXDimension and PixelYDimension are not read, as in a JPEG.
+- **No raw size**, no raw bit depth and no raw compression. A picture
+  whose first IFD records NewSubfileType 0 says it is the
+  full-resolution image, as raw data does, and still has no raw size.
+- **The MakerNote** is read by the reader of the maker IFD0's Make
+  names, Nikon's or Sony's, as in a JPEG. It adds what it records and
+  the standard tags lack. A MakerNote of another maker is not read.
+- **No JPEG quality or JPEG compression.** A TIFF picture holds no JPEG
+  the camera wrote. Its MakerNote may still record the camera's JPEG
+  setting, which is not the file's. **[I]**
+- **The focus point** comes from the MakerNote, and is kept only when
+  its frame has the picture's shape, as in a JPEG. An export cut to
+  another shape gives none.
+- **The XMP packet** of IFD0's tag 0x02BC, and **the IIM block** of
+  IFD0's tag 0x83BB, or else of Photoshop's resources in tag 0x8649,
+  are read as in a NEF. The D810 file holds an XMP packet there
+  ([section 1.3](#13-one-file-a-d810-wrote)). **[F]**
+
+### 3.2 The previews
+
+- **The JPEGs the file holds** are its previews: those its IFDs
+  declare, and the one in a Nikon MakerNote's PreviewIFD. The D810
+  file holds one of 640 by 424 there. **[F]** Each is checked as every
+  preview is, and takes IFD0's orientation.
+- **The picture and the thumbnail are not previews.** They are plain
+  pixels, and a preview is a JPEG stream. So a file whose MakerNote
+  holds no JPEG, as the standard's sample, has no preview.
+
+### 3.3 The entries
+
+The entries are those of every IFD of the tree, then those of the
+MakerNote's IFDs, as in a NEF. A MakerNote IFD that cannot be read is
+listed as skipped.

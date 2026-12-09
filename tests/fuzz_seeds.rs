@@ -15,8 +15,10 @@
 //!
 //! - files built in code: for `open`, the NEF layouts of
 //!   `tests/support/nef.rs`, a NEF file whose menu settings come from a Z 9
-//!   menu block, and the files of each generation of Sony's family of
-//!   `tests/support/arw.rs`; for `jpeg_segments`, the JPEG files
+//!   menu block, the files of each generation of Sony's family of
+//!   `tests/support/arw.rs`, and a TIFF picture with a Nikon MakerNote of
+//!   `tests/support/nikon_tiff.rs`, big-endian only, as the Exif
+//!   standard's sample is; for `jpeg_segments`, the JPEG files
 //!   of `tests/support/jpeg_files.rs`, all but the RX100 IV's and the
 //!   ILCE-6000's. Each is in both byte orders, but the two JPEG files with
 //!   neither a TIFF structure nor an MPF index;
@@ -69,8 +71,13 @@ use support::nef::{
     d1h_file, d1h_file_with, d300_file, z6iii_file, z9_file, z9_menu_block_file,
     z9_menu_block_file_with,
 };
+use support::nikon_tiff::nikon_tiff;
 use support::tiff_builder::{ORDERS, Order, TiffBuilder};
 use support::{iim_blocks, xmp_packets};
+
+/// The picture's size in the TIFF picture's seed: 16 by 10 pixels, 480
+/// bytes, where the standard's sample takes 921,600.
+const TIFF_SEED_PICTURE: (u32, u32) = (16, 10);
 
 /// A layout built in code, once: the stem and extension of its file names,
 /// and a builder for the fixture in a given byte order.
@@ -92,10 +99,11 @@ fn in_both_orders(layouts: &[Layout]) -> Vec<(String, Vec<u8>)> {
     seeds
 }
 
-/// The RAW fixtures as starting inputs for the `open` target: each file
-/// name with the bytes of the fixture it holds, in both byte orders for
-/// those built in code, and once for the three stripped Z 9 files and the
-/// three stripped D600 frames.
+/// The RAW fixtures and a TIFF picture as starting inputs for the `open`
+/// target: each file name with the bytes of the fixture it holds, in both
+/// byte orders for those built in code but the TIFF picture, and once for
+/// the TIFF picture, the three stripped Z 9 files and the three stripped
+/// D600 frames.
 fn open_seeds() -> Vec<(String, Vec<u8>)> {
     let mut seeds = in_both_orders(&[
         ("nikon-z9", "nef", |order| z9_file(order, 1).bytes),
@@ -118,6 +126,13 @@ fn open_seeds() -> Vec<(String, Vec<u8>)> {
         ("sony-a100", "arw", |order| a100_file(order).0.bytes),
         ("nikon-z9-menu-block", "nef", z9_menu_block_file),
     ]);
+    // A TIFF picture, laid out as the Exif standard's sample, which is
+    // big-endian, so in one byte order only. Its picture is small, so that
+    // the seed is: the MakerNote and its JPEG are what the target needs.
+    seeds.push((
+        "tiff-picture-nikon.tif".to_owned(),
+        nikon_tiff(TIFF_SEED_PICTURE).0,
+    ));
     // Real files, so in one byte order only, and under the names they are
     // committed by.
     for name in [Z9_DX, Z9_1X1, Z9_PINPOINT] {
@@ -323,6 +338,17 @@ fn assert_committed(target: &str, seeds: Vec<(String, Vec<u8>)>) {
 #[test]
 fn the_open_fuzz_seeds_match_the_fixtures() {
     assert_committed("open", open_seeds());
+}
+
+/// The `open` seed of a TIFF picture opens as TIFF, with its MakerNote's
+/// JPEG as its preview: so the seed reaches the TIFF reader, and the Nikon
+/// MakerNote reader through it.
+#[test]
+fn the_tiff_picture_seed_opens_as_tiff_with_its_makernotes_jpeg() {
+    let path = seeds_dir("open").join("tiff-picture-nikon.tif");
+    let file = CameraFile::open(&path).unwrap();
+    assert_eq!(file.format(), raw_files::Format::Tiff);
+    assert_eq!(file.previews().len(), 1);
 }
 
 /// The `open` seed built with a Z 9 menu block gives its menu settings

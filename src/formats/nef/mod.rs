@@ -49,9 +49,9 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// all three hold:
 ///
 /// - it is not a DNG ([`is_dng`]);
+/// - it is not a picture ([`is_picture`]);
 /// - its IFD0's Make starts with `NIKON`, the Nikon reader's
-///   [`MAKE`](Reader::MAKE) ([`make_starts_with`]);
-/// - it is not a picture ([`is_picture`]).
+///   [`MAKE`](Reader::MAKE) ([`make_starts_with`]).
 ///
 /// Nikon writes `NIKON` on the Coolpix E5700 and P7800, and `NIKON
 /// CORPORATION` on every other body checked: the prefix covers both
@@ -63,16 +63,19 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// Nikon bodies write in place of a JPEG: both carry it. What IFD0
 /// describes does. A NEF's holds a small copy of the picture and says so,
 /// and a TIFF picture's holds the picture itself
-/// (`docs/formats/tiff/container-and-metadata.md`, section 2). The Make
-/// is asked first, so a file of another maker costs what it did.
+/// (`docs/formats/tiff/container-and-metadata.md`, section 2). The
+/// picture is asked before the Make, so that a picture is read as TIFF
+/// whatever its Make, even one too long to read. That costs a NEF no
+/// read: its IFD0 fails on tags held in their entries, NewSubfileType
+/// among them, before any value is read.
 ///
 /// # Errors
 ///
 /// As for [`make_starts_with`] and [`is_picture`].
 fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
     Ok(!is_dng(tree)
-        && make_starts_with(src, tree, nikon::MakerNote::MAKE)?
-        && !is_picture(src, tree)?)
+        && !is_picture(src, tree)?
+        && make_starts_with(src, tree, nikon::MakerNote::MAKE)?)
 }
 
 /// Reads the previews, the metadata and the entries of a NEF file that

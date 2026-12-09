@@ -211,14 +211,14 @@ pub fn jpeg_segments(data: &[u8]) {
     photoshop_resources(&resources);
 }
 
-/// Opens `data` as a camera file, a RAW file or a JPEG, as a caller would,
-/// with the default options, then asks it everything the handle answers:
-/// its format, every value of its metadata, formatted as a caller would
-/// print it, its largest preview and the focus point, the focus points
+/// Opens `data` as a camera file, a RAW file, a JPEG or a TIFF picture, as a
+/// caller would, with the default options, then asks it everything the handle
+/// answers: its format, every value of its metadata, formatted as a caller
+/// would print it, its largest preview and the focus point, the focus points
 /// and the layout placed on the picture each placed on it, the smallest
-/// preview at least 1 by 1, the bytes of every
-/// preview, read into one buffer, and every entry, with its value read
-/// and formatted, and deciphered where its maker hides it.
+/// preview at least 1 by 1, the bytes of every preview, read into one buffer,
+/// and every entry, with its value read and formatted, and deciphered where
+/// its maker hides it.
 ///
 /// Whatever `data` holds, this must return, never panic, and do so in
 /// bounded time and memory. What it reads is thrown away: an error is an

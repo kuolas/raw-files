@@ -210,11 +210,10 @@ impl Metadata {
     /// optional: a camera writes most of them only when its owner has set
     /// them.
     ///
-    /// NEF, ARW and JPEG files give them alike, from the standard TIFF and
-    /// Exif tags; nothing is read from a maker's MakerNote. A program's
-    /// tests build the authorship with the `with_…` methods of
-    /// [`Authorship`] and set it with
-    /// [`with_authorship`](Self::with_authorship).
+    /// NEF, ARW, JPEG and TIFF files give them alike, from the standard TIFF
+    /// and Exif tags; nothing is read from a maker's MakerNote. A program's
+    /// tests build the authorship with the `with_…` methods of [`Authorship`]
+    /// and set it with [`with_authorship`](Self::with_authorship).
     ///
     /// # Examples
     ///
@@ -296,7 +295,7 @@ impl Metadata {
     /// raw files, and an editor writes the rating, the label and its own
     /// settings there.
     ///
-    /// A NEF or ARW file holds its packet in IFD0's tag 0x02BC, of type
+    /// A NEF, ARW or TIFF file holds its packet in IFD0's tag 0x02BC, of type
     /// BYTE or UNDEFINED (XMP Part 3, Table 13). A JPEG file holds it in an
     /// APP1 segment whose payload starts with `http://ns.adobe.com/xap/1.0/`
     /// and a zero byte (Table 6). It is read and parsed when the file is
@@ -307,10 +306,11 @@ impl Metadata {
     ///   in the entry itself;
     /// - when the packet is longer than the cap on one value
     ///   ([`Limits::max_value_bytes`](crate::Limits::max_value_bytes));
-    /// - when it does not parse, as [`Xmp::from_bytes`] would refuse it.
-    ///   A NEF's or ARW's stays reachable as the bytes of IFD0's 0x02BC,
-    ///   from [`CameraFile::entries`](crate::CameraFile::entries). A JPEG's
-    ///   is not reachable through raw-files: its segments are not entries.
+    /// - when it does not parse, as [`Xmp::from_bytes`] would refuse it. A
+    ///   NEF's, ARW's or TIFF's stays reachable as the bytes of IFD0's
+    ///   0x02BC, from [`CameraFile::entries`](crate::CameraFile::entries). A
+    ///   JPEG's is not reachable through raw-files: its segments are not
+    ///   entries.
     ///
     /// A JPEG file that holds two XMP segments gives the first, as it gives
     /// its first Exif segment; the second is ignored, even when the first
@@ -355,7 +355,7 @@ impl Metadata {
     ///
     /// It is read when the file is opened, from:
     ///
-    /// - in a NEF or ARW file, IFD0's tag 0x83BB, of type UNDEFINED, BYTE
+    /// - in a NEF, ARW or TIFF file, IFD0's tag 0x83BB, of type UNDEFINED, BYTE
     ///   or LONG, its value read as bytes whatever the type; else
     ///   resource 1028 of Photoshop's image resources in IFD0's tag 0x8649,
     ///   of one of the same types. XMP Part 3 names the two tags (Table
@@ -501,8 +501,8 @@ impl Metadata {
     /// is optional: `None` when the file does not record it or records it
     /// in a way that cannot be read, a damaged value costing only itself.
     ///
-    /// NEF, ARW and JPEG files give the settings that their standard tags
-    /// record. The files of Nikon and Sony cameras, raw and JPEG, also
+    /// NEF, ARW, JPEG and TIFF files give the settings that their standard
+    /// tags record. The files of Nikon and Sony cameras, raw and pictures, also
     /// give those their MakerNote records in plain tags.
     /// [`CameraSettings`] says which settings each maker's files give, and
     /// each of its getters where its value comes from. A program's tests
@@ -597,8 +597,8 @@ impl Metadata {
     ///
     /// It can include masked border pixels and padding beyond the visible
     /// image. On a camera's medium or small raw it is that smaller stored
-    /// size, not the sensor's. A JPEG file holds no raw data, so it has no
-    /// raw size.
+    /// size, not the sensor's. A JPEG file or a TIFF picture holds no raw
+    /// data, so it has no raw size.
     pub fn raw_size(&self) -> Option<Size> {
         self.raw_size
     }
@@ -627,7 +627,8 @@ impl Metadata {
     /// [`tags::tiff::Y_RESOLUTION`]).
     ///
     /// For a JPEG file, it is the size its frame header gives: the picture's
-    /// own size.
+    /// own size. For a TIFF picture, it is the width and height its first
+    /// directory gives, the picture's own size too.
     ///
     /// [`tags::tiff::X_RESOLUTION`]: crate::tags::tiff::X_RESOLUTION
     /// [`tags::tiff::Y_RESOLUTION`]: crate::tags::tiff::Y_RESOLUTION
@@ -688,8 +689,9 @@ impl Metadata {
     /// - in a record of a layout raw-files does not read, such as an
     ///   AFInfo2 version it does not know;
     /// - on a crop whose point cannot be placed on the cropped picture;
-    /// - in a JPEG whose picture has another shape than the frame the
-    ///   point is measured in, as an export cut or turned upright has.
+    /// - in a JPEG or a TIFF picture whose picture has another shape than
+    ///   the frame the point is measured in, as an export cut or turned
+    ///   upright has.
     ///
     /// A JPEG that an editor cut to the camera's shape, or cut from a
     /// Nikon crop-mode JPEG, keeps a point that may be misplaced
@@ -857,7 +859,8 @@ impl Metadata {
     /// in the table's frame is known. The frame is then:
     ///
     /// - the table's, on a shot that is not a crop, in a raw file and in
-    ///   a JPEG whose picture is the whole frame, at any size;
+    ///   a JPEG or a TIFF picture whose picture is the whole frame, at any
+    ///   size;
     /// - the crop's window, on a crop the table's record confirms;
     /// - the window of the frame that a JPEG of some sizes shows, such as
     ///   the Nikon D600's Medium JPEG.
@@ -876,8 +879,8 @@ impl Metadata {
     ///   not the window's;
     /// - on a crop-mode JPEG whose size is not the crop's window, such as
     ///   one at a smaller size;
-    /// - in a JPEG whose picture has another shape than the frame, as an
-    ///   export cut or turned upright has;
+    /// - in a JPEG or a TIFF picture whose picture has another shape than
+    ///   the frame, as an export cut or turned upright has;
     /// - in a file whose MakerNote is missing or cannot be read, which
     ///   does not say whether the shot is a crop.
     ///

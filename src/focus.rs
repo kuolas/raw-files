@@ -84,9 +84,10 @@ use crate::value_error::ValueError;
 /// [the notes on Nikon's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#86-focus-point)
 /// and [the notes on Sony's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#96-focus-point).
 ///
-/// The JPEG files ([`Format::Jpeg`](crate::Format::Jpeg)) of those cameras
-/// record one too, given under the shape rule that
-/// [`Metadata::focus`](crate::Metadata::focus) states.
+/// The JPEG files ([`Format::Jpeg`](crate::Format::Jpeg)) and TIFF pictures
+/// ([`Format::Tiff`](crate::Format::Tiff)) of those cameras record one too,
+/// given under the shape rule that [`Metadata::focus`](crate::Metadata::focus)
+/// states.
 ///
 /// # Equality
 ///

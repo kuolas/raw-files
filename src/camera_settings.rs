@@ -37,15 +37,15 @@
 //! a way that cannot be read, such as a code no variant names; either way
 //! the value is `None`, and a damaged value costs only itself.
 //!
-//! NEF, ARW and JPEG files give the settings that their standard Exif tags
-//! record: the exposure program, the metering mode, the flash, the white
+//! NEF, ARW, JPEG and TIFF files give the settings that their standard Exif
+//! tags record: the exposure program, the metering mode, the flash, the white
 //! balance mode and the kind of fluorescent lamp it was set for, the color
-//! space and exposure bracketing, the directions of contrast, saturation
-//! and sharpness, the scene capture type, custom rendering and gain
-//! control. Raw files give the raw data's bit depth from
-//! its own standard tags, and its compression where those tags say it is
-//! uncompressed. The others are recorded only in a maker's own tags, its
-//! MakerNote, or in a maker's own codes:
+//! space and exposure bracketing, the directions of contrast, saturation and
+//! sharpness, the scene capture type, custom rendering and gain control. Raw
+//! files give the raw data's bit depth from its own standard tags, and its
+//! compression where those tags say it is uncompressed. The others are
+//! recorded only in a maker's own tags, its MakerNote, or in a maker's own
+//! codes:
 //!
 //! - Nikon's MakerNote, in NEF files and in the JPEGs of Nikon cameras,
 //!   gives the white balance setting, finer than Exif's, in place of
@@ -1023,6 +1023,8 @@ impl CameraSettings {
     ///
     /// `None` when:
     ///
+    /// - the file is a TIFF picture, which holds no JPEG the camera wrote,
+    ///   whatever its MakerNote records;
     /// - the file is a Nikon raw file, or a Nikon JPEG whose Quality says
     ///   `RAW`, one that a program made from a raw file;
     /// - Sony's 0x0102, or in a raw file its 0x202E, says the camera wrote
@@ -1068,6 +1070,8 @@ impl CameraSettings {
     /// - JPGCompression is not one SHORT;
     /// - the file is a Nikon raw file, which gives no JPEG quality either:
     ///   every one checked holds 0;
+    /// - the file is a TIFF picture, which holds no JPEG the camera wrote,
+    ///   whatever its MakerNote records;
     /// - the file is of any other maker, since only Nikon records it.
     ///
     /// # Examples

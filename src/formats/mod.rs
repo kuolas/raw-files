@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The formats of the camera files the crate reads, RAW files and the JPEG
-//! files cameras write, and the detection of a file's format.
+//! and TIFF pictures cameras write, and the detection of a file's format.
 //!
 //! The parts, in the order a file is read:
 //!
 //! - [`detect`] takes the [`Structure`] the file's container read, and asks
 //!   only the formats of that container's list, in order. The first that
 //!   claims the file reads it.
-//! - Each format lives in its own folder (`nef/`, `arw/`, `jpeg/`) and joins
-//!   its container's list with a [`FormatSpec`]. [`tiff_specs`] holds NEF
-//!   and ARW, and [`jpeg_specs`] holds JPEG.
-//! - [`parse_tiff`] reads a file of a format on TIFF in the steps every
+//! - Each format lives in its own folder (`nef/`, `arw/`, `jpeg/`,
+//!   `tiff/`) and joins its container's list with a [`FormatSpec`].
+//!   [`tiff_specs`] holds NEF, ARW and TIFF, and [`jpeg_specs`] holds JPEG.
+//! - [`parse_tiff`] reads a raw file of a format on TIFF in the steps every
 //!   such format takes, with the reader of its maker's MakerNote. NEF and
 //!   ARW differ only in that reader and in ARW's private directory.
+//! - `picture` holds what the picture formats, JPEG and TIFF, share: the
+//!   MakerNote read by the maker IFD0's Make names, and the metadata of a
+//!   file whose pixels are the picture.
 //! - `tiff_previews` finds the previews and `tiff_metadata` reads the
 //!   standard tags, for the formats on TIFF and for the TIFF structure in a
 //!   JPEG file's Exif segment.
@@ -29,9 +32,10 @@
 //! which must choose what to offer before opening anything. A file that no
 //! format of its container claims is of no format the crate recognizes,
 //! and the error names the container. A DNG is such a file, whatever its
-//! Make says ([`is_dng`]). So is a TIFF picture, a TIFF file whose first
+//! Make says ([`is_dng`]). A TIFF picture, a TIFF file whose first
 //! directory holds the picture itself and not a small copy of it
-//! ([`is_picture`]): no format of the list reads one.
+//! ([`is_picture`]), is TIFF's alone: the NEF and ARW readers refuse it,
+//! whatever its Make.
 //!
 //! How each format's files are recognized is in its notes, which
 //! `docs/formats/README.md` lists.
@@ -41,6 +45,7 @@ mod jpeg;
 mod makernote;
 mod nef;
 mod picture;
+mod tiff;
 mod tiff_metadata;
 mod tiff_previews;
 
@@ -111,7 +116,7 @@ pub(crate) struct FormatSpec<R, S> {
 /// `static`, because the specs' functions are generic over the reader, and
 /// a `static` cannot be.
 fn tiff_specs<R: Read + Seek>() -> Vec<FormatSpec<R, Tree>> {
-    vec![nef::spec(), arw::spec()]
+    vec![nef::spec(), arw::spec(), tiff::spec()]
 }
 
 /// The specs of the formats whose files are JPEG files, in the order
@@ -119,6 +124,10 @@ fn tiff_specs<R: Read + Seek>() -> Vec<FormatSpec<R, Tree>> {
 fn jpeg_specs<R: Read + Seek>() -> Vec<FormatSpec<R, Segments>> {
     vec![jpeg::spec()]
 }
+
+/// What detection says of a TIFF file that no format claims, which the
+/// TIFF reader's `parse` says too of a file its claim refuses.
+const TIFF_UNCLAIMED: &str = "the file is a TIFF file, but not of a format this version recognizes";
 
 /// What detection says of a JPEG file that no format claims, which the
 /// JPEG reader's `parse` says too of a file its claim refuses.
@@ -178,14 +187,16 @@ pub(super) fn is_dng(tree: &Tree) -> bool {
 /// entries, so it costs no read. It refuses most of the raw files that
 /// pass point 2.
 ///
-/// The NEF and ARW readers claim a file only when it is no picture. The
-/// TIFF notes give the files each point was measured on
-/// (`docs/formats/tiff/container-and-metadata.md`, section 2).
+/// The TIFF reader claims a file when it is a picture, and the NEF and
+/// ARW readers only when it is none, asked before the Make: no file is
+/// claimed by two formats. The TIFF notes give the files each point was
+/// measured on (`docs/formats/tiff/container-and-metadata.md`, section 2).
 ///
-/// Damage costs only what it touches ([`skip_damage`]). A tag of point 2
-/// that cannot be read makes the file no picture, so a maker's reader may
-/// still claim it. An IFD of point 3 whose role cannot be read says
-/// nothing. A size tag of point 4 of another type or count is not held.
+/// Damage costs only what it touches ([`skip_damage`]). A tag of point 2 that
+/// cannot be read makes the file no picture, so a maker's reader may still
+/// claim it, and the TIFF reader does not. An IFD of point 3 whose role
+/// cannot be read says nothing. A size tag of point 4 of another type or
+/// count is not held.
 ///
 /// # Errors
 ///
@@ -215,7 +226,7 @@ pub(super) fn is_picture<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Re
 /// starts with `name`. The Make, which names the camera's manufacturer, is
 /// trimmed of spaces at either end, and compared without regard to case.
 ///
-/// The readers' claims decide by it, and the JPEG reader chooses a
+/// The raw formats' claims decide by it, and the picture formats choose a
 /// MakerNote's reader by it. The Make is read as the metadata reads it, of
 /// type ASCII or UTF-8, the two types Exif 3.1 allows for it. A missing
 /// Make, a Make of another type, and a Make that starts with anything else
@@ -226,7 +237,8 @@ pub(super) fn is_picture<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Re
 /// `LimitExceeded` for a Make longer than the cap on one value that IFD0
 /// was read under, at the value's offset; `Io` when the reader fails. A
 /// claim passes the error on and stops detection, so a TIFF file whose Make
-/// is over the cap fails to open, unless it is a DNG.
+/// is over the cap fails to open, unless it is a DNG or a TIFF picture,
+/// which the claims rule out before they read the Make.
 pub(super) fn make_starts_with<R: Read + Seek>(
     src: &mut Source<R>,
     tree: &Tree,
@@ -521,7 +533,7 @@ pub(crate) fn detect<R: Read + Seek>(
     let (found, unclaimed) = match structure {
         Structure::Tiff(tree) => (
             first_claim(&tiff_specs(), src, tree, limits)?,
-            "the file is a TIFF file, but not of a format this version recognizes",
+            TIFF_UNCLAIMED,
         ),
         Structure::Jpeg(segments) => (
             first_claim(&jpeg_specs(), src, segments, limits)?,
@@ -1119,17 +1131,25 @@ mod tests {
     }
 
     #[test]
-    fn a_tiff_picture_is_claimed_by_no_format_whatever_its_make() {
+    fn a_tiff_picture_is_claimed_by_the_tiff_reader_alone_whatever_its_make() {
+        // Every claim is asked, not only up to the first that says yes: no
+        // other format may take the picture, so the order does not decide.
         let specs = tiff_specs::<Cursor<Vec<u8>>>();
-        for make in ["NIKON CORPORATION", "SONY", "DSCompany"] {
+        for make in ["NIKON CORPORATION", "SONY", "HASSELBLAD", "DSCompany"] {
             let sample = tiff_picture::sample(make, "Example");
             let (mut src, tree) = testing::read(sample.bytes());
-            let found = first_claim(&specs, &mut src, &tree, &Limits::default()).unwrap();
-            assert!(found.is_none(), "{make}");
-            let err = detect(&mut src, &Structure::Tiff(tree), &Limits::default())
-                .map(|(format, _)| format)
-                .unwrap_err();
-            assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{make}: {err:?}");
+            for spec in &specs {
+                let claimed = (spec.claims)(&mut src, &tree).unwrap();
+                assert_eq!(
+                    claimed,
+                    spec.format == Format::Tiff,
+                    "{make}: {:?}",
+                    spec.format
+                );
+            }
+            let (format, _) = detect(&mut src, &Structure::Tiff(tree), &Limits::default())
+                .unwrap_or_else(|err| panic!("{make}: {err:?}"));
+            assert_eq!(format, Format::Tiff, "{make}");
         }
     }
 

@@ -11,7 +11,8 @@ that files can establish. Part 2 lists sources that were not read. Part
   ([container-and-metadata.md, section 1.3](container-and-metadata.md#13-one-file-a-d810-wrote)).
   By what was written down of them, the four points take it for a
   picture, but its SamplesPerPixel was not written down. Opening the
-  file with raw-files would settle it. **[I]**
+  file with raw-files would settle it, and show which of its MakerNote's
+  60 entries the Nikon reader reads. **[I]**
 - **A body older than the D810.** Nikon's manual says the D300S writes
   a TIFF picture, and how large it is. How the D300S lays the file out
   is not known from a file, nor is it for the D3, the D300 or any other
@@ -50,6 +51,10 @@ that files can establish. Part 2 lists sources that were not read. Part
 
 ## 3. Questions settled by files or a decision
 
+- **A TIFF picture opens as a format of its own**, `Format::Tiff`, with
+  the metadata and the previews of a JPEG
+  ([container-and-metadata.md, section 3](container-and-metadata.md#3-what-raw-files-reads);
+  [#302](https://github.com/kuolas/raw-files/issues/302)).
 - **A TIFF picture is not a NEF or an ARW.** A NEF or an ARW is claimed
   only when the four points say the file is no picture
   ([container-and-metadata.md, section 2](container-and-metadata.md#2-how-a-picture-is-told-from-a-raw-file);

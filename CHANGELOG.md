@@ -1011,6 +1011,22 @@ does. An entry that can break a caller opens with **Breaking:**.
     read gives `None`, never `Off`: one of another firmware, or whose
     block fails its checks; the D6, whose record of it no check of
     files supports yet; and the other Z bodies.
+- TIFF pictures open, as `Format::Tiff`: the uncompressed pictures some
+  cameras write in place of a JPEG, and editors' exports of the same
+  form ([#302](https://github.com/kuolas/raw-files/issues/302)). The
+  Exif standard calls such a file an uncompressed file.
+  - A file is one when its first directory holds the picture itself, as
+    8-bit RGB or YCbCr in strips, and nothing in it describes raw data.
+    Any maker's file opens.
+  - Its metadata is read as a JPEG's: the standard tags and, from a
+    Nikon or a Sony camera, the MakerNote. The image size is the
+    picture's, and there is no raw size.
+  - Its previews are the JPEGs it holds, such as the small one in a
+    Nikon MakerNote. Its own picture and thumbnail are plain pixels,
+    which are not previews.
+  - A compressed, 16-bit or tiled TIFF is no TIFF picture. It is refused
+    as before, but under a Nikon or a Sony Make it is still taken for a
+    NEF or an ARW ([#303](https://github.com/kuolas/raw-files/issues/303)).
 
 ### Changed
 
@@ -1133,6 +1149,22 @@ does. An entry that can break a caller opens with **Breaking:**.
   let flash = Flash::fired().with_mode(FlashMode::Fill);
   assert!(flash.has_fired());
   ```
+- **Breaking:** `Format::from_extension` returns `Some(Format::Tiff)`
+  for `tif` and `tiff` where it returned `None`, and `Format::all`
+  lists `Format::Tiff`
+  ([#302](https://github.com/kuolas/raw-files/issues/302)). A program
+  that took every file whose extension `from_extension` knows for a raw
+  file now takes TIFF files too. It should ask `Format::is_raw` as
+  well.
+- **Breaking:** opening a TIFF picture succeeds, as `Format::Tiff`
+  ([#301](https://github.com/kuolas/raw-files/issues/301),
+  [#302](https://github.com/kuolas/raw-files/issues/302)). 0.10.0
+  refused one with the `UnknownFormat` error. Under a Nikon or a Sony
+  Make it opened one as a NEF or an ARW, with `Format::is_raw` true,
+  and gave its picture as the raw size, or no size at all. A NEF or an
+  ARW is now told from a picture by what its directories describe, not
+  by the Make alone. A program that took every file that opens for a
+  raw file should ask `Format::is_raw`.
 - A tag that raw-files reads only at an exact count is now skipped,
   unread, when it holds another count
   ([#109](https://github.com/kuolas/raw-files/issues/109)). A tag of
@@ -1254,14 +1286,6 @@ does. An entry that can break a caller opens with **Breaking:**.
   LONG or IFD entry. So a pointer written as two SHORTs was read as its
   first SHORT. Every other value of a MakerNote already had its type
   and count checked.
-- Opening a file no longer takes a TIFF picture from a Nikon or a Sony
-  camera for a NEF or an ARW
-  ([#301](https://github.com/kuolas/raw-files/issues/301)). Some
-  cameras write a picture as an uncompressed TIFF file in place of a
-  JPEG, under the Make of their raw files. Such a file opened as a raw
-  file, with `Format::is_raw` true. Its picture was given as its raw
-  size, or no size at all. A NEF or an ARW is now told from such a
-  picture by what its directories describe, not by the Make alone.
 
 ## [0.10.0] - 2026-11-11
 

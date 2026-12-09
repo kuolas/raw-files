@@ -445,17 +445,17 @@ impl Reader for MakerNote {
         Ok(ifd.map(|ifd| MakerNote { ifd }))
     }
 
-    /// The metadata of the file whose Sony MakerNote this is: the metadata
-    /// of `standard`, what the standard tags gave, with what the MakerNote
+    /// The metadata of the file whose Sony MakerNote this is: the metadata of
+    /// `standard`, what the standard tags gave, with what the MakerNote
     /// records that they lack, and what Sony's own codes say. It is the same
-    /// whatever the `picture`, raw or JPEG, but for the JPEG quality and the
-    /// raw compression:
+    /// whatever the `picture`, raw or picture file, but for the JPEG quality
+    /// and the raw compression:
     ///
     /// - **the camera settings** that only the MakerNote records, and the
     ///   white balance setting, in place of the Exif tags' mode, and the
     ///   AF-area mode by the family of the body the Model names
     ///   ([`camera_settings`]). Of them, the JPEG quality depends on the
-    ///   `picture`: tag 0x0102 names a quality step only in a JPEG;
+    ///   `picture`: tag 0x0102 names a quality step only in a picture file;
     /// - **the raw compression**, for a raw file's picture, from Sony's
     ///   codes in the raw data's Compression, which `standard.raw_storage`
     ///   gives with the bytes the data takes ([`raw_compression`]). Under
@@ -1000,8 +1000,9 @@ fn auto_hdr(code: u32) -> Option<AutoHdr> {
 /// published documentation gives, read whole, since files hold part of it
 /// (ARW notes, section 9.11):
 ///
-/// - 0 [`Off`](HighIsoNoiseReduction::Off), in a JPEG alone, documented
-///   only there;
+/// - 0 [`Off`](HighIsoNoiseReduction::Off), in a picture file alone,
+///   documented only for a JPEG and read alike in a TIFF picture, of which
+///   no Sony file is known;
 /// - 1 [`Low`](HighIsoNoiseReduction::Low), documented only;
 /// - 2 [`Normal`](HighIsoNoiseReduction::Normal) and 3
 ///   [`High`](HighIsoNoiseReduction::High), on files;
@@ -1129,10 +1130,11 @@ fn scene_selection(code: u32) -> Option<SceneSelection> {
 ///    written with the file. Its 0, no JPEG, names none, and in a raw file
 ///    ends the search: with no JPEG written, a step the tags below record
 ///    would be the menu's.
-/// 2. Quality, in a JPEG alone, whose `picture` is [`Picture::Rendered`]
-///    ([`quality_step`]). In a raw file its codes say whether a JPEG was
-///    written beside it, and name no step; so does its 6 in a JPEG of a
-///    raw and JPEG pair.
+/// 2. Quality, in a picture file alone, whose `picture` is
+///    [`Picture::Rendered`] ([`quality_step`]). The TIFF reader clears the
+///    step this gives a TIFF picture, which holds no JPEG. In a raw file its
+///    codes say whether a JPEG was written beside it, and name no step; so
+///    does its 6 in a JPEG of a raw and JPEG pair.
 /// 3. JPEGQuality ([`jpeg_quality_step`]), unless Quality says the camera
 ///    wrote the raw file alone, 0 or 7: the RX1 records a step there (file
 ///    2647) that is the menu's, not that of a JPEG it wrote.

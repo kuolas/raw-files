@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The file handle: a camera file opened, a RAW file or a JPEG, its format
-//! detected, its previews listed and its metadata kept, ready to read a
-//! preview.
+//! The file handle: a camera file opened, a RAW file, a JPEG or a TIFF
+//! picture, its format detected, its previews listed and its metadata kept,
+//! ready to read a preview.
 
 use std::fmt;
 use std::fs::File;
@@ -99,8 +99,8 @@ pub struct CameraFile<R> {
 }
 
 impl CameraFile<File> {
-    /// Opens the camera file at `path`, a RAW file or a JPEG, with the
-    /// default [`Limits`].
+    /// Opens the camera file at `path`, a RAW file, a JPEG or a TIFF
+    /// picture, with the default [`Limits`].
     ///
     /// The format is detected from the file's content, never from its
     /// extension, so a renamed file opens as what it is. The library opens
@@ -152,7 +152,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// # Errors
     ///
     /// - [`UnknownFormat`](crate::ErrorKind::UnknownFormat) if the file is
-    ///   not a RAW file or a JPEG file this version recognizes.
+    ///   not a RAW file, a JPEG file or a TIFF picture this version
+    ///   recognizes.
     /// - [`Malformed`](crate::ErrorKind::Malformed) if its structure is
     ///   damaged.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if reading its

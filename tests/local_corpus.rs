@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The reader run over a folder of your own camera files, RAW and JPEG.
+//! The reader run over a folder of your own camera files, RAW, JPEG and
+//! TIFF.
 //! It shows whether raw-files copes with cameras and settings that the
 //! tests' own files do not cover.
 //!
@@ -34,7 +35,14 @@
 //! file of a format raw-files reads. It fails when an entry of the
 //! folder cannot be read. It also fails unless, in every section:
 //!
-//! - every file opens and has a preview;
+//! - every file opens and has a preview, but for three cases, counted and
+//!   not failed: a file named as a TIFF that raw-files refuses as a file
+//!   of an unknown format, which is no TIFF picture, such as a raw file
+//!   of another maker named `.tif`; a file that opens as TIFF with no
+//!   preview, since its own pixels are not previews; and a file named as a
+//!   TIFF that opens as a raw format with no preview, as an editor's 16-bit
+//!   export under a Nikon or a Sony Make does, which raw-files still takes
+//!   for a raw file (#303);
 //! - every entry's value can be read;
 //! - the camera's text to show follows its rules (below);
 //! - the lens's text built from its range equals the lens model the file
@@ -2542,7 +2550,21 @@ struct Tally {
     unreadable: usize,
     opened: usize,
     failures: BTreeMap<String, usize>,
+    /// Files whose extension names TIFF that raw-files refuses as a file
+    /// of an unknown format: a raw file of a maker raw-files does not
+    /// read, or an editor's export of 16 bits. Printed, not asserted: such
+    /// a file is no TIFF picture, and the extension is all they share.
+    refused_tiff: usize,
     no_preview: usize,
+    /// Files that opened as TIFF with no preview: their picture and their
+    /// thumbnail are plain pixels, which are not previews, and only a JPEG
+    /// in their MakerNote is one. Printed, not asserted.
+    tiff_without_preview: usize,
+    /// Files whose extension names TIFF that opened as a raw format with no
+    /// preview: an editor's export of 16 bits under a Nikon or a Sony Make,
+    /// which raw-files still takes for a raw file (#303). Printed, not
+    /// asserted: a raw file renamed `.tif` has its previews.
+    named_tiff_raw_without_preview: usize,
     not_whole_jpeg: usize,
     /// NEF files whose largest preview ends before its declared length in
     /// the shape [`ends_early`] accepts: a whole JPEG with up to
@@ -2603,7 +2625,30 @@ impl Tally {
         writeln!(out, "unreadable: {}", self.unreadable)?;
         writeln!(out, "opened: {}", self.opened)?;
         writeln!(out, "failures by kind: {:?}", self.failures)?;
+        // Only a file named as a TIFF is refused apart, and only a file that
+        // opened as TIFF may have no preview.
+        if format == Format::Tiff {
+            writeln!(
+                out,
+                "refused as a file of an unknown format: {}",
+                self.refused_tiff
+            )?;
+        }
         writeln!(out, "no preview: {}", self.no_preview)?;
+        if self.formats.contains_key(&Format::Tiff) {
+            writeln!(
+                out,
+                "TIFF pictures without a preview: {}",
+                self.tiff_without_preview
+            )?;
+        }
+        if format == Format::Tiff {
+            writeln!(
+                out,
+                "files opened as a raw format without a preview: {}",
+                self.named_tiff_raw_without_preview
+            )?;
+        }
         writeln!(out, "not a whole JPEG: {}", self.not_whole_jpeg)?;
         // Only a NEF file's preview can end early, and only a file that
         // opened as JPEG can have other data after the end.
@@ -3395,9 +3440,15 @@ fn main_image_end(bytes: &[u8]) -> Option<usize> {
     Some(scan_start + offset)
 }
 
-/// Opens `path`, counts its metadata, reads its largest preview and records
-/// what happened.
-fn check(path: &Path, tally: &mut Tally) {
+/// Opens `path`, whose extension names `named`, counts its metadata, reads
+/// its largest preview and records what happened.
+///
+/// A file named as a TIFF that raw-files refuses as a file of an unknown
+/// format is counted apart, not as a failure. A file that opens as TIFF
+/// and has no preview is counted apart too, and so is a file named as a
+/// TIFF that opens as a raw format with no preview, as an editor's 16-bit
+/// export under a Nikon Make does (#303).
+fn check(path: &Path, named: Format, tally: &mut Tally) {
     let (Ok(file), Ok(metadata)) = (File::open(path), fs::metadata(path)) else {
         tally.unreadable += 1;
         return;
@@ -3409,6 +3460,12 @@ fn check(path: &Path, tally: &mut Tally) {
     };
     let camera_file = match CameraFile::from_reader(reader) {
         Ok(camera_file) => camera_file,
+        Err(error)
+            if named == Format::Tiff && error.kind() == raw_files::ErrorKind::UnknownFormat =>
+        {
+            tally.refused_tiff += 1;
+            return;
+        }
         Err(error) => {
             tally.fail(error.kind());
             return;
@@ -3437,14 +3494,22 @@ fn check(path: &Path, tally: &mut Tally) {
     tally.counts.record(camera_file.metadata(), &name);
     tally.state.record(camera_file.metadata());
     tally.entries.record(&camera_file);
-    if format.is_raw() {
+    // A file on TIFF keeps its packet and its IIM block in IFD0's entries,
+    // a JPEG file in segments of its own.
+    if format != Format::Jpeg {
         tally.xmp.record(&camera_file, None);
         tally.iim.record(&camera_file, None);
     }
     // The records a maker hides are read last, at each way out, so that
     // reading them adds nothing to the bytes counted for the preview.
     let Some(preview) = camera_file.largest_preview() else {
-        tally.no_preview += 1;
+        if format == Format::Tiff {
+            tally.tiff_without_preview += 1;
+        } else if named == Format::Tiff && format.is_raw() {
+            tally.named_tiff_raw_without_preview += 1;
+        } else {
+            tally.no_preview += 1;
+        }
         tally.deciphered.record(&camera_file);
         return;
     };
@@ -3468,7 +3533,7 @@ fn check(path: &Path, tally: &mut Tally) {
             // other does, and is the whole file, where the test finds its
             // XMP segment. Its largest preview is that one, unless an MPF
             // image is as large, in which case the file is read again.
-            if !format.is_raw() {
+            if format == Format::Jpeg {
                 if preview.byte_range().start == 0 {
                     tally.xmp.record(&camera_file, Some(&bytes));
                     tally.iim.record(&camera_file, Some(&bytes));
@@ -3561,7 +3626,7 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
     for (format, path) in paths {
         let tally = tallies.entry(format).or_default();
         tally.seen += 1;
-        check(&path, tally);
+        check(&path, format, tally);
     }
 
     // Written whole into a string first, as the test of what the output
@@ -6070,4 +6135,81 @@ fn a_camera_of_fewer_than_twenty_steps_is_not_judged() {
     assert_eq!(nineteen.steps(0).into_values().next().unwrap().falls, 10);
     assert_eq!(nineteen.falling(0), 0);
     assert_eq!(tally_of(21).falling(0), 1);
+}
+
+#[test]
+fn a_tiff_file_refused_or_without_a_preview_is_counted_and_fails_nothing() {
+    // A TIFF picture, which opens as TIFF with no preview, a TIFF file of
+    // no format raw-files reads, as a Canon raw file named `.tif` is, and
+    // an editor's export the NEF reader takes.
+    let dir = env::temp_dir().join(format!("raw-files-corpus-tiff-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let picture = dir.join("picture.tif");
+    fs::write(
+        &picture,
+        support::tiff_picture::sample("DSCompany", "Example").bytes(),
+    )
+    .unwrap();
+    let refused = dir.join("refused.tif");
+    let mut builder = support::tiff_builder::TiffBuilder::new(support::tiff_builder::Order::Little);
+    let ifd0 = builder.ifd();
+    builder
+        .ascii(ifd0, 0x010F, "Canon")
+        .long(ifd0, 0x00FE, &[1]);
+    fs::write(&refused, builder.build().bytes).unwrap();
+
+    // An editor's 16-bit export under Nikon's Make, which the NEF reader
+    // still takes (#303): its first IFD fails the picture's point 2.
+    let export = dir.join("export.tif");
+    let mut sixteen = support::tiff_picture::sample("NIKON CORPORATION", "NIKON D7100");
+    sixteen
+        .builder
+        .remove(sixteen.ifd0, 0x0102)
+        .short(sixteen.ifd0, 0x0102, &[16, 16, 16]);
+    fs::write(&export, sixteen.bytes()).unwrap();
+
+    let mut tally = Tally::default();
+    for path in [&picture, &refused, &export] {
+        tally.seen += 1;
+        check(path, Format::Tiff, &mut tally);
+    }
+    fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(tally.opened, 2);
+    assert_eq!(
+        tally.formats,
+        BTreeMap::from([(Format::Nef, 1), (Format::Tiff, 1)])
+    );
+    assert_eq!(tally.refused_tiff, 1);
+    assert_eq!(tally.tiff_without_preview, 1);
+    assert_eq!(tally.named_tiff_raw_without_preview, 1);
+    assert!(tally.failures.is_empty(), "{:?}", tally.failures);
+    assert_eq!(tally.no_preview, 0);
+
+    let mut output = String::new();
+    report(&mut output, &BTreeMap::from([(Format::Tiff, tally)]), 0, 0).unwrap();
+    assert!(
+        output.contains("refused as a file of an unknown format: 1\n"),
+        "{output}"
+    );
+    assert!(
+        output.contains("TIFF pictures without a preview: 1\n"),
+        "{output}"
+    );
+    assert!(
+        output.contains("files opened as a raw format without a preview: 1\n"),
+        "{output}"
+    );
+    // A file named as a NEF is never refused apart: the line is the TIFF
+    // section's alone.
+    let mut nef = String::new();
+    report(
+        &mut nef,
+        &BTreeMap::from([(Format::Nef, Tally::default())]),
+        0,
+        0,
+    )
+    .unwrap();
+    assert!(!nef.contains("refused as a file"), "{nef}");
+    assert!(!nef.contains("TIFF pictures"), "{nef}");
+    assert!(!nef.contains("opened as a raw format"), "{nef}");
 }
