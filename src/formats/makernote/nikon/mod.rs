@@ -665,7 +665,7 @@ fn metadata<R: Read + Seek>(
     // pixels of its own for it, a JPEG has the image size its reader gave.
     let pixels = match picture {
         Picture::Raw => None,
-        Picture::Jpeg => metadata.image_size,
+        Picture::Rendered => metadata.image_size,
     };
     // The table that places the points a viewfinder shot names.
     let table = metadata
@@ -883,7 +883,7 @@ mod tests {
             .with_pitch(pitch)
             .with_yaw(yaw);
         for order in ORDERS {
-            for picture in [Picture::Raw, Picture::Jpeg] {
+            for picture in [Picture::Raw, Picture::Rendered] {
                 assert_eq!(
                     state_with_shot_info(order, "NIKON Z 9", &record, picture, Some(key)),
                     expected,

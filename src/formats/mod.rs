@@ -40,6 +40,7 @@ mod arw;
 mod jpeg;
 mod makernote;
 mod nef;
+mod picture;
 mod tiff_metadata;
 mod tiff_previews;
 

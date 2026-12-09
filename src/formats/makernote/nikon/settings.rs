@@ -164,7 +164,7 @@ const NIKON_COMPRESSED: u32 = 34713;
 ///   body. An ImageSizeRAW that breaks its rule, that the IFD skipped as
 ///   damaged ([`holds_no`]), or whose code [`raw_image_size`] does not
 ///   read, such as 2, the medium size, gives none. In a JPEG, whose
-///   `picture` is [`Picture::Jpeg`], the tag follows the JPEG's own size,
+///   `picture` is [`Picture::Rendered`], the tag follows the JPEG's own size,
 ///   and a JPEG holds no raw data (ADR014).
 /// - **The raw compression**, for a raw file's picture whose
 ///   `standard.raw_compression` is Nikon's compressed form, 34713, is the
@@ -302,18 +302,18 @@ pub(super) fn camera_settings<R: Read + Seek>(
         Picture::Raw => ifd
             .held(rules::IMAGE_SIZE_RAW)
             .and_then(|[code]| raw_image_size(code)),
-        Picture::Jpeg => None,
+        Picture::Rendered => None,
     };
     if picture == Picture::Raw && raw_compression == Some(NIKON_COMPRESSED) {
         settings.raw_compression = nef_compression_code(src, ifd)?.and_then(nef_compression);
     }
     settings.jpeg_quality = match picture {
-        Picture::Jpeg => tiff_metadata::text(src, ifd, rules::QUALITY)?
+        Picture::Rendered => tiff_metadata::text(src, ifd, rules::QUALITY)?
             .and_then(|text| jpeg_quality_of_text(&text)),
         Picture::Raw => None,
     };
     settings.jpeg_compression = match picture {
-        Picture::Jpeg => ifd
+        Picture::Rendered => ifd
             .held(rules::JPG_COMPRESSION)
             .and_then(|[code]| jpeg_compression(code)),
         Picture::Raw => None,
@@ -2975,7 +2975,7 @@ mod tests {
             let (mut src, makernote, mut standard) =
                 read_file(exif_file(order, &block, whole(&block), |_, _| {}));
             standard.raw_storage.compression = Some(34713);
-            let read = metadata(&mut src, &makernote, standard, Picture::Jpeg, None).unwrap();
+            let read = metadata(&mut src, &makernote, standard, Picture::Rendered, None).unwrap();
             assert_eq!(read.camera_settings.raw_compression, None, "{order:?}");
         }
     }
