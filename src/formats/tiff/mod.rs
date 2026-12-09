@@ -48,10 +48,10 @@ use std::io::{Read, Seek};
 use super::makernote::Cipher;
 use super::picture;
 use super::tiff_metadata;
-use super::tiff_previews;
+use super::tiff_previews::{self, ListBudget};
 use super::{FormatSpec, Parsed, TIFF_UNCLAIMED, embedded_xmp, is_picture, tiff_iim};
 use crate::container::tiff::tags::XMP;
-use crate::container::tiff::{Entry, Tree};
+use crate::container::tiff::{Entry, Ifd, Tree};
 use crate::entries::{Entries, Lookup};
 use crate::error::{Error, Result};
 use crate::format::Format;
@@ -148,9 +148,16 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
     candidates.extend(found.and_then(|makernote| makernote.preview_candidate()));
     let orientation = tiff_previews::orientation(tree);
     let mut previews = tiff_previews::check(src, &candidates, orientation, limits)?;
-    let picture = tiff_previews::pixel_preview(src, tree.ifd0(), orientation)?;
+    let mut budget = ListBudget::default();
+    let picture = tiff_previews::pixel_preview(src, tree.ifd0(), orientation, &mut budget)?;
     tiff_previews::add_new(&mut previews, picture);
-    let pixels = tiff_previews::pixel_previews(src, &ifds, orientation)?;
+    // IFD0 was asked: the others alone, so that its lists are read once.
+    let others: Vec<&Ifd> = ifds
+        .iter()
+        .copied()
+        .filter(|&ifd| !std::ptr::eq(ifd, tree.ifd0()))
+        .collect();
+    let pixels = tiff_previews::pixel_previews(src, &others, orientation, &mut budget)?;
     tiff_previews::add_new(&mut previews, pixels);
     let mut entries = Entries::of_tree(tree);
     match &makernote {
@@ -169,12 +176,65 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::container::tiff::{Block, walk};
     use crate::error::ErrorKind;
     use crate::formats::testing;
     use crate::geometry::Size;
+    use crate::io::Source;
     use crate::preview::PreviewFormat;
-    use crate::tiff_builder::{Order, TiffBuilder};
+    use crate::testing::{FAR, FarReads};
+    use crate::tiff_builder::{LONG, Order, RawValue, TiffBuilder};
     use crate::tiff_picture;
+    use std::io::Cursor;
+
+    #[test]
+    fn the_pictures_lists_of_strips_are_read_once() {
+        // A picture of 1 by 2,048 pixels in 2,048 strips, whose two lists,
+        // 8 KiB each, lie past the first cached block. IFD0 is asked alone
+        // for its picture, then again among the IFDs, as it is not marked
+        // as the full-resolution image: the reader serves each list once.
+        const ROWS: u32 = 2_048;
+        let at = u32::try_from(2 * FAR).unwrap();
+        let list = 4 * ROWS;
+        let pixels = at + 2 * list;
+        for order in [Order::Little, Order::Big] {
+            let mut builder = TiffBuilder::new(order);
+            let ifd0 = builder.ifd();
+            let offsets: Vec<u8> = (0..ROWS)
+                .flat_map(|row| order.u32(pixels + 3 * row))
+                .collect();
+            let lengths: Vec<u8> = (0..ROWS).flat_map(|_| order.u32(3)).collect();
+            builder.blob_at(u64::from(at), &offsets);
+            builder.blob_at(u64::from(at + list), &lengths);
+            builder.blob_at(u64::from(pixels), &vec![0x80; 3 * 2_048]);
+            builder
+                .long(ifd0, 0x0100, &[1])
+                .long(ifd0, 0x0101, &[ROWS])
+                .short(ifd0, 0x0102, &[8, 8, 8])
+                .short(ifd0, 0x0106, &[2])
+                .short(ifd0, 0x0115, &[3])
+                .raw(ifd0, 0x0111, LONG, ROWS, RawValue::Offset(at))
+                .raw(ifd0, 0x0117, LONG, ROWS, RawValue::Offset(at + list));
+            let reader = FarReads {
+                inner: Cursor::new(builder.build().bytes),
+                far: 2,
+            };
+            let mut src = Source::new(reader).unwrap();
+            let file_block = Block::file(src.len());
+            let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+            let parsed = parse(&mut src, &tree, &Limits::default()).expect("each list read once");
+            let shapes: Vec<_> = parsed
+                .previews
+                .iter()
+                .map(|p| (p.format(), p.size()))
+                .collect();
+            let size = Size {
+                width: 1,
+                height: ROWS,
+            };
+            assert_eq!(shapes, [(PreviewFormat::Rgb8, size)], "{order:?}");
+        }
+    }
 
     #[test]
     fn parse_refuses_what_the_claim_refuses() {

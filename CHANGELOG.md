@@ -1258,6 +1258,14 @@ does. An entry that can break a caller opens with **Breaking:**.
   ([#305](https://github.com/kuolas/raw-files/issues/305)). A list of
   another count or type is not read. A source that fails at one no
   longer makes opening the file fail.
+- The lists of strips that previews of pixels read while one file
+  opens now add up to at most the file's length
+  ([#312](https://github.com/kuolas/raw-files/issues/312)). A list
+  longer than 4,096 bytes, the longest read the reader caches, was read
+  again for each IFD that named it. Past the bound a list is not read,
+  and its IFD gives no preview of pixels. A file of 2.1 MB with 255 IFDs
+  sharing two lists of 1 MiB took 511 reads of 535 MB to open, and now
+  takes 3 reads of 2.2 MB.
 - A JPEG-compressed image's one strip is no longer a preview when its
   IFD holds JPEGTables
   ([#303](https://github.com/kuolas/raw-files/issues/303)). The strip

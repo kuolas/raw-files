@@ -493,6 +493,13 @@ No measured file is stored in any of these other ways:
   listed out of order. A caller would have to join them. **[I]**
 - **Planes of one sample each**, PlanarConfiguration 2, which TIFF 6.0
   does not recommend for interchange. [2] (Section 8, p. 38) **[P]**
+- **Lists of strips that cannot be read**: one longer than the cap on
+  one value, or one that would take the lists read while the file opens
+  past the file's length. The lists of a sound file are distinct bytes
+  of it and stay within that bound. IFDs that share lists may pass it,
+  since each IFD counts them again; then the later IFDs give no preview
+  of pixels ([#312](https://github.com/kuolas/raw-files/issues/312)).
+  **[I]**
 
 The color profile a TIFF picture may embed is not carried with the
 preview. The metadata gives the picture's color space.

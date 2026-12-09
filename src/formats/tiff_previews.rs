@@ -257,7 +257,7 @@ pub(crate) fn find<R: Read + Seek>(
     let mut candidates = declared_candidates(src, &ifds);
     candidates.extend_from_slice(extra);
     let mut previews = check(src, &candidates, orientation, limits)?;
-    let pixels = pixel_previews(src, &ifds, orientation)?;
+    let pixels = pixel_previews(src, &ifds, orientation, &mut ListBudget::default())?;
     add_new(&mut previews, pixels);
     Ok(previews)
 }
@@ -596,7 +596,8 @@ fn missing_or(ifd: &Ifd, rule: Held<[u32; 1]>, fits: impl FnOnce(u32) -> bool) -
 /// once every tag held in its entry fits. A list longer than the cap on
 /// one value the IFD was read under ([`Ifd::u32s`]) costs the preview,
 /// and every sum is checked, so no list or size makes the finder panic or
-/// overflow.
+/// overflow. A list past what `budget` lets one open read costs the
+/// preview too ([`ListBudget`]).
 ///
 /// # Errors
 ///
@@ -606,6 +607,7 @@ pub(crate) fn pixel_preview<R: Read + Seek>(
     src: &mut Source<R>,
     ifd: &Ifd,
     orientation: Orientation,
+    budget: &mut ListBudget,
 ) -> Result<Option<Preview>> {
     let uncompressed = missing_or(ifd, rules::COMPRESSION, |code| code == UNCOMPRESSED);
     let chunky = missing_or(ifd, rules::PLANAR_CONFIGURATION, |code| code == CHUNKY);
@@ -632,7 +634,7 @@ pub(crate) fn pixel_preview<R: Read + Seek>(
     if ifd.get(src, rules::BITS_PER_SAMPLE_OF_THREE)? != Some([PREVIEW_BITS; 3]) {
         return Ok(None);
     }
-    let Some(offset) = run(src, ifd, length)? else {
+    let Some(offset) = run(src, ifd, length, budget)? else {
         return Ok(None);
     };
     let size = Size { width, height };
@@ -648,22 +650,28 @@ pub(crate) fn pixel_preview<R: Read + Seek>(
 /// Where the strips of `ifd` start, as a position in the file, when they
 /// are one run of exactly `length` bytes inside the IFD's block and the
 /// file; `None` when they are not, or when either list of strips is
-/// missing, of another type, longer than the cap on one value, empty, or
-/// of another count than the other.
+/// missing, of another type, longer than the cap on one value, past what
+/// `budget` lets one open read ([`ListBudget`]), empty, or of another
+/// count than the other.
 ///
 /// The offsets count from the base of the block the IFD was read in
 /// ([`Ifd::block`]), as every offset inside its TIFF structure does; two
 /// strips are in a row when one's offset plus its length is the next one's
-/// offset. The sums are `u64`, checked.
+/// offset. The sums are `u64`, checked. Each list is read through `budget`.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
-fn run<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd, length: u64) -> Result<Option<u64>> {
-    let Some(offsets) = skip_damage(ifd.u32s(src, STRIP_OFFSETS))?.flatten() else {
+fn run<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    length: u64,
+    budget: &mut ListBudget,
+) -> Result<Option<u64>> {
+    let Some(offsets) = budget.read(src, ifd, STRIP_OFFSETS)? else {
         return Ok(None);
     };
-    let Some(lengths) = skip_damage(ifd.u32s(src, STRIP_BYTE_COUNTS))?.flatten() else {
+    let Some(lengths) = budget.read(src, ifd, STRIP_BYTE_COUNTS)? else {
         return Ok(None);
     };
     let Some(&first) = offsets.first() else {
@@ -695,13 +703,15 @@ fn run<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd, length: u64) -> Result<Op
 ///
 /// The IFDs are those of a tree that may hold a preview ([`image_ifds`]),
 /// which [`declared_candidates`] asks too: none that describes raw data.
-/// So IFD0 of a TIFF picture marked as the full-resolution image is not
-/// among them: the TIFF reader asks it alone ([`pixel_preview`]), and
-/// keeps one preview of a position ([`add_new`]).
+/// The TIFF reader asks IFD0 alone ([`pixel_preview`]), whatever its
+/// NewSubfileType says, and passes the other IFDs only.
 ///
 /// In a JPEG file the IFDs are those of its Exif segment, read in the
 /// segment's block, so a thumbnail's pixels must lie inside the segment, as
 /// a JPEG thumbnail must.
+///
+/// The lists of strips are read through `budget`, which one open shares
+/// ([`ListBudget`]).
 ///
 /// # Errors
 ///
@@ -710,12 +720,66 @@ pub(crate) fn pixel_previews<R: Read + Seek>(
     src: &mut Source<R>,
     ifds: &[&Ifd],
     orientation: Orientation,
+    budget: &mut ListBudget,
 ) -> Result<Vec<Preview>> {
     let mut previews = Vec::new();
     for ifd in ifds {
-        previews.extend(pixel_preview(src, ifd, orientation)?);
+        previews.extend(pixel_preview(src, ifd, orientation, budget)?);
     }
     Ok(previews)
+}
+
+/// What the lists of strips the finder reads while one file opens may add
+/// up to: at most the file's length, in bytes. A list longer than 4,096
+/// bytes, the longest read the reader caches, is read from the file each
+/// time an IFD names it. So many IFDs that name one long list would read
+/// it again and again, and so would lists that overlap.
+///
+/// A list that would take the bytes asked for past the file's length is
+/// not read. Its IFD then gives no preview of pixels, as when a list is
+/// longer than the cap on one value. A list held in its entry costs
+/// nothing. A sound file's lists are distinct bytes of it, so they never
+/// reach the bound. IFDs that share lists may reach it: each IFD counts
+/// the shared lists again, and once they add up past the file's length,
+/// the later IFDs give no preview of pixels. One IFD's two lists are held
+/// at a time, so memory stays what they take.
+#[derive(Debug, Default)]
+pub(crate) struct ListBudget {
+    /// The bytes of the lists asked for so far, read or not.
+    spent: u64,
+}
+
+impl ListBudget {
+    /// The values of tag `tag` of `ifd`, as [`Ifd::u32s`] reads them, when
+    /// the budget holds them. `None` when the tag is missing, of another
+    /// type, or cannot be read, such as one longer than the cap on one
+    /// value, or one that would take the bytes asked for past the file's
+    /// length.
+    ///
+    /// # Errors
+    ///
+    /// `Io` when the reader fails.
+    fn read<R: Read + Seek>(
+        &mut self,
+        src: &mut Source<R>,
+        ifd: &Ifd,
+        tag: u16,
+    ) -> Result<Option<Vec<u32>>> {
+        let Some(entry) = ifd
+            .entry(tag)
+            .filter(|entry| Ifd::U32S_TYPES.contains(&entry.field_type()))
+        else {
+            return Ok(None);
+        };
+        if entry.value_offset().is_some() {
+            let spent = self.spent.saturating_add(u64::from(entry.value_len()));
+            if spent > src.len() {
+                return Ok(None);
+            }
+            self.spent = spent;
+        }
+        Ok(skip_damage(ifd.u32s(src, tag))?.flatten())
+    }
 }
 
 /// Adds to `previews` each of `more` whose position none of them has yet,
@@ -810,7 +874,7 @@ mod tests {
     use crate::formats::testing::{byte_order, read};
     use crate::jpeg_stub::{jpeg_stub, stub_len};
     use crate::limits::Limits;
-    use crate::testing::{FAR, FailsFar, size};
+    use crate::testing::{FAR, FailsFar, FarReads, size};
     use crate::tiff_builder::{
         BYTE, BlobId, Built, IFD, IfdId, LONG, ORDERS, Order, RawValue, SHORT, SLONG, TiffBuilder,
     };
@@ -2251,7 +2315,13 @@ mod tests {
     /// changed it.
     fn pixels_after(change: impl FnOnce(&mut TiffBuilder, IfdId)) -> Option<Preview> {
         let (mut src, tree) = read(sample_after(change));
-        pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap()
+        pixel_preview(
+            &mut src,
+            tree.ifd0(),
+            Orientation::NoTransforms,
+            &mut ListBudget::default(),
+        )
+        .unwrap()
     }
 
     /// Puts strips at `offsets`, of `lengths`, in place of `ifd`'s.
@@ -2261,6 +2331,113 @@ mod tests {
             .remove(ifd, STRIP_BYTE_COUNTS)
             .long(ifd, STRIP_OFFSETS, offsets)
             .long(ifd, STRIP_BYTE_COUNTS, lengths);
+    }
+
+    /// The rows of each image of [`strip_lists`], one strip a row.
+    const ROWS: u32 = 2_048;
+
+    /// Where [`strip_lists`] puts the first list: past the first cached
+    /// block.
+    const LISTS_AT: u32 = 2 * FAR as u32;
+
+    /// A file of one chain of IFDs of 8-bit RGB, 1 by [`ROWS`] pixels, the
+    /// `i`-th of `counts.len()` with lists of `counts[i]` strips, 4 bytes
+    /// each: its StripOffsets at [`LISTS_AT`] plus `shift` times `i`, its
+    /// StripByteCounts as far after them. The strips of [`ROWS`] values
+    /// from [`LISTS_AT`] are one run of 3-byte rows, the position of that
+    /// run returned too. Each list is longer than 4,096 bytes, the longest
+    /// read the reader caches.
+    fn strip_lists(order: Order, counts: &[u32], shift: u32) -> (Vec<u8>, u64) {
+        let values = ROWS + shift * u32::try_from(counts.len()).unwrap();
+        let lists_len = 4 * values;
+        let pixels_at = LISTS_AT + 2 * lists_len;
+        let mut builder = TiffBuilder::new(order);
+        let offsets: Vec<u8> = (0..values)
+            .flat_map(|row| order.u32(pixels_at + 3 * row))
+            .collect();
+        let lengths: Vec<u8> = (0..values).flat_map(|_| order.u32(3)).collect();
+        builder.blob_at(u64::from(LISTS_AT), &offsets);
+        builder.blob_at(u64::from(LISTS_AT + lists_len), &lengths);
+        builder.blob_at(u64::from(pixels_at), &vec![0x80; 3 * ROWS as usize]);
+        let mut previous = None;
+        for (i, &count) in (0u32..).zip(counts) {
+            let ifd = builder.ifd();
+            if let Some(previous) = previous {
+                builder.next(previous, Some(ifd));
+            }
+            previous = Some(ifd);
+            let at = LISTS_AT + shift * i;
+            builder
+                .long(ifd, IMAGE_WIDTH, &[1])
+                .long(ifd, IMAGE_LENGTH, &[ROWS])
+                .short(ifd, BITS_PER_SAMPLE, &[8, 8, 8])
+                .short(ifd, PHOTOMETRIC_INTERPRETATION, &[2])
+                .short(ifd, SAMPLES_PER_PIXEL, &[3])
+                .raw(ifd, STRIP_OFFSETS, LONG, count, RawValue::Offset(at))
+                .raw(
+                    ifd,
+                    STRIP_BYTE_COUNTS,
+                    LONG,
+                    count,
+                    RawValue::Offset(at + lists_len),
+                );
+        }
+        (builder.build().bytes, u64::from(pixels_at))
+    }
+
+    /// The source over `bytes` that serves `far` reads past the first
+    /// cached block, and the tree it holds.
+    fn far_reads(bytes: Vec<u8>, far: usize) -> (Source<FarReads>, Tree) {
+        let reader = FarReads {
+            inner: Cursor::new(bytes),
+            far,
+        };
+        let mut src = Source::new(reader).unwrap();
+        let file_block = Block::file(src.len());
+        let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+        (src, tree)
+    }
+
+    #[test]
+    fn two_ifds_that_share_their_lists_both_give_their_preview() {
+        // The lists add up to far less than the file's length, so each IFD
+        // reads them, four reads in all, and finds the run.
+        for order in ORDERS {
+            let (bytes, at) = strip_lists(order, &[ROWS, ROWS], 0);
+            let (mut src, tree) = far_reads(bytes, 4);
+            let ifds: Vec<&Ifd> = tree.iter().map(|(_, ifd)| ifd).collect();
+            let mut budget = ListBudget::default();
+            let previews = pixel_previews(&mut src, &ifds, Orientation::NoTransforms, &mut budget)
+                .expect("four reads");
+            let ranges: Vec<_> = previews.iter().map(Preview::byte_range).collect();
+            let run = at..at + 3 * u64::from(ROWS);
+            assert_eq!(ranges, [run.clone(), run], "{order:?}");
+        }
+    }
+
+    #[test]
+    fn lists_that_overlap_are_read_up_to_the_files_length() {
+        // Forty IFDs whose lists each start one value further on: each is
+        // another list, and the eighty ask for far more bytes than the file
+        // holds. The lists read stop at the file's length, so a reader that
+        // serves only as many reads as fit, and a few more, is enough; the
+        // IFDs past it give no preview.
+        const IFDS: usize = 40;
+        for order in ORDERS {
+            let (bytes, _) = strip_lists(order, &[ROWS; IFDS], 4);
+            let len = u64::try_from(bytes.len()).unwrap();
+            let list = 4 * u64::from(ROWS);
+            let asked = 2 * u64::try_from(IFDS).unwrap() * list;
+            assert!(asked > 2 * len, "{asked} against {len}");
+            let fit = usize::try_from(len / list).unwrap();
+            let (mut src, tree) = far_reads(bytes, fit + 4);
+            let ifds: Vec<&Ifd> = tree.iter().map(|(_, ifd)| ifd).collect();
+            assert_eq!(ifds.len(), IFDS);
+            let mut budget = ListBudget::default();
+            pixel_previews(&mut src, &ifds, Orientation::NoTransforms, &mut budget)
+                .expect("no list is read past the file's length");
+            assert!(budget.spent <= len, "{order:?}: {} of {len}", budget.spent);
+        }
     }
 
     /// The range of the sample's picture.
@@ -2469,7 +2646,13 @@ mod tests {
         ] {
             let mut src = Source::new(Cursor::new(bytes.clone())).unwrap();
             let tree = walk(&mut src, &Block::new(0, 0..end), &Limits::default()).unwrap();
-            let preview = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap();
+            let preview = pixel_preview(
+                &mut src,
+                tree.ifd0(),
+                Orientation::NoTransforms,
+                &mut ListBudget::default(),
+            )
+            .unwrap();
             assert_eq!(
                 preview.map(|p| p.byte_range()),
                 expected,
@@ -2492,7 +2675,13 @@ mod tests {
             let mut src = Source::new(Cursor::new(bytes)).unwrap();
             let file_block = Block::file(src.len());
             let tree = walk(&mut src, &file_block, &limits).unwrap();
-            let preview = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap();
+            let preview = pixel_preview(
+                &mut src,
+                tree.ifd0(),
+                Orientation::NoTransforms,
+                &mut ListBudget::default(),
+            )
+            .unwrap();
             assert_eq!(
                 preview.map(|p| p.byte_range()),
                 expected,
@@ -2522,14 +2711,25 @@ mod tests {
         let bytes = sample.bytes();
         // The file is sound, for a reader that does not fail.
         let (mut src, tree) = read(bytes.clone());
-        let picture = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap();
+        let picture = pixel_preview(
+            &mut src,
+            tree.ifd0(),
+            Orientation::NoTransforms,
+            &mut ListBudget::default(),
+        )
+        .unwrap();
         assert_eq!(picture.map(|p| p.byte_range()), Some(picture_range()));
 
         let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
         let file_block = Block::file(src.len());
         let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
-        let err = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms)
-            .expect_err("the read fails");
+        let err = pixel_preview(
+            &mut src,
+            tree.ifd0(),
+            Orientation::NoTransforms,
+            &mut ListBudget::default(),
+        )
+        .expect_err("the read fails");
         assert_eq!(err.kind(), ErrorKind::Io, "{err:?}");
     }
 
@@ -2538,7 +2738,13 @@ mod tests {
         // The picture and the thumbnail, in the tree's order.
         let (mut src, tree) = read(sample_after(|_, _| {}));
         let ifds = image_ifds(&mut src, &tree).unwrap();
-        let previews = pixel_previews(&mut src, &ifds, Orientation::Rotate90).unwrap();
+        let previews = pixel_previews(
+            &mut src,
+            &ifds,
+            Orientation::Rotate90,
+            &mut ListBudget::default(),
+        )
+        .unwrap();
         assert_eq!(sizes(&previews), [size(640, 480), size(80, 60)]);
         assert!(
             previews
@@ -2551,10 +2757,22 @@ mod tests {
             builder.long(ifd, NEW_SUBFILE_TYPE, &[0]);
         }));
         let ifds = image_ifds(&mut src, &tree).unwrap();
-        let previews = pixel_previews(&mut src, &ifds, Orientation::NoTransforms).unwrap();
+        let previews = pixel_previews(
+            &mut src,
+            &ifds,
+            Orientation::NoTransforms,
+            &mut ListBudget::default(),
+        )
+        .unwrap();
         assert_eq!(sizes(&previews), [size(80, 60)]);
         // IFD0 alone still gives it.
-        let picture = pixel_preview(&mut src, tree.ifd0(), Orientation::NoTransforms).unwrap();
+        let picture = pixel_preview(
+            &mut src,
+            tree.ifd0(),
+            Orientation::NoTransforms,
+            &mut ListBudget::default(),
+        )
+        .unwrap();
         assert_eq!(picture.map(|p| p.byte_range()), Some(picture_range()));
     }
 
