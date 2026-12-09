@@ -25,6 +25,10 @@
 //!   MakerNote readers, how the raw data is stored ([`raw_data`],
 //!   [`RawStorage`]).
 //!
+//! Beside [`read`], [`exif_pixel_dimensions`] reads the Exif IFD's two
+//! size tags. They go to the test that tells a TIFF picture from a raw
+//! file, and never into the metadata.
+//!
 //! Each tag's type and count are its rule, in [`rules`], checked before
 //! anything is read ([`Ifd::get`]). Every name and serial number is read by
 //! one rule ([`text`]); the description and the comment are free text,
@@ -88,7 +92,8 @@ mod rules {
     /// One number of a tag Exif gives as SHORT or LONG, IFD taken as a LONG.
     const NUMBER: &[FieldType] = &[FieldType::Short, FieldType::Long, FieldType::Ifd];
     const SHORT: &[FieldType] = &[FieldType::Short];
-    /// A strip's byte count, which TIFF 6.0 gives as SHORT or LONG.
+    /// One number its standard gives as SHORT or LONG: a strip's byte
+    /// count in TIFF 6.0, a pixel dimension in Exif.
     const SHORT_OR_LONG: &[FieldType] = &[FieldType::Short, FieldType::Long];
     const RATIONAL: &[FieldType] = &[FieldType::Rational];
 
@@ -154,6 +159,10 @@ mod rules {
     pub(super) const CONTRAST: Held<[u32; 1]> = Held::new(tags::CONTRAST, SHORT);
     pub(super) const SATURATION: Held<[u32; 1]> = Held::new(tags::SATURATION, SHORT);
     pub(super) const SHARPNESS: Held<[u32; 1]> = Held::new(tags::SHARPNESS, SHORT);
+    pub(super) const PIXEL_X_DIMENSION: Held<[u32; 1]> =
+        Held::new(tags::PIXEL_X_DIMENSION, SHORT_OR_LONG);
+    pub(super) const PIXEL_Y_DIMENSION: Held<[u32; 1]> =
+        Held::new(tags::PIXEL_Y_DIMENSION, SHORT_OR_LONG);
 
     // The Interoperability IFD.
     pub(super) const INTEROP_INDEX: Rule<Text> = Rule::new(tags::INTEROP_INDEX, ASCII);
@@ -1252,6 +1261,26 @@ fn color_space<R: Read + Seek>(
         }
         _ => Ok(None),
     }
+}
+
+/// The size that the Exif IFD of `tree` records for a compressed picture:
+/// its PixelXDimension and PixelYDimension, each one SHORT or LONG, as
+/// Exif gives them (CIPA DC-008-2026, 4.6.6.3.1 and 4.6.6.3.2). `None`
+/// when there is no Exif IFD, and when it does not hold both in that
+/// shape.
+///
+/// Exif gives the two tags to a JPEG file, and says an uncompressed file
+/// has neither. The metadata takes no size from them (ADR011, ADR014).
+/// The test for a TIFF picture reads them
+/// ([`is_picture`](super::is_picture)): some raw files keep a small
+/// picture in IFD0, and the size of the real one here.
+///
+/// Both are held in their entries, so nothing is read from the file.
+pub(super) fn exif_pixel_dimensions(tree: &Tree) -> Option<Size> {
+    let exif = tree.exif()?;
+    let [width] = exif.held(rules::PIXEL_X_DIMENSION)?;
+    let [height] = exif.held(rules::PIXEL_Y_DIMENSION)?;
+    Some(Size { width, height })
 }
 
 /// What the IFD of the raw data records, as [`raw_data`] reads it.
@@ -4598,6 +4627,83 @@ mod tests {
             build(builder, ifd);
         });
         read(&mut src, &tree).unwrap()
+    }
+
+    /// The size [`exif_pixel_dimensions`] reads from a file whose Exif
+    /// IFD holds what `build` gives it.
+    fn pixel_dimensions_of(build: impl FnOnce(&mut TiffBuilder, IfdId)) -> Option<Size> {
+        let (_, tree) = testing::file(|builder, ifd0| {
+            let exif = builder.ifd();
+            builder.exif(ifd0, exif);
+            // An entry of its own, for an Exif IFD `build` leaves empty.
+            builder.undefined(exif, 0x9000, b"0300");
+            build(builder, exif);
+        });
+        exif_pixel_dimensions(&tree)
+    }
+
+    #[test]
+    fn the_exif_pixel_dimensions_are_read_when_both_are_one_short_or_long() {
+        for order in [[SHORT, LONG], [LONG, SHORT], [LONG, LONG], [SHORT, SHORT]] {
+            let read = pixel_dimensions_of(|builder, exif| {
+                for (tag, typ, value) in [
+                    (PIXEL_X_DIMENSION, order[0], 6000_u16),
+                    (PIXEL_Y_DIMENSION, order[1], 4000),
+                ] {
+                    if typ == SHORT {
+                        builder.short(exif, tag, &[value]);
+                    } else {
+                        builder.long(exif, tag, &[u32::from(value)]);
+                    }
+                }
+            });
+            assert_eq!(read, Some(size(6000, 4000)), "{order:?}");
+        }
+    }
+
+    #[test]
+    fn the_exif_pixel_dimensions_need_both_tags_in_their_shape() {
+        type Build = fn(&mut TiffBuilder, IfdId);
+        let cases: [(&str, Build); 6] = [
+            ("neither", |_, _| {}),
+            ("the width alone", |builder, exif| {
+                builder.long(exif, PIXEL_X_DIMENSION, &[6000]);
+            }),
+            ("the height alone", |builder, exif| {
+                builder.long(exif, PIXEL_Y_DIMENSION, &[4000]);
+            }),
+            ("a width of two values", |builder, exif| {
+                builder.long(exif, PIXEL_X_DIMENSION, &[6000, 6000]).long(
+                    exif,
+                    PIXEL_Y_DIMENSION,
+                    &[4000],
+                );
+            }),
+            ("a height as text", |builder, exif| {
+                builder.long(exif, PIXEL_X_DIMENSION, &[6000]).ascii(
+                    exif,
+                    PIXEL_Y_DIMENSION,
+                    "4000",
+                );
+            }),
+            ("a width as a signed LONG", |builder, exif| {
+                builder.slong(exif, PIXEL_X_DIMENSION, &[6000]).long(
+                    exif,
+                    PIXEL_Y_DIMENSION,
+                    &[4000],
+                );
+            }),
+        ];
+        for (what, build) in cases {
+            assert_eq!(pixel_dimensions_of(build), None, "{what}");
+        }
+        // A file with the two tags in IFD0 and no Exif IFD.
+        let (_, tree) = testing::file(|builder, ifd0| {
+            builder
+                .long(ifd0, PIXEL_X_DIMENSION, &[6000])
+                .long(ifd0, PIXEL_Y_DIMENSION, &[4000]);
+        });
+        assert_eq!(exif_pixel_dimensions(&tree), None);
     }
 
     /// The metadata of [`standard_of`]'s file.

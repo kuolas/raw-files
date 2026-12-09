@@ -21,6 +21,10 @@
 //!   tree: a JPEG file with no usable Exif segment still has the images of
 //!   its MPF list.
 //!
+//! The finder also says when an IFD describes a picture stored as plain
+//! pixels ([`picture_size`]). Detection asks it of IFD0, to tell a TIFF
+//! picture from a raw file.
+//!
 //! Every preview is shown upright by IFD0's Orientation ([`orientation`]).
 //! Nothing here trusts a size from a tag: a preview's size is its frame
 //! header's. Nothing the file holds is an error of the finder's. Damage
@@ -77,24 +81,49 @@ const FULL_RESOLUTION: u32 = 0;
 /// The tags of an image stored in tiles, which only raw data is.
 const TILE_TAGS: [u16; 4] = [TILE_WIDTH, TILE_LENGTH, TILE_OFFSETS, TILE_BYTE_COUNTS];
 
-/// The rules of the six tags the finder reads as one number each: their
-/// numbers, from [`tags`](crate::container::tiff::tags), and the shape
-/// their value must have to be read, one SHORT or LONG.
-/// [`Ifd::held`] reads them.
+/// The Compression value of an image stored as its samples, with no
+/// compression. TIFF 6.0 gives it to an IFD without the tag too.
+const UNCOMPRESSED: u32 = 1;
+
+/// The PhotometricInterpretation value of RGB samples.
+const RGB: u32 = 2;
+
+/// The PhotometricInterpretation value of YCbCr samples.
+const YCBCR: u32 = 6;
+
+/// The bit of NewSubfileType that says the image is a reduced-resolution
+/// copy of another image of the file: bit 0.
+const REDUCED_RESOLUTION: u32 = 1;
+
+/// The samples of a pixel in RGB or in YCbCr.
+const COLOR_SAMPLES: u32 = 3;
+
+/// The rules of the tags the finder reads by a rule: their numbers, from
+/// [`tags`](crate::container::tiff::tags), and the shape their value must
+/// have to be read.
 ///
-/// TIFF 6.0 asks a reader to accept BYTE, SHORT or LONG for an unsigned
-/// integer, and says nothing of another count. BYTE is left out: no
-/// measured file writes one of these tags so. A tag of another type or
-/// count is not read. Orientation, Compression and the two JPEG tags then
-/// say nothing, as missing ones do. PhotometricInterpretation or
-/// NewSubfileType then leaves the IFD's role unknown, unless another tag
-/// says it holds raw data ([`is_raw`]). The notes record the shapes
-/// measured (`docs/formats/tag-names.md`, section 2). BitsPerSample,
-/// StripOffsets and StripByteCounts hold one value per sample or strip,
-/// and are read whole ([`Ifd::u32s`]).
+/// Six tags are read to find the previews, as one number each, one SHORT
+/// or LONG, by [`Ifd::held`]: NewSubfileType, Compression,
+/// PhotometricInterpretation, Orientation and the two JPEG tags. TIFF 6.0
+/// asks a reader to accept BYTE, SHORT or LONG for an unsigned integer,
+/// and says nothing of another count. BYTE is left out: no measured file
+/// writes one of these tags so. A tag of another type or count is not
+/// read. Orientation, Compression and the two JPEG tags then say nothing,
+/// as missing ones do. PhotometricInterpretation or NewSubfileType then
+/// leaves the IFD's role unknown, unless another tag says it holds raw
+/// data ([`is_raw`]). The notes record the shapes measured
+/// (`docs/formats/tag-names.md`, section 2). BitsPerSample, StripOffsets
+/// and StripByteCounts hold one value per sample or strip, and are read
+/// whole ([`Ifd::u32s`]).
+///
+/// The test for a picture ([`picture_size`]) reads four more:
+/// ImageWidth, ImageLength and SamplesPerPixel as one SHORT or LONG each,
+/// and BitsPerSample as exactly three, by [`Ifd::get`]. To that test, a
+/// tag of another type or count is one that cannot be read, and its IFD
+/// describes no picture.
 mod rules {
     use crate::container::tiff::tags;
-    use crate::container::tiff::{FieldType, Held};
+    use crate::container::tiff::{FieldType, Held, Rule};
 
     /// One unsigned number, a SHORT or a LONG.
     const NUMBER: &[FieldType] = &[FieldType::Short, FieldType::Long];
@@ -108,6 +137,15 @@ mod rules {
         Held::new(tags::JPEG_INTERCHANGE_FORMAT, NUMBER);
     pub(super) const JPEG_INTERCHANGE_FORMAT_LENGTH: Held<[u32; 1]> =
         Held::new(tags::JPEG_INTERCHANGE_FORMAT_LENGTH, NUMBER);
+
+    // The test for a picture.
+    pub(super) const IMAGE_WIDTH: Held<[u32; 1]> = Held::new(tags::IMAGE_WIDTH, NUMBER);
+    pub(super) const IMAGE_LENGTH: Held<[u32; 1]> = Held::new(tags::IMAGE_LENGTH, NUMBER);
+    pub(super) const SAMPLES_PER_PIXEL: Held<[u32; 1]> = Held::new(tags::SAMPLES_PER_PIXEL, NUMBER);
+    /// The BitsPerSample of an image of three samples to a pixel: one
+    /// number for each sample.
+    pub(super) const BITS_PER_SAMPLE_OF_THREE: Rule<[u32; 3]> =
+        Rule::new(tags::BITS_PER_SAMPLE, NUMBER);
 }
 
 /// Where a preview may be, as declared, to be checked like every other. It
@@ -336,6 +374,80 @@ fn role(ifd: &Ifd, rule: Held<[u32; 1]>) -> Result<Option<u32>> {
     }
 }
 
+/// The size of the picture `ifd` describes, when it describes one stored
+/// as plain pixels, as the Exif standard has a camera store the picture of
+/// an uncompressed file in its first IFD (CIPA DC-008-2026, 4.5.2 and
+/// 4.5.3). `None` when it describes no such picture. It does when:
+///
+/// - its image is not compressed: Compression is 1, or missing, which
+///   TIFF 6.0 reads as 1;
+/// - its samples are RGB or YCbCr (PhotometricInterpretation 2 or 6),
+///   three to a pixel (SamplesPerPixel 3) and of 8 bits each
+///   (BitsPerSample 8, 8, 8);
+/// - it is stored in strips: it has a StripOffsets tag and no tile tag;
+/// - it is not marked as a reduced copy of another image: NewSubfileType
+///   is missing, or its bit 0 is clear;
+/// - it gives a width and a height, neither zero (ImageWidth and
+///   ImageLength).
+///
+/// This test does not ask [`is_raw`], which takes an IFD that says it is
+/// the full-resolution image for raw data. A picture is the
+/// full-resolution image of its own file, and an editor writes
+/// NewSubfileType 0 there.
+///
+/// Each tag whose value is read is read by its rule ([`rules`]). One of
+/// another type or count cannot be read, and then the IFD describes no
+/// picture. Only a missing Compression or NewSubfileType says something,
+/// what TIFF 6.0 has it say. StripOffsets and the tile tags count by their
+/// presence, whatever their type, as a tile tag does in [`is_raw`].
+/// Whether the strips hold the pixels they should is not checked.
+///
+/// # Errors
+///
+/// `Io` when the reader fails. Only the three values of BitsPerSample lie
+/// outside their entry. They are read last, when every other tag fits, so
+/// an IFD the other tags rule out costs no read: IFD0 of a raw file is
+/// one.
+pub(super) fn picture_size<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Size>> {
+    let uncompressed = missing_or(ifd, rules::COMPRESSION, |code| code == UNCOMPRESSED);
+    let whole = missing_or(ifd, rules::NEW_SUBFILE_TYPE, |bits| {
+        bits & REDUCED_RESOLUTION == 0
+    });
+    let color = matches!(
+        ifd.held(rules::PHOTOMETRIC_INTERPRETATION),
+        Some([RGB | YCBCR])
+    );
+    let three_samples = ifd.held(rules::SAMPLES_PER_PIXEL) == Some([COLOR_SAMPLES]);
+    let in_strips = ifd.entry(STRIP_OFFSETS).is_some()
+        && !TILE_TAGS.iter().any(|&tag| ifd.entry(tag).is_some());
+    if !(uncompressed && whole && color && three_samples && in_strips) {
+        return Ok(None);
+    }
+    let (Some([width]), Some([height])) =
+        (ifd.held(rules::IMAGE_WIDTH), ifd.held(rules::IMAGE_LENGTH))
+    else {
+        return Ok(None);
+    };
+    if width == 0 || height == 0 {
+        return Ok(None);
+    }
+    let bits = ifd.get(src, rules::BITS_PER_SAMPLE_OF_THREE)?;
+    Ok((bits == Some([PREVIEW_BITS; 3])).then_some(Size { width, height }))
+}
+
+/// Whether the tag of `ifd` that `rule` names is missing, or holds one
+/// number that `fits`: the test of a tag whose absence has a meaning. A
+/// tag of another type or count is neither.
+///
+/// An entry the IFD's reader left out as damaged is missing here, as
+/// everywhere ([`Ifd::entry`]).
+fn missing_or(ifd: &Ifd, rule: Held<[u32; 1]>, fits: impl FnOnce(u32) -> bool) -> bool {
+    match ifd.held(rule) {
+        Some([value]) => fits(value),
+        None => ifd.entry(rule.tag()).is_none(),
+    }
+}
+
 /// Where `ifd` says its JPEG stream is, if it says so:
 ///
 /// - the stream that JPEGInterchangeFormat and JPEGInterchangeFormatLength
@@ -405,25 +517,27 @@ mod tests {
     use super::*;
     use crate::container::tiff::tags::{
         COMPRESSION, JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, NEW_SUBFILE_TYPE,
-        ORIENTATION, PHOTOMETRIC_INTERPRETATION,
+        ORIENTATION, PHOTOMETRIC_INTERPRETATION, SAMPLES_PER_PIXEL,
     };
     use crate::container::tiff::{parse_ifd, walk};
     use crate::error::ErrorKind;
-    use crate::formats::testing::byte_order;
+    use crate::formats::testing::{byte_order, read};
     use crate::jpeg_stub::{jpeg_stub, stub_len};
     use crate::limits::Limits;
     use crate::testing::{FAR, FailsFar, size};
     use crate::tiff_builder::{
         BYTE, BlobId, Built, IFD, IfdId, LONG, ORDERS, Order, RawValue, SHORT, SLONG, TiffBuilder,
     };
+    use crate::tiff_picture;
     use std::io::Cursor;
     use std::ops::Range;
 
-    /// A tag no rule reads, for an IFD that needs an entry and nothing else:
-    /// ImageWidth.
+    /// A tag no rule of the search for previews reads, for an IFD that
+    /// needs an entry and nothing else: ImageWidth.
     const IMAGE_WIDTH: u16 = 0x0100;
 
-    /// ImageLength, the height the tags declare, which the finder ignores.
+    /// ImageLength, the height the tags declare, which the search for
+    /// previews ignores.
     const IMAGE_LENGTH: u16 = 0x0101;
 
     /// The result of finding the previews of `bytes`, with `extra`.
@@ -1214,6 +1328,262 @@ mod tests {
             let err = find(&mut src, &tree, &[], &Limits::default()).expect_err("the read fails");
             assert_eq!(err.kind(), ErrorKind::Io, "{case}: {err:?}");
         }
+    }
+
+    /// The size [`picture_size`] reads from IFD0 of the Exif standard's
+    /// sample uncompressed file, once `change` has changed that IFD.
+    fn picture_size_after(change: impl FnOnce(&mut TiffBuilder, IfdId)) -> Option<Size> {
+        let mut sample = tiff_picture::sample("DSCompany", "Example");
+        change(&mut sample.builder, sample.ifd0);
+        let (mut src, tree) = read(sample.bytes());
+        picture_size(&mut src, tree.ifd0()).unwrap()
+    }
+
+    /// Puts `values` in place of the SHORTs `ifd` holds under `tag`.
+    fn shorts(builder: &mut TiffBuilder, ifd: IfdId, tag: u16, values: &[u16]) {
+        builder.remove(ifd, tag).short(ifd, tag, values);
+    }
+
+    /// The sample's picture, 640 by 480.
+    const PICTURE: Option<Size> = Some(Size {
+        width: 640,
+        height: 480,
+    });
+
+    #[test]
+    fn the_standards_sample_describes_a_picture_and_a_thumbnail() {
+        assert_eq!(picture_size_after(|_, _| {}), PICTURE);
+        // IFD1 describes its thumbnail in the same form.
+        let sample = tiff_picture::sample("DSCompany", "Example");
+        let (mut src, tree) = read(sample.bytes());
+        let (_, ifd1) = tree.get(2).expect("IFD0, the Exif IFD, IFD1");
+        assert_eq!(picture_size(&mut src, ifd1).unwrap(), Some(size(80, 60)));
+    }
+
+    #[test]
+    fn a_ycbcr_image_is_a_picture_too() {
+        let picture = picture_size_after(|builder, ifd| {
+            shorts(builder, ifd, PHOTOMETRIC_INTERPRETATION, &[6]);
+        });
+        assert_eq!(picture, PICTURE);
+    }
+
+    #[test]
+    fn a_picture_without_a_compression_tag_is_uncompressed() {
+        let picture = picture_size_after(|builder, ifd| {
+            builder.remove(ifd, COMPRESSION);
+        });
+        assert_eq!(picture, PICTURE);
+    }
+
+    #[test]
+    fn only_the_reduced_copy_bit_of_new_subfile_type_makes_no_picture() {
+        // The full-resolution image, 0, as an editor writes it, and a page
+        // of several, bit 1, are pictures; a reduced copy, bit 0, alone or
+        // with bit 1, is none.
+        for (value, expected) in [(0, PICTURE), (2, PICTURE), (1, None), (3, None)] {
+            let picture = picture_size_after(|builder, ifd| {
+                builder.long(ifd, NEW_SUBFILE_TYPE, &[value]);
+            });
+            assert_eq!(picture, expected, "NewSubfileType {value}");
+        }
+    }
+
+    #[test]
+    fn a_compressed_image_is_no_picture() {
+        // LZW, the two JPEGs, Deflate, PackBits and Nikon's own.
+        for code in [5, 6, 7, 8, 32773, 34713] {
+            let picture = picture_size_after(|builder, ifd| {
+                shorts(builder, ifd, COMPRESSION, &[code]);
+            });
+            assert_eq!(picture, None, "Compression {code}");
+        }
+    }
+
+    #[test]
+    fn samples_that_are_neither_rgb_nor_ycbcr_are_no_picture() {
+        // White and black as zero, a palette, CMYK, CIE L*a*b*, a color
+        // filter array and Sony's four-sample raw.
+        for code in [0, 1, 3, 5, 8, 32803, 32892] {
+            let picture = picture_size_after(|builder, ifd| {
+                shorts(builder, ifd, PHOTOMETRIC_INTERPRETATION, &[code]);
+            });
+            assert_eq!(picture, None, "PhotometricInterpretation {code}");
+        }
+        let picture = picture_size_after(|builder, ifd| {
+            builder.remove(ifd, PHOTOMETRIC_INTERPRETATION);
+        });
+        assert_eq!(picture, None, "no PhotometricInterpretation");
+    }
+
+    #[test]
+    fn samples_that_are_not_three_of_8_bits_are_no_picture() {
+        for bits in [
+            &[16, 16, 16][..],
+            &[8, 8, 16],
+            &[14, 14, 14],
+            &[8, 8, 7],
+            &[8, 8],
+            &[8, 8, 8, 8],
+            &[8],
+        ] {
+            let picture = picture_size_after(|builder, ifd| {
+                shorts(builder, ifd, BITS_PER_SAMPLE, bits);
+            });
+            assert_eq!(picture, None, "BitsPerSample {bits:?}");
+        }
+        for samples in [1, 2, 4] {
+            let picture = picture_size_after(|builder, ifd| {
+                shorts(builder, ifd, SAMPLES_PER_PIXEL, &[samples]);
+            });
+            assert_eq!(picture, None, "SamplesPerPixel {samples}");
+        }
+        // A missing SamplesPerPixel is 1 by TIFF 6.0, and a missing
+        // BitsPerSample one bit.
+        for tag in [SAMPLES_PER_PIXEL, BITS_PER_SAMPLE] {
+            let picture = picture_size_after(|builder, ifd| {
+                builder.remove(ifd, tag);
+            });
+            assert_eq!(picture, None, "no {tag:#06X}");
+        }
+    }
+
+    #[test]
+    fn an_image_in_tiles_or_without_strips_is_no_picture() {
+        for tag in TILE_TAGS {
+            let picture = picture_size_after(|builder, ifd| {
+                builder.long(ifd, tag, &[256]);
+            });
+            assert_eq!(picture, None, "tile tag {tag:#06X}");
+        }
+        let picture = picture_size_after(|builder, ifd| {
+            builder.remove(ifd, STRIP_OFFSETS);
+        });
+        assert_eq!(picture, None, "no StripOffsets");
+    }
+
+    #[test]
+    fn an_image_without_a_width_and_a_height_above_zero_is_no_picture() {
+        for tag in [IMAGE_WIDTH, IMAGE_LENGTH] {
+            let picture = picture_size_after(|builder, ifd| {
+                builder.remove(ifd, tag);
+            });
+            assert_eq!(picture, None, "no {tag:#06X}");
+            let picture = picture_size_after(|builder, ifd| {
+                builder.remove(ifd, tag).long(ifd, tag, &[0]);
+            });
+            assert_eq!(picture, None, "{tag:#06X} of zero");
+        }
+    }
+
+    #[test]
+    fn a_picture_tag_as_the_other_number_type_is_read() {
+        // The sizes as SHORTs, and every other number as a LONG: TIFF 6.0
+        // asks a reader to take either.
+        let picture = picture_size_after(|builder, ifd| {
+            shorts(builder, ifd, IMAGE_WIDTH, &[640]);
+            shorts(builder, ifd, IMAGE_LENGTH, &[480]);
+            for (tag, values) in [
+                (BITS_PER_SAMPLE, &[8, 8, 8][..]),
+                (COMPRESSION, &[1]),
+                (PHOTOMETRIC_INTERPRETATION, &[2]),
+                (SAMPLES_PER_PIXEL, &[3]),
+            ] {
+                builder.remove(ifd, tag).long(ifd, tag, values);
+            }
+        });
+        assert_eq!(picture, PICTURE);
+    }
+
+    #[test]
+    fn a_picture_tag_of_another_type_or_count_makes_no_picture() {
+        // Each tag the test reads, with the value a picture has, but as a
+        // BYTE, as a signed LONG, and with one value too many.
+        let tags: [(u16, u8); 7] = [
+            (NEW_SUBFILE_TYPE, 0),
+            (IMAGE_WIDTH, 240),
+            (IMAGE_LENGTH, 240),
+            (BITS_PER_SAMPLE, 8),
+            (COMPRESSION, 1),
+            (PHOTOMETRIC_INTERPRETATION, 2),
+            (SAMPLES_PER_PIXEL, 3),
+        ];
+        for (tag, value) in tags {
+            // The count the tag has in a picture.
+            let count = if tag == BITS_PER_SAMPLE { 3 } else { 1 };
+            type Shape = fn(&mut TiffBuilder, IfdId, u16, u8, usize);
+            let shapes: [(&str, Shape); 3] = [
+                ("a BYTE", |builder, ifd, tag, value, count| {
+                    builder.byte(ifd, tag, &vec![value; count]);
+                }),
+                ("a signed LONG", |builder, ifd, tag, value, count| {
+                    builder.slong(ifd, tag, &vec![i32::from(value); count]);
+                }),
+                ("one value too many", |builder, ifd, tag, value, count| {
+                    builder.short(ifd, tag, &vec![u16::from(value); count + 1]);
+                }),
+            ];
+            // The value itself makes a picture, of this size.
+            let sound = picture_size_after(|builder, ifd| {
+                shorts(builder, ifd, tag, &vec![u16::from(value); count]);
+            });
+            assert!(sound.is_some(), "{tag:#06X}");
+            for (what, shape) in shapes {
+                let picture = picture_size_after(|builder, ifd| {
+                    builder.remove(ifd, tag);
+                    shape(builder, ifd, tag, value, count);
+                });
+                assert_eq!(picture, None, "{tag:#06X} as {what}");
+            }
+        }
+    }
+
+    /// A little-endian file whose IFD0 describes a picture of 640 by 480
+    /// with its BitsPerSample stored far away, past the first block the
+    /// source caches, and what `more` adds to that IFD.
+    fn picture_with_far_bits(more: impl FnOnce(&mut TiffBuilder, IfdId)) -> Vec<u8> {
+        let mut builder = TiffBuilder::new(Order::Little);
+        let ifd0 = builder.ifd();
+        builder
+            .long(ifd0, IMAGE_WIDTH, &[640])
+            .long(ifd0, IMAGE_LENGTH, &[480])
+            .short(ifd0, COMPRESSION, &[1])
+            .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[2])
+            .long(ifd0, STRIP_OFFSETS, &[8])
+            .short(ifd0, SAMPLES_PER_PIXEL, &[3]);
+        builder.blob_at(2 * FAR, &[8, 0, 8, 0, 8, 0]);
+        let far = u32::try_from(2 * FAR).unwrap();
+        builder.raw(ifd0, BITS_PER_SAMPLE, SHORT, 3, RawValue::Offset(far));
+        more(&mut builder, ifd0);
+        builder.build().bytes
+    }
+
+    #[test]
+    fn a_reader_failure_reading_the_bits_of_a_picture_is_an_error() {
+        let bytes = picture_with_far_bits(|_, _| {});
+        // The file is sound, for a reader that does not fail.
+        let (mut src, tree) = read(bytes.clone());
+        assert_eq!(picture_size(&mut src, tree.ifd0()).unwrap(), PICTURE);
+
+        let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
+        let file_block = Block::file(src.len());
+        let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+        let err = picture_size(&mut src, tree.ifd0()).expect_err("the read fails");
+        assert_eq!(err.kind(), ErrorKind::Io, "{err:?}");
+    }
+
+    #[test]
+    fn an_ifd_that_a_held_tag_rules_out_costs_no_read() {
+        // The same file marked as a reduced copy, as IFD0 of a raw file
+        // is: the bits are not read, so the reader that would fail on them
+        // is never asked.
+        let bytes = picture_with_far_bits(|builder, ifd0| {
+            builder.long(ifd0, NEW_SUBFILE_TYPE, &[1]);
+        });
+        let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
+        let file_block = Block::file(src.len());
+        let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+        assert_eq!(picture_size(&mut src, tree.ifd0()).unwrap(), None);
     }
 
     /// Where the tests of a TIFF structure inside a larger file place its

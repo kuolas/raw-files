@@ -74,11 +74,13 @@ pub(crate) const GPS_DATE_STAMP: u16 = crate::tags::gps::GPS_DATE_STAMP;
 pub(crate) const NEW_SUBFILE_TYPE: u16 = crate::tags::tiff::NEW_SUBFILE_TYPE;
 
 /// The width in pixels of the image an IFD describes (ImageWidth), as a
-/// SHORT or a LONG: read from the IFD of the raw data, its raw size.
+/// SHORT or a LONG: read from the IFD of the raw data, its raw size, and
+/// from IFD0 to tell whether the file is a picture.
 pub(crate) const IMAGE_WIDTH: u16 = crate::tags::tiff::IMAGE_WIDTH;
 
 /// The height in pixels of the image an IFD describes (ImageLength), as a
-/// SHORT or a LONG: read from the IFD of the raw data, its raw size.
+/// SHORT or a LONG: read from the IFD of the raw data, its raw size, and
+/// from IFD0 to tell whether the file is a picture.
 pub(crate) const IMAGE_LENGTH: u16 = crate::tags::tiff::IMAGE_LENGTH;
 
 /// How many bits each sample of the image's pixels holds, one value per
@@ -113,6 +115,10 @@ pub(crate) const STRIP_OFFSETS: u16 = crate::tags::tiff::STRIP_OFFSETS;
 /// What a viewer must do to the stored pixels to show the image upright
 /// (Orientation): one of the eight Exif values.
 pub(crate) const ORIENTATION: u16 = crate::tags::tiff::ORIENTATION;
+
+/// How many samples each pixel of the image holds (SamplesPerPixel), as a
+/// SHORT: 3 for a picture in RGB or YCbCr.
+pub(crate) const SAMPLES_PER_PIXEL: u16 = crate::tags::tiff::SAMPLES_PER_PIXEL;
 
 /// How many bytes each strip of the image's data takes, one value per
 /// strip (StripByteCounts).
@@ -298,6 +304,15 @@ pub(crate) const MAKER_NOTE: u16 = crate::tags::exif::MAKER_NOTE;
 /// Exif IFD: 1 for sRGB, and 65535, "uncalibrated", for any other, which
 /// the [`INTEROP_INDEX`] may then name.
 pub(crate) const COLOR_SPACE: u16 = crate::tags::exif::COLOR_SPACE;
+
+/// The width in pixels of a compressed picture (PixelXDimension), as a
+/// SHORT or a LONG, read from the Exif IFD. Exif gives it to a JPEG file
+/// alone, so in a TIFF file it tells a raw file from a picture.
+pub(crate) const PIXEL_X_DIMENSION: u16 = crate::tags::exif::PIXEL_X_DIMENSION;
+
+/// The height in pixels of a compressed picture (PixelYDimension), as a
+/// SHORT or a LONG, read from the Exif IFD beside [`PIXEL_X_DIMENSION`].
+pub(crate) const PIXEL_Y_DIMENSION: u16 = crate::tags::exif::PIXEL_Y_DIMENSION;
 
 /// The offset of the Interoperability IFD (Interoperability IFD Pointer),
 /// read from the Exif IFD: the IFD whose InteroperabilityIndex

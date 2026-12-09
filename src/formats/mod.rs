@@ -29,7 +29,9 @@
 //! which must choose what to offer before opening anything. A file that no
 //! format of its container claims is of no format the crate recognizes,
 //! and the error names the container. A DNG is such a file, whatever its
-//! Make says ([`is_dng`]).
+//! Make says ([`is_dng`]). So is a TIFF picture, a TIFF file whose first
+//! directory holds the picture itself and not a small copy of it
+//! ([`is_picture`]): no format of the list reads one.
 //!
 //! How each format's files are recognized is in its notes, which
 //! `docs/formats/README.md` lists.
@@ -52,7 +54,7 @@ pub(crate) use makernote::{fuzz_ciphers, fuzz_menu_block, fuzz_menu_settings};
 use crate::container::Structure;
 use crate::container::jpeg::{Segments, photoshop};
 use crate::container::tiff::tags::{DNG_VERSION, IPTC, MAKE, PHOTOSHOP, XMP};
-use crate::container::tiff::{Entry as TiffEntry, FieldType, Ifd, Tree};
+use crate::container::tiff::{Entry as TiffEntry, FieldType, Ifd, Link, Tree};
 use crate::entries::{Directory, Entries, Lookup};
 use crate::error::{Error, Result, skip_damage};
 use crate::format::Format;
@@ -139,6 +141,73 @@ const JPEG_UNCLAIMED: &str = "the file is a JPEG file, but holds no frame header
 /// ([`skip_damage`]).
 pub(super) fn is_dng(tree: &Tree) -> bool {
     tree.ifd0().entry(DNG_VERSION).is_some()
+}
+
+/// Whether the file whose TIFF structure is `tree` is a picture, and not a
+/// raw file: a TIFF file whose first directory holds the picture itself,
+/// as plain pixels. The Exif standard calls it an uncompressed file (CIPA
+/// DC-008-2026, 4.5.2 and 4.5.3). Some cameras write one in place of a
+/// JPEG, and editors export files of the same form.
+///
+/// A picture carries its camera's Make, as a raw file does, so the Make
+/// cannot tell the two apart. The file is a picture when all four hold:
+///
+/// 1. **It is not a DNG** ([`is_dng`]).
+/// 2. **IFD0 describes a picture stored as plain pixels**
+///    ([`tiff_previews::picture_size`]): three 8-bit samples to a pixel,
+///    RGB or YCbCr, uncompressed, in strips, with a width and a height,
+///    and not marked as a reduced copy. The standard puts the picture in
+///    the first IFD in one of these two forms (4.5.1), at 8 bits a sample
+///    (4.4.3). In a raw file, IFD0 holds a small copy and says so, or
+///    holds the raw data.
+/// 3. **No other IFD describes raw data** ([`tiff_previews::is_raw`]).
+///    Some raw files keep a small picture in IFD0 that is not marked as a
+///    copy, and the raw data in a SubIFD or in IFD1. The Exif, GPS and
+///    Interoperability IFDs hold no image and are not asked.
+/// 4. **The Exif IFD's PixelXDimension and PixelYDimension, where it
+///    holds both, equal IFD0's size**
+///    ([`tiff_metadata::exif_pixel_dimensions`]). The standard gives the
+///    two tags to a compressed file, and says an uncompressed file has
+///    neither (4.6.6.3.1, 4.6.6.3.2). Some raw files keep their raw data
+///    inside the MakerNote, a small picture in IFD0, and the real
+///    picture's size in the two tags. A picture that holds them all the
+///    same passes when they give its own size.
+///
+/// Point 4 is asked before point 3. Its two tags are held in their
+/// entries, so it costs no read. It refuses most of the raw files that
+/// pass point 2.
+///
+/// The NEF and ARW readers claim a file only when it is no picture. The
+/// TIFF notes give the files each point was measured on
+/// (`docs/formats/tiff/container-and-metadata.md`, section 2).
+///
+/// Damage costs only what it touches ([`skip_damage`]). A tag of point 2
+/// that cannot be read makes the file no picture, so a maker's reader may
+/// still claim it. An IFD of point 3 whose role cannot be read says
+/// nothing. A size tag of point 4 of another type or count is not held.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn is_picture<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
+    if is_dng(tree) {
+        return Ok(false);
+    }
+    let Some(size) = tiff_previews::picture_size(src, tree.ifd0())? else {
+        return Ok(false);
+    };
+    if tiff_metadata::exif_pixel_dimensions(tree).is_some_and(|exif| exif != size) {
+        return Ok(false);
+    }
+    for (link, ifd) in tree.iter() {
+        if link == Link::Ifd0 || link.holds_no_image() {
+            continue;
+        }
+        if skip_damage(tiff_previews::is_raw(src, ifd))? == Some(true) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Whether the Make of the IFD0 of the file whose TIFF structure is `tree`
@@ -523,7 +592,12 @@ pub(super) mod testing {
         let mut builder = TiffBuilder::new(Order::Little);
         let ifd = builder.ifd();
         build(&mut builder, ifd);
-        let mut src = Source::new(Cursor::new(builder.build().bytes)).unwrap();
+        read(builder.build().bytes)
+    }
+
+    /// The TIFF file `bytes`, read into a source and a tree.
+    pub(super) fn read(bytes: Vec<u8>) -> (Src, Tree) {
+        let mut src = Source::new(Cursor::new(bytes)).unwrap();
         let file_block = Block::file(src.len());
         let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
         (src, tree)
@@ -534,6 +608,10 @@ pub(super) mod testing {
 mod tests {
     use super::testing::{self, Src};
     use super::*;
+    use crate::container::tiff::tags::{
+        BITS_PER_SAMPLE, COMPRESSION, IMAGE_WIDTH, NEW_SUBFILE_TYPE, PHOTOMETRIC_INTERPRETATION,
+        PIXEL_X_DIMENSION, PIXEL_Y_DIMENSION, TILE_WIDTH,
+    };
     use crate::container::tiff::tags::{DNG_PRIVATE_DATA, MAKER_NOTE, MODEL, ORIENTATION};
     use crate::container::tiff::tags::{JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH};
     use crate::container::tiff::{Block, walk};
@@ -547,7 +625,8 @@ mod tests {
     use crate::orientation::Orientation;
     use crate::preview::PreviewFormat;
     use crate::testing::{FAR, FailsFar};
-    use crate::tiff_builder::{ASCII, IfdId, Order, RawValue, TiffBuilder};
+    use crate::tiff_builder::{ASCII, IfdId, Order, RawValue, SHORT, TiffBuilder};
+    use crate::tiff_picture::{self, Sample};
     use std::cell::RefCell;
     use std::io::{Cursor, SeekFrom};
     use std::rc::Rc;
@@ -767,6 +846,289 @@ mod tests {
             assert!(is_dng(&tree), "{make}");
             let found = first_claim(&specs, &mut src, &tree, &Limits::default()).unwrap();
             assert!(found.is_none(), "{make}");
+        }
+    }
+
+    /// Whether [`is_picture`] takes the Exif standard's sample file for a
+    /// picture, once `change` has changed it.
+    fn picture_after(change: impl FnOnce(&mut Sample)) -> bool {
+        let mut sample = tiff_picture::sample("DSCompany", "Example");
+        change(&mut sample);
+        let (mut src, tree) = testing::read(sample.bytes());
+        is_picture(&mut src, &tree).unwrap()
+    }
+
+    /// A SubIFD of `parent` in `sample`'s file, the only one, which holds
+    /// what `build` gives it.
+    fn subifd(sample: &mut Sample, parent: IfdId, build: impl FnOnce(&mut TiffBuilder, IfdId)) {
+        let sub = sample.builder.ifd();
+        sample.builder.subifds(parent, &[sub]);
+        build(&mut sample.builder, sub);
+    }
+
+    /// The PhotometricInterpretation of a color filter array, raw data.
+    const CFA: u16 = 32803;
+
+    #[test]
+    fn the_standards_sample_file_is_a_picture() {
+        assert!(picture_after(|_| {}));
+        // The same file in YCbCr: the test reads no other tag of a YCbCr
+        // image than its PhotometricInterpretation.
+        assert!(picture_after(|sample| {
+            let ifd0 = sample.ifd0;
+            sample
+                .builder
+                .remove(ifd0, PHOTOMETRIC_INTERPRETATION)
+                .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[6]);
+        }));
+        // With the NewSubfileType an editor writes, the full-resolution
+        // image, which says raw data in a raw file.
+        assert!(picture_after(|sample| {
+            sample.builder.long(sample.ifd0, NEW_SUBFILE_TYPE, &[0]);
+        }));
+    }
+
+    #[test]
+    fn a_picture_is_one_whatever_its_make() {
+        for make in ["NIKON CORPORATION", "SONY", "HASSELBLAD", "Canon", ""] {
+            let sample = tiff_picture::sample(make, "Example");
+            let (mut src, tree) = testing::read(sample.bytes());
+            assert!(is_picture(&mut src, &tree).unwrap(), "{make}");
+        }
+    }
+
+    #[test]
+    fn a_dng_is_no_picture() {
+        // Point 1. A DNG may keep an 8-bit RGB image in IFD0.
+        assert!(!picture_after(|sample| {
+            sample.builder.byte(sample.ifd0, DNG_VERSION, &[1, 4, 0, 0]);
+        }));
+    }
+
+    #[test]
+    fn a_first_ifd_that_describes_no_picture_makes_no_picture() {
+        // Point 2, one tag at a time; the finder's tests go through every
+        // tag and shape.
+        type Change = fn(&mut TiffBuilder, IfdId);
+        let changes: [(&str, Change); 7] = [
+            ("a reduced copy, as IFD0 of a NEF", |builder, ifd0| {
+                builder.long(ifd0, NEW_SUBFILE_TYPE, &[1]);
+            }),
+            ("16-bit samples", |builder, ifd0| {
+                builder
+                    .remove(ifd0, BITS_PER_SAMPLE)
+                    .short(ifd0, BITS_PER_SAMPLE, &[16, 16, 16]);
+            }),
+            ("a color filter array", |builder, ifd0| {
+                builder.remove(ifd0, PHOTOMETRIC_INTERPRETATION).short(
+                    ifd0,
+                    PHOTOMETRIC_INTERPRETATION,
+                    &[CFA],
+                );
+            }),
+            ("old-style JPEG", |builder, ifd0| {
+                builder
+                    .remove(ifd0, COMPRESSION)
+                    .short(ifd0, COMPRESSION, &[6]);
+            }),
+            ("JPEG", |builder, ifd0| {
+                builder
+                    .remove(ifd0, COMPRESSION)
+                    .short(ifd0, COMPRESSION, &[7]);
+            }),
+            ("a tile tag", |builder, ifd0| {
+                builder.long(ifd0, TILE_WIDTH, &[256]);
+            }),
+            ("no width", |builder, ifd0| {
+                builder.remove(ifd0, IMAGE_WIDTH);
+            }),
+        ];
+        for (what, change) in changes {
+            let picture = picture_after(|sample| change(&mut sample.builder, sample.ifd0));
+            assert!(!picture, "{what}");
+        }
+    }
+
+    #[test]
+    fn raw_data_in_another_ifd_makes_no_picture() {
+        // Point 3. The Mamiya ZD's shape: a picture-shaped IFD0 that is
+        // not marked as a copy, and a color filter array in its SubIFD.
+        assert!(!picture_after(|sample| {
+            subifd(sample, sample.ifd0, |builder, sub| {
+                builder.short(sub, PHOTOMETRIC_INTERPRETATION, &[CFA]);
+            });
+        }));
+        // The Canon EOS-1D's: 16-bit samples in IFD1.
+        assert!(!picture_after(|sample| {
+            let ifd1 = sample.ifd1;
+            sample.builder.remove(ifd1, BITS_PER_SAMPLE).short(
+                ifd1,
+                BITS_PER_SAMPLE,
+                &[16, 16, 16],
+            );
+        }));
+        // Each other sign of raw data, in a SubIFD of IFD0 and in one of
+        // IFD1: tiles, and the full-resolution image.
+        type Raw = fn(&mut TiffBuilder, IfdId);
+        let signs: [Raw; 2] = [
+            |builder, sub| {
+                builder.long(sub, TILE_WIDTH, &[256]);
+            },
+            |builder, sub| {
+                builder.long(sub, NEW_SUBFILE_TYPE, &[0]);
+            },
+        ];
+        for (i, sign) in signs.into_iter().enumerate() {
+            assert!(
+                !picture_after(|sample| subifd(sample, sample.ifd0, sign)),
+                "sign {i}, under IFD0"
+            );
+            assert!(
+                !picture_after(|sample| subifd(sample, sample.ifd1, sign)),
+                "sign {i}, under IFD1"
+            );
+        }
+    }
+
+    #[test]
+    fn another_ifd_that_holds_no_raw_data_leaves_a_picture() {
+        // A SubIFD with a reduced copy, as a preview is stored.
+        assert!(picture_after(|sample| {
+            subifd(sample, sample.ifd0, |builder, sub| {
+                builder
+                    .long(sub, NEW_SUBFILE_TYPE, &[1])
+                    .short(sub, COMPRESSION, &[6]);
+            });
+        }));
+    }
+
+    #[test]
+    fn an_ifd_whose_role_cannot_be_read_says_nothing() {
+        // IFD1's PhotometricInterpretation as two values: what IFD1 holds
+        // is unknown, which costs IFD1 alone.
+        assert!(picture_after(|sample| {
+            let ifd1 = sample.ifd1;
+            sample
+                .builder
+                .remove(ifd1, PHOTOMETRIC_INTERPRETATION)
+                .short(ifd1, PHOTOMETRIC_INTERPRETATION, &[2, 2]);
+        }));
+    }
+
+    #[test]
+    fn the_ifds_that_hold_no_image_are_not_asked_for_raw_data() {
+        // What would say raw data in an image's IFD, in the Exif IFD, in a
+        // GPS IFD and in an Interoperability IFD.
+        assert!(picture_after(|sample| {
+            let (gps, interop) = (sample.builder.ifd(), sample.builder.ifd());
+            sample
+                .builder
+                .gps(sample.ifd0, gps)
+                .interop(sample.exif, interop);
+            for ifd in [sample.exif, gps, interop] {
+                sample
+                    .builder
+                    .long(ifd, NEW_SUBFILE_TYPE, &[0])
+                    .short(ifd, PHOTOMETRIC_INTERPRETATION, &[CFA])
+                    .long(ifd, TILE_WIDTH, &[256]);
+            }
+        }));
+    }
+
+    /// Adds `width` and `height` to the Exif IFD of `sample` as its
+    /// PixelXDimension and PixelYDimension, each where it is given.
+    fn pixel_dimensions(sample: &mut Sample, width: Option<u32>, height: Option<u32>) {
+        if let Some(width) = width {
+            sample
+                .builder
+                .long(sample.exif, PIXEL_X_DIMENSION, &[width]);
+        }
+        if let Some(height) = height {
+            sample
+                .builder
+                .long(sample.exif, PIXEL_Y_DIMENSION, &[height]);
+        }
+    }
+
+    #[test]
+    fn exif_size_tags_of_the_pictures_size_or_one_alone_leave_a_picture() {
+        // Point 4. Both, of the picture's 640 by 480; then one alone, of
+        // any value.
+        for (width, height) in [
+            (Some(640), Some(480)),
+            (Some(7216), None),
+            (None, Some(5412)),
+        ] {
+            assert!(
+                picture_after(|sample| pixel_dimensions(sample, width, height)),
+                "{width:?} by {height:?}"
+            );
+        }
+        // Both as SHORTs, the other type Exif gives them.
+        assert!(picture_after(|sample| {
+            sample
+                .builder
+                .short(sample.exif, PIXEL_X_DIMENSION, &[640])
+                .short(sample.exif, PIXEL_Y_DIMENSION, &[480]);
+        }));
+    }
+
+    #[test]
+    fn exif_size_tags_of_another_size_make_no_picture() {
+        // Phase One's and Leaf's shape: a small picture in IFD0, and the
+        // real picture's size in the Exif IFD. Then each side alone off.
+        for (width, height) in [(7216, 5412), (641, 480), (640, 479), (480, 640)] {
+            assert!(
+                !picture_after(|sample| pixel_dimensions(sample, Some(width), Some(height))),
+                "{width} by {height}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_exif_size_tag_of_another_shape_is_not_held() {
+        // The width as two values, beside a height of another size: the
+        // Exif IFD does not hold both, so the two say nothing.
+        assert!(picture_after(|sample| {
+            sample
+                .builder
+                .long(sample.exif, PIXEL_X_DIMENSION, &[7216, 7216])
+                .long(sample.exif, PIXEL_Y_DIMENSION, &[5412]);
+        }));
+    }
+
+    #[test]
+    fn a_reader_failure_while_telling_a_picture_is_an_io_error() {
+        // IFD1's BitsPerSample stored past the first cached block, among
+        // the picture's pixels: the test for raw data reads it.
+        let mut sample = tiff_picture::sample("DSCompany", "Example");
+        let far = u32::try_from(2 * FAR).unwrap();
+        sample.builder.remove(sample.ifd1, BITS_PER_SAMPLE).raw(
+            sample.ifd1,
+            BITS_PER_SAMPLE,
+            SHORT,
+            3,
+            RawValue::Offset(far),
+        );
+        let mut src = Source::new(FailsFar(Cursor::new(sample.bytes()))).unwrap();
+        let file_block = Block::file(src.len());
+        let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+        let err = is_picture(&mut src, &tree).expect_err("the read fails");
+        assert_eq!(err.kind(), ErrorKind::Io, "{err:?}");
+    }
+
+    #[test]
+    fn a_tiff_picture_is_claimed_by_no_format_whatever_its_make() {
+        let specs = tiff_specs::<Cursor<Vec<u8>>>();
+        for make in ["NIKON CORPORATION", "SONY", "DSCompany"] {
+            let sample = tiff_picture::sample(make, "Example");
+            let (mut src, tree) = testing::read(sample.bytes());
+            let found = first_claim(&specs, &mut src, &tree, &Limits::default()).unwrap();
+            assert!(found.is_none(), "{make}");
+            let err = detect(&mut src, &Structure::Tiff(tree), &Limits::default())
+                .map(|(format, _)| format)
+                .unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{make}: {err:?}");
         }
     }
 

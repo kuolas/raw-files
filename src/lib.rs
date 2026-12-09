@@ -459,6 +459,12 @@ pub mod tags;
 #[allow(dead_code)]
 #[path = "../tests/support/tiff_builder.rs"]
 mod tiff_builder;
+// The TIFF picture the builder lays out as the Exif standard's sample
+// file, shared with the unit tests in the same way.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../tests/support/tiff_picture.rs"]
+mod tiff_picture;
 // What the unit tests of any module may use: the reader that fails past
 // the first cached block, with which a reader's tests tell its failure
 // from damage in the file; the checks of an enum's names and order; and the

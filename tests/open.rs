@@ -15,9 +15,14 @@ use raw_files::{
 use support::fraction;
 use support::jpeg_builder::JpegBuilder;
 use support::tiff_builder::{Order, TiffBuilder};
+use support::tiff_picture;
 
 /// The Make tag: the camera's manufacturer, as text.
 const MAKE: u16 = 0x010F;
+
+/// The NewSubfileType tag: whether an IFD's image is the full-resolution
+/// one, 0, or a reduced copy of it, 1.
+const NEW_SUBFILE_TYPE: u16 = 0x00FE;
 
 /// The DNGVersion tag: the version of the DNG specification a DNG follows.
 const DNG_VERSION: u16 = 0xC612;
@@ -188,6 +193,51 @@ fn a_tiff_file_of_no_known_format_is_of_unknown_format() {
         let err = CameraFile::from_reader(Cursor::new(bytes)).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{make:?}");
     }
+}
+
+/// Checks that the TIFF picture of a camera whose Make is `make` is
+/// refused as an unknown format: the Exif standard's sample uncompressed
+/// file, as it is and with the NewSubfileType 0 an editor writes. No raw
+/// format may take it for its own, whatever its Make.
+fn assert_a_tiff_picture_is_of_unknown_format(make: &str) {
+    for new_subfile_type in [None, Some(0)] {
+        let mut picture = tiff_picture::sample(make, "Example");
+        if let Some(value) = new_subfile_type {
+            picture
+                .builder
+                .long(picture.ifd0, NEW_SUBFILE_TYPE, &[value]);
+        }
+        let bytes = picture.bytes();
+        let what = format!("{make}, NewSubfileType {new_subfile_type:?}");
+        let err = match CameraFile::from_bytes(&bytes) {
+            Ok(file) => panic!("{what}: opened as {:?}", file.format()),
+            Err(err) => err,
+        };
+        assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{what}");
+        assert_eq!(
+            err.to_string(),
+            "the file is a TIFF file, but not of a format this version recognizes",
+            "{what}"
+        );
+        let err = CameraFile::from_reader(Cursor::new(bytes)).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{what}");
+    }
+}
+
+#[test]
+fn a_tiff_picture_with_nikons_make_is_refused_as_an_unknown_format() {
+    assert_a_tiff_picture_is_of_unknown_format("NIKON CORPORATION");
+}
+
+#[test]
+fn a_tiff_picture_with_sonys_make_is_refused_as_an_unknown_format() {
+    assert_a_tiff_picture_is_of_unknown_format("SONY");
+}
+
+#[test]
+fn a_tiff_picture_of_another_maker_is_refused_as_an_unknown_format() {
+    // The standard's own sample: no raw format read its Make before.
+    assert_a_tiff_picture_is_of_unknown_format("DSCompany");
 }
 
 #[test]

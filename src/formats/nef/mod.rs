@@ -9,7 +9,8 @@
 //!
 //! The parts, in the order a file is read:
 //!
-//! - [`claims`] says whether a file is a NEF, by IFD0's Make.
+//! - [`claims`] says whether a file is a NEF, by IFD0's Make, and by
+//!   whether the file is a picture.
 //! - [`parse`] reads the file as every TIFF-based format does
 //!   ([`parse_tiff`]), with [`nikon`], the reader every format whose files
 //!   carry Nikon's MakerNote shares.
@@ -27,7 +28,7 @@ mod previews;
 
 use std::io::{Read, Seek};
 
-use super::{FormatSpec, Parsed, is_dng, make_starts_with, parse_tiff};
+use super::{FormatSpec, Parsed, is_dng, is_picture, make_starts_with, parse_tiff};
 use crate::container::tiff::Tree;
 use crate::error::Result;
 use crate::format::Format;
@@ -44,23 +45,34 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
     }
 }
 
-/// Whether the file whose TIFF structure is `tree` is a NEF: whether it is
-/// not a DNG ([`is_dng`]), and its IFD0's Make starts with `NIKON`, the
-/// Nikon reader's [`MAKE`](Reader::MAKE) ([`make_starts_with`]).
+/// Whether the file whose TIFF structure is `tree` is a NEF. It is when
+/// all three hold:
 ///
-/// For a file that is not a DNG, Make alone decides. Nikon writes `NIKON`
-/// on the Coolpix E5700 and P7800, and `NIKON CORPORATION` on every other
-/// body checked: the prefix covers both
+/// - it is not a DNG ([`is_dng`]);
+/// - its IFD0's Make starts with `NIKON`, the Nikon reader's
+///   [`MAKE`](Reader::MAKE) ([`make_starts_with`]);
+/// - it is not a picture ([`is_picture`]).
+///
+/// Nikon writes `NIKON` on the Coolpix E5700 and P7800, and `NIKON
+/// CORPORATION` on every other body checked: the prefix covers both
 /// (`docs/formats/nef/makernote-and-metadata.md`, section 8.3). The
 /// MakerNote's `Nikon` signature does not decide, as no MakerNote's look
-/// does ([`Reader::MAKE`]). Neither does the file's name, nor the image
-/// IFD0 describes, which differs between bodies.
+/// does ([`Reader::MAKE`]). Neither does the file's name.
+///
+/// The Make alone does not tell a NEF from the TIFF picture that some
+/// Nikon bodies write in place of a JPEG: both carry it. What IFD0
+/// describes does. A NEF's holds a small copy of the picture and says so,
+/// and a TIFF picture's holds the picture itself
+/// (`docs/formats/tiff/container-and-metadata.md`, section 2). The Make
+/// is asked first, so a file of another maker costs what it did.
 ///
 /// # Errors
 ///
-/// As for [`make_starts_with`].
+/// As for [`make_starts_with`] and [`is_picture`].
 fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
-    Ok(!is_dng(tree) && make_starts_with(src, tree, nikon::MakerNote::MAKE)?)
+    Ok(!is_dng(tree)
+        && make_starts_with(src, tree, nikon::MakerNote::MAKE)?
+        && !is_picture(src, tree)?)
 }
 
 /// Reads the previews, the metadata and the entries of a NEF file that
@@ -84,11 +96,12 @@ mod tests {
     };
     use crate::container::tiff::tags::{
         CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL, MAKE, MAKER_NOTE,
-        SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,
+        NEW_SUBFILE_TYPE, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,
     };
     use crate::entries::Directory;
-    use crate::formats::testing::file;
+    use crate::formats::testing::{file, read};
     use crate::tiff_builder::{IfdId, TiffBuilder};
+    use crate::tiff_picture;
 
     /// Whether the NEF reader claims the file that `build` describes.
     fn claimed(build: impl FnOnce(&mut TiffBuilder, IfdId)) -> bool {
@@ -136,6 +149,25 @@ mod tests {
                 .byte(ifd, DNG_VERSION, &[1, 4, 0, 0])
                 .byte(ifd, DNG_PRIVATE_DATA, &[0; 32]);
         }));
+    }
+
+    #[test]
+    fn a_tiff_picture_from_a_nikon_camera_is_not_claimed() {
+        // The Exif standard's sample uncompressed file under Nikon's Make:
+        // the picture itself in IFD0, as a Nikon body writes a TIFF.
+        let picture = tiff_picture::sample("NIKON CORPORATION", "NIKON D300S");
+        let (mut src, tree) = read(picture.bytes());
+        assert!(!claims(&mut src, &tree).unwrap());
+    }
+
+    #[test]
+    fn a_file_whose_first_ifd_is_a_reduced_copy_is_claimed() {
+        // The same file with the mark IFD0 has in a NEF: an RGB thumbnail
+        // that says it is a copy.
+        let mut picture = tiff_picture::sample("NIKON CORPORATION", "NIKON D300S");
+        picture.builder.long(picture.ifd0, NEW_SUBFILE_TYPE, &[1]);
+        let (mut src, tree) = read(picture.bytes());
+        assert!(claims(&mut src, &tree).unwrap());
     }
 
     #[test]
