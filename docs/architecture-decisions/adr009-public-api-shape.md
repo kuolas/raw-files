@@ -29,9 +29,9 @@ by category; callers mostly need to tell "not supported" from "corrupt".
 For input, the options were a byte slice (simple, but the whole file must be
 in memory), a `Read + Seek` source, or both through separate types.
 
-A preview was first always a JPEG stream. A TIFF picture stores its
-picture and its thumbnail as pixels instead, 8-bit red, green and blue
-in strips ([ADR014](adr014-picture-files-as-formats-of-their-own.md)),
+A preview was first always a JPEG stream. A camera's TIFF picture
+stores its picture and its thumbnail as pixels instead, 8-bit red,
+green and blue in strips ([ADR014](adr014-picture-files-as-formats-of-their-own.md)),
 and so do most NEF files their small thumbnail
 ([the NEF notes](../formats/nef/container-and-previews.md)). Other
 libraries hand such an image over in three ways, by their

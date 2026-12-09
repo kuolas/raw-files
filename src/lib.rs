@@ -404,9 +404,9 @@
 //! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and
 //! [`Format`] says which files each includes. Any other file, a DNG among
 //! them, is refused with [`UnknownFormat`](ErrorKind::UnknownFormat). A
-//! TIFF of another form, such as an editor's 16-bit export, is refused too,
-//! but under a Nikon or a Sony Make it is still taken for a raw file
-//! ([#303](https://github.com/kuolas/raw-files/issues/303)). Each format's test data
+//! TIFF of another form, such as an editor's grayscale or 32-bit export,
+//! is refused too, but under a Nikon or a Sony Make it is still taken for
+//! a raw file ([#314](https://github.com/kuolas/raw-files/issues/314)). Each format's test data
 //! lists the files it is checked on: [NEF](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
 //! [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
 //! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files) and

@@ -36,9 +36,12 @@ that files can establish. Part 2 lists sources that were not read. Part
   and the D810 file has neither. A camera that writes them with another
   size than the picture's would have its file refused. **[P]** **[F]**
   **[I]**
-- **An editor's export.** No TIFF that an editor saved went through the
-  four points. Whether editors keep a camera's size tags after scaling
-  a picture is not measured. **[I]**
+- **An editor's export.** Five of my own, 16-bit and uncompressed, went
+  through the four points by a script, and are pictures
+  ([container-and-metadata.md, section 2.4](container-and-metadata.md#24-the-measurement)).
+  An editor's export in grayscale, CMYK, of 32 bits or tiled was not
+  measured ([#314](https://github.com/kuolas/raw-files/issues/314)). Whether editors keep a camera's size tags after scaling a
+  picture is not measured. **[F]** **[I]**
 - **A raw format that passes all four points.** None of the 1,084
   public files does
   ([container-and-metadata.md, section 2.5](container-and-metadata.md#25-what-the-points-do-not-see)).

@@ -43,17 +43,17 @@ use crate::metadata::Metadata;
 /// from where the picture is described: a JPEG's frame header (T.81 B.2.2
 /// and Figure B.3, p. 35), or a TIFF picture's IFD0 (CIPA DC-008-2026,
 /// 4.5.2). The tree's other sizes do not change it. A TIFF picture whose
-/// IFD0 says it is the full-resolution image would else get a raw size
-/// from the shared reader, which takes such an IFD for raw data. The
-/// Exif pixel dimensions are not read, since an editor may leave them
-/// unchanged. There is no raw size, raw bit depth, raw compression or
-/// storage of raw data: a picture file holds no raw data. All are set
-/// before the MakerNote's values are read, so that its reader takes the
-/// sizes for the picture's and finds no raw data to say how it is
-/// compressed. With no raw size, CropArea gives no image size, and a crop
-/// is placed on the picture's pixels (ADR014). Whether the Exif IFD holds
-/// a ColorSpace is kept as read, so that the MakerNote's color space never
-/// overrules it.
+/// IFD0 says it is the full-resolution image, or holds 16-bit samples,
+/// would else get a raw size from the shared reader, which takes such an
+/// IFD for raw data. The Exif pixel dimensions are not read, since an
+/// editor may leave them unchanged. There is no raw size, raw bit depth,
+/// raw compression or storage of raw data: a picture file holds no raw
+/// data. All are set before the MakerNote's values are read, so that its
+/// reader takes the sizes for the picture's and finds no raw data to say
+/// how it is compressed. With no raw size, CropArea gives no image size,
+/// and a crop is placed on the picture's pixels (ADR014). Whether the Exif
+/// IFD holds a ColorSpace is kept as read, so that the MakerNote's color
+/// space never overrules it.
 ///
 /// The focus points, and the layout placed on the picture, are each kept
 /// only when their frame has the picture's shape, to within one pixel of

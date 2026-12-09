@@ -226,10 +226,11 @@ impl<R: Read + Seek> CameraFile<R> {
     /// A RAW file's are the JPEG images the camera embedded in it, and the
     /// small thumbnail most NEF files keep as pixels
     /// ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)). A TIFF
-    /// picture's are its picture and its thumbnail, as the pixels the file
-    /// stores, and the JPEGs it holds, such as the preview in a Nikon
-    /// MakerNote. A JPEG file's are the smaller copies of the picture it
-    /// carries, and the file itself:
+    /// picture's are its picture and its thumbnail, each when the file
+    /// stores it as one run of uncompressed 8-bit RGB pixels, and the JPEGs
+    /// it holds, such as the preview in a Nikon MakerNote. A JPEG file's
+    /// are the smaller copies of the picture it carries, and the file
+    /// itself:
     ///
     /// - the thumbnail of its Exif segment, a JPEG stream or, stored
     ///   uncompressed, pixels;

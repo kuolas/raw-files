@@ -1012,23 +1012,33 @@ does. An entry that can break a caller opens with **Breaking:**.
     block fails its checks; the D6, whose record of it no check of
     files supports yet; and the other Z bodies.
 - TIFF pictures open, as `Format::Tiff`: the uncompressed pictures some
-  cameras write in place of a JPEG, and editors' exports of the same
-  form ([#302](https://github.com/kuolas/raw-files/issues/302)). The
-  Exif standard calls such a file an uncompressed file.
-  - A file is one when its first directory holds the picture itself, as
-    8-bit RGB or YCbCr in strips, and nothing in it describes raw data.
-    Any maker's file opens.
+  cameras write in place of a JPEG, and editors' exports
+  ([#302](https://github.com/kuolas/raw-files/issues/302),
+  [#303](https://github.com/kuolas/raw-files/issues/303)). The Exif
+  standard calls a camera's an uncompressed file.
+  - A file is one when its first directory holds the picture itself, in
+    strips, and nothing in it describes raw data. Any maker's file
+    opens.
+  - The picture is RGB or YCbCr, three samples to a pixel or four with
+    an alpha channel, all of 8 bits or all of 16, compressed or not. So
+    an editor's export of 16-bit samples, compressed or with an alpha
+    channel opens as TIFF under a Nikon or a Sony Make, not as a NEF or
+    an ARW ([#303](https://github.com/kuolas/raw-files/issues/303)).
   - Its metadata is read as a JPEG's: the standard tags and, from a
     Nikon or a Sony camera, the MakerNote. The image size is the
     picture's, and there is no raw size.
   - Its previews are its picture and its thumbnail, as the pixels the
     file stores (`PreviewFormat::Rgb8`), and the JPEGs it holds, such as
-    the small one in a Nikon MakerNote. A picture in YCbCr, in planes of
-    one sample each, or in strips that do not follow one another, is no
-    preview, and the file still opens.
-  - A compressed, 16-bit or tiled TIFF is no TIFF picture. It is refused
-    as before, but under a Nikon or a Sony Make it is still taken for a
-    NEF or an ARW ([#303](https://github.com/kuolas/raw-files/issues/303)).
+    the small one in a Nikon MakerNote. A picture stored as one JPEG
+    stream is a JPEG preview. A picture of 16-bit samples, compressed in
+    another way, with an alpha channel, in YCbCr, in planes of one
+    sample each, or in strips that do not follow one another, is no
+    preview, and the file still opens. Such a file may have no preview
+    at all.
+  - A grayscale, CMYK, 32-bit or tiled TIFF is no TIFF picture, nor one
+    of five samples or more to a pixel. It is refused as before, but
+    under a Nikon or a Sony Make it is still taken for a NEF or an ARW
+    ([#314](https://github.com/kuolas/raw-files/issues/314)).
 - `PreviewFormat::Rgb8` is a preview of pixels, as the file stores them,
   where every preview was a JPEG stream
   ([#302](https://github.com/kuolas/raw-files/issues/302)):
@@ -1176,7 +1186,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   well.
 - **Breaking:** opening a TIFF picture succeeds, as `Format::Tiff`
   ([#301](https://github.com/kuolas/raw-files/issues/301),
-  [#302](https://github.com/kuolas/raw-files/issues/302)). 0.10.0
+  [#302](https://github.com/kuolas/raw-files/issues/302),
+  [#303](https://github.com/kuolas/raw-files/issues/303)). 0.10.0
   refused one with the `UnknownFormat` error. Under a Nikon or a Sony
   Make it opened one as a NEF or an ARW, with `Format::is_raw` true,
   and gave its picture as the raw size, or no size at all. A NEF or an

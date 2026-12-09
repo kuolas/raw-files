@@ -154,22 +154,24 @@ pub(super) fn is_dng(tree: &Tree) -> bool {
 }
 
 /// Whether the file whose TIFF structure is `tree` is a picture, and not a
-/// raw file: a TIFF file whose first directory holds the picture itself,
-/// as plain pixels. The Exif standard calls it an uncompressed file (CIPA
+/// raw file: a TIFF file whose first directory holds the picture itself.
+/// The Exif standard calls a camera's an uncompressed file (CIPA
 /// DC-008-2026, 4.5.2 and 4.5.3). Some cameras write one in place of a
-/// JPEG, and editors export files of the same form.
+/// JPEG. Editors export files of the same form, and also with 16-bit
+/// samples, with an alpha channel, or compressed.
 ///
 /// A picture carries its camera's Make, as a raw file does, so the Make
 /// cannot tell the two apart. The file is a picture when all four hold:
 ///
 /// 1. **It is not a DNG** ([`is_dng`]).
-/// 2. **IFD0 describes a picture stored as plain pixels**
-///    ([`tiff_previews::picture_size`]): three 8-bit samples to a pixel,
-///    RGB or YCbCr, uncompressed, in strips, with a width and a height,
-///    and not marked as a reduced copy. The standard puts the picture in
-///    the first IFD in one of these two forms (4.5.1), at 8 bits a sample
-///    (4.4.3). In a raw file, IFD0 holds a small copy and says so, or
-///    holds the raw data.
+/// 2. **IFD0 describes a picture** ([`tiff_previews::picture_size`]):
+///    RGB or YCbCr, three samples to a pixel or four with an alpha
+///    channel, all of 8 bits or all of 16, compressed or not, in strips,
+///    with a width and a height, and not marked as a reduced copy. The
+///    standard puts the picture in the first IFD in one of these two
+///    color forms (4.5.1), uncompressed, at 8 bits a sample (4.4.3). The
+///    other shapes are an editor's. In a raw file, IFD0 holds a small copy
+///    and says so, or holds the raw data.
 /// 3. **No other IFD describes raw data** ([`tiff_previews::is_raw`]).
 ///    Some raw files keep a small picture in IFD0 that is not marked as a
 ///    copy, and the raw data in a SubIFD or in IFD1. The Exif, GPS and
@@ -624,7 +626,7 @@ mod tests {
     use super::*;
     use crate::container::tiff::tags::{
         BITS_PER_SAMPLE, COMPRESSION, IMAGE_WIDTH, NEW_SUBFILE_TYPE, PHOTOMETRIC_INTERPRETATION,
-        PIXEL_X_DIMENSION, PIXEL_Y_DIMENSION, TILE_WIDTH,
+        PIXEL_X_DIMENSION, PIXEL_Y_DIMENSION, SAMPLES_PER_PIXEL, TILE_WIDTH,
     };
     use crate::container::tiff::tags::{DNG_PRIVATE_DATA, MAKER_NOTE, MODEL, ORIENTATION};
     use crate::container::tiff::tags::{JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH};
@@ -924,14 +926,29 @@ mod tests {
         // Point 2, one tag at a time; the finder's tests go through every
         // tag and shape.
         type Change = fn(&mut TiffBuilder, IfdId);
-        let changes: [(&str, Change); 7] = [
+        let changes: [(&str, Change); 9] = [
             ("a reduced copy, as IFD0 of a NEF", |builder, ifd0| {
                 builder.long(ifd0, NEW_SUBFILE_TYPE, &[1]);
             }),
-            ("16-bit samples", |builder, ifd0| {
-                builder
-                    .remove(ifd0, BITS_PER_SAMPLE)
-                    .short(ifd0, BITS_PER_SAMPLE, &[16, 16, 16]);
+            ("12-bit samples", |builder, ifd0| {
+                samples(builder, ifd0, &[12, 12, 12]);
+            }),
+            ("32-bit samples", |builder, ifd0| {
+                samples(builder, ifd0, &[32, 32, 32]);
+            }),
+            ("samples of two widths", |builder, ifd0| {
+                samples(builder, ifd0, &[16, 16, 8]);
+            }),
+            ("five samples", |builder, ifd0| {
+                samples(builder, ifd0, &[8; 5]);
+            }),
+            ("grayscale", |builder, ifd0| {
+                samples(builder, ifd0, &[8]);
+                builder.remove(ifd0, PHOTOMETRIC_INTERPRETATION).short(
+                    ifd0,
+                    PHOTOMETRIC_INTERPRETATION,
+                    &[1],
+                );
             }),
             ("a color filter array", |builder, ifd0| {
                 builder.remove(ifd0, PHOTOMETRIC_INTERPRETATION).short(
@@ -939,16 +956,6 @@ mod tests {
                     PHOTOMETRIC_INTERPRETATION,
                     &[CFA],
                 );
-            }),
-            ("old-style JPEG", |builder, ifd0| {
-                builder
-                    .remove(ifd0, COMPRESSION)
-                    .short(ifd0, COMPRESSION, &[6]);
-            }),
-            ("JPEG", |builder, ifd0| {
-                builder
-                    .remove(ifd0, COMPRESSION)
-                    .short(ifd0, COMPRESSION, &[7]);
             }),
             ("a tile tag", |builder, ifd0| {
                 builder.long(ifd0, TILE_WIDTH, &[256]);
@@ -960,6 +967,73 @@ mod tests {
         for (what, change) in changes {
             let picture = picture_after(|sample| change(&mut sample.builder, sample.ifd0));
             assert!(!picture, "{what}");
+        }
+    }
+
+    /// Gives IFD0 `bits` as its BitsPerSample, and as many samples to a
+    /// pixel.
+    fn samples(builder: &mut TiffBuilder, ifd0: IfdId, bits: &[u16]) {
+        let count = u16::try_from(bits.len()).unwrap();
+        builder
+            .remove(ifd0, BITS_PER_SAMPLE)
+            .short(ifd0, BITS_PER_SAMPLE, bits)
+            .remove(ifd0, SAMPLES_PER_PIXEL)
+            .short(ifd0, SAMPLES_PER_PIXEL, &[count]);
+    }
+
+    #[test]
+    fn an_editors_export_is_a_picture() {
+        // Point 2 as an editor exports a picture: 16-bit samples, an alpha
+        // channel, compressed pixels. The Make is Nikon's, so a file that
+        // were no picture would be claimed as a NEF.
+        type Change = fn(&mut TiffBuilder, IfdId);
+        fn compressed(builder: &mut TiffBuilder, ifd0: IfdId, code: u16) {
+            builder
+                .remove(ifd0, COMPRESSION)
+                .short(ifd0, COMPRESSION, &[code]);
+        }
+        let changes: [(&str, Change); 8] = [
+            ("16-bit samples", |builder, ifd0| {
+                samples(builder, ifd0, &[16, 16, 16]);
+            }),
+            ("an alpha channel", |builder, ifd0| {
+                samples(builder, ifd0, &[8; 4]);
+            }),
+            ("16-bit samples and an alpha channel", |builder, ifd0| {
+                samples(builder, ifd0, &[16; 4]);
+            }),
+            ("LZW", |builder, ifd0| compressed(builder, ifd0, 5)),
+            ("Deflate", |builder, ifd0| compressed(builder, ifd0, 8)),
+            ("PackBits", |builder, ifd0| compressed(builder, ifd0, 32773)),
+            ("JPEG", |builder, ifd0| compressed(builder, ifd0, 7)),
+            ("no Compression", |builder, ifd0| {
+                builder.remove(ifd0, COMPRESSION);
+            }),
+        ];
+        for (what, change) in changes {
+            let mut sample = tiff_picture::sample("NIKON CORPORATION", "NIKON D810");
+            change(&mut sample.builder, sample.ifd0);
+            let (mut src, tree) = testing::read(sample.bytes());
+            assert!(is_picture(&mut src, &tree).unwrap(), "{what}");
+        }
+    }
+
+    #[test]
+    fn a_16_bit_export_with_a_16_bit_thumbnail_is_no_picture() {
+        // Point 3 takes samples wider than 8 bits in any other IFD for raw
+        // data, so a 16-bit picture whose thumbnail is 16-bit too is none:
+        // a case left open (#314). Its thumbnail of 8 bits leaves it one.
+        for (thumbnail, picture) in [(&[16, 16, 16], false), (&[8, 8, 8], true)] {
+            let mut sample = tiff_picture::sample("NIKON CORPORATION", "NIKON D810");
+            samples(&mut sample.builder, sample.ifd0, &[16, 16, 16]);
+            let ifd1 = sample.ifd1;
+            samples(&mut sample.builder, ifd1, thumbnail);
+            let (mut src, tree) = testing::read(sample.bytes());
+            assert_eq!(
+                is_picture(&mut src, &tree).unwrap(),
+                picture,
+                "thumbnail of {thumbnail:?}"
+            );
         }
     }
 

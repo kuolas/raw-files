@@ -40,12 +40,13 @@
 //!   named as a TIFF that raw-files refuses as a file of an unknown format,
 //!   which is no TIFF picture, such as a raw file of another maker named
 //!   `.tif`; a file that opens as TIFF whose picture is not among its
-//!   previews, as a picture in YCbCr, in planes or in strips that are not
-//!   one run (below), with no preview at all included; a preview longer
-//!   than the default cap on preview bytes, which the default limits refuse
-//!   to read; and a file named as a TIFF that opens as a raw format with no
-//!   preview, as an editor's 16-bit export under a Nikon or a Sony Make
-//!   does, which raw-files still takes for a raw file (#303);
+//!   previews, as a picture of 16-bit samples, compressed other than as
+//!   one JPEG stream, with an alpha channel, in YCbCr, in planes or in
+//!   strips that are not one run (below), with no preview at all included; a preview longer than the
+//!   default cap on preview bytes, which the default limits refuse to
+//!   read; and a file named as a TIFF that opens as a raw format with no
+//!   preview, as an editor's grayscale export under a Nikon or a Sony Make
+//!   does, which raw-files takes for a raw file;
 //! - every entry's value can be read;
 //! - the camera's text to show follows its rules (below);
 //! - the lens's text built from its range equals the lens model the file
@@ -139,10 +140,11 @@
 //! when it is exactly its width times its height times 3 bytes, as read.
 //! Every one is read and checked, not only the largest, as a NEF's
 //! thumbnail of pixels is its smallest: last, after the bytes read for
-//! the largest are counted. A file that opens as TIFF has its picture among its previews,
-//! but for a picture in YCbCr, in planes or in strips that are not one
-//! run, which is no preview (`docs/formats/tiff/container-and-metadata.md`,
-//! section 4): such a file is counted, not failed, whatever previews it
+//! the largest are counted. A file that opens as TIFF has its picture
+//! among its previews, but for a picture of 16-bit samples, compressed
+//! other than as one JPEG stream, with an alpha channel, in YCbCr, in
+//! planes or in strips that are not one run, which is no preview
+//! (`docs/formats/tiff/container-and-metadata.md`, section 4): such a file is counted, not failed, whatever previews it
 //! has.
 //!
 //! ## The focus point, the list and the layout
@@ -2566,15 +2568,16 @@ struct Tally {
     failures: BTreeMap<String, usize>,
     /// Files whose extension names TIFF that raw-files refuses as a file
     /// of an unknown format: a raw file of a maker raw-files does not
-    /// read, or an editor's export of 16 bits. Printed, not asserted: such
-    /// a file is no TIFF picture, and the extension is all they share.
+    /// read, or an editor's export of a shape no camera writes. Printed,
+    /// not asserted: such a file is no TIFF picture, and the extension is
+    /// all they share.
     refused_tiff: usize,
     no_preview: usize,
     /// Files that opened as TIFF whose picture is not among their previews,
-    /// none at all included: a picture in YCbCr, in planes or in strips
-    /// that are not one run is no preview. Printed, not asserted: no camera
-    /// file of any of these kinds has been measured, and a person reads
-    /// the count.
+    /// none at all included: a picture of 16-bit samples, compressed other
+    /// than as one JPEG stream, with an alpha channel, in YCbCr, in planes
+    /// or in strips that are not one run is no preview. Printed, not asserted: no camera file of any of
+    /// these kinds has been measured, and a person reads the count.
     tiff_picture_not_a_preview: usize,
     /// Previews read that are longer than the default cap on preview
     /// bytes, which reading them under the default limits refuses: a
@@ -2583,9 +2586,9 @@ struct Tally {
     /// the file holds it, and a caller raises the cap to read it.
     preview_over_cap: usize,
     /// Files whose extension names TIFF that opened as a raw format with no
-    /// preview: an editor's export of 16 bits under a Nikon or a Sony Make,
-    /// which raw-files still takes for a raw file (#303). Printed, not
-    /// asserted: a raw file renamed `.tif` has its previews.
+    /// preview: an editor's grayscale export under a Nikon or a Sony Make,
+    /// which raw-files takes for a raw file. Printed, not asserted: a raw
+    /// file renamed `.tif` has its previews.
     named_tiff_raw_without_preview: usize,
     not_whole_jpeg: usize,
     /// Files with a preview of pixels, any of their previews: a TIFF
@@ -3505,8 +3508,8 @@ fn main_image_end(bytes: &[u8]) -> Option<usize> {
 /// format is counted apart, not as a failure. So is a file that opens as
 /// TIFF and whose picture is not among its previews; a largest preview
 /// longer than the default cap on preview bytes; and a file named as a TIFF
-/// that opens as a raw format with no preview, as an editor's 16-bit
-/// export under a Nikon Make does (#303).
+/// that opens as a raw format with no preview, as an editor's grayscale
+/// export under a Nikon Make does.
 fn check(path: &Path, named: Format, tally: &mut Tally) {
     let (Ok(file), Ok(metadata)) = (File::open(path), fs::metadata(path)) else {
         tally.unreadable += 1;
@@ -6326,8 +6329,8 @@ fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothi
     // whose picture is smaller than its MakerNote's JPEG, and still among
     // its previews; one in YCbCr, whose picture is no preview, though its
     // thumbnail is; a TIFF file of no format raw-files reads, as a Canon
-    // raw file named `.tif` is; and an editor's export the NEF reader
-    // takes.
+    // raw file named `.tif` is; and an editor's grayscale export the NEF
+    // reader takes.
     let dir = env::temp_dir().join(format!("raw-files-corpus-tiff-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let picture = dir.join("picture.tif");
@@ -6353,16 +6356,20 @@ fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothi
         .long(ifd0, 0x00FE, &[1]);
     fs::write(&refused, builder.build().bytes).unwrap();
 
-    // An editor's 16-bit export under Nikon's Make, which the NEF reader
-    // still takes (#303): its first IFD fails the picture's point 2. With
-    // its 8-bit thumbnail, the NEF reader gives that as its preview, as it
-    // gives a NEF's; without one, it has none, which is counted.
-    let mut sixteen = support::tiff_picture::sample("NIKON CORPORATION", "NIKON D7100");
-    sixteen
-        .builder
-        .remove(sixteen.ifd0, 0x0102)
-        .short(sixteen.ifd0, 0x0102, &[16, 16, 16]);
-    let bytes = sixteen.bytes();
+    // An editor's grayscale export under Nikon's Make, of one 16-bit
+    // sample, which the NEF reader still takes: its first IFD fails the
+    // picture's point 2, which asks for RGB or YCbCr. With its 8-bit
+    // thumbnail, the NEF reader gives that as its preview, as it gives a
+    // NEF's; without one, it has none, which is counted.
+    let mut gray = support::tiff_picture::sample("NIKON CORPORATION", "NIKON D7100");
+    gray.builder
+        .remove(gray.ifd0, 0x0102)
+        .short(gray.ifd0, 0x0102, &[16])
+        .remove(gray.ifd0, 0x0115)
+        .short(gray.ifd0, 0x0115, &[1])
+        .remove(gray.ifd0, 0x0106)
+        .short(gray.ifd0, 0x0106, &[1]);
+    let bytes = gray.bytes();
     let with_thumbnail = CameraFile::from_bytes(&bytes).unwrap();
     assert_eq!(with_thumbnail.format(), Format::Nef);
     let previews: Vec<_> = with_thumbnail
@@ -6381,8 +6388,8 @@ fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothi
         )]
     );
     let export = dir.join("export.tif");
-    sixteen.builder.next(sixteen.ifd0, None);
-    fs::write(&export, sixteen.bytes()).unwrap();
+    gray.builder.next(gray.ifd0, None);
+    fs::write(&export, gray.bytes()).unwrap();
 
     let mut tally = Tally::default();
     for path in [&picture, &nikon, &ycbcr, &refused, &export] {

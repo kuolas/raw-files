@@ -77,22 +77,27 @@ pub enum Format {
     /// on the picture on a crop mode, or of a Sony camera, as in an ARW. It
     /// is given only when its frame has the picture's shape.
     Jpeg,
-    /// TIFF: a picture stored as plain pixels in a TIFF file, as some
-    /// cameras write it in place of a JPEG, and as editors export it. The
-    /// Exif standard calls it an uncompressed file. It holds no raw data.
+    /// TIFF: a picture stored in a TIFF file, as some cameras write it in
+    /// place of a JPEG, and as editors export it. The Exif standard calls
+    /// a camera's an uncompressed file. It holds no raw data.
     ///
-    /// The file's first directory holds the picture itself: three 8-bit
-    /// samples to a pixel, RGB or YCbCr, uncompressed, in strips. A raw
-    /// file's first directory holds a small copy, and says so. A TIFF file
-    /// of another kind, such as a compressed or a 16-bit one, is not of
-    /// this format.
+    /// The file's first directory holds the picture itself, in strips: RGB
+    /// or YCbCr, three samples to a pixel or four with an alpha channel,
+    /// all of 8 bits or all of 16, compressed or not. A raw file's first
+    /// directory holds a small copy, and says so. A TIFF file of another
+    /// kind, such as a grayscale, a CMYK, a 32-bit or a tiled one, is not
+    /// of this format
+    /// ([#314](https://github.com/kuolas/raw-files/issues/314)).
     ///
     /// Its previews are its picture and its thumbnail, as the pixels the
     /// file stores ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)),
     /// and the JPEGs it holds: from a Nikon camera that writes one, such as
-    /// the D810, the small preview of its MakerNote. A picture in YCbCr, in
+    /// the D810, the small preview of its MakerNote. A picture stored as
+    /// one JPEG stream is a JPEG preview. A picture of 16-bit samples,
+    /// compressed in another way, with an alpha channel, in YCbCr, in
     /// planes of one sample each, or in strips that do not follow one
-    /// another, is no preview, and the file still opens.
+    /// another, is no preview, and the file still opens. Such a file may
+    /// have no preview at all.
     ///
     /// Its metadata is read as a JPEG's: what its standard tags record,
     /// and, from a Nikon or a Sony camera, what its MakerNote adds. Its
