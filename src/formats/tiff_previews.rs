@@ -59,8 +59,8 @@ use std::io::{Read, Seek};
 
 use crate::container::jpeg;
 use crate::container::tiff::tags::{
-    BITS_PER_SAMPLE, STRIP_BYTE_COUNTS, STRIP_OFFSETS, TILE_BYTE_COUNTS, TILE_LENGTH, TILE_OFFSETS,
-    TILE_WIDTH,
+    BITS_PER_SAMPLE, JPEG_TABLES, STRIP_BYTE_COUNTS, STRIP_OFFSETS, TILE_BYTE_COUNTS, TILE_LENGTH,
+    TILE_OFFSETS, TILE_WIDTH,
 };
 use crate::container::tiff::{Block, Held, Ifd, Tree};
 use crate::error::{Error, Result, skip_damage};
@@ -701,7 +701,11 @@ pub(crate) fn add_new(previews: &mut Vec<Preview>, more: impl IntoIterator<Item 
 /// - the stream that JPEGInterchangeFormat and JPEGInterchangeFormatLength
 ///   declare, when it has both;
 /// - or else a JPEG-compressed image's one strip, when it is stored as
-///   exactly one.
+///   exactly one, and the IFD has no JPEGTables: beside them, the strip
+///   is a stream without its tables, which no decoder reads alone (TIFF
+///   Technical Note 2). An editor may store a TIFF picture so. A
+///   JPEGTables entry the IFD's reader left out as damaged is missing
+///   here, as every such entry is ([`Ifd::entry`]).
 ///
 /// `None` when the stream it declares does not lie inside the IFD's block
 /// and the file.
@@ -721,7 +725,9 @@ fn declared(src: &Source<impl Read + Seek>, ifd: &Ifd) -> Option<Candidate> {
     if let (Some([offset]), Some([length])) = (offset, length) {
         return candidate(&block, offset, length);
     }
-    if !matches!(ifd.held(rules::COMPRESSION), Some([OLD_STYLE_JPEG | JPEG])) {
+    if !matches!(ifd.held(rules::COMPRESSION), Some([OLD_STYLE_JPEG | JPEG]))
+        || ifd.entry(JPEG_TABLES).is_some()
+    {
         return None;
     }
     match (
@@ -1019,6 +1025,21 @@ mod tests {
             one_strip(builder, ifd, 640, 480);
         });
         assert_eq!(previews, []);
+    }
+
+    #[test]
+    fn a_jpeg_strip_beside_jpeg_tables_is_not_a_preview() {
+        // The strip leaves its tables to JPEGTables; without them it is a
+        // preview.
+        for (tables, expected) in [(true, vec![]), (false, vec![size(640, 480)])] {
+            let previews = strips(7, |builder, ifd| {
+                one_strip(builder, ifd, 640, 480);
+                if tables {
+                    builder.undefined(ifd, JPEG_TABLES, &[0xFF, 0xD8, 0xFF, 0xD9]);
+                }
+            });
+            assert_eq!(sizes(&previews), expected, "JPEGTables: {tables}");
+        }
     }
 
     #[test]

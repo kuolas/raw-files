@@ -157,6 +157,13 @@ pub(crate) const TILE_BYTE_COUNTS: u16 = crate::tags::tiff::TILE_BYTE_COUNTS;
 /// images of the file.
 pub(crate) const SUB_IFDS: u16 = crate::tags::tiff::SUB_IFDS;
 
+/// The tables of a JPEG-compressed image (JPEGTables), which TIFF
+/// Technical Note 2 lets a writer keep out of every strip: a strip of
+/// such an image is a stream without its tables, which no decoder reads
+/// alone. Its presence is all the preview finder asks. [`crate::tags`]
+/// has no constant for it, as for [`XMP`].
+pub(crate) const JPEG_TABLES: u16 = 0x015B;
+
 /// Where an embedded JPEG stream starts, as an absolute offset
 /// (JPEGInterchangeFormat): how most RAW files point at a preview.
 pub(crate) const JPEG_INTERCHANGE_FORMAT: u16 = crate::tags::tiff::JPEG_INTERCHANGE_FORMAT;
