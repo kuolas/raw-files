@@ -81,10 +81,12 @@ const JPEG: u32 = 7;
 /// sensor data, one color per pixel (CFA, from TIFF/EP).
 const CFA: u32 = 32803;
 
-/// The PhotometricInterpretation value of linear raw data, every color at
-/// every pixel (LinearRaw, from the DNG specification), which Sony's
-/// pixel-shift ARQ files hold.
-const LINEAR_RAW: u32 = 32892;
+/// The PhotometricInterpretation value of a sequential color filter: raw
+/// data with every color at every pixel, as Sony's pixel-shift ARQ files
+/// hold it, four samples to a pixel. The ARW notes name it
+/// (`docs/formats/arw/container-and-previews.md`, section 1). DNG's
+/// LinearRaw, 34892, is another value.
+const SEQUENTIAL_CFA: u32 = 32892;
 
 /// The widest sample a preview has: a JPEG preview holds 8-bit samples,
 /// and raw data more.
@@ -366,8 +368,8 @@ pub(crate) fn orientation(tree: &Tree) -> Orientation {
 /// Whether `ifd` describes raw data, by the role its tags give it, so that
 /// nothing it points at is a preview. It does when:
 ///
-/// - its samples are a color filter array (CFA), or linear raw, as in
-///   Sony's pixel-shift ARQ files;
+/// - its samples are a color filter array (CFA), or a sequential color
+///   filter, as in Sony's pixel-shift ARQ files;
 /// - its samples are wider than 8 bits;
 /// - it is stored in tiles;
 /// - it says it is the full-resolution image.
@@ -396,7 +398,7 @@ pub(crate) fn orientation(tree: &Tree) -> Orientation {
 /// the IFD was read under; `Io` when the reader fails.
 pub(crate) fn is_raw<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<bool> {
     let photometric = role(ifd, rules::PHOTOMETRIC_INTERPRETATION);
-    if matches!(photometric, Ok(Some(CFA | LINEAR_RAW))) {
+    if matches!(photometric, Ok(Some(CFA | SEQUENTIAL_CFA))) {
         return Ok(true);
     }
     if ifd.entry(BITS_PER_SAMPLE).is_some_and(|entry| {
@@ -938,7 +940,7 @@ mod tests {
     }
 
     #[test]
-    fn a_linear_raw_ifd_is_raw_data() {
+    fn a_sequential_cfa_ifd_is_raw_data() {
         let previews = one_ifd(|builder, ifd| {
             builder.short(ifd, PHOTOMETRIC_INTERPRETATION, &[32892]);
         });

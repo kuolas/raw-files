@@ -135,7 +135,7 @@ fn the_arw2_file_opens_as_arw_with_its_two_jpegs_smallest_first() {
 }
 
 #[test]
-fn the_arq_file_opens_as_arw_with_its_two_jpegs_and_not_the_linear_raw() {
+fn the_arq_file_opens_as_arw_with_its_two_jpegs_and_not_its_raw_data() {
     for order in ORDERS {
         let (built, blobs) = arq_file(order);
         assert_previews(
