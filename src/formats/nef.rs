@@ -14,7 +14,17 @@
 //! - [`parse`] reads the file as every TIFF-based format does
 //!   ([`parse_tiff`]), with [`nikon`], the reader every format whose files
 //!   carry Nikon's MakerNote shares.
-//! - `previews` says where a NEF keeps its previews.
+//!
+//! A Nikon camera writes several JPEG previews beside the raw data: in the
+//! SubIFDs, in IFD0 on some recent bodies, and in the MakerNote's
+//! PreviewIFD. Most bodies keep, beside the JPEGs, a small thumbnail of
+//! plain pixels in IFD0, a preview of pixels. The shared TIFF preview
+//! finder finds them all over the whole tree. The PreviewIFD's JPEG is the
+//! one candidate from outside the tree, out of the MakerNote that the NEF
+//! reader reads once for the whole file ([`parse_tiff`]).
+//!
+//! Which body puts which preview where, and at what size, is in the NEF
+//! notes (`docs/formats/nef/container-and-previews.md`, sections 3 and 4).
 //!
 //! Nothing the file holds is an error of this reader's. Damage costs only
 //! what it touches ([`skip_damage`](crate::error::skip_damage)), and only
@@ -23,8 +33,6 @@
 //! The NEF notes say where a NEF keeps each of these
 //! (`docs/formats/nef/container-and-previews.md` and
 //! `docs/formats/nef/makernote-and-metadata.md`).
-
-mod previews;
 
 use std::io::{Read, Seek};
 
@@ -102,18 +110,25 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
 mod tests {
     use super::*;
     use crate::containers::tiff::tags::{
-        CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL, MAKE, MAKER_NOTE,
+        CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL,
+        JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE, MAKER_NOTE,
         NEW_SUBFILE_TYPE, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,
     };
+    use crate::containers::tiff::{Block, walk};
     use crate::entries::Directory;
     use crate::formats::testing::{file, read};
+    use crate::geometry::Size;
+    use crate::jpeg_stub::jpeg_stub;
     use crate::metadata::camera_settings::CameraSettings;
     use crate::metadata::camera_settings::exif_processing::{
         Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
     };
     use crate::metadata::camera_settings::focusing::FocusMode;
-    use crate::tiff_builder::{IfdId, TiffBuilder};
+    use crate::preview::Preview;
+    use crate::testing::size;
+    use crate::tiff_builder::{IfdId, Order, TiffBuilder};
     use crate::tiff_picture;
+    use std::io::Cursor;
 
     /// Whether the NEF reader claims the file that `build` describes.
     fn claimed(build: impl FnOnce(&mut TiffBuilder, IfdId)) -> bool {
@@ -284,5 +299,52 @@ mod tests {
             .with_custom_rendered(true)
             .with_gain_control(GainControl::HighGainUp);
         assert_eq!(parsed.metadata.camera_settings, expected);
+    }
+
+    /// Adds a stub JPEG of `width` by `height` to the file, and points
+    /// `ifd`'s JPEGInterchangeFormat and JPEGInterchangeFormatLength at it.
+    fn jpeg(builder: &mut TiffBuilder, ifd: IfdId, width: u16, height: u16) {
+        let blob = builder.blob(&jpeg_stub(width, height, 0xC0));
+        builder.long_blob(ifd, JPEG_INTERCHANGE_FORMAT, blob);
+        builder.long_blob_len(ifd, JPEG_INTERCHANGE_FORMAT_LENGTH, blob);
+    }
+
+    #[test]
+    fn parse_finds_the_jpegs_of_ifd0_and_a_subifd() {
+        let mut builder = TiffBuilder::new(Order::Little);
+        let ifd0 = builder.ifd();
+        let sub = builder.ifd();
+        builder.ascii(ifd0, MAKE, "NIKON CORPORATION");
+        jpeg(&mut builder, ifd0, 160, 120);
+        jpeg(&mut builder, sub, 1620, 1080);
+        builder.subifds(ifd0, &[sub]);
+        let mut src = Source::new(Cursor::new(builder.build().bytes)).unwrap();
+        let file_block = Block::file(src.len());
+        let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+
+        let parsed = parse(&mut src, &tree, &Limits::default()).unwrap();
+        let sizes: Vec<Size> = parsed.previews.iter().map(Preview::size).collect();
+        assert_eq!(sizes, [size(160, 120), size(1620, 1080)]);
+    }
+
+    #[test]
+    fn a_file_without_a_makernote_still_gives_its_tree_previews() {
+        // An Exif IFD, as every Nikon file has, with no MakerNote in it.
+        let mut builder = TiffBuilder::new(Order::Little);
+        let ifd0 = builder.ifd();
+        let exif = builder.ifd();
+        builder
+            .ascii(ifd0, MAKE, "NIKON CORPORATION")
+            .exif(ifd0, exif);
+        // ExifVersion.
+        builder.undefined(exif, 0x9000, b"0232");
+        jpeg(&mut builder, ifd0, 160, 120);
+        let mut src = Source::new(Cursor::new(builder.build().bytes)).unwrap();
+        let file_block = Block::file(src.len());
+        let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
+
+        let parsed = parse(&mut src, &tree, &Limits::default()).unwrap();
+        let sizes: Vec<Size> = parsed.previews.iter().map(Preview::size).collect();
+        assert_eq!(sizes, [size(160, 120)]);
     }
 }
