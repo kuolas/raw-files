@@ -486,7 +486,7 @@ record or the code of raw-files has answered it; each names what did.
   ([container-and-previews.md](container-and-previews.md),
   [../nef/container-and-previews.md](../nef/container-and-previews.md)).
   One finder serves NEF, ARW and JPEG files
-  ([src/formats/tiff_previews.rs](../../../src/formats/tiff_previews.rs)),
+  ([src/formats/preview_finder.rs](../../../src/formats/preview_finder.rs)),
   with the role filter on every format and the ARW rule in both
   divergences: a candidate without a SOF is dropped, where NEF step 6
   ranks it last, and a preview must start `FF D8 FF`, where NEF makes

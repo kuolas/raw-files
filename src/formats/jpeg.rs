@@ -43,8 +43,8 @@ use std::io::{Read, Seek};
 
 use super::makernote::Cipher;
 use super::picture;
+use super::preview_finder::{self, Candidate};
 use super::standard_tags::{self, Standard};
-use super::tiff_previews::{self, Candidate};
 use super::{FormatSpec, JPEG_UNCLAIMED, Parsed, embedded_xmp, resource_iim};
 use crate::containers::jpeg::{Frame, Segments, mpf};
 use crate::containers::tiff::walk;
@@ -114,7 +114,7 @@ fn claims<R: Read + Seek>(_: &mut Source<R>, segments: &Segments) -> Result<bool
 /// - **The previews of pixels** are those the Exif segment's IFDs store,
 ///   such as an uncompressed thumbnail in IFD1, which the standard allows
 ///   (CIPA DC-008 4.5.8, pp. 25 to 26), found by the shared finder as in a
-///   raw file ([`tiff_previews::pixel_previews`]). The tree is read
+///   raw file ([`preview_finder::pixel_previews`]). The tree is read
 ///   in the segment's block, so the pixels must lie inside the segment.
 /// - **The entries** are those of the Exif segment's tree, then those of the
 ///   MakerNote's directories ([`picture::MakerNote::add_entries`]), then the
@@ -158,16 +158,16 @@ fn parse<R: Read + Seek>(
     };
     let (standard, mut candidates, pixels, makernote) = match &tree {
         Some(tree) => {
-            let ifds = tiff_previews::image_ifds(src, tree)?;
-            let orientation = tiff_previews::orientation(tree);
+            let ifds = preview_finder::image_ifds(src, tree)?;
+            let orientation = preview_finder::orientation(tree);
             (
                 standard_tags::read(src, tree)?,
-                tiff_previews::declared_candidates(src, &ifds),
-                tiff_previews::pixel_previews(
+                preview_finder::declared_candidates(src, &ifds),
+                preview_finder::pixel_previews(
                     src,
                     &ifds,
                     orientation,
-                    &mut tiff_previews::ListBudget::default(),
+                    &mut preview_finder::ListBudget::default(),
                 )?,
                 picture::lookup(src, tree, limits)?,
             )
@@ -228,9 +228,9 @@ fn parse<R: Read + Seek>(
 }
 
 /// The previews of a JPEG file whose picture is `size`: those of
-/// `candidates` that the shared finder accepts ([`tiff_previews::check`]),
+/// `candidates` that the shared finder accepts ([`preview_finder::check`]),
 /// then those of `pixels` at a position none of them has
-/// ([`tiff_previews::add_new`]), then the file itself. Every preview takes
+/// ([`preview_finder::add_new`]), then the file itself. Every preview takes
 /// `orientation`, the metadata's, from IFD0 of the Exif segment, or none
 /// without one, which the previews of `pixels` already have. The
 /// candidates are probed within `limits`.
@@ -254,8 +254,8 @@ fn previews<R: Read + Seek>(
     orientation: Orientation,
     limits: &Limits,
 ) -> Result<Vec<Preview>> {
-    let mut previews = tiff_previews::check(src, candidates, orientation, limits)?;
-    tiff_previews::add_new(&mut previews, pixels);
+    let mut previews = preview_finder::check(src, candidates, orientation, limits)?;
+    preview_finder::add_new(&mut previews, pixels);
     previews.push(Preview::new(
         0,
         src.len(),

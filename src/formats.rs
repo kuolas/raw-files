@@ -18,7 +18,7 @@
 //! - `picture` holds what the picture formats, JPEG and TIFF, share: the
 //!   MakerNote read by the maker IFD0's Make names, and the metadata of a
 //!   file whose pixels are the picture.
-//! - `tiff_previews` finds the previews and `standard_tags` reads the
+//! - `preview_finder` finds the previews and `standard_tags` reads the
 //!   standard tags, for the formats on TIFF and for the TIFF structure in a
 //!   JPEG file's Exif segment.
 //! - `makernote` reads the Nikon and Sony MakerNotes, apart from the
@@ -46,9 +46,9 @@ mod jpeg;
 mod makernote;
 mod nef;
 mod picture;
+mod preview_finder;
 mod standard_tags;
 mod tiff;
-mod tiff_previews;
 
 use std::io::{Read, Seek};
 use std::ops::Range;
@@ -167,7 +167,7 @@ pub(super) fn is_dng(tree: &Tree) -> bool {
 /// cannot tell the two apart. The file is a picture when all four hold:
 ///
 /// 1. **It is not a DNG** ([`is_dng`]).
-/// 2. **IFD0 describes a picture** ([`tiff_previews::picture`]):
+/// 2. **IFD0 describes a picture** ([`preview_finder::picture`]):
 ///    grayscale, RGB, YCbCr or CMYK, with up to four samples beyond the
 ///    colors', all of 8, 16 or 32 bits, compressed or not, in strips or,
 ///    unless grayscale, in tiles, with a width and a height, and not
@@ -176,8 +176,8 @@ pub(super) fn is_dng(tree: &Tree) -> bool {
 ///    (4.4.3). The other shapes are an editor's. In a raw file, IFD0
 ///    holds a small copy and says so, or holds the raw data.
 /// 3. **No other IFD describes raw data**
-///    ([`tiff_previews::is_raw_beside`]): it is raw data as
-///    [`tiff_previews::is_raw`] says, but with samples wider than IFD0's,
+///    ([`preview_finder::is_raw_beside`]): it is raw data as
+///    [`preview_finder::is_raw`] says, but with samples wider than IFD0's,
 ///    not than 8 bits, as the sign. So a 16-bit picture keeps a 16-bit
 ///    thumbnail. Some raw files keep a small picture in IFD0 that is not
 ///    marked as a copy, and the raw data in a SubIFD or in IFD1. The
@@ -222,7 +222,7 @@ pub(super) fn is_picture<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Re
     if is_dng(tree) {
         return Ok(false);
     }
-    let Some(picture) = tiff_previews::picture(src, tree.ifd0())? else {
+    let Some(picture) = preview_finder::picture(src, tree.ifd0())? else {
         return Ok(false);
     };
     if standard_tags::exif_pixel_dimensions(tree).is_some_and(|exif| exif != picture.size) {
@@ -235,7 +235,7 @@ pub(super) fn is_picture<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Re
         if link == Link::Ifd0 || link.holds_no_image() {
             continue;
         }
-        if skip_damage(tiff_previews::is_raw_beside(src, ifd, widest))? == Some(true) {
+        if skip_damage(preview_finder::is_raw_beside(src, ifd, widest))? == Some(true) {
             return Ok(false);
         }
     }
@@ -249,7 +249,7 @@ pub(super) fn is_picture<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Re
 /// tiles (`docs/formats/tiff/container-and-metadata.md`, sections 2.2
 /// and 2.4).
 pub(super) fn first_ifd_is_tiled(tree: &Tree) -> bool {
-    tiff_previews::TILE_TAGS
+    preview_finder::TILE_TAGS
         .iter()
         .any(|&tag| tree.ifd0().entry(tag).is_some())
 }
@@ -300,7 +300,7 @@ type PrivateIfd<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Ifd>>;
 /// directory, both within `limits`. Then:
 ///
 /// - **The previews** are those the shared TIFF preview finder finds over
-///   the whole tree ([`tiff_previews::find`]): the JPEGs that the tree's
+///   the whole tree ([`preview_finder::find`]): the JPEGs that the tree's
 ///   IFDs declare and the MakerNote's own ([`Reader::preview_candidate`]),
 ///   each probed within `limits`; then the previews of pixels the tree's
 ///   IFDs store, such as the thumbnail most NEF files keep in IFD0.
@@ -339,7 +339,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
         None => Lookup::Absent,
     };
     let candidate = makernote.as_ref().found().and_then(M::preview_candidate);
-    let previews = tiff_previews::find(src, tree, candidate.as_slice(), limits)?;
+    let previews = preview_finder::find(src, tree, candidate.as_slice(), limits)?;
     let standard = standard_tags::read(src, tree)?;
     let mut entries = Entries::of_tree(tree);
     makernote::add_entries_of(&makernote, &mut entries);

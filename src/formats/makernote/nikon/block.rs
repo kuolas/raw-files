@@ -61,8 +61,8 @@ use crate::containers::tiff::{Block, Ifd, Tree, ifd_in, parse_header};
 use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
 use crate::error::{ErrorKind, Result, skip_damage};
 use crate::formats::makernote::{Cipher, MakerNoteBlock, Picture, Reader};
+use crate::formats::preview_finder::{self, Candidate};
 use crate::formats::standard_tags::Standard;
-use crate::formats::tiff_previews::{self, Candidate};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::metadata::Metadata;
@@ -225,7 +225,7 @@ impl Reader for MakerNote {
 
     /// Where the MakerNote's preview JPEG is, as a candidate for the shared
     /// finder: the JPEG its PreviewIFD declares, held to the block
-    /// ([`tiff_previews::candidate`]).
+    /// ([`preview_finder::candidate`]).
     ///
     /// `None` when the MakerNote has no PreviewIFD, when its
     /// JPEGInterchangeFormat or JPEGInterchangeFormatLength breaks its rule,
@@ -236,7 +236,7 @@ impl Reader for MakerNote {
         let [offset] = preview.held(rules::JPEG_INTERCHANGE_FORMAT)?;
         let [length] = preview.held(rules::JPEG_INTERCHANGE_FORMAT_LENGTH)?;
         // An empty JPEG is passed on: the finder drops it with the others.
-        tiff_previews::candidate(preview.block(), offset, length)
+        preview_finder::candidate(preview.block(), offset, length)
     }
 
     /// Adds the MakerNote's directories to `entries`: the MakerNote IFD,

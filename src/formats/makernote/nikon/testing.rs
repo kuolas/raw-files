@@ -15,8 +15,8 @@ use crate::containers::tiff::tags::{
 };
 use crate::containers::tiff::{self, walk};
 use crate::error::Result;
+use crate::formats::preview_finder::Candidate;
 use crate::formats::standard_tags::{self, Standard};
-use crate::formats::tiff_previews::Candidate;
 use crate::geometry::{Point, Size};
 use crate::io::Source;
 use crate::jpeg_stub::jpeg_stub;

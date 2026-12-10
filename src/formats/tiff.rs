@@ -29,7 +29,7 @@
 //! A TIFF picture's own pixels, the picture in IFD0 and the thumbnail in
 //! IFD1, are previews in [`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)
 //! when each lies in the file as one run of 8-bit RGB pixels
-//! ([`tiff_previews::pixel_preview`]). A picture stored as one JPEG
+//! ([`preview_finder::pixel_preview`]). A picture stored as one JPEG
 //! stream is a JPEG preview. A picture whose pixels are not three 8-bit
 //! RGB samples, compressed in another way, in tiles, in planes of one
 //! sample each, or in strips that are not one run, is no preview, and
@@ -48,8 +48,8 @@ use std::io::{Read, Seek};
 
 use super::makernote::Cipher;
 use super::picture;
+use super::preview_finder::{self, ListBudget};
 use super::standard_tags;
-use super::tiff_previews::{self, ListBudget};
 use super::{FormatSpec, Parsed, TIFF_UNCLAIMED, embedded_xmp, is_picture, tiff_iim};
 use crate::containers::tiff::tags::XMP;
 use crate::containers::tiff::{Entry, Ifd, Tree};
@@ -92,7 +92,7 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// - **The metadata** is the standard tags', with what the MakerNote adds
 ///   for a picture ([`picture::metadata`]). The image size is IFD0's
 ///   ImageWidth and ImageLength, as the claim read them
-///   ([`tiff_previews::picture_size`]). There is no raw size, and no JPEG
+///   ([`preview_finder::picture_size`]). There is no raw size, and no JPEG
 ///   quality or JPEG compression: the file holds no JPEG the camera wrote,
 ///   though its MakerNote may record the camera's JPEG setting.
 /// - **The XMP packet** is IFD0's tag 0x02BC, read as in a raw file
@@ -100,17 +100,17 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 ///   resource 1028 of its tag 0x8649 ([`tiff_iim`]).
 /// - **The previews** are the JPEGs the tree's IFDs declare and the
 ///   MakerNote's own ([`picture::MakerNote::preview_candidate`]), checked
-///   as in a raw file ([`tiff_previews::declared_candidates`],
-///   [`tiff_previews::check`]). IFD0 is asked first, whatever its
+///   as in a raw file ([`preview_finder::declared_candidates`],
+///   [`preview_finder::check`]). IFD0 is asked first, whatever its
 ///   NewSubfileType says, so a picture stored as one JPEG stream is a
 ///   preview. Then the pixels: first IFD0's picture,
-///   whatever its NewSubfileType says ([`tiff_previews::pixel_preview`]),
+///   whatever its NewSubfileType says ([`preview_finder::pixel_preview`]),
 ///   then those of the tree's other IFDs that are not raw data, the
-///   thumbnail among them ([`tiff_previews::pixel_previews`]). Each
+///   thumbnail among them ([`preview_finder::pixel_previews`]). Each
 ///   is shown upright by IFD0's orientation, and a position gives one
 ///   preview, the first found: so the picture keeps its place against
 ///   another IFD that names the same bytes. A raw file's finder
-///   ([`tiff_previews::find`]) takes the same steps but the picture's.
+///   ([`preview_finder::find`]) takes the same steps but the picture's.
 /// - **The entries** are those of every directory of the tree, then the
 ///   MakerNote's, or the MakerNote IFD listed as skipped.
 /// - **The cipher** of the records the MakerNote hides is its maker's,
@@ -123,7 +123,7 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// picture's size, which [`claims`] refuses and detection never passes
 /// here.
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
-    let Some(size) = tiff_previews::picture_size(src, tree.ifd0())? else {
+    let Some(size) = preview_finder::picture_size(src, tree.ifd0())? else {
         return Err(Error::unknown_format(TIFF_UNCLAIMED));
     };
     let makernote = picture::lookup(src, tree, limits)?;
@@ -141,25 +141,25 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         None => None,
     };
     metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
-    let ifds = tiff_previews::image_ifds(src, tree)?;
+    let ifds = preview_finder::image_ifds(src, tree)?;
     // IFD0's own JPEG, as its pixels below, whatever its NewSubfileType
     // says; then the other IFDs'. A position gives one candidate.
-    let mut candidates = tiff_previews::declared_candidates(src, &[tree.ifd0()]);
-    candidates.extend(tiff_previews::declared_candidates(src, &ifds));
+    let mut candidates = preview_finder::declared_candidates(src, &[tree.ifd0()]);
+    candidates.extend(preview_finder::declared_candidates(src, &ifds));
     candidates.extend(found.and_then(|makernote| makernote.preview_candidate()));
-    let orientation = tiff_previews::orientation(tree);
-    let mut previews = tiff_previews::check(src, &candidates, orientation, limits)?;
+    let orientation = preview_finder::orientation(tree);
+    let mut previews = preview_finder::check(src, &candidates, orientation, limits)?;
     let mut budget = ListBudget::default();
-    let picture = tiff_previews::pixel_preview(src, tree.ifd0(), orientation, &mut budget)?;
-    tiff_previews::add_new(&mut previews, picture);
+    let picture = preview_finder::pixel_preview(src, tree.ifd0(), orientation, &mut budget)?;
+    preview_finder::add_new(&mut previews, picture);
     // IFD0 was asked: the others alone, so that its lists are read once.
     let others: Vec<&Ifd> = ifds
         .iter()
         .copied()
         .filter(|&ifd| !std::ptr::eq(ifd, tree.ifd0()))
         .collect();
-    let pixels = tiff_previews::pixel_previews(src, &others, orientation, &mut budget)?;
-    tiff_previews::add_new(&mut previews, pixels);
+    let pixels = preview_finder::pixel_previews(src, &others, orientation, &mut budget)?;
+    preview_finder::add_new(&mut previews, pixels);
     let mut entries = Entries::of_tree(tree);
     match &makernote {
         Lookup::Found(makernote) => makernote.add_entries(&mut entries),
