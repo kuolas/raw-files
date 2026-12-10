@@ -505,20 +505,21 @@ pub use metadata::camera_settings::flash::{
     Flash, FlashControl, FlashMode, FlashSource, FlashSync,
 };
 pub use metadata::camera_settings::focusing::{AfFineTune, FocusAreaMode, FocusMode};
+pub use metadata::camera_settings::image_area::{ApsCCapture, ImageArea};
 pub use metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 pub use metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 pub use metadata::camera_settings::white_balance::{
     FluorescentLamp, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 pub use metadata::camera_settings::{
-    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdr, AutoHdrExposureDifference,
-    CameraSettings, ColorSpace, Contrast, CreativeLook, CreativeStyle, DRangeOptimizer,
-    DiffractionCompensation, DistortionCorrection, DynamicRangeOptimization, GainControl, Hdr,
-    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
-    ImageArea, JpegCompression, JpegQuality, LensCompensation, PictureControl,
-    PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
-    PictureControlValue, PictureStyle, RawCompression, RawImageSize, Saturation, Scene,
-    SceneCaptureType, SceneSelection, Sharpness, VignetteControl, VignettingCorrection,
+    ActiveDLighting, AutoDistortionControl, AutoHdr, AutoHdrExposureDifference, CameraSettings,
+    ColorSpace, Contrast, CreativeLook, CreativeStyle, DRangeOptimizer, DiffractionCompensation,
+    DistortionCorrection, DynamicRangeOptimization, GainControl, Hdr, HdrExposureDifferential,
+    HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction, JpegCompression,
+    JpegQuality, LensCompensation, PictureControl, PictureControlAdjustment,
+    PictureControlFilterEffect, PictureControlToning, PictureControlValue, PictureStyle,
+    RawCompression, RawImageSize, Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness,
+    VignetteControl, VignettingCorrection,
 };
 pub use metadata::camera_state::CameraState;
 pub use metadata::exposure::{Exposure, SubjectDistance};

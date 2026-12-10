@@ -24,7 +24,7 @@
 
 use std::fmt;
 
-use crate::metadata::camera_settings::ImageArea;
+use crate::metadata::camera_settings::image_area::ImageArea;
 
 /// The camera body a picture was taken with, as the file names it: its
 /// maker and its model as the file records them, its serial number and its

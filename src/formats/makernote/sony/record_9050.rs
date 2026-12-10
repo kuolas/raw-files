@@ -72,7 +72,7 @@ use crate::container::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::makernote::Cipher;
 use crate::io::Source;
-use crate::metadata::camera_settings::ApsCCapture;
+use crate::metadata::camera_settings::image_area::ApsCCapture;
 use crate::rational::Rational;
 
 /// The Sony MakerNote tag of the record: UNDEFINED bytes, enciphered.
