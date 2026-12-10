@@ -26,7 +26,6 @@ use crate::io::Source;
 use crate::iptc_core::IptcCore;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
-use crate::metadata::camera_settings::Scene;
 use crate::metadata::camera_settings::dynamic_range_optimization::DynamicRangeOptimization;
 use crate::metadata::camera_settings::high_dynamic_range::{
     AutoHdrExposureDifference, HdrExposureDifferential, HighDynamicRange,
@@ -35,6 +34,7 @@ use crate::metadata::camera_settings::lens_corrections::{
     DistortionCorrection, VignettingCorrection,
 };
 use crate::metadata::camera_settings::picture_style::{PictureControlValue, PictureStyle};
+use crate::metadata::camera_settings::scene::Scene;
 use crate::metadata::exposure::SubjectDistance;
 use crate::metadata::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
 use crate::metadata::location::Location;
