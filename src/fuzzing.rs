@@ -25,14 +25,15 @@ use crate::iim::{Iim, IimDataset};
 use crate::io::Source;
 use crate::iptc_core::IptcCore;
 use crate::limits::Limits;
+use crate::metadata::Metadata;
 use crate::metadata::camera_settings::{
     AutoHdrExposureDifference, DistortionCorrection, DynamicRangeOptimization,
     HdrExposureDifferential, HighDynamicRange, PictureControlValue, PictureStyle, Scene,
     VignettingCorrection,
 };
+use crate::metadata::exposure::SubjectDistance;
 use crate::metadata::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
 use crate::metadata::location::Location;
-use crate::metadata::{Metadata, SubjectDistance};
 use crate::options::Options;
 use crate::rational::{Rational, SignedRational};
 use crate::xmp::{Xmp, XmpForm, XmpProperty, XmpValue};

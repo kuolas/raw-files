@@ -1593,13 +1593,13 @@ mod tests {
     use crate::container::tiff::{Block, ifd_in, walk};
     use crate::error::ErrorKind;
     use crate::formats::testing::{Src, byte_order};
-    use crate::metadata::Exposure;
     use crate::metadata::camera::Camera;
     use crate::metadata::camera_settings::{
         ApsCCapture, ColorSpace, ExposureProgram, Flash, FlashMode, FluorescentLamp, MeteringMode,
         WhiteBalance,
     };
     use crate::metadata::camera_state::CameraState;
+    use crate::metadata::exposure::Exposure;
     use crate::metadata::focus::FocusOrigin;
     use crate::metadata::lens::{FirmwareVersion, Lens, LensIdentifier};
     use crate::testing::{FAR, FailsFar};

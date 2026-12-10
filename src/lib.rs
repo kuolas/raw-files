@@ -497,6 +497,7 @@ pub use geometry::{Point, Size};
 pub use iim::{Iim, IimDataset};
 pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageAlternativeIter};
 pub use limits::Limits;
+pub use metadata::Metadata;
 pub use metadata::authorship::Authorship;
 pub use metadata::camera::{Camera, Make};
 pub use metadata::camera_settings::{
@@ -513,13 +514,13 @@ pub use metadata::camera_settings::{
     VignetteControl, VignettingCorrection, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 pub use metadata::camera_state::CameraState;
+pub use metadata::exposure::{Exposure, SubjectDistance};
 pub use metadata::focus::{
     Focus, FocusLayout, FocusLayoutPoint, FocusOrigin, FocusPoint, FocusPoints, PlacedFocusLayout,
 };
 pub use metadata::lens::{FirmwareVersion, Lens, LensIdentifier};
 pub use metadata::location::{Altitude, Direction, Latitude, Location, Longitude, North};
 pub use metadata::menu_settings::{Menu, MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
-pub use metadata::{Exposure, Metadata, SubjectDistance};
 pub use options::Options;
 pub use orientation::Orientation;
 pub use preview::{Preview, PreviewFormat};
