@@ -1445,9 +1445,10 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::limits::Limits;
     use crate::metadata::Metadata;
+    use crate::metadata::camera_settings::PictureControlValue;
+    use crate::metadata::camera_settings::exposure_control::ExposureProgram;
     use crate::metadata::camera_settings::flash::FlashMode;
     use crate::metadata::camera_settings::white_balance::{FluorescentLamp, WhiteBalance};
-    use crate::metadata::camera_settings::{ExposureProgram, PictureControlValue};
     use crate::testing::{FAR, FailsFar, signed_fraction};
     use crate::tiff_builder::{
         ASCII, BYTE, IfdId, Order, RawValue, SSHORT, TiffBuilder, UNDEFINED,

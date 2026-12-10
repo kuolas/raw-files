@@ -166,6 +166,7 @@ adds a row.
 | `src/metadata/camera_settings/flash.rs` | `Flash`, `FlashMode`, `FlashSource`, `FlashControl` and `FlashSync`: the flash, whether it fired and how it was set. | `rational` |
 | `src/metadata/camera_settings/focusing.rs` | `FocusMode`, `FocusAreaMode` and `AfFineTune`: how the camera focused, by hand or in which autofocus mode, how it chose its points, and the correction of where the autofocus lands. | — |
 | `src/metadata/camera_settings/stabilization.rs` | `Stabilization` and `StabilizationMode`: the camera's image stabilization, whether it was on, and its mode. | — |
+| `src/metadata/camera_settings/exposure_control.rs` | `ExposureProgram` and `MeteringMode`: how the camera chose the exposure and how it metered the light. | — |
 | `src/metadata/camera_settings/testing.rs` | Tests only: the white balance with every part set that the unit tests of `metadata/camera_settings.rs` and of the files of its folder share. | `metadata/camera_settings/white_balance.rs`, `testing` |
 | `src/metadata/camera_state.rs` | `CameraState`: the state the camera was in when it took a picture, such as how many times it had released its shutter, every value optional, built through `with_…` methods. | `rational` |
 | `src/metadata/exposure.rs` | `Exposure` and `SubjectDistance`: the picture's sensitivity, exposure time, f-number, focal length and exposure bias, and how far away its subject was, every value optional, built through `with_…` methods. | `rational` |
