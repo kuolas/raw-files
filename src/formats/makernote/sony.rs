@@ -80,7 +80,7 @@ use super::{Cipher, MakerNoteBlock, Picture, Reader, checked_color_temperature};
 use crate::containers::tiff::{Ifd, Rule, Tree};
 use crate::entries::{Directory, Entries, Lookup};
 use crate::error::Result;
-use crate::formats::tiff_metadata::{self, RawStorage, Standard};
+use crate::formats::standard_tags::{self, RawStorage, Standard};
 use crate::geometry::{Point, Size};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
@@ -884,7 +884,7 @@ fn camera_settings<R: Read + Seek>(
 }
 
 /// The picture style that the MakerNote's IFD `ifd` records: its name,
-/// CreativeStyle's text, read by the text rule ([`tiff_metadata::text`]),
+/// CreativeStyle's text, read by the text rule ([`standard_tags::text`]),
 /// and its contrast, saturation and sharpness, each one SLONG as recorded.
 /// Each part is read on its own, so that a damaged one costs only itself.
 ///
@@ -902,7 +902,7 @@ fn camera_settings<R: Read + Seek>(
 ///
 /// `Io` when the reader fails.
 fn picture_style<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<PictureStyle>> {
-    let name = tiff_metadata::text(src, ifd, rules::CREATIVE_STYLE)?;
+    let name = standard_tags::text(src, ifd, rules::CREATIVE_STYLE)?;
     let [contrast, saturation, sharpness] = [rules::CONTRAST, rules::SATURATION, rules::SHARPNESS]
         .map(|rule| ifd.held(rule).map(|[steps]| steps));
     if name.is_none() && contrast.is_none() && saturation.is_none() && sharpness.is_none() {

@@ -23,7 +23,7 @@ use super::make_starts_with;
 use super::makernote::nikon;
 use super::makernote::sony;
 use super::makernote::{Cipher, Picture, Reader};
-use super::tiff_metadata::{RawStorage, Standard};
+use super::standard_tags::{RawStorage, Standard};
 use super::tiff_previews::Candidate;
 use crate::containers::tiff::Tree;
 use crate::entries::{Entries, Lookup};

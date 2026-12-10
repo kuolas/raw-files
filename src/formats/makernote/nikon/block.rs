@@ -61,7 +61,7 @@ use crate::containers::tiff::{Block, Ifd, Tree, ifd_in, parse_header};
 use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
 use crate::error::{ErrorKind, Result, skip_damage};
 use crate::formats::makernote::{Cipher, MakerNoteBlock, Picture, Reader};
-use crate::formats::tiff_metadata::Standard;
+use crate::formats::standard_tags::Standard;
 use crate::formats::tiff_previews::{self, Candidate};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
@@ -401,8 +401,8 @@ mod tests {
     };
     use crate::containers::tiff::{self, parse_ifd, walk};
     use crate::entries::Value;
+    use crate::formats::standard_tags;
     use crate::formats::testing::byte_order;
-    use crate::formats::tiff_metadata;
     use crate::jpeg_stub::jpeg_stub;
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{ASCII, BYTE, IFD, LONG, Order, SHORT, TiffBuilder, UNDEFINED};
@@ -517,7 +517,7 @@ mod tests {
                 POS + AT + HEADER_AT,
                 "{order:?}"
             );
-            let standard = tiff_metadata::read(&mut src, &tree).unwrap();
+            let standard = standard_tags::read(&mut src, &tree).unwrap();
             let metadata = metadata(&mut src, &makernote, standard, Picture::Raw, None).unwrap();
             assert_eq!(
                 metadata.camera.serial_number.as_deref(),
@@ -681,7 +681,7 @@ mod tests {
                 }),
                 "{order:?}"
             );
-            let standard = tiff_metadata::read(&mut src, &tree).unwrap();
+            let standard = standard_tags::read(&mut src, &tree).unwrap();
             let metadata = metadata(&mut src, &makernote, standard, Picture::Raw, None).unwrap();
             assert_eq!(metadata.exposure.iso, Some(200), "{order:?}");
         }

@@ -50,7 +50,7 @@ use crate::containers::tiff::tags::MAKER_NOTE;
 use crate::containers::tiff::{Block, Entry, Ifd, Tree, ifd_in};
 use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
 use crate::error::{Error, ErrorKind, Result};
-use crate::formats::tiff_metadata::Standard;
+use crate::formats::standard_tags::Standard;
 use crate::formats::tiff_previews::Candidate;
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;

@@ -48,7 +48,7 @@ use std::io::{Read, Seek};
 
 use super::makernote::Cipher;
 use super::picture;
-use super::tiff_metadata;
+use super::standard_tags;
 use super::tiff_previews::{self, ListBudget};
 use super::{FormatSpec, Parsed, TIFF_UNCLAIMED, embedded_xmp, is_picture, tiff_iim};
 use crate::containers::tiff::tags::XMP;
@@ -127,7 +127,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         return Err(Error::unknown_format(TIFF_UNCLAIMED));
     };
     let makernote = picture::lookup(src, tree, limits)?;
-    let standard = tiff_metadata::read(src, tree)?;
+    let standard = standard_tags::read(src, tree)?;
     let cipher = match &makernote {
         Lookup::Found(makernote) => makernote.cipher(src, &standard.metadata)?,
         Lookup::Skipped(_) | Lookup::Absent => Cipher::None,

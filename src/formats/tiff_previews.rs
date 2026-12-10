@@ -382,7 +382,7 @@ pub(crate) fn check<R: Read + Seek>(
 /// ([`rules`]) or is not one of the eight Exif values. The Orientation of
 /// any other IFD is ignored.
 ///
-/// The metadata reader (`tiff_metadata`) gives the file's metadata this
+/// The metadata reader (`standard_tags`) gives the file's metadata this
 /// orientation too, so that the metadata and the previews never disagree.
 pub(crate) fn orientation(tree: &Tree) -> Orientation {
     tree.ifd0()
@@ -401,7 +401,7 @@ pub(crate) fn orientation(tree: &Tree) -> Orientation {
 /// - it is stored in tiles;
 /// - it says it is the full-resolution image.
 ///
-/// No camera writes a preview so. The metadata reader (`tiff_metadata`)
+/// No camera writes a preview so. The metadata reader (`standard_tags`)
 /// takes the raw size from the largest IFD this says is raw data, so that
 /// the finder and the metadata agree on which IFDs hold it.
 ///
