@@ -280,8 +280,9 @@ mod tests {
     use crate::jpeg_builder::JpegBuilder;
     use crate::metadata::camera_settings::exposure_control::MeteringMode;
     use crate::metadata::camera_settings::focusing::FocusMode;
+    use crate::metadata::camera_settings::image_quality::ColorSpace;
     use crate::metadata::camera_settings::{
-        CameraSettings, ColorSpace, Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
+        CameraSettings, Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
     };
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{ORDERS, Order, TiffBuilder};
