@@ -11,7 +11,7 @@
 use crate::datetime::DateTime;
 use crate::iim::IimDataset;
 use crate::iptc_core::{IptcCore, LanguageAlternative};
-use crate::xmp::clean;
+use crate::text::clean;
 
 /// The application record, which holds every dataset IPTC Core reads.
 const RECORD: u8 = 2;

@@ -440,6 +440,7 @@ mod orientation;
 mod preview;
 mod rational;
 pub mod tags;
+mod text;
 mod value_error;
 mod xmp;
 

@@ -23,8 +23,8 @@
 
 use std::fmt;
 
+use crate::text::XML_WHITE_SPACE;
 use crate::value_error::ValueError;
-use crate::xmp::XML_WHITE_SPACE;
 
 /// The latest year a `DateTime` may have: the last that the four digits of
 /// its ISO 8601 form can show, and the last that the four digits of an Exif
