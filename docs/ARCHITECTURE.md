@@ -39,18 +39,34 @@ down to the values every part shares:
    `src/io.rs`.
 4. **The values**: the other public types, such as `Metadata`,
    `Preview`, `Limits` and `Error`. A program can build a `Metadata`
-   without a file. A record that only one value gives is in that
-   value's folder, whichever format reader fills it in. So is a reader
-   that only one value uses:
-   - `src/metadata/` holds the records `Metadata` gives, such as
-     `Camera` and `Lens`;
-   - `src/xmp/` holds the `Rating` and the XML reader. The XML reader
-     reads the structure of a packet already in memory, and knows
-     nothing of XMP.
+   without a file.
 
-   A value that several values give stays at the root of `src/`, such
-   as `Size`, which a `Preview` gives too, or `DateTime`, which
-   `IptcCore` gives too.
+   Who gives a file's types, through a getter, or uses them decides
+   where the file goes. The file is the unit: `Point`, which only the
+   focus records give, stays in `src/geometry.rs` because the file holds
+   `Size`. A public module, `tags` or `namespaces`, stays at the root,
+   where its public path says it is. For any other file, asked in order:
+   1. Does only the handle give it, as it gives `Preview`, `Format`
+      and `Limits`? Then it stays at the root of `src/`, since the
+      handle has no folder.
+   2. Does one value alone give or use it, itself or through its own
+      records, and nothing else, not even the handle? Then it goes in
+      that value's folder, whichever format reader fills it in:
+      - `src/metadata/` holds the records `Metadata` gives, such as
+        `Camera`, `Lens` and `Exposure`, with their parts, such as
+        `Make`;
+      - `src/xmp/` holds the `Rating` and the readers of a packet. The
+        XML reader among them reads the structure of a packet already
+        in memory, and knows nothing of XMP;
+      - `src/iim/` and `src/entries/` hold what only `Iim` and
+        `Entries` give or use.
+   3. Otherwise it stays at the root of `src/`, as `Size` does, which a
+      `Preview` gives too, or `DateTime`, which `IptcCore` gives too.
+      So do `Xmp` and `Iim`, which the handle opens as well as
+      `Metadata` gives.
+
+   A file in a folder moves to the root once a value outside the folder
+   gives or uses it.
 
 A part depends only on the parts below it. So no format reader calls
 the handle, and no container knows a format reader. There is one
@@ -77,7 +93,7 @@ adds a row.
 |---|---|---|
 | `src/formats.rs` | The format table, one list per container; detection, where the first format that claims a file reads it into a `Parsed`; `is_picture`, which tells a TIFF picture from a raw file; `parse_tiff`, the steps every TIFF-based format takes; and the reads of the XMP packet and the IIM block a file embeds, the latter through Photoshop's resources where a file keeps it there. | `container`, `io`, `format`, `preview`, `metadata`, `entries`, `limits`, `error`, `xmp`, `iim`, `makernote.rs` (for `Reader`, `Picture` and `add_entries_of`), `makernote/points.rs`, `tiff_metadata`, `tiff_previews` |
 | `src/formats/tiff_previews.rs` | The preview finder the TIFF-based formats and the JPEG format share: which IFDs hold JPEG previews, each checked and measured from its own frame header; which hold previews of pixels, uncompressed 8-bit RGB with each pixel's samples together, in one run of strips; and whether an IFD describes a picture, as a camera or an editor stores one in the first IFD. | `container`, `io`, `preview`, `orientation`, `error`, `geometry`, `limits` |
-| `src/formats/tiff_metadata.rs` | The metadata reader the TIFF-based formats and the JPEG reader share: it reads what the standard TIFF, Exif and GPS tags record; and the Exif IFD's two size tags, for the test of a TIFF picture alone. | `container`, `io`, `metadata`, `metadata/lens.rs`, `metadata/authorship.rs`, `metadata/location.rs`, `metadata/camera.rs`, `metadata/camera_settings.rs`, `metadata/camera_state.rs`, `metadata/menu_settings.rs`, `datetime`, `geometry`, `rational`, `entries` (for `clean_text`), `error`, `tiff_previews` (for `orientation` and `is_raw`) |
+| `src/formats/tiff_metadata.rs` | The metadata reader the TIFF-based formats and the JPEG reader share: it reads what the standard TIFF, Exif and GPS tags record; and the Exif IFD's two size tags, for the test of a TIFF picture alone. | `container`, `io`, `metadata`, `metadata/exposure.rs`, `metadata/lens.rs`, `metadata/authorship.rs`, `metadata/location.rs`, `metadata/camera.rs`, `metadata/camera_settings.rs`, `metadata/camera_state.rs`, `metadata/menu_settings.rs`, `datetime`, `geometry`, `rational`, `entries` (for `clean_text`), `error`, `tiff_previews` (for `orientation` and `is_raw`) |
 | `src/formats/makernote.rs` | The MakerNote readers, one per maker, shared by every format whose files carry a MakerNote: the trait each implements (`Reader`), `Picture`, the block and color temperature bound they share, and `Cipher`, which says how the records a file's MakerNote hides are deciphered, read when the file is opened and kept by the handle. | `container`, `io`, `limits`, `error`, `entries`, `metadata`, `tiff_metadata` (for `Standard`), `tiff_previews` (for `Candidate`) |
 | `src/formats/makernote/nikon.rs` | The Nikon MakerNote reader's `metadata`, which its side of the `Reader` trait calls, and the rules of the tags its parts read; a short-header MakerNote's tags have none. | the files of `makernote/nikon/`, `makernote.rs` (for `Picture`), `makernote/points.rs`, `metadata/camera.rs` (for the body's facts), `metadata/camera_settings.rs` (for `FocusMode`), `container` (for the rules), `error`, `metadata/focus.rs`, `geometry`, `io`, `metadata`, `rational` (for the rules), `tiff_metadata` (for what it read) |
 | `src/formats/makernote/nikon/block.rs` | The Nikon MakerNote's block, read once per file into a `MakerNote`, which implements the `Reader` trait: its layout, told by its first bytes, its MakerNote IFD, its PreviewIFD and the PreviewIFD's JPEG as a candidate preview. | `makernote/nikon.rs` (for `metadata` and the rules), `makernote.rs`, `container`, `entries`, `error`, `io`, `limits`, `metadata`, `tiff_metadata` (for `Standard`), `tiff_previews` (for `Candidate`) |
@@ -138,11 +154,12 @@ adds a row.
 | `src/geometry.rs` | `Size` and `Point`, in pixels as stored: a width and height, a position from the left and top, and whether two sizes have one shape. | — |
 | `src/datetime.rs` | `DateTime`: the time a camera's clock showed, always a real date and time, with the fraction of a second and the UTC offset when recorded; read from Exif's texts, GPS's fields, an XMP date or IIM's date and time. | `value_error`, `xmp` (for XML's white space) |
 | `src/rational.rs` | `Rational` and `SignedRational`: a fraction exactly as the file stored it, with its reduction to lowest terms and its value as a decimal. | `value_error` |
-| `src/metadata.rs` | `Metadata` and `Exposure`: what the camera recorded about a picture, every value optional, each built without a file through `with_…` methods. | the files of `metadata/`, `datetime`, `geometry`, `iim`, `orientation`, `rational`, `xmp` |
+| `src/metadata.rs` | `Metadata`: what the camera recorded about a picture, every value optional, each built without a file through `with_…` methods. | the files of `metadata/`, `datetime`, `geometry`, `iim`, `orientation`, `xmp` |
 | `src/metadata/authorship.rs` | `Authorship`: who made a picture and what they wrote about it, seven texts as the file records them, each optional, built through `with_…` methods. | — |
 | `src/metadata/camera.rs` | `Camera` and `Make`: the camera body a picture was taken with, as the file names it, every value optional, built through `with_…` methods; and raw-files' table of bodies, with each one's name and, for some, its sensor format and whether it offers raw sizes. | `metadata/camera_settings.rs` (for `ImageArea`) |
 | `src/metadata/camera_settings.rs` | `CameraSettings`, `WhiteBalance`, `WhiteBalanceFineTune`, `Flash`, `AfFineTune`, `Stabilization`, `Hdr`, `AutoHdr` and the setting enums: how the camera was set for a picture, every value optional. | `rational` |
 | `src/metadata/camera_state.rs` | `CameraState`: the state the camera was in when it took a picture, such as how many times it had released its shutter, every value optional, built through `with_…` methods. | `rational` |
+| `src/metadata/exposure.rs` | `Exposure` and `SubjectDistance`: the picture's sensitivity, exposure time, f-number, focal length and exposure bias, and how far away its subject was, every value optional, built through `with_…` methods. | `rational` |
 | `src/metadata/focus.rs` | `Focus`, `FocusPoints`, `FocusLayout` and `PlacedFocusLayout`, with their parts: where the camera's autofocus aimed, the points it used and the body's layout of points, in the table's frame and placed on the picture. | `geometry`, `value_error` |
 | `src/metadata/lens.rs` | `Lens`, `LensIdentifier` and `FirmwareVersion`: the lens a picture was taken with, as the file describes it, every value optional, built through `with_…` methods; the identifier that says which lens it is, and its firmware's version; and raw-files' table of lenses, with each one's maker and name. | `metadata/camera.rs` (for `Make`), `rational` |
 | `src/metadata/location.rs` | `Location`, `Latitude`, `Longitude`, `Altitude`, `Direction` and `North`: where a picture was taken, as the file records it, built through checked constructors. | `datetime`, `rational`, `value_error` |
@@ -208,7 +225,7 @@ adds a row.
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/fuzzing.rs` | The entry points of the fuzz targets in `fuzz/`: each reads arbitrary bytes through a reader, through the file handle as a caller would, as an XMP packet, an IIM block or a list of Photoshop's image resources, or as records a maker hides, or as Nikon's plain record of menu settings or a Z body's menu block. | `io`, `container`, `entries`, `formats` (for the ciphers', the menu settings' and the menu block's entries), `geometry`, `metadata/focus.rs`, `limits`, `metadata/location.rs`, `datetime`, `metadata`, `options`, `rational`, `metadata/camera_settings.rs`, `xmp/rating.rs`, `xmp`, `iim`, `iptc_core` |
+| `src/fuzzing.rs` | The entry points of the fuzz targets in `fuzz/`: each reads arbitrary bytes through a reader, through the file handle as a caller would, as an XMP packet, an IIM block or a list of Photoshop's image resources, or as records a maker hides, or as Nikon's plain record of menu settings or a Z body's menu block. | `io`, `container`, `entries`, `formats` (for the ciphers', the menu settings' and the menu block's entries), `geometry`, `metadata/focus.rs`, `limits`, `metadata/location.rs`, `datetime`, `metadata`, `metadata/exposure.rs`, `options`, `rational`, `metadata/camera_settings.rs`, `xmp/rating.rs`, `xmp`, `iim`, `iptc_core` |
 | `fuzz/` | The fuzz targets and their committed seed inputs: a separate crate, never published, each target one call into `src/fuzzing.rs`. | the library, `libfuzzer-sys` |
 
 ## How a file is read
