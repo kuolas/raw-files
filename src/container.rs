@@ -4,9 +4,12 @@
 //!
 //! A container reads a structure and knows nothing of camera makers. The
 //! TIFF container reads a TIFF file's directories, and the JPEG container
-//! the marker segments of a JPEG stream, a JPEG file's or a preview's. A
-//! format module, such as the NEF reader, decides what the structure
-//! means.
+//! the marker segments of a JPEG stream, a JPEG file's or a preview's.
+//! [`photoshop`] reads Photoshop's image resources, the list in which
+//! Photoshop and the editors after it keep the IIM block. A JPEG file holds
+//! the list in its APP13 segments, and a TIFF-based file as the value of
+//! IFD0's tag 0x8649. A format module, such as the NEF reader, decides what
+//! the structure means.
 //!
 //! [`Structure::read`] tells a file's container by its first bytes. The
 //! formats that container can hold are then asked whether the structure is
@@ -17,6 +20,7 @@
 //! never moves.
 
 pub(crate) mod jpeg;
+pub(crate) mod photoshop;
 pub(crate) mod tiff;
 
 use std::io::{Read, Seek};

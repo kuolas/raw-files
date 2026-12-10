@@ -16,7 +16,8 @@
 
 use std::io::{Cursor, Read, Seek};
 
-use crate::container::jpeg::{mpf, photoshop, probe, segments};
+use crate::container::jpeg::{mpf, probe, segments};
+use crate::container::photoshop;
 use crate::container::tiff::{Block, FieldType, First, Held, Rule, Text, Tree, walk};
 use crate::datetime::DateTime;
 use crate::entries::{Entries, Entry, Value};
