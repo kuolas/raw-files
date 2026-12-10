@@ -35,7 +35,7 @@
 use crate::formats::makernote::points;
 use crate::geometry::{Point, Size};
 use crate::io::ByteOrder;
-use crate::metadata::camera_settings::FocusAreaMode;
+use crate::metadata::camera_settings::focusing::FocusAreaMode;
 use crate::metadata::focus::{Focus, FocusOrigin};
 
 /// What one AFInfo2 version holds and where: the shortest value that
@@ -1186,7 +1186,7 @@ mod tests {
                 assert_eq!(settings.focus_area_mode, None, "{order:?}, {what}");
                 assert_eq!(
                     settings.focus_mode,
-                    Some(crate::metadata::camera_settings::FocusMode::Single),
+                    Some(crate::metadata::camera_settings::focusing::FocusMode::Single),
                     "{order:?}, {what}"
                 );
                 assert_eq!(metadata.focus_points(), None, "{order:?}, {what}");

@@ -278,8 +278,9 @@ mod tests {
     use crate::entries::Directory;
     use crate::error::ErrorKind;
     use crate::jpeg_builder::JpegBuilder;
+    use crate::metadata::camera_settings::focusing::FocusMode;
     use crate::metadata::camera_settings::{
-        CameraSettings, ColorSpace, Contrast, FocusMode, GainControl, MeteringMode, Saturation,
+        CameraSettings, ColorSpace, Contrast, GainControl, MeteringMode, Saturation,
         SceneCaptureType, Sharpness,
     };
     use crate::testing::{FAR, FailsFar};

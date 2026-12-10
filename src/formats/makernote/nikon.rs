@@ -75,7 +75,7 @@ use crate::formats::tiff_metadata::Standard;
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::metadata::Metadata;
-use crate::metadata::camera_settings::FocusMode;
+use crate::metadata::camera_settings::focusing::FocusMode;
 use crate::metadata::focus::FocusPoints;
 use af_info2::af_info2_record;
 use cipher::Key;

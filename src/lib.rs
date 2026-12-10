@@ -503,17 +503,17 @@ pub use metadata::camera::{Camera, Make};
 pub use metadata::camera_settings::flash::{
     Flash, FlashControl, FlashMode, FlashSource, FlashSync,
 };
+pub use metadata::camera_settings::focusing::{AfFineTune, FocusAreaMode, FocusMode};
 pub use metadata::camera_settings::white_balance::{
     FluorescentLamp, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 pub use metadata::camera_settings::{
-    ActiveDLighting, AfFineTune, ApsCCapture, AutoDistortionControl, AutoHdr,
-    AutoHdrExposureDifference, Bracketing, CameraSettings, ColorSpace, Contrast, CreativeLook,
-    CreativeStyle, DRangeOptimizer, DiffractionCompensation, DistortionCorrection,
-    DynamicRangeOptimization, ExposureProgram, FocusAreaMode, FocusMode, GainControl, Hdr,
-    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
-    ImageArea, JpegCompression, JpegQuality, LensCompensation, MeteringMode, PictureControl,
-    PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
+    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdr, AutoHdrExposureDifference,
+    Bracketing, CameraSettings, ColorSpace, Contrast, CreativeLook, CreativeStyle, DRangeOptimizer,
+    DiffractionCompensation, DistortionCorrection, DynamicRangeOptimization, ExposureProgram,
+    GainControl, Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange,
+    HighIsoNoiseReduction, ImageArea, JpegCompression, JpegQuality, LensCompensation, MeteringMode,
+    PictureControl, PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
     PictureControlValue, PictureStyle, RawCompression, RawImageSize, ReleaseMode, Saturation,
     Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, Stabilization, StabilizationMode,
     VignetteControl, VignettingCorrection,
