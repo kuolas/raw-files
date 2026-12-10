@@ -33,18 +33,34 @@
 //! [`FocusLayout`], a [`DateTime`], a [`Rational`] and a location's
 //! coordinates through their checked constructors.
 //! [`Metadata`]'s docs show how.
+//!
+//! Each record that only [`Metadata`] gives has a file of its own in this
+//! module's folder: [`authorship`], [`camera`], [`camera_settings`],
+//! [`camera_state`], [`focus`], [`lens`], [`location`] and
+//! [`menu_settings`]. A value that another part gives too, such as a
+//! [`DateTime`] or a [`Size`], stays at the root of the crate.
 
-use crate::authorship::Authorship;
-use crate::camera::Camera;
-use crate::camera_settings::CameraSettings;
-use crate::camera_state::CameraState;
+pub(crate) mod authorship;
+pub(crate) mod camera;
+pub(crate) mod camera_settings;
+pub(crate) mod camera_state;
+pub(crate) mod focus;
+pub(crate) mod lens;
+pub(crate) mod location;
+pub(crate) mod menu_settings;
+
+use authorship::Authorship;
+use camera::Camera;
+use camera_settings::CameraSettings;
+use camera_state::CameraState;
+use focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
+use lens::Lens;
+use location::Location;
+use menu_settings::MenuSettings;
+
 use crate::datetime::DateTime;
-use crate::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
 use crate::geometry::Size;
 use crate::iim::Iim;
-use crate::lens::Lens;
-use crate::location::Location;
-use crate::menu_settings::MenuSettings;
 use crate::orientation::Orientation;
 use crate::rational::{Rational, SignedRational};
 use crate::xmp::Xmp;
@@ -1360,13 +1376,13 @@ impl SubjectDistance {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::camera_settings::{
+    use crate::geometry::Point;
+    use crate::metadata::camera_settings::{
         ColorSpace, ExposureProgram, MeteringMode, RawImageSize, Shutter,
     };
-    use crate::focus::{FocusLayoutPoint, FocusOrigin, FocusPoint};
-    use crate::geometry::Point;
-    use crate::location::{Altitude, Direction, Latitude, Longitude, North};
-    use crate::menu_settings::{MenuItem, MenuSetting, MenuSettingOrigin};
+    use crate::metadata::focus::{FocusLayoutPoint, FocusOrigin, FocusPoint};
+    use crate::metadata::location::{Altitude, Direction, Latitude, Longitude, North};
+    use crate::metadata::menu_settings::{MenuItem, MenuSetting, MenuSettingOrigin};
     use crate::testing::fraction;
     use crate::testing::{point, size, z_lens, z9_focus, z9_focus_from};
 

@@ -68,15 +68,15 @@ pub(in crate::formats) use menu_settings::fuzz as fuzz_menu_settings;
 
 use std::io::{Read, Seek};
 
-use crate::camera_settings::FocusMode;
 use crate::error::Result;
-use crate::focus::FocusPoints;
 use crate::formats::makernote::Picture;
 use crate::formats::makernote::points::{self, PointTable};
 use crate::formats::tiff_metadata::Standard;
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::metadata::Metadata;
+use crate::metadata::camera_settings::FocusMode;
+use crate::metadata::focus::FocusPoints;
 use af_info2::af_info2_record;
 use cipher::Key;
 use crop::{CropHiSpeed, crop_hi_speed, in_crop, placed, placed_layout};
@@ -549,7 +549,7 @@ mod rules {
 ///
 /// `Io` when the reader fails.
 ///
-/// [`Camera::body_facts`]: crate::camera::Camera::body_facts
+/// [`Camera::body_facts`]: crate::metadata::camera::Camera::body_facts
 fn metadata<R: Read + Seek>(
     src: &mut Source<R>,
     makernote: &MakerNote,
@@ -742,12 +742,12 @@ mod tests {
         metadata_of, nikon_file, read_file, retyped, shot_info, tags_block, whole,
     };
     use super::*;
-    use crate::camera_state::CameraState;
     use crate::container::tiff::tags::MAKER_NOTE;
     use crate::container::tiff::{self, walk};
     use crate::error::ErrorKind;
     use crate::formats::tiff_metadata;
     use crate::limits::Limits;
+    use crate::metadata::camera_state::CameraState;
     use crate::rational::Rational;
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{Order, UNDEFINED};

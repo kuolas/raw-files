@@ -85,8 +85,13 @@ use super::block::MakerNote;
 use super::crop::CropHiSpeed;
 use super::picture_control::picture_control;
 use super::rules;
-use crate::camera::BodyFacts;
-use crate::camera_settings::{
+use crate::container::tiff::Ifd;
+use crate::error::Result;
+use crate::formats::makernote::{Picture, checked_color_temperature};
+use crate::formats::tiff_metadata;
+use crate::io::Source;
+use crate::metadata::camera::BodyFacts;
+use crate::metadata::camera_settings::{
     ActiveDLighting, AfFineTune, AutoDistortionControl, Bracketing, CameraSettings, ColorSpace,
     DistortionCorrection, DynamicRangeOptimization, Flash, FlashControl, FlashSource, FlashSync,
     FocusAreaMode, FocusMode, Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength,
@@ -94,11 +99,6 @@ use crate::camera_settings::{
     RawCompression, RawImageSize, ReleaseMode, Scene, Shutter, Stabilization, StabilizationMode,
     VignetteControl, VignettingCorrection, WhiteBalanceFineTune, WhiteBalanceMode,
 };
-use crate::container::tiff::Ifd;
-use crate::error::Result;
-use crate::formats::makernote::{Picture, checked_color_temperature};
-use crate::formats::tiff_metadata;
-use crate::io::Source;
 use crate::rational::{Rational, SignedRational};
 
 /// What the standard tags gave that the camera settings build on.
@@ -110,7 +110,7 @@ pub(super) struct FromStandardTags<'a> {
     /// The published facts of the body the Make and Model name, from
     /// raw-files' table ([`Camera::body_facts`]), if it holds any.
     ///
-    /// [`Camera::body_facts`]: crate::camera::Camera::body_facts
+    /// [`Camera::body_facts`]: crate::metadata::camera::Camera::body_facts
     pub(super) body: Option<BodyFacts>,
     /// Whether the file holds raw data: the standard tags gave a raw size.
     /// A TIFF image a Nikon body or program wrote is read as a raw file
@@ -1433,9 +1433,6 @@ mod tests {
         WORLD_TIME, metadata,
     };
     use super::*;
-    use crate::camera_settings::{
-        ExposureProgram, FlashMode, FluorescentLamp, PictureControlValue, WhiteBalance,
-    };
     use crate::container::tiff::tags::{
         COLOR_SPACE as EXIF_COLOR_SPACE, COMPRESSION, EXPOSURE_MODE, EXPOSURE_PROGRAM,
         FLASH as EXIF_FLASH, IMAGE_LENGTH, IMAGE_WIDTH, INTEROP_INDEX, LIGHT_SOURCE, MAKE,
@@ -1445,6 +1442,9 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::limits::Limits;
     use crate::metadata::Metadata;
+    use crate::metadata::camera_settings::{
+        ExposureProgram, FlashMode, FluorescentLamp, PictureControlValue, WhiteBalance,
+    };
     use crate::testing::{FAR, FailsFar, signed_fraction};
     use crate::tiff_builder::{
         ASCII, BYTE, IfdId, Order, RawValue, SSHORT, TiffBuilder, UNDEFINED,

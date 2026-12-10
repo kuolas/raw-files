@@ -19,11 +19,11 @@ use std::fmt;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
 
-use crate::camera::Make;
-use crate::focus::{Focus, FocusOrigin};
 use crate::geometry::{Point, Size};
 use crate::io::BLOCK_SIZE;
-use crate::lens::{FirmwareVersion, Lens, LensIdentifier};
+use crate::metadata::camera::Make;
+use crate::metadata::focus::{Focus, FocusOrigin};
+use crate::metadata::lens::{FirmwareVersion, Lens, LensIdentifier};
 use crate::rational::{Rational, SignedRational};
 
 /// The first byte of the second block the source caches: a [`FailsFar`]

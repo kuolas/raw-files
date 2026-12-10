@@ -25,7 +25,6 @@ use super::makernote::sony;
 use super::makernote::{Cipher, Picture, Reader};
 use super::tiff_metadata::{RawStorage, Standard};
 use super::tiff_previews::Candidate;
-use crate::camera_settings::CameraSettings;
 use crate::container::tiff::Tree;
 use crate::entries::{Entries, Lookup};
 use crate::error::{Result, skip_damage};
@@ -33,6 +32,7 @@ use crate::geometry::Size;
 use crate::io::Source;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
+use crate::metadata::camera_settings::CameraSettings;
 
 /// The metadata of a picture file whose picture is `size`: `standard`,
 /// with the values `makernote` adds, read from `src`, the records it hides

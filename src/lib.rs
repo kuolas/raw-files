@@ -412,16 +412,11 @@
 //! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files) and
 //! [TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files).
 
-mod authorship;
-mod camera;
-mod camera_settings;
-mod camera_state;
 mod container;
 mod datetime;
 mod entries;
 mod error;
 mod file;
-mod focus;
 mod format;
 mod formats;
 // The entry points of the fuzz targets in `fuzz/`: compiled only with
@@ -443,10 +438,7 @@ mod jpeg_builder;
 #[allow(dead_code)]
 #[path = "../tests/support/jpeg_stub.rs"]
 mod jpeg_stub;
-mod lens;
 mod limits;
-mod location;
-mod menu_settings;
 mod metadata;
 pub mod namespaces;
 mod options;
@@ -485,9 +477,18 @@ mod value_error;
 mod xml;
 mod xmp;
 
-pub use authorship::Authorship;
-pub use camera::{Camera, Make};
-pub use camera_settings::{
+pub use datetime::DateTime;
+pub use entries::{Directory, Entries, Entry, FieldType, SkippedDirectory, Value, ValueDisplay};
+pub use error::{Error, ErrorKind, Result};
+pub use file::CameraFile;
+pub use format::Format;
+pub use geometry::{Point, Size};
+pub use iim::{Iim, IimDataset};
+pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageAlternativeIter};
+pub use limits::Limits;
+pub use metadata::authorship::Authorship;
+pub use metadata::camera::{Camera, Make};
+pub use metadata::camera_settings::{
     ActiveDLighting, AfFineTune, ApsCCapture, AutoDistortionControl, AutoHdr,
     AutoHdrExposureDifference, Bracketing, CameraSettings, ColorSpace, Contrast, CreativeLook,
     CreativeStyle, DRangeOptimizer, DiffractionCompensation, DistortionCorrection,
@@ -500,22 +501,13 @@ pub use camera_settings::{
     Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, Stabilization, StabilizationMode,
     VignetteControl, VignettingCorrection, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
-pub use camera_state::CameraState;
-pub use datetime::DateTime;
-pub use entries::{Directory, Entries, Entry, FieldType, SkippedDirectory, Value, ValueDisplay};
-pub use error::{Error, ErrorKind, Result};
-pub use file::CameraFile;
-pub use focus::{
+pub use metadata::camera_state::CameraState;
+pub use metadata::focus::{
     Focus, FocusLayout, FocusLayoutPoint, FocusOrigin, FocusPoint, FocusPoints, PlacedFocusLayout,
 };
-pub use format::Format;
-pub use geometry::{Point, Size};
-pub use iim::{Iim, IimDataset};
-pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageAlternativeIter};
-pub use lens::{FirmwareVersion, Lens, LensIdentifier};
-pub use limits::Limits;
-pub use location::{Altitude, Direction, Latitude, Location, Longitude, North};
-pub use menu_settings::{Menu, MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
+pub use metadata::lens::{FirmwareVersion, Lens, LensIdentifier};
+pub use metadata::location::{Altitude, Direction, Latitude, Location, Longitude, North};
+pub use metadata::menu_settings::{Menu, MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
 pub use metadata::{Exposure, Metadata, SubjectDistance};
 pub use options::Options;
 pub use orientation::Orientation;

@@ -15,7 +15,6 @@ use crate::container::tiff::tags::{
 };
 use crate::container::tiff::{self, walk};
 use crate::error::Result;
-use crate::focus::{Focus, FocusOrigin, FocusPoint, FocusPoints};
 use crate::formats::tiff_metadata::{self, Standard};
 use crate::formats::tiff_previews::Candidate;
 use crate::geometry::{Point, Size};
@@ -23,6 +22,7 @@ use crate::io::Source;
 use crate::jpeg_stub::jpeg_stub;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
+use crate::metadata::focus::{Focus, FocusOrigin, FocusPoint, FocusPoints};
 use crate::testing::{FAR, FailsFar};
 use crate::tiff_builder::{IfdId, LONG, Order, RawValue, TiffBuilder, UNDEFINED};
 

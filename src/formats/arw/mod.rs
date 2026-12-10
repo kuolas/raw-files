@@ -207,10 +207,6 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::camera_settings::{
-        CameraSettings, Contrast, FocusMode, GainControl, Saturation, SceneCaptureType, Sharpness,
-        WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
-    };
     use crate::container::tiff::tags::{
         BITS_PER_SAMPLE, CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL,
         MAKE, MAKER_NOTE, NEW_SUBFILE_TYPE, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,
@@ -218,12 +214,16 @@ mod tests {
     };
     use crate::container::tiff::{Block, walk};
     use crate::entries::Value;
-    use crate::focus::Focus;
     use crate::formats::makernote::sony::{
         ELECTRONIC_FRONT_CURTAIN, FINE_TUNE, FOCUS_LOCATION, FOCUS_MODE, WHITE_BALANCE,
     };
     use crate::formats::testing::{Src, file, read};
     use crate::geometry::{Point, Size};
+    use crate::metadata::camera_settings::{
+        CameraSettings, Contrast, FocusMode, GainControl, Saturation, SceneCaptureType, Sharpness,
+        WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
+    };
+    use crate::metadata::focus::Focus;
     use crate::rational::SignedRational;
     use crate::tiff_builder::{BYTE, IfdId, ORDERS, Order, RawValue, TiffBuilder, UNDEFINED};
     use crate::tiff_picture::{self, Sample};

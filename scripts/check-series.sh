@@ -96,7 +96,7 @@ git worktree add --detach --quiet "$wt" "$base"
 #
 #   README.md                     its code samples are doc-tests (src/lib.rs)
 #   docs/formats/camera-names.md  a unit test checks the table of names
-#                                 against it (src/camera.rs)
+#                                 against it (src/metadata/camera.rs)
 #
 # A file that a test starts to read must be added there, never skipped.
 # --no-renames: otherwise a source file moved into docs/ would show only its

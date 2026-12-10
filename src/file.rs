@@ -640,9 +640,9 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::camera::Camera;
     use crate::entries::{Directory, Entries};
     use crate::error::ErrorKind;
+    use crate::metadata::camera::Camera;
     use crate::orientation::Orientation;
     use crate::preview::PreviewFormat;
     use crate::testing::size;

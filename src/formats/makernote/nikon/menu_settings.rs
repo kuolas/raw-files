@@ -54,7 +54,7 @@
 //! [`NIKON_SETTINGS`]: super::NIKON_SETTINGS
 
 use crate::io::ByteOrder;
-use crate::menu_settings::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
+use crate::metadata::menu_settings::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
 
 /// The version that starts the head's first and second groups, in ASCII,
 /// on every file that holds the record.
@@ -2328,7 +2328,7 @@ pub(in crate::formats) fn fuzz(data: &[u8]) {
 mod tests {
     use super::super::testing::RULE_FREE_ROWS;
     use super::*;
-    use crate::menu_settings::ALL_ITEMS;
+    use crate::metadata::menu_settings::ALL_ITEMS;
     use crate::testing::format_notes;
     use std::collections::BTreeMap;
 

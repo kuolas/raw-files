@@ -48,14 +48,6 @@
 
 use std::io::{Read, Seek};
 
-use crate::authorship::Authorship;
-use crate::camera::Camera;
-use crate::camera_settings::{
-    Bracketing, CameraSettings, ColorSpace, Contrast, ExposureProgram, Flash, FlashMode,
-    FluorescentLamp, GainControl, MeteringMode, RawCompression, Saturation, SceneCaptureType,
-    Sharpness, WhiteBalance, WhiteBalanceMode,
-};
-use crate::camera_state::CameraState;
 use crate::container::tiff::tags::COLOR_SPACE;
 use crate::container::tiff::{First, Ifd, Rule, Text, Tree};
 use crate::datetime::DateTime;
@@ -64,9 +56,17 @@ use crate::error::{Result, skip_damage};
 use crate::formats::tiff_previews;
 use crate::geometry::Size;
 use crate::io::Source;
-use crate::lens::Lens;
-use crate::location::{Altitude, Direction, Latitude, Location, Longitude, North};
-use crate::menu_settings::MenuSettings;
+use crate::metadata::authorship::Authorship;
+use crate::metadata::camera::Camera;
+use crate::metadata::camera_settings::{
+    Bracketing, CameraSettings, ColorSpace, Contrast, ExposureProgram, Flash, FlashMode,
+    FluorescentLamp, GainControl, MeteringMode, RawCompression, Saturation, SceneCaptureType,
+    Sharpness, WhiteBalance, WhiteBalanceMode,
+};
+use crate::metadata::camera_state::CameraState;
+use crate::metadata::lens::Lens;
+use crate::metadata::location::{Altitude, Direction, Latitude, Location, Longitude, North};
+use crate::metadata::menu_settings::MenuSettings;
 use crate::metadata::{Exposure, Metadata, SubjectDistance};
 use crate::rational::{Rational, SignedRational};
 

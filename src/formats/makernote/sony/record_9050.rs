@@ -68,11 +68,11 @@
 
 use std::io::{Read, Seek};
 
-use crate::camera_settings::ApsCCapture;
 use crate::container::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::makernote::Cipher;
 use crate::io::Source;
+use crate::metadata::camera_settings::ApsCCapture;
 use crate::rational::Rational;
 
 /// The Sony MakerNote tag of the record: UNDEFINED bytes, enciphered.

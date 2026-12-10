@@ -101,15 +101,15 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::camera_settings::{
-        CameraSettings, Contrast, FocusMode, GainControl, Saturation, SceneCaptureType, Sharpness,
-    };
     use crate::container::tiff::tags::{
         CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL, MAKE, MAKER_NOTE,
         NEW_SUBFILE_TYPE, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,
     };
     use crate::entries::Directory;
     use crate::formats::testing::{file, read};
+    use crate::metadata::camera_settings::{
+        CameraSettings, Contrast, FocusMode, GainControl, Saturation, SceneCaptureType, Sharpness,
+    };
     use crate::tiff_builder::{IfdId, TiffBuilder};
     use crate::tiff_picture;
 

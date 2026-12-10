@@ -77,22 +77,22 @@ use std::io::{Read, Seek};
 use record_9050::Count;
 
 use super::{Cipher, MakerNoteBlock, Picture, Reader, checked_color_temperature};
-use crate::camera_settings::{
+use crate::container::tiff::{Ifd, Rule, Tree};
+use crate::entries::{Directory, Entries, Lookup};
+use crate::error::Result;
+use crate::formats::tiff_metadata::{self, RawStorage, Standard};
+use crate::geometry::{Point, Size};
+use crate::io::{ByteOrder, Source};
+use crate::limits::Limits;
+use crate::metadata::Metadata;
+use crate::metadata::camera_settings::{
     AutoHdr, AutoHdrExposureDifference, Bracketing, CameraSettings, CreativeLook, CreativeStyle,
     DRangeOptimizer, DistortionCorrection, DynamicRangeOptimization, FlashSource, FocusAreaMode,
     FocusMode, HighDynamicRange, HighIsoNoiseReduction, JpegQuality, LensCompensation,
     PictureStyle, RawCompression, ReleaseMode, Scene, SceneSelection, Shutter, Stabilization,
     VignettingCorrection, WhiteBalanceFineTune, WhiteBalanceMode,
 };
-use crate::container::tiff::{Ifd, Rule, Tree};
-use crate::entries::{Directory, Entries, Lookup};
-use crate::error::Result;
-use crate::focus::{Focus, FocusOrigin, FocusPoints};
-use crate::formats::tiff_metadata::{self, RawStorage, Standard};
-use crate::geometry::{Point, Size};
-use crate::io::{ByteOrder, Source};
-use crate::limits::Limits;
-use crate::metadata::Metadata;
+use crate::metadata::focus::{Focus, FocusOrigin, FocusPoints};
 use crate::rational::{Rational, SignedRational};
 
 /// The Sony MakerNote tag that records the image quality (Quality): one
@@ -1589,19 +1589,19 @@ fn focus_mode(code: u8) -> Option<FocusMode> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::camera::Camera;
-    use crate::camera_settings::{
-        ApsCCapture, ColorSpace, ExposureProgram, Flash, FlashMode, FluorescentLamp, MeteringMode,
-        WhiteBalance,
-    };
-    use crate::camera_state::CameraState;
     use crate::container::tiff::tags::{MAKE, MAKER_NOTE};
     use crate::container::tiff::{Block, ifd_in, walk};
     use crate::error::ErrorKind;
-    use crate::focus::FocusOrigin;
     use crate::formats::testing::{Src, byte_order};
-    use crate::lens::{FirmwareVersion, Lens, LensIdentifier};
     use crate::metadata::Exposure;
+    use crate::metadata::camera::Camera;
+    use crate::metadata::camera_settings::{
+        ApsCCapture, ColorSpace, ExposureProgram, Flash, FlashMode, FluorescentLamp, MeteringMode,
+        WhiteBalance,
+    };
+    use crate::metadata::camera_state::CameraState;
+    use crate::metadata::focus::FocusOrigin;
+    use crate::metadata::lens::{FirmwareVersion, Lens, LensIdentifier};
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{
         ASCII, Built, IfdId, ORDERS, Order, RawValue, SHORT, SSHORT, TiffBuilder, UNDEFINED,
