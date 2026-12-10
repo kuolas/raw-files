@@ -26,12 +26,12 @@
 //! The NEF notes give each version, its bodies and the offsets of its
 //! fields (`docs/formats/nef/makernote-and-metadata.md`, section 8.11).
 
-use crate::entries::clean_text;
 use crate::metadata::camera_settings::picture_style::{
     PictureControl, PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
     PictureControlValue,
 };
 use crate::rational::SignedRational;
+use crate::text::clean_lossy;
 
 /// Where one of the record's layouts keeps each field, as offsets from
 /// the record's first byte. A field the layout lacks is `None`.
@@ -258,7 +258,7 @@ pub(super) fn picture_control(record: &[u8]) -> Option<PictureControl> {
 
 /// The text of the 20 bytes of `record` from `at`, the name or the base:
 /// up to the first NUL, or all 20 bytes when there is none, cleaned as
-/// every text ([`clean_text`]).
+/// every text ([`clean_lossy`]).
 ///
 /// `None` when the text is blank, and when a byte before the NUL is not
 /// ASCII: the documentation and every measured file hold ASCII there, so
@@ -272,7 +272,7 @@ fn name(record: &[u8], at: usize) -> Option<String> {
     if !text.is_ascii() {
         return None;
     }
-    clean_text(text)
+    clean_lossy(text)
 }
 
 /// The value that `byte` records over `divisor`:

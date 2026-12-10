@@ -37,6 +37,7 @@ use crate::container::tiff::{self, Ifd, Link, Tree};
 use crate::error::Result;
 use crate::io::{ByteOrder, Source};
 use crate::rational::{Rational, SignedRational};
+use crate::text::clean_lossy;
 
 /// Which directory of a file an entry lies in, named by what led the reader
 /// to it.
@@ -507,7 +508,7 @@ impl Value {
     /// ```
     pub fn text(&self) -> Option<String> {
         match self {
-            Self::Ascii(bytes) | Self::Utf8(bytes) => clean_text(bytes),
+            Self::Ascii(bytes) | Self::Utf8(bytes) => clean_lossy(bytes),
             _ => None,
         }
     }
@@ -532,33 +533,6 @@ impl Value {
     pub fn display(&self) -> ValueDisplay<'_> {
         ValueDisplay::new(self)
     }
-}
-
-/// The text that `bytes` holds, cleaned: cut at the first NUL, spaces at
-/// either end dropped, and bytes that are not UTF-8 replaced by U+FFFD;
-/// `None` when nothing is left.
-///
-/// Only spaces are padding: any other blank, such as a tab, is kept, and
-/// so are spaces inside the text.
-pub(crate) fn clean_text(bytes: &[u8]) -> Option<String> {
-    let text = trim_text(bytes);
-    (!text.is_empty()).then(|| String::from_utf8_lossy(text).into_owned())
-}
-
-/// The bytes of the text that `bytes` holds, before they are read as
-/// UTF-8: cut at the first NUL, with the spaces at either end dropped, as
-/// [`clean_text`] cleans them.
-fn trim_text(bytes: &[u8]) -> &[u8] {
-    let bytes = bytes
-        .iter()
-        .position(|&b| b == 0)
-        .map_or(bytes, |nul| bytes.get(..nul).unwrap_or_default());
-    let start = bytes.iter().position(|&b| b != b' ').unwrap_or(bytes.len());
-    let end = bytes
-        .iter()
-        .rposition(|&b| b != b' ')
-        .map_or(start, |i| i + 1);
-    bytes.get(start..end).unwrap_or_default()
 }
 
 /// Every entry of every directory a file holds, in the file's order:
