@@ -412,22 +412,50 @@
 //! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files) and
 //! [TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files).
 
+// The modules, in the four parts that docs/ARCHITECTURE.md describes.
+
+// The handle.
+mod file;
+mod options;
+
+// The format readers.
+mod formats;
+
+// The containers, and the checked reader every read goes through.
 mod container;
+mod io;
+
+// The values. `namespaces` and `tags` are the two public modules.
 mod datetime;
 mod entries;
 mod error;
-mod file;
 mod format;
-mod formats;
+mod geometry;
+mod iim;
+mod iptc_core;
+mod limits;
+mod metadata;
+pub mod namespaces;
+mod orientation;
+mod preview;
+mod rational;
+pub mod tags;
+mod value_error;
+mod xmp;
+
 // The entry points of the fuzz targets in `fuzz/`: compiled only with
 // `--cfg fuzzing`, which cargo-fuzz sets, and hidden from the docs.
 #[cfg(fuzzing)]
 #[doc(hidden)]
 pub mod fuzzing;
-mod geometry;
-mod iim;
-mod io;
-mod iptc_core;
+
+// The README's code samples, compiled by `cargo test` and run where they
+// open no file: only a doc-test build sees this module, so it is never part
+// of the library or its docs.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+mod readme {}
+
 // The stub JPEG and the JPEG file builder live with the integration tests
 // and are shared with the unit tests, as the TIFF fixture builder below is.
 #[cfg(test)]
@@ -438,20 +466,6 @@ mod jpeg_builder;
 #[allow(dead_code)]
 #[path = "../tests/support/jpeg_stub.rs"]
 mod jpeg_stub;
-mod limits;
-mod metadata;
-pub mod namespaces;
-mod options;
-mod orientation;
-mod preview;
-mod rational;
-// The README's code samples, compiled by `cargo test` and run where they
-// open no file: only a doc-test build sees this module, so it is never part
-// of the library or its docs.
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-mod readme {}
-pub mod tags;
 // The TIFF fixture builder lives with the integration tests and is shared
 // with the unit tests: compiled into each test build, never into the
 // library. Each side uses only part of it.
@@ -465,6 +479,7 @@ mod tiff_builder;
 #[allow(dead_code)]
 #[path = "../tests/support/tiff_picture.rs"]
 mod tiff_picture;
+
 // What the unit tests of any module may use: the reader that fails past
 // the first cached block, with which a reader's tests tell its failure
 // from damage in the file; the checks of an enum's names and order; and the
@@ -472,8 +487,6 @@ mod tiff_picture;
 // tests share.
 #[cfg(test)]
 mod testing;
-mod value_error;
-mod xmp;
 
 pub use datetime::DateTime;
 pub use entries::{Directory, Entries, Entry, FieldType, SkippedDirectory, Value, ValueDisplay};
