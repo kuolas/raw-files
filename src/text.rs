@@ -8,14 +8,16 @@
 //! and the spaces at either end are dropped, which cameras write as
 //! padding to fill a field of fixed length. [`clean`] applies this rule
 //! to a text, and [`clean_lossy`] to the bytes of one, such as a TIFF
-//! tag's; [`trim`] gives the bytes it keeps. XMP's numbers and dates may
-//! also be written with XML's white space around them, which
-//! [`XML_WHITE_SPACE`] lists.
+//! tag's; [`trim`] gives the bytes it keeps. [`XML_WHITE_SPACE`] lists
+//! XML's white space, which the XML reader skips between the parts of a
+//! packet, and which XMP's numbers and dates may be written with around
+//! them.
 
 use std::ops::Range;
 
-/// XML's white space: what a packet may write around a number or a date
-/// in an element, which XML Schema ignores there.
+/// XML's white space (XML 1.0, §2.3, `S`), which the XML reader skips
+/// between the parts of a packet; and what a packet may write around a
+/// number or a date in an element, which XML Schema ignores there.
 pub(crate) const XML_WHITE_SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
 
 /// `text` cleaned as every text of the metadata is: cut at the first NUL,
