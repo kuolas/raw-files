@@ -456,6 +456,10 @@ pub mod fuzzing;
 #[doc = include_str!("../README.md")]
 mod readme {}
 
+// Each file of tests/support included below is also listed in Cargo.toml's
+// `include`: without it, the unit tests do not compile from the packaged
+// crate.
+//
 // The stub JPEG and the JPEG file builder live with the integration tests
 // and are shared with the unit tests, as the TIFF fixture builder below is.
 #[cfg(test)]

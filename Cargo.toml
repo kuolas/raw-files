@@ -18,13 +18,14 @@ categories = ["multimedia::images", "parser-implementations"]
 # Cargo adds Cargo.toml and Cargo.lock itself.
 include = [
     "/src",
-    # The library's unit tests compile these three through `#[path]`
-    # (`src/lib.rs`), so `cargo test --lib` works from the packaged crate.
-    # The rest of tests/support serves the integration tests, which are not
-    # published.
+    # The library's unit tests compile these files of tests/support through
+    # `#[path]` (`src/lib.rs`). The package carries them so that `cargo test`
+    # works from the packaged crate. The rest of tests/support serves the
+    # integration tests, which are not published.
     "/tests/support/jpeg_builder.rs",
     "/tests/support/jpeg_stub.rs",
     "/tests/support/tiff_builder.rs",
+    "/tests/support/tiff_picture.rs",
     "/LICENSE",
     "/README.md",
     "/CHANGELOG.md",
