@@ -63,7 +63,8 @@ down to the values every part shares:
    3. Otherwise it stays at the root of `src/`, as `Size` does, which a
       `Preview` gives too, or `DateTime`, which `IptcCore` gives too.
       So do `Xmp` and `Iim`, which the handle opens as well as
-      `Metadata` gives.
+      `Metadata` gives, and `src/text.rs`, which holds no type: values
+      in several folders use its rules of text.
 
    A file in a folder moves to the root once a value outside the folder
    gives or uses it. A folder that holds one file's children, as
@@ -156,7 +157,8 @@ adds a row.
 | `src/limits.rs` | `Limits`: the caps on what a file can make the library walk or allocate. | — |
 | `src/orientation.rs` | `Orientation`: what a viewer must do to the stored pixels to show the image upright, from the Exif tag's eight values. | — |
 | `src/geometry.rs` | `Size` and `Point`, in pixels as stored: a width and height, a position from the left and top, and whether two sizes have one shape. | — |
-| `src/datetime.rs` | `DateTime`: the time a camera's clock showed, always a real date and time, with the fraction of a second and the UTC offset when recorded; read from Exif's texts, GPS's fields, an XMP date or IIM's date and time. | `value_error`, `xmp` (for XML's white space) |
+| `src/text.rs` | The rules of text that values in several folders share: a text cleaned, cut at its first NUL with the spaces at either end dropped; and XML's white space. | — |
+| `src/datetime.rs` | `DateTime`: the time a camera's clock showed, always a real date and time, with the fraction of a second and the UTC offset when recorded; read from Exif's texts, GPS's fields, an XMP date or IIM's date and time. | `value_error`, `text` (for XML's white space) |
 | `src/rational.rs` | `Rational` and `SignedRational`: a fraction exactly as the file stored it, with its reduction to lowest terms and its value as a decimal. | `value_error` |
 | `src/metadata.rs` | `Metadata`: what the camera recorded about a picture, every value optional, each built without a file through `with_…` methods. | the files of `metadata/`, `datetime`, `geometry`, `iim`, `orientation`, `xmp` |
 | `src/metadata/authorship.rs` | `Authorship`: who made a picture and what they wrote about it, seven texts as the file records them, each optional, built through `with_…` methods. | — |
@@ -190,13 +192,13 @@ adds a row.
 | `src/entries/names.rs` | The name of an entry's tag, from the table of `tags` for its kind of directory. | `entries`, `tags` |
 | `src/entries/skipped.rs` | `SkippedDirectory`: a directory a file links to that could not be read, with the link and the cause; and what a reader found where one of its own links leads. | `entries`, `error` |
 | `src/tags.rs` | `tags`: a constant for each tag `Entry::name` has a name for, one module per kind of directory, each row giving the constant and its name at once. | — |
-| `src/xmp.rs` | `Xmp`, `XmpProperty`, `XmpValue`, `XmpForm` and `XmpArrayKind`: every property of an XMP packet in XMP Part 1's data model, each named by namespace URI and local name, built through `with_…` methods or read from a packet's bytes; the rating and the label read from it, and its IPTC Core values kept beside its properties. | `namespaces`, `xmp/rating.rs`, `iptc_core`, `xmp/xml.rs`, `xmp/rdf.rs`, `xmp/iptc_core.rs`, `error`, `limits` |
-| `src/xmp/iptc_core.rs` | IPTC Core's values read from a packet's properties, each from its property alone: a text, a list, a language alternative, the contact info's structure or a date. | `xmp`, `iptc_core`, `datetime`, `namespaces` |
-| `src/xmp/rating.rs` | `Rating`: the rating XMP records, rejected, unrated or a number of stars kept as written, and its read from `xmp:Rating`'s text. | `rational`, `value_error`, `xmp` (for XML's white space) |
+| `src/xmp.rs` | `Xmp`, `XmpProperty`, `XmpValue`, `XmpForm` and `XmpArrayKind`: every property of an XMP packet in XMP Part 1's data model, each named by namespace URI and local name, built through `with_…` methods or read from a packet's bytes; the rating and the label read from it, and its IPTC Core values kept beside its properties. | `namespaces`, `xmp/rating.rs`, `iptc_core`, `xmp/xml.rs`, `xmp/rdf.rs`, `xmp/iptc_core.rs`, `error`, `limits`, `text` (for `clean`) |
+| `src/xmp/iptc_core.rs` | IPTC Core's values read from a packet's properties, each from its property alone: a text, a list, a language alternative, the contact info's structure or a date. | `xmp`, `iptc_core`, `datetime`, `namespaces`, `text` (for `clean`) |
+| `src/xmp/rating.rs` | `Rating`: the rating XMP records, rejected, unrated or a number of stars kept as written, and its read from `xmp:Rating`'s text. | `rational`, `value_error`, `text` (for XML's white space) |
 | `src/xmp/rdf.rs` | The RDF walk: the properties of a packet read from the XML reader's tree by XMP Part 1's rules, a property that breaks them left out, every value counted against the cap. | `xmp`, `xmp/xml.rs`, `namespaces`, `error`, `limits` |
 | `src/xmp/xml.rs` | The XML reader: the part of XML that XMP packets use, read into a tree of elements, attributes and text with each name's namespace resolved, iterative and bounded in depth. | `error`, `limits`, `namespaces` |
 | `src/iim.rs` | `Iim` and `IimDataset`: every dataset of an IPTC block, IIM 4.2's record, dataset number and bytes, in the block's order, read from the block's bytes or built through `with_dataset`; its IPTC Core values kept beside its datasets. | `error`, `limits`, `iptc_core`, `iim/iptc_core.rs` |
-| `src/iim/iptc_core.rs` | IPTC Core's values read from a block's datasets, each from the dataset IPTC 2025.1 names: a text, a list, a language alternative of one text, the two references' fields, or the date and time. | `iim`, `iptc_core`, `datetime`, `xmp` (for `clean`) |
+| `src/iim/iptc_core.rs` | IPTC Core's values read from a block's datasets, each from the dataset IPTC 2025.1 names: a text, a list, a language alternative of one text, the two references' fields, or the date and time. | `iim`, `iptc_core`, `datetime`, `text` (for `clean`) |
 | `src/iptc_core.rs` | `IptcCore`, `CreatorContactInfo`, `LanguageAlternative` and its iterator: the IPTC Photo Metadata Standard's Core properties under the IPTC's names, from one source, each built through `with_…` methods. | `datetime` |
 | `src/namespaces.rs` | `namespaces`: the URIs of the XMP namespaces of the rating, the label, IPTC Core and the qualifiers `xml:lang` and `rdf:type`, one constant each, cited to its standard. | — |
 | `src/format.rs` | `Format`: the camera file formats the library reads, NEF, ARW, JPEG and TIFF, with their names, extensions and whether each holds raw data. | — |

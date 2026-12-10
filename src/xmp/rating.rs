@@ -3,8 +3,8 @@
 //! The rating a photographer gives a picture, as XMP records it.
 
 use crate::rational::Rational;
+use crate::text::XML_WHITE_SPACE;
 use crate::value_error::ValueError;
-use crate::xmp::XML_WHITE_SPACE;
 
 /// The rating a photographer gave a picture: rejected, unrated, or a
 /// number of stars, as XMP's `xmp:Rating` records it.

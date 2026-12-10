@@ -45,6 +45,7 @@ use std::path::Path;
 use crate::error::{Error, Result};
 use crate::iptc_core::{self as iptc, IptcCore};
 use crate::limits::Limits;
+use crate::text::clean;
 use rating::Rating;
 
 /// Every property of an XMP packet, in XMP Part 1's data model.
@@ -908,21 +909,6 @@ impl fmt::Display for XmpArrayKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }
-}
-
-/// XML's white space: what a packet may write around a number or a date
-/// in an element, which XML Schema ignores there.
-pub(crate) const XML_WHITE_SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
-
-/// `text` cleaned as every text of the metadata is: cut at the first NUL,
-/// with the spaces at either end dropped. `None` when nothing is left.
-pub(crate) fn clean(text: &str) -> Option<&str> {
-    let text = text
-        .split('\0')
-        .next()
-        .unwrap_or_default()
-        .trim_matches(' ');
-    (!text.is_empty()).then_some(text)
 }
 
 /// The value of the first of `properties` named `name` in the namespace

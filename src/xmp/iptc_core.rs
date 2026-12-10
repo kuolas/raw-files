@@ -11,7 +11,8 @@
 use crate::datetime::DateTime;
 use crate::iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative};
 use crate::namespaces::{DC, IPTC_CORE, PHOTOSHOP, XMP_RIGHTS};
-use crate::xmp::{XmpArrayKind, XmpForm, XmpProperty, XmpValue, clean, find};
+use crate::text::clean;
+use crate::xmp::{XmpArrayKind, XmpForm, XmpProperty, XmpValue, find};
 
 /// The IPTC Core values `properties` hold.
 pub(super) fn read(properties: &[XmpProperty]) -> IptcCore {
