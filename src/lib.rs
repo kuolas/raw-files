@@ -415,7 +415,7 @@
 // The modules, in the four parts that docs/ARCHITECTURE.md describes.
 
 // The handle.
-mod file;
+mod camera_file;
 mod options;
 
 // The format readers.
@@ -493,10 +493,10 @@ mod tiff_picture;
 #[cfg(test)]
 mod testing;
 
+pub use camera_file::CameraFile;
 pub use datetime::DateTime;
 pub use entries::{Directory, Entries, Entry, FieldType, SkippedDirectory, Value, ValueDisplay};
 pub use error::{Error, ErrorKind, Result};
-pub use file::CameraFile;
 pub use format::Format;
 pub use geometry::{Point, Size};
 pub use iim::{Iim, IimDataset};

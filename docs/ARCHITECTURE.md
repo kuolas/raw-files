@@ -20,7 +20,7 @@ by frame numbers.
 The library has four parts. They are listed from what a caller opens
 down to the values every part shares:
 
-1. **The handle**: `CameraFile` and `Options`, in `src/file.rs` and
+1. **The handle**: `CameraFile` and `Options`, in `src/camera_file.rs` and
    `src/options.rs`. A caller opens a file through them.
 2. **The format readers**, in `src/formats/`. Each claims the files of
    its format, finds their previews and reads their metadata. NEF, ARW,
@@ -88,9 +88,9 @@ adds a row.
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `datetime`, `entries`, `error`, `file`, `format`, `geometry`, `iim`, `iptc_core`, `limits`, `metadata` and the files of `metadata/` and `metadata/camera_settings/`, `options`, `orientation`, `preview`, `rational`, `tags`, `value_error`, `namespaces`, `xmp`, `xmp/rating.rs` |
-| `src/options.rs` | `Options`: how a file is opened, or an XMP sidecar or an IIM block read, and under which `Limits`. | `file`, `limits`, `error`, `xmp`, `iim` |
-| `src/file.rs` | `CameraFile`: the file handle, giving the format, the previews, the metadata and the entries, and reading a preview's bytes or an entry's value, deciphered where its maker hides it through the cipher the MakerNote reader found. | `containers`, `formats`, `io`, `options`, `preview`, `metadata`, `entries`, `format`, `limits`, `error`, `geometry` |
+| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `datetime`, `entries`, `error`, `camera_file`, `format`, `geometry`, `iim`, `iptc_core`, `limits`, `metadata` and the files of `metadata/` and `metadata/camera_settings/`, `options`, `orientation`, `preview`, `rational`, `tags`, `value_error`, `namespaces`, `xmp`, `xmp/rating.rs` |
+| `src/options.rs` | `Options`: how a file is opened, or an XMP sidecar or an IIM block read, and under which `Limits`. | `camera_file`, `limits`, `error`, `xmp`, `iim` |
+| `src/camera_file.rs` | `CameraFile`: the file handle, giving the format, the previews, the metadata and the entries, and reading a preview's bytes or an entry's value, deciphered where its maker hides it through the cipher the MakerNote reader found. | `containers`, `formats`, `io`, `options`, `preview`, `metadata`, `entries`, `format`, `limits`, `error`, `geometry` |
 
 ### The format readers
 
