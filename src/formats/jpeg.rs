@@ -43,7 +43,7 @@ use std::io::{Read, Seek};
 
 use super::makernote::Cipher;
 use super::picture;
-use super::tiff_metadata::{self, Standard};
+use super::standard_tags::{self, Standard};
 use super::tiff_previews::{self, Candidate};
 use super::{FormatSpec, JPEG_UNCLAIMED, Parsed, embedded_xmp, resource_iim};
 use crate::containers::jpeg::{Frame, Segments, mpf};
@@ -161,7 +161,7 @@ fn parse<R: Read + Seek>(
             let ifds = tiff_previews::image_ifds(src, tree)?;
             let orientation = tiff_previews::orientation(tree);
             (
-                tiff_metadata::read(src, tree)?,
+                standard_tags::read(src, tree)?,
                 tiff_previews::declared_candidates(src, &ifds),
                 tiff_previews::pixel_previews(
                     src,

@@ -31,7 +31,7 @@ use std::io::{Read, Seek};
 use super::block::MakerNote;
 use super::{CROP_AREA, rules};
 use crate::error::Result;
-use crate::formats::tiff_metadata;
+use crate::formats::standard_tags;
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::rational::Rational;
@@ -63,7 +63,7 @@ pub(super) enum CropArea {
 /// - [`CropArea::Unusable`] when the tag breaks its rule
 ///   ([`rules::CROP_AREA`]);
 /// - [`CropArea::Unusable`] when its rectangle has a side of zero, or
-///   does not lie inside the raw data ([`tiff_metadata::crop`]);
+///   does not lie inside the raw data ([`standard_tags::crop`]);
 /// - [`CropArea::Size`] otherwise.
 ///
 /// A JPEG has no raw size, so CropArea never gives a JPEG's image size
@@ -90,13 +90,13 @@ pub(super) fn crop_area<R: Read + Seek>(
     let Some([left, top, width, height]) = ifd.get(src, rules::CROP_AREA)? else {
         return Ok(CropArea::Unusable);
     };
-    Ok(tiff_metadata::crop([left, top], [width, height], raw)
+    Ok(standard_tags::crop([left, top], [width, height], raw)
         .map_or(CropArea::Unusable, CropArea::Size))
 }
 
 /// The camera body's serial number that `makernote`'s SerialNumber
 /// ([`SERIAL_NUMBER`](super::SERIAL_NUMBER)) records, read by the rule
-/// every text value of the metadata is read by ([`tiff_metadata::text`]).
+/// every text value of the metadata is read by ([`standard_tags::text`]).
 ///
 /// `None` when the tag is missing, breaks its rule, stores its value
 /// outside the block, or holds text that the text rule gives none for.
@@ -113,7 +113,7 @@ pub(super) fn serial_number<R: Read + Seek>(
     let Some(ifd) = makernote.tagged() else {
         return Ok(None);
     };
-    tiff_metadata::text(src, ifd, rules::SERIAL_NUMBER)
+    standard_tags::text(src, ifd, rules::SERIAL_NUMBER)
 }
 
 /// The ISO that `makernote`'s ISO tag ([`ISO`](super::ISO)) records: the
@@ -1392,7 +1392,7 @@ mod tests {
             let makernote = read(&mut src, &tree, &limits)
                 .unwrap()
                 .expect("a MakerNote");
-            let standard = tiff_metadata::read(&mut src, &tree).unwrap();
+            let standard = standard_tags::read(&mut src, &tree).unwrap();
             let read = metadata(&mut src, &makernote, standard, Picture::Raw, None)
                 .unwrap_or_else(|err| panic!("{name}: {err:?}"));
             assert!(check(&read), "{name}");

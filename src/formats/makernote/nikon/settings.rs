@@ -88,7 +88,7 @@ use super::rules;
 use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::makernote::{Picture, checked_color_temperature};
-use crate::formats::tiff_metadata;
+use crate::formats::standard_tags;
 use crate::io::Source;
 use crate::metadata::camera::BodyFacts;
 use crate::metadata::camera_settings::CameraSettings;
@@ -131,10 +131,10 @@ pub(super) struct FromStandardTags<'a> {
     /// too, and holds none.
     pub(super) holds_raw_data: bool,
     /// Whether the Exif IFD keeps a ColorSpace entry
-    /// ([`Standard`](tiff_metadata::Standard)).
+    /// ([`Standard`](standard_tags::Standard)).
     pub(super) exif_records_color_space: bool,
     /// The Compression of the raw data, as the IFD that gives the raw size
-    /// records it ([`RawStorage`](tiff_metadata::RawStorage)).
+    /// records it ([`RawStorage`](standard_tags::RawStorage)).
     pub(super) raw_compression: Option<u32>,
 }
 
@@ -149,7 +149,7 @@ const NIKON_COMPRESSED: u32 = 34713;
 /// - **The white balance mode** is the one WhiteBalance's text names
 ///   ([`white_balance_of_text`]), in place of the Exif tags' mode, which
 ///   records only auto or the kind of light. The text is read once, by the
-///   text rule ([`tiff_metadata::text`]). When it names no mode, the Exif
+///   text rule ([`standard_tags::text`]). When it names no mode, the Exif
 ///   tags' mode stays. When it names a mode other than fluorescent, the
 ///   lamp the Exif tags gave is dropped: a lamp belongs to a fluorescent
 ///   white balance alone. No measured file shows them disagreeing.
@@ -197,7 +197,7 @@ const NIKON_COMPRESSED: u32 = 34713;
 /// - **The color space** is ColorSpace's code ([`color_space`]), only when
 ///   `standard.exif_records_color_space` is `false`. Where the Exif IFD
 ///   keeps a ColorSpace, it alone decides
-///   ([`Standard`](tiff_metadata::Standard)).
+///   ([`Standard`](standard_tags::Standard)).
 /// - **The focus mode** is the one FocusMode's text names
 ///   ([`focus_mode_of_text`]), read by the text rule. The focus point's
 ///   reader takes manual focus from it, and does not read the tag again
@@ -285,7 +285,7 @@ pub(super) fn camera_settings<R: Read + Seek>(
     };
     // Read once, for the white balance mode, the preset slot and the color
     // temperature.
-    let white_balance = tiff_metadata::text(src, ifd, rules::WHITE_BALANCE)?;
+    let white_balance = standard_tags::text(src, ifd, rules::WHITE_BALANCE)?;
     let white_balance = white_balance.as_deref();
     if let Some(mode) = white_balance.and_then(white_balance_of_text) {
         settings.white_balance.mode = Some(mode);
@@ -325,7 +325,7 @@ pub(super) fn camera_settings<R: Read + Seek>(
         settings.raw_compression = nef_compression_code(src, ifd)?.and_then(nef_compression);
     }
     settings.jpeg_quality = match picture {
-        Picture::Rendered => tiff_metadata::text(src, ifd, rules::QUALITY)?
+        Picture::Rendered => standard_tags::text(src, ifd, rules::QUALITY)?
             .and_then(|text| jpeg_quality_of_text(&text)),
         Picture::Raw => None,
     };
@@ -340,7 +340,7 @@ pub(super) fn camera_settings<R: Read + Seek>(
             .held(rules::COLOR_SPACE)
             .and_then(|[code]| color_space(code));
     }
-    settings.focus_mode = tiff_metadata::text(src, ifd, rules::FOCUS_MODE)?
+    settings.focus_mode = standard_tags::text(src, ifd, rules::FOCUS_MODE)?
         .and_then(|text| focus_mode_of_text(&text));
     settings.focus_area_mode = match ifd.entry(super::AF_INFO2) {
         Some(_) => af_info2.and_then(area_mode_of),
@@ -363,7 +363,7 @@ pub(super) fn camera_settings<R: Read + Seek>(
             settings.bracketing = Some(bracketing);
         }
     } else {
-        settings.auto_iso = tiff_metadata::text(src, ifd, rules::ISO_SELECTION)?
+        settings.auto_iso = standard_tags::text(src, ifd, rules::ISO_SELECTION)?
             .and_then(|text| auto_iso_of_text(&text));
     }
     settings.daylight_saving_time = ifd
@@ -388,7 +388,7 @@ pub(super) fn camera_settings<R: Read + Seek>(
     settings.high_iso_noise_reduction = ifd
         .held(rules::HIGH_ISO_NOISE_REDUCTION)
         .and_then(|[code]| high_iso_noise_reduction(code));
-    settings.long_exposure_noise_reduction = tiff_metadata::text(src, ifd, rules::NOISE_REDUCTION)?
+    settings.long_exposure_noise_reduction = standard_tags::text(src, ifd, rules::NOISE_REDUCTION)?
         .and_then(|text| long_exposure_noise_reduction_of_text(&text));
     settings.vignetting_correction = ifd
         .held(rules::VIGNETTE_CONTROL)
@@ -427,7 +427,7 @@ fn picture_control_record<R: Read + Seek>(
 }
 
 /// The scene mode's text that the MakerNote's IFD `ifd` records, read by
-/// the text rule ([`tiff_metadata::text`]): VariProgram (0x00AB), else
+/// the text rule ([`standard_tags::text`]): VariProgram (0x00AB), else
 /// the Coolpix bodies' SceneMode (0x008F), read only when the IFD keeps
 /// no 0x00AB. No measured file holds both. A VariProgram that gives
 /// none, blank or of another type, does not give way to SceneMode. As
@@ -444,9 +444,9 @@ fn picture_control_record<R: Read + Seek>(
 /// `Io` when the reader fails.
 fn scene_mode<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<String>> {
     if ifd.entry(super::VARI_PROGRAM).is_none() {
-        tiff_metadata::text(src, ifd, rules::COOLPIX_SCENE_MODE)
+        standard_tags::text(src, ifd, rules::COOLPIX_SCENE_MODE)
     } else {
-        tiff_metadata::text(src, ifd, rules::VARI_PROGRAM)
+        standard_tags::text(src, ifd, rules::VARI_PROGRAM)
     }
 }
 
@@ -687,11 +687,11 @@ fn auto_distortion_control(record: &[u8]) -> Option<AutoDistortionControl> {
 fn flash<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd, exif_flash: Flash) -> Result<Flash> {
     let mut flash = exif_flash;
     if let Some((source, control)) =
-        tiff_metadata::text(src, ifd, rules::FLASH_TYPE)?.and_then(|text| flash_type_of_text(&text))
+        standard_tags::text(src, ifd, rules::FLASH_TYPE)?.and_then(|text| flash_type_of_text(&text))
     {
         flash = flash.with_source(source).with_control(control);
     }
-    if let Some((sync, red_eye_reduction)) = tiff_metadata::text(src, ifd, rules::FLASH_SETTING)?
+    if let Some((sync, red_eye_reduction)) = standard_tags::text(src, ifd, rules::FLASH_SETTING)?
         .and_then(|text| flash_sync_of_text(&text))
     {
         flash = flash.with_sync(sync);
@@ -2227,7 +2227,7 @@ mod tests {
             let makernote = read(&mut src, &tree, &limits)
                 .unwrap()
                 .expect("a MakerNote");
-            let standard = tiff_metadata::read(&mut src, &tree).unwrap();
+            let standard = standard_tags::read(&mut src, &tree).unwrap();
             let read = metadata(&mut src, &makernote, standard, Picture::Raw, None).unwrap();
             assert_eq!(read.camera_settings.white_balance.fine_tune, None, "{what}");
         }
@@ -4262,7 +4262,7 @@ mod tests {
             let makernote = read(&mut src, &tree, &limits)
                 .unwrap()
                 .expect("a MakerNote");
-            let standard = tiff_metadata::read(&mut src, &tree).unwrap();
+            let standard = standard_tags::read(&mut src, &tree).unwrap();
             let err = metadata(&mut src, &makernote, standard, Picture::Raw, None)
                 .expect_err("the read fails");
             assert_eq!(err.kind(), ErrorKind::Io, "{len}: {err:?}");

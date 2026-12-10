@@ -18,7 +18,7 @@
 //! - `picture` holds what the picture formats, JPEG and TIFF, share: the
 //!   MakerNote read by the maker IFD0's Make names, and the metadata of a
 //!   file whose pixels are the picture.
-//! - `tiff_previews` finds the previews and `tiff_metadata` reads the
+//! - `tiff_previews` finds the previews and `standard_tags` reads the
 //!   standard tags, for the formats on TIFF and for the TIFF structure in a
 //!   JPEG file's Exif segment.
 //! - `makernote` reads the Nikon and Sony MakerNotes, apart from the
@@ -46,8 +46,8 @@ mod jpeg;
 mod makernote;
 mod nef;
 mod picture;
+mod standard_tags;
 mod tiff;
-mod tiff_metadata;
 mod tiff_previews;
 
 use std::io::{Read, Seek};
@@ -185,7 +185,7 @@ pub(super) fn is_dng(tree: &Tree) -> bool {
 ///    asked.
 /// 4. **The Exif IFD's PixelXDimension and PixelYDimension, where it
 ///    holds both, equal IFD0's size**
-///    ([`tiff_metadata::exif_pixel_dimensions`]). The standard gives the
+///    ([`standard_tags::exif_pixel_dimensions`]). The standard gives the
 ///    two tags to a compressed file, and says an uncompressed file has
 ///    neither (4.6.6.3.1, 4.6.6.3.2). Some raw files keep their raw data
 ///    inside the MakerNote, a small picture in IFD0, and the real
@@ -225,7 +225,7 @@ pub(super) fn is_picture<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Re
     let Some(picture) = tiff_previews::picture(src, tree.ifd0())? else {
         return Ok(false);
     };
-    if tiff_metadata::exif_pixel_dimensions(tree).is_some_and(|exif| exif != picture.size) {
+    if standard_tags::exif_pixel_dimensions(tree).is_some_and(|exif| exif != picture.size) {
         return Ok(false);
     }
     // Samples no wider than the picture's own are no sign of raw data: a
@@ -340,7 +340,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     };
     let candidate = makernote.as_ref().found().and_then(M::preview_candidate);
     let previews = tiff_previews::find(src, tree, candidate.as_slice(), limits)?;
-    let standard = tiff_metadata::read(src, tree)?;
+    let standard = standard_tags::read(src, tree)?;
     let mut entries = Entries::of_tree(tree);
     makernote::add_entries_of(&makernote, &mut entries);
     let (mut metadata, cipher) = match &makernote {

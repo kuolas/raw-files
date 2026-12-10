@@ -15,7 +15,7 @@ use crate::containers::tiff::tags::{
 };
 use crate::containers::tiff::{self, walk};
 use crate::error::Result;
-use crate::formats::tiff_metadata::{self, Standard};
+use crate::formats::standard_tags::{self, Standard};
 use crate::formats::tiff_previews::Candidate;
 use crate::geometry::{Point, Size};
 use crate::io::Source;
@@ -329,7 +329,7 @@ pub(super) fn read_file(bytes: Vec<u8>) -> (Source<Cursor<Vec<u8>>>, MakerNote, 
     let makernote = read(&mut src, &tree, &Limits::default())
         .unwrap()
         .expect("a MakerNote");
-    let standard = tiff_metadata::read(&mut src, &tree).unwrap();
+    let standard = standard_tags::read(&mut src, &tree).unwrap();
     (src, makernote, standard)
 }
 
@@ -368,7 +368,7 @@ pub(super) fn metadata_with_value_past_far(
     let makernote = read(&mut src, &tree, &limits)
         .unwrap()
         .expect("a MakerNote");
-    let standard = tiff_metadata::read(&mut src, &tree).unwrap();
+    let standard = standard_tags::read(&mut src, &tree).unwrap();
     let failing = metadata(&mut src, &makernote, standard, Picture::Raw, None);
     (sound, failing)
 }

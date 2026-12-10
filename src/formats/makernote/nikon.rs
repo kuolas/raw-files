@@ -71,7 +71,7 @@ use std::io::{Read, Seek};
 use crate::error::Result;
 use crate::formats::makernote::Picture;
 use crate::formats::makernote::points::{self, PointTable};
-use crate::formats::tiff_metadata::Standard;
+use crate::formats::standard_tags::Standard;
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::metadata::Metadata;
@@ -745,7 +745,7 @@ mod tests {
     use crate::containers::tiff::tags::MAKER_NOTE;
     use crate::containers::tiff::{self, walk};
     use crate::error::ErrorKind;
-    use crate::formats::tiff_metadata;
+    use crate::formats::standard_tags;
     use crate::limits::Limits;
     use crate::metadata::camera_state::CameraState;
     use crate::rational::Rational;
@@ -941,7 +941,7 @@ mod tests {
             let makernote = read(&mut src, &tree, &limits)
                 .unwrap()
                 .expect("a MakerNote");
-            let mut standard = tiff_metadata::read(&mut src, &tree).unwrap();
+            let mut standard = standard_tags::read(&mut src, &tree).unwrap();
             standard.metadata.camera.recorded_model = Some("NIKON Z 9".to_owned());
             (src, makernote, standard)
         };
@@ -983,7 +983,7 @@ mod tests {
         let makernote = read(&mut src, &tree, &limits)
             .unwrap()
             .expect("a MakerNote");
-        let standard = tiff_metadata::read(&mut src, &tree).unwrap();
+        let standard = standard_tags::read(&mut src, &tree).unwrap();
         let err = metadata(&mut src, &makernote, standard, Picture::Raw, None)
             .expect_err("the read fails");
         assert_eq!(err.kind(), ErrorKind::Io, "{err:?}");
