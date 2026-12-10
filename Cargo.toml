@@ -41,3 +41,6 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 dbg_macro = "warn"
 todo = "warn"
 unimplemented = "warn"
+# A module of `src/` with children is `name.rs` beside `name/`, never
+# `name/mod.rs` (CONTRIBUTING.md, "Code style and checks").
+mod_module_files = "warn"

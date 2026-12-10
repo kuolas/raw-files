@@ -26,10 +26,10 @@
 //! to them, and nothing from another project's table. Each table carries
 //! its [`Provenance`].
 //!
-//! Each body's table is a file of its own in this folder, named after the
-//! body's Model in lower case with its spaces as underscores, such as
-//! `nikon_d600.rs` for `NIKON D600`. It is registered by hand in
-//! [`TABLES`], and a test fails on a file here that is not.
+//! Each body's table is a file of its own in this module's folder, named
+//! after the body's Model in lower case with its spaces as underscores,
+//! such as `nikon_d600.rs` for `NIKON D600`. It is registered by hand in
+//! [`TABLES`], and a test fails on a file there that is not.
 //!
 //! One Model can carry two layouts, each under a layout code of its own:
 //! ExifTool's published tag documentation, read as documentation, lists
@@ -53,7 +53,7 @@ use crate::metadata::focus::{FocusLayout, FocusLayoutPoint};
 mod nikon_d600;
 
 /// Every table in raw-files, one per body, registered by hand: a table's
-/// file in this folder that is not listed here fails the tests.
+/// file in this module's folder that is not listed here fails the tests.
 static TABLES: [&PointTable; 1] = [&nikon_d600::TABLE];
 
 /// How long the mask of the points used is, in bytes: the seven bytes 8 to
@@ -329,15 +329,14 @@ mod tests {
         format!("{}.rs", model.to_lowercase().replace(' ', "_"))
     }
 
-    /// The names of the `.rs` files in [`FOLDER`] but `mod.rs`: the table
-    /// files.
+    /// The names of the `.rs` files in [`FOLDER`]: the table files.
     fn table_files() -> BTreeSet<String> {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join(FOLDER);
         let entries = std::fs::read_dir(&folder)
             .unwrap_or_else(|error| panic!("{}: {error}", folder.display()));
         entries
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-            .filter(|name| name.ends_with(".rs") && name != "mod.rs")
+            .filter(|name| name.ends_with(".rs"))
             .collect()
     }
 
@@ -361,7 +360,7 @@ mod tests {
         assert!(
             unregistered.is_empty(),
             "{unregistered:?} in {FOLDER} register no table: add a `mod` for each and its \
-             `TABLE` to `TABLES` in {FOLDER}/mod.rs, and name each file after its table's \
+             `TABLE` to `TABLES` in {FOLDER}.rs, and name each file after its table's \
              Model, in lower case with its spaces as underscores"
         );
         let missing: Vec<&String> = registered.difference(&files).collect();
