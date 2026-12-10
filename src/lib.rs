@@ -504,6 +504,7 @@ pub use metadata::camera_settings::flash::{
     Flash, FlashControl, FlashMode, FlashSource, FlashSync,
 };
 pub use metadata::camera_settings::focusing::{AfFineTune, FocusAreaMode, FocusMode};
+pub use metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 pub use metadata::camera_settings::white_balance::{
     FluorescentLamp, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
@@ -515,8 +516,8 @@ pub use metadata::camera_settings::{
     HighIsoNoiseReduction, ImageArea, JpegCompression, JpegQuality, LensCompensation, MeteringMode,
     PictureControl, PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
     PictureControlValue, PictureStyle, RawCompression, RawImageSize, ReleaseMode, Saturation,
-    Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, Stabilization, StabilizationMode,
-    VignetteControl, VignettingCorrection,
+    Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, VignetteControl,
+    VignettingCorrection,
 };
 pub use metadata::camera_state::CameraState;
 pub use metadata::exposure::{Exposure, SubjectDistance};
