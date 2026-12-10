@@ -92,14 +92,14 @@ use crate::formats::tiff_metadata;
 use crate::io::Source;
 use crate::metadata::camera::BodyFacts;
 use crate::metadata::camera_settings::flash::{Flash, FlashControl, FlashSource, FlashSync};
+use crate::metadata::camera_settings::focusing::{AfFineTune, FocusAreaMode, FocusMode};
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
 use crate::metadata::camera_settings::{
-    ActiveDLighting, AfFineTune, AutoDistortionControl, Bracketing, CameraSettings, ColorSpace,
-    DistortionCorrection, DynamicRangeOptimization, FocusAreaMode, FocusMode, Hdr,
-    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
-    ImageArea, JpegCompression, JpegQuality, PictureStyle, RawCompression, RawImageSize,
-    ReleaseMode, Scene, Shutter, Stabilization, StabilizationMode, VignetteControl,
-    VignettingCorrection,
+    ActiveDLighting, AutoDistortionControl, Bracketing, CameraSettings, ColorSpace,
+    DistortionCorrection, DynamicRangeOptimization, Hdr, HdrExposureDifferential, HdrSmoothing,
+    HdrStrength, HighDynamicRange, HighIsoNoiseReduction, ImageArea, JpegCompression, JpegQuality,
+    PictureStyle, RawCompression, RawImageSize, ReleaseMode, Scene, Shutter, Stabilization,
+    StabilizationMode, VignetteControl, VignettingCorrection,
 };
 use crate::rational::{Rational, SignedRational};
 
