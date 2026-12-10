@@ -31,7 +31,7 @@ use std::io::{Read, Seek};
 use super::{
     FormatSpec, Parsed, first_ifd_is_tiled, is_dng, is_picture, make_starts_with, parse_tiff,
 };
-use crate::container::tiff::Tree;
+use crate::containers::tiff::Tree;
 use crate::error::Result;
 use crate::format::Format;
 use crate::formats::makernote::{Reader, nikon};
@@ -101,7 +101,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::container::tiff::tags::{
+    use crate::containers::tiff::tags::{
         CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL, MAKE, MAKER_NOTE,
         NEW_SUBFILE_TYPE, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,
     };

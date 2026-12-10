@@ -2808,7 +2808,7 @@ mod tests {
         use super::super::NIKON_SETTINGS;
         use super::super::testing::{AT, ORDERS as FILE_ORDERS, TAIL, entry_at, metadata_of};
         use super::super::testing::{nikon_file_with, tags_block, whole};
-        use crate::container::tiff::tags::{MAKER_NOTE, MODEL};
+        use crate::containers::tiff::tags::{MAKER_NOTE, MODEL};
         use crate::tiff_builder::{Order, UNDEFINED};
 
         for order in FILE_ORDERS {

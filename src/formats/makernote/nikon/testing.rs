@@ -9,11 +9,11 @@ use std::io::Cursor;
 use super::block::{HEADER_AT, MakerNote, read};
 use super::cipher::{Key, read_key};
 use super::{AF_INFO2, CROP_HI_SPEED, FOCUS_MODE, ISO, PREVIEW_IFD, Picture, metadata};
-use crate::container::tiff::tags::{
+use crate::containers::tiff::tags::{
     IMAGE_LENGTH, IMAGE_WIDTH, JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE,
     MAKER_NOTE, MODEL, PHOTOMETRIC_INTERPRETATION,
 };
-use crate::container::tiff::{self, walk};
+use crate::containers::tiff::{self, walk};
 use crate::error::Result;
 use crate::formats::tiff_metadata::{self, Standard};
 use crate::formats::tiff_previews::Candidate;

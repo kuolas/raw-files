@@ -24,7 +24,7 @@
 //! - `makernote` reads the Nikon and Sony MakerNotes, apart from the
 //!   formats, so that every format whose files carry one reads it with the
 //!   same reader. Its readers read their IFDs inside the MakerNote with the
-//!   TIFF container's [`ifd_in`](crate::container::tiff::ifd_in).
+//!   TIFF container's [`ifd_in`](crate::containers::tiff::ifd_in).
 //! - Last, [`detect`] gives the file the layout of its body's autofocus
 //!   points.
 //!
@@ -58,11 +58,11 @@ use makernote::{Picture, Reader, points};
 #[cfg(any(test, fuzzing))]
 pub(crate) use makernote::{fuzz_ciphers, fuzz_menu_block, fuzz_menu_settings};
 
-use crate::container::Structure;
-use crate::container::jpeg::Segments;
-use crate::container::photoshop;
-use crate::container::tiff::tags::{DNG_VERSION, IPTC, MAKE, PHOTOSHOP, XMP};
-use crate::container::tiff::{Entry as TiffEntry, FieldType, Ifd, Link, Tree};
+use crate::containers::Structure;
+use crate::containers::jpeg::Segments;
+use crate::containers::photoshop;
+use crate::containers::tiff::tags::{DNG_VERSION, IPTC, MAKE, PHOTOSHOP, XMP};
+use crate::containers::tiff::{Entry as TiffEntry, FieldType, Ifd, Link, Tree};
 use crate::entries::{Directory, Entries, Lookup};
 use crate::error::{Error, Result, skip_damage};
 use crate::format::Format;
@@ -148,7 +148,7 @@ const JPEG_UNCLAIMED: &str = "the file is a JPEG file, but holds no frame header
 /// itself.
 ///
 /// A DNGVersion entry that the IFD parser skipped as damaged is absent from
-/// the tree ([`Ifd::entry`](crate::container::tiff::Ifd::entry)). The file
+/// the tree ([`Ifd::entry`](crate::containers::tiff::Ifd::entry)). The file
 /// is then taken for one without it: damage costs only what it touches
 /// ([`skip_damage`]).
 pub(super) fn is_dng(tree: &Tree) -> bool {
@@ -616,7 +616,7 @@ fn first_claim<R: Read + Seek, S>(
 pub(super) mod testing {
     use std::io::Cursor;
 
-    use crate::container::tiff::{Block, Tree, walk};
+    use crate::containers::tiff::{Block, Tree, walk};
     use crate::io::{ByteOrder, Source};
     use crate::limits::Limits;
     use crate::tiff_builder::{IfdId, Order, TiffBuilder};
@@ -654,13 +654,13 @@ pub(super) mod testing {
 mod tests {
     use super::testing::{self, Src};
     use super::*;
-    use crate::container::tiff::tags::{
+    use crate::containers::tiff::tags::{
         BITS_PER_SAMPLE, COMPRESSION, IMAGE_WIDTH, NEW_SUBFILE_TYPE, PHOTOMETRIC_INTERPRETATION,
         PIXEL_X_DIMENSION, PIXEL_Y_DIMENSION, SAMPLES_PER_PIXEL, TILE_WIDTH,
     };
-    use crate::container::tiff::tags::{DNG_PRIVATE_DATA, MAKER_NOTE, MODEL, ORIENTATION};
-    use crate::container::tiff::tags::{JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH};
-    use crate::container::tiff::{Block, walk};
+    use crate::containers::tiff::tags::{DNG_PRIVATE_DATA, MAKER_NOTE, MODEL, ORIENTATION};
+    use crate::containers::tiff::tags::{JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH};
+    use crate::containers::tiff::{Block, walk};
     use crate::error::{Error, ErrorKind};
     use crate::formats::makernote::sony;
     use crate::geometry::{Point, Size};

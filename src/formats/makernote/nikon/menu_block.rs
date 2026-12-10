@@ -58,7 +58,7 @@ use std::io::{Read, Seek};
 use super::SHOT_INFO;
 use super::cipher::{Encryption, Key, encryption, version};
 use super::shot_info::le_u32;
-use crate::container::tiff::Ifd;
+use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::io::Source;
 use crate::metadata::camera_settings::lens_corrections::DiffractionCompensation;
@@ -1635,7 +1635,7 @@ mod tests {
     use super::super::testing::{RULE_FREE_ROWS, tags_block, whole};
     use super::super::{CROP_HI_SPEED, NIKON_SETTINGS, SHOOTING_MODE, WORLD_TIME};
     use super::*;
-    use crate::container::tiff::tags::{MAKER_NOTE, MODEL, SOFTWARE};
+    use crate::containers::tiff::tags::{MAKER_NOTE, MODEL, SOFTWARE};
     use crate::formats::makernote::Picture;
     use crate::metadata::menu_settings::ALL_ITEMS;
     use crate::testing::format_notes;

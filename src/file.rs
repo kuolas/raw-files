@@ -10,7 +10,7 @@ use std::io::{Cursor, Read, Seek};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use crate::container::Structure;
+use crate::containers::Structure;
 use crate::entries::{Directory, Entries, Entry, FieldType, Value};
 use crate::error::{Error, Result};
 use crate::format::Format;

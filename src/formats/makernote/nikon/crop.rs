@@ -457,7 +457,7 @@ mod tests {
     };
     use super::super::{AF_INFO2, CROP_AREA, CROP_HI_SPEED};
     use super::*;
-    use crate::container::tiff::tags::{DEFAULT_CROP_ORIGIN, DEFAULT_CROP_SIZE};
+    use crate::containers::tiff::tags::{DEFAULT_CROP_ORIGIN, DEFAULT_CROP_SIZE};
     use crate::formats::makernote::points;
     use crate::metadata::Metadata;
     use crate::tiff_builder::{Order, UNDEFINED};

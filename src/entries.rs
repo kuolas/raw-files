@@ -24,7 +24,7 @@ mod display;
 mod names;
 mod skipped;
 
-pub use crate::container::tiff::FieldType;
+pub use crate::containers::tiff::FieldType;
 pub use display::ValueDisplay;
 pub(crate) use skipped::Lookup;
 pub use skipped::SkippedDirectory;
@@ -33,7 +33,7 @@ use std::fmt;
 use std::io::{Read, Seek};
 use std::ops::Range;
 
-use crate::container::tiff::{self, Ifd, Link, Tree};
+use crate::containers::tiff::{self, Ifd, Link, Tree};
 use crate::error::Result;
 use crate::io::{ByteOrder, Source};
 use crate::rational::{Rational, SignedRational};
@@ -792,7 +792,7 @@ impl<'a> IntoIterator for &'a Entries {
 mod tests {
     use super::*;
     use crate::ErrorKind;
-    use crate::container::tiff::{Block, parse_ifd, walk};
+    use crate::containers::tiff::{Block, parse_ifd, walk};
     use crate::limits::Limits;
     use crate::testing::assert_ordered;
     use crate::testing::{fraction, signed_fraction};

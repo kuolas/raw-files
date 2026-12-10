@@ -809,7 +809,7 @@ fn held(field: [u8; 4], len: u32) -> Vec<u8> {
 mod tests {
     use super::*;
     use crate::ErrorKind;
-    use crate::container::tiff::{First, Text};
+    use crate::containers::tiff::{First, Text};
     use crate::rational::{Rational, SignedRational};
     /// The code of field type DOUBLE, which no reader takes.
     const DOUBLE: u16 = 12;

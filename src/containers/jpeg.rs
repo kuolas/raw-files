@@ -42,7 +42,7 @@ pub(crate) mod mpf;
 use std::io::{Read, Seek};
 use std::ops::Range;
 
-use crate::container::tiff::Block;
+use crate::containers::tiff::Block;
 use crate::error::Result;
 use crate::io::{ByteOrder, Source, within};
 use crate::limits::Limits;

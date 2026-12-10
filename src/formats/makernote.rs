@@ -46,8 +46,8 @@
 use std::io::{Read, Seek};
 use std::ops::Range;
 
-use crate::container::tiff::tags::MAKER_NOTE;
-use crate::container::tiff::{Block, Entry, Ifd, Tree, ifd_in};
+use crate::containers::tiff::tags::MAKER_NOTE;
+use crate::containers::tiff::{Block, Entry, Ifd, Tree, ifd_in};
 use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
 use crate::error::{Error, ErrorKind, Result};
 use crate::formats::tiff_metadata::Standard;
@@ -427,7 +427,7 @@ fn checked_color_temperature(kelvin: u32) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::container::tiff::walk;
+    use crate::containers::tiff::walk;
     use crate::formats::testing::{Src, byte_order};
     use crate::tiff_builder::{
         ASCII, Built, IfdId, ORDERS, Order, RawValue, TiffBuilder, UNDEFINED,

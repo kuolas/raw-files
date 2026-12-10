@@ -499,7 +499,7 @@ record or the code of raw-files has answered it; each names what did.
   known type and inside the file, the rule of
   [container-and-previews.md](container-and-previews.md) §7.1 step 2 that
   rejects the A100's raw-data pointer, and the reader's walk applies that
-  rule ([src/container/tiff/walk.rs](../../../src/container/tiff/walk.rs)).
+  rule ([src/containers/tiff/walk.rs](../../../src/containers/tiff/walk.rs)).
   The same rule drops a real SubIFD with one entry of a vendor-private
   type, or one whose out-of-line value lies past the end of a truncated
   file, even when its preview is still readable; chain IFDs and the Exif

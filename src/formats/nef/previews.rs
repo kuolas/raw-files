@@ -17,10 +17,10 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::container::tiff::tags::{
+    use crate::containers::tiff::tags::{
         JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE,
     };
-    use crate::container::tiff::{Block, walk};
+    use crate::containers::tiff::{Block, walk};
     use crate::geometry::Size;
     use crate::io::Source;
     use crate::jpeg_stub::jpeg_stub;

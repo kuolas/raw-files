@@ -25,7 +25,7 @@ use super::makernote::sony;
 use super::makernote::{Cipher, Picture, Reader};
 use super::tiff_metadata::{RawStorage, Standard};
 use super::tiff_previews::Candidate;
-use crate::container::tiff::Tree;
+use crate::containers::tiff::Tree;
 use crate::entries::{Entries, Lookup};
 use crate::error::{Result, skip_damage};
 use crate::geometry::Size;

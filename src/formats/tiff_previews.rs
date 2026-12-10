@@ -57,12 +57,12 @@
 use std::collections::BTreeSet;
 use std::io::{Read, Seek};
 
-use crate::container::jpeg;
-use crate::container::tiff::tags::{
+use crate::containers::jpeg;
+use crate::containers::tiff::tags::{
     BITS_PER_SAMPLE, JPEG_TABLES, STRIP_BYTE_COUNTS, STRIP_OFFSETS, TILE_BYTE_COUNTS, TILE_LENGTH,
     TILE_OFFSETS, TILE_WIDTH,
 };
-use crate::container::tiff::{Block, Entry, Held, Ifd, Tree};
+use crate::containers::tiff::{Block, Entry, Held, Ifd, Tree};
 use crate::error::{Error, Result, skip_damage};
 use crate::geometry::Size;
 use crate::io::{Source, within};
@@ -149,7 +149,7 @@ const PICTURE_BITS: [u32; 3] = [8, 16, 32];
 const CHUNKY: u32 = 1;
 
 /// The rules of the tags the finder reads by a rule: their numbers, from
-/// [`tags`](crate::container::tiff::tags), and the shape their value must
+/// [`tags`](crate::containers::tiff::tags), and the shape their value must
 /// have to be read.
 ///
 /// Eight tags are read to find the previews, as one number each, one SHORT
@@ -180,8 +180,8 @@ const CHUNKY: u32 = 1;
 /// SHORT or LONG. To it too, a tag of another type or count is one that
 /// cannot be read, and its IFD gives no preview of pixels.
 mod rules {
-    use crate::container::tiff::tags;
-    use crate::container::tiff::{FieldType, Held, Rule};
+    use crate::containers::tiff::tags;
+    use crate::containers::tiff::{FieldType, Held, Rule};
 
     /// One unsigned number, a SHORT or a LONG.
     const NUMBER: &[FieldType] = &[FieldType::Short, FieldType::Long];
@@ -284,7 +284,7 @@ pub(crate) fn find<R: Read + Seek>(
 ///
 /// Every IFD is asked but the Exif, GPS and Interoperability IFDs, which
 /// never hold an image
-/// ([`Link::holds_no_image`](crate::container::tiff::Link::holds_no_image)).
+/// ([`Link::holds_no_image`](crate::containers::tiff::Link::holds_no_image)).
 /// An IFD that describes raw data ([`is_raw`]) is passed over with whatever
 /// it points at. So is an IFD whose role cannot be read, such as a role tag
 /// of another shape, or a BitsPerSample of more than four values: what it
@@ -930,11 +930,11 @@ fn inside(candidate: Candidate, file_len: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::container::tiff::tags::{
+    use crate::containers::tiff::tags::{
         COMPRESSION, JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, NEW_SUBFILE_TYPE,
         ORIENTATION, PHOTOMETRIC_INTERPRETATION, PLANAR_CONFIGURATION, SAMPLES_PER_PIXEL,
     };
-    use crate::container::tiff::{parse_ifd, walk};
+    use crate::containers::tiff::{parse_ifd, walk};
     use crate::error::ErrorKind;
     use crate::formats::testing::{byte_order, read};
     use crate::jpeg_stub::{jpeg_stub, stub_len};

@@ -46,8 +46,8 @@ use super::picture;
 use super::tiff_metadata::{self, Standard};
 use super::tiff_previews::{self, Candidate};
 use super::{FormatSpec, JPEG_UNCLAIMED, Parsed, embedded_xmp, resource_iim};
-use crate::container::jpeg::{Frame, Segments, mpf};
-use crate::container::tiff::walk;
+use crate::containers::jpeg::{Frame, Segments, mpf};
+use crate::containers::tiff::walk;
 use crate::entries::{Directory, Entries, Lookup};
 use crate::error::{Error, Result, skip_damage};
 use crate::format::Format;
@@ -72,7 +72,7 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Segments> {
 /// files store their raw data, not a picture to show
 /// ([`Frame::is_lossless`]).
 ///
-/// [`segments`](crate::container::jpeg::segments) keeps a frame header
+/// [`segments`](crate::containers::jpeg::segments) keeps a frame header
 /// only when neither side is zero, so a frame header that gives no size
 /// never reaches here.
 fn picture_frame(segments: &Segments) -> Option<Frame> {
@@ -269,8 +269,8 @@ fn previews<R: Read + Seek>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::container::jpeg::segments;
-    use crate::container::tiff::tags::{
+    use crate::containers::jpeg::segments;
+    use crate::containers::tiff::tags::{
         BITS_PER_SAMPLE, COLOR_SPACE, COMPRESSION, CONTRAST, CUSTOM_RENDERED, GAIN_CONTROL,
         IMAGE_LENGTH, IMAGE_WIDTH, INTEROP_INDEX, MAKE, MAKER_NOTE, METERING_MODE,
         PHOTOMETRIC_INTERPRETATION, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,

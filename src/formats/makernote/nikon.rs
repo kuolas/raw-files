@@ -377,11 +377,11 @@ const COOLPIX_PICTURE_CONTROL: u16 = 0x00BD;
 /// their own, and the files confirm none of their values (the NEF notes,
 /// section 1).
 ///
-/// [`Ifd::get`]: crate::container::tiff::Ifd::get
-/// [`Ifd::held`]: crate::container::tiff::Ifd::held
+/// [`Ifd::get`]: crate::containers::tiff::Ifd::get
+/// [`Ifd::held`]: crate::containers::tiff::Ifd::held
 mod rules {
-    use crate::container::tiff::tags;
-    use crate::container::tiff::{FieldType, Held, Rule, Text};
+    use crate::containers::tiff::tags;
+    use crate::containers::tiff::{FieldType, Held, Rule, Text};
     use crate::rational::{Rational, SignedRational};
 
     const SHORT: &[FieldType] = &[FieldType::Short];
@@ -742,8 +742,8 @@ mod tests {
         metadata_of, nikon_file, read_file, retyped, shot_info, tags_block, whole,
     };
     use super::*;
-    use crate::container::tiff::tags::MAKER_NOTE;
-    use crate::container::tiff::{self, walk};
+    use crate::containers::tiff::tags::MAKER_NOTE;
+    use crate::containers::tiff::{self, walk};
     use crate::error::ErrorKind;
     use crate::formats::tiff_metadata;
     use crate::limits::Limits;

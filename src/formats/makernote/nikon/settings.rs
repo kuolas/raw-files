@@ -85,7 +85,7 @@ use super::block::MakerNote;
 use super::crop::CropHiSpeed;
 use super::picture_control::picture_control;
 use super::rules;
-use crate::container::tiff::Ifd;
+use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::makernote::{Picture, checked_color_temperature};
 use crate::formats::tiff_metadata;
@@ -1447,12 +1447,12 @@ mod tests {
         WORLD_TIME, metadata,
     };
     use super::*;
-    use crate::container::tiff::tags::{
+    use crate::containers::tiff::tags::{
         COLOR_SPACE as EXIF_COLOR_SPACE, COMPRESSION, EXPOSURE_MODE, EXPOSURE_PROGRAM,
         FLASH as EXIF_FLASH, IMAGE_LENGTH, IMAGE_WIDTH, INTEROP_INDEX, LIGHT_SOURCE, MAKE,
         MAKER_NOTE, MODEL, PHOTOMETRIC_INTERPRETATION, WHITE_BALANCE as EXIF_WHITE_BALANCE,
     };
-    use crate::container::tiff::{self, walk};
+    use crate::containers::tiff::{self, walk};
     use crate::error::ErrorKind;
     use crate::limits::Limits;
     use crate::metadata::Metadata;
