@@ -22,7 +22,7 @@
 //! On the newest bodies the raw data can look like a preview. A lossless
 //! raw is stored as tiles of lossless JPEG, and a medium or small raw is a
 //! YCbCr image, as IFD2's JPEG is. The finder keeps them out by its test
-//! for raw data ([`is_raw`](crate::formats::tiff_previews::is_raw)), and
+//! for raw data ([`is_raw`](crate::formats::preview_finder::is_raw)), and
 //! drops a lossless frame behind it.
 //!
 //! The sizes of each body's previews, and where the SRF files and the

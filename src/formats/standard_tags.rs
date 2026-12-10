@@ -52,7 +52,7 @@ use crate::containers::tiff::tags::COLOR_SPACE;
 use crate::containers::tiff::{First, Ifd, Rule, Text, Tree};
 use crate::datetime::DateTime;
 use crate::error::{Result, skip_damage};
-use crate::formats::tiff_previews;
+use crate::formats::preview_finder;
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::metadata::Metadata;
@@ -292,7 +292,7 @@ pub(crate) struct RawStorage {
 /// the file. The
 /// owner is the Exif CameraOwnerName, a fact of the camera beside its
 /// serial number. The orientation is the preview finder's
-/// ([`tiff_previews::orientation`]). The raw bit depth, and the raw
+/// ([`preview_finder::orientation`]). The raw bit depth, and the raw
 /// compression when the data is uncompressed, are the raw data's
 /// ([`raw_data`]). A file without an Exif IFD has no capture or digitized
 /// time, serial number, owner, exposure, lens or camera settings other than
@@ -350,7 +350,7 @@ pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<S
         iim: None,
         capture_time,
         digitized_time,
-        orientation: tiff_previews::orientation(tree),
+        orientation: preview_finder::orientation(tree),
         exposure,
         camera_settings,
         // No standard tag records the camera's state.
@@ -1314,7 +1314,7 @@ struct RawData {
 /// Interoperability IFDs, which never hold an image
 /// ([`Link::holds_no_image`](crate::containers::tiff::Link::holds_no_image)).
 /// An IFD counts as raw data when the preview finder says so
-/// ([`tiff_previews::is_raw`]). One whose tags that test reads cannot be
+/// ([`preview_finder::is_raw`]). One whose tags that test reads cannot be
 /// read is passed over, as the finder passes over it. A raw IFD counts only
 /// when [`raw_size`] reads a size from it. Of those, the one with the most
 /// pixels gives the raw size, the first on a tie. The Coolpix E5700 writes
@@ -1332,7 +1332,7 @@ fn raw_data<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<Option<R
         if link.holds_no_image() {
             continue;
         }
-        if skip_damage(tiff_previews::is_raw(src, ifd))? != Some(true) {
+        if skip_damage(preview_finder::is_raw(src, ifd))? != Some(true) {
             continue;
         }
         let Some(raw) = raw_size(src, ifd)? else {
@@ -2669,7 +2669,7 @@ mod tests {
             });
             let metadata = read(&mut src, &tree).unwrap().metadata;
             assert_eq!(metadata.orientation(), orientation, "{value}");
-            assert_eq!(tiff_previews::orientation(&tree), orientation, "{value}");
+            assert_eq!(preview_finder::orientation(&tree), orientation, "{value}");
         }
     }
 
