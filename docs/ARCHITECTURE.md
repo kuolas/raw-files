@@ -36,20 +36,26 @@ down to the values every part shares:
    marker segments of a JPEG file, and Photoshop's image resources,
    which a JPEG file's APP13 segments hold. They know no camera maker
    and no format. Every read goes through `Source`, the one checked reader, in
-   `src/io.rs`. The XML reader, in `src/xml.rs`, reads the structure of
-   an XMP packet already in memory, and knows nothing of XMP.
+   `src/io.rs`.
 4. **The values**: the other public types, such as `Metadata`,
    `Preview`, `Limits` and `Error`. A program can build a `Metadata`
    without a file. A record that only one value gives is in that
-   value's folder: `src/metadata/` holds the records `Metadata` gives,
-   such as `Camera` and `Lens`. A value that several parts give or use,
-   such as `Size` or `DateTime`, stays at the root of `src/`.
+   value's folder, whichever format reader fills it in. So is a reader
+   that only one value uses:
+   - `src/metadata/` holds the records `Metadata` gives, such as
+     `Camera` and `Lens`;
+   - `src/xmp/` holds the `Rating` and the XML reader. The XML reader
+     reads the structure of a packet already in memory, and knows
+     nothing of XMP.
+
+   A value that several values give stays at the root of `src/`, such
+   as `Size`, which a `Preview` gives too, or `DateTime`, which
+   `IptcCore` gives too.
 
 A part depends only on the parts below it. So no format reader calls
-the handle, and no container knows a format reader. There are two
-exceptions, values that read themselves: `src/entries.rs` reads an
-entry's value through the container, and `src/xmp.rs` reads a packet
-through the XML reader.
+the handle, and no container knows a format reader. There is one
+exception, a value that reads itself: `src/entries.rs` reads an entry's
+value through the container.
 
 ## The files
 
@@ -61,7 +67,7 @@ adds a row.
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `datetime`, `entries`, `error`, `file`, `format`, `geometry`, `iim`, `iptc_core`, `limits`, `metadata` and the files of `metadata/`, `options`, `orientation`, `preview`, `rating`, `rational`, `tags`, `value_error`, `namespaces`, `xmp` |
+| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `datetime`, `entries`, `error`, `file`, `format`, `geometry`, `iim`, `iptc_core`, `limits`, `metadata` and the files of `metadata/`, `options`, `orientation`, `preview`, `rational`, `tags`, `value_error`, `namespaces`, `xmp`, `xmp/rating.rs` |
 | `src/options.rs` | `Options`: how a file is opened, or an XMP sidecar or an IIM block read, and under which `Limits`. | `file`, `limits`, `error`, `xmp`, `iim` |
 | `src/file.rs` | `CameraFile`: the file handle, giving the format, the previews, the metadata and the entries, and reading a preview's bytes or an entry's value, deciphered where its maker hides it through the cipher the MakerNote reader found. | `container`, `formats`, `io`, `options`, `preview`, `metadata`, `entries`, `format`, `limits`, `error`, `geometry` |
 
@@ -119,7 +125,6 @@ adds a row.
 | `src/container/tiff/robustness.rs` | Tests only: the whole TIFF reader on truncated and corrupted files, which give an error or a tree within the limits, never a panic. | `io`, `error`, `limits`, `tests/support` |
 | `src/container/jpeg/mod.rs` | The JPEG container: one walk over a stream's marker segments, the probe that sizes a preview and the walk over a JPEG file, which keeps its first frame header, its first Exif, XMP and MPF segments, and every APP13 segment of Photoshop's image resources. | `io`, `error`, `limits`, `container/tiff` (for `Block`) |
 | `src/container/jpeg/photoshop.rs` | Photoshop's image resources, which a JPEG file's APP13 segments and a TIFF file's tag 0x8649 hold: the walk over the list that finds resource 1028, the IIM block, the first where two are found, and passes every other resource by. | `error` |
-| `src/xml.rs` | The XML reader: the part of XML that XMP packets use, read into a tree of elements, attributes and text with each name's namespace resolved, iterative and bounded in depth. | `error`, `limits`, `namespaces` |
 | `src/container/jpeg/mpf.rs` | The MPF index of a JPEG file: where the large thumbnails the file holds after its first image lie, the first of each class. | `io`, `error`, `limits`, `container/tiff` |
 
 ### The values
@@ -148,13 +153,14 @@ adds a row.
 | `src/entries/names.rs` | The name of an entry's tag, from the table of `tags` for its kind of directory. | `entries`, `tags` |
 | `src/entries/skipped.rs` | `SkippedDirectory`: a directory a file links to that could not be read, with the link and the cause; and what a reader found where one of its own links leads. | `entries`, `error` |
 | `src/tags.rs` | `tags`: a constant for each tag `Entry::name` has a name for, one module per kind of directory, each row giving the constant and its name at once. | — |
-| `src/xmp.rs` | `Xmp`, `XmpProperty`, `XmpValue`, `XmpForm` and `XmpArrayKind`: every property of an XMP packet in XMP Part 1's data model, each named by namespace URI and local name, built through `with_…` methods or read from a packet's bytes; the rating and the label read from it, and its IPTC Core values kept beside its properties. | `namespaces`, `rating`, `iptc_core`, `xml`, `xmp/rdf.rs`, `xmp/iptc_core.rs`, `error`, `limits` |
+| `src/xmp.rs` | `Xmp`, `XmpProperty`, `XmpValue`, `XmpForm` and `XmpArrayKind`: every property of an XMP packet in XMP Part 1's data model, each named by namespace URI and local name, built through `with_…` methods or read from a packet's bytes; the rating and the label read from it, and its IPTC Core values kept beside its properties. | `namespaces`, `xmp/rating.rs`, `iptc_core`, `xmp/xml.rs`, `xmp/rdf.rs`, `xmp/iptc_core.rs`, `error`, `limits` |
+| `src/xmp/iptc_core.rs` | IPTC Core's values read from a packet's properties, each from its property alone: a text, a list, a language alternative, the contact info's structure or a date. | `xmp`, `iptc_core`, `datetime`, `namespaces` |
+| `src/xmp/rating.rs` | `Rating`: the rating XMP records, rejected, unrated or a number of stars kept as written, and its read from `xmp:Rating`'s text. | `rational`, `value_error`, `xmp` (for XML's white space) |
+| `src/xmp/rdf.rs` | The RDF walk: the properties of a packet read from the XML reader's tree by XMP Part 1's rules, a property that breaks them left out, every value counted against the cap. | `xmp`, `xmp/xml.rs`, `namespaces`, `error`, `limits` |
+| `src/xmp/xml.rs` | The XML reader: the part of XML that XMP packets use, read into a tree of elements, attributes and text with each name's namespace resolved, iterative and bounded in depth. | `error`, `limits`, `namespaces` |
 | `src/iim.rs` | `Iim` and `IimDataset`: every dataset of an IPTC block, IIM 4.2's record, dataset number and bytes, in the block's order, read from the block's bytes or built through `with_dataset`; its IPTC Core values kept beside its datasets. | `error`, `limits`, `iptc_core`, `iim/iptc_core.rs` |
 | `src/iim/iptc_core.rs` | IPTC Core's values read from a block's datasets, each from the dataset IPTC 2025.1 names: a text, a list, a language alternative of one text, the two references' fields, or the date and time. | `iim`, `iptc_core`, `datetime`, `xmp` (for `clean`) |
 | `src/iptc_core.rs` | `IptcCore`, `CreatorContactInfo`, `LanguageAlternative` and its iterator: the IPTC Photo Metadata Standard's Core properties under the IPTC's names, from one source, each built through `with_…` methods. | `datetime` |
-| `src/xmp/iptc_core.rs` | IPTC Core's values read from a packet's properties, each from its property alone: a text, a list, a language alternative, the contact info's structure or a date. | `xmp`, `iptc_core`, `datetime`, `namespaces` |
-| `src/rating.rs` | `Rating`: the rating XMP records, rejected, unrated or a number of stars kept as written, and its read from `xmp:Rating`'s text. | `rational`, `value_error`, `xmp` (for XML's white space) |
-| `src/xmp/rdf.rs` | The RDF walk: the properties of a packet read from the XML reader's tree by XMP Part 1's rules, a property that breaks them left out, every value counted against the cap. | `xmp`, `xml`, `namespaces`, `error`, `limits` |
 | `src/namespaces.rs` | `namespaces`: the URIs of the XMP namespaces of the rating, the label, IPTC Core and the qualifiers `xml:lang` and `rdf:type`, one constant each, cited to its standard. | — |
 | `src/format.rs` | `Format`: the camera file formats the library reads, NEF, ARW, JPEG and TIFF, with their names, extensions and whether each holds raw data. | — |
 
@@ -202,7 +208,7 @@ adds a row.
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/fuzzing.rs` | The entry points of the fuzz targets in `fuzz/`: each reads arbitrary bytes through a reader, through the file handle as a caller would, as an XMP packet, an IIM block or a list of Photoshop's image resources, or as records a maker hides, or as Nikon's plain record of menu settings or a Z body's menu block. | `io`, `container`, `entries`, `formats` (for the ciphers', the menu settings' and the menu block's entries), `geometry`, `metadata/focus.rs`, `limits`, `metadata/location.rs`, `datetime`, `metadata`, `options`, `rational`, `metadata/camera_settings.rs`, `rating`, `xmp`, `iim`, `iptc_core` |
+| `src/fuzzing.rs` | The entry points of the fuzz targets in `fuzz/`: each reads arbitrary bytes through a reader, through the file handle as a caller would, as an XMP packet, an IIM block or a list of Photoshop's image resources, or as records a maker hides, or as Nikon's plain record of menu settings or a Z body's menu block. | `io`, `container`, `entries`, `formats` (for the ciphers', the menu settings' and the menu block's entries), `geometry`, `metadata/focus.rs`, `limits`, `metadata/location.rs`, `datetime`, `metadata`, `options`, `rational`, `metadata/camera_settings.rs`, `xmp/rating.rs`, `xmp`, `iim`, `iptc_core` |
 | `fuzz/` | The fuzz targets and their committed seed inputs: a separate crate, never published, each target one call into `src/fuzzing.rs`. | the library, `libfuzzer-sys` |
 
 ## How a file is read

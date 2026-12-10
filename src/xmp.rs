@@ -24,9 +24,19 @@
 //!
 //! Every value can be built without a packet, for a caller's tests, as
 //! every record of raw-files can.
+//!
+//! What reads a packet is in this module's folder, in the order a packet
+//! goes through it:
+//!
+//! - [`xml`] reads the XML into a tree;
+//! - [`rdf`] reads the tree's properties;
+//! - [`iptc_core`] reads the IPTC Core values from them, and [`rating`]
+//!   the rating.
 
 mod iptc_core;
+pub(crate) mod rating;
 mod rdf;
+mod xml;
 
 use std::fmt;
 use std::io::Read;
@@ -35,8 +45,7 @@ use std::path::Path;
 use crate::error::{Error, Result};
 use crate::iptc_core::{self as iptc, IptcCore};
 use crate::limits::Limits;
-use crate::rating::Rating;
-use crate::xml;
+use rating::Rating;
 
 /// Every property of an XMP packet, in XMP Part 1's data model.
 ///

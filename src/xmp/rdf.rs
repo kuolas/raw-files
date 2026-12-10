@@ -72,7 +72,7 @@ use super::{Xmp, XmpArrayKind, XmpForm, XmpProperty, XmpValue};
 use crate::error::{Error, Result};
 use crate::limits::Limits;
 use crate::namespaces::{RDF, XML};
-use crate::xml::{self, Attribute, Child, Children, Document, Element};
+use crate::xmp::xml::{self, Attribute, Child, Children, Document, Element};
 
 /// The namespace of the `x:xmpmeta` element (XMP Part 1, §7.3.3).
 const XMP_META: &str = "adobe:ns:meta/";

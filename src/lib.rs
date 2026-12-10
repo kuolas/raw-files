@@ -444,7 +444,6 @@ pub mod namespaces;
 mod options;
 mod orientation;
 mod preview;
-mod rating;
 mod rational;
 // The README's code samples, compiled by `cargo test` and run where they
 // open no file: only a doc-test build sees this module, so it is never part
@@ -474,7 +473,6 @@ mod tiff_picture;
 #[cfg(test)]
 mod testing;
 mod value_error;
-mod xml;
 mod xmp;
 
 pub use datetime::DateTime;
@@ -512,7 +510,7 @@ pub use metadata::{Exposure, Metadata, SubjectDistance};
 pub use options::Options;
 pub use orientation::Orientation;
 pub use preview::{Preview, PreviewFormat};
-pub use rating::Rating;
 pub use rational::{Rational, SignedRational};
 pub use value_error::ValueError;
+pub use xmp::rating::Rating;
 pub use xmp::{Xmp, XmpArrayKind, XmpForm, XmpProperty, XmpValue};
