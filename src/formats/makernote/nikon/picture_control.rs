@@ -27,7 +27,7 @@
 //! fields (`docs/formats/nef/makernote-and-metadata.md`, section 8.11).
 
 use crate::entries::clean_text;
-use crate::metadata::camera_settings::{
+use crate::metadata::camera_settings::picture_style::{
     PictureControl, PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
     PictureControlValue,
 };

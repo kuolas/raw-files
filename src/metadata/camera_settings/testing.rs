@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What the unit tests of `camera_settings.rs` and of the files of its
-//! folder share: a white balance with every part set.
+//! folder share: a white balance and a Picture Control with every part
+//! set, and a Picture Control value in steps.
 
+use super::picture_style::{
+    PictureControl, PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
+    PictureControlValue,
+};
 use super::white_balance::{FluorescentLamp, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode};
 use crate::testing::signed_fraction;
 
@@ -20,5 +25,34 @@ pub(super) fn nikon_white_balance() -> WhiteBalance {
         }),
         preset_slot: Some(2),
         fluorescent_lamp: Some(FluorescentLamp::CoolWhite),
+    }
+}
+
+/// `numerator` over `denominator` steps of a Picture Control value.
+pub(super) fn steps(numerator: i32, denominator: i32) -> PictureControlValue {
+    PictureControlValue::Steps(signed_fraction(numerator, denominator))
+}
+
+/// A Picture Control with every part set, each value different from
+/// the others and from what the builders set in the tests that use it.
+/// No record holds quick adjust beside Quick sharp, nor a toning beside
+/// a color control's saturation.
+pub(super) fn full_control() -> PictureControl {
+    PictureControl {
+        name: Some("VIVID-KR".into()),
+        base: Some("VIVID".into()),
+        adjustment: Some(PictureControlAdjustment::FullControl),
+        quick_adjust: Some(steps(1, 1)),
+        quick_sharp: Some(steps(2, 1)),
+        sharpening: Some(steps(20, 4)),
+        mid_range_sharpening: Some(steps(14, 4)),
+        clarity: Some(steps(8, 4)),
+        contrast: Some(PictureControlValue::Auto),
+        brightness: Some(steps(-4, 4)),
+        saturation: Some(steps(3, 4)),
+        hue: Some(steps(-1, 4)),
+        filter_effect: Some(PictureControlFilterEffect::Red),
+        toning: Some(PictureControlToning::Sepia),
+        toning_saturation: Some(steps(5, 4)),
     }
 }

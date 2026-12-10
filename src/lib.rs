@@ -512,6 +512,10 @@ pub use metadata::camera_settings::image_area::{ApsCCapture, ImageArea};
 pub use metadata::camera_settings::image_quality::{
     ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize,
 };
+pub use metadata::camera_settings::picture_style::{
+    CreativeLook, CreativeStyle, PictureControl, PictureControlAdjustment,
+    PictureControlFilterEffect, PictureControlToning, PictureControlValue, PictureStyle,
+};
 pub use metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 pub use metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 pub use metadata::camera_settings::white_balance::{
@@ -519,12 +523,9 @@ pub use metadata::camera_settings::white_balance::{
 };
 pub use metadata::camera_settings::{
     ActiveDLighting, AutoDistortionControl, AutoHdr, AutoHdrExposureDifference, CameraSettings,
-    CreativeLook, CreativeStyle, DRangeOptimizer, DiffractionCompensation, DistortionCorrection,
-    DynamicRangeOptimization, Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength,
-    HighDynamicRange, HighIsoNoiseReduction, LensCompensation, PictureControl,
-    PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
-    PictureControlValue, PictureStyle, Scene, SceneSelection, VignetteControl,
-    VignettingCorrection,
+    DRangeOptimizer, DiffractionCompensation, DistortionCorrection, DynamicRangeOptimization, Hdr,
+    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
+    LensCompensation, Scene, SceneSelection, VignetteControl, VignettingCorrection,
 };
 pub use metadata::camera_state::CameraState;
 pub use metadata::exposure::{Exposure, SubjectDistance};
