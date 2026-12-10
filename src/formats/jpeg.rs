@@ -278,12 +278,13 @@ mod tests {
     use crate::entries::Directory;
     use crate::error::ErrorKind;
     use crate::jpeg_builder::JpegBuilder;
+    use crate::metadata::camera_settings::CameraSettings;
+    use crate::metadata::camera_settings::exif_processing::{
+        Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
+    };
     use crate::metadata::camera_settings::exposure_control::MeteringMode;
     use crate::metadata::camera_settings::focusing::FocusMode;
     use crate::metadata::camera_settings::image_quality::ColorSpace;
-    use crate::metadata::camera_settings::{
-        CameraSettings, Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
-    };
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{ORDERS, Order, TiffBuilder};
     use std::io::Cursor;

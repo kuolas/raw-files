@@ -107,10 +107,11 @@ mod tests {
     };
     use crate::entries::Directory;
     use crate::formats::testing::{file, read};
-    use crate::metadata::camera_settings::focusing::FocusMode;
-    use crate::metadata::camera_settings::{
-        CameraSettings, Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
+    use crate::metadata::camera_settings::CameraSettings;
+    use crate::metadata::camera_settings::exif_processing::{
+        Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
     };
+    use crate::metadata::camera_settings::focusing::FocusMode;
     use crate::tiff_builder::{IfdId, TiffBuilder};
     use crate::tiff_picture;
 

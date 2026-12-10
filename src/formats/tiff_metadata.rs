@@ -59,15 +59,16 @@ use crate::io::Source;
 use crate::metadata::Metadata;
 use crate::metadata::authorship::Authorship;
 use crate::metadata::camera::Camera;
+use crate::metadata::camera_settings::CameraSettings;
+use crate::metadata::camera_settings::exif_processing::{
+    Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
+};
 use crate::metadata::camera_settings::exposure_control::{ExposureProgram, MeteringMode};
 use crate::metadata::camera_settings::flash::{Flash, FlashMode};
 use crate::metadata::camera_settings::image_quality::{ColorSpace, RawCompression};
 use crate::metadata::camera_settings::shutter_release::Bracketing;
 use crate::metadata::camera_settings::white_balance::{
     FluorescentLamp, WhiteBalance, WhiteBalanceMode,
-};
-use crate::metadata::camera_settings::{
-    CameraSettings, Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
 };
 use crate::metadata::camera_state::CameraState;
 use crate::metadata::exposure::{Exposure, SubjectDistance};
