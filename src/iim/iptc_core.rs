@@ -11,7 +11,7 @@
 use crate::datetime::DateTime;
 use crate::iim::IimDataset;
 use crate::iptc_core::{IptcCore, LanguageAlternative};
-use crate::text::clean;
+use crate::text::{clean, clean_lossy};
 
 /// The application record, which holds every dataset IPTC Core reads.
 const RECORD: u8 = 2;
@@ -66,11 +66,11 @@ pub(super) fn read(datasets: &[IimDataset]) -> IptcCore {
 }
 
 /// The text of a dataset's bytes, cleaned as every text of the metadata
-/// is: the bytes that are not UTF-8 become U+FFFD, whether or not the
-/// block declares UTF-8, then the text is cut at its first NUL, with the
-/// spaces at either end dropped. `None` when nothing is left.
+/// is, cut at its first NUL with the spaces at either end dropped, and
+/// with the bytes that are not UTF-8 replaced by U+FFFD, whether or not
+/// the block declares UTF-8. `None` when nothing is left.
 fn text(bytes: &[u8]) -> Option<String> {
-    clean(&String::from_utf8_lossy(bytes)).map(str::to_owned)
+    clean_lossy(bytes)
 }
 
 /// The language alternative of one text in no named language, as IIM
@@ -246,6 +246,10 @@ mod tests {
         assert_eq!(latin1.iptc_core().city(), Some("Saint-\u{FFFD}tienne"));
         let latin1 = latin1.with_dataset(1, 90, *b"\x1B\x25\x47");
         assert_eq!(latin1.iptc_core().city(), Some("Saint-\u{FFFD}tienne"));
+        // Beside the padding too, and a sequence cut short by the NUL.
+        let iptc = read(&[(90, b" Rouen\xC9 \0"), (95, b"Normandi\xC3\0e")]);
+        assert_eq!(iptc.city(), Some("Rouen\u{FFFD}"));
+        assert_eq!(iptc.province_or_state(), Some("Normandi\u{FFFD}"));
         // Cut at the first NUL, with spaces at either end dropped; nothing
         // left is no value.
         let iptc = read(&[
