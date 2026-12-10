@@ -60,6 +60,7 @@ use std::ops::Range;
 use crate::error::{Error, Result};
 use crate::limits::Limits;
 use crate::namespaces;
+use crate::text::XML_WHITE_SPACE;
 
 /// No node: no parent, no next sibling, no first child or no namespace.
 const NONE: usize = usize::MAX;
@@ -1024,7 +1025,7 @@ fn split_name(name: &str) -> Option<(&str, &str)> {
 
 /// White space as XML counts it (§2.3, `S`).
 fn is_space(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\n' | '\r')
+    XML_WHITE_SPACE.contains(&c)
 }
 
 /// A character XML allows in a document (§2.2, `Char`).
