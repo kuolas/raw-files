@@ -511,6 +511,10 @@ pub use metadata::camera_settings::flash::{
     Flash, FlashControl, FlashMode, FlashSource, FlashSync,
 };
 pub use metadata::camera_settings::focusing::{AfFineTune, FocusAreaMode, FocusMode};
+pub use metadata::camera_settings::high_dynamic_range::{
+    AutoHdr, AutoHdrExposureDifference, Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength,
+    HighDynamicRange,
+};
 pub use metadata::camera_settings::image_area::{ApsCCapture, ImageArea};
 pub use metadata::camera_settings::image_quality::{
     ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize,
@@ -525,10 +529,9 @@ pub use metadata::camera_settings::white_balance::{
     FluorescentLamp, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 pub use metadata::camera_settings::{
-    AutoDistortionControl, AutoHdr, AutoHdrExposureDifference, CameraSettings,
-    DiffractionCompensation, DistortionCorrection, Hdr, HdrExposureDifferential, HdrSmoothing,
-    HdrStrength, HighDynamicRange, HighIsoNoiseReduction, LensCompensation, Scene, SceneSelection,
-    VignetteControl, VignettingCorrection,
+    AutoDistortionControl, CameraSettings, DiffractionCompensation, DistortionCorrection,
+    HighIsoNoiseReduction, LensCompensation, Scene, SceneSelection, VignetteControl,
+    VignettingCorrection,
 };
 pub use metadata::camera_state::CameraState;
 pub use metadata::exposure::{Exposure, SubjectDistance};

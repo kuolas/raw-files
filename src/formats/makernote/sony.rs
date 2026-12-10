@@ -90,14 +90,17 @@ use crate::metadata::camera_settings::dynamic_range_optimization::{
 };
 use crate::metadata::camera_settings::flash::FlashSource;
 use crate::metadata::camera_settings::focusing::{FocusAreaMode, FocusMode};
+use crate::metadata::camera_settings::high_dynamic_range::{
+    AutoHdr, AutoHdrExposureDifference, HighDynamicRange,
+};
 use crate::metadata::camera_settings::image_quality::{JpegQuality, RawCompression};
 use crate::metadata::camera_settings::picture_style::{CreativeLook, CreativeStyle, PictureStyle};
 use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 use crate::metadata::camera_settings::stabilization::Stabilization;
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
 use crate::metadata::camera_settings::{
-    AutoHdr, AutoHdrExposureDifference, CameraSettings, DistortionCorrection, HighDynamicRange,
-    HighIsoNoiseReduction, LensCompensation, Scene, SceneSelection, VignettingCorrection,
+    CameraSettings, DistortionCorrection, HighIsoNoiseReduction, LensCompensation, Scene,
+    SceneSelection, VignettingCorrection,
 };
 use crate::metadata::focus::{Focus, FocusOrigin, FocusPoints};
 use crate::rational::{Rational, SignedRational};

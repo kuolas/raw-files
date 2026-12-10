@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What the unit tests of `camera_settings.rs` and of the files of its
-//! folder share: a white balance and a Picture Control with every part
-//! set, and a Picture Control value in steps.
+//! folder share: a white balance, an HDR and a Picture Control with every
+//! part set, and a Picture Control value in steps.
 
+use super::high_dynamic_range::{Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength};
 use super::picture_style::{
     PictureControl, PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
     PictureControlValue,
 };
 use super::white_balance::{FluorescentLamp, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode};
+use crate::rational::Rational;
 use crate::testing::signed_fraction;
 
 /// A white balance with every part set: Nikon's auto, the temperature
@@ -25,6 +27,21 @@ pub(super) fn nikon_white_balance() -> WhiteBalance {
         }),
         preset_slot: Some(2),
         fluorescent_lamp: Some(FluorescentLamp::CoolWhite),
+    }
+}
+
+/// Nikon's HDR on, with every part set, each different from what the
+/// builders set in the tests that use it. No record holds a strength
+/// beside the other two.
+pub(super) fn full_hdr() -> Hdr {
+    Hdr {
+        on: true,
+        strength: Some(HdrStrength::ExtraHigh),
+        exposure_differential: Some(HdrExposureDifferential::Ev(Rational {
+            numerator: 2,
+            denominator: 1,
+        })),
+        smoothing: Some(HdrSmoothing::High),
     }
 }
 
