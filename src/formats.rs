@@ -59,7 +59,8 @@ use makernote::{Picture, Reader, points};
 pub(crate) use makernote::{fuzz_ciphers, fuzz_menu_block, fuzz_menu_settings};
 
 use crate::container::Structure;
-use crate::container::jpeg::{Segments, photoshop};
+use crate::container::jpeg::Segments;
+use crate::container::photoshop;
 use crate::container::tiff::tags::{DNG_VERSION, IPTC, MAKE, PHOTOSHOP, XMP};
 use crate::container::tiff::{Entry as TiffEntry, FieldType, Ifd, Link, Tree};
 use crate::entries::{Directory, Entries, Lookup};

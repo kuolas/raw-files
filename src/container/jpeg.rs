@@ -20,8 +20,9 @@
 //! - [`mpf::index`] reads the MPF segment's index: where the large
 //!   thumbnails the file holds after its first image lie, the first of
 //!   each class.
-//! - [`photoshop::iptc_block`] finds the IIM block among Photoshop's image
-//!   resources, once the segments that hold them are joined.
+//! - [`photoshop::iptc_block`](super::photoshop::iptc_block) finds the
+//!   IIM block among Photoshop's image resources, once the segments that
+//!   hold them are joined.
 //!
 //! [`probe`] and [`segments`] walk the segments in the same way, with
 //! `Walk`. It reads only inside the bytes it is given, and every step
@@ -37,7 +38,6 @@
 //! that repeat it (`docs/formats/xmp-and-iptc.md`, sections 2 and 9).
 
 pub(crate) mod mpf;
-pub(crate) mod photoshop;
 
 use std::io::{Read, Seek};
 use std::ops::Range;

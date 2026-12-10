@@ -34,9 +34,9 @@ down to the values every part shares:
 3. **The containers**, in `src/container/`. They read a file's
    structure: the header and the directories (IFDs) of a TIFF file, the
    marker segments of a JPEG file, and Photoshop's image resources,
-   which a JPEG file's APP13 segments hold. They know no camera maker
-   and no format. Every read goes through `Source`, the one checked reader, in
-   `src/io.rs`.
+   which a JPEG file's APP13 segments and a TIFF file's tag 0x8649
+   hold. They know no camera maker and no format. Every read goes
+   through `Source`, the one checked reader, in `src/io.rs`.
 4. **The values**: the other public types, such as `Metadata`,
    `Preview`, `Limits` and `Error`. A program can build a `Metadata`
    without a file.
@@ -145,8 +145,8 @@ adds a row.
 | `src/container/tiff/walk.rs` | The IFD walk inside a block: it follows the links from IFD0 and returns every IFD it finds as a `Tree`, with each link it did not follow, bounded on any input. | `io`, `error`, `limits`, `container/tiff/header.rs` (for `HEADER_LEN`), `container/tiff/tags.rs` (for `SUB_IFDS`) |
 | `src/container/tiff/robustness.rs` | Tests only: the whole TIFF reader on truncated and corrupted files, which give an error or a tree within the limits, never a panic. | `io`, `error`, `limits`, `container/tiff/walk.rs`, `tests/support` |
 | `src/container/jpeg.rs` | The JPEG container: one walk over a stream's marker segments, the probe that sizes a preview and the walk over a JPEG file, which keeps its first frame header, its first Exif, XMP and MPF segments, and every APP13 segment of Photoshop's image resources. | `io`, `error`, `limits`, `container/tiff` (for `Block`) |
-| `src/container/jpeg/photoshop.rs` | Photoshop's image resources, which a JPEG file's APP13 segments and a TIFF file's tag 0x8649 hold: the walk over the list that finds resource 1028, the IIM block, the first where two are found, and passes every other resource by. | `error` |
 | `src/container/jpeg/mpf.rs` | The MPF index of a JPEG file: where the large thumbnails the file holds after its first image lie, the first of each class. | `io`, `error`, `limits`, `container/tiff` |
+| `src/container/photoshop.rs` | Photoshop's image resources, which a JPEG file's APP13 segments and a TIFF file's tag 0x8649 hold: the walk over the list that finds resource 1028, the IIM block, the first where two are found, and passes every other resource by. | `error` |
 
 ### The values
 
