@@ -219,12 +219,13 @@ mod tests {
     };
     use crate::formats::testing::{Src, file, read};
     use crate::geometry::{Point, Size};
+    use crate::metadata::camera_settings::CameraSettings;
+    use crate::metadata::camera_settings::exif_processing::{
+        Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
+    };
     use crate::metadata::camera_settings::focusing::FocusMode;
     use crate::metadata::camera_settings::white_balance::{
         WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
-    };
-    use crate::metadata::camera_settings::{
-        CameraSettings, Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
     };
     use crate::metadata::focus::Focus;
     use crate::rational::SignedRational;

@@ -170,6 +170,7 @@ adds a row.
 | `src/metadata/camera_settings/shutter_release.rs` | `Shutter`, `ReleaseMode` and `Bracketing`: the shutter that took a picture, how it was released, and the bracketed series a picture is one of. | — |
 | `src/metadata/camera_settings/image_area.rs` | `ImageArea` and `ApsCCapture`: the part of the sensor a picture uses, and Sony's APS-C capture setting. | — |
 | `src/metadata/camera_settings/image_quality.rs` | `RawImageSize`, `RawCompression`, `JpegQuality`, `JpegCompression` and `ColorSpace`: the raw size and compression, the JPEG quality and compression, and the color space the camera was set to. | — |
+| `src/metadata/camera_settings/exif_processing.rs` | `Contrast`, `Saturation`, `Sharpness`, `SceneCaptureType` and `GainControl`: how the camera processed a picture, as Exif's tags name it. | — |
 | `src/metadata/camera_settings/testing.rs` | Tests only: the white balance with every part set that the unit tests of `metadata/camera_settings.rs` and of the files of its folder share. | `metadata/camera_settings/white_balance.rs`, `testing` |
 | `src/metadata/camera_state.rs` | `CameraState`: the state the camera was in when it took a picture, such as how many times it had released its shutter, every value optional, built through `with_…` methods. | `rational` |
 | `src/metadata/exposure.rs` | `Exposure` and `SubjectDistance`: the picture's sensitivity, exposure time, f-number, focal length and exposure bias, and how far away its subject was, every value optional, built through `with_…` methods. | `rational` |
