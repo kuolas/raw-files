@@ -85,6 +85,9 @@ use crate::geometry::{Point, Size};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::metadata::Metadata;
+use crate::metadata::camera_settings::dynamic_range_optimization::{
+    DRangeOptimizer, DynamicRangeOptimization,
+};
 use crate::metadata::camera_settings::flash::FlashSource;
 use crate::metadata::camera_settings::focusing::{FocusAreaMode, FocusMode};
 use crate::metadata::camera_settings::image_quality::{JpegQuality, RawCompression};
@@ -93,9 +96,8 @@ use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode,
 use crate::metadata::camera_settings::stabilization::Stabilization;
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
 use crate::metadata::camera_settings::{
-    AutoHdr, AutoHdrExposureDifference, CameraSettings, DRangeOptimizer, DistortionCorrection,
-    DynamicRangeOptimization, HighDynamicRange, HighIsoNoiseReduction, LensCompensation, Scene,
-    SceneSelection, VignettingCorrection,
+    AutoHdr, AutoHdrExposureDifference, CameraSettings, DistortionCorrection, HighDynamicRange,
+    HighIsoNoiseReduction, LensCompensation, Scene, SceneSelection, VignettingCorrection,
 };
 use crate::metadata::focus::{Focus, FocusOrigin, FocusPoints};
 use crate::rational::{Rational, SignedRational};

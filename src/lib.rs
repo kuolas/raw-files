@@ -500,6 +500,9 @@ pub use limits::Limits;
 pub use metadata::Metadata;
 pub use metadata::authorship::Authorship;
 pub use metadata::camera::{Camera, Make};
+pub use metadata::camera_settings::dynamic_range_optimization::{
+    ActiveDLighting, DRangeOptimizer, DynamicRangeOptimization,
+};
 pub use metadata::camera_settings::exif_processing::{
     Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
 };
@@ -522,10 +525,10 @@ pub use metadata::camera_settings::white_balance::{
     FluorescentLamp, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 pub use metadata::camera_settings::{
-    ActiveDLighting, AutoDistortionControl, AutoHdr, AutoHdrExposureDifference, CameraSettings,
-    DRangeOptimizer, DiffractionCompensation, DistortionCorrection, DynamicRangeOptimization, Hdr,
-    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
-    LensCompensation, Scene, SceneSelection, VignetteControl, VignettingCorrection,
+    AutoDistortionControl, AutoHdr, AutoHdrExposureDifference, CameraSettings,
+    DiffractionCompensation, DistortionCorrection, Hdr, HdrExposureDifferential, HdrSmoothing,
+    HdrStrength, HighDynamicRange, HighIsoNoiseReduction, LensCompensation, Scene, SceneSelection,
+    VignetteControl, VignettingCorrection,
 };
 pub use metadata::camera_state::CameraState;
 pub use metadata::exposure::{Exposure, SubjectDistance};
