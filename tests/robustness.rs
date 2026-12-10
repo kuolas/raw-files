@@ -73,8 +73,10 @@
 //! ([`stripped_jpeg_unread`]) and checks are zeros: every segment header,
 //! every IFD, every value a reader reads, the MPF segment and every stub
 //! are still overwritten. That keeps the seven files to about two minutes
-//! in a debug build, most of the run; overwriting every byte of three of
-//! the Z 9 files alone took more than two minutes.
+//! of work in a debug build, most of the run; overwriting every byte of
+//! three of the Z 9 files alone took more than two minutes. The work is
+//! cut into chunks that the machine's threads share ([`sweep`]), so on a
+//! machine of many threads the run takes seconds.
 //!
 //! Every other file is swept whole: the three stripped Z 9 NEF files are
 //! 4,270 bytes each and the two D600 frames' NEF files 2,452 bytes each,
@@ -90,8 +92,11 @@ mod support;
 
 use std::fmt::Write as _;
 use std::hint::black_box;
+use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::panic;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 use raw_files::{
     CameraFile, DateTime, Entry, Focus, FocusLayout, FocusPoints, Limits, Metadata, Rational,
@@ -735,26 +740,135 @@ fn check(bytes: &[u8], what: impl Fn() -> String) -> bool {
     }
 }
 
+/// How many of a fixture's damaged files opened, and how many failed.
+#[derive(Clone, Copy, Default)]
+struct Outcomes {
+    opened: usize,
+    failed: usize,
+}
+
+impl Outcomes {
+    /// Counts one damaged file, by whether it opened.
+    fn count(&mut self, opened: bool) {
+        if opened {
+            self.opened += 1;
+        } else {
+            self.failed += 1;
+        }
+    }
+}
+
+/// How many points of a sweep one thread takes at a time: enough that
+/// handing out a chunk costs nothing beside opening its files, few
+/// enough that each of the largest fixtures is shared among the threads.
+const CHUNK: usize = 256;
+
+/// Runs `run` on every point of every fixture's sweep, a length to cut
+/// the file at or an offset to overwrite, as `points` lists them, and
+/// gives each fixture's [`Outcomes`], in the order of `fixtures`.
+///
+/// The sweeps take minutes on one thread, so they are cut into chunks of
+/// [`CHUNK`] points, which the machine's threads take in turn. Each point
+/// is damaged as it would be on one thread; only the order in which they
+/// run changes. A panic in `run`, as [`check`] raises, fails the test once
+/// every thread has finished, and the damage that caused it is in the
+/// test's output ([`a_panic_at_one_point_fails_the_sweep`]).
+fn sweep(
+    fixtures: &[Fixture],
+    points: impl Fn(&Fixture) -> Vec<usize>,
+    run: impl Fn(&Fixture, &[usize]) -> Outcomes + Sync,
+) -> Vec<Outcomes> {
+    let points: Vec<Vec<usize>> = fixtures.iter().map(points).collect();
+    let chunks: Vec<(usize, &[usize])> = points
+        .iter()
+        .enumerate()
+        .flat_map(|(fixture, points)| points.chunks(CHUNK).map(move |chunk| (fixture, chunk)))
+        .collect();
+    let next = AtomicUsize::new(0);
+    let threads = thread::available_parallelism().map_or(1, NonZeroUsize::get);
+    let opened: Vec<AtomicUsize> = fixtures.iter().map(|_| AtomicUsize::new(0)).collect();
+    let failed: Vec<AtomicUsize> = fixtures.iter().map(|_| AtomicUsize::new(0)).collect();
+    // The scope joins every worker itself, and panics when one did.
+    thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                while let Some(&(fixture, chunk)) = chunks.get(next.fetch_add(1, Ordering::Relaxed))
+                {
+                    let ran = run(&fixtures[fixture], chunk);
+                    opened[fixture].fetch_add(ran.opened, Ordering::Relaxed);
+                    failed[fixture].fetch_add(ran.failed, Ordering::Relaxed);
+                }
+            });
+        }
+    });
+    opened
+        .into_iter()
+        .zip(failed)
+        .map(|(opened, failed)| Outcomes {
+            opened: opened.into_inner(),
+            failed: failed.into_inner(),
+        })
+        .collect()
+}
+
+/// A panic at one point of a sweep fails the sweep, however many points
+/// around it pass and in whichever thread it happens.
+#[test]
+fn a_panic_at_one_point_fails_the_sweep() {
+    let fixture = Fixture {
+        name: "zeros".to_owned(),
+        bytes: vec![0; 4 * CHUNK],
+        sweep_end: 4 * CHUNK,
+        more_lengths: Vec::new(),
+        unread: Vec::new(),
+    };
+    let swept = panic::catch_unwind(|| {
+        sweep(
+            &[fixture],
+            |fixture| (0..fixture.sweep_end).collect(),
+            |_, points| {
+                assert!(
+                    !points.contains(&(2 * CHUNK + 1)),
+                    "the damage at one point"
+                );
+                Outcomes {
+                    opened: points.len(),
+                    failed: 0,
+                }
+            },
+        )
+    });
+    assert!(swept.is_err());
+}
+
 /// A file cut short anywhere, in its header, a JPEG segment, an IFD, a
 /// value, a MakerNote or a JPEG stub, opens or fails, and never panics,
 /// nor does reading what it gives.
 #[test]
 fn a_file_cut_short_opens_or_fails_without_a_panic() {
-    for fixture in fixtures() {
-        let (mut opened, mut failed) = (0, 0);
-        let lengths = (0..=fixture.sweep_end).chain(fixture.more_lengths.iter().copied());
-        for len in lengths {
-            if check(&fixture.bytes[..len], || {
+    let fixtures = fixtures();
+    let lengths = |fixture: &Fixture| {
+        (0..=fixture.sweep_end)
+            .chain(fixture.more_lengths.iter().copied())
+            .collect()
+    };
+    let outcomes = sweep(&fixtures, lengths, |fixture, lengths| {
+        let mut outcomes = Outcomes::default();
+        for &len in lengths {
+            outcomes.count(check(&fixture.bytes[..len], || {
                 format!("{} cut to {len} bytes", fixture.name)
-            }) {
-                opened += 1;
-            } else {
-                failed += 1;
-            }
+            }));
         }
+        outcomes
+    });
+    for (fixture, outcomes) in fixtures.iter().zip(outcomes) {
         // Both outcomes occur: the sweep reaches past the header and the
         // walk, into what the readers read.
-        assert!(opened > 0 && failed > 0, "{}", fixture.name);
+        assert!(
+            outcomes.opened > 0 && outcomes.failed > 0,
+            "{}",
+            fixture.name
+        );
         // Uncut, the file opens, by the same check as its cuts.
         assert!(
             check(&fixture.bytes, || fixture.name.clone()),
@@ -768,12 +882,16 @@ fn a_file_cut_short_opens_or_fails_without_a_panic() {
 /// or fails, and never panics, nor does reading what it gives.
 #[test]
 fn a_file_with_a_byte_overwritten_opens_or_fails_without_a_panic() {
-    for fixture in fixtures() {
-        let (mut opened, mut failed) = (0, 0);
+    let fixtures = fixtures();
+    let offsets = |fixture: &Fixture| {
+        (0..fixture.sweep_end)
+            .filter(|at| !fixture.unread.iter().any(|span| span.contains(at)))
+            .collect()
+    };
+    let outcomes = sweep(&fixtures, offsets, |fixture, offsets| {
+        let mut outcomes = Outcomes::default();
         let mut damaged = fixture.bytes.clone();
-        let swept = (0..fixture.sweep_end)
-            .filter(|at| !fixture.unread.iter().any(|span| span.contains(at)));
-        for at in swept {
+        for &at in offsets {
             let original = fixture.bytes[at];
             for byte in [0x00, 0xFF, !original] {
                 if byte == original {
@@ -781,15 +899,18 @@ fn a_file_with_a_byte_overwritten_opens_or_fails_without_a_panic() {
                 }
                 damaged[at] = byte;
                 let what = || format!("{} with byte {at} set to {byte:#04X}", fixture.name);
-                if check(&damaged, what) {
-                    opened += 1;
-                } else {
-                    failed += 1;
-                }
+                outcomes.count(check(&damaged, what));
             }
             damaged[at] = original;
         }
-        assert!(opened > 0 && failed > 0, "{}", fixture.name);
+        outcomes
+    });
+    for (fixture, outcomes) in fixtures.iter().zip(outcomes) {
+        assert!(
+            outcomes.opened > 0 && outcomes.failed > 0,
+            "{}",
+            fixture.name
+        );
     }
 }
 
