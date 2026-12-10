@@ -96,6 +96,9 @@ use crate::metadata::camera_settings::dynamic_range_optimization::{
 };
 use crate::metadata::camera_settings::flash::{Flash, FlashControl, FlashSource, FlashSync};
 use crate::metadata::camera_settings::focusing::{AfFineTune, FocusAreaMode, FocusMode};
+use crate::metadata::camera_settings::high_dynamic_range::{
+    Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange,
+};
 use crate::metadata::camera_settings::image_area::ImageArea;
 use crate::metadata::camera_settings::image_quality::{
     ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize,
@@ -105,9 +108,8 @@ use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode,
 use crate::metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
 use crate::metadata::camera_settings::{
-    AutoDistortionControl, CameraSettings, DistortionCorrection, Hdr, HdrExposureDifferential,
-    HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction, Scene, VignetteControl,
-    VignettingCorrection,
+    AutoDistortionControl, CameraSettings, DistortionCorrection, HighIsoNoiseReduction, Scene,
+    VignetteControl, VignettingCorrection,
 };
 use crate::rational::{Rational, SignedRational};
 
