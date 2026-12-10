@@ -58,11 +58,11 @@ use std::io::{Read, Seek};
 use super::SHOT_INFO;
 use super::cipher::{Encryption, Key, encryption, version};
 use super::shot_info::le_u32;
-use crate::camera_settings::DiffractionCompensation;
 use crate::container::tiff::Ifd;
 use crate::error::Result;
 use crate::io::Source;
-use crate::menu_settings::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
+use crate::metadata::camera_settings::DiffractionCompensation;
+use crate::metadata::menu_settings::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
 
 /// Where in ShotInfo's head the count of its offsets lies.
 const COUNT_AT: usize = 36;
@@ -1637,7 +1637,7 @@ mod tests {
     use super::*;
     use crate::container::tiff::tags::{MAKER_NOTE, MODEL, SOFTWARE};
     use crate::formats::makernote::Picture;
-    use crate::menu_settings::ALL_ITEMS;
+    use crate::metadata::menu_settings::ALL_ITEMS;
     use crate::testing::format_notes;
     use crate::tiff_builder::{Order, UNDEFINED};
     use std::collections::{BTreeMap, BTreeSet};

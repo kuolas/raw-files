@@ -42,13 +42,13 @@ use super::block::MakerNote;
 use super::metadata::CropArea;
 use super::rules;
 use crate::error::Result;
-use crate::focus::{
-    Focus, FocusLayoutPoint, FocusOrigin, FocusPoint, FocusPoints, PlacedFocusLayout, check_point,
-    scale,
-};
 use crate::formats::makernote::points::PointTable;
 use crate::geometry::{Point, Size};
 use crate::io::Source;
+use crate::metadata::focus::{
+    Focus, FocusLayoutPoint, FocusOrigin, FocusPoint, FocusPoints, PlacedFocusLayout, check_point,
+    scale,
+};
 
 /// What CropHiSpeed records of a crop
 /// ([`CROP_HI_SPEED`](super::CROP_HI_SPEED)). Its two sizes count the

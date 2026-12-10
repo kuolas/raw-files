@@ -24,8 +24,8 @@
 //! confirmed on the frames.
 
 use super::{BitOrder, ConfirmedCrop, ConfirmedJpegSize, PointTable, Provenance};
-use crate::focus::FocusLayoutPoint;
 use crate::geometry::{Point, Size};
+use crate::metadata::focus::FocusLayoutPoint;
 
 /// Every point's box, 164 by 164 pixels.
 const BOX: Size = Size {

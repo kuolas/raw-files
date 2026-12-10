@@ -660,12 +660,12 @@ mod tests {
     use crate::container::tiff::tags::{JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH};
     use crate::container::tiff::{Block, walk};
     use crate::error::{Error, ErrorKind};
-    use crate::focus::FocusLayout;
     use crate::formats::makernote::sony;
     use crate::geometry::{Point, Size};
     use crate::io::BLOCK_SIZE;
     use crate::jpeg_builder::JpegBuilder;
     use crate::jpeg_stub::jpeg_stub;
+    use crate::metadata::focus::FocusLayout;
     use crate::orientation::Orientation;
     use crate::preview::PreviewFormat;
     use crate::testing::{FAR, FailsFar};

@@ -32,11 +32,11 @@
 //! the samples that confirm it (`docs/formats/nef/makernote-and-metadata.md`,
 //! section 8.6).
 
-use crate::camera_settings::FocusAreaMode;
-use crate::focus::{Focus, FocusOrigin};
 use crate::formats::makernote::points;
 use crate::geometry::{Point, Size};
 use crate::io::ByteOrder;
+use crate::metadata::camera_settings::FocusAreaMode;
+use crate::metadata::focus::{Focus, FocusOrigin};
 
 /// What one AFInfo2 version holds and where: the shortest value that
 /// version writes, the list of area-mode codes it takes, and where it
@@ -471,7 +471,7 @@ mod tests {
     };
     use super::super::{AF_INFO2, FOCUS_MODE};
     use super::*;
-    use crate::focus::FocusPoints;
+    use crate::metadata::focus::FocusPoints;
     use crate::tiff_builder::{BYTE, IfdId, Order, TiffBuilder, UNDEFINED};
 
     /// The Coolpix A's record, version 0100: a live-view shot focused at
@@ -1186,7 +1186,7 @@ mod tests {
                 assert_eq!(settings.focus_area_mode, None, "{order:?}, {what}");
                 assert_eq!(
                     settings.focus_mode,
-                    Some(crate::camera_settings::FocusMode::Single),
+                    Some(crate::metadata::camera_settings::FocusMode::Single),
                     "{order:?}, {what}"
                 );
                 assert_eq!(metadata.focus_points(), None, "{order:?}, {what}");

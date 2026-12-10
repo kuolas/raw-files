@@ -16,22 +16,22 @@
 
 use std::io::{Cursor, Read, Seek};
 
-use crate::camera_settings::{
-    AutoHdrExposureDifference, DistortionCorrection, DynamicRangeOptimization,
-    HdrExposureDifferential, HighDynamicRange, PictureControlValue, PictureStyle, Scene,
-    VignettingCorrection,
-};
 use crate::container::jpeg::{mpf, photoshop, probe, segments};
 use crate::container::tiff::{Block, FieldType, First, Held, Rule, Text, Tree, walk};
 use crate::datetime::DateTime;
 use crate::entries::{Entries, Entry, Value};
-use crate::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
 use crate::geometry::Size;
 use crate::iim::{Iim, IimDataset};
 use crate::io::Source;
 use crate::iptc_core::IptcCore;
 use crate::limits::Limits;
-use crate::location::Location;
+use crate::metadata::camera_settings::{
+    AutoHdrExposureDifference, DistortionCorrection, DynamicRangeOptimization,
+    HdrExposureDifferential, HighDynamicRange, PictureControlValue, PictureStyle, Scene,
+    VignettingCorrection,
+};
+use crate::metadata::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
+use crate::metadata::location::Location;
 use crate::metadata::{Metadata, SubjectDistance};
 use crate::options::Options;
 use crate::rational::{Rational, SignedRational};

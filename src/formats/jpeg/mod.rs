@@ -269,10 +269,6 @@ fn previews<R: Read + Seek>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::camera_settings::{
-        CameraSettings, ColorSpace, Contrast, FocusMode, GainControl, MeteringMode, Saturation,
-        SceneCaptureType, Sharpness,
-    };
     use crate::container::jpeg::segments;
     use crate::container::tiff::tags::{
         BITS_PER_SAMPLE, COLOR_SPACE, COMPRESSION, CONTRAST, CUSTOM_RENDERED, GAIN_CONTROL,
@@ -282,6 +278,10 @@ mod tests {
     use crate::entries::Directory;
     use crate::error::ErrorKind;
     use crate::jpeg_builder::JpegBuilder;
+    use crate::metadata::camera_settings::{
+        CameraSettings, ColorSpace, Contrast, FocusMode, GainControl, MeteringMode, Saturation,
+        SceneCaptureType, Sharpness,
+    };
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{ORDERS, Order, TiffBuilder};
     use std::io::Cursor;

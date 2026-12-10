@@ -26,11 +26,11 @@
 //! The NEF notes give each version, its bodies and the offsets of its
 //! fields (`docs/formats/nef/makernote-and-metadata.md`, section 8.11).
 
-use crate::camera_settings::{
+use crate::entries::clean_text;
+use crate::metadata::camera_settings::{
     PictureControl, PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
     PictureControlValue,
 };
-use crate::entries::clean_text;
 use crate::rational::SignedRational;
 
 /// Where one of the record's layouts keeps each field, as offsets from

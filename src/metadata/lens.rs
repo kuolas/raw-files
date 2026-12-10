@@ -26,7 +26,7 @@
 //! without a camera file, through its `with_…` methods. [`Lens`]'s docs
 //! show how.
 
-use crate::camera::Make;
+use crate::metadata::camera::Make;
 use crate::rational::Rational;
 
 /// The lens a picture was taken with, as the file describes it: its maker

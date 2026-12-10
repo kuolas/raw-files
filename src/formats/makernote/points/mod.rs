@@ -47,8 +47,8 @@
 //! and their tolerance (`docs/formats/nef/autofocus-points.md`, sections 1
 //! and 2).
 
-use crate::focus::{FocusLayout, FocusLayoutPoint};
 use crate::geometry::Size;
+use crate::metadata::focus::{FocusLayout, FocusLayoutPoint};
 
 mod nikon_d600;
 
