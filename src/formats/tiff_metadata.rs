@@ -51,7 +51,6 @@ use std::io::{Read, Seek};
 use crate::container::tiff::tags::COLOR_SPACE;
 use crate::container::tiff::{First, Ifd, Rule, Text, Tree};
 use crate::datetime::DateTime;
-use crate::entries::clean_text;
 use crate::error::{Result, skip_damage};
 use crate::formats::tiff_previews;
 use crate::geometry::Size;
@@ -76,6 +75,7 @@ use crate::metadata::lens::Lens;
 use crate::metadata::location::{Altitude, Direction, Latitude, Location, Longitude, North};
 use crate::metadata::menu_settings::MenuSettings;
 use crate::rational::{Rational, SignedRational};
+use crate::text::clean_lossy;
 
 /// The rules of the standard tags this reader reads: each tag's number,
 /// from [`tags`](crate::container::tiff::tags), and the types and count its
@@ -409,12 +409,12 @@ pub(crate) fn text<R: Read + Seek>(
 }
 
 /// The text `bytes` hold, up to their first NUL, cleaned by
-/// [`clean_text`]; `None` when there are none, or when they are longer
+/// [`clean_lossy`]; `None` when there are none, or when they are longer
 /// than [`MAX_TEXT_LEN`].
 fn short_text(bytes: Option<Vec<u8>>) -> Option<String> {
     bytes
         .filter(|bytes| bytes.len() <= MAX_TEXT_LEN)
-        .and_then(|bytes| clean_text(&bytes))
+        .and_then(|bytes| clean_lossy(&bytes))
 }
 
 /// Who made the picture and what they wrote about it, from `tree`. The
@@ -464,7 +464,7 @@ fn description<R: Read + Seek>(src: &mut Source<R>, ifd0: &Ifd) -> Result<Option
     let Some(bytes) = ifd0.get(src, rules::IMAGE_DESCRIPTION)? else {
         return Ok(None);
     };
-    Ok(clean_text(&bytes).filter(|text| !PLACEHOLDER_DESCRIPTIONS.contains(&text.as_str())))
+    Ok(clean_lossy(&bytes).filter(|text| !PLACEHOLDER_DESCRIPTIONS.contains(&text.as_str())))
 }
 
 /// A comment on the picture, from the Exif IFD `exif`'s UserComment, of
@@ -485,7 +485,7 @@ fn comment<R: Read + Seek>(src: &mut Source<R>, exif: &Ifd) -> Result<Option<Str
     let Some(bytes) = exif.get(src, rules::USER_COMMENT)? else {
         return Ok(None);
     };
-    Ok(bytes.strip_prefix(ASCII_CODE).and_then(clean_text))
+    Ok(bytes.strip_prefix(ASCII_CODE).and_then(clean_lossy))
 }
 
 /// Where the picture was taken, from the GPS IFD `gps`: its position, with

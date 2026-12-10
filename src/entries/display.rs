@@ -11,7 +11,8 @@
 
 use std::fmt::{self, Write as _};
 
-use super::{Value, trim_text};
+use super::Value;
+use crate::text::trim;
 
 /// How many numbers, fractions or bytes are written when no precision is
 /// given.
@@ -135,7 +136,7 @@ fn text(f: &mut fmt::Formatter<'_>, bytes: &[u8], max: usize) -> fmt::Result {
     let mut written = 0;
     let mut total = 0;
     let mut last = None;
-    for chunk in trim_text(bytes).utf8_chunks() {
+    for chunk in trim(bytes).utf8_chunks() {
         let invalid = (!chunk.invalid().is_empty()).then_some(char::REPLACEMENT_CHARACTER);
         if written >= max {
             total += chunk.valid().chars().count() + usize::from(invalid.is_some());
