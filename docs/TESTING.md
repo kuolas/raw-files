@@ -276,6 +276,11 @@ CI runs three workflows, in
     `RUSTFLAGS="--cfg fuzzing" cargo clippy --workspace --all-targets -- -D warnings`;
   - the fuzz crate, with
     `RUSTFLAGS="--cfg fuzzing" cargo check --manifest-path fuzz/Cargo.toml`.
+
+  Last, on Linux, the job runs `scripts/check-package.sh`. The script
+  runs the unit tests and doctests from the packaged crate, the files
+  that crates.io publishes. They fail there when the package leaves out
+  a file they need.
 - **cargo (msrv)**: builds and tests the crate with Rust 1.95, the
   oldest version it supports.
 - **cargo (semver)**: [the check for breaking
