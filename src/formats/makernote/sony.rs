@@ -85,12 +85,13 @@ use crate::geometry::{Point, Size};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::metadata::Metadata;
+use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
 use crate::metadata::camera_settings::{
     AutoHdr, AutoHdrExposureDifference, Bracketing, CameraSettings, CreativeLook, CreativeStyle,
     DRangeOptimizer, DistortionCorrection, DynamicRangeOptimization, FlashSource, FocusAreaMode,
     FocusMode, HighDynamicRange, HighIsoNoiseReduction, JpegQuality, LensCompensation,
     PictureStyle, RawCompression, ReleaseMode, Scene, SceneSelection, Shutter, Stabilization,
-    VignettingCorrection, WhiteBalanceFineTune, WhiteBalanceMode,
+    VignettingCorrection,
 };
 use crate::metadata::focus::{Focus, FocusOrigin, FocusPoints};
 use crate::rational::{Rational, SignedRational};
@@ -1594,9 +1595,9 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::formats::testing::{Src, byte_order};
     use crate::metadata::camera::Camera;
+    use crate::metadata::camera_settings::white_balance::{FluorescentLamp, WhiteBalance};
     use crate::metadata::camera_settings::{
-        ApsCCapture, ColorSpace, ExposureProgram, Flash, FlashMode, FluorescentLamp, MeteringMode,
-        WhiteBalance,
+        ApsCCapture, ColorSpace, ExposureProgram, Flash, FlashMode, MeteringMode,
     };
     use crate::metadata::camera_state::CameraState;
     use crate::metadata::exposure::Exposure;

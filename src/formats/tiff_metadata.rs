@@ -59,10 +59,12 @@ use crate::io::Source;
 use crate::metadata::Metadata;
 use crate::metadata::authorship::Authorship;
 use crate::metadata::camera::Camera;
+use crate::metadata::camera_settings::white_balance::{
+    FluorescentLamp, WhiteBalance, WhiteBalanceMode,
+};
 use crate::metadata::camera_settings::{
     Bracketing, CameraSettings, ColorSpace, Contrast, ExposureProgram, Flash, FlashMode,
-    FluorescentLamp, GainControl, MeteringMode, RawCompression, Saturation, SceneCaptureType,
-    Sharpness, WhiteBalance, WhiteBalanceMode,
+    GainControl, MeteringMode, RawCompression, Saturation, SceneCaptureType, Sharpness,
 };
 use crate::metadata::camera_state::CameraState;
 use crate::metadata::exposure::{Exposure, SubjectDistance};
