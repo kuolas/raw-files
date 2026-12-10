@@ -91,14 +91,15 @@ use crate::formats::makernote::{Picture, checked_color_temperature};
 use crate::formats::tiff_metadata;
 use crate::io::Source;
 use crate::metadata::camera::BodyFacts;
+use crate::metadata::camera_settings::flash::{Flash, FlashControl, FlashSource, FlashSync};
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
 use crate::metadata::camera_settings::{
     ActiveDLighting, AfFineTune, AutoDistortionControl, Bracketing, CameraSettings, ColorSpace,
-    DistortionCorrection, DynamicRangeOptimization, Flash, FlashControl, FlashSource, FlashSync,
-    FocusAreaMode, FocusMode, Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength,
-    HighDynamicRange, HighIsoNoiseReduction, ImageArea, JpegCompression, JpegQuality, PictureStyle,
-    RawCompression, RawImageSize, ReleaseMode, Scene, Shutter, Stabilization, StabilizationMode,
-    VignetteControl, VignettingCorrection,
+    DistortionCorrection, DynamicRangeOptimization, FocusAreaMode, FocusMode, Hdr,
+    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
+    ImageArea, JpegCompression, JpegQuality, PictureStyle, RawCompression, RawImageSize,
+    ReleaseMode, Scene, Shutter, Stabilization, StabilizationMode, VignetteControl,
+    VignettingCorrection,
 };
 use crate::rational::{Rational, SignedRational};
 
@@ -1443,8 +1444,9 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::limits::Limits;
     use crate::metadata::Metadata;
+    use crate::metadata::camera_settings::flash::FlashMode;
     use crate::metadata::camera_settings::white_balance::{FluorescentLamp, WhiteBalance};
-    use crate::metadata::camera_settings::{ExposureProgram, FlashMode, PictureControlValue};
+    use crate::metadata::camera_settings::{ExposureProgram, PictureControlValue};
     use crate::testing::{FAR, FailsFar, signed_fraction};
     use crate::tiff_builder::{
         ASCII, BYTE, IfdId, Order, RawValue, SSHORT, TiffBuilder, UNDEFINED,
