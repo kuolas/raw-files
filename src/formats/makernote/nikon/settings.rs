@@ -103,15 +103,15 @@ use crate::metadata::camera_settings::image_area::ImageArea;
 use crate::metadata::camera_settings::image_quality::{
     ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize,
 };
+use crate::metadata::camera_settings::lens_corrections::{
+    AutoDistortionControl, DistortionCorrection, VignetteControl, VignettingCorrection,
+};
 use crate::metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
 use crate::metadata::camera_settings::picture_style::PictureStyle;
 use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 use crate::metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
-use crate::metadata::camera_settings::{
-    AutoDistortionControl, CameraSettings, DistortionCorrection, Scene, VignetteControl,
-    VignettingCorrection,
-};
+use crate::metadata::camera_settings::{CameraSettings, Scene};
 use crate::rational::{Rational, SignedRational};
 
 /// What the standard tags gave that the camera settings build on.
