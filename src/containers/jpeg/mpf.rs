@@ -34,7 +34,7 @@
 use std::io::{Read, Seek};
 use std::ops::Range;
 
-use crate::container::tiff::{Block, Ifd, ifd_in, parse_header};
+use crate::containers::tiff::{Block, Ifd, ifd_in, parse_header};
 use crate::error::{Result, skip_damage};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
@@ -52,7 +52,7 @@ const MP_ENTRY: u16 = 0xB002;
 /// alone, as DC-007 gives it, of any count, which the reader checks is a
 /// whole number of entries (ADR011).
 mod rules {
-    use crate::container::tiff::{FieldType, Rule};
+    use crate::containers::tiff::{FieldType, Rule};
 
     pub(super) const MP_ENTRY: Rule<Vec<u8>> = Rule::new(super::MP_ENTRY, &[FieldType::Undefined]);
 }
@@ -231,7 +231,7 @@ fn range(mpf: &Block, order: ByteOrder, entry: &[u8; ENTRY_LEN]) -> Option<Range
 mod tests {
     use super::*;
     use crate::ErrorKind;
-    use crate::container::jpeg::segments;
+    use crate::containers::jpeg::segments;
     use crate::jpeg_builder::{Built, JpegBuilder};
     use crate::testing::{FAR, FailsFar};
     use crate::tiff_builder::{ORDERS, Order};

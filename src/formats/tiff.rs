@@ -51,8 +51,8 @@ use super::picture;
 use super::tiff_metadata;
 use super::tiff_previews::{self, ListBudget};
 use super::{FormatSpec, Parsed, TIFF_UNCLAIMED, embedded_xmp, is_picture, tiff_iim};
-use crate::container::tiff::tags::XMP;
-use crate::container::tiff::{Entry, Ifd, Tree};
+use crate::containers::tiff::tags::XMP;
+use crate::containers::tiff::{Entry, Ifd, Tree};
 use crate::entries::{Entries, Lookup};
 use crate::error::{Error, Result};
 use crate::format::Format;
@@ -177,7 +177,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::container::tiff::{Block, walk};
+    use crate::containers::tiff::{Block, walk};
     use crate::error::ErrorKind;
     use crate::formats::testing;
     use crate::geometry::Size;

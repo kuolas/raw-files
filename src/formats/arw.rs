@@ -43,7 +43,7 @@ use std::io::{Read, Seek};
 use super::{
     FormatSpec, Parsed, first_ifd_is_tiled, is_dng, is_picture, make_starts_with, parse_tiff,
 };
-use crate::container::tiff::{Ifd, Tree, ifd_in};
+use crate::containers::tiff::{Ifd, Tree, ifd_in};
 use crate::entries::{Directory, Lookup, SkippedDirectory};
 use crate::error::ErrorKind;
 use crate::error::Result;
@@ -129,8 +129,8 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// The rule of the one tag this reader reads itself: IFD0's
 /// DNGPrivateData, as Sony writes it (ADR011).
 mod rules {
-    use crate::container::tiff::tags;
-    use crate::container::tiff::{FieldType, Held};
+    use crate::containers::tiff::tags;
+    use crate::containers::tiff::{FieldType, Held};
 
     pub(super) const DNG_PRIVATE_DATA: Held<[u8; 4]> =
         Held::new(tags::DNG_PRIVATE_DATA, &[FieldType::Byte]);
@@ -207,12 +207,12 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::container::tiff::tags::{
+    use crate::containers::tiff::tags::{
         BITS_PER_SAMPLE, CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL,
         MAKE, MAKER_NOTE, NEW_SUBFILE_TYPE, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,
         STRIP_BYTE_COUNTS, STRIP_OFFSETS, WHITE_BALANCE as EXIF_WHITE_BALANCE,
     };
-    use crate::container::tiff::{Block, walk};
+    use crate::containers::tiff::{Block, walk};
     use crate::entries::Value;
     use crate::formats::makernote::sony::{
         ELECTRONIC_FRONT_CURTAIN, FINE_TUNE, FOCUS_LOCATION, FOCUS_MODE, WHITE_BALANCE,

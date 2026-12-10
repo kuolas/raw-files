@@ -11,7 +11,7 @@
 //! and a Z lens; every maker; and a page of the format notes, for the
 //! tests that check a table of names against the page it is written from.
 //!
-//! It stands at the crate's top, outside `container` and `formats`, so
+//! It stands at the crate's top, outside `containers` and `formats`, so
 //! that tests of either may use it without a container module's tests
 //! depending on `formats`.
 

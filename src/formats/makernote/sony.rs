@@ -77,7 +77,7 @@ use std::io::{Read, Seek};
 use record_9050::Count;
 
 use super::{Cipher, MakerNoteBlock, Picture, Reader, checked_color_temperature};
-use crate::container::tiff::{Ifd, Rule, Tree};
+use crate::containers::tiff::{Ifd, Rule, Tree};
 use crate::entries::{Directory, Entries, Lookup};
 use crate::error::Result;
 use crate::formats::tiff_metadata::{self, RawStorage, Standard};
@@ -302,7 +302,7 @@ const SEQUENCE_NUMBER: u16 = 0xB04A;
 /// The fine-tuning's rule names SLONG alone, so that a negative value is
 /// never read as a large one.
 mod rules {
-    use crate::container::tiff::{FieldType, Held, Rule, Text};
+    use crate::containers::tiff::{FieldType, Held, Rule, Text};
     use crate::rational::SignedRational;
 
     const LONG: &[FieldType] = &[FieldType::Long];
@@ -1601,8 +1601,8 @@ fn focus_mode(code: u8) -> Option<FocusMode> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::container::tiff::tags::{MAKE, MAKER_NOTE};
-    use crate::container::tiff::{Block, ifd_in, walk};
+    use crate::containers::tiff::tags::{MAKE, MAKER_NOTE};
+    use crate::containers::tiff::{Block, ifd_in, walk};
     use crate::error::ErrorKind;
     use crate::formats::testing::{Src, byte_order};
     use crate::metadata::camera::Camera;

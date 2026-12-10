@@ -422,7 +422,7 @@ mod options;
 mod formats;
 
 // The containers, and the checked reader every read goes through.
-mod container;
+mod containers;
 mod io;
 
 // The values. `namespaces` and `tags` are the two public modules.

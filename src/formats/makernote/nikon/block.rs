@@ -57,7 +57,7 @@
 use std::io::{Read, Seek};
 
 use super::{PREVIEW_IFD, cipher, rules};
-use crate::container::tiff::{Block, Ifd, Tree, ifd_in, parse_header};
+use crate::containers::tiff::{Block, Ifd, Tree, ifd_in, parse_header};
 use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
 use crate::error::{ErrorKind, Result, skip_damage};
 use crate::formats::makernote::{Cipher, MakerNoteBlock, Picture, Reader};
@@ -396,10 +396,10 @@ mod tests {
     };
     use super::super::{ISO, Picture, SERIAL_NUMBER, metadata};
     use super::*;
-    use crate::container::tiff::tags::{
+    use crate::containers::tiff::tags::{
         JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE, MAKER_NOTE,
     };
-    use crate::container::tiff::{self, parse_ifd, walk};
+    use crate::containers::tiff::{self, parse_ifd, walk};
     use crate::entries::Value;
     use crate::formats::testing::byte_order;
     use crate::formats::tiff_metadata;

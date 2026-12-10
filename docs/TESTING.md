@@ -42,8 +42,8 @@ and runs none of them.
 | Test | What it does | How to run it |
 |---|---|---|
 | `every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg`, in `tests/local_corpus.rs` | Runs the reader over a folder of your own camera files | As [the local corpus test](#the-local-corpus-test) says |
-| `write_fuzz_seeds`, in `src/container/tiff/robustness.rs` | Writes the seeds of the `tiff_walk` fuzz target again | `cargo test write_fuzz_seeds -- --ignored` |
-| `write_fuzz_seeds`, in `src/container/jpeg.rs` | Writes the seeds of the `jpeg_probe` fuzz target again | The same command |
+| `write_fuzz_seeds`, in `src/containers/tiff/robustness.rs` | Writes the seeds of the `tiff_walk` fuzz target again | `cargo test write_fuzz_seeds -- --ignored` |
+| `write_fuzz_seeds`, in `src/containers/jpeg.rs` | Writes the seeds of the `jpeg_probe` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/cipher.rs` | Writes the seeds of the `decipher` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_settings.rs` | Writes the seeds of the `menu_settings` fuzz target again | The same command |

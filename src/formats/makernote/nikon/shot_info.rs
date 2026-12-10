@@ -41,7 +41,7 @@ use std::io::{Read, Seek};
 
 use super::SHOT_INFO;
 use super::cipher::{Encryption, Key, encryption, version};
-use crate::container::tiff::Ifd;
+use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::io::Source;
 use crate::rational::Rational;

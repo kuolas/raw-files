@@ -44,7 +44,7 @@
 
 use std::io::{Read, Seek};
 
-use crate::container::tiff::Ifd;
+use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::makernote::Cipher;
 use crate::io::Source;

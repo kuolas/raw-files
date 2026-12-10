@@ -48,8 +48,8 @@
 
 use std::io::{Read, Seek};
 
-use crate::container::tiff::tags::COLOR_SPACE;
-use crate::container::tiff::{First, Ifd, Rule, Text, Tree};
+use crate::containers::tiff::tags::COLOR_SPACE;
+use crate::containers::tiff::{First, Ifd, Rule, Text, Tree};
 use crate::datetime::DateTime;
 use crate::error::{Result, skip_damage};
 use crate::formats::tiff_previews;
@@ -78,7 +78,7 @@ use crate::rational::{Rational, SignedRational};
 use crate::text::clean_lossy;
 
 /// The rules of the standard tags this reader reads: each tag's number,
-/// from [`tags`](crate::container::tiff::tags), and the types and count its
+/// from [`tags`](crate::containers::tiff::tags), and the types and count its
 /// value must have to be read (ADR011). [`Ifd::get`] and [`Ifd::held`] read
 /// them.
 ///
@@ -88,8 +88,8 @@ use crate::text::clean_lossy;
 /// tags each have two rules, for the two forms the DNG specification allows
 /// them.
 mod rules {
-    use crate::container::tiff::tags;
-    use crate::container::tiff::{FieldType, First, Held, Rule, Text};
+    use crate::containers::tiff::tags;
+    use crate::containers::tiff::{FieldType, First, Held, Rule, Text};
     use crate::rational::{Rational, SignedRational};
 
     /// Text Exif 3.1 gives as "ASCII or UTF-8".
@@ -1312,7 +1312,7 @@ struct RawData {
 ///
 /// The IFDs are asked in the tree's order, but the Exif, GPS and
 /// Interoperability IFDs, which never hold an image
-/// ([`Link::holds_no_image`](crate::container::tiff::Link::holds_no_image)).
+/// ([`Link::holds_no_image`](crate::containers::tiff::Link::holds_no_image)).
 /// An IFD counts as raw data when the preview finder says so
 /// ([`tiff_previews::is_raw`]). One whose tags that test reads cannot be
 /// read is passed over, as the finder passes over it. A raw IFD counts only
@@ -1462,8 +1462,8 @@ mod tests {
     use crate::testing::{fraction, signed_fraction};
     // The fixtures name each tag by its number, as a file stores it; the
     // reader above names it by its rule.
-    use crate::container::tiff::tags::*;
-    use crate::container::tiff::{Block, walk};
+    use crate::containers::tiff::tags::*;
+    use crate::containers::tiff::{Block, walk};
     use crate::error::ErrorKind;
     use crate::formats::testing;
     use crate::limits::Limits;

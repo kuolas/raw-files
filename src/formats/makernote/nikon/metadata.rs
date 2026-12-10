@@ -245,13 +245,13 @@ mod tests {
         BURST_RECORD, CROP_HI_SPEED, ISO, LENS, Picture, SERIAL_NUMBER, WORLD_TIME, metadata,
     };
     use super::*;
-    use crate::container::tiff::tags::{
+    use crate::containers::tiff::tags::{
         BODY_SERIAL_NUMBER, DATE_TIME_DIGITIZED, DATE_TIME_ORIGINAL, DEFAULT_CROP_ORIGIN,
         DEFAULT_CROP_SIZE, IMAGE_LENGTH, IMAGE_WIDTH, LENS_MAKE, LENS_MODEL, LENS_SERIAL_NUMBER,
         LENS_SPECIFICATION, MAKER_NOTE, OFFSET_TIME_DIGITIZED, OFFSET_TIME_ORIGINAL,
         PHOTOGRAPHIC_SENSITIVITY, PHOTOMETRIC_INTERPRETATION, SUB_SEC_TIME_ORIGINAL,
     };
-    use crate::container::tiff::{self, walk};
+    use crate::containers::tiff::{self, walk};
     use crate::datetime::DateTime;
     use crate::error::ErrorKind;
     use crate::limits::Limits;
