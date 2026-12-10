@@ -1121,8 +1121,8 @@ mod tests {
     use super::*;
     use crate::geometry::Point;
     use crate::metadata::camera_settings::exposure_control::{ExposureProgram, MeteringMode};
+    use crate::metadata::camera_settings::image_quality::{ColorSpace, RawImageSize};
     use crate::metadata::camera_settings::shutter_release::Shutter;
-    use crate::metadata::camera_settings::{ColorSpace, RawImageSize};
     use crate::metadata::exposure::SubjectDistance;
     use crate::metadata::focus::{FocusLayoutPoint, FocusOrigin, FocusPoint};
     use crate::metadata::location::{Altitude, Direction, Latitude, Longitude, North};
