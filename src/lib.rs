@@ -505,20 +505,20 @@ pub use metadata::camera_settings::flash::{
     Flash, FlashControl, FlashMode, FlashSource, FlashSync,
 };
 pub use metadata::camera_settings::focusing::{AfFineTune, FocusAreaMode, FocusMode};
+pub use metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 pub use metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 pub use metadata::camera_settings::white_balance::{
     FluorescentLamp, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 pub use metadata::camera_settings::{
     ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdr, AutoHdrExposureDifference,
-    Bracketing, CameraSettings, ColorSpace, Contrast, CreativeLook, CreativeStyle, DRangeOptimizer,
+    CameraSettings, ColorSpace, Contrast, CreativeLook, CreativeStyle, DRangeOptimizer,
     DiffractionCompensation, DistortionCorrection, DynamicRangeOptimization, GainControl, Hdr,
     HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
     ImageArea, JpegCompression, JpegQuality, LensCompensation, PictureControl,
     PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
-    PictureControlValue, PictureStyle, RawCompression, RawImageSize, ReleaseMode, Saturation,
-    Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, VignetteControl,
-    VignettingCorrection,
+    PictureControlValue, PictureStyle, RawCompression, RawImageSize, Saturation, Scene,
+    SceneCaptureType, SceneSelection, Sharpness, VignetteControl, VignettingCorrection,
 };
 pub use metadata::camera_state::CameraState;
 pub use metadata::exposure::{Exposure, SubjectDistance};

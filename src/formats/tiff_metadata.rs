@@ -61,11 +61,12 @@ use crate::metadata::authorship::Authorship;
 use crate::metadata::camera::Camera;
 use crate::metadata::camera_settings::exposure_control::{ExposureProgram, MeteringMode};
 use crate::metadata::camera_settings::flash::{Flash, FlashMode};
+use crate::metadata::camera_settings::shutter_release::Bracketing;
 use crate::metadata::camera_settings::white_balance::{
     FluorescentLamp, WhiteBalance, WhiteBalanceMode,
 };
 use crate::metadata::camera_settings::{
-    Bracketing, CameraSettings, ColorSpace, Contrast, GainControl, RawCompression, Saturation,
+    CameraSettings, ColorSpace, Contrast, GainControl, RawCompression, Saturation,
     SceneCaptureType, Sharpness,
 };
 use crate::metadata::camera_state::CameraState;
