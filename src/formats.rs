@@ -8,8 +8,9 @@
 //! - [`detect`] takes the [`Structure`] the file's container read, and asks
 //!   only the formats of that container's list, in order. The first that
 //!   claims the file reads it.
-//! - Each format lives in its own folder (`nef/`, `arw/`, `jpeg/`,
-//!   `tiff/`) and joins its container's list with a [`FormatSpec`].
+//! - Each format is a file named for it (`nef`, `arw`, `jpeg`, `tiff`),
+//!   with its parts, if any, in the folder of the same name. It joins its
+//!   container's list with a [`FormatSpec`].
 //!   [`tiff_specs`] holds NEF, ARW and TIFF, and [`jpeg_specs`] holds JPEG.
 //! - [`parse_tiff`] reads a raw file of a format on TIFF in the steps every
 //!   such format takes, with the reader of its maker's MakerNote. NEF and

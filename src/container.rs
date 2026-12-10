@@ -12,8 +12,9 @@
 //! formats that container can hold are then asked whether the structure is
 //! theirs.
 //!
-//! Each container is a folder, even when it starts as one file, so that a
-//! container that grows never moves.
+//! Each container is a file named for it, with its parts in the folder of
+//! the same name beside it. A container that grows gains files there, and
+//! never moves.
 
 pub(crate) mod jpeg;
 pub(crate) mod tiff;

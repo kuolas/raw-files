@@ -114,7 +114,7 @@ me, Alvaro Kuolas, who maintains raw-files, as
 
 The files are generated from the fixtures in
 `src/container/tiff/robustness.rs`, the stubs in
-`src/container/jpeg/mod.rs` and the integration tests' fixtures, built in
+`src/container/jpeg.rs` and the integration tests' fixtures, built in
 code or committed in `tests/fixtures/`, through `tests/fuzz_seeds.rs`,
 and the records built by the unit tests of the Nikon cipher and of the
 readers of menu settings, never edited by hand, and a test for each folder

@@ -204,7 +204,7 @@ an MPF image past the end of the file, a lossless frame, a zero side in a
 frame header, fill bytes, a segment length below 2, an Exif segment
 behind a JFIF segment, and an export whose MakerNote frame does not fit
 its picture. Some of these are tests of the segment walk alone, in
-`src/container/jpeg/mod.rs`, and the rest open whole files, in
+`src/container/jpeg.rs`, and the rest open whole files, in
 `tests/jpeg.rs`.
 
 ### 4.2 Stripped from my own camera JPEGs

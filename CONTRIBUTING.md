@@ -481,6 +481,13 @@ A few conventions:
   fails that build until the mark is removed.
 - **New source files start with the license header:**
   `// SPDX-License-Identifier: GPL-3.0-or-later`.
+- **A module with child modules is a file named for it**, such as
+  `src/formats.rs`, beside the folder of its children, `src/formats/`.
+  No file of `src/` is named `mod.rs`, as the
+  [Rust Reference](https://doc.rust-lang.org/reference/items/modules.html#module-source-filenames)
+  encourages. Clippy's `mod_module_files` lint checks it.
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#the-layers) says which
+  folder a new file belongs in.
 - **Decisions that would surprise someone reading only the code** get a short
   Architecture Decision Record in
   [docs/architecture-decisions/](docs/architecture-decisions/README.md).
