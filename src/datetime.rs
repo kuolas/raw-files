@@ -23,7 +23,7 @@
 
 use std::fmt;
 
-use crate::text::XML_WHITE_SPACE;
+use crate::text::{XML_WHITE_SPACE, trim};
 use crate::value_error::ValueError;
 
 /// The latest year a `DateTime` may have: the last that the four digits of
@@ -370,7 +370,7 @@ impl DateTime {
             b':',
             s0,
             s1,
-        ] = cleaned(date)
+        ] = trim(date)
         else {
             return None;
         };
@@ -413,7 +413,7 @@ impl DateTime {
     /// [`new`](Self::new): an hour of 24 or a second of 60 is refused, as
     /// is any value too large for its field.
     pub(crate) fn from_gps(date: &[u8], time: [(u32, u32); 3]) -> Option<Self> {
-        let &[y0, y1, y2, y3, b':', mo0, mo1, b':', d0, d1] = cleaned(date) else {
+        let &[y0, y1, y2, y3, b':', mo0, mo1, b':', d0, d1] = trim(date) else {
             return None;
         };
         let [hours, minutes, (numerator, denominator)] = time;
@@ -463,7 +463,7 @@ impl DateTime {
     /// one value, and a part of it that cannot be read costs all of it.
     pub(crate) fn from_xmp(text: &str) -> Option<Self> {
         let text = text.trim_matches(XML_WHITE_SPACE);
-        let (head, rest) = cleaned(text.as_bytes()).split_first_chunk::<19>()?;
+        let (head, rest) = trim(text.as_bytes()).split_first_chunk::<19>()?;
         // The 19 bytes of `YYYY-MM-DDThh:mm:ss`, with the separators
         // matched in place.
         let &[
@@ -535,10 +535,10 @@ impl DateTime {
     /// value, and a part that cannot be read costs all of it, as for an
     /// XMP date.
     pub(crate) fn from_iim(date: &[u8], time: &[u8]) -> Option<Self> {
-        let &[y0, y1, y2, y3, mo0, mo1, d0, d1] = cleaned(date) else {
+        let &[y0, y1, y2, y3, mo0, mo1, d0, d1] = trim(date) else {
             return None;
         };
-        let (clock, zone) = cleaned(time).split_first_chunk::<6>()?;
+        let (clock, zone) = trim(time).split_first_chunk::<6>()?;
         let &[h0, h1, mi0, mi1, s0, s1] = clock;
         let time = Self::new(
             u16::from(two_digits(y0, y1)?) * 100 + u16::from(two_digits(y2, y3)?),
@@ -722,19 +722,6 @@ impl fmt::Display for DateTime {
     }
 }
 
-/// The text before the first NUL, or all of it when there is none, without
-/// the spaces at either end, which are padding. Only the space byte is
-/// dropped, not tabs or other blanks, and not the spaces inside the text.
-fn cleaned(text: &[u8]) -> &[u8] {
-    let text = text.split(|&b| b == 0).next().unwrap_or(text);
-    let start = text.iter().position(|&b| b != b' ').unwrap_or(text.len());
-    let end = text
-        .iter()
-        .rposition(|&b| b != b' ')
-        .map_or(start, |i| i + 1);
-    text.get(start..end).unwrap_or_default()
-}
-
 /// The number written by two ASCII digits, from 0 to 99; `None` when
 /// either byte is not an ASCII digit.
 fn two_digits(tens: u8, ones: u8) -> Option<u8> {
@@ -784,7 +771,7 @@ fn days_from_year_zero(year: u16, month: u8, day: u8) -> u32 {
 /// number of digits kept; `None` when the text, cut at its first NUL and
 /// without the spaces at either end, is not one or more ASCII digits.
 fn parse_subsec(text: &[u8]) -> Option<(u32, u8)> {
-    let digits = cleaned(text);
+    let digits = trim(text);
     if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
         return None;
     }
@@ -805,7 +792,7 @@ fn parse_subsec(text: &[u8]) -> Option<(u32, u8)> {
 /// Any hours from 00 to 99 are read: the bound of 14 hours from UTC is
 /// [`DateTime::with_offset_minutes`]'s, which the offset is given through.
 fn parse_offset(text: &[u8]) -> Option<i16> {
-    let &[sign, h0, h1, b':', m0, m1] = cleaned(text) else {
+    let &[sign, h0, h1, b':', m0, m1] = trim(text) else {
         return None;
     };
     let sign = match sign {

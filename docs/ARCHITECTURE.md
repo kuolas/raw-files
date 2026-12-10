@@ -158,7 +158,7 @@ adds a row.
 | `src/orientation.rs` | `Orientation`: what a viewer must do to the stored pixels to show the image upright, from the Exif tag's eight values. | — |
 | `src/geometry.rs` | `Size` and `Point`, in pixels as stored: a width and height, a position from the left and top, and whether two sizes have one shape. | — |
 | `src/text.rs` | The rules of text that values in several folders share: a text cleaned, cut at its first NUL with the spaces at either end dropped, from a `str` or from bytes; and XML's white space. | — |
-| `src/datetime.rs` | `DateTime`: the time a camera's clock showed, always a real date and time, with the fraction of a second and the UTC offset when recorded; read from Exif's texts, GPS's fields, an XMP date or IIM's date and time. | `value_error`, `text` (for XML's white space) |
+| `src/datetime.rs` | `DateTime`: the time a camera's clock showed, always a real date and time, with the fraction of a second and the UTC offset when recorded; read from Exif's texts, GPS's fields, an XMP date or IIM's date and time. | `value_error`, `text` (for `trim` and XML's white space) |
 | `src/rational.rs` | `Rational` and `SignedRational`: a fraction exactly as the file stored it, with its reduction to lowest terms and its value as a decimal. | `value_error` |
 | `src/metadata.rs` | `Metadata`: what the camera recorded about a picture, every value optional, each built without a file through `with_…` methods. | the files of `metadata/`, `datetime`, `geometry`, `iim`, `orientation`, `xmp` |
 | `src/metadata/authorship.rs` | `Authorship`: who made a picture and what they wrote about it, seven texts as the file records them, each optional, built through `with_…` methods. | — |
