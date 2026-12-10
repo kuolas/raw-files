@@ -97,14 +97,14 @@ use crate::metadata::camera_settings::image_area::ImageArea;
 use crate::metadata::camera_settings::image_quality::{
     ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize,
 };
+use crate::metadata::camera_settings::picture_style::PictureStyle;
 use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 use crate::metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
 use crate::metadata::camera_settings::{
     ActiveDLighting, AutoDistortionControl, CameraSettings, DistortionCorrection,
     DynamicRangeOptimization, Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength,
-    HighDynamicRange, HighIsoNoiseReduction, PictureStyle, Scene, VignetteControl,
-    VignettingCorrection,
+    HighDynamicRange, HighIsoNoiseReduction, Scene, VignetteControl, VignettingCorrection,
 };
 use crate::rational::{Rational, SignedRational};
 
@@ -1449,9 +1449,9 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::limits::Limits;
     use crate::metadata::Metadata;
-    use crate::metadata::camera_settings::PictureControlValue;
     use crate::metadata::camera_settings::exposure_control::ExposureProgram;
     use crate::metadata::camera_settings::flash::FlashMode;
+    use crate::metadata::camera_settings::picture_style::PictureControlValue;
     use crate::metadata::camera_settings::white_balance::{FluorescentLamp, WhiteBalance};
     use crate::testing::{FAR, FailsFar, signed_fraction};
     use crate::tiff_builder::{
