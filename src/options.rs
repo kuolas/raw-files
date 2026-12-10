@@ -6,8 +6,8 @@ use std::fs::File;
 use std::io::{Cursor, Read, Seek};
 use std::path::Path;
 
+use crate::camera_file::CameraFile;
 use crate::error::Result;
-use crate::file::CameraFile;
 use crate::iim::Iim;
 use crate::limits::Limits;
 use crate::xmp::Xmp;
