@@ -1598,10 +1598,11 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::formats::testing::{Src, byte_order};
     use crate::metadata::camera::Camera;
+    use crate::metadata::camera_settings::ColorSpace;
     use crate::metadata::camera_settings::exposure_control::{ExposureProgram, MeteringMode};
     use crate::metadata::camera_settings::flash::{Flash, FlashMode};
+    use crate::metadata::camera_settings::image_area::ApsCCapture;
     use crate::metadata::camera_settings::white_balance::{FluorescentLamp, WhiteBalance};
-    use crate::metadata::camera_settings::{ApsCCapture, ColorSpace};
     use crate::metadata::camera_state::CameraState;
     use crate::metadata::exposure::Exposure;
     use crate::metadata::focus::FocusOrigin;
