@@ -87,13 +87,14 @@ use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::metadata::camera_settings::flash::FlashSource;
 use crate::metadata::camera_settings::focusing::{FocusAreaMode, FocusMode};
+use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 use crate::metadata::camera_settings::stabilization::Stabilization;
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
 use crate::metadata::camera_settings::{
-    AutoHdr, AutoHdrExposureDifference, Bracketing, CameraSettings, CreativeLook, CreativeStyle,
+    AutoHdr, AutoHdrExposureDifference, CameraSettings, CreativeLook, CreativeStyle,
     DRangeOptimizer, DistortionCorrection, DynamicRangeOptimization, HighDynamicRange,
-    HighIsoNoiseReduction, JpegQuality, LensCompensation, PictureStyle, RawCompression,
-    ReleaseMode, Scene, SceneSelection, Shutter, VignettingCorrection,
+    HighIsoNoiseReduction, JpegQuality, LensCompensation, PictureStyle, RawCompression, Scene,
+    SceneSelection, VignettingCorrection,
 };
 use crate::metadata::focus::{Focus, FocusOrigin, FocusPoints};
 use crate::rational::{Rational, SignedRational};
