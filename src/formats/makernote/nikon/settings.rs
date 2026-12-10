@@ -91,6 +91,9 @@ use crate::formats::makernote::{Picture, checked_color_temperature};
 use crate::formats::tiff_metadata;
 use crate::io::Source;
 use crate::metadata::camera::BodyFacts;
+use crate::metadata::camera_settings::dynamic_range_optimization::{
+    ActiveDLighting, DynamicRangeOptimization,
+};
 use crate::metadata::camera_settings::flash::{Flash, FlashControl, FlashSource, FlashSync};
 use crate::metadata::camera_settings::focusing::{AfFineTune, FocusAreaMode, FocusMode};
 use crate::metadata::camera_settings::image_area::ImageArea;
@@ -102,9 +105,9 @@ use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode,
 use crate::metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
 use crate::metadata::camera_settings::{
-    ActiveDLighting, AutoDistortionControl, CameraSettings, DistortionCorrection,
-    DynamicRangeOptimization, Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength,
-    HighDynamicRange, HighIsoNoiseReduction, Scene, VignetteControl, VignettingCorrection,
+    AutoDistortionControl, CameraSettings, DistortionCorrection, Hdr, HdrExposureDifferential,
+    HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction, Scene, VignetteControl,
+    VignettingCorrection,
 };
 use crate::rational::{Rational, SignedRational};
 
