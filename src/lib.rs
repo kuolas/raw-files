@@ -519,6 +519,7 @@ pub use metadata::camera_settings::image_area::{ApsCCapture, ImageArea};
 pub use metadata::camera_settings::image_quality::{
     ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize,
 };
+pub use metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
 pub use metadata::camera_settings::picture_style::{
     CreativeLook, CreativeStyle, PictureControl, PictureControlAdjustment,
     PictureControlFilterEffect, PictureControlToning, PictureControlValue, PictureStyle,
@@ -530,8 +531,7 @@ pub use metadata::camera_settings::white_balance::{
 };
 pub use metadata::camera_settings::{
     AutoDistortionControl, CameraSettings, DiffractionCompensation, DistortionCorrection,
-    HighIsoNoiseReduction, LensCompensation, Scene, SceneSelection, VignetteControl,
-    VignettingCorrection,
+    LensCompensation, Scene, SceneSelection, VignetteControl, VignettingCorrection,
 };
 pub use metadata::camera_state::CameraState;
 pub use metadata::exposure::{Exposure, SubjectDistance};

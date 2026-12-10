@@ -115,8 +115,9 @@
 //! Each kind of setting has a file of its own in this module's folder, with
 //! its types: [`dynamic_range_optimization`], [`exif_processing`],
 //! [`exposure_control`], [`flash`], [`focusing`], [`high_dynamic_range`],
-//! [`image_area`], [`image_quality`], [`picture_style`],
-//! [`shutter_release`], [`stabilization`] and [`white_balance`].
+//! [`image_area`], [`image_quality`], [`noise_reduction`],
+//! [`picture_style`], [`shutter_release`], [`stabilization`] and
+//! [`white_balance`].
 
 pub(crate) mod dynamic_range_optimization;
 pub(crate) mod exif_processing;
@@ -126,6 +127,7 @@ pub(crate) mod focusing;
 pub(crate) mod high_dynamic_range;
 pub(crate) mod image_area;
 pub(crate) mod image_quality;
+pub(crate) mod noise_reduction;
 pub(crate) mod picture_style;
 pub(crate) mod shutter_release;
 pub(crate) mod stabilization;
@@ -143,6 +145,7 @@ use focusing::{AfFineTune, FocusAreaMode, FocusMode};
 use high_dynamic_range::HighDynamicRange;
 use image_area::{ApsCCapture, ImageArea};
 use image_quality::{ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize};
+use noise_reduction::HighIsoNoiseReduction;
 use picture_style::PictureStyle;
 use shutter_release::{Bracketing, ReleaseMode, Shutter};
 use stabilization::Stabilization;
@@ -2311,97 +2314,6 @@ impl CameraSettings {
     }
 }
 
-/// How strongly the camera reduced the noise of pictures taken at high
-/// sensitivities, in its maker's steps, which one list holds for both
-/// makers, as their menus name the setting alike, High ISO NR:
-///
-/// - Nikon's steps: [`Off`](Self::Off), [`Minimal`](Self::Minimal),
-///   [`Low`](Self::Low), [`MediumLow`](Self::MediumLow),
-///   [`Normal`](Self::Normal), [`MediumHigh`](Self::MediumHigh) and
-///   [`High`](Self::High);
-/// - Sony's steps: [`Off`](Self::Off), [`Low`](Self::Low),
-///   [`Normal`](Self::Normal), [`High`](Self::High) and
-///   [`Auto`](Self::Auto).
-///
-/// The D600's manual offers high, normal, low and off, and says that under
-/// off the camera still reduces noise at high sensitivities, by less than
-/// under low. Sony's SLT-A99 manual offers normal, low and off. Nikon's
-/// minimal step follows off as the documentation numbers Nikon's codes, 0
-/// and 1; which of the two reduces more is not known.
-///
-/// A maker's code is named where it is in a list that its published
-/// documentation gives and that the measured files agree with, as the
-/// [decision to read the metadata from the standard tags](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr011-metadata-from-standard-tags.md)
-/// says; any other code gives `None`.
-///
-/// `HighIsoNoiseReduction` is `#[non_exhaustive]`, so match on it with a
-/// wildcard arm. The steps are listed from the weakest to the strongest,
-/// as the documentation numbers each maker's codes, then auto, so that
-/// each maker's ladder runs in that order, and
-/// `HighIsoNoiseReduction` orders as they are listed. A new step is added
-/// where its maker's ladder puts it, between the existing ones if need
-/// be, so two steps keep the order once observed between them. Across
-/// makers the order is only the list's: Nikon's
-/// [`Normal`](Self::Normal) and Sony's are one variant, but not the same
-/// strength. Its [`name`](Self::name)s, which `Display` writes too, are
-/// "Off", "Minimal", "Low", "Medium low", "Normal", "Medium high", "High"
-/// and "Auto".
-///
-/// # Examples
-///
-/// ```
-/// use raw_files::HighIsoNoiseReduction;
-///
-/// assert_eq!(HighIsoNoiseReduction::MediumLow.name(), "Medium low");
-/// assert_eq!(HighIsoNoiseReduction::Normal.to_string(), "Normal");
-/// assert!(HighIsoNoiseReduction::Low < HighIsoNoiseReduction::High);
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum HighIsoNoiseReduction {
-    /// Nikon's and Sony's off.
-    Off,
-    /// Nikon's minimal step, which its files of the D3200, the D600 and
-    /// the D7100 hold beside off; what sets the two apart is not known.
-    Minimal,
-    /// Nikon's and Sony's low step.
-    Low,
-    /// Nikon's medium low step.
-    MediumLow,
-    /// Nikon's and Sony's normal step.
-    Normal,
-    /// Nikon's medium high step.
-    MediumHigh,
-    /// Nikon's and Sony's high step.
-    High,
-    /// Sony's auto: the camera chose the step.
-    Auto,
-}
-
-impl HighIsoNoiseReduction {
-    /// The step's name, for an information panel, such as "Medium low";
-    /// the type's docs list them all.
-    pub fn name(self) -> &'static str {
-        match self {
-            HighIsoNoiseReduction::Off => "Off",
-            HighIsoNoiseReduction::Minimal => "Minimal",
-            HighIsoNoiseReduction::Low => "Low",
-            HighIsoNoiseReduction::MediumLow => "Medium low",
-            HighIsoNoiseReduction::Normal => "Normal",
-            HighIsoNoiseReduction::MediumHigh => "Medium high",
-            HighIsoNoiseReduction::High => "High",
-            HighIsoNoiseReduction::Auto => "Auto",
-        }
-    }
-}
-
-impl fmt::Display for HighIsoNoiseReduction {
-    /// Writes [`name`](HighIsoNoiseReduction::name).
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name())
-    }
-}
-
 /// How the camera corrected the drop in brightness toward the picture's
 /// edges, its vignetting, under its maker's own name: the variant says
 /// which maker's setting it is, and holds that setting's own type.
@@ -3864,17 +3776,6 @@ mod tests {
     // compile until it is listed here too, and the test below then fails
     // until its name is listed there.
 
-    fn all_high_iso_noise_reductions() -> [HighIsoNoiseReduction; 8] {
-        use HighIsoNoiseReduction::*;
-        let all = [Off, Minimal, Low, MediumLow, Normal, MediumHigh, High, Auto];
-        for step in all {
-            match step {
-                Off | Minimal | Low | MediumLow | Normal | MediumHigh | High | Auto => {}
-            }
-        }
-        all
-    }
-
     fn all_vignette_controls() -> [VignetteControl; 4] {
         use VignetteControl::*;
         let all = [Off, Low, Normal, High];
@@ -3963,20 +3864,6 @@ mod tests {
         // The names are stable once released: a program may show or store
         // them, so a changed one fails here.
         assert_names(
-            &all_high_iso_noise_reductions(),
-            HighIsoNoiseReduction::name,
-            &[
-                "Off",
-                "Minimal",
-                "Low",
-                "Medium low",
-                "Normal",
-                "Medium high",
-                "High",
-                "Auto",
-            ],
-        );
-        assert_names(
             &all_vignette_controls(),
             VignetteControl::name,
             &["Off", "Low", "Normal", "High"],
@@ -4031,7 +3918,6 @@ mod tests {
     fn every_enum_orders_as_its_variants_are_listed() {
         // A program may key a sorted map by these enums, and the order is
         // a promise: a variant moved, or added before the others, fails.
-        assert_ordered(&all_high_iso_noise_reductions());
         assert_ordered(&all_vignette_controls());
         assert_ordered(&all_auto_distortion_controls());
         assert_ordered(&all_lens_compensations());
