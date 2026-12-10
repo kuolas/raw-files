@@ -238,6 +238,7 @@ adds a row.
 | `tests/samples.tsv` | The real sample files the tests read when present, each pinned by its SHA-256, with its source, tier, license and URL. | — |
 | `scripts/fetch-samples.sh` | Downloads the files of `tests/samples.tsv` into `raw-samples/` and checks each SHA-256. | `tests/samples.tsv`, `curl`, `sha256sum` or `shasum` |
 | `scripts/check-series.sh` | Builds and tests every commit of a branch in a throwaway worktree, so every commit that lands on `master` is known to pass. | `git`, `cargo` |
+| `scripts/check-package.sh` | Runs the unit tests and doctests from the packaged crate, which fail when the `include` list of `Cargo.toml` leaves out a file they need. | `Cargo.toml`, `cargo`, `tar` |
 | `scripts/install-hooks.sh` | Turns on the git hooks of `.githooks/` for a checkout, and sets `pull.ff=only`. | `git` |
 | `scripts/test-hooks.sh` | Tests the `commit-msg` hook of `.githooks/` on message files and through a real `git commit`, and the `pre-push` hook through a real `git push`. | `.githooks/commit-msg`, `.githooks/pre-push`, `git`, `cargo` |
 
@@ -320,7 +321,7 @@ under `#[cfg(test)]`. So the unit tests and the integration tests share
 one copy of each, and none becomes part of the library. The `include`
 list of `Cargo.toml` names those files, and the published package
 carries no other file of `tests/support/`. So its unit tests run from
-the package.
+the package. `scripts/check-package.sh` checks that they do.
 
 The unit tests of any module may use `src/testing.rs`. Its failing
 reader lets a reader's tests tell a failure of the reader from damage in

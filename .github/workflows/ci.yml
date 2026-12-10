@@ -203,6 +203,16 @@ jobs:
         run: cargo check --manifest-path fuzz/Cargo.toml
         env:
           RUSTFLAGS: --cfg fuzzing
+      # The unit tests and doctests once more, from the packaged crate: the
+      # files that crates.io publishes. The steps above test the repository,
+      # where every file is present. From the package, the tests fail when
+      # Cargo.toml's include leaves out a file they need. The package is the
+      # same on every OS, so Linux is enough. Its build goes under the
+      # runner's temp directory rather than target/, which rust-cache saves.
+      - if: matrix.os == 'ubuntu-latest'
+        run: scripts/check-package.sh
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/target
 
   msrv:
     name: cargo (msrv)

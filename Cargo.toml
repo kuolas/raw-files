@@ -20,8 +20,9 @@ include = [
     "/src",
     # The library's unit tests compile these files of tests/support through
     # `#[path]` (`src/lib.rs`). The package carries them so that `cargo test`
-    # works from the packaged crate. The rest of tests/support serves the
-    # integration tests, which are not published.
+    # works from the packaged crate. scripts/check-package.sh checks that it
+    # does. The rest of tests/support serves the integration tests, which
+    # are not published.
     "/tests/support/jpeg_builder.rs",
     "/tests/support/jpeg_stub.rs",
     "/tests/support/tiff_builder.rs",
