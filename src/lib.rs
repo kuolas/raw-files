@@ -500,6 +500,7 @@ pub use limits::Limits;
 pub use metadata::Metadata;
 pub use metadata::authorship::Authorship;
 pub use metadata::camera::{Camera, Make};
+pub use metadata::camera_settings::exposure_control::{ExposureProgram, MeteringMode};
 pub use metadata::camera_settings::flash::{
     Flash, FlashControl, FlashMode, FlashSource, FlashSync,
 };
@@ -511,10 +512,10 @@ pub use metadata::camera_settings::white_balance::{
 pub use metadata::camera_settings::{
     ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdr, AutoHdrExposureDifference,
     Bracketing, CameraSettings, ColorSpace, Contrast, CreativeLook, CreativeStyle, DRangeOptimizer,
-    DiffractionCompensation, DistortionCorrection, DynamicRangeOptimization, ExposureProgram,
-    GainControl, Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange,
-    HighIsoNoiseReduction, ImageArea, JpegCompression, JpegQuality, LensCompensation, MeteringMode,
-    PictureControl, PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
+    DiffractionCompensation, DistortionCorrection, DynamicRangeOptimization, GainControl, Hdr,
+    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
+    ImageArea, JpegCompression, JpegQuality, LensCompensation, PictureControl,
+    PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
     PictureControlValue, PictureStyle, RawCompression, RawImageSize, ReleaseMode, Saturation,
     Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter, VignetteControl,
     VignettingCorrection,
