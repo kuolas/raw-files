@@ -500,6 +500,7 @@ pub use limits::Limits;
 pub use metadata::Metadata;
 pub use metadata::authorship::Authorship;
 pub use metadata::camera::{Camera, Make};
+pub use metadata::camera_settings::CameraSettings;
 pub use metadata::camera_settings::dynamic_range_optimization::{
     ActiveDLighting, DRangeOptimizer, DynamicRangeOptimization,
 };
@@ -528,12 +529,12 @@ pub use metadata::camera_settings::picture_style::{
     CreativeLook, CreativeStyle, PictureControl, PictureControlAdjustment,
     PictureControlFilterEffect, PictureControlToning, PictureControlValue, PictureStyle,
 };
+pub use metadata::camera_settings::scene::{Scene, SceneSelection};
 pub use metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 pub use metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 pub use metadata::camera_settings::white_balance::{
     FluorescentLamp, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
-pub use metadata::camera_settings::{CameraSettings, Scene, SceneSelection};
 pub use metadata::camera_state::CameraState;
 pub use metadata::exposure::{Exposure, SubjectDistance};
 pub use metadata::focus::{

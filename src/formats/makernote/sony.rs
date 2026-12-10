@@ -85,6 +85,7 @@ use crate::geometry::{Point, Size};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::metadata::Metadata;
+use crate::metadata::camera_settings::CameraSettings;
 use crate::metadata::camera_settings::dynamic_range_optimization::{
     DRangeOptimizer, DynamicRangeOptimization,
 };
@@ -99,10 +100,10 @@ use crate::metadata::camera_settings::lens_corrections::{
 };
 use crate::metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
 use crate::metadata::camera_settings::picture_style::{CreativeLook, CreativeStyle, PictureStyle};
+use crate::metadata::camera_settings::scene::{Scene, SceneSelection};
 use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 use crate::metadata::camera_settings::stabilization::Stabilization;
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
-use crate::metadata::camera_settings::{CameraSettings, Scene, SceneSelection};
 use crate::metadata::focus::{Focus, FocusOrigin, FocusPoints};
 use crate::rational::{Rational, SignedRational};
 

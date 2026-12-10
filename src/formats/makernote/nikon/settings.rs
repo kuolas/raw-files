@@ -91,6 +91,7 @@ use crate::formats::makernote::{Picture, checked_color_temperature};
 use crate::formats::tiff_metadata;
 use crate::io::Source;
 use crate::metadata::camera::BodyFacts;
+use crate::metadata::camera_settings::CameraSettings;
 use crate::metadata::camera_settings::dynamic_range_optimization::{
     ActiveDLighting, DynamicRangeOptimization,
 };
@@ -108,10 +109,10 @@ use crate::metadata::camera_settings::lens_corrections::{
 };
 use crate::metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
 use crate::metadata::camera_settings::picture_style::PictureStyle;
+use crate::metadata::camera_settings::scene::Scene;
 use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 use crate::metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 use crate::metadata::camera_settings::white_balance::{WhiteBalanceFineTune, WhiteBalanceMode};
-use crate::metadata::camera_settings::{CameraSettings, Scene};
 use crate::rational::{Rational, SignedRational};
 
 /// What the standard tags gave that the camera settings build on.
