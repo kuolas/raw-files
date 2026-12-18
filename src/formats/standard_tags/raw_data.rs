@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What the IFD of the raw data records: the raw size, the default crop,
+//! the bit depth and how the data is stored (ADR011). The test of a crop,
+//! [`crop`], is here too, for a crop of a format's own.
+//!
+//! What the cameras write in these tags is in the format notes:
+//! `docs/formats/nef/makernote-and-metadata.md`, section 8.4, and
+//! `docs/formats/arw/makernote-and-metadata.md`, section 9.4.
+
+use std::io::{Read, Seek};
+
+use super::{RawStorage, rules};
+use crate::containers::tiff::{Ifd, Rule, Tree};
+use crate::error::{Result, skip_damage};
+use crate::formats::preview_finder;
+use crate::geometry::Size;
+use crate::io::Source;
+use crate::rational::Rational;
+
+/// What the IFD of the raw data records, as [`raw_data`] reads it.
+#[derive(Debug)]
+pub(super) struct RawData {
+    /// The raw size: the IFD's ImageWidth and ImageLength ([`raw_size`]).
+    pub(super) size: Size,
+    /// The visible image, when the IFD records a default crop that can be
+    /// trusted ([`default_crop`]).
+    pub(super) default_crop: Option<Size>,
+    /// The bits each sample holds: the IFD's BitsPerSample, when it is one
+    /// SHORT above zero. Sony's YCbCr medium and small raws record three
+    /// values, one a sample, and have none.
+    pub(super) bit_depth: Option<u32>,
+    /// How the data is stored ([`RawStorage`]).
+    pub(super) storage: RawStorage,
+}
+
+/// What the raw data of the file whose IFDs are `tree` records
+/// ([`RawData`]). It all comes from the largest IFD that holds raw data
+/// and says how large it is, and it is `None` when no IFD does.
+///
+/// The IFDs are asked in the tree's order, but the Exif, GPS and
+/// Interoperability IFDs, which never hold an image
+/// ([`Link::holds_no_image`](crate::containers::tiff::Link::holds_no_image)).
+/// An IFD counts as raw data when the preview finder says so
+/// ([`preview_finder::is_raw`]). One whose tags that test reads cannot be
+/// read is passed over, as the finder passes over it. A raw IFD counts only
+/// when [`raw_size`] reads a size from it. Of those, the one with the most
+/// pixels gives the raw size, the first on a tie. The Coolpix E5700 writes
+/// a 656 by 484 raw image before its 2576 by 1924 one, both full-resolution
+/// (sample 4456). The crop is then that IFD's [`default_crop`], `None` when
+/// it has none, the bit depth its BitsPerSample and the storage its
+/// Compression and byte counts ([`raw_storage`]).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn raw_data<R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &Tree,
+) -> Result<Option<RawData>> {
+    let mut largest: Option<(&Ifd, Size)> = None;
+    for (link, ifd) in tree.iter() {
+        if link.holds_no_image() {
+            continue;
+        }
+        if skip_damage(preview_finder::is_raw(src, ifd))? != Some(true) {
+            continue;
+        }
+        let Some(raw) = raw_size(src, ifd)? else {
+            continue;
+        };
+        // Only a larger one replaces it, so the first wins a tie.
+        if largest.is_none_or(|(_, best)| raw.area() > best.area()) {
+            largest = Some((ifd, raw));
+        }
+    }
+    let Some((ifd, size)) = largest else {
+        return Ok(None);
+    };
+    Ok(Some(RawData {
+        size,
+        default_crop: default_crop(src, ifd, size)?,
+        bit_depth: ifd
+            .held(rules::BITS_PER_SAMPLE)
+            .and_then(|[bits]| (bits > 0).then_some(bits)),
+        storage: raw_storage(ifd),
+    }))
+}
+
+/// How the raw data `ifd` describes is stored ([`RawStorage`]): its
+/// Compression, and the byte count of its one strip. Both are held in
+/// their entries, so nothing more is read from the file: the counts of an
+/// uncompressed raw stored a row to a strip lie far into the file.
+fn raw_storage(ifd: &Ifd) -> RawStorage {
+    RawStorage {
+        compression: ifd.held(rules::COMPRESSION).map(|[code]| code),
+        strip_bytes: ifd.held(rules::STRIP_BYTE_COUNTS).map(|[bytes]| bytes),
+    }
+}
+
+/// The size of the raw data `ifd` describes: its ImageWidth and
+/// ImageLength, each of type SHORT, LONG or IFD, each its first value, read
+/// alone whatever the count. `None` when either is missing, cannot be read
+/// or is zero.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn raw_size<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Size>> {
+    let width = ifd.get(src, rules::IMAGE_WIDTH)?;
+    let height = ifd.get(src, rules::IMAGE_LENGTH)?;
+    Ok(width
+        .zip(height)
+        .filter(|&(width, height)| width > 0 && height > 0)
+        .map(|(width, height)| Size { width, height }))
+}
+
+/// The visible image of the raw data `ifd` describes, whose size is `raw`:
+/// the size its DefaultCropSize gives, when the crop can be trusted.
+///
+/// The crop needs both its DefaultCropOrigin, the column and the row where
+/// it starts, and its DefaultCropSize, its width and height. Each must be
+/// exactly two whole numbers, as [`whole_pair`] reads them, and the crop
+/// one that [`crop`] accepts. `None` otherwise, for the caller to take the
+/// raw size.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn default_crop<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd, raw: Size) -> Result<Option<Size>> {
+    let origin = (
+        rules::DEFAULT_CROP_ORIGIN,
+        rules::DEFAULT_CROP_ORIGIN_FRACTIONS,
+    );
+    let Some([x, y]) = whole_pair(src, ifd, origin)? else {
+        return Ok(None);
+    };
+    let size = (rules::DEFAULT_CROP_SIZE, rules::DEFAULT_CROP_SIZE_FRACTIONS);
+    let Some(size) = whole_pair(src, ifd, size)? else {
+        return Ok(None);
+    };
+    Ok(crop([x, y], size, raw))
+}
+
+/// The size of the crop at column `x` and row `y`, of `width` by `height`,
+/// in raw data of size `raw`, when the crop can be trusted. It can when its
+/// size is above zero and it lies inside the raw data. In each direction,
+/// the start plus the size is then at most the raw size, and a sum that
+/// overflows is outside. `None` otherwise.
+///
+/// The one test for every crop a file records, the DNG default crop here
+/// and a format's own, such as Nikon's crop area.
+pub(crate) fn crop([x, y]: [u32; 2], [width, height]: [u32; 2], raw: Size) -> Option<Size> {
+    let inside = |start: u32, length: u32, raw: u32| {
+        length > 0 && start.checked_add(length).is_some_and(|end| end <= raw)
+    };
+    (inside(x, width, raw.width) && inside(y, height, raw.height)).then_some(Size { width, height })
+}
+
+/// The two whole numbers a tag of `ifd` holds, in either form the DNG
+/// specification allows its crop tags, each with its rule:
+///
+/// - two integers of type SHORT, LONG or IFD, by the first rule of `rules`;
+/// - two fractions of type RATIONAL whose every denominator is 1, by the
+///   second.
+///
+/// `None` when the tag is missing, cannot be read, holds a fraction with
+/// another denominator, or holds other than two values, which is not read.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn whole_pair<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    (integers, fractions): (Rule<[u32; 2]>, Rule<[Rational; 2]>),
+) -> Result<Option<[u32; 2]>> {
+    if let Some(integers) = ifd.get(src, integers)? {
+        return Ok(Some(integers));
+    }
+    let Some([first, second]) = ifd.get(src, fractions)? else {
+        return Ok(None);
+    };
+    let whole = |fraction: Rational| (fraction.denominator == 1).then_some(fraction.numerator);
+    Ok(whole(first)
+        .zip(whole(second))
+        .map(|(first, second)| [first, second]))
+}
+
+#[cfg(test)]
+mod tests;
