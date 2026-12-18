@@ -207,6 +207,8 @@ from it.
   `raw_files::namespaces`: XMP, Dublin Core, XMP Rights, Photoshop,
   IPTC Core, and XML and RDF for qualifiers. The rule is the `tags`
   module's: a constant exists where raw-files reads the thing itself.
+  By the same rule, the module `raw_files::datasets` has a constant for
+  each IIM dataset raw-files reads.
 - **The first copy stands**, for every kind of repeated thing:
   - the first APP1 XMP segment, as the first Exif segment
     ([ADR014](adr014-picture-files-as-formats-of-their-own.md));

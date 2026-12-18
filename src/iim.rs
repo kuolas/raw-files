@@ -11,6 +11,9 @@
 //!
 //! - [`Iim`]: every dataset of one block, in the block's order.
 //! - [`IimDataset`]: one dataset.
+//! - [`IimKey`]: the two numbers that name a dataset.
+//!
+//! [`datasets`] has the key of each dataset raw-files reads itself.
 //!
 //! [`Iim::iptc_core`] gives the IPTC Core values a block holds, in the
 //! [`IptcCore`] type that [`Xmp::iptc_core`](crate::Xmp::iptc_core) gives
@@ -25,6 +28,9 @@
 
 mod iptc_core;
 
+use std::fmt;
+
+use crate::datasets;
 use crate::error::{Error, Result};
 use crate::iptc_core::{self as iptc, IptcCore};
 use crate::limits::Limits;
@@ -194,8 +200,7 @@ impl Iim {
                 ));
             }
             datasets.push(IimDataset {
-                record,
-                number,
+                key: IimKey { record, number },
                 bytes: data.to_vec(),
             });
             at = end;
@@ -251,7 +256,7 @@ impl Iim {
     pub fn all(&self, record: u8, number: u8) -> impl Iterator<Item = &[u8]> {
         self.datasets
             .iter()
-            .filter(move |dataset| dataset.record == record && dataset.number == number)
+            .filter(move |dataset| dataset.key == IimKey { record, number })
             .map(IimDataset::bytes)
     }
 
@@ -263,7 +268,8 @@ impl Iim {
     /// by IIM, in a 7-bit or 8-bit set of ISO 646 or ISO 4873. Editors
     /// write UTF-8 to such blocks too.
     pub fn is_utf8(&self) -> bool {
-        self.dataset(1, 90) == Some(&UTF8_DESIGNATION[..])
+        let IimKey { record, number } = datasets::CODED_CHARACTER_SET;
+        self.dataset(record, number) == Some(&UTF8_DESIGNATION[..])
     }
 
     /// The IPTC Photo Metadata Standard's Core properties this block
@@ -343,8 +349,7 @@ impl Iim {
     #[must_use]
     pub fn with_dataset(mut self, record: u8, number: u8, bytes: impl Into<Vec<u8>>) -> Self {
         self.datasets.push(IimDataset {
-            record,
-            number,
+            key: IimKey { record, number },
             bytes: bytes.into(),
         });
         self.read_iptc_core();
@@ -358,6 +363,58 @@ impl<'a> IntoIterator for &'a Iim {
 
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
+    }
+}
+
+/// The key of a dataset of an IPTC block: its record number and its
+/// dataset number, which together name what the dataset holds.
+///
+/// IIM writes both in the tag that starts every dataset (IIM 4.2, §1.5,
+/// p. 14). Record 1 is the envelope and record 2 the application record,
+/// so 2:25 is the application record's dataset 25, the keywords.
+/// [`datasets`] has a constant for each dataset raw-files reads itself;
+/// the key of any other is written out.
+///
+/// As text ([`Display`](fmt::Display)), a key is written as IIM writes
+/// it, such as `2:05` or `2:120`. That is the record number, a colon and
+/// the dataset number, in two digits at least. Keys order by record, then
+/// by dataset number.
+///
+/// Its fields are public: the standard fixes the pair, and the type keeps
+/// no rule between the two. Each is set by its name, so the two cannot be
+/// swapped unseen. There is no `Default`: IIM numbers its records from 1,
+/// so a key of two zeros names nothing.
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::{IimKey, datasets};
+///
+/// assert_eq!(datasets::OBJECT_NAME, IimKey { record: 2, number: 5 });
+/// assert_eq!(datasets::OBJECT_NAME.to_string(), "2:05");
+///
+/// // 2:63, Digital Creation Time, which raw-files does not read itself.
+/// let digitized = IimKey { record: 2, number: 63 };
+/// assert_eq!(digitized.to_string(), "2:63");
+/// assert!(digitized > datasets::OBJECT_NAME);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct IimKey {
+    /// The number of the record the dataset belongs to. Record 1 is the
+    /// envelope, which says how the block is coded. Record 2 is the
+    /// application record, which holds the picture's title, keywords and
+    /// the rest.
+    pub record: u8,
+    /// The dataset's number within its record, such as 25 for the
+    /// keywords in record 2.
+    pub number: u8,
+}
+
+impl fmt::Display for IimKey {
+    /// Writes the record number, a colon and the dataset number in two
+    /// digits at least: `2:05`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{:02}", self.record, self.number)
     }
 }
 
@@ -388,8 +445,7 @@ impl<'a> IntoIterator for &'a Iim {
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct IimDataset {
-    record: u8,
-    number: u8,
+    key: IimKey,
     bytes: Vec<u8>,
 }
 
@@ -398,13 +454,13 @@ impl IimDataset {
     /// how the block is coded, 2 for the application record, which holds
     /// the picture's title, keywords and the rest.
     pub fn record(&self) -> u8 {
-        self.record
+        self.key.record
     }
 
     /// The dataset's number within its record, such as 25 for a keyword
     /// in record 2.
     pub fn number(&self) -> u8 {
-        self.number
+        self.key.number
     }
 
     /// The data, as recorded. A text is not cleaned or decoded here:
