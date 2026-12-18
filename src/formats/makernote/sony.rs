@@ -71,6 +71,8 @@ mod lens;
 mod record_9050;
 mod record_9401;
 mod state;
+#[cfg(test)]
+mod testing;
 
 use std::io::{Read, Seek};
 
