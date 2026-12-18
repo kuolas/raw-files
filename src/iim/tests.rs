@@ -26,6 +26,26 @@ fn malformed_at(bytes: &[u8]) -> u64 {
 }
 
 #[test]
+fn a_key_is_written_as_iim_writes_it() {
+    for (record, number, written) in [
+        (2, 0, "2:00"),
+        (2, 5, "2:05"),
+        (1, 90, "1:90"),
+        (2, 120, "2:120"),
+        (255, 255, "255:255"),
+    ] {
+        assert_eq!(IimKey { record, number }.to_string(), written);
+    }
+}
+
+#[test]
+fn keys_order_by_record_then_by_number() {
+    let keys = [(1, 90), (1, 120), (2, 5), (2, 25), (2, 120), (3, 0)]
+        .map(|(record, number)| IimKey { record, number });
+    assert!(keys.windows(2).all(|pair| pair[0] < pair[1]), "{keys:?}");
+}
+
+#[test]
 fn each_dataset_is_read_in_the_blocks_order() {
     let bytes = block(&[
         dataset(1, 90, &UTF8_DESIGNATION),

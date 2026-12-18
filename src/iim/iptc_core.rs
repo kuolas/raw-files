@@ -10,58 +10,59 @@
 
 use std::borrow::Cow;
 
+use crate::datasets::{
+    BY_LINE, BY_LINE_TITLE, CAPTION_ABSTRACT, CITY, COPYRIGHT_NOTICE,
+    COUNTRY_PRIMARY_LOCATION_CODE, COUNTRY_PRIMARY_LOCATION_NAME, CREDIT, DATE_CREATED, HEADLINE,
+    KEYWORDS, OBJECT_ATTRIBUTE_REFERENCE, OBJECT_NAME, ORIGINAL_TRANSMISSION_REFERENCE,
+    PROVINCE_STATE, SOURCE, SPECIAL_INSTRUCTIONS, SUB_LOCATION, SUBJECT_REFERENCE, TIME_CREATED,
+    WRITER_EDITOR,
+};
 use crate::datetime::DateTime;
-use crate::iim::IimDataset;
+use crate::iim::{IimDataset, IimKey};
 use crate::iptc_core::{IptcCore, LanguageAlternative};
 use crate::text::{clean, clean_lossy};
 
-/// The application record, which holds every dataset IPTC Core reads.
-const RECORD: u8 = 2;
-
 /// The IPTC Core values `datasets` hold.
 pub(super) fn read(datasets: &[IimDataset]) -> IptcCore {
-    let all = |number: u8| {
-        datasets
-            .iter()
-            .filter(move |dataset| dataset.record == RECORD && dataset.number == number)
-    };
-    let first = |number: u8| all(number).next();
-    let single = |number: u8| first(number).and_then(|dataset| text(&dataset.bytes));
-    let list = |number: u8| -> Vec<String> {
-        all(number)
+    let all = |key: IimKey| datasets.iter().filter(move |dataset| dataset.key == key);
+    let first = |key: IimKey| all(key).next();
+    let single = |key: IimKey| first(key).and_then(|dataset| text(&dataset.bytes));
+    let list = |key: IimKey| -> Vec<String> {
+        all(key)
             .filter_map(|dataset| text(&dataset.bytes))
             .collect()
     };
-    let alternative = |number: u8| single(number).and_then(one_language);
+    let alternative = |key: IimKey| single(key).and_then(one_language);
     IptcCore {
-        title: alternative(5),
-        description: alternative(120),
-        keywords: list(25),
-        creators: list(80),
-        copyright_notice: alternative(116),
+        title: alternative(OBJECT_NAME),
+        description: alternative(CAPTION_ABSTRACT),
+        keywords: list(KEYWORDS),
+        creators: list(BY_LINE),
+        copyright_notice: alternative(COPYRIGHT_NOTICE),
         creator_contact_info: None,
-        creator_job_title: single(85),
-        credit_line: single(110),
-        date_created: first(55)
-            .zip(first(60))
+        creator_job_title: single(BY_LINE_TITLE),
+        credit_line: single(CREDIT),
+        date_created: first(DATE_CREATED)
+            .zip(first(TIME_CREATED))
             .and_then(|(date, time)| DateTime::from_iim(&date.bytes, &time.bytes)),
-        description_writer: single(122),
-        headline: single(105),
-        instructions: single(40),
-        intellectual_genre: single(4).and_then(|reference| after_colon(&reference)),
-        job_id: single(103),
+        description_writer: single(WRITER_EDITOR),
+        headline: single(HEADLINE),
+        instructions: single(SPECIAL_INSTRUCTIONS),
+        intellectual_genre: single(OBJECT_ATTRIBUTE_REFERENCE)
+            .and_then(|reference| after_colon(&reference)),
+        job_id: single(ORIGINAL_TRANSMISSION_REFERENCE),
         rights_usage_terms: None,
         scene_codes: Vec::new(),
-        source: single(115),
-        subject_codes: list(12)
+        source: single(SOURCE),
+        subject_codes: list(SUBJECT_REFERENCE)
             .iter()
             .filter_map(|reference| second_field(reference))
             .collect(),
-        sublocation: single(92),
-        city: single(90),
-        province_or_state: single(95),
-        country: single(101),
-        country_code: single(100),
+        sublocation: single(SUB_LOCATION),
+        city: single(CITY),
+        province_or_state: single(PROVINCE_STATE),
+        country: single(COUNTRY_PRIMARY_LOCATION_NAME),
+        country_code: single(COUNTRY_PRIMARY_LOCATION_CODE),
         alt_text: None,
         extended_description: None,
     }

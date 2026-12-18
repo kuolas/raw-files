@@ -677,6 +677,15 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `Limits::max_iim_datasets` caps the datasets of one block, at 1,000
     by default, and `Options::iim_from_bytes` reads under other limits.
   - `Iim::with_dataset` adds a dataset, for a caller's tests.
+- `IimKey` names an IIM dataset by its two numbers, and the module
+  `datasets` has a constant for each dataset raw-files reads
+  ([#343](https://github.com/kuolas/raw-files/issues/343)).
+  - There are 22 constants: 1:90, which declares the character set, and
+    the 21 datasets IPTC Core is read from. Each has the name IIM 4.2
+    gives the dataset, such as `datasets::KEYWORDS` for 2:25.
+  - The key of any other dataset is written out:
+    `IimKey { record: 2, number: 63 }`.
+  - A key prints as IIM writes it, such as `2:05`.
 - `Iim::iptc_core` gives the IPTC Core properties an IIM block holds,
   in the `IptcCore` that `Xmp::iptc_core` gives from a packet, each
   from the dataset IPTC 2025.1 names for it

@@ -68,10 +68,11 @@
 //! [`Xmp::open`] shows the two names tools give one. An [`Xmp`] holds
 //! every property of the packet, each an [`XmpValue`] named by its
 //! namespace URI and local name. [`namespaces`] gives the URIs of the
-//! rating's and IPTC Core's namespaces. [`Xmp::rating`] gives the
-//! rating as a [`Rating`], [`Xmp::label`] the label, and
-//! [`Xmp::iptc_core`] the IPTC's Core properties as an [`IptcCore`],
-//! such as the keywords and the title:
+//! rating's and IPTC Core's namespaces. For the IPTC block that
+//! [`Metadata::iim`] gives, [`datasets`] has the keys of the datasets
+//! raw-files reads. [`Xmp::rating`] gives the rating as a [`Rating`],
+//! [`Xmp::label`] the label, and [`Xmp::iptc_core`] the IPTC's Core
+//! properties as an [`IptcCore`], such as the keywords and the title:
 //!
 //! ```no_run
 //! use raw_files::{Rating, Xmp};
@@ -425,7 +426,8 @@ mod formats;
 mod containers;
 mod io;
 
-// The values. `namespaces` and `tags` are the two public modules.
+// The values. `datasets`, `namespaces` and `tags` are the public modules.
+pub mod datasets;
 mod datetime;
 mod entries;
 mod error;
@@ -499,7 +501,7 @@ pub use entries::{Directory, Entries, Entry, FieldType, SkippedDirectory, Value,
 pub use error::{Error, ErrorKind, Result};
 pub use format::Format;
 pub use geometry::{Point, Size};
-pub use iim::{Iim, IimDataset};
+pub use iim::{Iim, IimDataset, IimKey};
 pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageAlternativeIter};
 pub use limits::Limits;
 pub use metadata::Metadata;
