@@ -226,7 +226,7 @@ impl SettingsTally {
             .find_map(|&tag| entries.entry(Directory::MakerNote, tag))
             .and_then(|entry| file.read_value(&entry).ok())
             .and_then(|value| {
-                let bytes = value.bytes()?;
+                let bytes = value.as_bytes()?;
                 Some(String::from_utf8_lossy(bytes.get(..4)?).into_owned())
             })
             .unwrap_or_else(|| "unread".into());

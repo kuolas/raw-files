@@ -211,7 +211,7 @@ fn a_packet_that_does_not_parse_gives_none_and_stays_an_entry() {
         assert!(Xmp::from_bytes(&broken).is_err());
         let entry = file.entries().entry(Directory::Ifd(0), XMP).unwrap();
         let value = file.read_value(&entry).unwrap();
-        assert_eq!(value.bytes(), Some(&broken[..]), "{make}");
+        assert_eq!(value.as_bytes(), Some(&broken[..]), "{make}");
     }
 }
 

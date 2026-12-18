@@ -568,7 +568,7 @@ fn show_value(value: &Value, out: &mut String) {
         value.field_type(),
         value.len(),
         value.is_empty(),
-        value.bytes().map(<[u8]>::len),
+        value.as_bytes().map(<[u8]>::len),
         value.text(),
         value.display(),
         value.display(),

@@ -277,8 +277,9 @@ impl Entry {
 ///
 /// Nothing is interpreted. A RATIONAL is a [`Rational`] and an SRATIONAL a
 /// [`SignedRational`], as recorded, with a zero denominator kept. Text is
-/// its bytes, with its NUL and any padding, as [`bytes`](Self::bytes)
-/// gives them and [`text`](Self::text) cleans them.
+/// its bytes, with its NUL and any padding, as
+/// [`as_bytes`](Self::as_bytes) gives them and [`text`](Self::text)
+/// cleans them.
 ///
 /// New variants may be added with new field types.
 ///
@@ -480,7 +481,10 @@ impl Value {
     /// The bytes of a value made of bytes, as the file stores them: BYTE,
     /// UNDEFINED, ASCII and UTF-8, text with its NUL and any padding.
     /// `None` for the other types.
-    pub fn bytes(&self) -> Option<&[u8]> {
+    ///
+    /// This is a view of the bytes the value holds: nothing is copied.
+    #[must_use]
+    pub fn as_bytes(&self) -> Option<&[u8]> {
         match self {
             Self::Byte(v) | Self::Ascii(v) | Self::Undefined(v) | Self::Utf8(v) => Some(v),
             _ => None,

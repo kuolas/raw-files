@@ -1682,7 +1682,7 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         .iter()
         .find_map(|&tag| file.entries().entry(Directory::MakerNote, tag))
         .and_then(|entry| file.read_value(&entry).ok())
-        .and_then(|value| Some(String::from_utf8_lossy(value.bytes()?.get(..4)?).into_owned()));
+        .and_then(|value| Some(String::from_utf8_lossy(value.as_bytes()?.get(..4)?).into_owned()));
     check_picture_style(
         settings.picture_style(),
         expected.picture_style,
@@ -1988,7 +1988,7 @@ pub fn check_entries(expected: &SampleEntries) {
         assert_eq!(version.name(), Some("ExifVersion"), "{label}");
         let value = file.read_value(&version).unwrap();
         assert_eq!(value.field_type(), FieldType::Undefined, "{label}");
-        let bytes = value.bytes().unwrap();
+        let bytes = value.as_bytes().unwrap();
         assert!(
             bytes.len() == 4 && bytes.iter().all(u8::is_ascii_digit),
             "{label}"
@@ -2053,7 +2053,7 @@ fn check_deciphered<R: std::io::Read + std::io::Seek>(
     label: &str,
 ) {
     let stored = file.read_value(entry).unwrap();
-    let (Some(stored), Some(plain)) = (stored.bytes(), value.bytes()) else {
+    let (Some(stored), Some(plain)) = (stored.as_bytes(), value.as_bytes()) else {
         panic!("{label}: {entry:?}: a record of bytes");
     };
     assert_eq!(plain.len(), stored.len(), "{label}: {entry:?}");
@@ -2279,11 +2279,11 @@ pub fn check_enciphered(name: &str, tag: u16) -> Option<Vec<u8>> {
     );
     let range = usize::try_from(range.start).unwrap()..usize::try_from(range.end).unwrap();
     let value = file.read_value(&entry).unwrap();
-    assert_eq!(value.bytes(), stored.get(range), "{name}");
+    assert_eq!(value.as_bytes(), stored.get(range), "{name}");
     assert_eq!(
         value.len(),
         usize::try_from(entry.count()).unwrap(),
         "{name}"
     );
-    value.bytes().map(<[u8]>::to_vec)
+    value.as_bytes().map(<[u8]>::to_vec)
 }

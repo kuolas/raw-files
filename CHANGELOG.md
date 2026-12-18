@@ -1230,6 +1230,17 @@ does. An entry that can break a caller opens with **Breaking:**.
   preview as a JPEG asks `Preview::format` first. A NEF's largest
   preview is still its largest JPEG. A NEF that holds no JPEG, such as
   a D1's, now has one preview, its thumbnail, where it had none.
+- **Breaking:** `Value::bytes` is now `Value::as_bytes`, the name the
+  Rust API Guidelines give a view that costs nothing
+  ([#343](https://github.com/kuolas/raw-files/issues/343)). It gives
+  the same bytes. Call it by its new name:
+
+  ```rust
+  // 0.10.0
+  let bytes = value.bytes();
+  // 0.11.0
+  let bytes = value.as_bytes();
+  ```
 - `Limits::default()` lets one preview take 256 MiB, where it let one
   take 128 MiB
   ([#302](https://github.com/kuolas/raw-files/issues/302)). A TIFF

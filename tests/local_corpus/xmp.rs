@@ -68,7 +68,7 @@ impl XmpTally {
                     return;
                 }
                 file.read_value(&entry)
-                    .and_then(|value| Xmp::from_bytes(value.bytes().unwrap_or_default()))
+                    .and_then(|value| Xmp::from_bytes(value.as_bytes().unwrap_or_default()))
                     .map(drop)
             }
         };

@@ -218,7 +218,7 @@ fn a_damaged_block_gives_none_and_stays_an_entry() {
         assert_eq!(file.metadata().camera().recorded_make(), Some(make));
         let entry = file.entries().entry(Directory::Ifd(0), IPTC).unwrap();
         let value = file.read_value(&entry).unwrap();
-        assert_eq!(value.bytes(), Some(&damaged[..]), "{make}");
+        assert_eq!(value.as_bytes(), Some(&damaged[..]), "{make}");
         // A damaged 0x83BB does not fall back on 0x8649.
         let list = resources(&block("from 0x8649"));
         let both = tiff(

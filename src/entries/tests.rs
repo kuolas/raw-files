@@ -299,13 +299,16 @@ fn bytes_are_given_for_the_types_made_of_bytes() {
             value.field_type(),
             FieldType::Byte | FieldType::Undefined | FieldType::Ascii | FieldType::Utf8
         );
-        assert_eq!(value.bytes().is_some(), made_of_bytes, "{value:?}");
-        if let Some(bytes) = value.bytes() {
+        assert_eq!(value.as_bytes().is_some(), made_of_bytes, "{value:?}");
+        if let Some(bytes) = value.as_bytes() {
             assert_eq!(bytes.len(), value.len(), "{value:?}");
         }
         assert!(!value.is_empty(), "{value:?}");
     }
-    assert_eq!(Value::Ascii(b"ab\0".to_vec()).bytes(), Some(&b"ab\0"[..]));
+    assert_eq!(
+        Value::Ascii(b"ab\0".to_vec()).as_bytes(),
+        Some(&b"ab\0"[..])
+    );
     assert!(Value::Short(Vec::new()).is_empty());
     assert_eq!(
         Value::Rational(vec![fraction(1, 2), fraction(3, 4)]).len(),
