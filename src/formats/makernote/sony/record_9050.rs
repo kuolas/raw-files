@@ -365,3 +365,6 @@ fn e_mount_lens(record: &[u8], at: usize) -> Option<u16> {
     let number = u16::from_le_bytes([low, high]);
     (mount == E_MOUNT && number != 0).then_some(number)
 }
+
+#[cfg(test)]
+mod tests;
