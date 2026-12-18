@@ -167,10 +167,10 @@ ExifTool's output for comparison
 The tests in `tests/nef/` check every metadata value the reader gives,
 the focus point among them, for each of the 35 NEF files of section 2.1
 against a table generated from such a walk, by the reader's rules, with
-serial numbers recorded by their shape alone; that table is the record of
-the values, so this page does not repeat it. How a sample comes in, how
-its rows are made and how to check one is on the
-[sample files page](../sample-files.md).
+serial numbers recorded by their shape alone; that table, in
+`tests/nef/metadata.rs`, is the record of the values, so this page does
+not repeat it. How a sample comes in, how its rows are made and how to
+check one is on the [sample files page](../sample-files.md).
 
 ### 2.3 Files checked for the focus point
 
