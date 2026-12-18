@@ -122,7 +122,7 @@ fn rational<R: Read + Seek>(
 
 /// The first fraction of the tag `rule` names in `ifd`, which must be of
 /// type SRATIONAL, as stored, read alone whatever the count. `None` only
-/// when its denominator is zero ([`SignedRational::new`]): a zero bias,
+/// when its denominator is zero ([`SignedRational::checked`]): a zero bias,
 /// such as 0/6, is a real value, no compensation.
 ///
 /// # Errors
@@ -134,7 +134,7 @@ fn signed_rational<R: Read + Seek>(
     rule: Rule<First<SignedRational>>,
 ) -> Result<Option<SignedRational>> {
     let first = ifd.get(src, rule)?;
-    Ok(first.and_then(|first| SignedRational::new(first.numerator, first.denominator).ok()))
+    Ok(first.and_then(|first| first.checked().ok()))
 }
 
 #[cfg(test)]
