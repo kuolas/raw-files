@@ -265,6 +265,7 @@ tests of the file its folder is named for, and has no row.
 | `tests/local_corpus/xmp.rs` | Tests only: the local corpus test's tally of the XMP packets, with its unit tests: those given, those not given by why, and what they give by name. | `tests/local_corpus/main.rs`, the library, `tests/support` |
 | `tests/local_corpus/iim.rs` | Tests only: the local corpus test's tally of the IIM blocks, with its unit tests: those given, those not given, and what they give by name. | `tests/local_corpus/main.rs`, the library, `tests/support` |
 | `tests/local_corpus/deciphered.rs` | Tests only: the local corpus test's tally of the MakerNote records a maker hides, with its unit test: those deciphered, and those not by why. | the library, `tests/support` |
+| `tests/local_corpus/counts.rs` | Tests only: the local corpus test's tally of the counts in capture order, with its unit tests: how often each of the four counts rises, ties or falls. | the library |
 | `tests/source_layout.rs` | Tests only: where the unit tests of `src/` are: each in a `tests.rs`, and each `tests.rs` declared by the file its folder is named for. | `src/`, read as text |
 | `tests/samples.tsv` | The real sample files the tests read when present, each pinned by its SHA-256, with its source, tier, license and URL. | — |
 | `scripts/fetch-samples.sh` | Downloads the files of `tests/samples.tsv` into `raw-samples/` and checks each SHA-256. | `tests/samples.tsv`, `curl`, `sha256sum` or `shasum` |
