@@ -8,6 +8,7 @@
 //! `docs/formats/nef/makernote-and-metadata.md`, section 8.8, and
 //! `docs/formats/arw/makernote-and-metadata.md`, section 9.8.
 
+use std::borrow::Cow;
 use std::io::{Read, Seek};
 
 use super::{rules, text};
@@ -78,7 +79,9 @@ fn description<R: Read + Seek>(src: &mut Source<R>, ifd0: &Ifd) -> Result<Option
     let Some(bytes) = ifd0.get(src, rules::IMAGE_DESCRIPTION)? else {
         return Ok(None);
     };
-    Ok(clean_lossy(&bytes).filter(|text| !PLACEHOLDER_DESCRIPTIONS.contains(&text.as_str())))
+    Ok(clean_lossy(&bytes)
+        .filter(|text| !PLACEHOLDER_DESCRIPTIONS.contains(&text.as_ref()))
+        .map(Cow::into_owned))
 }
 
 /// A comment on the picture, from the Exif IFD `exif`'s UserComment, of
@@ -99,7 +102,10 @@ fn comment<R: Read + Seek>(src: &mut Source<R>, exif: &Ifd) -> Result<Option<Str
     let Some(bytes) = exif.get(src, rules::USER_COMMENT)? else {
         return Ok(None);
     };
-    Ok(bytes.strip_prefix(ASCII_CODE).and_then(clean_lossy))
+    Ok(bytes
+        .strip_prefix(ASCII_CODE)
+        .and_then(clean_lossy)
+        .map(Cow::into_owned))
 }
 
 #[cfg(test)]

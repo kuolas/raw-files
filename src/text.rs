@@ -13,6 +13,7 @@
 //! packet, and which XMP's numbers and dates may be written with around
 //! them.
 
+use std::borrow::Cow;
 use std::ops::Range;
 
 /// XML's white space (XML 1.0, §2.3, `S`), which the XML reader skips
@@ -38,12 +39,15 @@ pub(crate) fn clean(text: &str) -> Option<&str> {
 /// [`String::from_utf8_lossy`] replaces them. `None` when nothing is
 /// left.
 ///
+/// The text is borrowed from `bytes` when what cleaning keeps is UTF-8,
+/// and owned when a byte had to be replaced.
+///
 /// Cleaning the bytes first and replacing them after gives the text that
 /// replacing first and cleaning after would give: the NUL and the space
 /// are never part of a sequence that is not UTF-8.
-pub(crate) fn clean_lossy(bytes: &[u8]) -> Option<String> {
+pub(crate) fn clean_lossy(bytes: &[u8]) -> Option<Cow<'_, str>> {
     let text = trim(bytes);
-    (!text.is_empty()).then(|| String::from_utf8_lossy(text).into_owned())
+    (!text.is_empty()).then(|| String::from_utf8_lossy(text))
 }
 
 /// The bytes of the text that `bytes` holds, before they are read as

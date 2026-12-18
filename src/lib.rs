@@ -302,7 +302,7 @@
 //!     println!("{left_out} entries could not be read");
 //! }
 //! if let Some(model) = entries.entry(Directory::Ifd(0), tags::tiff::MODEL) {
-//!     if let Some(text) = file.read_value(&model)?.text() {
+//!     if let Some(text) = file.read_value(&model)?.to_text() {
 //!         println!("Model: {text}");
 //!     }
 //! }

@@ -138,9 +138,9 @@ fn width_fill_and_alignment_are_not_applied() {
 
 #[test]
 fn each_replacement_character_counts_as_one() {
-    // As `Value::text` cleans it: a sequence cut short is one U+FFFD.
+    // As `Value::to_text` cleans it: a sequence cut short is one U+FFFD.
     let value = Value::Ascii(b"ab\xF0\x9F\x98cd\xC3".to_vec());
-    assert_eq!(value.text().as_deref(), Some("ab\u{FFFD}cd\u{FFFD}"));
+    assert_eq!(value.to_text().as_deref(), Some("ab\u{FFFD}cd\u{FFFD}"));
     assert_eq!(shown(&value), "ab\u{FFFD}cd\u{FFFD}");
     assert_eq!(
         format!("{:.3}", value.display()),

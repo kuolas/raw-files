@@ -26,6 +26,8 @@
 //! The NEF notes give each version, its bodies and the offsets of its
 //! fields (`docs/formats/nef/makernote-and-metadata.md`, section 8.11).
 
+use std::borrow::Cow;
+
 use crate::metadata::camera_settings::picture_style::{
     PictureControl, PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
     PictureControlValue,
@@ -272,7 +274,7 @@ fn name(record: &[u8], at: usize) -> Option<String> {
     if !text.is_ascii() {
         return None;
     }
-    clean_lossy(text)
+    clean_lossy(text).map(Cow::into_owned)
 }
 
 /// The value that `byte` records over `divisor`:

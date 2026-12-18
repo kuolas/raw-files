@@ -8,6 +8,8 @@
 //! (the creator's contact info, the rights usage terms, the scene codes
 //! and the two accessibility texts) is `None` or empty.
 
+use std::borrow::Cow;
+
 use crate::datetime::DateTime;
 use crate::iim::IimDataset;
 use crate::iptc_core::{IptcCore, LanguageAlternative};
@@ -70,7 +72,7 @@ pub(super) fn read(datasets: &[IimDataset]) -> IptcCore {
 /// with the bytes that are not UTF-8 replaced by U+FFFD, whether or not
 /// the block declares UTF-8. `None` when nothing is left.
 fn text(bytes: &[u8]) -> Option<String> {
-    clean_lossy(bytes)
+    clean_lossy(bytes).map(Cow::into_owned)
 }
 
 /// The language alternative of one text in no named language, as IIM

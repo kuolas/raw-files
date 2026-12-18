@@ -29,6 +29,7 @@ pub use display::ValueDisplay;
 pub(crate) use skipped::Lookup;
 pub use skipped::SkippedDirectory;
 
+use std::borrow::Cow;
 use std::fmt;
 use std::io::{Read, Seek};
 use std::ops::Range;
@@ -278,8 +279,8 @@ impl Entry {
 /// Nothing is interpreted. A RATIONAL is a [`Rational`] and an SRATIONAL a
 /// [`SignedRational`], as recorded, with a zero denominator kept. Text is
 /// its bytes, with its NUL and any padding, as
-/// [`as_bytes`](Self::as_bytes) gives them and [`text`](Self::text)
-/// cleans them.
+/// [`as_bytes`](Self::as_bytes) gives them and
+/// [`to_text`](Self::to_text) cleans them.
 ///
 /// New variants may be added with new field types.
 ///
@@ -500,17 +501,24 @@ impl Value {
     /// refuse text longer than 255 bytes as damage, this gives text of any
     /// length.
     ///
+    /// The text is borrowed from the value when its cleaned bytes are
+    /// UTF-8. It is a new `String` only when a byte had to be replaced.
+    /// Either way the value must outlive the text; `into_owned` gives a
+    /// `String` that does not depend on it. `as_deref` turns the result into an `Option<&str>`, to compare or
+    /// to match on.
+    ///
     /// # Examples
     ///
     /// ```
     /// use raw_files::Value;
     ///
     /// let make = Value::Ascii(b"SONY       \0".to_vec());
-    /// assert_eq!(make.text().as_deref(), Some("SONY"));
-    /// assert_eq!(Value::Ascii(b"   \0".to_vec()).text(), None);
-    /// assert_eq!(Value::Short(vec![1]).text(), None);
+    /// assert_eq!(make.to_text().as_deref(), Some("SONY"));
+    /// assert_eq!(Value::Ascii(b"   \0".to_vec()).to_text(), None);
+    /// assert_eq!(Value::Short(vec![1]).to_text(), None);
     /// ```
-    pub fn text(&self) -> Option<String> {
+    #[must_use]
+    pub fn to_text(&self) -> Option<Cow<'_, str>> {
         match self {
             Self::Ascii(bytes) | Self::Utf8(bytes) => clean_lossy(bytes),
             _ => None,
@@ -518,7 +526,7 @@ impl Value {
     }
 
     /// A short form of the value for people to read, which `{}` prints:
-    /// text as [`text`](Self::text) cleans it, numbers in decimal and
+    /// text as [`to_text`](Self::to_text) cleans it, numbers in decimal and
     /// UNDEFINED bytes in hexadecimal. A long value is cut short, its
     /// length given. [`ValueDisplay`] says what each type prints.
     ///

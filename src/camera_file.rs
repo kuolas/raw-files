@@ -417,7 +417,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///     let file = CameraFile::open("DSC_0001.NEF")?;
     ///     let entries = file.entries();
     ///     if let Some(make) = entries.entry(Directory::Ifd(0), tags::tiff::MAKE) {
-    ///         println!("{:?}", file.read_value(&make)?.text());
+    ///         println!("{:?}", file.read_value(&make)?.to_text());
     ///     }
     ///     if let Some(version) = entries.entry(Directory::Gps, tags::gps::GPS_VERSION_ID) {
     ///         if let Value::Byte(bytes) = file.read_value(&version)? {
