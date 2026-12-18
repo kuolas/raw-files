@@ -65,7 +65,30 @@
 //! focus tag records (section 9.6) and each settings tag (sections 9.7 and
 //! 9.10). A sample cited here by number is the file of that
 //! number on raw.pixls.us.
+//!
+//! The tags' numbers and rules are here, with [`metadata`](fn@metadata),
+//! which calls the parts. Each part has a file of its own in this module's
+//! folder:
+//!
+//! - [`block`]: the block's layout, and its IFD, read into a
+//!   [`MakerNote`];
+//! - [`cipher`]: Sony's cipher, and which tags it enciphers;
+//! - [`lens`]: the lens's identifier and firmware;
+//! - [`record_9050`]: the shutter count, the shutter used and the APS-C
+//!   capture setting;
+//! - [`record_9401`]: auto ISO;
+//! - [`state`]: the temperatures, the battery level and the shots since
+//!   power-up.
+//!
+//! [`MakerNote::lookup`]: super::Reader::lookup
+//! [`ifd_start`]: block
+//! [`MakerNote::metadata`]: super::Reader::metadata
+//! [`MakerNote::add_entries`]: super::Reader::add_entries
+//! [`Reader`]: super::Reader
+//! [`MakerNote::MAKE`]: super::Reader::MAKE
+//! [`MakerNoteBlock::ifd_at`]: super::MakerNoteBlock::ifd_at
 
+mod block;
 pub(in crate::formats) mod cipher;
 mod lens;
 mod record_9050;
@@ -74,18 +97,20 @@ mod state;
 #[cfg(test)]
 mod testing;
 
+pub(in crate::formats) use block::MakerNote;
+#[cfg(test)]
+pub(in crate::formats) use block::read;
+
 use std::io::{Read, Seek};
 
 use record_9050::Count;
 
-use super::{Cipher, MakerNoteBlock, Picture, Reader, checked_color_temperature};
-use crate::containers::tiff::{Ifd, Rule, Tree};
-use crate::entries::{Directory, Entries, Lookup};
+use super::{Cipher, Picture, checked_color_temperature};
+use crate::containers::tiff::{Ifd, Rule};
 use crate::error::Result;
 use crate::formats::standard_tags::{self, RawStorage, Standard};
 use crate::geometry::{Point, Size};
 use crate::io::{ByteOrder, Source};
-use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::metadata::camera_settings::CameraSettings;
 use crate::metadata::camera_settings::dynamic_range_optimization::{
@@ -364,255 +389,114 @@ mod rules {
     pub(super) const SHARPNESS: Held<[i32; 1]> = Held::new(super::SHARPNESS, SLONG);
 }
 
-/// The header of the DSLR-A100's MakerNote (`SONY DSC `, then three NULs),
-/// which ExifTool's documentation also lists for the DSC compacts' JPEG
-/// files.
-const SONY_DSC: &[u8; 12] = b"SONY DSC \0\0\0";
-
-/// A header ExifTool's documentation lists for Sony files (`SONY CAM `,
-/// then three NULs), seen in no sample.
-const SONY_CAM: &[u8; 12] = b"SONY CAM \0\0\0";
-
-/// A header ExifTool's documentation lists for Sony files (`SONY MOBILE`),
-/// seen in no sample; the twelfth byte is not looked at.
-const SONY_MOBILE: &[u8; 11] = b"SONY MOBILE";
-
-/// A header ExifTool's documentation lists for Sony files (two NULs, then
-/// `SONY PIC` and a NUL), seen in no sample; the twelfth byte is not looked
-/// at.
-const SONY_PIC_HEADER: &[u8; 11] = b"\0\0SONY PIC\0";
-
-/// A header ExifTool's documentation lists for Sony files (`VHAB`, five
-/// spaces and a NUL), seen in no sample; the last two of the twelve bytes
-/// are not looked at.
-const VHAB: &[u8; 10] = b"VHAB     \0";
-
-/// The headers that put the MakerNote IFD [`HEADER_LEN`] bytes into the
-/// block.
-const HEADERS: [&[u8]; 5] = [SONY_DSC, SONY_CAM, SONY_MOBILE, SONY_PIC_HEADER, VHAB];
-
-/// How far into the block the MakerNote IFD starts after a header.
-const HEADER_LEN: u64 = 12;
-
-/// The start of an Olympus-format MakerNote from a Sony compact's JPEG
-/// file (`SONY PI` and a NUL), with Olympus's tags.
-const SONY_PI: &[u8; 8] = b"SONY PI\0";
-
-/// The start of another Olympus-format MakerNote from a Sony compact's
-/// JPEG file (`PREMI` and a NUL), with Olympus's tags.
-const PREMI: &[u8; 6] = b"PREMI\0";
-
-/// The start of a MakerNote of text from a Sony compact's JPEG file
-/// (`SONY PIC` and a NUL).
-const SONY_PIC: &[u8; 9] = b"SONY PIC\0";
-
-/// The starts of the blocks that hold no Sony directory.
-const NOT_SONY: [&[u8]; 3] = [SONY_PI, PREMI, SONY_PIC];
-
-/// A Sony MakerNote, its block found and its IFD read: what every use of
-/// the MakerNote starts from.
-#[derive(Debug)]
-pub(in crate::formats) struct MakerNote {
-    /// The MakerNote IFD, which holds Sony's tags: at the block's start, or
-    /// 12 bytes in after a header. It was read inside the block, so every
-    /// value read from it lies inside the block.
-    ///
-    /// Its block, [`Ifd::block`], has the MakerNote's bytes as bounds, and
-    /// the Exif IFD's base.
-    ifd: Ifd,
-}
-
-/// The Sony reader's MakerNote. It keeps the default
-/// [`preview_candidate`](Reader::preview_candidate), none: Sony's MakerNote
-/// points at no preview that the file's IFDs do not list.
-impl Reader for MakerNote {
-    /// `SONY`, the manufacturer's name that a Sony camera's Make starts
-    /// with. The ARW claim and the JPEG reader look for it in IFD0's Make
-    /// before they take a file for a Sony one.
-    const MAKE: &'static [u8] = b"SONY";
-
-    /// The Sony MakerNote of the file in `src`, whose IFDs are `tree`, read
-    /// within `limits`.
-    ///
-    /// [`Lookup::Absent`] when the file has no Exif IFD or no MakerNote, or
-    /// when the MakerNote is not bytes stored out of line or holds no Sony
-    /// directory. [`Lookup::Skipped`] when its IFD does not hold together
-    /// inside the block: the raw view lists it as skipped.
-    ///
-    /// # Errors
-    ///
-    /// `Io` when the reader fails.
-    fn lookup<R: Read + Seek>(
-        src: &mut Source<R>,
-        tree: &Tree,
-        limits: &Limits,
-    ) -> Result<Lookup<MakerNote>> {
-        let Some(block) = MakerNoteBlock::find(tree) else {
-            return Ok(Lookup::Absent);
-        };
-        let head = block.first_bytes(src, HEADER_LEN)?;
-        let Some(skip) = ifd_start(&head) else {
-            return Ok(Lookup::Absent);
-        };
-        // The Exif IFD's base and byte order.
-        let ifd = block.makernote_ifd_at(src, skip, limits)?;
-        Ok(ifd.map(|ifd| MakerNote { ifd }))
-    }
-
-    /// The metadata of the file whose Sony MakerNote this is: the metadata of
-    /// `standard`, what the standard tags gave, with what the MakerNote
-    /// records that they lack, and what Sony's own codes say. It is the same
-    /// whatever the `picture`, raw or picture file, but for the JPEG quality
-    /// and the raw compression:
-    ///
-    /// - **the camera settings** that only the MakerNote records, and the
-    ///   white balance setting, in place of the Exif tags' mode, and the
-    ///   AF-area mode by the family of the body the Model names
-    ///   ([`camera_settings`]). Of them, the JPEG quality depends on the
-    ///   `picture`: tag 0x0102 names a quality step only in a picture file;
-    /// - **the raw compression**, for a raw file's picture, from Sony's
-    ///   codes in the raw data's Compression, which `standard.raw_storage`
-    ///   gives with the bytes the data takes ([`raw_compression`]). Under
-    ///   TIFF's 1 it stays uncompressed, as the standard tags gave it;
-    /// - **the focus point**, as recorded ([`focus`]), always read, since
-    ///   the standard tags never give one. It is a list of one point, the
-    ///   primary. A shot whose focus mode, read with the settings, is
-    ///   manual gives none;
-    /// - **the shutter count**, from the enciphered 0x9050, deciphered by
-    ///   `cipher`, at the place the layout of the body the Model names
-    ///   gives, where the record's exposure time agrees with Exif's
-    ///   ([`record_9050::read`]). The newest layout counts the
-    ///   mechanical shutter alone, and fills that count instead;
-    /// - **the shutter used**, from the same record's shutter words and
-    ///   the electronic front curtain setting read with the settings
-    ///   ([`shutter`]);
-    /// - **the APS-C capture setting**, from the same record, on the
-    ///   full-frame bodies of its first layout;
-    /// - **whether auto ISO was on**, from the enciphered 0x9401, at the
-    ///   place its version gives, on the bodies whose files write that
-    ///   version, where the record agrees with Exif's ISO, or, for a 0
-    ///   with no bounds, where the plain ExposureMode names a mode in which
-    ///   the camera chooses the ISO ([`record_9401::read`]);
-    /// - **the lens's identifier and firmware**, an E-mount lens's from
-    ///   0x940C where 0x9050's or 0x9416's lens number agrees, an
-    ///   A-mount lens's identifier from 0xB027 ([`lens::read`]);
-    /// - **the temperature around the camera**, from the enciphered
-    ///   0x9402, on the bodies whose files check it, where the record's
-    ///   focus mode agrees with the plain one, and **the camera's own**,
-    ///   from 0x9403, **the battery level**, from 0x9406, and **the shots
-    ///   since power-up**, from 0x9400, on the ILCE-7M2
-    ///   ([`state::read`]);
-    /// - **the picture's place in a burst or bracket**, from the plain
-    ///   SequenceNumber ([`sequence_number`]).
-    ///
-    /// The other values are the standard tags' alone.
-    ///
-    /// # Errors
-    ///
-    /// `Io` when the reader fails.
-    fn metadata<R: Read + Seek>(
-        &self,
-        src: &mut Source<R>,
-        standard: Standard,
-        picture: Picture,
-        cipher: Cipher,
-    ) -> Result<Metadata> {
-        let mut metadata = standard.metadata;
-        let model = metadata.camera.recorded_model.as_deref();
-        let exposure_time = metadata.exposure.exposure_time;
-        let fields = record_9050::read(src, &self.ifd, model, exposure_time, cipher)?;
-        match fields.count {
-            Some(Count::Exposures(count)) => metadata.camera_state.shutter_count = Some(count),
-            Some(Count::Mechanical(count)) => {
-                metadata.camera_state.mechanical_shutter_count = Some(count);
-            }
-            None => {}
-        }
-        let family = metadata.camera.recorded_model.as_deref().map(family);
-        metadata.camera_settings =
-            camera_settings(src, self, metadata.camera_settings, family, picture)?;
-        metadata.camera_settings.aps_c_capture_setting = fields.aps_c_capture;
-        let exposure_mode = self.ifd.held(rules::EXPOSURE_MODE).map(|[code]| code);
-        metadata.camera_settings.auto_iso = record_9401::read(
-            src,
-            &self.ifd,
-            model,
-            metadata.exposure.iso,
-            exposure_mode,
-            cipher,
-        )?;
-        let lens = lens::read(src, &self.ifd, cipher, fields.e_mount_lens)?;
-        metadata.lens.identifier = lens.identifier;
-        metadata.lens.firmware = lens.firmware;
-        let state = state::read(src, &self.ifd, model, cipher)?;
-        metadata.camera_state.ambient_temperature = state.ambient_temperature;
-        metadata.camera_state.camera_temperature = state.camera_temperature;
-        metadata.camera_state.battery_level = state.battery_level;
-        metadata.camera_state.shots_since_power_up = state.shots_since_power_up;
-        metadata.camera_state.sequence_number = self
-            .ifd
-            .held(rules::SEQUENCE_NUMBER)
-            .and_then(|[number]| sequence_number(number));
-        metadata.camera_settings.shutter = fields.electronic_release.and_then(|electronic| {
-            shutter(
-                electronic,
-                metadata.camera_settings.electronic_front_curtain_setting,
-            )
-        });
-        if picture == Picture::Raw
-            && let Some(compression) = raw_compression(standard.raw_storage, metadata.raw_size)
-        {
-            metadata.camera_settings.raw_compression = Some(compression);
-        }
-        let manual = metadata.camera_settings.focus_mode == Some(FocusMode::Manual);
-        metadata.focus_points = focus(src, self, manual)?.map(FocusPoints::from);
-        Ok(metadata)
-    }
-
-    /// Adds the MakerNote IFD to `entries`, as the directory `MakerNote`.
-    /// Its next-IFD pointer is never followed: on most files the slot holds
-    /// the first value instead, and an SRF file's chain is enciphered.
-    ///
-    /// The records Sony enciphers, such as 0x2010 and 0x9050, are plain
-    /// UNDEFINED entries, listed as recorded, neither marked nor deciphered
-    /// (ADR023).
-    fn add_entries(&self, entries: &mut Entries) {
-        entries.push(Directory::MakerNote, &self.ifd);
-    }
-
-    /// Sony's cipher, which needs nothing from the file: it has no key.
-    fn cipher<R: Read + Seek>(&self, _: &mut Source<R>, _: &Metadata) -> Result<Cipher> {
-        Ok(Cipher::Sony)
-    }
-}
-
-/// The Sony MakerNote of the file in `src`, as
-/// [`lookup`](Reader::lookup) finds it; `None` when it gives none.
+/// The metadata of the file whose Sony MakerNote is `makernote`: the
+/// metadata of `standard`, what the standard tags gave, with what the
+/// MakerNote records that they lack, and what Sony's own codes say. It is
+/// the same whatever the `picture`, raw or picture file, but for the JPEG
+/// quality and the raw compression:
+///
+/// - **the camera settings** that only the MakerNote records, and the
+///   white balance setting, in place of the Exif tags' mode, and the
+///   AF-area mode by the family of the body the Model names
+///   ([`camera_settings`]). Of them, the JPEG quality depends on the
+///   `picture`: tag 0x0102 names a quality step only in a picture file;
+/// - **the raw compression**, for a raw file's picture, from Sony's
+///   codes in the raw data's Compression, which `standard.raw_storage`
+///   gives with the bytes the data takes ([`raw_compression`]). Under
+///   TIFF's 1 it stays uncompressed, as the standard tags gave it;
+/// - **the focus point**, as recorded ([`focus`]), always read, since
+///   the standard tags never give one. It is a list of one point, the
+///   primary. A shot whose focus mode, read with the settings, is
+///   manual gives none;
+/// - **the shutter count**, from the enciphered 0x9050, deciphered by
+///   `cipher`, at the place the layout of the body the Model names
+///   gives, where the record's exposure time agrees with Exif's
+///   ([`record_9050::read`]). The newest layout counts the
+///   mechanical shutter alone, and fills that count instead;
+/// - **the shutter used**, from the same record's shutter words and
+///   the electronic front curtain setting read with the settings
+///   ([`shutter`]);
+/// - **the APS-C capture setting**, from the same record, on the
+///   full-frame bodies of its first layout;
+/// - **whether auto ISO was on**, from the enciphered 0x9401, at the
+///   place its version gives, on the bodies whose files write that
+///   version, where the record agrees with Exif's ISO, or, for a 0
+///   with no bounds, where the plain ExposureMode names a mode in which
+///   the camera chooses the ISO ([`record_9401::read`]);
+/// - **the lens's identifier and firmware**, an E-mount lens's from
+///   0x940C where 0x9050's or 0x9416's lens number agrees, an
+///   A-mount lens's identifier from 0xB027 ([`lens::read`]);
+/// - **the temperature around the camera**, from the enciphered
+///   0x9402, on the bodies whose files check it, where the record's
+///   focus mode agrees with the plain one, and **the camera's own**,
+///   from 0x9403, **the battery level**, from 0x9406, and **the shots
+///   since power-up**, from 0x9400, on the ILCE-7M2
+///   ([`state::read`]);
+/// - **the picture's place in a burst or bracket**, from the plain
+///   SequenceNumber ([`sequence_number`]).
+///
+/// The other values are the standard tags' alone.
 ///
 /// # Errors
 ///
-/// As for [`lookup`](Reader::lookup).
-#[cfg(test)]
-pub(in crate::formats) fn read<R: Read + Seek>(
+/// `Io` when the reader fails.
+fn metadata<R: Read + Seek>(
     src: &mut Source<R>,
-    tree: &Tree,
-    limits: &Limits,
-) -> Result<Option<MakerNote>> {
-    Ok(MakerNote::lookup(src, tree, limits)?.found())
-}
-
-/// How far into the block the MakerNote IFD starts, from `head`, the
-/// block's first [`HEADER_LEN`] bytes at most. It is [`HEADER_LEN`] after
-/// one of [`HEADERS`], and 0 without one. `None` when the block starts as
-/// one of [`NOT_SONY`], and holds no Sony directory.
-fn ifd_start(head: &[u8]) -> Option<u64> {
-    if HEADERS.iter().any(|header| head.starts_with(header)) {
-        Some(HEADER_LEN)
-    } else if NOT_SONY.iter().any(|start| head.starts_with(start)) {
-        None
-    } else {
-        Some(0)
+    makernote: &MakerNote,
+    standard: Standard,
+    picture: Picture,
+    cipher: Cipher,
+) -> Result<Metadata> {
+    let mut metadata = standard.metadata;
+    let model = metadata.camera.recorded_model.as_deref();
+    let exposure_time = metadata.exposure.exposure_time;
+    let fields = record_9050::read(src, &makernote.ifd, model, exposure_time, cipher)?;
+    match fields.count {
+        Some(Count::Exposures(count)) => metadata.camera_state.shutter_count = Some(count),
+        Some(Count::Mechanical(count)) => {
+            metadata.camera_state.mechanical_shutter_count = Some(count);
+        }
+        None => {}
     }
+    let family = metadata.camera.recorded_model.as_deref().map(family);
+    metadata.camera_settings =
+        camera_settings(src, makernote, metadata.camera_settings, family, picture)?;
+    metadata.camera_settings.aps_c_capture_setting = fields.aps_c_capture;
+    let exposure_mode = makernote.ifd.held(rules::EXPOSURE_MODE).map(|[code]| code);
+    metadata.camera_settings.auto_iso = record_9401::read(
+        src,
+        &makernote.ifd,
+        model,
+        metadata.exposure.iso,
+        exposure_mode,
+        cipher,
+    )?;
+    let lens = lens::read(src, &makernote.ifd, cipher, fields.e_mount_lens)?;
+    metadata.lens.identifier = lens.identifier;
+    metadata.lens.firmware = lens.firmware;
+    let state = state::read(src, &makernote.ifd, model, cipher)?;
+    metadata.camera_state.ambient_temperature = state.ambient_temperature;
+    metadata.camera_state.camera_temperature = state.camera_temperature;
+    metadata.camera_state.battery_level = state.battery_level;
+    metadata.camera_state.shots_since_power_up = state.shots_since_power_up;
+    metadata.camera_state.sequence_number = makernote
+        .ifd
+        .held(rules::SEQUENCE_NUMBER)
+        .and_then(|[number]| sequence_number(number));
+    metadata.camera_settings.shutter = fields.electronic_release.and_then(|electronic| {
+        shutter(
+            electronic,
+            metadata.camera_settings.electronic_front_curtain_setting,
+        )
+    });
+    if picture == Picture::Raw
+        && let Some(compression) = raw_compression(standard.raw_storage, metadata.raw_size)
+    {
+        metadata.camera_settings.raw_compression = Some(compression);
+    }
+    let manual = metadata.camera_settings.focus_mode == Some(FocusMode::Manual);
+    metadata.focus_points = focus(src, makernote, manual)?.map(FocusPoints::from);
+    Ok(metadata)
 }
 
 /// Where the camera focused, as `makernote` records it: the frame and the
@@ -792,6 +676,8 @@ fn area<R: Read + Seek>(src: &mut Source<R>, makernote: &MakerNote) -> Result<Op
 /// # Errors
 ///
 /// `Io` when the reader fails.
+///
+/// [`MakerNote::metadata`]: crate::formats::makernote::Reader::metadata
 fn camera_settings<R: Read + Seek>(
     src: &mut Source<R>,
     makernote: &MakerNote,
