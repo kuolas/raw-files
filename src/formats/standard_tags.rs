@@ -50,16 +50,19 @@
 //!
 //! - [`times`]: the capture time and the digitized time;
 //! - [`exposure`](mod@exposure): the exposure;
+//! - [`lens`](mod@lens): the lens;
 //! - [`authorship`](mod@authorship): who made the picture, and what they
 //!   wrote about it;
 //! - [`location`](mod@location): where the picture was taken.
 //!
 //! [`exposure`]: exposure::exposure
+//! [`lens`]: lens::lens
 //! [`authorship`]: authorship::authorship
 //! [`location`]: location::location
 
 mod authorship;
 mod exposure;
+mod lens;
 mod location;
 #[cfg(test)]
 mod testing;
@@ -69,6 +72,7 @@ use std::io::{Read, Seek};
 
 use authorship::authorship;
 use exposure::exposure;
+use lens::lens;
 use location::location;
 use times::{capture_time, digitized_time};
 
@@ -419,58 +423,6 @@ fn short_text(bytes: Option<Vec<u8>>) -> Option<String> {
     bytes
         .filter(|bytes| bytes.len() <= MAX_TEXT_LEN)
         .and_then(|bytes| clean_lossy(&bytes))
-}
-
-/// The lens the picture was taken with, from the Exif IFD `exif`: its
-/// LensMake, LensModel and LensSerialNumber, each read by [`text`], and its
-/// range ([`lens_specification`]). A file with none of these tags, or none
-/// that can be read, gives a lens with every value `None`.
-///
-/// A LensModel made only of `-` characters is `None`: Sony writes `----`
-/// for a manual lens, as the ILCE-7S does (sample 1582), and that names no
-/// lens. Only the model is read this way; a model with dashes among other
-/// characters, such as `FE 24-70mm F2.8 GM`, is kept.
-///
-/// # Errors
-///
-/// `Io` when the reader fails.
-fn lens<R: Read + Seek>(src: &mut Source<R>, exif: &Ifd) -> Result<Lens> {
-    let recorded_make = text(src, exif, rules::LENS_MAKE)?;
-    let recorded_model =
-        text(src, exif, rules::LENS_MODEL)?.filter(|model| !model.chars().all(|c| c == '-'));
-    let serial_number = text(src, exif, rules::LENS_SERIAL_NUMBER)?;
-    let mut lens = Lens {
-        recorded_make,
-        recorded_model,
-        serial_number,
-        ..Lens::default()
-    };
-    lens.set_range(lens_specification(src, exif)?);
-    Ok(lens)
-}
-
-/// The lens's range, from the Exif IFD `exif`'s LensSpecification: its
-/// shortest and longest focal length, then the f-number at each, in the
-/// order the tag stores them.
-///
-/// The tag must be of type RATIONAL and hold exactly four values. With any
-/// other count it describes no range the reader can trust, and all four
-/// are `None`, without a read. Each value is `None` when its numerator or
-/// its denominator is zero ([`Rational::known`]). Exif writes 0/0 for a
-/// value the camera did not know, such as the apertures of a lens that does
-/// not report them.
-///
-/// # Errors
-///
-/// `Io` when the reader fails.
-fn lens_specification<R: Read + Seek>(
-    src: &mut Source<R>,
-    exif: &Ifd,
-) -> Result<[Option<Rational>; 4]> {
-    let values = exif.get(src, rules::LENS_SPECIFICATION)?;
-    Ok(values.map_or([None; 4], |values| {
-        values.map(|value| Rational::known(value.numerator, value.denominator))
-    }))
 }
 
 /// The ColorSpace Exif writes for sRGB.
