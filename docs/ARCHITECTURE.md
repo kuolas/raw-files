@@ -85,6 +85,17 @@ depend on. A file's rules are in its module docs, not here. A new file
 adds a row. A file named `tests.rs` is the exception: it holds the unit
 tests of the file its folder is named for, and has no row.
 
+A "May depend on" cell usually names a module by the path the code
+gives. So `containers` covers `Block`, which `src/containers/tiff.rs`
+re-exports from `block.rs`. Files side by side in one folder are the
+exception: a cell names each one the code names, also one it reaches
+through a re-export. A cell may leave out:
+
+- the file a folder around its own file is named for: `src/formats.rs`,
+  in the cell of `src/formats/jpeg.rs`;
+- the files in the folder named for its own file: `src/formats/jpeg.rs`,
+  in the cell of `src/formats.rs`.
+
 ### The crate root and the handle
 
 | File | Holds | May depend on |
@@ -133,7 +144,7 @@ tests of the file its folder is named for, and has no row.
 | `src/formats/makernote/sony/record_9401.rs` | Sony's enciphered record 0x9401: the place of its ISO setting at each version whose files check it, by the record's first byte, and the bodies that write each version, by the Model, and whether auto ISO was on, read where the setting agrees with Exif's ISO, or its bounds hold it, or, with no bounds, where the plain ExposureMode it is given names a mode in which the camera chooses the ISO. | `makernote.rs` (for `Cipher`), `containers`, `io`, `error` |
 | `src/formats/makernote/sony/settings.rs` | The camera settings the Sony MakerNote records: the JPEG quality, the white balance, the electronic front curtain setting, the focus mode, the AF-area mode by the body's family, the stabilization, the exposure fine-tuning, the release mode and bracketing, the flash's source and compensation, the picture style, the D-Range Optimizer, Auto HDR, the high ISO, long exposure and multi-frame noise reductions, the three lens compensations and the scene; with the shutter used, from the electronic front curtain setting and what the record 0x9050 says of the release, and the raw compression Sony's own codes name. | `makernote/sony.rs` (for the rules), `makernote/sony/block.rs`, `makernote.rs` (for `Picture` and the color temperature bound), `metadata/camera_settings.rs` and the files of `metadata/camera_settings/`, `containers` (for `Ifd`), `error`, `geometry`, `io`, `rational`, `standard_tags` (for `RawStorage` and its text rule) |
 | `src/formats/makernote/sony/state.rs` | The camera's state from Sony's enciphered records: the temperature around the camera from 0x9402, on the bodies whose files check it, where the record's focus mode agrees with the plain one, and the camera's own from 0x9403, the battery level from 0x9406 and the shots since power-up from 0x9400, on the ILCE-7M2; each where the record starts with the byte its body's files write. | `makernote/sony.rs` (for the rules), `makernote.rs` (for `Cipher`), `containers`, `io`, `error` |
-| `src/formats/makernote/sony/testing.rs` | Tests only: the Sony files, MakerNotes and settings, and the plain 0x9050 record, that the unit tests of several files of the Sony MakerNote reader share. | `makernote/sony.rs` (for the tags and `read`), `containers`, `geometry`, `io`, `limits`, `metadata/camera_settings.rs` and the files of `metadata/camera_settings/`, `metadata/focus.rs`, `rational`, `testing`, `tests/support` |
+| `src/formats/makernote/sony/testing.rs` | Tests only: the Sony files, MakerNotes and settings, and the plain 0x9050 record, that the unit tests of several files of the Sony MakerNote reader share. | `makernote/sony.rs` (for the tags), `makernote/sony/block.rs` (for `MakerNote` and `read`), `containers`, `geometry`, `io`, `limits`, `metadata/camera_settings.rs` and the files of `metadata/camera_settings/`, `metadata/focus.rs`, `rational`, `testing`, `tests/support` |
 | `src/formats/nef.rs` | The Nikon NEF reader: its claim of a file that is no picture, by Make, and its parse, the shared `parse_tiff` with the Nikon MakerNote reader; its previews are found by the shared finder over the whole tree, with the MakerNote's preview as its one extra candidate. | `formats.rs` (for `parse_tiff`), `makernote.rs` (for `Reader`), `makernote/nikon.rs`, `containers`, `io`, `format`, `limits`, `error` |
 | `src/formats/arw.rs` | The Sony ARW reader, for SRF, SR2 and ARQ files too: its claim of a file that is no picture, by Make, and its parse, the shared `parse_tiff` with the Sony MakerNote reader and SR2Private; its previews are found by the shared finder over the whole tree, with no candidate of its own. | `formats.rs` (for `parse_tiff`), `makernote.rs` (for `Reader`), `makernote/sony.rs`, `containers`, `io`, `format`, `entries`, `limits`, `error` |
 | `src/formats/jpeg.rs` | The JPEG reader: its claim by the first frame header, and its parse of the Exif segment, MakerNote, XMP packet, IIM block, previews and entries. | `picture` (for the MakerNote and the metadata), `makernote.rs` (for `Cipher`), `standard_tags`, `preview_finder`, `containers`, `io`, `format`, `preview`, `entries`, `geometry`, `orientation`, `limits`, `error` |
@@ -148,12 +159,12 @@ tests of the file its folder is named for, and has no row.
 | `src/containers.rs` | The containers, file structures that several formats share, and `Structure`, a file's structure as the container its first bytes name reads it. | `io`, `error`, `limits`, `containers/jpeg`, `containers/tiff` |
 | `src/containers/tiff.rs` | The TIFF container's face to the crate: the re-exports of what the format modules use. | — |
 | `src/containers/tiff/block.rs` | `Block`: the base a TIFF structure's offsets count from and the bounds it may use, with the one conversion of an offset to a position. | `io` |
-| `src/containers/tiff/header.rs` | The TIFF header: the byte order and the offset of IFD0, read at the base of a block. | `io`, `error` |
-| `src/containers/tiff/ifd.rs` | TIFF IFDs: their entries, checked against the block they are read in, and the readers of their values by tag rule and by tag number. | `io`, `error`, `limits`, `containers/tiff/rule.rs` |
-| `src/containers/tiff/rule.rs` | Tag rules: `Rule` and `Held`, a tag's number and the field types its value may have, in a shape that sets its count. | `rational`, `io` |
+| `src/containers/tiff/header.rs` | The TIFF header: the byte order and the offset of IFD0, read at the base of a block. | `io`, `error`, `containers/tiff/block.rs` |
+| `src/containers/tiff/ifd.rs` | TIFF IFDs: their entries, checked against the block they are read in, and the readers of their values by tag rule and by tag number. | `io`, `error`, `limits`, `containers/tiff/block.rs`, `containers/tiff/field_type.rs`, `containers/tiff/rule.rs` |
+| `src/containers/tiff/rule.rs` | Tag rules: `Rule` and `Held`, a tag's number and the field types its value may have, in a shape that sets its count. | `rational`, `io`, `containers/tiff/field_type.rs` |
 | `src/containers/tiff/tags.rs` | The TIFF and Exif tags the crate reads, each documented for what a reader does with it, its number taken from `tags`. | `tags` |
 | `src/containers/tiff/field_type.rs` | `FieldType`: the one table of the TIFF field types, each with its code, size and name. | — |
-| `src/containers/tiff/walk.rs` | The IFD walk inside a block: it follows the links from IFD0 and returns every IFD it finds as a `Tree`, with each link it did not follow, bounded on any input. | `io`, `error`, `limits`, `containers/tiff/header.rs` (for `HEADER_LEN`), `containers/tiff/tags.rs` (for `SUB_IFDS`) |
+| `src/containers/tiff/walk.rs` | The IFD walk inside a block: it follows the links from IFD0 and returns every IFD it finds as a `Tree`, with each link it did not follow, bounded on any input. | `io`, `error`, `limits`, `containers/tiff/block.rs`, `containers/tiff/field_type.rs`, `containers/tiff/header.rs`, `containers/tiff/ifd.rs`, `containers/tiff/rule.rs` (for `Held`), `containers/tiff/tags.rs` |
 | `src/containers/jpeg.rs` | The JPEG container: one walk over a stream's marker segments, the probe that sizes a preview and the walk over a JPEG file, which keeps its first frame header, its first Exif, XMP and MPF segments, and every APP13 segment of Photoshop's image resources. | `io`, `error`, `limits`, `containers/tiff` (for `Block`) |
 | `src/containers/jpeg/mpf.rs` | The MPF index of a JPEG file: where the large thumbnails the file holds after its first image lie, the first of each class. | `io`, `error`, `limits`, `containers/tiff` |
 | `src/containers/photoshop.rs` | Photoshop's image resources, which a JPEG file's APP13 segments and a TIFF file's tag 0x8649 hold: the walk over the list that finds resource 1028, the IIM block, the first where two are found, and passes every other resource by. | `error` |
