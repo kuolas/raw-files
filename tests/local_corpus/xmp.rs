@@ -30,16 +30,16 @@ pub(crate) struct XmpTally {
     /// Files that hold a packet the metadata does not give, by the message
     /// of the error reading or parsing it gives, its offset left out.
     not_given: BTreeMap<String, usize>,
-    /// Raw files whose IFD0 0x02BC is of a type other than BYTE or
-    /// UNDEFINED, which gives no packet.
+    /// Raw and TIFF files whose IFD0 0x02BC is of a type other than BYTE
+    /// or UNDEFINED, which gives no packet.
     other_type: usize,
 }
 
 impl XmpTally {
     /// Counts the packet of `file`. For a JPEG file, `whole` is the file's
     /// bytes, where the test finds the first XMP segment on its own; a raw
-    /// file's packet is its IFD0 0x02BC entry, a value of four bytes or
-    /// fewer counted apart, since the reader does not parse it.
+    /// or a TIFF file's packet is its IFD0 0x02BC entry, a value of four
+    /// bytes or fewer counted apart, since the reader does not parse it.
     pub(crate) fn record<R: Read + Seek>(&mut self, file: &CameraFile<R>, whole: Option<&[u8]>) {
         if let Some(xmp) = file.metadata().xmp() {
             self.given += 1;

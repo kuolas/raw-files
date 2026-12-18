@@ -94,15 +94,19 @@ never holds:
   such as `MakerNote 0x0011`, and the tags of the MakerNote records a
   maker hides, counted by the second read: those deciphered by tag, and
   those it cannot decipher by tag and the four digits of their version,
-  such as `0x0097 0800`, which name a layout and no camera.
+  such as `0x0097 0800`, which name a layout and no camera. Those whose
+  second read fails otherwise are counted by tag and kind of error.
 
 So the whole output can go into an issue. It does show, as totals,
 which makers' cameras the folder holds, the sizes of their pictures and
 the settings they were shot with. Each of these is one file's value:
 
 - the lowest and the highest color temperature;
+- the number of datasets in the largest IIM block;
 - the lowest and the highest ambient and camera temperature;
-- the lowest and the highest battery level.
+- the lowest and the highest battery level;
+- the most bytes that opening a file read, and the largest share of a
+  file that opening it and its largest preview read.
 
 In a section of one file, every total is that file's own.
 

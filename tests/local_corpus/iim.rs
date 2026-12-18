@@ -36,16 +36,16 @@ pub(crate) struct IimTally {
     /// Blocks given that hold 2:55 and 2:60 and give no date created: a
     /// form IIM does not define, or a date that does not exist.
     dates_not_read: usize,
-    /// Raw files with IFD0's 0x83BB or 0x8649, and JPEG files with an APP13
-    /// segment of Photoshop's, whose metadata gives no block: a list
-    /// without resource 1028 among them.
+    /// Raw and TIFF files with IFD0's 0x83BB or 0x8649, and JPEG files with
+    /// an APP13 segment of Photoshop's, whose metadata gives no block: a
+    /// list without resource 1028 among them.
     not_given: usize,
 }
 
 impl IimTally {
     /// Counts the block of `file`. For a JPEG file, `whole` is the file's
     /// bytes, where the test looks for a Photoshop segment on its own; a raw
-    /// file's places are its IFD0 entries.
+    /// or a TIFF file's places are its IFD0 entries.
     pub(crate) fn record<R: Read + Seek>(&mut self, file: &CameraFile<R>, whole: Option<&[u8]>) {
         if let Some(iim) = file.metadata().iim() {
             self.given += 1;
