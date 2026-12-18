@@ -36,7 +36,7 @@ Three environment variables change what the script and the tests do:
 
 ## The ignored tests
 
-Six tests are ignored by default: `cargo test` reports them as ignored
+These tests are ignored by default: `cargo test` reports them as ignored
 and runs none of them.
 
 | Test | What it does | How to run it |
@@ -49,8 +49,8 @@ and runs none of them.
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_settings/tests.rs` | Writes the seeds of the `menu_settings` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_block/tests.rs` | Writes the seeds of the `menu_block` fuzz target again | The same command |
 
-The six seed writers run after a fixture, a stub, a packet or a record
-changes; the command, from the repository root, runs all six.
+The seed writers run after a fixture, a stub, a packet or a record
+changes; the command, from the repository root, runs them all.
 [`fuzz/seeds/README.md`](../fuzz/seeds/README.md) says what the seeds
 are.
 
