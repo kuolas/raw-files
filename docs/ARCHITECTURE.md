@@ -246,7 +246,10 @@ tests of the file its folder is named for, and has no row.
 | `tests/nef/samples.rs` | Tests only: the previews that each downloaded NEF sample must give. | the library, `tests/support` |
 | `tests/nef/metadata.rs` | Tests only: the metadata that each downloaded NEF sample must give. | the library, `tests/support` |
 | `tests/nef/entries.rs` | Tests only: the directories of each downloaded NEF sample, with how many of each one's entries are listed and left out. | `tests/support` |
-| `tests/arw/main.rs` | Tests only: the ARW reader from outside the crate, on each Sony layout built in code and on the downloaded Sony samples. | `tests/support`, the downloaded samples |
+| `tests/arw/main.rs` | Tests only: the ARW reader from outside the crate, on each Sony layout built in code and on the downloaded Sony samples. | the other files of `tests/arw/`, `tests/support`, the downloaded samples |
+| `tests/arw/samples.rs` | Tests only: the previews that each downloaded Sony sample must give. | the library, `tests/support` |
+| `tests/arw/metadata.rs` | Tests only: the metadata that each downloaded Sony sample must give. | the library, `tests/support` |
+| `tests/arw/entries.rs` | Tests only: the directories of each downloaded Sony sample, with how many of each one's entries are listed and left out. | `tests/support` |
 | `tests/jpeg/main.rs` | Tests only: the JPEG reader from outside the crate, on files built in code, on the committed JPEGs of `tests/fixtures/` and on the downloaded samples. | `tests/support`, `tests/fixtures`, the downloaded samples |
 | `tests/tiff.rs` | Tests only: the TIFF reader from outside the crate, on TIFF pictures built in code: the format, the picture's size and no raw size under any Make, the standard tags, the XMP packet, and a Nikon MakerNote's JPEG, focus point and entries. | `tests/support` |
 | `tests/fuzz_seeds.rs` | Tests only: writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets from the fixtures, packets and blocks, checks the committed seed files against them, and checks that the packets and blocks read. | `tests/support`, `tests/fixtures` |
