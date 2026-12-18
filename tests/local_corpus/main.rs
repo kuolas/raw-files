@@ -389,6 +389,7 @@ use raw_files::{
 };
 use settings::SettingsTally;
 use state::{MIN_TURNED, StateTally, TURNED_PER_DISAGREEMENT};
+use support::jpeg_stub::segment;
 use wholeness::{LEFTOVERS_AFTER_END, Wholeness, wholeness};
 use xmp::XmpTally;
 
@@ -1722,15 +1723,6 @@ fn the_output_holds_no_text_a_file_records() {
     ] {
         assert!(output.contains(line), "no line {line:?} in:\n{output}");
     }
-}
-
-/// A marker segment: `FF`, `code`, the two-byte length and `payload`.
-fn segment(code: u8, payload: &[u8]) -> Vec<u8> {
-    let len = u16::try_from(payload.len() + 2).expect("a payload of a segment's size");
-    let mut bytes = vec![0xFF, code];
-    bytes.extend_from_slice(&len.to_be_bytes());
-    bytes.extend_from_slice(payload);
-    bytes
 }
 
 /// Entropy-coded data in miniature.

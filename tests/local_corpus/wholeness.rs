@@ -5,7 +5,8 @@
 
 use raw_files::Format;
 
-use crate::{SCAN, segment};
+use crate::SCAN;
+use crate::support::jpeg_stub::segment;
 
 /// What the bytes of a largest preview hold, as `wholeness` finds it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
