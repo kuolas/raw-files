@@ -63,11 +63,11 @@ I add the file's line to the list and its rows to the three tables.
 
 Each sample file has a row in each of three tables:
 
-| Table | Type of a row | What a row holds |
-|---|---|---|
-| Previews | `Sample` | The orientation, and every preview, smallest first: its size, offset and length, and the bytes after its end marker |
-| Metadata | `SampleMetadata` | Every value of `Metadata` the file must give, `None` where it must give none |
-| Entries | `SampleEntries` | Every directory, in the order the reader finds it, with the number of its entries listed and left out |
+| Table | File | Type of a row | What a row holds |
+|---|---|---|---|
+| Previews | `samples.rs` | `Sample` | The orientation, and every preview, smallest first: its size, offset and length, and the bytes after its end marker |
+| Metadata | `metadata.rs` | `SampleMetadata` | Every value of `Metadata` the file must give, `None` where it must give none |
+| Entries | `entries.rs` | `SampleEntries` | Every directory, in the order the reader finds it, with the number of its entries listed and left out |
 
 The rows of each format are in the folder of its tests:
 [`tests/nef/`](../../tests/nef/),
@@ -80,10 +80,10 @@ file's previews and metadata have tables of their own, apart from the
 
 The committed files of [`tests/fixtures/`](../../tests/fixtures/README.md)
 that have rows are in tables of the same types, `FIXTURES` and
-`FIXTURE_METADATA`, in `tests/nef/` and `tests/jpeg/`. A fixture's
-row is checked from `tests/fixtures/`, whether or not the samples are
-downloaded. Section 5 checks it as it checks a sample's row, on the
-committed file.
+`FIXTURE_METADATA`, in the `fixtures.rs` of `tests/nef/` and of
+`tests/jpeg/`. A fixture's row is checked from `tests/fixtures/`, whether
+or not the samples are downloaded. Section 5 checks it as it checks a
+sample's row, on the committed file.
 
 What each field of a row means is said once, in the docs of the types,
 in [`tests/support/samples.rs`](../../tests/support/samples.rs). Those
