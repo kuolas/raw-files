@@ -17,15 +17,13 @@
 //! This module is the container's face to the rest of the crate. It
 //! re-exports what the format modules use, and its files stay private but
 //! for `tags`, whose constants the format modules name as
-//! `tiff::tags::ORIENTATION`. One file holds only tests: `robustness`,
-//! which reads truncated and corrupted files through the whole reader.
+//! `tiff::tags::ORIENTATION`. Its own unit tests read truncated and
+//! corrupted files through the whole reader.
 
 mod block;
 mod field_type;
 mod header;
 mod ifd;
-#[cfg(test)]
-mod robustness;
 mod rule;
 pub(crate) mod tags;
 mod walk;
@@ -36,3 +34,6 @@ pub(crate) use header::parse_header;
 pub(crate) use ifd::{Entry, Ifd, ifd_in, parse_ifd};
 pub(crate) use rule::{First, Held, Rule, Text, fraction};
 pub(crate) use walk::{Link, Tree, walk};
+
+#[cfg(test)]
+mod tests;
