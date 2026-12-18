@@ -258,7 +258,7 @@ tests of the file its folder is named for, and has no row.
 | `tests/tiff.rs` | Tests only: the TIFF reader from outside the crate, on TIFF pictures built in code: the format, the picture's size and no raw size under any Make, the standard tags, the XMP packet, and a Nikon MakerNote's JPEG, focus point and entries. | `tests/support` |
 | `tests/fuzz_seeds.rs` | Tests only: writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets from the fixtures, packets and blocks, checks the committed seed files against them, and checks that the packets and blocks read. | `tests/support`, `tests/fixtures` |
 | `tests/robustness.rs` | Tests only: opening damaged RAW and JPEG files, cut at every length and overwritten byte by byte: each opens or fails, never panics. | `tests/support`, `tests/fixtures` |
-| `tests/local_corpus.rs` | Tests only: the reader run over a folder of your own camera files, ignored by default, and unit tests of its checks and tallies. | the library |
+| `tests/local_corpus/main.rs` | Tests only: the reader run over a folder of your own camera files, ignored by default, and unit tests of its checks and tallies. | the library |
 | `tests/source_layout.rs` | Tests only: where the unit tests of `src/` are: each in a `tests.rs`, and each `tests.rs` declared by the file its folder is named for. | `src/`, read as text |
 | `tests/samples.tsv` | The real sample files the tests read when present, each pinned by its SHA-256, with its source, tier, license and URL. | — |
 | `scripts/fetch-samples.sh` | Downloads the files of `tests/samples.tsv` into `raw-samples/` and checks each SHA-256. | `tests/samples.tsv`, `curl`, `sha256sum` or `shasum` |
@@ -356,5 +356,5 @@ The real files of my own cameras in
 [`tests/fixtures/`](../tests/fixtures/README.md) are committed, and an
 integration test never skips them. The other real files are not committed:
 `tests/samples.tsv` pins each by its SHA-256. A test whose file has not
-been downloaded skips. The ignored test of `tests/local_corpus.rs` reads
+been downloaded skips. The ignored test of `tests/local_corpus/main.rs` reads
 a folder of your own files instead.
