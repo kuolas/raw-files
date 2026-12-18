@@ -272,10 +272,21 @@
 //! - **The XMP packets**: how many files give one. How many hold one
 //!   raw-files does not give, by the message of the error that reading
 //!   or parsing it gives, the test finding a JPEG's XMP segment by a walk
-//!   of its own. How many raw files hold IFD0's 0x02BC of another type
-//!   than BYTE or UNDEFINED. Of the packets given, how many give each
+//!   of its own. How many raw and TIFF files hold IFD0's 0x02BC of
+//!   another type than BYTE or UNDEFINED. Of the packets given, how many give each
 //!   variant of the rating, or none, and how many give each IPTC Core
 //!   value, by its name: never a number of stars or a text.
+//! - **The IIM blocks**: how many files give one. How many give none but
+//!   have what one is read from: IFD0's 0x83BB or 0x8649 in a raw or a
+//!   TIFF file, an APP13 segment of Photoshop's in a JPEG file. Of the
+//!   blocks given, how many declare UTF-8, and how many hold each dataset,
+//!   by its record and number. How many give each IPTC Core value, by its
+//!   name. How many hold a date and a time created that give no date. The
+//!   number of datasets in the largest block: never a dataset's bytes.
+//! - **The records a maker hides**: how many of the MakerNote's records
+//!   are given deciphered, by tag. How many cannot be deciphered, by tag
+//!   and the version their first four bytes give. How many fail to be
+//!   read otherwise, by tag and kind of error: never a record's bytes.
 //! - **The focus point**: the files that have one, and how many of those
 //!   record that the camera confirmed focus, that it missed, or
 //!   neither. The points by origin: "Recorded" is a position the camera
