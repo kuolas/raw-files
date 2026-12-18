@@ -447,7 +447,11 @@ pub(in crate::formats) fn fuzz(data: &[u8]) {
             let (pairs, _) = bytes.as_chunks::<4>();
             let mut range = [None; 4];
             for (value, pair) in range.iter_mut().zip(pairs) {
-                *value = Rational::known(number(&pair[..2]), number(&pair[2..]));
+                let stored = Rational {
+                    numerator: number(&pair[..2]),
+                    denominator: number(&pair[2..]),
+                };
+                *value = stored.known();
             }
             range
         });

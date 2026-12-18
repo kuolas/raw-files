@@ -149,7 +149,7 @@ pub(super) fn lens_range<R: Read + Seek>(
     let Some(values) = ifd.get(src, rules::LENS)? else {
         return Ok([None; 4]);
     };
-    Ok(values.map(|value| Rational::known(value.numerator, value.denominator)))
+    Ok(values.map(Rational::known))
 }
 
 /// The offset of the camera's clock that `makernote`'s WorldTime

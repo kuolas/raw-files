@@ -20,15 +20,15 @@ fn unsigned_new_refuses_only_a_zero_denominator() {
 #[test]
 fn known_refuses_a_zero_numerator_or_denominator() {
     // Kept as given, not reduced.
-    assert_eq!(Rational::known(10, 3200), Some(fraction(10, 3200)));
-    assert_eq!(Rational::known(u32::MAX, 1), Some(fraction(u32::MAX, 1)));
+    assert_eq!(fraction(10, 3200).known(), Some(fraction(10, 3200)));
+    assert_eq!(fraction(u32::MAX, 1).known(), Some(fraction(u32::MAX, 1)));
     // An unknown f-number, as Sony writes it, then an unknown lens
     // range and fractions that are no number.
-    assert_eq!(Rational::known(0, 10), None);
-    assert_eq!(Rational::known(0, 1), None);
-    assert_eq!(Rational::known(0, 0), None);
-    assert_eq!(Rational::known(1, 0), None);
-    assert_eq!(Rational::known(7, 0), None);
+    assert_eq!(fraction(0, 10).known(), None);
+    assert_eq!(fraction(0, 1).known(), None);
+    assert_eq!(fraction(0, 0).known(), None);
+    assert_eq!(fraction(1, 0).known(), None);
+    assert_eq!(fraction(7, 0).known(), None);
 }
 
 #[test]
