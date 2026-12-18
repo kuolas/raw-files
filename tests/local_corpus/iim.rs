@@ -11,8 +11,9 @@ use std::io::{self, Read, Seek};
 use raw_files::{CameraFile, Directory, Iim};
 
 use crate::support;
+use crate::support::jpeg_stub::segment;
 use crate::support::samples::iptc_core_given;
-use crate::{SCAN, XMP_PACKET, first_segment, jpeg_with_packet, nef_with_packet, segment};
+use crate::{SCAN, XMP_PACKET, first_segment, jpeg_with_packet, nef_with_packet};
 
 /// The IIM blocks the files embed, in counts: the files whose block
 /// raw-files gives, and those that hold one where raw-files looks and give
