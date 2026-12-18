@@ -46,6 +46,9 @@
 //! `docs/formats/jpeg/container-and-metadata.md`, section 4. A sample cited
 //! here by number is the file of that number on raw.pixls.us.
 
+#[cfg(test)]
+mod testing;
+
 use std::io::{Read, Seek};
 
 use crate::containers::tiff::tags::COLOR_SPACE;
