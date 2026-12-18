@@ -627,7 +627,7 @@ fn each_metadata_builder_sets_its_own_value_and_no_other() {
         Longitude::east(fraction(151, 1), fraction(12, 1), fraction(55_000, 1000)).unwrap(),
     );
     let xmp = Xmp::default().with_property(crate::namespaces::XMP, "Label", "Red");
-    let iim = Iim::default().with_dataset(2, 25, "harbor");
+    let iim = Iim::default().with_dataset(crate::datasets::KEYWORDS, "harbor");
     // From the empty metadata, and from a full one whose every value
     // differs from the one set, so that a builder writing another
     // value, or clearing one, is caught: the Z 9's, which has no

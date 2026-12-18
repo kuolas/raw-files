@@ -58,11 +58,16 @@ const UTF8_DESIGNATION: [u8; 3] = [0x1B, 0x25, 0x47];
 /// A dataset is named by two numbers, written `record:number`: 2:25 is
 /// record 2's dataset 25, a keyword. Record 1, the envelope, says how
 /// the block is coded; record 2, the application record, holds what a
-/// photographer or an editor writes. [`dataset`](Self::dataset) gives the
-/// bytes of one by the two numbers, and [`all`](Self::all) those of every
-/// one of them, as keywords and creators repeat. [`iter`](Self::iter)
-/// gives every dataset, in the block's order, as
-/// [`Entries`](crate::Entries) gives a file's entries.
+/// photographer or an editor writes. An [`IimKey`] holds the two numbers,
+/// and the module [`datasets`] has the key of each dataset raw-files
+/// reads itself.
+///
+/// - [`dataset`](Self::dataset) gives the bytes of the first dataset of
+///   a key.
+/// - [`datasets`](Self::datasets) gives those of every one, as keywords
+///   and creators repeat.
+/// - [`iter`](Self::iter) gives every dataset, in the block's order, as
+///   [`Entries`](crate::Entries) gives a file's entries.
 ///
 /// The block is given apart from the file's Exif values and its XMP
 /// packet: raw-files merges nothing between them.
@@ -77,7 +82,7 @@ const UTF8_DESIGNATION: [u8; 3] = [0x1B, 0x25, 0x47];
 /// Read a block and look up its datasets:
 ///
 /// ```
-/// use raw_files::Iim;
+/// use raw_files::{Iim, datasets};
 ///
 /// // 1:90 declares UTF-8; 2:25 is a keyword, twice.
 /// let block = b"\x1C\x01\x5A\x00\x03\x1B\x25\x47\
@@ -86,11 +91,11 @@ const UTF8_DESIGNATION: [u8; 3] = [0x1B, 0x25, 0x47];
 /// let iim = Iim::from_bytes(block)?;
 /// assert_eq!(iim.len(), 3);
 /// assert!(iim.is_utf8());
-/// assert_eq!(iim.dataset(2, 25), Some(&b"harbor"[..]));
-/// let keywords: Vec<&[u8]> = iim.all(2, 25).collect();
+/// assert_eq!(iim.dataset(datasets::KEYWORDS), Some(&b"harbor"[..]));
+/// let keywords: Vec<&[u8]> = iim.datasets(datasets::KEYWORDS).collect();
 /// assert_eq!(keywords, [&b"harbor"[..], &b"sunrise"[..]]);
 /// for dataset in &iim {
-///     println!("{}:{} {} bytes", dataset.record(), dataset.number(), dataset.bytes().len());
+///     println!("{} {} bytes", dataset.key(), dataset.bytes().len());
 /// }
 /// # Ok::<(), raw_files::Error>(())
 /// ```
@@ -125,7 +130,9 @@ impl Iim {
     ///   starts. Damage costs the whole block: a dataset past it could not
     ///   be found.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) when the
-    ///   block holds more datasets than [`Limits::max_iim_datasets`].
+    ///   block holds more datasets than [`Limits::max_iim_datasets`]. The
+    ///   error's [`offset`](crate::Error::offset) is where in `bytes` the
+    ///   first dataset past the cap starts.
     ///   [`Options::iim_from_bytes`](crate::Options::iim_from_bytes)
     ///   reads under other limits.
     ///
@@ -239,24 +246,25 @@ impl Iim {
         self.datasets.is_empty()
     }
 
-    /// The bytes of the first dataset numbered `number` in record
-    /// `record`, such as 2 and 5 for the object name, a title, as
-    /// recorded. `None` when the block holds none.
+    /// The bytes of the first dataset of `key`, as recorded, such as
+    /// [`datasets::OBJECT_NAME`] for a title. `None` when the block holds
+    /// none.
     ///
     /// Where the block repeats the dataset, as it repeats keywords, this
     /// is the first, as `http::HeaderMap::get` gives the first of several
-    /// values; [`all`](Self::all) gives every one.
-    pub fn dataset(&self, record: u8, number: u8) -> Option<&[u8]> {
-        self.all(record, number).next()
+    /// values; [`datasets`](Self::datasets) gives every one.
+    #[must_use]
+    pub fn dataset(&self, key: IimKey) -> Option<&[u8]> {
+        self.datasets(key).next()
     }
 
-    /// The bytes of every dataset numbered `number` in record `record`,
-    /// in the block's order; none when the block holds none. Keywords
-    /// (2:25) and creators (2:80) repeat, one dataset for each.
-    pub fn all(&self, record: u8, number: u8) -> impl Iterator<Item = &[u8]> {
+    /// The bytes of every dataset of `key`, in the block's order; none
+    /// when the block holds none. [`datasets::KEYWORDS`] and
+    /// [`datasets::BY_LINE`], the creators, repeat, one dataset for each.
+    pub fn datasets(&self, key: IimKey) -> impl Iterator<Item = &[u8]> {
         self.datasets
             .iter()
-            .filter(move |dataset| dataset.key == IimKey { record, number })
+            .filter(move |dataset| dataset.key == key)
             .map(IimDataset::bytes)
     }
 
@@ -268,8 +276,7 @@ impl Iim {
     /// by IIM, in a 7-bit or 8-bit set of ISO 646 or ISO 4873. Editors
     /// write UTF-8 to such blocks too.
     pub fn is_utf8(&self) -> bool {
-        let IimKey { record, number } = datasets::CODED_CHARACTER_SET;
-        self.dataset(record, number) == Some(&UTF8_DESIGNATION[..])
+        self.dataset(datasets::CODED_CHARACTER_SET) == Some(&UTF8_DESIGNATION[..])
     }
 
     /// The IPTC Photo Metadata Standard's Core properties this block
@@ -318,15 +325,15 @@ impl Iim {
     /// # Examples
     ///
     /// ```
-    /// use raw_files::Iim;
+    /// use raw_files::{Iim, datasets};
     ///
     /// let iim = Iim::default()
-    ///     .with_dataset(1, 90, *b"\x1B\x25\x47")
-    ///     .with_dataset(2, 5, "Impression, Sunrise")
-    ///     .with_dataset(2, 25, "harbor")
-    ///     .with_dataset(2, 25, "sunrise")
-    ///     .with_dataset(2, 55, "18720513")
-    ///     .with_dataset(2, 60, "073000+0000");
+    ///     .with_dataset(datasets::CODED_CHARACTER_SET, *b"\x1B\x25\x47")
+    ///     .with_dataset(datasets::OBJECT_NAME, "Impression, Sunrise")
+    ///     .with_dataset(datasets::KEYWORDS, "harbor")
+    ///     .with_dataset(datasets::KEYWORDS, "sunrise")
+    ///     .with_dataset(datasets::DATE_CREATED, "18720513")
+    ///     .with_dataset(datasets::TIME_CREATED, "073000+0000");
     /// let iptc = iim.iptc_core();
     /// assert_eq!(iptc.keywords(), ["harbor", "sunrise"]);
     /// let title = iptc.title().map(|title| title.default_text());
@@ -339,17 +346,16 @@ impl Iim {
         self.iptc_core.as_deref().unwrap_or(&iptc::EMPTY)
     }
 
-    /// Adds a dataset numbered `number` in record `record`, holding
-    /// `bytes`, after the others.
+    /// Adds a dataset of `key`, holding `bytes`, after the others.
     ///
     /// For a caller's tests, as the `with_…` methods of every record.
     /// Datasets repeat, so this adds one and replaces none.
     /// The typed values, such as [`iptc_core`](Self::iptc_core), follow
     /// the dataset added.
     #[must_use]
-    pub fn with_dataset(mut self, record: u8, number: u8, bytes: impl Into<Vec<u8>>) -> Self {
+    pub fn with_dataset(mut self, key: IimKey, bytes: impl Into<Vec<u8>>) -> Self {
         self.datasets.push(IimDataset {
-            key: IimKey { record, number },
+            key,
             bytes: bytes.into(),
         });
         self.read_iptc_core();
@@ -373,7 +379,8 @@ impl<'a> IntoIterator for &'a Iim {
 /// p. 14). Record 1 is the envelope and record 2 the application record,
 /// so 2:25 is the application record's dataset 25, the keywords.
 /// [`datasets`] has a constant for each dataset raw-files reads itself;
-/// the key of any other is written out.
+/// the key of any other is written out. [`Iim::dataset`] and
+/// [`Iim::datasets`] look a dataset up by its key.
 ///
 /// As text ([`Display`](fmt::Display)), a key is written as IIM writes
 /// it, such as `2:05` or `2:120`. That is the record number, a colon and
@@ -418,28 +425,25 @@ impl fmt::Display for IimKey {
     }
 }
 
-/// One dataset of an IPTC block: a record number, a dataset number and
-/// the data, as recorded.
+/// One dataset of an IPTC block: its key, the record number and the
+/// dataset number, and the data, as recorded.
 ///
 /// [`Iim::iter`] gives every dataset of a block, and
 /// [`Iim::with_dataset`] adds one.
 ///
 /// # Examples
 ///
-/// List a block's datasets as `record:number` and their length:
+/// List a block's datasets by their keys, each with its length:
 ///
 /// ```
-/// use raw_files::Iim;
+/// use raw_files::{Iim, datasets};
 ///
 /// let iim = Iim::default()
-///     .with_dataset(2, 5, "Impression, Sunrise")
-///     .with_dataset(2, 25, "harbor");
+///     .with_dataset(datasets::OBJECT_NAME, "Impression, Sunrise")
+///     .with_dataset(datasets::KEYWORDS, "harbor");
 /// let listed: Vec<String> = iim
 ///     .iter()
-///     .map(|dataset| {
-///         let (record, number) = (dataset.record(), dataset.number());
-///         format!("{record}:{number:02} {} bytes", dataset.bytes().len())
-///     })
+///     .map(|dataset| format!("{} {} bytes", dataset.key(), dataset.bytes().len()))
 ///     .collect();
 /// assert_eq!(listed, ["2:05 19 bytes", "2:25 6 bytes"]);
 /// ```
@@ -450,17 +454,11 @@ pub struct IimDataset {
 }
 
 impl IimDataset {
-    /// The record the dataset belongs to: 1 for the envelope, which says
-    /// how the block is coded, 2 for the application record, which holds
-    /// the picture's title, keywords and the rest.
-    pub fn record(&self) -> u8 {
-        self.key.record
-    }
-
-    /// The dataset's number within its record, such as 25 for a keyword
-    /// in record 2.
-    pub fn number(&self) -> u8 {
-        self.key.number
+    /// The dataset's key: the number of its record and its own number in
+    /// it, such as [`datasets::KEYWORDS`] for a keyword.
+    #[must_use]
+    pub fn key(&self) -> IimKey {
+        self.key
     }
 
     /// The data, as recorded. A text is not cleaned or decoded here:

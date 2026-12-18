@@ -389,18 +389,15 @@ fn read_iim(iim: &Iim) {
     let _ = (iim.len(), iim.is_empty(), iim.is_utf8());
     assert_eq!(iim.iter().count(), iim.len());
     for dataset in iim {
-        let (record, number) = (dataset.record(), dataset.number());
+        let key = dataset.key();
         let matching = || {
             iim.iter()
-                .filter(move |d| (d.record(), d.number()) == (record, number))
+                .filter(move |d| d.key() == key)
                 .map(IimDataset::bytes)
         };
-        assert_eq!(iim.dataset(record, number), matching().next());
-        assert!(
-            iim.dataset(record, number).is_some(),
-            "a dataset finds itself"
-        );
-        assert!(iim.all(record, number).eq(matching()));
+        assert_eq!(iim.dataset(key), matching().next());
+        assert!(iim.dataset(key).is_some(), "a dataset finds itself");
+        assert!(iim.datasets(key).eq(matching()));
         let _ = dataset.bytes().len();
     }
     let iptc = iim.iptc_core();
@@ -424,7 +421,7 @@ fn read_iim(iim: &Iim) {
     // rebuilt: the time would go to the rebuild, not the reader.
     if iim.len() <= 64 {
         let rebuilt = iim.iter().fold(Iim::default(), |rebuilt, dataset| {
-            rebuilt.with_dataset(dataset.record(), dataset.number(), dataset.bytes())
+            rebuilt.with_dataset(dataset.key(), dataset.bytes())
         });
         assert_eq!(&rebuilt, iim);
     }

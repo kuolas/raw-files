@@ -7,7 +7,7 @@ mod support;
 
 use std::io::Cursor;
 
-use raw_files::{CameraFile, Directory, Format, Iim, Limits, Options};
+use raw_files::{CameraFile, Directory, Format, Iim, Limits, Options, datasets};
 use support::jpeg_builder::JpegBuilder;
 use support::tiff_builder::{Order, TiffBuilder};
 
@@ -47,10 +47,10 @@ fn block(title: &str) -> Vec<u8> {
 /// What [`block`] gives.
 fn expected(title: &str) -> Iim {
     Iim::default()
-        .with_dataset(1, 90, *b"\x1B\x25\x47")
-        .with_dataset(2, 5, title)
-        .with_dataset(2, 25, "harbor")
-        .with_dataset(2, 25, "sunrise")
+        .with_dataset(datasets::CODED_CHARACTER_SET, *b"\x1B\x25\x47")
+        .with_dataset(datasets::OBJECT_NAME, title)
+        .with_dataset(datasets::KEYWORDS, "harbor")
+        .with_dataset(datasets::KEYWORDS, "sunrise")
 }
 
 /// A Photoshop image resource of type `8BIM`, numbered `number`, with no

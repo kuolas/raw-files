@@ -230,10 +230,12 @@ from it.
   overflow the stack when its value is dropped or compared. The
   documentation says so.
 - **The values are shaped as `Entries` is**, and built as every record
-  is. `Xmp` and `Iim` iterate in the file's order, give their length,
-  and look up by two keys. Each record is built with `with_…` methods,
-  for a caller's tests. The IPTC Core values are rebuilt when a
-  property changes, so they cannot disagree with it.
+  is. `Xmp` and `Iim` iterate in the file's order and give their length.
+  `Xmp` looks a property up by its namespace and its name. `Iim` looks a
+  dataset up by its key, the `IimKey` of its record number and its
+  dataset number. Each record is built with `with_…` methods, for a
+  caller's tests. The IPTC Core values are rebuilt when a property
+  changes, so they cannot disagree with it.
 
 Rejected:
 
