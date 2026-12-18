@@ -16,6 +16,7 @@
 //! makes it fail instead ([`path`]).
 
 use std::any::Any;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::env;
 use std::ffi::OsStr;
@@ -1065,7 +1066,7 @@ pub fn check_placeholder_description(name: &str, format: Format) {
         .entry(Directory::Ifd(0), 0x010E)
         .expect("an ImageDescription");
     let recorded = file.read_value(&entry).unwrap();
-    assert_eq!(recorded.text().as_deref(), Some("SONY DSC"), "{name}");
+    assert_eq!(recorded.to_text().as_deref(), Some("SONY DSC"), "{name}");
     assert_eq!(file.metadata().authorship().description(), None, "{name}");
 }
 
@@ -1963,7 +1964,8 @@ pub fn check_entries(expected: &SampleEntries) {
 
     let text = |directory, tag| -> Option<String> {
         let entry = entries.entry(directory, tag)?;
-        file.read_value(&entry).unwrap().text()
+        let value = file.read_value(&entry).unwrap();
+        value.to_text().map(Cow::into_owned)
     };
     let camera = file.metadata().camera().clone();
     assert_eq!(

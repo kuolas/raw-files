@@ -255,7 +255,7 @@ fn the_entries_are_the_files_and_their_values_are_read_on_request() {
         let pointer = file.entries().entry(Directory::Ifd(0), 0x8769).unwrap();
         assert_eq!(pointer.name(), Some("Exif IFD Pointer"));
         let value = file.read_value(&time).unwrap();
-        assert_eq!(value.text().as_deref(), Some("2026:11:09 10:11:12"));
+        assert_eq!(value.to_text().as_deref(), Some("2026:11:09 10:11:12"));
         let metering = file.entries().entry(Directory::Exif, 0x9207).unwrap();
         assert_eq!(file.read_value(&metering).unwrap(), Value::Short(vec![5]));
         let undefined = file.entries().entry(Directory::Exif, 0x927C).unwrap();
@@ -518,7 +518,7 @@ fn a_value_held_in_its_entry_is_read_while_another_read_holds_the_lock() {
         assert_eq!(value.unwrap().unwrap(), Value::Short(vec![5]));
         assert!(waited.is_err());
         let taken = out_of_line_read.recv().unwrap().unwrap();
-        assert_eq!(taken.text().as_deref(), Some("2026:11:09 10:11:12"));
+        assert_eq!(taken.to_text().as_deref(), Some("2026:11:09 10:11:12"));
     });
 }
 

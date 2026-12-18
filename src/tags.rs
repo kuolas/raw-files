@@ -43,7 +43,7 @@
 //!     else {
 //!         return Ok(None);
 //!     };
-//!     Ok(file.read_value(&entry)?.text())
+//!     Ok(file.read_value(&entry)?.to_text().map(|text| text.into_owned()))
 //! }
 //! # fn main() -> raw_files::Result<()> {
 //! #     // A NEF file of the repository, which a packaged crate leaves out.

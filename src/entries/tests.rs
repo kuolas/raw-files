@@ -274,7 +274,10 @@ fn a_byte_range_is_where_any_out_of_line_value_lies() {
 
 #[test]
 fn text_is_cut_at_the_nul_trimmed_of_spaces_and_lossy() {
-    let text = |bytes: &[u8]| Value::Ascii(bytes.to_vec()).text();
+    let text = |bytes: &[u8]| {
+        let value = Value::Ascii(bytes.to_vec());
+        value.to_text().map(Cow::into_owned)
+    };
     assert_eq!(text(b"NIKON\0garbage").as_deref(), Some("NIKON"));
     assert_eq!(text(b"SONY       \0").as_deref(), Some("SONY"));
     assert_eq!(text(b"  a b  ").as_deref(), Some("a b"));
@@ -284,12 +287,30 @@ fn text_is_cut_at_the_nul_trimmed_of_spaces_and_lossy() {
     assert_eq!(text(b"\0NIKON"), None);
     assert_eq!(text(b""), None);
     let utf8 = Value::Utf8("  Zoë\0".as_bytes().to_vec());
-    assert_eq!(utf8.text().as_deref(), Some("Zoë"));
+    assert_eq!(utf8.to_text().as_deref(), Some("Zoë"));
     // Text of any length, unlike the metadata's 255 bytes.
     let long = vec![b'a'; 1000];
     assert_eq!(text(&long).map(|t| t.len()), Some(1000));
-    assert_eq!(Value::Byte(b"abc".to_vec()).text(), None);
-    assert_eq!(Value::Undefined(b"abc".to_vec()).text(), None);
+    assert_eq!(Value::Byte(b"abc".to_vec()).to_text(), None);
+    assert_eq!(Value::Undefined(b"abc".to_vec()).to_text(), None);
+}
+
+#[test]
+fn a_text_is_copied_only_when_a_byte_is_replaced() {
+    let ascii = Value::Ascii(b"SONY       \0".to_vec());
+    assert!(matches!(ascii.to_text(), Some(Cow::Borrowed("SONY"))));
+    let utf8 = Value::Utf8("  Zoë\0".as_bytes().to_vec());
+    assert!(matches!(utf8.to_text(), Some(Cow::Borrowed("Zoë"))));
+    // An ASCII value may hold UTF-8 bytes all the same.
+    let ascii = Value::Ascii("Zoë\0".as_bytes().to_vec());
+    assert!(matches!(ascii.to_text(), Some(Cow::Borrowed("Zoë"))));
+    // What cleaning cuts off is not replaced: garbage after the NUL.
+    let garbage = Value::Ascii(b"NIKON\0\xFF".to_vec());
+    assert!(matches!(garbage.to_text(), Some(Cow::Borrowed("NIKON"))));
+    let latin1 = Value::Ascii(b"caf\xE9\0".to_vec());
+    let text = latin1.to_text();
+    assert!(matches!(text, Some(Cow::Owned(_))), "{text:?}");
+    assert_eq!(text.as_deref(), Some("caf\u{FFFD}"));
 }
 
 #[test]

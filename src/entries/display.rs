@@ -26,7 +26,7 @@ const CHARACTERS: usize = 80;
 ///
 /// | Type | Form |
 /// |---|---|
-/// | ASCII, UTF-8 | the text as [`Value::text`] cleans it, each control character as [`char::escape_debug`] writes it, such as `\n`; nothing when it cleans to nothing |
+/// | ASCII, UTF-8 | the text as [`Value::to_text`] cleans it, each control character as [`char::escape_debug`] writes it, such as `\n`; nothing when it cleans to nothing |
 /// | BYTE, SBYTE, SHORT, SSHORT, LONG, SLONG, IFD | each number in decimal |
 /// | FLOAT, DOUBLE | each number as Rust's `{}` writes it |
 /// | RATIONAL, SRATIONAL | each fraction as its own `Display` writes it, such as `28/10` |
@@ -124,7 +124,7 @@ fn list<T>(
 }
 
 /// Writes the first `max` characters of the text `bytes` holds, cleaned
-/// as [`Value::text`] cleans it; then, when more remain, an ellipsis and
+/// as [`Value::to_text`] cleans it; then, when more remain, an ellipsis and
 /// how many characters there are in all.
 ///
 /// A control character is written as [`char::escape_debug`] writes it,

@@ -52,7 +52,7 @@ does. An entry that can break a caller opens with **Breaking:**.
   ```
 
   What each type prints:
-  - text: as `Value::text` cleans it, each control character escaped;
+  - text: as `Value::to_text` cleans it, each control character escaped;
   - numbers: in decimal;
   - fractions: as they print;
   - UNDEFINED bytes: in hexadecimal.
@@ -1230,17 +1230,32 @@ does. An entry that can break a caller opens with **Breaking:**.
   preview as a JPEG asks `Preview::format` first. A NEF's largest
   preview is still its largest JPEG. A NEF that holds no JPEG, such as
   a D1's, now has one preview, its thumbnail, where it had none.
-- **Breaking:** `Value::bytes` is now `Value::as_bytes`, the name the
-  Rust API Guidelines give a view that costs nothing
-  ([#343](https://github.com/kuolas/raw-files/issues/343)). It gives
-  the same bytes. Call it by its new name:
+- **Breaking:** `Value::bytes` is now `Value::as_bytes`, and
+  `Value::text` is now `Value::to_text`, which returns
+  `Option<Cow<'_, str>>` where it returned `Option<String>`
+  ([#343](https://github.com/kuolas/raw-files/issues/343)). The names
+  follow the Rust API Guidelines: `as_` for a view that costs nothing,
+  `to_` for a conversion that costs something. The bytes and the text
+  are the same as before. A text that is already UTF-8 is now borrowed
+  from the value, not copied, so the value must outlive it:
 
   ```rust
   // 0.10.0
-  let bytes = value.bytes();
+  let text = file.read_value(&entry)?.text();
   // 0.11.0
-  let bytes = value.as_bytes();
+  let value = file.read_value(&entry)?;
+  let text = value.to_text();
   ```
+
+  Code that needs a `String` calls `into_owned`:
+
+  ```rust
+  // 0.11.0
+  let text: Option<String> = value.to_text().map(|text| text.into_owned());
+  ```
+
+  Code that only compares the text still writes `as_deref`, as in
+  `value.to_text().as_deref() == Some("SONY")`.
 - `Limits::default()` lets one preview take 256 MiB, where it let one
   take 128 MiB
   ([#302](https://github.com/kuolas/raw-files/issues/302)). A TIFF

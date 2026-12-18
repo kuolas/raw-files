@@ -569,7 +569,7 @@ fn show_value(value: &Value, out: &mut String) {
         value.len(),
         value.is_empty(),
         value.as_bytes().map(<[u8]>::len),
-        value.text(),
+        value.to_text(),
         value.display(),
         value.display(),
     );

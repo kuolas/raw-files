@@ -76,6 +76,7 @@ mod times;
 
 pub(crate) use raw_data::crop;
 
+use std::borrow::Cow;
 use std::io::{Read, Seek};
 
 use authorship::authorship;
@@ -423,7 +424,7 @@ pub(crate) fn text<R: Read + Seek>(
 fn short_text(bytes: Option<Vec<u8>>) -> Option<String> {
     bytes
         .filter(|bytes| bytes.len() <= MAX_TEXT_LEN)
-        .and_then(|bytes| clean_lossy(&bytes))
+        .and_then(|bytes| clean_lossy(&bytes).map(Cow::into_owned))
 }
 
 /// The size that the Exif IFD of `tree` records for a compressed picture:
