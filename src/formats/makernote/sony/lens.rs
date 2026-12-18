@@ -186,3 +186,6 @@ fn le_u16(record: &[u8], at: usize) -> Option<u16> {
     };
     Some(u16::from_le_bytes([low, high]))
 }
+
+#[cfg(test)]
+mod tests;
