@@ -108,10 +108,9 @@ use crate::text::clean_lossy;
 /// them.
 ///
 /// A [`First`] rule reads a tag's first value alone, whatever the count:
-/// the ISO's three tags, the raw size's two and the exposure's four
-/// fractions. IFD is a LONG under another name. The default crop's two
-/// tags each have two rules, for the two forms the DNG specification allows
-/// them.
+/// the rules of the ISO, of the raw size and of the exposure's fractions.
+/// IFD is a LONG under another name. The default crop's two tags each have
+/// two rules, for the two forms the DNG specification allows them.
 ///
 /// [`First`]: crate::containers::tiff::First
 mod rules {
