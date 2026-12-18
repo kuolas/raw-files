@@ -167,6 +167,26 @@ fn blobs_are_where_the_offsets_say() {
 }
 
 #[test]
+fn a_jpeg_is_declared_by_its_offset_and_its_length() {
+    let stream = [0xFF, 0xD8, 0xFF, 0xD9, 0xAA];
+    let mut builder = TiffBuilder::new(Order::Little);
+    let ifd = builder.ifd();
+    let jpeg = builder.jpeg(ifd, &stream);
+    let built = builder.build();
+    let bytes = &built.bytes;
+
+    // One IFD of two entries at 8, then the stream.
+    let at = built.blob_offset(jpeg);
+    assert_eq!(at, 8 + 2 + 24 + 4);
+    assert_eq!(&bytes[usize::try_from(at).unwrap()..], stream);
+    // Sorted: 0x0201, the offset, then 0x0202, the length.
+    assert_eq!(&bytes[10..12], [0x01, 0x02]);
+    assert_eq!(u64::from(u32_le(bytes, 8 + 2 + 8)), at);
+    assert_eq!(&bytes[22..24], [0x02, 0x02]);
+    assert_eq!(u32_le(bytes, 8 + 14 + 8), 5);
+}
+
+#[test]
 fn ifd_pointers_resolve() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();

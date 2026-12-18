@@ -125,6 +125,10 @@ pub const GPS_IFD: u16 = 0x8825;
 /// The Interoperability IFD tag: the offset of the Interoperability IFD,
 /// in the Exif IFD.
 pub const INTEROP_IFD: u16 = 0xA005;
+/// The JPEGInterchangeFormat tag: the offset of a JPEG stream.
+const JPEG_INTERCHANGE_FORMAT: u16 = 0x0201;
+/// The JPEGInterchangeFormatLength tag: the length of that stream.
+const JPEG_INTERCHANGE_FORMAT_LENGTH: u16 = 0x0202;
 
 /// An IFD of one builder, as [`TiffBuilder::ifd`] returned it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -508,6 +512,17 @@ impl TiffBuilder {
     /// Adds a LONG entry holding the length of `blob`.
     pub fn long_blob_len(&mut self, ifd: IfdId, tag: u16, blob: BlobId) -> &mut Self {
         self.entry(ifd, tag, LONG, 1, Value::BlobLen(blob))
+    }
+
+    /// Adds the JPEG stream `bytes` as a blob, and points `ifd` at it with
+    /// the two entries that declare a JPEG preview:
+    /// JPEGInterchangeFormat (0x0201), its offset, and
+    /// JPEGInterchangeFormatLength (0x0202), its length.
+    pub fn jpeg(&mut self, ifd: IfdId, bytes: &[u8]) -> BlobId {
+        let blob = self.blob(bytes);
+        self.long_blob(ifd, JPEG_INTERCHANGE_FORMAT, blob)
+            .long_blob_len(ifd, JPEG_INTERCHANGE_FORMAT_LENGTH, blob);
+        blob
     }
 
     /// Adds an UNDEFINED entry whose value is the bytes of `blob`: its count
