@@ -813,13 +813,13 @@ pub fn z9_file_with(order: Order, orientation: u16, makernote_order: Order) -> (
         .short(ifd0, ORIENTATION, &[orientation])
         .ascii(ifd0, SOFTWARE, Z9_SOFTWARE)
         .short(ifd0, COMPRESSION, &[OLD_STYLE_JPEG]);
-    let ifd0_jpeg = jpeg(&mut builder, ifd0, IFD0_JPEG);
+    let ifd0_jpeg = builder.jpeg(ifd0, &stub(IFD0_JPEG));
     builder.subifds(ifd0, &subs).exif(ifd0, exif);
 
     builder
         .long(subs[0], NEW_SUBFILE_TYPE, &[REDUCED_RESOLUTION])
         .short(subs[0], COMPRESSION, &[OLD_STYLE_JPEG]);
-    let full_size_jpeg = jpeg(&mut builder, subs[0], FULL_SIZE_JPEG);
+    let full_size_jpeg = builder.jpeg(subs[0], &stub(FULL_SIZE_JPEG));
 
     let mut raw_strip = RAW_STRIP_START.to_vec();
     raw_strip.resize(64, 0);
@@ -836,7 +836,7 @@ pub fn z9_file_with(order: Order, orientation: u16, makernote_order: Order) -> (
     builder
         .long(subs[2], NEW_SUBFILE_TYPE, &[REDUCED_RESOLUTION])
         .short(subs[2], COMPRESSION, &[OLD_STYLE_JPEG]);
-    let medium_jpeg = jpeg(&mut builder, subs[2], MEDIUM_JPEG);
+    let medium_jpeg = builder.jpeg(subs[2], &stub(MEDIUM_JPEG));
 
     builder
         .long(subs[3], NEW_SUBFILE_TYPE, &[REDUCED_RESOLUTION])
@@ -928,13 +928,13 @@ pub fn z6iii_file_with_blobs(order: Order, orientation: u16) -> (Built, Z9Blobs)
         .short(ifd0, ORIENTATION, &[orientation])
         .ascii(ifd0, SOFTWARE, Z9_SOFTWARE)
         .short(ifd0, COMPRESSION, &[OLD_STYLE_JPEG]);
-    let ifd0_jpeg = jpeg(&mut builder, ifd0, IFD0_JPEG);
+    let ifd0_jpeg = builder.jpeg(ifd0, &stub(IFD0_JPEG));
     builder.subifds(ifd0, &subs).exif(ifd0, exif);
 
     builder
         .long(subs[0], NEW_SUBFILE_TYPE, &[REDUCED_RESOLUTION])
         .short(subs[0], COMPRESSION, &[OLD_STYLE_JPEG]);
-    let full_size_jpeg = jpeg(&mut builder, subs[0], Z6III_FULL_SIZE_JPEG);
+    let full_size_jpeg = builder.jpeg(subs[0], &stub(Z6III_FULL_SIZE_JPEG));
 
     let mut raw_strip = RAW_STRIP_START.to_vec();
     raw_strip.resize(64, 0);
@@ -952,7 +952,7 @@ pub fn z6iii_file_with_blobs(order: Order, orientation: u16) -> (Built, Z9Blobs)
     builder
         .long(subs[2], NEW_SUBFILE_TYPE, &[REDUCED_RESOLUTION])
         .short(subs[2], COMPRESSION, &[OLD_STYLE_JPEG]);
-    let medium_jpeg = jpeg(&mut builder, subs[2], Z6III_MEDIUM_JPEG);
+    let medium_jpeg = builder.jpeg(subs[2], &stub(Z6III_MEDIUM_JPEG));
 
     builder
         .long(subs[3], NEW_SUBFILE_TYPE, &[REDUCED_RESOLUTION])
@@ -1108,7 +1108,7 @@ pub fn d300_file_with_blobs(order: Order, orientation: u16) -> (Built, D300Blobs
     builder
         .long(subs[0], NEW_SUBFILE_TYPE, &[REDUCED_RESOLUTION])
         .short(subs[0], COMPRESSION, &[OLD_STYLE_JPEG]);
-    let full_size_jpeg = jpeg(&mut builder, subs[0], D300_FULL_SIZE_JPEG);
+    let full_size_jpeg = builder.jpeg(subs[0], &stub(D300_FULL_SIZE_JPEG));
 
     let (raw_width, raw_height) = D300_RAW;
     builder
@@ -1254,7 +1254,7 @@ pub fn d1h_file_with(order: Order, header: &[u8], declared: Option<u64>) -> (Bui
         .short(preview_ifd, RESOLUTION_UNIT, &[INCH])
         .short(preview_ifd, Y_CB_CR_POSITIONING, &[CO_SITED]);
     // The first blob, so that it follows the PreviewIFD, inside the block.
-    let preview_jpeg = jpeg(&mut builder, preview_ifd, D1H_PREVIEW_JPEG);
+    let preview_jpeg = builder.jpeg(preview_ifd, &stub(D1H_PREVIEW_JPEG));
     builder.block_through(makernote, preview_jpeg);
     let thumbnail = strip(&mut builder, ifd0, &[0; 64]);
     let raw = strip(&mut builder, sub, &[0; 64]);
@@ -1275,16 +1275,6 @@ pub fn d1h_file_with(order: Order, header: &[u8], declared: Option<u64>) -> (Bui
         preview_ifd: built.ifd_offset(preview_ifd),
     };
     (built, blobs)
-}
-
-/// Adds the stub JPEG of `size` to the file, and points `ifd`'s
-/// JPEGInterchangeFormat and JPEGInterchangeFormatLength at it.
-fn jpeg(builder: &mut TiffBuilder, ifd: IfdId, size: (u16, u16)) -> BlobId {
-    let blob = builder.blob(&stub(size));
-    builder
-        .long_blob(ifd, JPEG_INTERCHANGE_FORMAT, blob)
-        .long_blob_len(ifd, JPEG_INTERCHANGE_FORMAT_LENGTH, blob);
-    blob
 }
 
 /// Adds `bytes` to the file, and makes them `ifd`'s one strip.

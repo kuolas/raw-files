@@ -2,15 +2,14 @@
 
 use super::*;
 use crate::containers::tiff::tags::{
-    CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL,
-    JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE, MAKER_NOTE, NEW_SUBFILE_TYPE,
-    SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,
+    CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL, MAKE, MAKER_NOTE,
+    NEW_SUBFILE_TYPE, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS,
 };
 use crate::containers::tiff::{Block, walk};
 use crate::entries::Directory;
 use crate::formats::testing::{file, read};
 use crate::geometry::Size;
-use crate::jpeg_stub::jpeg_stub;
+use crate::jpeg_stub::stub;
 use crate::metadata::camera_settings::CameraSettings;
 use crate::metadata::camera_settings::exif_processing::{
     Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
@@ -193,22 +192,14 @@ fn the_standard_processing_values_stand_beside_the_makernotes_settings() {
     assert_eq!(parsed.metadata.camera_settings, expected);
 }
 
-/// Adds a stub JPEG of `width` by `height` to the file, and points
-/// `ifd`'s JPEGInterchangeFormat and JPEGInterchangeFormatLength at it.
-fn jpeg(builder: &mut TiffBuilder, ifd: IfdId, width: u16, height: u16) {
-    let blob = builder.blob(&jpeg_stub(width, height, 0xC0));
-    builder.long_blob(ifd, JPEG_INTERCHANGE_FORMAT, blob);
-    builder.long_blob_len(ifd, JPEG_INTERCHANGE_FORMAT_LENGTH, blob);
-}
-
 #[test]
 fn parse_finds_the_jpegs_of_ifd0_and_a_subifd() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
     let sub = builder.ifd();
     builder.ascii(ifd0, MAKE, "NIKON CORPORATION");
-    jpeg(&mut builder, ifd0, 160, 120);
-    jpeg(&mut builder, sub, 1620, 1080);
+    builder.jpeg(ifd0, &stub((160, 120)));
+    builder.jpeg(sub, &stub((1620, 1080)));
     builder.subifds(ifd0, &[sub]);
     let mut src = Source::new(Cursor::new(builder.build().bytes)).unwrap();
     let file_block = Block::file(src.len());
@@ -230,7 +221,7 @@ fn a_file_without_a_makernote_still_gives_its_tree_previews() {
         .exif(ifd0, exif);
     // ExifVersion.
     builder.undefined(exif, 0x9000, b"0232");
-    jpeg(&mut builder, ifd0, 160, 120);
+    builder.jpeg(ifd0, &stub((160, 120)));
     let mut src = Source::new(Cursor::new(builder.build().bytes)).unwrap();
     let file_block = Block::file(src.len());
     let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();

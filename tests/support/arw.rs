@@ -150,11 +150,6 @@ const TILE_LENGTH: u16 = 0x0143;
 const TILE_OFFSETS: u16 = 0x0144;
 /// How many bytes each tile takes (TileByteCounts).
 const TILE_BYTE_COUNTS: u16 = 0x0145;
-/// Where an embedded JPEG stream starts (JPEGInterchangeFormat).
-const JPEG_INTERCHANGE_FORMAT: u16 = 0x0201;
-/// How many bytes the embedded JPEG stream takes
-/// (JPEGInterchangeFormatLength).
-const JPEG_INTERCHANGE_FORMAT_LENGTH: u16 = 0x0202;
 /// How much the chroma samples of a YCbCr image are subsampled,
 /// horizontally then vertically (YCbCrSubSampling).
 const YCBCR_SUB_SAMPLING: u16 = 0x0212;
@@ -426,11 +421,11 @@ pub fn sr2_file(order: Order) -> (Built, ArwBlobs) {
     let ifd1 = builder.ifd();
 
     preview_ifd(&mut builder, ifd0, "SONY", "DSC-R1", 1);
-    let ifd0_jpeg = jpeg(&mut builder, ifd0, SR2_JPEG);
+    let ifd0_jpeg = builder.jpeg(ifd0, &stub(SR2_JPEG));
     builder.subifds(ifd0, &[raw]).next(ifd0, Some(ifd1));
 
     preview_ifd(&mut builder, ifd1, "SONY", "DSC-R1", 1);
-    let ifd1_jpeg = jpeg(&mut builder, ifd1, THUMBNAIL);
+    let ifd1_jpeg = builder.jpeg(ifd1, &stub(THUMBNAIL));
 
     builder
         .long(raw, NEW_SUBFILE_TYPE, &[FULL_RESOLUTION])
@@ -470,7 +465,7 @@ pub fn srf_file(order: Order) -> (Built, ArwBlobs) {
         .next(ifd0, Some(ifd1));
 
     builder.short(ifd1, COMPRESSION, &[OLD_STYLE_JPEG]);
-    let ifd1_jpeg = jpeg(&mut builder, ifd1, SRF_JPEG);
+    let ifd1_jpeg = builder.jpeg(ifd1, &stub(SRF_JPEG));
 
     let blobs = ArwBlobs {
         ifd0_jpeg: None,
@@ -505,13 +500,13 @@ pub fn a100_file(order: Order) -> (Built, ArwBlobs) {
         .ascii(ifd0, SOFTWARE, "DSLR-A100 v1.04")
         .long(ifd0, IMAGE_WIDTH, &[u32::from(A100_TAG_SIZE.0)])
         .long(ifd0, IMAGE_LENGTH, &[u32::from(A100_TAG_SIZE.1)]);
-    let ifd0_jpeg = jpeg(&mut builder, ifd0, A100_JPEG);
+    let ifd0_jpeg = builder.jpeg(ifd0, &stub(A100_JPEG));
     builder
         .subifds_raw(ifd0, &[A100_RAW_AT])
         .next(ifd0, Some(ifd1));
 
     preview_ifd(&mut builder, ifd1, "SONY           ", "DSLR-A100", 1);
-    let ifd1_jpeg = jpeg(&mut builder, ifd1, THUMBNAIL);
+    let ifd1_jpeg = builder.jpeg(ifd1, &stub(THUMBNAIL));
 
     let raw = builder.blob_at(u64::from(A100_RAW_AT), &a100_raw(order));
 
@@ -541,7 +536,7 @@ fn arw4(
 
     preview_ifd(&mut builder, ifd0, "SONY", "ILCE-7M4", orientation);
     builder.ascii(ifd0, SOFTWARE, "ILCE-7M4 v2.00");
-    let ifd0_jpeg = jpeg(&mut builder, ifd0, IFD0_JPEG);
+    let ifd0_jpeg = builder.jpeg(ifd0, &stub(IFD0_JPEG));
     builder
         .subifds(ifd0, &[raw])
         .exif(ifd0, exif)
@@ -568,7 +563,7 @@ fn arw4(
     builder.undefined_ifd(exif, MAKER_NOTE, makernote);
 
     preview_ifd(&mut builder, ifd1, "SONY", "ILCE-7M4", orientation);
-    let ifd1_jpeg = jpeg(&mut builder, ifd1, THUMBNAIL);
+    let ifd1_jpeg = builder.jpeg(ifd1, &stub(THUMBNAIL));
     builder.next(ifd1, Some(ifd2));
 
     builder
@@ -581,7 +576,7 @@ fn arw4(
         .short(ifd2, ORIENTATION, &[orientation])
         .short(ifd2, SAMPLES_PER_PIXEL, &[3])
         .short(ifd2, YCBCR_SUB_SAMPLING, &[2, 1]);
-    let ifd2_jpeg = jpeg(&mut builder, ifd2, full_size);
+    let ifd2_jpeg = builder.jpeg(ifd2, &stub(full_size));
 
     // Two tiles, one after the other at a known offset, so that the tile
     // and strip tags can name them: the builder places a blob of its own
@@ -664,7 +659,7 @@ fn arw2(
 
     preview_ifd(&mut builder, ifd0, "SONY", model, orientation);
     builder.ascii(ifd0, SOFTWARE, software);
-    let ifd0_jpeg = jpeg(&mut builder, ifd0, IFD0_JPEG);
+    let ifd0_jpeg = builder.jpeg(ifd0, &stub(IFD0_JPEG));
     builder
         .subifds(ifd0, &[raw])
         .exif(ifd0, exif)
@@ -672,7 +667,7 @@ fn arw2(
     builder.undefined(exif, EXIF_VERSION, b"0230");
 
     preview_ifd(&mut builder, ifd1, "SONY", model, orientation);
-    let ifd1_jpeg = jpeg(&mut builder, ifd1, THUMBNAIL);
+    let ifd1_jpeg = builder.jpeg(ifd1, &stub(THUMBNAIL));
 
     builder.long(raw, NEW_SUBFILE_TYPE, &[FULL_RESOLUTION]);
     raw_tags(&mut builder, raw);
@@ -697,16 +692,6 @@ fn preview_ifd(builder: &mut TiffBuilder, ifd: IfdId, make: &str, model: &str, o
         .ascii(ifd, MAKE, make)
         .ascii(ifd, MODEL, model)
         .short(ifd, ORIENTATION, &[orientation]);
-}
-
-/// Adds the stub JPEG of `size` to the file, and points `ifd`'s
-/// JPEGInterchangeFormat and JPEGInterchangeFormatLength at it.
-fn jpeg(builder: &mut TiffBuilder, ifd: IfdId, size: (u16, u16)) -> BlobId {
-    let blob = builder.blob(&stub(size));
-    builder
-        .long_blob(ifd, JPEG_INTERCHANGE_FORMAT, blob)
-        .long_blob_len(ifd, JPEG_INTERCHANGE_FORMAT_LENGTH, blob);
-    blob
 }
 
 /// Adds 64 bytes that stand for raw data, and are no JPEG stream, and

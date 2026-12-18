@@ -8,7 +8,7 @@ use crate::containers::tiff::tags::{
 use crate::containers::tiff::{parse_ifd, walk};
 use crate::error::ErrorKind;
 use crate::formats::testing::{byte_order, read};
-use crate::jpeg_stub::{jpeg_stub, stub_len};
+use crate::jpeg_stub::{jpeg_stub, stub, stub_len};
 use crate::limits::Limits;
 use crate::testing::{FAR, FailsFar, FarReads, size};
 use crate::tiff_builder::{
@@ -57,34 +57,13 @@ fn plain_ifd(builder: &mut TiffBuilder) -> IfdId {
     ifd
 }
 
-/// Adds a stub JPEG of `width` by `height` with marker `marker` to the
-/// file, and points `ifd`'s JPEGInterchangeFormat and
-/// JPEGInterchangeFormatLength at it.
-fn jpeg_with_marker(
-    builder: &mut TiffBuilder,
-    ifd: IfdId,
-    width: u16,
-    height: u16,
-    marker: u8,
-) -> BlobId {
-    let blob = builder.blob(&jpeg_stub(width, height, marker));
-    builder.long_blob(ifd, JPEG_INTERCHANGE_FORMAT, blob);
-    builder.long_blob_len(ifd, JPEG_INTERCHANGE_FORMAT_LENGTH, blob);
-    blob
-}
-
-/// As [`jpeg_with_marker`], with a baseline frame header.
-fn jpeg(builder: &mut TiffBuilder, ifd: IfdId, width: u16, height: u16) -> BlobId {
-    jpeg_with_marker(builder, ifd, width, height, 0xC0)
-}
-
 /// The previews of a little-endian file whose one IFD points at a
 /// 640 by 480 JPEG through JPEGInterchangeFormat and also holds what
 /// `tags` adds.
 fn one_ifd(tags: impl FnOnce(&mut TiffBuilder, IfdId)) -> Vec<Preview> {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
-    jpeg(&mut builder, ifd0, 640, 480);
+    builder.jpeg(ifd0, &stub((640, 480)));
     tags(&mut builder, ifd0);
     found(&builder.build().bytes)
 }
@@ -116,7 +95,7 @@ fn a_jpeg_in_ifd0_is_found_with_its_measured_size() {
         // Tags that declare another size, which the finder ignores.
         builder.short(ifd0, IMAGE_WIDTH, &[160]);
         builder.short(ifd0, IMAGE_LENGTH, &[120]);
-        let blob = jpeg(&mut builder, ifd0, 640, 480);
+        let blob = builder.jpeg(ifd0, &stub((640, 480)));
         let built = builder.build();
         let previews = found(&built.bytes);
 
@@ -135,7 +114,7 @@ fn the_exif_ifd_is_never_a_candidate() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = plain_ifd(&mut builder);
     let exif = builder.ifd();
-    jpeg(&mut builder, exif, 640, 480);
+    builder.jpeg(exif, &stub((640, 480)));
     builder.exif(ifd0, exif);
     assert_eq!(found(&builder.build().bytes), []);
 }
@@ -145,7 +124,7 @@ fn the_interoperability_ifd_is_never_a_candidate() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = plain_ifd(&mut builder);
     let (exif, interop) = (plain_ifd(&mut builder), builder.ifd());
-    jpeg(&mut builder, interop, 640, 480);
+    builder.jpeg(interop, &stub((640, 480)));
     builder.exif(ifd0, exif).interop(exif, interop);
     assert_eq!(found(&builder.build().bytes), []);
 }
@@ -158,9 +137,9 @@ fn chain_ifds_and_subifds_are_candidates() {
         let mut builder = TiffBuilder::new(order);
         let ifd0 = builder.ifd();
         let (sub, ifd1) = (builder.ifd(), builder.ifd());
-        jpeg(&mut builder, ifd0, 160, 120);
-        jpeg(&mut builder, sub, 1620, 1080);
-        jpeg(&mut builder, ifd1, 640, 480);
+        builder.jpeg(ifd0, &stub((160, 120)));
+        builder.jpeg(sub, &stub((1620, 1080)));
+        builder.jpeg(ifd1, &stub((640, 480)));
         builder.subifds(ifd0, &[sub]).next(ifd0, Some(ifd1));
         let previews = found(&builder.build().bytes);
         assert_eq!(
@@ -337,7 +316,7 @@ fn strip_offsets_without_strip_byte_counts_are_not_a_preview() {
 fn jpeg_interchange_format_comes_before_the_strip() {
     let previews = strips(6, |builder, ifd| {
         one_strip(builder, ifd, 320, 240);
-        jpeg(builder, ifd, 640, 480);
+        builder.jpeg(ifd, &stub((640, 480)));
     });
     assert_eq!(sizes(&previews), [size(640, 480)]);
 }
@@ -347,7 +326,7 @@ fn two_ifds_naming_one_jpeg_give_one_preview() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
     let sub = builder.ifd();
-    let blob = jpeg(&mut builder, ifd0, 640, 480);
+    let blob = builder.jpeg(ifd0, &stub((640, 480)));
     builder.long_blob(sub, JPEG_INTERCHANGE_FORMAT, blob);
     builder.long_blob_len(sub, JPEG_INTERCHANGE_FORMAT_LENGTH, blob);
     builder.subifds(ifd0, &[sub]);
@@ -358,7 +337,7 @@ fn two_ifds_naming_one_jpeg_give_one_preview() {
 fn an_extra_candidate_is_found_after_the_tree() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
-    jpeg(&mut builder, ifd0, 160, 120);
+    builder.jpeg(ifd0, &stub((160, 120)));
     let blob = builder.blob(&jpeg_stub(640, 480, 0xC0));
     let built = builder.build();
     let extra = Candidate {
@@ -375,7 +354,7 @@ fn an_extra_candidate_is_found_after_the_tree() {
 fn an_extra_candidate_at_an_offset_the_tree_gave_is_the_same_preview() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
-    let blob = jpeg(&mut builder, ifd0, 640, 480);
+    let blob = builder.jpeg(ifd0, &stub((640, 480)));
     // Room for the extra's longer declared length.
     builder.pad_to(64 * 1024);
     let built = builder.build();
@@ -502,7 +481,7 @@ fn a_candidate_running_past_the_end_of_the_file_is_dropped_not_cut() {
         // probe as a preview.
         let mut builder = TiffBuilder::new(order);
         let ifd0 = builder.ifd();
-        jpeg(&mut builder, ifd0, 640, 480);
+        builder.jpeg(ifd0, &stub((640, 480)));
         let built = builder.build();
         assert_eq!(sizes(&found(&built.bytes)), [size(640, 480)], "{order:?}");
         let short = built.truncated(built.bytes.len() - 2);
@@ -525,8 +504,8 @@ fn a_lossless_jpeg_is_raw_data_and_a_baseline_one_beside_it_a_preview() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
     let sub = builder.ifd();
-    jpeg_with_marker(&mut builder, ifd0, 512, 256, 0xC3);
-    jpeg(&mut builder, sub, 640, 480);
+    builder.jpeg(ifd0, &jpeg_stub(512, 256, 0xC3));
+    builder.jpeg(sub, &stub((640, 480)));
     builder.subifds(ifd0, &[sub]);
     assert_eq!(sizes(&found(&builder.build().bytes)), [size(640, 480)]);
 }
@@ -540,8 +519,8 @@ fn every_preview_takes_ifd0s_orientation() {
         builder.short(ifd0, ORIENTATION, &[8]);
         // The SubIFD's own Orientation does not count.
         builder.short(sub, ORIENTATION, &[1]);
-        jpeg(&mut builder, ifd0, 160, 120);
-        jpeg(&mut builder, sub, 640, 480);
+        builder.jpeg(ifd0, &stub((160, 120)));
+        builder.jpeg(sub, &stub((640, 480)));
         builder.subifds(ifd0, &[sub]);
         let previews = found(&builder.build().bytes);
         assert_eq!(previews.len(), 2, "{order:?}");
@@ -558,7 +537,7 @@ fn a_missing_orientation_means_none() {
     let sub = builder.ifd();
     // Only the SubIFD has one, which does not count.
     builder.short(sub, ORIENTATION, &[6]);
-    jpeg(&mut builder, sub, 640, 480);
+    builder.jpeg(sub, &stub((640, 480)));
     builder.subifds(ifd0, &[sub]);
     let previews = found(&builder.build().bytes);
     assert_eq!(sizes(&previews), [size(640, 480)]);
@@ -589,8 +568,8 @@ fn the_previews_are_in_the_order_they_were_found() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
     let sub = builder.ifd();
-    jpeg(&mut builder, ifd0, 1620, 1080);
-    jpeg(&mut builder, sub, 160, 120);
+    builder.jpeg(ifd0, &stub((1620, 1080)));
+    builder.jpeg(sub, &stub((160, 120)));
     builder.subifds(ifd0, &[sub]);
     let previews = found(&builder.build().bytes);
     assert_eq!(sizes(&previews), [size(1620, 1080), size(160, 120)]);
@@ -618,9 +597,9 @@ fn an_ifd_whose_tag_cannot_be_read_is_skipped() {
         let mut builder = TiffBuilder::new(order);
         let ifd0 = builder.ifd();
         let sub = builder.ifd();
-        jpeg(&mut builder, ifd0, 640, 480);
+        builder.jpeg(ifd0, &stub((640, 480)));
         unreadable(&mut builder, ifd0, BITS_PER_SAMPLE);
-        jpeg(&mut builder, sub, 160, 120);
+        builder.jpeg(sub, &stub((160, 120)));
         builder.subifds(ifd0, &[sub]);
         assert_eq!(
             sizes(&found(&builder.build().bytes)),
@@ -685,7 +664,7 @@ fn a_bits_per_sample_over_the_cap_on_one_value_leaves_the_role_unknown() {
     for order in ORDERS {
         let mut builder = TiffBuilder::new(order);
         let ifd0 = builder.ifd();
-        jpeg(&mut builder, ifd0, 640, 480);
+        builder.jpeg(ifd0, &stub((640, 480)));
         builder.long(ifd0, BITS_PER_SAMPLE, &[8, 8, 8]);
         let bytes = builder.build().bytes;
         let mut src = Source::new(Cursor::new(bytes)).unwrap();
@@ -759,7 +738,7 @@ fn an_ifd_whose_jpeg_tags_cannot_be_read_is_skipped() {
         let mut builder = TiffBuilder::new(order);
         let ifd0 = builder.ifd();
         let sub = builder.ifd();
-        jpeg(&mut builder, ifd0, 640, 480);
+        builder.jpeg(ifd0, &stub((640, 480)));
         builder.short(sub, COMPRESSION, &[6]);
         builder.long(sub, STRIP_OFFSETS, &vec![0u32; 262_145]);
         builder.long(sub, STRIP_BYTE_COUNTS, &[1]);
@@ -882,7 +861,7 @@ fn a_role_tag_of_another_shape_leaves_the_role_unknown() {
             for (typ, count, read) in SHAPES {
                 let mut builder = TiffBuilder::new(order);
                 let ifd0 = builder.ifd();
-                jpeg(&mut builder, ifd0, 640, 480);
+                builder.jpeg(ifd0, &stub((640, 480)));
                 shaped(&mut builder, order, ifd0, tag, (typ, count));
                 let bytes = builder.build().bytes;
                 let what = format!("{order:?} {:#06X} type {typ} count {count}", tag.0);
@@ -961,7 +940,7 @@ fn a_reader_failure_is_the_finders_error() {
     // A tag value the rules read, stored far away: reading it fails.
     let mut tag = TiffBuilder::new(Order::Little);
     let ifd0 = tag.ifd();
-    jpeg(&mut tag, ifd0, 640, 480);
+    tag.jpeg(ifd0, &stub((640, 480)));
     // Three 8-bit samples, in the little-endian order of the file.
     tag.blob_at(2 * FAR, &[8, 0, 8, 0, 8, 0]);
     let far = u32::try_from(2 * FAR).unwrap();
@@ -1362,7 +1341,7 @@ fn a_thumbnail_inside_a_file_counts_from_its_structures_header() {
         let mut builder = TiffBuilder::new(order);
         let ifd0 = plain_ifd(&mut builder);
         let ifd1 = builder.ifd();
-        let blob = jpeg(&mut builder, ifd1, 160, 120);
+        let blob = builder.jpeg(ifd1, &stub((160, 120)));
         builder.next(ifd0, Some(ifd1));
         let built = builder.build();
         let at = built.blob_offset(blob);
@@ -1407,7 +1386,7 @@ fn a_jpeg_past_the_end_of_its_ifds_block_is_dropped() {
         // what leave it out.
         let mut builder = TiffBuilder::new(order);
         let ifd0 = builder.ifd();
-        let blob = jpeg(&mut builder, ifd0, 640, 480);
+        let blob = builder.jpeg(ifd0, &stub((640, 480)));
         let built = builder.build();
         let (at, len) = (built.blob_offset(blob), len_of(&built));
         assert_eq!(at + stub_len(), len, "the JPEG ends the structure");
@@ -2012,7 +1991,7 @@ fn find_gives_a_raw_files_thumbnail_of_pixels_after_its_jpegs() {
         let subs = [builder.ifd(), builder.ifd()];
         builder.short(ifd0, ORIENTATION, &[6]);
         let thumbnail = rgb_image(&mut builder, ifd0, (16, 12), 16 * 12 * 3, 1);
-        jpeg(&mut builder, subs[0], 640, 424);
+        builder.jpeg(subs[0], &stub((640, 424)));
         builder.long(subs[1], NEW_SUBFILE_TYPE, &[0]).short(
             subs[1],
             PHOTOMETRIC_INTERPRETATION,
@@ -2061,7 +2040,7 @@ fn a_thumbnail_strip_shorter_than_its_image_gives_no_preview() {
     let ifd0 = builder.ifd();
     let sub = builder.ifd();
     rgb_image(&mut builder, ifd0, (160, 120), 64, 1);
-    jpeg(&mut builder, sub, 640, 424);
+    builder.jpeg(sub, &stub((640, 424)));
     builder.subifds(ifd0, &[sub]);
     assert_eq!(sizes(&found(&builder.build().bytes)), [size(640, 424)]);
 }
@@ -2087,7 +2066,7 @@ fn pixels_at_the_position_of_a_jpeg_found_before_them_are_dropped() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
     let sub = builder.ifd();
-    let blob = jpeg(&mut builder, ifd0, 640, 424);
+    let blob = builder.jpeg(ifd0, &stub((640, 424)));
     let width = u32::try_from(stub_len() / 3).unwrap();
     builder
         .long(sub, NEW_SUBFILE_TYPE, &[1])
