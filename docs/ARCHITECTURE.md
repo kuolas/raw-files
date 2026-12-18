@@ -82,7 +82,8 @@ value through the container.
 
 One row per file: what it holds, in one sentence, and what it may
 depend on. A file's rules are in its module docs, not here. A new file
-adds a row.
+adds a row. A file named `tests.rs` is the exception: it holds the unit
+tests of the file its folder is named for, and has no row.
 
 ### The crate root and the handle
 
@@ -141,7 +142,6 @@ adds a row.
 | `src/containers/tiff/tags.rs` | The TIFF and Exif tags the crate reads, each documented for what a reader does with it, its number taken from `tags`. | `tags` |
 | `src/containers/tiff/field_type.rs` | `FieldType`: the one table of the TIFF field types, each with its code, size and name. | — |
 | `src/containers/tiff/walk.rs` | The IFD walk inside a block: it follows the links from IFD0 and returns every IFD it finds as a `Tree`, with each link it did not follow, bounded on any input. | `io`, `error`, `limits`, `containers/tiff/header.rs` (for `HEADER_LEN`), `containers/tiff/tags.rs` (for `SUB_IFDS`) |
-| `src/containers/tiff/robustness.rs` | Tests only: the whole TIFF reader on truncated and corrupted files, which give an error or a tree within the limits, never a panic. | `io`, `error`, `limits`, `containers/tiff/walk.rs`, `tests/support` |
 | `src/containers/jpeg.rs` | The JPEG container: one walk over a stream's marker segments, the probe that sizes a preview and the walk over a JPEG file, which keeps its first frame header, its first Exif, XMP and MPF segments, and every APP13 segment of Photoshop's image resources. | `io`, `error`, `limits`, `containers/tiff` (for `Block`) |
 | `src/containers/jpeg/mpf.rs` | The MPF index of a JPEG file: where the large thumbnails the file holds after its first image lie, the first of each class. | `io`, `error`, `limits`, `containers/tiff` |
 | `src/containers/photoshop.rs` | Photoshop's image resources, which a JPEG file's APP13 segments and a TIFF file's tag 0x8649 hold: the walk over the list that finds resource 1028, the IIM block, the first where two are found, and passes every other resource by. | `error` |
