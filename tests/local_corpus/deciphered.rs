@@ -38,7 +38,7 @@ impl DecipheredTally {
                         .read_value(entry)
                         .ok()
                         .and_then(|value| {
-                            let head = value.bytes()?.get(..4)?.to_vec();
+                            let head = value.as_bytes()?.get(..4)?.to_vec();
                             String::from_utf8(head).ok()
                         })
                         .unwrap_or_default();

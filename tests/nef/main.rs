@@ -1426,7 +1426,7 @@ fn the_z9_samples_packet_is_the_whole_of_its_entry() {
     assert_eq!(entry.field_type(), raw_files::FieldType::Byte);
     assert_eq!(entry.value_len(), 32_768);
     let value = file.read_value(&entry).unwrap();
-    let packet = raw_files::Xmp::from_bytes(value.bytes().unwrap()).unwrap();
+    let packet = raw_files::Xmp::from_bytes(value.as_bytes().unwrap()).unwrap();
     let xmp = file.metadata().xmp().expect("the Z 9's packet");
     assert_eq!(xmp, &packet);
     let rating = xmp.property(XMP, "Rating");

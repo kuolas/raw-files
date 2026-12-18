@@ -576,7 +576,7 @@ fn read_entry(entry: &Entry) {
 fn read_value(value: &Value) {
     let _ = value.field_type();
     let _ = (value.len(), value.is_empty());
-    let _ = value.bytes();
+    let _ = value.as_bytes();
     let _ = value.text();
     let _ = format!("{} {:.0}", value.display(), value.display());
     let _ = format!("{value:?}");
