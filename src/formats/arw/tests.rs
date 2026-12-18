@@ -2,10 +2,9 @@
 
 use super::*;
 use crate::containers::tiff::tags::{
-    BITS_PER_SAMPLE, CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL,
-    JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE, MAKER_NOTE, NEW_SUBFILE_TYPE,
-    SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS, STRIP_BYTE_COUNTS, STRIP_OFFSETS,
-    WHITE_BALANCE as EXIF_WHITE_BALANCE,
+    BITS_PER_SAMPLE, CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL, MAKE,
+    MAKER_NOTE, NEW_SUBFILE_TYPE, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS, STRIP_BYTE_COUNTS,
+    STRIP_OFFSETS, WHITE_BALANCE as EXIF_WHITE_BALANCE,
 };
 use crate::containers::tiff::{Block, walk};
 use crate::entries::Value;
@@ -14,7 +13,7 @@ use crate::formats::makernote::sony::{
 };
 use crate::formats::testing::{Src, file, read};
 use crate::geometry::{Point, Size};
-use crate::jpeg_stub::jpeg_stub;
+use crate::jpeg_stub::stub;
 use crate::metadata::camera_settings::CameraSettings;
 use crate::metadata::camera_settings::exif_processing::{
     Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
@@ -522,14 +521,6 @@ fn a_pointer_not_in_sonys_shape_is_not_followed() {
     }
 }
 
-/// Adds a stub JPEG of `width` by `height` to the file, and points
-/// `ifd`'s JPEGInterchangeFormat and JPEGInterchangeFormatLength at it.
-fn jpeg(builder: &mut TiffBuilder, ifd: IfdId, width: u16, height: u16) {
-    let blob = builder.blob(&jpeg_stub(width, height, 0xC0));
-    builder.long_blob(ifd, JPEG_INTERCHANGE_FORMAT, blob);
-    builder.long_blob_len(ifd, JPEG_INTERCHANGE_FORMAT_LENGTH, blob);
-}
-
 #[test]
 fn parse_finds_the_jpegs_of_ifd0_and_of_ifd2_along_the_chain() {
     // IFD0 → IFD1 → IFD2, as Sony's newer bodies write them; IFD1
@@ -538,9 +529,9 @@ fn parse_finds_the_jpegs_of_ifd0_and_of_ifd2_along_the_chain() {
     let ifd0 = builder.ifd();
     let (ifd1, ifd2) = (builder.ifd(), builder.ifd());
     builder.ascii(ifd0, MAKE, "SONY");
-    jpeg(&mut builder, ifd0, 1616, 1080);
+    builder.jpeg(ifd0, &stub((1616, 1080)));
     builder.long(ifd1, NEW_SUBFILE_TYPE, &[1]);
-    jpeg(&mut builder, ifd2, 7008, 4672);
+    builder.jpeg(ifd2, &stub((7008, 4672)));
     builder.next(ifd0, Some(ifd1)).next(ifd1, Some(ifd2));
     let mut src = Source::new(Cursor::new(builder.build().bytes)).unwrap();
     let file_block = Block::file(src.len());
