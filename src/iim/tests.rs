@@ -57,7 +57,7 @@ fn each_dataset_is_read_in_the_blocks_order() {
     let iim = Iim::from_bytes(&bytes).unwrap();
     let read: Vec<(u8, u8, &[u8])> = iim
         .iter()
-        .map(|d| (d.record(), d.number(), d.bytes()))
+        .map(|d| (d.key().record, d.key().number, d.bytes()))
         .collect();
     assert_eq!(
         read,
@@ -143,55 +143,81 @@ fn a_dataset_one_byte_past_the_end_is_damage() {
 }
 
 #[test]
-fn dataset_gives_the_first_and_all_gives_every_one() {
+fn dataset_gives_the_first_and_datasets_gives_every_one() {
+    let another_record = IimKey {
+        record: 3,
+        number: 25,
+    };
+    let absent = IimKey {
+        record: 2,
+        number: 26,
+    };
     let iim = Iim::default()
-        .with_dataset(2, 25, "harbor")
-        .with_dataset(2, 5, "Title")
-        .with_dataset(2, 25, "sunrise")
-        .with_dataset(3, 25, "another record");
-    assert_eq!(iim.dataset(2, 25), Some(&b"harbor"[..]));
-    let all: Vec<&[u8]> = iim.all(2, 25).collect();
-    assert_eq!(all, [&b"harbor"[..], &b"sunrise"[..]]);
-    assert_eq!(iim.dataset(2, 26), None);
-    assert_eq!(iim.all(2, 26).count(), 0);
-    assert_eq!(iim.dataset(3, 25), Some(&b"another record"[..]));
+        .with_dataset(datasets::KEYWORDS, "harbor")
+        .with_dataset(datasets::OBJECT_NAME, "Title")
+        .with_dataset(datasets::KEYWORDS, "sunrise")
+        .with_dataset(another_record, "another record");
+    assert_eq!(iim.dataset(datasets::KEYWORDS), Some(&b"harbor"[..]));
+    let every: Vec<&[u8]> = iim.datasets(datasets::KEYWORDS).collect();
+    assert_eq!(every, [&b"harbor"[..], &b"sunrise"[..]]);
+    assert_eq!(iim.dataset(absent), None);
+    assert_eq!(iim.datasets(absent).count(), 0);
+    assert_eq!(iim.dataset(another_record), Some(&b"another record"[..]));
+}
+
+#[test]
+fn a_key_with_its_numbers_swapped_finds_nothing() {
+    let iim = Iim::default().with_dataset(
+        IimKey {
+            record: 2,
+            number: 25,
+        },
+        "harbor",
+    );
+    let swapped = IimKey {
+        record: 25,
+        number: 2,
+    };
+    assert_eq!(iim.dataset(swapped), None);
+    assert_eq!(iim.datasets(swapped).count(), 0);
+    assert_eq!(iim.dataset(datasets::KEYWORDS), Some(&b"harbor"[..]));
 }
 
 #[test]
 fn with_dataset_builds_what_from_bytes_reads() {
     let bytes = block(&[dataset(2, 25, b"harbor"), dataset(2, 25, b"sunrise")]);
     let built = Iim::default()
-        .with_dataset(2, 25, b"harbor".to_vec())
-        .with_dataset(2, 25, &b"sunrise"[..]);
+        .with_dataset(datasets::KEYWORDS, b"harbor".to_vec())
+        .with_dataset(datasets::KEYWORDS, &b"sunrise"[..]);
     assert_eq!(Iim::from_bytes(&bytes).unwrap(), built);
 }
 
 #[test]
 fn utf8_is_declared_by_the_escape_sequence_alone() {
-    let declared = Iim::default().with_dataset(1, 90, UTF8_DESIGNATION);
+    let declared = Iim::default().with_dataset(datasets::CODED_CHARACTER_SET, UTF8_DESIGNATION);
     assert!(declared.is_utf8());
     // None, another sequence, the sequence with more after it, or in
     // another record: none declares UTF-8.
     assert!(!Iim::default().is_utf8());
     assert!(
         !Iim::default()
-            .with_dataset(1, 90, *b"\x1B\x2D\x41")
+            .with_dataset(datasets::CODED_CHARACTER_SET, *b"\x1B\x2D\x41")
             .is_utf8()
     );
     assert!(
         !Iim::default()
-            .with_dataset(1, 90, *b"\x1B\x25\x47\0")
+            .with_dataset(datasets::CODED_CHARACTER_SET, *b"\x1B\x25\x47\0")
             .is_utf8()
     );
     assert!(
         !Iim::default()
-            .with_dataset(2, 90, UTF8_DESIGNATION)
+            .with_dataset(datasets::CITY, UTF8_DESIGNATION)
             .is_utf8()
     );
     // The first 1:90 stands.
     let first = Iim::default()
-        .with_dataset(1, 90, *b"\x1B\x2D\x41")
-        .with_dataset(1, 90, UTF8_DESIGNATION);
+        .with_dataset(datasets::CODED_CHARACTER_SET, *b"\x1B\x2D\x41")
+        .with_dataset(datasets::CODED_CHARACTER_SET, UTF8_DESIGNATION);
     assert!(!first.is_utf8());
 }
 
@@ -230,5 +256,8 @@ fn a_dataset_of_the_longest_standard_length_is_read() {
     let data = vec![b'x'; 0x7FFF];
     let bytes = dataset(2, 120, &data);
     let iim = Iim::from_bytes(&bytes).unwrap();
-    assert_eq!(iim.dataset(2, 120).map(<[u8]>::len), Some(0x7FFF));
+    assert_eq!(
+        iim.dataset(datasets::CAPTION_ABSTRACT).map(<[u8]>::len),
+        Some(0x7FFF)
+    );
 }

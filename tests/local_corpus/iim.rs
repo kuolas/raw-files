@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write};
 use std::io::{self, Read, Seek};
 
-use raw_files::{CameraFile, Directory, Iim};
+use raw_files::{CameraFile, Directory, Iim, IimDataset, IimKey, datasets};
 
 use crate::support;
 use crate::support::jpeg_stub::segment;
@@ -27,9 +27,9 @@ pub(crate) struct IimTally {
     given: usize,
     /// Blocks given whose 1:90 declares UTF-8.
     utf8: usize,
-    /// Blocks given that hold each dataset, by `record:number`, a dataset
-    /// repeated in one block counted once.
-    datasets: BTreeMap<(u8, u8), usize>,
+    /// Blocks given that hold each dataset, by its key, a dataset repeated
+    /// in one block counted once.
+    datasets: BTreeMap<IimKey, usize>,
     /// The most datasets one block given holds.
     most_datasets: usize,
     /// Blocks given that give each IPTC Core value, by its name.
@@ -69,7 +69,7 @@ impl IimTally {
         if iim.is_utf8() {
             self.utf8 += 1;
         }
-        let held: BTreeSet<(u8, u8)> = iim.iter().map(|d| (d.record(), d.number())).collect();
+        let held: BTreeSet<IimKey> = iim.iter().map(IimDataset::key).collect();
         for key in held {
             *self.datasets.entry(key).or_default() += 1;
         }
@@ -78,8 +78,8 @@ impl IimTally {
         for name in iptc_core_given(iptc) {
             *self.iptc_core.entry(name).or_default() += 1;
         }
-        if iim.dataset(2, 55).is_some()
-            && iim.dataset(2, 60).is_some()
+        if iim.dataset(datasets::DATE_CREATED).is_some()
+            && iim.dataset(datasets::TIME_CREATED).is_some()
             && iptc.date_created().is_none()
         {
             self.dates_not_read += 1;
@@ -92,7 +92,7 @@ impl IimTally {
         let datasets: Vec<String> = self
             .datasets
             .iter()
-            .map(|((record, number), count)| format!("{record}:{number:02}: {count}"))
+            .map(|(key, count)| format!("{key}: {count}"))
             .collect();
         writeln!(
             out,
@@ -177,11 +177,11 @@ fn the_iim_tally_counts_blocks_datasets_and_files_with_none_given() {
     assert_eq!(
         tally.datasets,
         BTreeMap::from([
-            ((1, 90), 2),
-            ((2, 25), 2),
-            ((2, 55), 1),
-            ((2, 60), 1),
-            ((2, 80), 2)
+            (datasets::CODED_CHARACTER_SET, 2),
+            (datasets::KEYWORDS, 2),
+            (datasets::DATE_CREATED, 1),
+            (datasets::TIME_CREATED, 1),
+            (datasets::BY_LINE, 2)
         ])
     );
     assert_eq!(tally.most_datasets, 4);

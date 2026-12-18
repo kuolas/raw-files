@@ -662,11 +662,11 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `Iim` holds every dataset of an IPTC block, the older form of what
   editors write beside XMP, in IIM 4.2's terms
   ([#237](https://github.com/kuolas/raw-files/issues/237)).
-  - Each dataset is an `IimDataset`: a record number, a dataset number
-    and its bytes, as recorded.
+  - Each dataset is an `IimDataset`: its key, which is its record number
+    and its dataset number, and its bytes, as recorded.
   - `Iim` iterates and counts as `Entries` does. `dataset` gives the
-    bytes of the first dataset of a record and number, and `all` those
-    of every one, as keywords repeat.
+    bytes of the first dataset of a key, and `datasets` those of every
+    one, as keywords repeat.
   - `Iim::is_utf8` says whether dataset 1:90 declares the block's texts
     UTF-8.
   - `Iim::from_bytes` reads a block. A dataset past the end, a byte
@@ -679,7 +679,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `Iim::with_dataset` adds a dataset, for a caller's tests.
 - `IimKey` names an IIM dataset by its two numbers, and the module
   `datasets` has a constant for each dataset raw-files reads
-  ([#343](https://github.com/kuolas/raw-files/issues/343)).
+  ([#343](https://github.com/kuolas/raw-files/issues/343)):
+
+  ```rust
+  iim.datasets(datasets::KEYWORDS)
+  ```
+
   - There are 22 constants: 1:90, which declares the character set, and
     the 21 datasets IPTC Core is read from. Each has the name IIM 4.2
     gives the dataset, such as `datasets::KEYWORDS` for 2:25.

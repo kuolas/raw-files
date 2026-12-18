@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use crate::datasets;
 use crate::datetime::DateTime;
-use crate::iim::Iim;
+use crate::iim::{Iim, IimKey};
 use crate::iptc_core::{IptcCore, LanguageAlternative};
 
 /// The IPTC Core values of a block of record 2's `datasets`.
@@ -9,7 +10,7 @@ fn read(datasets: &[(u8, &[u8])]) -> IptcCore {
     datasets
         .iter()
         .fold(Iim::default(), |iim, &(number, bytes)| {
-            iim.with_dataset(2, number, bytes)
+            iim.with_dataset(IimKey { record: 2, number }, bytes)
         })
         .iptc_core()
         .clone()
@@ -122,9 +123,21 @@ fn the_first_of_a_repeated_text_stands() {
 #[test]
 fn datasets_of_another_record_are_not_read() {
     let iim = Iim::default()
-        .with_dataset(1, 90, *b"\x1B\x25\x47")
-        .with_dataset(3, 5, "Title")
-        .with_dataset(1, 25, "harbor");
+        .with_dataset(datasets::CODED_CHARACTER_SET, *b"\x1B\x25\x47")
+        .with_dataset(
+            IimKey {
+                record: 3,
+                number: 5,
+            },
+            "Title",
+        )
+        .with_dataset(
+            IimKey {
+                record: 1,
+                number: 25,
+            },
+            "harbor",
+        );
     assert_eq!(*iim.iptc_core(), IptcCore::default());
 }
 
@@ -132,15 +145,15 @@ fn datasets_of_another_record_are_not_read() {
 fn texts_are_cleaned_and_bytes_that_are_not_utf8_become_replacement_characters() {
     // UTF-8, declared or not, reads the same.
     let declared = Iim::default()
-        .with_dataset(1, 90, *b"\x1B\x25\x47")
-        .with_dataset(2, 90, "Saint-\u{c9}tienne".as_bytes());
+        .with_dataset(datasets::CODED_CHARACTER_SET, *b"\x1B\x25\x47")
+        .with_dataset(datasets::CITY, "Saint-\u{c9}tienne".as_bytes());
     assert_eq!(declared.iptc_core().city(), Some("Saint-\u{c9}tienne"));
-    let undeclared = Iim::default().with_dataset(2, 90, "Saint-\u{c9}tienne".as_bytes());
+    let undeclared = Iim::default().with_dataset(datasets::CITY, "Saint-\u{c9}tienne".as_bytes());
     assert_eq!(undeclared.iptc_core().city(), Some("Saint-\u{c9}tienne"));
     // A Latin-1 byte, which is not UTF-8, becomes U+FFFD.
-    let latin1 = Iim::default().with_dataset(2, 90, *b"Saint-\xC9tienne");
+    let latin1 = Iim::default().with_dataset(datasets::CITY, *b"Saint-\xC9tienne");
     assert_eq!(latin1.iptc_core().city(), Some("Saint-\u{FFFD}tienne"));
-    let latin1 = latin1.with_dataset(1, 90, *b"\x1B\x25\x47");
+    let latin1 = latin1.with_dataset(datasets::CODED_CHARACTER_SET, *b"\x1B\x25\x47");
     assert_eq!(latin1.iptc_core().city(), Some("Saint-\u{FFFD}tienne"));
     // Beside the padding too, and a sequence cut short by the NUL.
     let iptc = read(&[(90, b" Rouen\xC9 \0"), (95, b"Normandi\xC3\0e")]);

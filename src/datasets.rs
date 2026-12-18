@@ -5,9 +5,11 @@
 //!
 //! IIM, the older form of what an editor adds to a picture, names a
 //! dataset by two numbers, its record's and its own (IIM 4.2, §1.5,
-//! p. 14). Each constant here is one such pair, an [`IimKey`], under the
-//! name IIM gives the dataset: `datasets::KEYWORDS` rather than
-//! `IimKey { record: 2, number: 25 }`.
+//! p. 14). [`Iim::dataset`](crate::Iim::dataset) and
+//! [`Iim::datasets`](crate::Iim::datasets) look a dataset up by the pair,
+//! an [`IimKey`]. Each constant here is one such key, under the name IIM
+//! gives the dataset, so that a lookup says what it looks for:
+//! `datasets::KEYWORDS` rather than `IimKey { record: 2, number: 25 }`.
 //!
 //! A constant is IIM's name in capitals, with an underscore where a word
 //! starts. A hyphen or a slash becomes an underscore: By-line is
@@ -25,21 +27,41 @@
 //!
 //! # Examples
 //!
-//! Tell a block's datasets apart by their keys, as patterns:
+//! Look up the title and the keywords of a block:
 //!
 //! ```
-//! use raw_files::{IimKey, datasets};
+//! use raw_files::{Iim, datasets};
 //!
-//! fn label(key: IimKey) -> Option<&'static str> {
-//!     match key {
-//!         datasets::OBJECT_NAME => Some("Title"),
-//!         datasets::KEYWORDS => Some("Keyword"),
-//!         datasets::BY_LINE => Some("Creator"),
-//!         _ => None,
-//!     }
-//! }
-//! assert_eq!(label(IimKey { record: 2, number: 25 }), Some("Keyword"));
-//! assert_eq!(label(IimKey { record: 2, number: 63 }), None);
+//! // A block as a caller's test builds it; a file's block reads the same.
+//! let iim = Iim::default()
+//!     .with_dataset(datasets::OBJECT_NAME, "Impression, Sunrise")
+//!     .with_dataset(datasets::KEYWORDS, "harbor")
+//!     .with_dataset(datasets::KEYWORDS, "sunrise");
+//! let title = iim.dataset(datasets::OBJECT_NAME);
+//! assert_eq!(title, Some(&b"Impression, Sunrise"[..]));
+//! let keywords: Vec<&[u8]> = iim.datasets(datasets::KEYWORDS).collect();
+//! assert_eq!(keywords, [&b"harbor"[..], &b"sunrise"[..]]);
+//! ```
+//!
+//! Match a block's datasets against the keys a program knows, as
+//! patterns:
+//!
+//! ```
+//! use raw_files::{Iim, IimKey, datasets};
+//!
+//! let iim = Iim::default()
+//!     .with_dataset(datasets::BY_LINE, "Claude Monet")
+//!     .with_dataset(IimKey { record: 2, number: 63 }, "073000");
+//! let labels: Vec<&str> = iim
+//!     .iter()
+//!     .map(|dataset| match dataset.key() {
+//!         datasets::OBJECT_NAME => "Title",
+//!         datasets::KEYWORDS => "Keyword",
+//!         datasets::BY_LINE => "Creator",
+//!         _ => "Other",
+//!     })
+//!     .collect();
+//! assert_eq!(labels, ["Creator", "Other"]);
 //! ```
 
 use crate::iim::IimKey;
