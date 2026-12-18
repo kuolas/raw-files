@@ -425,13 +425,13 @@ Some tests read real sample files, which are too large to commit. When
 the files are absent, those tests print a note and pass, so the suite
 runs offline. `scripts/fetch-samples.sh` downloads them.
 
-Five tests are ignored by default. One runs the reader over a folder of
-your own camera files. The other four write the fuzz seeds again
-after a fixture changes.
+Some tests are ignored by default. One runs the reader over a folder of
+your own camera files. The others write the fuzz seeds again after a
+fixture changes.
 
-[docs/TESTING.md](docs/TESTING.md) says how to fetch the sample files
-and how to run the ignored tests. It also says how to fuzz the readers,
-and what CI runs.
+[docs/TESTING.md](docs/TESTING.md) lists the ignored tests and says how
+to run them. It also says how to fetch the sample files, how to fuzz the
+readers and what CI runs.
 
 CI is the real gate: a pull request is merged only when all of its
 checks pass.
