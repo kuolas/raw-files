@@ -50,6 +50,29 @@ fn signed_new_refuses_only_a_zero_denominator() {
 }
 
 #[test]
+fn checked_refuses_only_a_zero_denominator() {
+    // Kept as held, not reduced, a zero numerator among them.
+    for kept in [fraction(10, 3200), fraction(u32::MAX, 1), fraction(0, 10)] {
+        assert_eq!(kept.checked(), Ok(kept));
+    }
+    for kept in [
+        signed_fraction(-4, 6),
+        signed_fraction(2, -3),
+        signed_fraction(0, 6),
+        signed_fraction(i32::MIN, -1),
+    ] {
+        assert_eq!(kept.checked(), Ok(kept));
+    }
+    // No number, as a file may record it.
+    for refused in [fraction(0, 0), fraction(7, 0)] {
+        assert_eq!(refused.checked(), Err(ValueError::ZeroDenominator));
+    }
+    for refused in [signed_fraction(0, 0), signed_fraction(-7, 0)] {
+        assert_eq!(refused.checked(), Err(ValueError::ZeroDenominator));
+    }
+}
+
+#[test]
 fn unsigned_reduced_to_lowest_terms() {
     let cases = [
         ((10, 3200), (1, 320)),

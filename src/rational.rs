@@ -112,6 +112,17 @@ impl Rational {
         })
     }
 
+    /// This fraction, kept as it is, when it is a number: the rule of
+    /// [`new`](Self::new) for a fraction already held, such as one a file
+    /// stored or a caller's struct literal.
+    ///
+    /// # Errors
+    ///
+    /// `ZeroDenominator` when the denominator is zero.
+    pub(crate) fn checked(self) -> Result<Self, ValueError> {
+        Self::new(self.numerator, self.denominator)
+    }
+
     /// The fraction a file stored as `numerator`/`denominator`, when it
     /// gives a value: as [`new`](Self::new) builds it, and `None` when
     /// `new` refuses it or the numerator is zero.
@@ -250,6 +261,17 @@ impl SignedRational {
             numerator,
             denominator,
         })
+    }
+
+    /// This fraction, kept as it is, when it is a number: the rule of
+    /// [`new`](Self::new) for a fraction already held, such as one a file
+    /// stored. A zero numerator is kept, for it is a real value.
+    ///
+    /// # Errors
+    ///
+    /// `ZeroDenominator` when the denominator is zero.
+    pub(crate) fn checked(self) -> Result<Self, ValueError> {
+        Self::new(self.numerator, self.denominator)
     }
 
     /// The fraction as a decimal: the numerator divided by the denominator,

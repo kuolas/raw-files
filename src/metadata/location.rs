@@ -512,7 +512,7 @@ impl Altitude {
     /// denominator of `meters` is zero.
     pub fn above(meters: Rational) -> Result<Self, ValueError> {
         Ok(Self {
-            meters: checked(meters)?,
+            meters: meters.checked()?,
             below: false,
         })
     }
@@ -525,7 +525,7 @@ impl Altitude {
     /// denominator of `meters` is zero.
     pub fn below(meters: Rational) -> Result<Self, ValueError> {
         Ok(Self {
-            meters: checked(meters)?,
+            meters: meters.checked()?,
             below: true,
         })
     }
@@ -597,7 +597,7 @@ impl Direction {
     /// - [`DirectionOutOfRange`](ValueError::DirectionOutOfRange) when the
     ///   angle is 360° or more.
     pub fn new(degrees: Rational, north: North) -> Result<Self, ValueError> {
-        let degrees = checked(degrees)?;
+        let degrees = degrees.checked()?;
         if u64::from(degrees.numerator) >= 360 * u64::from(degrees.denominator) {
             return Err(ValueError::DirectionOutOfRange);
         }
@@ -710,7 +710,8 @@ impl Angle {
         max: u32,
         beyond: ValueError,
     ) -> Result<Self, ValueError> {
-        let (degrees, minutes, seconds) = (checked(degrees)?, checked(minutes)?, checked(seconds)?);
+        let (degrees, minutes, seconds) =
+            (degrees.checked()?, minutes.checked()?, seconds.checked()?);
         let below_60 =
             |part: Rational| u64::from(part.numerator) < 60 * u64::from(part.denominator);
         if !below_60(minutes) {
@@ -750,13 +751,6 @@ impl Angle {
     fn to_decimal_degrees(self) -> f64 {
         self.degrees.to_f64() + self.minutes.to_f64() / 60.0 + self.seconds.to_f64() / 3600.0
     }
-}
-
-/// `fraction` when [`Rational::new`] takes it, the one function that
-/// decides whether a fraction is a number, so that a struct literal with a
-/// zero denominator is refused as `new` refuses one.
-fn checked(fraction: Rational) -> Result<Rational, ValueError> {
-    Rational::new(fraction.numerator, fraction.denominator)
 }
 
 /// `value`, negated when `negative`. Only a value above zero is negated,

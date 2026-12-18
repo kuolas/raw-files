@@ -637,7 +637,7 @@ fn flash_compensation<R: Read + Seek>(
     let Some([value]) = makernote.ifd.get(src, rules::FLASH_EXPOSURE_COMP)? else {
         return Ok(None);
     };
-    Ok(SignedRational::new(value.numerator, value.denominator).ok())
+    Ok(value.checked().ok())
 }
 
 /// The flash's source that a FlashAction `code` names, in the list
@@ -861,7 +861,7 @@ fn exposure_fine_tune<R: Read + Seek>(
     let Some([value]) = makernote.ifd.get(src, rules::EXPOSURE_FINE_TUNE)? else {
         return Ok(None);
     };
-    Ok(SignedRational::new(value.numerator, value.denominator).ok())
+    Ok(value.checked().ok())
 }
 
 /// The release mode and the bracketing a ReleaseMode `code` names, in the
