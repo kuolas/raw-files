@@ -309,8 +309,8 @@ raw-files has answered it; each names what did.
   ([src/formats/makernote/nikon/block.rs](../../../src/formats/makernote/nikon/block.rs)),
   so such a file gives the same previews and the same metadata as one
   whose orders agree, which the tests check on a MakerNote written in the
-  other byte order ([tests/nef.rs](../../../tests/nef.rs)). Whether raw
-  decoding rejects it stays open in Part 1.
+  other byte order ([tests/nef/main.rs](../../../tests/nef/main.rs)).
+  Whether raw decoding rejects it stays open in Part 1.
 - **The short-header layout**, a question of Part 2: whether to read the
   MakerNote that starts `Nikon\0\1\0`, written by the Coolpix E700 to
   E950, whose byte order the sources disagree on. raw-files reads it

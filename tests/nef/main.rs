@@ -35,6 +35,7 @@
 //! gives, and its metadata, every value of it, the focus point and the
 //! camera settings among them.
 
+#[path = "../support/mod.rs"]
 mod support;
 
 use std::io::Cursor;

@@ -36,6 +36,7 @@
 //! metadata, every value of it, the focus point and the camera settings
 //! among them.
 
+#[path = "../support/mod.rs"]
 mod support;
 
 use std::io::Cursor;
@@ -3045,7 +3046,7 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
             scene: None,
         },
     },
-    // The JPEG of the Z 9's pinpoint shot, whose NEF `tests/nef.rs`
+    // The JPEG of the Z 9's pinpoint shot, whose NEF `tests/nef/`
     // checks, in FX at full size: no crop, so the point is as AFInfo2
     // records it, the center (5522, 1847) and the area 162 by 178 in the
     // frame of 8256 by 5504, the JPEG's own size; the area mode is 192
@@ -3175,7 +3176,7 @@ const FIXTURE_METADATA: &[SampleMetadata] = &[
         },
     },
     // The JPEG of frame 4 of the D600 session, the shot whose NEF
-    // `tests/nef.rs` checks, made through the viewfinder with the single
+    // `tests/nef/` checks, made through the viewfinder with the single
     // point 38, the top of the leftmost column. Its values were read from
     // the file's bytes and the record in the NEF notes, not from the
     // reader.

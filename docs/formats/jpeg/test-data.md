@@ -129,7 +129,7 @@ deleted, and the script fails. [F] The files are saved as:
 | Nikon E900 | `nikon-e900.jpg` |
 | Nikon E950 | `nikon-e950.jpg` |
 
-`tests/jpeg.rs` opens each and checks every preview the reader gives,
+`tests/jpeg/` opens each and checks every preview the reader gives,
 its size, place, format and orientation, read whole, the file's own
 preview through the zeros after its last image; every value of its
 metadata, serial numbers by their shape alone; and its focus point, or
@@ -205,7 +205,7 @@ frame header, fill bytes, a segment length below 2, an Exif segment
 behind a JFIF segment, and an export whose MakerNote frame does not fit
 its picture. Some of these are tests of the segment walk alone, in
 `src/containers/jpeg/tests.rs`, and the rest open whole files, in
-`tests/jpeg.rs`.
+`tests/jpeg/`.
 
 ### 4.2 Stripped from my own camera JPEGs
 
