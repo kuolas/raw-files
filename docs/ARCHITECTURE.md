@@ -250,7 +250,11 @@ tests of the file its folder is named for, and has no row.
 | `tests/arw/samples.rs` | Tests only: the previews that each downloaded Sony sample must give. | the library, `tests/support` |
 | `tests/arw/metadata.rs` | Tests only: the metadata that each downloaded Sony sample must give. | the library, `tests/support` |
 | `tests/arw/entries.rs` | Tests only: the directories of each downloaded Sony sample, with how many of each one's entries are listed and left out. | `tests/support` |
-| `tests/jpeg/main.rs` | Tests only: the JPEG reader from outside the crate, on files built in code, on the committed JPEGs of `tests/fixtures/` and on the downloaded samples. | `tests/support`, `tests/fixtures`, the downloaded samples |
+| `tests/jpeg/main.rs` | Tests only: the JPEG reader from outside the crate, on files built in code, on the committed JPEGs of `tests/fixtures/` and on the downloaded samples. | the other files of `tests/jpeg/`, `tests/support`, `tests/fixtures`, the downloaded samples |
+| `tests/jpeg/fixtures.rs` | Tests only: the previews and the metadata that the committed JPEGs must give. | the library, `tests/support` |
+| `tests/jpeg/samples.rs` | Tests only: the previews that each downloaded JPEG sample must give. | the library, `tests/support` |
+| `tests/jpeg/metadata.rs` | Tests only: the metadata that each downloaded JPEG sample must give. | the library, `tests/support` |
+| `tests/jpeg/entries.rs` | Tests only: the directories of each downloaded JPEG sample, with how many of each one's entries are listed and left out. | `tests/support` |
 | `tests/tiff.rs` | Tests only: the TIFF reader from outside the crate, on TIFF pictures built in code: the format, the picture's size and no raw size under any Make, the standard tags, the XMP packet, and a Nikon MakerNote's JPEG, focus point and entries. | `tests/support` |
 | `tests/fuzz_seeds.rs` | Tests only: writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets from the fixtures, packets and blocks, checks the committed seed files against them, and checks that the packets and blocks read. | `tests/support`, `tests/fixtures` |
 | `tests/robustness.rs` | Tests only: opening damaged RAW and JPEG files, cut at every length and overwritten byte by byte: each opens or fails, never panics. | `tests/support`, `tests/fixtures` |

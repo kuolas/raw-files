@@ -187,9 +187,9 @@ single point, and the FX JPEG 207, 3D-tracking.
 
 Each file's previews and metadata are rows of the same kinds as the
 downloaded samples', and so are those of frame 4 of the D600 session and
-its JPEG. The rows are in tables of their own in `tests/nef/` and
-`tests/jpeg/`, `FIXTURES` and `FIXTURE_METADATA`. They are checked whether
-or not the samples are downloaded. [The sample files
+its JPEG. The rows are in tables of their own in the `fixtures.rs` of
+`tests/nef/` and of `tests/jpeg/`, `FIXTURES` and `FIXTURE_METADATA`. They
+are checked whether or not the samples are downloaded. [The sample files
 page](../../docs/formats/sample-files.md) says what a row holds and how
 to check one by hand.
 
