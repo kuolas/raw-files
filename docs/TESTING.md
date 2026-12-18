@@ -45,9 +45,9 @@ and runs none of them.
 | `write_fuzz_seeds`, in `src/containers/tiff/tests.rs` | Writes the seeds of the `tiff_walk` fuzz target again | `cargo test write_fuzz_seeds -- --ignored` |
 | `write_fuzz_seeds`, in `src/containers/jpeg/tests.rs` | Writes the seeds of the `jpeg_probe` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
-| `write_fuzz_seeds`, in `src/formats/makernote/nikon/cipher.rs` | Writes the seeds of the `decipher` fuzz target again | The same command |
-| `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_settings.rs` | Writes the seeds of the `menu_settings` fuzz target again | The same command |
-| `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_block.rs` | Writes the seeds of the `menu_block` fuzz target again | The same command |
+| `write_fuzz_seeds`, in `src/formats/makernote/nikon/cipher/tests.rs` | Writes the seeds of the `decipher` fuzz target again | The same command |
+| `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_settings/tests.rs` | Writes the seeds of the `menu_settings` fuzz target again | The same command |
+| `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_block/tests.rs` | Writes the seeds of the `menu_block` fuzz target again | The same command |
 
 The six seed writers run after a fixture, a stub, a packet or a record
 changes; the command, from the repository root, runs all six.
