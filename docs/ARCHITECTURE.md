@@ -262,6 +262,7 @@ tests of the file its folder is named for, and has no row.
 | `tests/local_corpus/metadata.rs` | Tests only: the local corpus test's tally of the metadata, with its unit tests: how many files have each field, and how many bodies give a lens identifier or the settings of the menus. | `tests/local_corpus/main.rs`, the library, `tests/support` |
 | `tests/local_corpus/settings.rs` | Tests only: the local corpus test's tally of the camera settings, with its unit tests: how many files have each setting, and each kind of it. | `tests/local_corpus/main.rs`, the library, `tests/fixtures` |
 | `tests/local_corpus/entries.rs` | Tests only: the local corpus test's tally of the entries: how many each directory lists and leaves out, and how many have each field type. | the library |
+| `tests/local_corpus/xmp.rs` | Tests only: the local corpus test's tally of the XMP packets, with its unit tests: those given, those not given by why, and what they give by name. | `tests/local_corpus/main.rs`, the library, `tests/support` |
 | `tests/source_layout.rs` | Tests only: where the unit tests of `src/` are: each in a `tests.rs`, and each `tests.rs` declared by the file its folder is named for. | `src/`, read as text |
 | `tests/samples.tsv` | The real sample files the tests read when present, each pinned by its SHA-256, with its source, tier, license and URL. | — |
 | `scripts/fetch-samples.sh` | Downloads the files of `tests/samples.tsv` into `raw-samples/` and checks each SHA-256. | `tests/samples.tsv`, `curl`, `sha256sum` or `shasum` |
