@@ -488,6 +488,16 @@ A few conventions:
   encourages. Clippy's `mod_module_files` lint checks it.
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#the-layers) says which
   folder a new file belongs in.
+- **A file's unit tests are in a file of their own**, `tests.rs`, in the
+  folder named for the file: those of `src/limits.rs` are in
+  `src/limits/tests.rs`. The file ends with `#[cfg(test)]` and
+  `mod tests;`. The Rust project's own repository
+  [asks for this form](https://github.com/rust-lang/rust/blob/main/src/tools/tidy/src/unit_tests.rs),
+  and its standard library follows it. The Rust Book's convention is a
+  `tests` module in the code's own file. raw-files takes the first, so
+  that a file shows its code alone. Builders that the tests of several
+  files share are in a `testing.rs`. The tests of
+  `tests/source_layout.rs` check the rule.
 - **Decisions that would surprise someone reading only the code** get a short
   Architecture Decision Record in
   [docs/architecture-decisions/](docs/architecture-decisions/README.md).
