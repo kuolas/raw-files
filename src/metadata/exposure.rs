@@ -260,6 +260,6 @@ impl SubjectDistance {
         if recorded.numerator == u32::MAX {
             return Some(Self::Infinity);
         }
-        Rational::known(recorded.numerator, recorded.denominator).map(Self::Meters)
+        recorded.known().map(Self::Meters)
     }
 }

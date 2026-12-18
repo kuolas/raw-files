@@ -123,11 +123,11 @@ impl Rational {
         Self::new(self.numerator, self.denominator)
     }
 
-    /// The fraction a file stored as `numerator`/`denominator`, when it
-    /// gives a value: as [`new`](Self::new) builds it, and `None` when
-    /// `new` refuses it or the numerator is zero.
+    /// This fraction, kept as a file stored it, when it gives a value.
+    /// `None` when [`checked`](Self::checked) refuses it or the numerator
+    /// is zero.
     ///
-    /// This is how the readers build every unsigned fraction of the
+    /// This is how the readers check every unsigned fraction of the
     /// exposure and the lens. Exif writes a zero for a value the camera did
     /// not know: an f-number
     /// of 0/10 from a lens that does not report its aperture, as on the
@@ -135,11 +135,11 @@ impl Rational {
     /// unsigned fraction of the exposure and the lens, such as an exposure
     /// time, an f-number or a focal length: none of them can be zero when
     /// known.
-    pub(crate) fn known(numerator: u32, denominator: u32) -> Option<Self> {
-        if numerator == 0 {
+    pub(crate) fn known(self) -> Option<Self> {
+        if self.numerator == 0 {
             return None;
         }
-        Self::new(numerator, denominator).ok()
+        self.checked().ok()
     }
 
     /// The fraction as a decimal: the numerator divided by the denominator,

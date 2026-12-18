@@ -117,7 +117,7 @@ fn rational<R: Read + Seek>(
     rule: Rule<First<Rational>>,
 ) -> Result<Option<Rational>> {
     let first = ifd.get(src, rule)?;
-    Ok(first.and_then(|first| Rational::known(first.numerator, first.denominator)))
+    Ok(first.and_then(Rational::known))
 }
 
 /// The first fraction of the tag `rule` names in `ifd`, which must be of

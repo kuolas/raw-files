@@ -63,9 +63,7 @@ fn lens_specification<R: Read + Seek>(
     exif: &Ifd,
 ) -> Result<[Option<Rational>; 4]> {
     let values = exif.get(src, rules::LENS_SPECIFICATION)?;
-    Ok(values.map_or([None; 4], |values| {
-        values.map(|value| Rational::known(value.numerator, value.denominator))
-    }))
+    Ok(values.map_or([None; 4], |values| values.map(Rational::known)))
 }
 
 #[cfg(test)]

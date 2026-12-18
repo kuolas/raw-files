@@ -22,7 +22,7 @@ use crate::error::ErrorKind;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::metadata::lens::Lens;
-use crate::testing::{FAR, FailsFar};
+use crate::testing::{FAR, FailsFar, fraction};
 use crate::tiff_builder::{
     BYTE, IFD, IfdId, LONG, Order, RATIONAL, SHORT, SRATIONAL, TiffBuilder, UNDEFINED,
 };
@@ -256,7 +256,7 @@ const EXIF_LENS: [(u32, u32); 4] = [(240, 10), (1200, 10), (400, 100), (400, 100
 /// stored, and `None` where either of its numbers is zero, by the
 /// readers' own check ([`Rational::known`]).
 fn known(values: [(u32, u32); 4]) -> [Option<Rational>; 4] {
-    values.map(|(numerator, denominator)| Rational::known(numerator, denominator))
+    values.map(|(numerator, denominator)| fraction(numerator, denominator).known())
 }
 
 /// The four fractions of `lens`'s range, in the order of the Exif
