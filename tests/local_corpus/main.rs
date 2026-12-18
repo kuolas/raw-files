@@ -327,6 +327,7 @@
 //! A file with a layout and none placed on the picture is one of the last
 //! four.
 
+#[path = "../support/mod.rs"]
 mod support;
 
 use std::cell::Cell;

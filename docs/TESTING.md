@@ -41,7 +41,7 @@ and runs none of them.
 
 | Test | What it does | How to run it |
 |---|---|---|
-| `every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg`, in `tests/local_corpus.rs` | Runs the reader over a folder of your own camera files | As [the local corpus test](#the-local-corpus-test) says |
+| `every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg`, in `tests/local_corpus/main.rs` | Runs the reader over a folder of your own camera files | As [the local corpus test](#the-local-corpus-test) says |
 | `write_fuzz_seeds`, in `src/containers/tiff/tests.rs` | Writes the seeds of the `tiff_walk` fuzz target again | `cargo test write_fuzz_seeds -- --ignored` |
 | `write_fuzz_seeds`, in `src/containers/jpeg/tests.rs` | Writes the seeds of the `jpeg_probe` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
@@ -153,7 +153,7 @@ prints every total first, then fails when:
   orientation, the roll of more than one in 100 says another turn.
 
 A failure says which check failed, and never names a file. The module
-docs of [`tests/local_corpus.rs`](../tests/local_corpus.rs) say what
+docs of [`tests/local_corpus/main.rs`](../tests/local_corpus/main.rs) say what
 each check holds a file to, and what the test counts.
 
 If it fails on your files, please open an issue with the output and the
