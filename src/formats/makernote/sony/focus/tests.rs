@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use super::super::settings::recorded_focus_mode;
 use super::super::testing::{
     AREA_7M4, CENTER_7M4, FRAME_7M4, Tags, expected, far_file_with, focus_7m4, focus_file,
     frame_size, location_of, makernote_at, read_file, sony, tags_7m4, tags_7m4_with,
 };
-use super::super::{
-    FOCUS_FRAME_SIZE, FOCUS_LOCATION, FOCUS_LOCATION2, FOCUS_MODE, read, recorded_focus_mode,
-};
+use super::super::{FOCUS_FRAME_SIZE, FOCUS_LOCATION, FOCUS_LOCATION2, FOCUS_MODE, read};
 use super::*;
 use crate::containers::tiff::tags::MAKER_NOTE;
 use crate::containers::tiff::{Block, walk};
