@@ -52,7 +52,7 @@ The repository never holds a file whose license is unclear, however small.
 The files CI downloads are listed in
 [`tests/samples.tsv`](../../../tests/samples.tsv), the source of truth for
 their names, hashes, licenses and URLs; `scripts/fetch-samples.sh`
-downloads them and checks each hash, and the tests in `tests/nef.rs` read
+downloads them and checks each hash, and the tests in `tests/nef/` read
 the NEF files among them, for their previews and their metadata
 ([section 2.2](#22-files-checked-for-metadata)). The Sony files of the
 set are on the [ARW test-data page](../arw/test-data.md#21-the-ci-set),
@@ -164,7 +164,7 @@ output was used for them. The camera settings were checked later, with
 ExifTool's output for comparison
 ([section 2.4](#24-files-checked-for-the-camera-settings)).
 
-The tests in `tests/nef.rs` check every metadata value the reader gives,
+The tests in `tests/nef/` check every metadata value the reader gives,
 the focus point among them, for each of the 35 NEF files of section 2.1
 against a table generated from such a walk, by the reader's rules, with
 serial numbers recorded by their shape alone; that table is the record of

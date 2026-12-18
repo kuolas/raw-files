@@ -69,18 +69,18 @@ Each sample file has a row in each of three tables:
 | Metadata | `SampleMetadata` | Every value of `Metadata` the file must give, `None` where it must give none |
 | Entries | `SampleEntries` | Every directory, in the order the reader finds it, with the number of its entries listed and left out |
 
-The rows of each format are in its own test file:
-[`tests/nef.rs`](../../tests/nef.rs),
-[`tests/arw.rs`](../../tests/arw.rs) and
-[`tests/jpeg.rs`](../../tests/jpeg.rs). In each, a test checks that the
+The rows of each format are in the folder of its tests:
+[`tests/nef/`](../../tests/nef/),
+[`tests/arw/`](../../tests/arw/) and
+[`tests/jpeg/`](../../tests/jpeg/). In each, a test checks that the
 list and each table name the same files, each in its tier. So a sample
 without a row fails, even when no file has been downloaded. A `large`
 file's previews and metadata have tables of their own, apart from the
-`normal` files'. The one such file is an ARQ, in `tests/arw.rs`.
+`normal` files'. The one such file is an ARQ, in `tests/arw/`.
 
 The committed files of [`tests/fixtures/`](../../tests/fixtures/README.md)
 that have rows are in tables of the same types, `FIXTURES` and
-`FIXTURE_METADATA`, in `tests/nef.rs` and `tests/jpeg.rs`. A fixture's
+`FIXTURE_METADATA`, in `tests/nef/` and `tests/jpeg/`. A fixture's
 row is checked from `tests/fixtures/`, whether or not the samples are
 downloaded. Section 5 checks it as it checks a sample's row, on the
 committed file.

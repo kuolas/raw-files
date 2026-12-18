@@ -76,12 +76,12 @@ The repository never holds a file whose license is unclear, however small.
 The files CI downloads are listed in
 [`tests/samples.tsv`](../../../tests/samples.tsv), the source of truth for
 their names, hashes, licenses and URLs; `scripts/fetch-samples.sh`
-downloads them and checks each hash, and the tests in `tests/arw.rs` read
+downloads them and checks each hash, and the tests in `tests/arw/` read
 them. The set is every file of [Files checked](#files-checked): 36 in the
 normal tier, and the ARQ (file 3255) in the large tier, which the script
 fetches only with `RAW_FILES_LARGE=1`.
 
-For each file, `tests/arw.rs` checks the previews against
+For each file, `tests/arw/` checks the previews against
 [section 7.2](container-and-previews.md#72-expected-results-on-the-checked-files)
 and [section 4](container-and-previews.md#4-preview-sizes-by-body-and-generation)
 of the container page: their sizes, offsets and lengths, the padding after
@@ -107,7 +107,7 @@ the rules of
 [ADR012](../../architecture-decisions/adr012-focus-points-as-the-camera-records-them.md)
 give from it (FocusLocation2 equals FocusLocation wherever it is
 present, so it is not repeated). Since 2026-10-21 the reader gives these
-points, and `tests/arw.rs` checks the last column on every file, its
+points, and `tests/arw/` checks the last column on every file, its
 table giving the reason for each file that gives none; on that day
 ExifTool 13.55, run as a reader to compare with, reported the same
 FocusLocation, FocusFrameSize and FocusLocation2 on every file (on
