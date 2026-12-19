@@ -269,8 +269,9 @@ pub(super) fn first_ifd_is_tiled(tree: &Tree) -> bool {
 /// `LimitExceeded` for a Make longer than the cap on one value that IFD0
 /// was read under, at the value's offset; `Io` when the reader fails. A
 /// claim passes the error on and stops detection, so a TIFF file whose Make
-/// is over the cap fails to open, unless it is a DNG or a TIFF picture,
-/// which the claims rule out before they read the Make.
+/// is over the cap fails to open, unless it is a DNG, a TIFF picture or a
+/// file whose first directory is stored in tiles, which the claims rule out
+/// before they read the Make.
 pub(super) fn make_starts_with<R: Read + Seek>(
     src: &mut Source<R>,
     tree: &Tree,
