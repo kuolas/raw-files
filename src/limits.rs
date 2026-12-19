@@ -126,7 +126,8 @@ impl Limits {
     }
 
     /// Sets how many bytes one preview may take, which is the most that
-    /// `read_preview` will allocate, in place of the cap set before;
+    /// [`CameraFile::read_preview`](crate::CameraFile::read_preview) will
+    /// allocate, in place of the cap set before;
     /// [`max_preview_bytes`](Self::max_preview_bytes) reads it.
     #[must_use]
     pub fn with_max_preview_bytes(mut self, n: u64) -> Self {
@@ -195,7 +196,8 @@ impl Limits {
     }
 
     /// How many bytes one preview may take at most, which is the most that
-    /// `read_preview` will allocate.
+    /// [`CameraFile::read_preview`](crate::CameraFile::read_preview) will
+    /// allocate.
     ///
     /// The default, 256 MiB, holds a preview of pixels of up to 89 million
     /// pixels, at 3 bytes each
@@ -235,10 +237,12 @@ impl Limits {
     ///   than the cap.
     /// - A RAW file, or any TIFF file but a DNG, a TIFF picture or one
     ///   whose first directory is stored in tiles, whose Make is longer
-    ///   fails to open with `LimitExceeded`: its format is told by its
-    ///   Make. A JPEG file or a TIFF picture still opens, without what
-    ///   its MakerNote gives. A tiled file that is no picture is refused
-    ///   with `UnknownFormat` before its Make is read.
+    ///   fails to open with
+    ///   [`LimitExceeded`](crate::ErrorKind::LimitExceeded): its format is
+    ///   told by its Make. A JPEG file or a TIFF picture still opens,
+    ///   without what its MakerNote gives. A tiled file that is no picture
+    ///   is refused with [`UnknownFormat`](crate::ErrorKind::UnknownFormat)
+    ///   before its Make is read.
     ///
     /// A tag that names one number or fraction, such as the ISO or the
     /// exposure time, is never refused for its length: raw-files reads its
