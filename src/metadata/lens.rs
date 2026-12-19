@@ -261,7 +261,9 @@ impl Lens {
     /// Nikon's and Sony's files give one, raw files and JPEGs alike, from
     /// the MakerNote. [`LensIdentifier`] says what each maker records.
     /// Some of it is enciphered or encrypted, and is read only where the
-    /// file's own values check it.
+    /// file's own values check it. An F-mount lens on a Z body, through a
+    /// mount adapter, gives the identifier it gives on an F-mount body, on
+    /// every measured file.
     ///
     /// `None` where the file gives no identifier that raw-files reads:
     ///
@@ -269,6 +271,8 @@ impl Lens {
     /// - another maker's camera, but for the Sony-built Hasselblad Lunar;
     /// - a Nikon D1, D1H or D1X, which records no LensData, and a Nikon 1,
     ///   whose LensData holds no identifier raw-files reads;
+    /// - a Nikon file whose LensData a program took out or zeroed after the
+    ///   camera wrote it;
     /// - a Nikon file whose LensData is of a version raw-files does not
     ///   know, or that gives no key to decrypt it with;
     /// - a Nikon file whose lens reports nothing, such as one with no CPU;
@@ -445,8 +449,11 @@ impl Lens {
     /// 1. Where raw-files' table of lenses has the lens, its maker's name
     ///    and the lens's, joined by a space: [`make`](Self::make) and
     ///    [`model`](Self::model), such as `Nikon AF-S NIKKOR 50mm f/1.4G`.
-    ///    So a lens the table has reads the same on every body, though one
-    ///    body records a model for it and another does not.
+    ///    raw-files puts the maker's name in front only here. The lens is
+    ///    found by its [`identifier`](Self::identifier). So it reads the
+    ///    same on every body whose file gives one, though one body records
+    ///    a model for it and another does not. A file that gives none falls
+    ///    to the next two.
     /// 2. The model as the file records it, such as
     ///    `NIKKOR Z 24-70mm f/4 S`: [`recorded_model`](Self::recorded_model).
     /// 3. A text built from the lens's range, when all four of its values
