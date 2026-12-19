@@ -30,7 +30,9 @@ use crate::rational::Rational;
 /// wildcard arm: another maker's setting is added as a variant. It is
 /// `Copy`, and has no `Default`: a setting is always one maker's. It has
 /// no `Display` either: its parts hold numbers, which a viewer writes in
-/// its own way. Each maker's type converts into it with `From`.
+/// its own way. Nor has it `Ord`: its variants are different makers'
+/// settings, and no order between them means anything. Each maker's type
+/// converts into it with `From`.
 ///
 /// # Examples
 ///
@@ -294,7 +296,8 @@ impl fmt::Display for HdrStrength {
 ///
 /// `HdrExposureDifferential` is `#[non_exhaustive]`, so match on it with a
 /// wildcard arm. It has no `Display`: how a number of EV is written is the
-/// viewer's choice.
+/// viewer's choice. It has no `Ord`, as [`Rational`] has none: compare two
+/// numbers of EV by [`to_f64`](Rational::to_f64).
 ///
 /// # Examples
 ///
@@ -472,7 +475,8 @@ impl AutoHdr {
 ///
 /// `AutoHdrExposureDifference` is `#[non_exhaustive]`, so match on it with
 /// a wildcard arm. It has no `Display`: how a number of EV is written is
-/// the viewer's choice.
+/// the viewer's choice. It has no `Ord`, as [`Rational`] has none: compare
+/// two numbers of EV by [`to_f64`](Rational::to_f64).
 ///
 /// # Examples
 ///

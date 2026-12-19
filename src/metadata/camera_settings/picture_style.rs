@@ -33,8 +33,10 @@ use crate::rational::SignedRational;
 /// arm: another maker's setting is added as a variant. It is `Clone` and
 /// not `Copy`, and has no `Default`: a style is always one maker's. It has
 /// no `Display` either: its name may be missing, and a style is a record
-/// of many parts, as [`WhiteBalance`](crate::WhiteBalance) is. Each maker's
-/// type converts into it with `From`.
+/// of many parts, as [`WhiteBalance`](crate::WhiteBalance) is. Nor has it
+/// `Ord`: its variants are different settings, Nikon's and Sony's, and no
+/// order between them means anything. Each maker's type converts into it
+/// with `From`.
 ///
 /// # Examples
 ///
@@ -721,7 +723,8 @@ impl CreativeLook {
 ///
 /// `PictureControlValue` is `#[non_exhaustive]`, so match on it with a
 /// wildcard arm. It is `Copy`, and has no `Display`: how a quarter step
-/// is written is the viewer's choice.
+/// is written is the viewer's choice. It has no `Ord`, as
+/// [`SignedRational`] has none.
 ///
 /// # Examples
 ///

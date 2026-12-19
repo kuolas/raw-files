@@ -118,7 +118,8 @@ impl Flash {
     }
 
     /// This flash with its return light detected or not, as `detected`
-    /// says, in place of what it had.
+    /// says, in place of what it had. It is stored as given, whether or not
+    /// the flash fired: the readers give one only for a flash that fired.
     #[must_use]
     pub fn with_return_light(self, detected: bool) -> Self {
         Self {
