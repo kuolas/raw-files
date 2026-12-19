@@ -84,7 +84,7 @@ fn one_language(text: String) -> Option<LanguageAlternative> {
 
 /// What follows the first colon of an object attribute reference, IIM's
 /// dataset 2:04, cleaned: its name. IIM 4.2 writes the reference as a
-/// number of three digits, a colon and a name (p. 25), and IPTC 2025.1
+/// number of three digits, a colon and a name (p. 26), and IPTC 2025.1
 /// writes a genre as `000:` and the genre (§7.16). `None` when there is no
 /// colon, or no name after it.
 fn after_colon(reference: &str) -> Option<String> {
@@ -95,7 +95,7 @@ fn after_colon(reference: &str) -> Option<String> {
 /// The second colon-separated field of a subject reference, IIM's
 /// dataset 2:12, cleaned: its code. IIM 4.2 writes the reference as the
 /// provider, `IPTC` for the IPTC's codes, a colon, the code of eight
-/// digits, then optional names, each after a colon (p. 27); IPTC 2025.1
+/// digits, then optional names, each after a colon (p. 28); IPTC 2025.1
 /// writes `IPTC:` and the code (§7.23). `None` when there is no colon, or
 /// no code after it.
 fn second_field(reference: &str) -> Option<String> {

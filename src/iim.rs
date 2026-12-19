@@ -36,7 +36,7 @@ use crate::iptc_core::{self as iptc, IptcCore};
 use crate::limits::Limits;
 
 /// The byte that starts every dataset, IIM's tag marker (IIM 4.2, §1.5,
-/// p. 13).
+/// p. 14).
 const TAG_MARKER: u8 = 0x1C;
 
 /// The bytes before a dataset's data: the tag marker, the record number,
@@ -45,7 +45,7 @@ const HEADER_LEN: usize = 5;
 
 /// The bit of the length that flags IIM's extended form, in which the
 /// length's other 15 bits count the bytes of a further length field
-/// (IIM 4.2, §1.5 (c), p. 13).
+/// (IIM 4.2, §1.5 (c), p. 14).
 const EXTENDED: u16 = 0x8000;
 
 /// What dataset 1:90 holds when the block's texts are UTF-8: the ISO 2022

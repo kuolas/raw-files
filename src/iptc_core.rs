@@ -378,7 +378,7 @@ impl IptcCore {
 
     /// The place within the city that the picture shows, such as a
     /// district or a building: XMP's `Iptc4xmpCore:Location`, a text. In
-    /// IIM, dataset 2:92, Sublocation.
+    /// IIM, dataset 2:92, Sub-location.
     #[must_use]
     pub fn sublocation(&self) -> Option<&str> {
         self.sublocation.as_deref()
