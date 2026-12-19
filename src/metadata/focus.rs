@@ -55,10 +55,21 @@ use crate::value_error::ValueError;
 /// divide x and the area's width by the [`frame`](Self::frame)'s width,
 /// and y and the area's height by its height.
 ///
+/// An odd side puts the area's two edges on that axis on half a pixel:
+/// 291 pixels centered at x = 4905 span from 4759.5 to 5050.5. To draw
+/// the area on whole pixels, keep its size and move the left edge half a
+/// pixel toward the center. Rust's integer division, which drops the
+/// half, does it: `x - w / 2` is 4760 here. Column x is then the middle
+/// column of the area, with 145 columns on each side. The same holds
+/// down, for the top edge, `y - h / 2`, and row y. Moved either way, an
+/// area that fits by the rule of [`with_size`](Self::with_size) stays
+/// inside the frame.
+///
 /// The frame has the framing of the previews, at whatever scale the file
 /// records. To place the focus on a preview, scale x and the width by the
 /// preview's width over the frame's, and y and the height by the heights;
-/// [`scaled_to`](Self::scaled_to) does it. Do not assume that the frame
+/// [`scaled_to`](Self::scaled_to) does it, and says how far a preview's
+/// shape may be from the frame's. Do not assume that the frame
 /// equals [`Metadata::image_size`](crate::Metadata::image_size). They
 /// differ where the camera's framing differs from the default crop, as on a
 /// Sony picture taken at another aspect ratio than the sensor's; where the
@@ -292,6 +303,20 @@ impl Focus {
     /// the nearest pixel, a half rounding up, so the center stays within the
     /// new frame, from 0 to its width and height. An area that rounds to
     /// nothing keeps a side of one pixel.
+    ///
+    /// Each axis is scaled on its own, so the center keeps its place in
+    /// proportion: a third of the way across the frame is a third of the way
+    /// across the new one.
+    ///
+    /// A preview may not have quite the frame's shape. On the raw.pixls.us
+    /// files measured, the largest preview is at most 8 pixels wider or
+    /// narrower than the frame's shape gives at its height. For one, 1616 ×
+    /// 1080 is 4 pixels narrower than a 6000 × 4000 frame scaled to that
+    /// height. A smaller preview may differ by more: a 160 × 120 thumbnail
+    /// of that frame is 20 pixels narrower. raw-files reads no pixel of a
+    /// preview, so it cannot tell whether the camera cropped, padded or
+    /// stretched one. Where it cropped or padded, the scaled center is off
+    /// by up to that many pixels.
     ///
     /// Rounding can leave the area too large to fit around the center.
     /// The center is kept where it rounded to, and the area is trimmed on
@@ -952,6 +977,12 @@ impl FocusLayout {
     /// order given, not copied, so a layout is `Copy`: a text, a frame and
     /// a slice. This is how a caller builds a layout for its tests.
     ///
+    /// Both are `'static`, since raw-files' own layouts are static tables. A
+    /// caller that loads a layout at run time leaks its Model and its points,
+    /// with [`String::leak`] and [`Vec::leak`]. Leaked memory is never freed,
+    /// even when `new` refuses the layout, so this suits a layout loaded once
+    /// and kept for the rest of the program.
+    ///
     /// # Errors
     ///
     /// In the order they are checked, the points one at a time, in the
@@ -971,6 +1002,27 @@ impl FocusLayout {
     /// - [`AreaOffFrame`](ValueError::AreaOffFrame) when a point's box does
     ///   not fit inside the frame around its center, by the rule of
     ///   [`Focus::with_size`].
+    ///
+    /// # Examples
+    ///
+    /// A layout loaded at run time:
+    ///
+    /// ```
+    /// use raw_files::{FocusLayout, FocusLayoutPoint, Point, Size};
+    ///
+    /// # fn main() -> Result<(), raw_files::ValueError> {
+    /// // The values a program read from a file of its own.
+    /// let model = String::from("NIKON D600");
+    /// let frame = Size { width: 6016, height: 4016 };
+    /// let size = Size { width: 164, height: 164 };
+    /// let center = FocusLayoutPoint::new(1, Point { x: 3008, y: 2007 }, size);
+    /// let points = vec![center];
+    ///
+    /// let layout = FocusLayout::new(model.leak(), frame, points.leak())?;
+    /// assert_eq!(layout.point(1), Some(center));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn new(
         recorded_model: &'static str,
         frame: Size,

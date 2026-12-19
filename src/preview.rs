@@ -100,6 +100,10 @@ impl Preview {
 
     /// What a viewer must apply to the stored pixels to show the preview
     /// upright. The preview's bytes are not rotated.
+    ///
+    /// Every preview of a file has the orientation that
+    /// [`Metadata::orientation`](crate::Metadata::orientation) gives for
+    /// the file.
     pub fn orientation(&self) -> Orientation {
         self.orientation
     }

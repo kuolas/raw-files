@@ -131,6 +131,34 @@ fn a_focus_area_fits_around_its_center_by_half_its_side_rounded_up() {
 }
 
 #[test]
+fn an_area_that_fits_stays_on_the_frame_with_its_left_edge_rounded_either_way() {
+    let frame = Size {
+        width: 12,
+        height: 1000,
+    };
+    let mut odd = 0;
+    for x in 0..=frame.width {
+        let focus = Focus::new(frame, Point { x, y: 500 }, FocusOrigin::Recorded).unwrap();
+        for width in 1..=frame.width {
+            let Ok(focus) = focus.with_size(Size { width, height: 1 }) else {
+                continue;
+            };
+            let x = focus.center().x;
+            let up = x - width / 2;
+            let down = x - width.div_ceil(2);
+            assert!(up + width <= frame.width, "{width} at {x}");
+            assert!(down + width <= frame.width, "{width} at {x}");
+            if width % 2 == 1 {
+                odd += 1;
+                // Rounded up, column x has as many columns on each side.
+                assert_eq!(x - up, up + width - 1 - x, "{width} at {x}");
+            }
+        }
+    }
+    assert!(odd > 0);
+}
+
+#[test]
 fn a_refused_area_costs_the_focus_or_only_the_area_as_the_builder_chooses() {
     let (frame, center) = (size(100, 100), point(50, 50));
     let empty = size(0, 10);
