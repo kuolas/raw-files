@@ -469,7 +469,7 @@ fn settings(block: &[u8], layout: &Layout, plain: Plain) -> Option<Vec<MenuSetti
             name(field.item, value, layout.bit)
         };
         settings.push(match name {
-            Some(name) => setting.with_value_name(name),
+            Some(name) => setting.with_borrowed_value_name(name),
             None => setting,
         });
     }

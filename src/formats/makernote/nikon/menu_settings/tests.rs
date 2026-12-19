@@ -100,6 +100,12 @@ fn a_built_record_reads_back_setting_by_setting_in_the_items_order() {
                 .iter()
                 .all(|setting| setting.origin() == MenuSettingOrigin::SettingsRecord)
         );
+        // Each name is the table's own text, not a copy.
+        assert!(
+            settings
+                .iter()
+                .all(|setting| setting.value_name().is_none() || setting.borrows_value_name())
+        );
     }
 }
 

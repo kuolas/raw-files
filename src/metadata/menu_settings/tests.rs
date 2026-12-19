@@ -310,11 +310,18 @@ fn a_setting_replaces_its_items_earlier_one_and_keeps_the_items_order() {
 }
 
 #[test]
-fn a_value_name_built_at_run_time_equals_the_same_name_borrowed() {
-    let borrowed = MenuSetting::new(MenuItem::Language, 1, MenuSettingOrigin::SettingsRecord)
-        .with_value_name("English");
-    let owned = MenuSetting::new(MenuItem::Language, 1, MenuSettingOrigin::SettingsRecord)
-        .with_value_name(String::from("English"));
-    assert_eq!(borrowed, owned);
-    assert_eq!(owned.value_name(), Some("English"));
+fn a_value_name_a_caller_gives_equals_the_same_name_borrowed_by_a_reader() {
+    let setting = MenuSetting::new(MenuItem::Language, 1, MenuSettingOrigin::SettingsRecord);
+    let borrowed = setting.clone().with_borrowed_value_name("English");
+    assert!(borrowed.borrows_value_name());
+    let stored = String::from("English");
+    for given in [
+        setting.clone().with_value_name(stored.as_str()),
+        setting.with_value_name(stored.clone()),
+    ] {
+        assert!(!given.borrows_value_name());
+        assert_eq!(given.value_name(), Some("English"));
+        assert_eq!(given, borrowed);
+        assert_eq!(HashSet::from([given, borrowed.clone()]).len(), 1);
+    }
 }
