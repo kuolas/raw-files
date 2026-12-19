@@ -250,8 +250,9 @@ Before a release, go through three things.
      an `Iter`. Every type is at the crate's root, where `Iter` would not
      say of what (C-ITER-TY);
    - some types lack a common trait (C-COMMON-TRAITS):
-     - a record, such as `Metadata` or `Preview`, has no `Display` and no
-       `Ord`. The record on the public API's shape says why (ADR009);
+     - a record, such as `Metadata`, `Preview` or `Flash`, has no
+       `Display` and no `Ord`. The decision on the public API's shape says
+       why (ADR009);
      - `DateTime`, `Rational`, `SignedRational`, `Rating`,
        `SubjectDistance`, `Latitude`, `Longitude`, `Altitude`,
        `Direction` and `Location` have no `Ord`. Their docs say what to
@@ -266,8 +267,9 @@ Before a release, go through three things.
        has no `Default`, as ADR009 says;
      - a record that may gain a value that cannot be copied, such as
        `Exposure`, is `Clone` and not `Copy`, as ADR009 says;
-     - `Value` has no `Eq`, `Hash` or `Display`, as ADR009 says: it may
-       hold a NaN, and `Value::display` gives its text;
+     - `Value` has no `Eq`, `Hash`, `PartialOrd` or `Display`, as ADR009
+       says: it may hold a NaN, its types have no order between them, and
+       `Value::display` gives its text;
      - `Error` has no `Clone` and no `PartialEq`, since the `io::Error` it
        may keep has neither, as its docs say;
    - `Entries` has no `FromIterator` or `Extend`: an `Entry` comes only
@@ -288,8 +290,8 @@ Before a release, go through three things.
    - a setter for a yes or a no takes a `bool`, as the standard library's
      `TcpStream::set_nodelay` does, since its name says what is on. The
      docs of `CameraSettings` give the rule (C-CUSTOM-TYPE);
-   - a record has no separate builder type: its `with_…` methods build it
-     from `default()`, as ADR009 says (C-BUILDER);
+   - a record that may be empty has no separate builder type: its `with_…`
+     methods build it from `default()`, as ADR009 says (C-BUILDER);
    - `Size`, `Point`, `Rational`, `SignedRational`, `FirmwareVersion` and
      `IimKey` have public fields: each is a small fixed value, as ADR009
      says (C-STRUCT-PRIVATE);
