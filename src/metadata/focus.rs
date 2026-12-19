@@ -43,7 +43,9 @@ use crate::value_error::ValueError;
 /// The center is a [`Point`], and the frame and the area are [`Size`]s,
 /// all in pixels and in the orientation of the stored image, like every
 /// size and preview the library reports: a viewer that rotates a preview
-/// to show it upright rotates the point with it.
+/// to show it upright rotates the point with it, as an
+/// [example of `Orientation`](crate::Orientation#turning-a-point-with-the-picture)
+/// does.
 ///
 /// The center is a distance from the frame's left and top edges, so the
 /// middle of the frame is at (width / 2, height / 2), as the cameras
