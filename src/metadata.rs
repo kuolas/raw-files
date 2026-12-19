@@ -482,11 +482,11 @@ impl Metadata {
     /// # fn main() -> raw_files::Result<()> {
     /// let file = CameraFile::open("photo.jpg")?;
     /// let metadata = file.metadata();
-    /// let times = (metadata.capture_time(), metadata.digitized_time());
-    /// if let (Some(taken), Some(stored)) = times
-    ///     && taken != stored
-    /// {
-    ///     println!("taken {taken}, stored {stored}");
+    /// match (metadata.capture_time(), metadata.digitized_time()) {
+    ///     (Some(taken), Some(stored)) if taken != stored => {
+    ///         println!("taken {taken}, stored {stored}");
+    ///     }
+    ///     _ => {}
     /// }
     /// # Ok(())
     /// # }

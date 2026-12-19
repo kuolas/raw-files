@@ -19,7 +19,7 @@ use crate::{Orientation, Size};
 /// [`CameraFile::read_preview`](crate::CameraFile::read_preview) reads
 /// them, exactly as the file stores them: a JPEG stream, or pixels
 /// ([`PreviewFormat`]). It is a small `Copy` value, kept after the handle
-/// is gone.
+/// is gone. It has no public constructor: only a file gives one.
 ///
 /// The size of a JPEG preview comes from its own frame header, never from
 /// the tags that describe the preview: those are often missing, zero or
@@ -39,12 +39,12 @@ use crate::{Orientation, Size};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let bytes = std::fs::read("photo.nef")?;
 /// let file = CameraFile::from_bytes(&bytes)?;
-/// if let Some(preview) = file.largest_preview()
-///     && let Some(extension) = preview.format().extension()
-/// {
-///     let range = preview.byte_range();
-///     let (start, end) = (usize::try_from(range.start)?, usize::try_from(range.end)?);
-///     std::fs::write(format!("preview.{extension}"), &bytes[start..end])?;
+/// if let Some(preview) = file.largest_preview() {
+///     if let Some(extension) = preview.format().extension() {
+///         let range = preview.byte_range();
+///         let (start, end) = (usize::try_from(range.start)?, usize::try_from(range.end)?);
+///         std::fs::write(format!("preview.{extension}"), &bytes[start..end])?;
+///     }
 /// }
 /// # Ok(())
 /// # }

@@ -87,10 +87,31 @@ impl Options {
     /// Opens the file that `reader` reads with these options.
     ///
     /// See [`CameraFile::from_reader`], which this is with the default options.
+    /// The reader is taken by value; pass `&mut reader` to keep it.
     ///
     /// # Errors
     ///
     /// As for [`CameraFile::from_reader`].
+    ///
+    /// # Examples
+    ///
+    /// Try a file under tight limits, and keep its reader to try again:
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use raw_files::{ErrorKind, Limits, Options};
+    ///
+    /// // A TIFF header whose first directory starts at byte 8, where the
+    /// // file ends.
+    /// let mut reader = Cursor::new(b"II*\0\x08\0\0\0");
+    /// let tight = Options::new().with_limits(Limits::default().with_max_ifds(0));
+    /// let capped = tight.from_reader(&mut reader).unwrap_err();
+    /// assert_eq!(capped.kind(), ErrorKind::LimitExceeded);
+    ///
+    /// let damaged = Options::new().from_reader(&mut reader).unwrap_err();
+    /// assert_eq!(damaged.kind(), ErrorKind::Malformed);
+    /// ```
     pub fn from_reader<R: Read + Seek>(&self, reader: R) -> Result<CameraFile<R>> {
         CameraFile::new(reader, self.limits)
     }
@@ -124,11 +145,35 @@ impl Options {
     /// under these options' limits: at most
     /// [`Limits::max_value_bytes`] of it.
     ///
-    /// See [`Xmp::from_reader`], which this is with the default options.
+    /// See [`Xmp::from_reader`], which this is with the default options. The
+    /// reader is taken by value; pass `&mut reader` to keep it.
     ///
     /// # Errors
     ///
     /// As for [`Xmp::from_reader`], with these options' limits.
+    ///
+    /// # Examples
+    ///
+    /// Try a sidecar under a tight limit, and keep its reader to try again:
+    ///
+    /// ```
+    /// use std::io::{Cursor, Seek};
+    ///
+    /// use raw_files::{ErrorKind, Limits, Options};
+    ///
+    /// # fn main() -> raw_files::Result<()> {
+    /// let sidecar = r#"<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>"#;
+    /// let mut reader = Cursor::new(sidecar);
+    /// let tight = Options::new().with_limits(Limits::default().with_max_value_bytes(16));
+    /// let err = tight.xmp_from_reader(&mut reader).unwrap_err();
+    /// assert_eq!(err.kind(), ErrorKind::LimitExceeded);
+    ///
+    /// reader.rewind()?;
+    /// let xmp = Options::new().xmp_from_reader(&mut reader)?;
+    /// assert!(xmp.is_empty());
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn xmp_from_reader(&self, reader: impl Read) -> Result<Xmp> {
         Xmp::read_from(reader, &self.limits)
     }
