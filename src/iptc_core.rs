@@ -76,9 +76,9 @@ use crate::datetime::DateTime;
 /// let xmp = Xmp::from_bytes(sidecar.as_bytes())?;
 /// let iptc = xmp.iptc_core();
 /// assert_eq!(iptc.keywords(), ["harbor", "sunrise"]);
-/// let title = iptc.title().expect("a title");
-/// assert_eq!(title.default_text(), "Impression, Sunrise");
-/// assert_eq!(title.text("fr"), Some("Impression, soleil levant"));
+/// let title = iptc.title();
+/// assert_eq!(title.map(|title| title.default_text()), Some("Impression, Sunrise"));
+/// assert_eq!(title.and_then(|title| title.text("fr")), Some("Impression, soleil levant"));
 /// # Ok::<(), raw_files::Error>(())
 /// ```
 ///
@@ -631,9 +631,9 @@ impl IptcCore {
 ///     .with_country("France")
 ///     .with_web_url("https://example.com/");
 /// let iptc = IptcCore::default().with_creator_contact_info(contact);
-/// let contact = iptc.creator_contact_info().expect("contact info");
-/// assert_eq!(contact.city(), Some("Giverny"));
-/// assert_eq!(contact.email(), None);
+/// let contact = iptc.creator_contact_info();
+/// assert_eq!(contact.and_then(|contact| contact.city()), Some("Giverny"));
+/// assert_eq!(contact.and_then(|contact| contact.email()), None);
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CreatorContactInfo {
