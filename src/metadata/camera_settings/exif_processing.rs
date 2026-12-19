@@ -40,6 +40,7 @@ pub enum Contrast {
 impl Contrast {
     /// The direction's name, for an information panel: "Normal", "Soft" or
     /// "Hard".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Contrast::Normal => "Normal",
@@ -87,6 +88,7 @@ pub enum Saturation {
 impl Saturation {
     /// The direction's name, for an information panel: "Normal", "Low" or
     /// "High".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Saturation::Normal => "Normal",
@@ -134,6 +136,7 @@ pub enum Sharpness {
 impl Sharpness {
     /// The direction's name, for an information panel: "Normal", "Soft" or
     /// "Hard".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Sharpness::Normal => "Normal",
@@ -185,6 +188,7 @@ pub enum SceneCaptureType {
 impl SceneCaptureType {
     /// The type's name, for an information panel, such as "Night scene";
     /// the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             SceneCaptureType::Standard => "Standard",
@@ -243,6 +247,7 @@ pub enum GainControl {
 impl GainControl {
     /// The adjustment's name, for an information panel, such as "Low gain
     /// up"; the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             GainControl::NoAdjustment => "None",

@@ -97,6 +97,7 @@ impl AfFineTune {
     }
 
     /// Whether AF fine-tune was on.
+    #[must_use]
     pub fn is_on(&self) -> bool {
         self.on
     }
@@ -104,6 +105,7 @@ impl AfFineTune {
     /// The fine-tune value, in the camera's steps, or `None` when none is
     /// recorded, as when the fine-tune is off. For a zoom tuned at both
     /// ends, it is the value at the short end.
+    #[must_use]
     pub fn value(&self) -> Option<i32> {
         self.value
     }
@@ -111,6 +113,7 @@ impl AfFineTune {
     /// The fine-tune value at a zoom's long end, in the camera's steps, or
     /// `None` when none is recorded: when the fine-tune is off, or tunes
     /// the lens with one value.
+    #[must_use]
     pub fn tele_value(&self) -> Option<i32> {
         self.tele_value
     }
@@ -170,6 +173,7 @@ pub enum FocusMode {
 impl FocusMode {
     /// The mode's name, for an information panel, such as "Continuous
     /// AF"; the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             FocusMode::Manual => "Manual focus",
@@ -258,6 +262,7 @@ pub enum FocusAreaMode {
 impl FocusAreaMode {
     /// The mode's name, for an information panel, such as "Auto area"; the
     /// type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             FocusAreaMode::Single => "Single point",

@@ -77,6 +77,7 @@ pub enum VignettingCorrection {
 impl VignettingCorrection {
     /// The maker's word for the setting, for a viewer's label: "Vignette
     /// control", or "Shading Comp.", as the ILCE-7M2's manual writes it.
+    #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             VignettingCorrection::VignetteControl(_) => "Vignette control",
@@ -87,6 +88,7 @@ impl VignettingCorrection {
     /// The step's name, whichever maker's setting it is, such as
     /// "Normal": the `name` of the variant's own type,
     /// [`VignetteControl::name`] or [`LensCompensation::name`].
+    #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
             VignettingCorrection::VignetteControl(step) => step.name(),
@@ -142,6 +144,7 @@ pub enum VignetteControl {
 impl VignetteControl {
     /// The step's name, for an information panel, such as "Normal"; the
     /// type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             VignetteControl::Off => "Off",
@@ -231,6 +234,7 @@ impl DistortionCorrection {
     /// The maker's word for the setting, for a viewer's label: "Auto
     /// distortion control", or "Distortion Comp.", as the ILCE-7M2's
     /// manual writes it.
+    #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             DistortionCorrection::AutoDistortionControl(_) => "Auto distortion control",
@@ -241,6 +245,7 @@ impl DistortionCorrection {
     /// The choice's name, whichever maker's setting it is, such as "On":
     /// the `name` of the variant's own type,
     /// [`AutoDistortionControl::name`] or [`LensCompensation::name`].
+    #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
             DistortionCorrection::AutoDistortionControl(control) => control.name(),
@@ -295,6 +300,7 @@ pub enum AutoDistortionControl {
 impl AutoDistortionControl {
     /// The choice's name, for an information panel, such as "On"; the
     /// type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             AutoDistortionControl::Off => "Off",
@@ -368,6 +374,7 @@ pub enum LensCompensation {
 impl LensCompensation {
     /// The choice's name, for an information panel, such as "Auto"; the
     /// type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             LensCompensation::Off => "Off",

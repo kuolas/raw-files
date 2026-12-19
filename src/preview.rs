@@ -89,11 +89,13 @@ impl Preview {
     /// the one its directory gives, and the preview is offered only when
     /// its length is exactly the bytes that size takes
     /// ([`PreviewFormat::Rgb8`]).
+    #[must_use]
     pub fn size(&self) -> Size {
         self.size
     }
 
     /// How the preview's bytes are encoded.
+    #[must_use]
     pub fn format(&self) -> PreviewFormat {
         self.format
     }
@@ -104,6 +106,7 @@ impl Preview {
     /// Every preview of a file has the orientation that
     /// [`Metadata::orientation`](crate::Metadata::orientation) gives for
     /// the file.
+    #[must_use]
     pub fn orientation(&self) -> Orientation {
         self.orientation
     }
@@ -113,12 +116,14 @@ impl Preview {
     ///
     /// A caller that already holds the whole file in memory can borrow the
     /// preview from it with this range instead of having it copied.
+    #[must_use]
     pub fn byte_range(&self) -> Range<u64> {
         // Never saturates for a range the preview finder produced.
         self.offset..self.offset.saturating_add(self.length)
     }
 
     /// How many bytes the preview takes in the file.
+    #[must_use]
     pub fn byte_len(&self) -> u64 {
         self.length
     }
@@ -204,6 +209,7 @@ impl PreviewFormat {
     /// The encoding's name as a person would say it, for an information
     /// panel: "JPEG" or "Uncompressed RGB". [`Display`](fmt::Display)
     /// writes the same.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Self::Jpeg => "JPEG",
@@ -214,6 +220,7 @@ impl PreviewFormat {
     /// The media type of the encoding, for an HTTP header or a clipboard:
     /// `image/jpeg` for a JPEG stream. `None` for pixels, which are no
     /// file of their own.
+    #[must_use]
     pub fn mime_type(self) -> Option<&'static str> {
         match self {
             Self::Jpeg => Some("image/jpeg"),
@@ -225,6 +232,7 @@ impl PreviewFormat {
     /// without the dot, for saving a preview to its own file: `jpg` for a
     /// JPEG stream. `None` for pixels, which a caller encodes before it
     /// saves them.
+    #[must_use]
     pub fn extension(self) -> Option<&'static str> {
         match self {
             Self::Jpeg => Some("jpg"),

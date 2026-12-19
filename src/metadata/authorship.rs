@@ -115,6 +115,7 @@ impl Authorship {
     ///
     /// A camera writes the name its owner set in its menus, or a blank
     /// field, which is `None`.
+    #[must_use]
     pub fn artist(&self) -> Option<&str> {
         self.artist.as_deref()
     }
@@ -125,6 +126,7 @@ impl Authorship {
     ///
     /// A camera writes the notice its owner set in its menus, or a blank
     /// field, which is `None`.
+    #[must_use]
     pub fn copyright(&self) -> Option<&str> {
         self.copyright.as_deref()
     }
@@ -132,6 +134,7 @@ impl Authorship {
     /// The photographer, as the file records them: the Exif IFD's
     /// Photographer, of type ASCII or UTF-8, or as given to
     /// [`with_photographer`](Self::with_photographer).
+    #[must_use]
     pub fn photographer(&self) -> Option<&str> {
         self.photographer.as_deref()
     }
@@ -139,6 +142,7 @@ impl Authorship {
     /// The person who edited the picture, as the file records them: the
     /// Exif IFD's ImageEditor, of type ASCII or UTF-8, or as given to
     /// [`with_editor`](Self::with_editor).
+    #[must_use]
     pub fn editor(&self) -> Option<&str> {
         self.editor.as_deref()
     }
@@ -146,6 +150,7 @@ impl Authorship {
     /// The picture's title, as the file records it: the Exif IFD's
     /// ImageTitle, of type ASCII or UTF-8, or as given to
     /// [`with_title`](Self::with_title).
+    #[must_use]
     pub fn title(&self) -> Option<&str> {
         self.title.as_deref()
     }
@@ -159,6 +164,7 @@ impl Authorship {
     /// whatever the picture shows, such as `SONY DSC` on older Sony bodies;
     /// a text the files checked show a camera writes by itself is no
     /// description, and is `None`, matched as the whole text once cleaned.
+    #[must_use]
     pub fn description(&self) -> Option<&str> {
         self.description.as_deref()
     }
@@ -173,6 +179,7 @@ impl Authorship {
     /// code, it is `None`, as it is when the value holds no more than its
     /// code. It is free text, of any length up to the cap on any one value,
     /// and keeps its line breaks.
+    #[must_use]
     pub fn comment(&self) -> Option<&str> {
         self.comment.as_deref()
     }

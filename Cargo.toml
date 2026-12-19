@@ -46,3 +46,7 @@ unimplemented = "warn"
 # A module of `src/` with children is `name.rs` beside `name/`, never
 # `name/mod.rs` (CONTRIBUTING.md, "Code style and checks").
 mod_module_files = "warn"
+# A function whose only effect is its result is `#[must_use]`
+# (CONTRIBUTING.md, "Code style and checks"). The lint passes over some;
+# a test of `tests/source_layout.rs` checks them all.
+must_use_candidate = "warn"

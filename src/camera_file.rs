@@ -244,6 +244,7 @@ impl<R: Read + Seek> CameraFile<R> {
     }
 
     /// The file's format, as detected from its content.
+    #[must_use]
     pub fn format(&self) -> Format {
         self.format
     }
@@ -312,6 +313,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// #     Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn previews(&self) -> &[Preview] {
         &self.previews
     }
@@ -344,6 +346,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///     Ok(())
     /// }
     /// ```
+    #[must_use]
     pub fn metadata(&self) -> &Metadata {
         &self.metadata
     }
@@ -404,6 +407,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// #     Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn entries(&self) -> &Entries {
         &self.entries
     }
@@ -553,6 +557,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///
     /// For a JPEG file, it is the file itself, unless an image the file
     /// carries has more pixels.
+    #[must_use]
     pub fn largest_preview(&self) -> Option<Preview> {
         self.previews.last().copied()
     }
@@ -567,6 +572,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// and its width as the height. When no preview is that large, the
     /// largest is returned, so asking for more than the file holds still
     /// gives the best there is. `None` only when the file has no previews.
+    #[must_use]
     pub fn preview_at_least(&self, size: Size) -> Option<Preview> {
         preview::at_least(&self.previews, size)
     }
@@ -622,6 +628,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// Returns the reader, giving up the handle.
     ///
     /// The reader's position is unspecified: seek before reading from it.
+    #[must_use = "the handle and its reader are dropped if the result is not used"]
     pub fn into_inner(self) -> R {
         // Recovered from a panicked read as `source` recovers it.
         let src = self

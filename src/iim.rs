@@ -237,11 +237,13 @@ impl Iim {
     }
 
     /// The number of datasets, each repeated one counted.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.datasets.len()
     }
 
     /// Whether the block holds no dataset.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.datasets.is_empty()
     }
@@ -275,6 +277,7 @@ impl Iim {
     /// A block without it declares no character set, and its texts are,
     /// by IIM, in a 7-bit or 8-bit set of ISO 646 or ISO 4873. Editors
     /// write UTF-8 to such blocks too.
+    #[must_use]
     pub fn is_utf8(&self) -> bool {
         self.dataset(datasets::CODED_CHARACTER_SET) == Some(&UTF8_DESIGNATION[..])
     }
@@ -342,6 +345,7 @@ impl Iim {
     /// assert_eq!(created.as_deref(), Some("1872-05-13T07:30:00+00:00"));
     /// ```
     #[doc(alias = "IPTC")]
+    #[must_use]
     pub fn iptc_core(&self) -> &IptcCore {
         self.iptc_core.as_deref().unwrap_or(&iptc::EMPTY)
     }
@@ -464,6 +468,7 @@ impl IimDataset {
     /// The data, as recorded. A text is not cleaned or decoded here:
     /// [`Iim::is_utf8`] says whether the block declares UTF-8. Empty for a
     /// dataset recorded with no data.
+    #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }

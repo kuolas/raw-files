@@ -133,6 +133,7 @@ impl Exposure {
     /// exact one. A recorded 0 means the camera did not know it, and the
     /// readers give `None`, unless another of the file's sensitivity tags
     /// gives the ISO.
+    #[must_use]
     pub fn iso(&self) -> Option<u32> {
         self.iso
     }
@@ -142,6 +143,7 @@ impl Exposure {
     ///
     /// A recorded 0 means the camera did not know it, and the readers give
     /// `None`.
+    #[must_use]
     pub fn exposure_time(&self) -> Option<Rational> {
         self.exposure_time
     }
@@ -151,6 +153,7 @@ impl Exposure {
     ///
     /// A recorded 0 means the camera did not know it, as with the manual
     /// lens of the public ILCE-7S sample 1582, and the readers give `None`.
+    #[must_use]
     pub fn f_number(&self) -> Option<Rational> {
         self.f_number
     }
@@ -162,6 +165,7 @@ impl Exposure {
     ///
     /// A recorded 0 means the camera did not know it, as with the manual
     /// lens of the public ILCE-7S sample 1582, and the readers give `None`.
+    #[must_use]
     pub fn focal_length(&self) -> Option<Rational> {
         self.focal_length
     }
@@ -174,6 +178,7 @@ impl Exposure {
     ///
     /// A recorded 0 means the camera did not know it, as with the manual
     /// lens of the public ILCE-7S sample 1582, and the readers give `None`.
+    #[must_use]
     pub fn focal_length_in_35mm_film(&self) -> Option<u32> {
         self.focal_length_in_35mm_film
     }
@@ -183,6 +188,7 @@ impl Exposure {
     ///
     /// `None` when the file does not record it, or records it in a way
     /// that cannot be read, such as with a denominator of 0.
+    #[must_use]
     pub fn exposure_bias(&self) -> Option<SignedRational> {
         self.exposure_bias
     }
@@ -201,6 +207,7 @@ impl Exposure {
     /// - the numerator is 0, which Exif writes for a distance the camera
     ///   did not know;
     /// - the denominator is 0.
+    #[must_use]
     pub fn subject_distance(&self) -> Option<SubjectDistance> {
         self.subject_distance
     }
@@ -309,6 +316,7 @@ impl SubjectDistance {
     /// compare by: [`f64::INFINITY`] for [`Infinity`](Self::Infinity).
     /// The fraction of a value built with a zero denominator gives what
     /// [`Rational::to_f64`] gives for it.
+    #[must_use]
     pub fn to_meters(self) -> f64 {
         match self {
             Self::Meters(meters) => meters.to_f64(),

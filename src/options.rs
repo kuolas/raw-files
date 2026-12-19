@@ -57,6 +57,7 @@ impl Options {
     /// The limits that files opened with these options are read under:
     /// [`Limits::default()`] until [`with_limits`](Self::with_limits) sets
     /// others.
+    #[must_use]
     pub fn limits(&self) -> Limits {
         self.limits
     }

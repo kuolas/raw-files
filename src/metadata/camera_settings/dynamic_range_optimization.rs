@@ -70,6 +70,7 @@ pub enum DynamicRangeOptimization {
 impl DynamicRangeOptimization {
     /// The maker's word for the setting, for a viewer's label: "Active
     /// D-Lighting" or "D-Range Optimizer".
+    #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             DynamicRangeOptimization::ActiveDLighting(_) => "Active D-Lighting",
@@ -80,6 +81,7 @@ impl DynamicRangeOptimization {
     /// The step's name, whichever maker's setting it is, such as "Auto":
     /// the `name` of the variant's own type, [`ActiveDLighting::name`] or
     /// [`DRangeOptimizer::name`].
+    #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
             DynamicRangeOptimization::ActiveDLighting(step) => step.name(),
@@ -154,6 +156,7 @@ pub enum ActiveDLighting {
 impl ActiveDLighting {
     /// The step's name, for an information panel, such as "Extra high";
     /// the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             ActiveDLighting::Off => "Off",
@@ -262,6 +265,7 @@ pub enum DRangeOptimizer {
 impl DRangeOptimizer {
     /// The step's name, for an information panel, such as "Level 3"; the
     /// type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             DRangeOptimizer::Off => "Off",

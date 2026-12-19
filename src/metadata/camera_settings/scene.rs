@@ -75,6 +75,7 @@ pub enum Scene {
 impl Scene {
     /// The maker's word for the setting, for a viewer's label: "Scene
     /// mode" or "Scene Selection".
+    #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             Scene::SceneMode(_) => "Scene mode",
@@ -85,6 +86,7 @@ impl Scene {
     /// The scene's name, whichever maker's setting it is: Nikon's text,
     /// as the camera writes it, such as `PORTRAIT`, or the
     /// [`name`](SceneSelection::name) of Sony's, such as "Portrait".
+    #[must_use]
     pub fn name(&self) -> &str {
         match self {
             Scene::SceneMode(text) => text,
@@ -190,6 +192,7 @@ pub enum SceneSelection {
 impl SceneSelection {
     /// The scene's name, for an information panel, such as "Sports
     /// action"; the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             SceneSelection::Portrait => "Portrait",

@@ -160,6 +160,7 @@ impl Camera {
     /// let unknown = Camera::default().with_recorded_make("Nikon");
     /// assert_eq!(unknown.make(), None);
     /// ```
+    #[must_use]
     pub fn make(&self) -> Option<Make> {
         self.recorded_make.as_deref().and_then(Make::from_recorded)
     }
@@ -212,6 +213,7 @@ impl Camera {
     /// assert_eq!(d7200.model(), None);
     /// assert_eq!(d7200.display_name().as_deref(), Some("NIKON D7200"));
     /// ```
+    #[must_use]
     pub fn model(&self) -> Option<&'static str> {
         marketing_name(self.make()?, self.recorded_model.as_deref()?)
     }
@@ -280,6 +282,7 @@ impl Camera {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn display_name(&self) -> Option<String> {
         let recorded_model = self.recorded_model.as_deref()?;
         let named = self.make().and_then(|make| {
@@ -292,6 +295,7 @@ impl Camera {
     /// `NIKON CORPORATION`: IFD0's Make, cleaned of padding by the reader
     /// as every text value is, or as given to
     /// [`with_recorded_make`](Self::with_recorded_make).
+    #[must_use]
     pub fn recorded_make(&self) -> Option<&str> {
         self.recorded_make.as_deref()
     }
@@ -299,6 +303,7 @@ impl Camera {
     /// The camera's model as the file records it, such as `NIKON Z 9`:
     /// IFD0's Model, cleaned of padding by the reader as every text value
     /// is, or as given to [`with_recorded_model`](Self::with_recorded_model).
+    #[must_use]
     pub fn recorded_model(&self) -> Option<&str> {
         self.recorded_model.as_deref()
     }
@@ -309,6 +314,7 @@ impl Camera {
     /// value is, or as given to
     /// [`with_serial_number`](Self::with_serial_number). Many bodies do not
     /// record one in a form the library reads, and then it is `None`.
+    #[must_use]
     pub fn serial_number(&self) -> Option<&str> {
         self.serial_number.as_deref()
     }
@@ -326,6 +332,7 @@ impl Camera {
     /// one, and a blank field, as a camera writes one its owner has not
     /// set, is `None`. raw-files gives it as the file records it, with no
     /// option to hide it.
+    #[must_use]
     pub fn owner_name(&self) -> Option<&str> {
         self.owner_name.as_deref()
     }
@@ -436,6 +443,7 @@ pub enum Make {
 impl Make {
     /// The maker's name, for an information panel: "Nikon", "Sony",
     /// "Hasselblad", "Canon" or "Sigma".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Make::Nikon => "Nikon",

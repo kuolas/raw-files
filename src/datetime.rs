@@ -569,31 +569,37 @@ impl DateTime {
     }
 
     /// The year, from 0 to 9999.
+    #[must_use]
     pub fn year(&self) -> u16 {
         self.year
     }
 
     /// The month, from 1 (January) to 12 (December).
+    #[must_use]
     pub fn month(&self) -> u8 {
         self.month
     }
 
     /// The day of the month, from 1 to the month's last day.
+    #[must_use]
     pub fn day(&self) -> u8 {
         self.day
     }
 
     /// The hour, from 0 to 23.
+    #[must_use]
     pub fn hour(&self) -> u8 {
         self.hour
     }
 
     /// The minute, from 0 to 59.
+    #[must_use]
     pub fn minute(&self) -> u8 {
         self.minute
     }
 
     /// The second, from 0 to 59. A leap second is not accepted.
+    #[must_use]
     pub fn second(&self) -> u8 {
         self.second
     }
@@ -604,6 +610,7 @@ impl DateTime {
     /// 0 when the file records no sub-seconds, as when it records `.0`;
     /// the two differ in equality and in the [`Display`](fmt::Display)
     /// form.
+    #[must_use]
     pub fn nanosecond(&self) -> u32 {
         self.nanosecond
     }
@@ -614,6 +621,7 @@ impl DateTime {
     /// and differ here, as they do in equality and in the
     /// [`Display`](fmt::Display) form; so do a time without sub-seconds and
     /// one whose recorded digits are zeros.
+    #[must_use]
     pub fn subsecond_digits(&self) -> u8 {
         self.subsecond_digits
     }
@@ -624,6 +632,7 @@ impl DateTime {
     ///
     /// `None` when the file records no offset; the time is then local to a
     /// zone the file does not name.
+    #[must_use]
     pub fn offset_minutes(&self) -> Option<i16> {
         self.offset
     }

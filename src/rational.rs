@@ -148,6 +148,7 @@ impl Rational {
     /// A zero denominator, which only a [`Value`](crate::Value) or a struct
     /// literal holds, gives what floating-point division gives: infinity,
     /// or NaN for 0/0.
+    #[must_use]
     pub fn to_f64(self) -> f64 {
         f64::from(self.numerator) / f64::from(self.denominator)
     }
@@ -280,6 +281,7 @@ impl SignedRational {
     /// A zero denominator, which only a [`Value`](crate::Value) or a struct
     /// literal holds, gives what floating-point division gives: an
     /// infinity, or NaN for 0/0.
+    #[must_use]
     pub fn to_f64(self) -> f64 {
         f64::from(self.numerator) / f64::from(self.denominator)
     }

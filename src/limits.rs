@@ -181,16 +181,19 @@ impl Limits {
 
     /// How many IFDs, the directories of a TIFF-based file, are visited
     /// per file at most.
+    #[must_use]
     pub fn max_ifds(&self) -> u32 {
         self.max_ifds
     }
 
     /// How many entries one IFD may hold at most.
+    #[must_use]
     pub fn max_ifd_entries(&self) -> u32 {
         self.max_ifd_entries
     }
 
     /// How deeply SubIFDs may nest at most.
+    #[must_use]
     pub fn max_ifd_depth(&self) -> u32 {
         self.max_ifd_depth
     }
@@ -205,6 +208,7 @@ impl Limits {
     /// picture of a TIFF picture. A 45.7 megapixel camera's, such as the
     /// Nikon D850's or Z 7's, is 8256 by 5504 pixels, 136,323,072 bytes,
     /// more than 128 MiB. A larger picture is read under a raised cap.
+    #[must_use]
     pub fn max_preview_bytes(&self) -> u64 {
         self.max_preview_bytes
     }
@@ -252,6 +256,7 @@ impl Limits {
     ///
     /// The default holds every value measured on camera files, the largest
     /// a whole MakerNote of under 1,000,000 bytes.
+    #[must_use]
     pub fn max_value_bytes(&self) -> u64 {
         self.max_value_bytes
     }
@@ -285,6 +290,7 @@ impl Limits {
     /// raised cap, of up to `u32::MAX` markers under
     /// [`Limits::unlimited()`]. Camera previews reach their frame header in
     /// a few dozen markers, and camera JPEG files their scan in fewer.
+    #[must_use]
     pub fn max_jpeg_markers(&self) -> u32 {
         self.max_jpeg_markers
     }
@@ -300,6 +306,7 @@ impl Limits {
     /// nest, and so the stack that dropping, cloning, comparing or
     /// printing one takes. The default is well above the 22 levels of the
     /// deepest packet measured, an editor's; a camera's go to 7.
+    #[must_use]
     pub fn max_xml_depth(&self) -> u32 {
         self.max_xml_depth
     }
@@ -316,6 +323,7 @@ impl Limits {
     /// a megabyte could give a hundred thousand empty values. The default
     /// is well above the 357 values of the largest packet measured, an
     /// editor's; a camera's give 30 at most.
+    #[must_use]
     pub fn max_xmp_values(&self) -> u32 {
         self.max_xmp_values
     }
@@ -331,6 +339,7 @@ impl Limits {
     /// Without it, a block of a megabyte could give two hundred thousand
     /// empty datasets. The default is the cap on one IFD's entries, well
     /// above the 33 datasets of the largest block measured, an editor's.
+    #[must_use]
     pub fn max_iim_datasets(&self) -> u32 {
         self.max_iim_datasets
     }

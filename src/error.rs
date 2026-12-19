@@ -166,6 +166,7 @@ impl ErrorKind {
     /// log line or a table of counts: "I/O error", "unknown format",
     /// "unsupported file", "malformed file" or "limit exceeded".
     /// [`Display`](fmt::Display) writes the same.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Self::Io => "I/O error",
@@ -200,6 +201,7 @@ impl Error {
     }
 
     /// Returns the category of this error.
+    #[must_use]
     pub fn kind(&self) -> ErrorKind {
         self.0.kind
     }
@@ -216,6 +218,7 @@ impl Error {
     ///   about the whole file or record.
     /// - [`Io`](ErrorKind::Io) gives one when the file ended before the
     ///   length it had when it was opened. Otherwise it gives `None`.
+    #[must_use]
     pub fn offset(&self) -> Option<u64> {
         self.0.offset
     }

@@ -177,6 +177,7 @@ impl IptcCore {
     ///
     /// `None` when the packet holds no `dc:title`, or when no text is
     /// left of it: [`LanguageAlternative`] says which items count.
+    #[must_use]
     pub fn title(&self) -> Option<&LanguageAlternative> {
         self.title.as_ref()
     }
@@ -186,6 +187,7 @@ impl IptcCore {
     ///
     /// `None` when the packet holds no `dc:description`, or when no text
     /// is left of it, as when an editor writes a blank caption.
+    #[must_use]
     pub fn description(&self) -> Option<&LanguageAlternative> {
         self.description.as_ref()
     }
@@ -201,6 +203,7 @@ impl IptcCore {
     /// - the packet holds no `dc:subject`;
     /// - its value is an alternative array, a structure or a URI;
     /// - no text is left of it.
+    #[must_use]
     pub fn keywords(&self) -> &[String] {
         &self.keywords
     }
@@ -213,6 +216,7 @@ impl IptcCore {
     ///
     /// Exif's Artist, which [`Authorship::artist`](crate::Authorship::artist)
     /// gives, is one text and stays apart from this list.
+    #[must_use]
     pub fn creators(&self) -> &[String] {
         &self.creators
     }
@@ -224,6 +228,7 @@ impl IptcCore {
     /// Copyright, which
     /// [`Authorship::copyright`](crate::Authorship::copyright) gives,
     /// stays apart.
+    #[must_use]
     pub fn copyright_notice(&self) -> Option<&LanguageAlternative> {
         self.copyright_notice.as_ref()
     }
@@ -240,6 +245,7 @@ impl IptcCore {
     /// - none of the eight parts is left once cleaned.
     ///
     /// [`CreatorContactInfo`] says which part is which.
+    #[must_use]
     pub fn creator_contact_info(&self) -> Option<&CreatorContactInfo> {
         self.creator_contact_info.as_ref()
     }
@@ -247,6 +253,7 @@ impl IptcCore {
     /// The job title of the creator, the first of
     /// [`creators`](Self::creators): XMP's `photoshop:AuthorsPosition`, a
     /// text. In IIM, dataset 2:85, By-line Title.
+    #[must_use]
     pub fn creator_job_title(&self) -> Option<&str> {
         self.creator_job_title.as_deref()
     }
@@ -254,6 +261,7 @@ impl IptcCore {
     /// How the provider wants to be credited when the picture is
     /// published: XMP's `photoshop:Credit`, a text. In IIM, dataset 2:110,
     /// Credit.
+    #[must_use]
     pub fn credit_line(&self) -> Option<&str> {
         self.credit_line.as_deref()
     }
@@ -280,6 +288,7 @@ impl IptcCore {
     /// - the text is in any other form, such as one with a space in place
     ///   of the `T`, or names a date or time that does not exist, or an
     ///   offset more than 14 hours from UTC.
+    #[must_use]
     pub fn date_created(&self) -> Option<DateTime> {
         self.date_created
     }
@@ -287,6 +296,7 @@ impl IptcCore {
     /// Who wrote or edited the description: XMP's
     /// `photoshop:CaptionWriter`, a text. In IIM, dataset 2:122,
     /// Writer/Editor.
+    #[must_use]
     pub fn description_writer(&self) -> Option<&str> {
         self.description_writer.as_deref()
     }
@@ -294,6 +304,7 @@ impl IptcCore {
     /// A short summary of what the picture shows, a publishable entry:
     /// XMP's `photoshop:Headline`, a text. In IIM, dataset 2:105,
     /// Headline.
+    #[must_use]
     pub fn headline(&self) -> Option<&str> {
         self.headline.as_deref()
     }
@@ -301,6 +312,7 @@ impl IptcCore {
     /// Instructions for the picture's use, such as an embargo: XMP's
     /// `photoshop:Instructions`, a text. In IIM, dataset 2:40, Special
     /// Instructions.
+    #[must_use]
     pub fn instructions(&self) -> Option<&str> {
         self.instructions.as_deref()
     }
@@ -311,6 +323,7 @@ impl IptcCore {
     /// after a number and a colon is the genre: `000:Actuality` gives
     /// `Actuality`. A reference with no colon, or with nothing after it,
     /// gives `None`.
+    #[must_use]
     pub fn intellectual_genre(&self) -> Option<&str> {
         self.intellectual_genre.as_deref()
     }
@@ -318,6 +331,7 @@ impl IptcCore {
     /// An identifier of the job the picture was made for: XMP's
     /// `photoshop:TransmissionReference`, a text. In IIM, dataset 2:103,
     /// Original Transmission Reference.
+    #[must_use]
     pub fn job_id(&self) -> Option<&str> {
         self.job_id.as_deref()
     }
@@ -327,6 +341,7 @@ impl IptcCore {
     /// for it.
     ///
     /// `None` in the cases [`title`](Self::title) lists.
+    #[must_use]
     pub fn rights_usage_terms(&self) -> Option<&LanguageAlternative> {
         self.rights_usage_terms.as_ref()
     }
@@ -336,12 +351,14 @@ impl IptcCore {
     /// unordered array of texts. IIM has no dataset for it.
     ///
     /// Empty in the cases [`keywords`](Self::keywords) lists.
+    #[must_use]
     pub fn scene_codes(&self) -> &[String] {
         &self.scene_codes
     }
 
     /// Who holds the original of the picture, or supplied it: XMP's
     /// `photoshop:Source`, a text. In IIM, dataset 2:115, Source.
+    #[must_use]
     pub fn source(&self) -> Option<&str> {
         self.source.as_deref()
     }
@@ -354,6 +371,7 @@ impl IptcCore {
     /// left out.
     ///
     /// Empty in the cases [`keywords`](Self::keywords) lists.
+    #[must_use]
     pub fn subject_codes(&self) -> &[String] {
         &self.subject_codes
     }
@@ -361,18 +379,21 @@ impl IptcCore {
     /// The place within the city that the picture shows, such as a
     /// district or a building: XMP's `Iptc4xmpCore:Location`, a text. In
     /// IIM, dataset 2:92, Sublocation.
+    #[must_use]
     pub fn sublocation(&self) -> Option<&str> {
         self.sublocation.as_deref()
     }
 
     /// The city the picture shows: XMP's `photoshop:City`, a text. In IIM,
     /// dataset 2:90, City.
+    #[must_use]
     pub fn city(&self) -> Option<&str> {
         self.city.as_deref()
     }
 
     /// The province or state the picture shows: XMP's `photoshop:State`,
     /// a text. In IIM, dataset 2:95, Province/State.
+    #[must_use]
     pub fn province_or_state(&self) -> Option<&str> {
         self.province_or_state.as_deref()
     }
@@ -380,6 +401,7 @@ impl IptcCore {
     /// The country the picture shows, by its name: XMP's
     /// `photoshop:Country`, a text. In IIM, dataset 2:101,
     /// Country/Primary Location Name.
+    #[must_use]
     pub fn country(&self) -> Option<&str> {
         self.country.as_deref()
     }
@@ -387,6 +409,7 @@ impl IptcCore {
     /// The country the picture shows, by its ISO 3166 code, as written:
     /// XMP's `Iptc4xmpCore:CountryCode`, a text. In IIM, dataset 2:100,
     /// Country/Primary Location Code.
+    #[must_use]
     pub fn country_code(&self) -> Option<&str> {
         self.country_code.as_deref()
     }
@@ -396,6 +419,7 @@ impl IptcCore {
     /// alternative. IIM has no dataset for it.
     ///
     /// `None` in the cases [`title`](Self::title) lists.
+    #[must_use]
     pub fn alt_text(&self) -> Option<&LanguageAlternative> {
         self.alt_text.as_ref()
     }
@@ -406,6 +430,7 @@ impl IptcCore {
     /// has no dataset for it.
     ///
     /// `None` in the cases [`title`](Self::title) lists.
+    #[must_use]
     pub fn extended_description(&self) -> Option<&LanguageAlternative> {
         self.extended_description.as_ref()
     }
@@ -657,42 +682,50 @@ pub struct CreatorContactInfo {
 impl CreatorContactInfo {
     /// The street address, possibly on several lines: the field
     /// `CiAdrExtadr`.
+    #[must_use]
     pub fn address(&self) -> Option<&str> {
         self.address.as_deref()
     }
 
     /// The city: the field `CiAdrCity`.
+    #[must_use]
     pub fn city(&self) -> Option<&str> {
         self.city.as_deref()
     }
 
     /// The province or state, which the standard calls the region: the
     /// field `CiAdrRegion`.
+    #[must_use]
     pub fn province_or_state(&self) -> Option<&str> {
         self.province_or_state.as_deref()
     }
 
     /// The postal code: the field `CiAdrPcode`.
+    #[must_use]
     pub fn postal_code(&self) -> Option<&str> {
         self.postal_code.as_deref()
     }
 
     /// The country, by its name: the field `CiAdrCtry`.
+    #[must_use]
     pub fn country(&self) -> Option<&str> {
         self.country.as_deref()
     }
 
     /// The phone number, or numbers: the field `CiTelWork`.
+    #[must_use]
     pub fn phone(&self) -> Option<&str> {
         self.phone.as_deref()
     }
 
     /// The email address, or addresses: the field `CiEmailWork`.
+    #[must_use]
     pub fn email(&self) -> Option<&str> {
         self.email.as_deref()
     }
 
     /// The web address, or addresses: the field `CiUrlWork`.
+    #[must_use]
     pub fn web_url(&self) -> Option<&str> {
         self.web_url.as_deref()
     }
@@ -814,6 +847,7 @@ impl LanguageAlternative {
     /// languages with [`with_text`](Self::with_text). A text converts into
     /// the same value with `From`, so a setter of [`IptcCore`] takes one as
     /// it is.
+    #[must_use]
     pub fn new(default: impl Into<String>) -> Self {
         Self {
             items: vec![(DEFAULT_LANGUAGE.to_owned(), default.into())],
@@ -854,6 +888,7 @@ impl LanguageAlternative {
 
     /// The text to show when no language is asked for: the item of
     /// `x-default`, else the first, as XMP Part 1 (§8.2.2.4) says.
+    #[must_use]
     pub fn default_text(&self) -> &str {
         self.text(DEFAULT_LANGUAGE)
             .or_else(|| self.items.first().map(|(_, text)| text.as_str()))
@@ -863,6 +898,7 @@ impl LanguageAlternative {
     /// The text of `language`, compared without regard to case: `None`
     /// when no item has that language. It does not fall back to a
     /// related language: `en` does not find `en-US`.
+    #[must_use]
     pub fn text(&self, language: &str) -> Option<&str> {
         let index = position(&self.items, language)?;
         self.items.get(index).map(|(_, text)| text.as_str())
@@ -922,6 +958,7 @@ fn position(items: &[(String, String)], language: &str) -> Option<usize> {
 /// assert_eq!(title.iter().next_back(), Some(("fr", "Lever du soleil")));
 /// ```
 #[derive(Clone, Debug)]
+#[must_use = "an iterator does nothing until it is advanced"]
 pub struct LanguageAlternativeIter<'a> {
     items: std::slice::Iter<'a, (String, String)>,
 }

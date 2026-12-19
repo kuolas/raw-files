@@ -55,6 +55,7 @@ pub enum ExposureProgram {
 impl ExposureProgram {
     /// The program's name, for an information panel, such as "Aperture
     /// priority"; the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             ExposureProgram::Manual => "Manual",
@@ -118,6 +119,7 @@ pub enum MeteringMode {
 impl MeteringMode {
     /// The mode's name, for an information panel, such as "Multi-segment";
     /// the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             MeteringMode::Average => "Average",

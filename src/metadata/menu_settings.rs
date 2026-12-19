@@ -108,11 +108,13 @@ impl MenuSettings {
     }
 
     /// The number of settings.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.settings.len()
     }
 
     /// Whether the list holds no setting.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.settings.is_empty()
     }
@@ -132,6 +134,7 @@ impl MenuSettings {
     /// assert_eq!(delay, Some(3));
     /// assert!(settings.setting(MenuItem::FlashSyncSpeed).is_none());
     /// ```
+    #[must_use]
     pub fn setting(&self, item: MenuItem) -> Option<&MenuSetting> {
         let at = self
             .settings
@@ -250,6 +253,7 @@ impl MenuSetting {
     /// caller starts one for its tests. The origin is given here, and only
     /// here, so that every setting says where its number comes from as
     /// soon as it is built.
+    #[must_use]
     pub fn new(item: MenuItem, value: i64, origin: MenuSettingOrigin) -> Self {
         MenuSetting {
             item,
@@ -283,12 +287,14 @@ impl MenuSetting {
     }
 
     /// Which setting this is.
+    #[must_use]
     pub fn item(&self) -> MenuItem {
         self.item
     }
 
     /// The maker's words for the setting, as
     /// [`item().name()`](MenuItem::name) gives them.
+    #[must_use]
     pub fn name(&self) -> &'static str {
         self.item.name()
     }
@@ -300,6 +306,7 @@ impl MenuSetting {
     /// negative number, such as a fine-tuning of the metering below zero,
     /// and a field the maker records in fixed point gives its stored bits
     /// unscaled.
+    #[must_use]
     pub fn value(&self) -> i64 {
         self.value
     }
@@ -310,6 +317,7 @@ impl MenuSetting {
     /// setting read from Nikon's plain record 0x004E, and
     /// [`MenuBlock`](MenuSettingOrigin::MenuBlock) for every one read from
     /// a Z body's menu block.
+    #[must_use]
     pub fn origin(&self) -> MenuSettingOrigin {
         self.origin
     }
@@ -324,6 +332,7 @@ impl MenuSetting {
     /// every list gives the code the same one. A button's role has no name
     /// on a body the notes do not name. A name that holds a unit, such as
     /// `10 s`, is a name like any other.
+    #[must_use]
     pub fn value_name(&self) -> Option<&str> {
         self.value_name.as_deref()
     }
@@ -372,6 +381,7 @@ pub enum MenuSettingOrigin {
 impl MenuSettingOrigin {
     /// The origin's name, for an information panel, such as "Menu block";
     /// the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             MenuSettingOrigin::SettingsRecord => "Settings record",
@@ -417,6 +427,7 @@ pub enum Menu {
 impl Menu {
     /// The menu's name, as the guides write it: `Photo shooting menu`,
     /// `Video recording menu`, `Custom settings menu`, `Setup menu`.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Menu::PhotoShooting => "Photo shooting menu",
@@ -1046,11 +1057,13 @@ impl Facts {
 impl MenuItem {
     /// The maker's words for the setting, as its guide quotes the
     /// camera's menu, such as `Photo flicker reduction`.
+    #[must_use]
     pub fn name(self) -> &'static str {
         self.facts().name
     }
 
     /// The menu the setting belongs to.
+    #[must_use]
     pub fn menu(self) -> Menu {
         self.facts().menu
     }
@@ -1062,6 +1075,7 @@ impl MenuItem {
     /// A custom setting starts with its group, in the Z 9's guide's words:
     /// `Focus`, `Metering/exposure`, `Timers/AE lock`, `Shooting/display`,
     /// `Bracketing/flash`, `Controls` or `Video`.
+    #[must_use]
     pub fn under(self) -> &'static [&'static str] {
         self.facts().under
     }

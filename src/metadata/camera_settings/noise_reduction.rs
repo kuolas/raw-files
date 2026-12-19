@@ -79,6 +79,7 @@ pub enum HighIsoNoiseReduction {
 impl HighIsoNoiseReduction {
     /// The step's name, for an information panel, such as "Medium low";
     /// the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             HighIsoNoiseReduction::Off => "Off",
