@@ -1749,6 +1749,13 @@ impl CameraSettings {
     /// Nikon's [`VignetteControl`](crate::VignetteControl) or Sony's shading
     /// compensation, a [`LensCompensation`] ([`VignettingCorrection`]).
     ///
+    /// It is the menu setting: what the camera was set to do. Exif 3.1's
+    /// ShadingCorrection is another value: whether the camera did apply a
+    /// correction to the picture. Only
+    /// [`CameraFile::entries`](crate::CameraFile::entries) gives that one, by
+    /// its tag
+    /// [`SHADING_CORRECTION`](crate::tags::exif::SHADING_CORRECTION).
+    ///
     /// Read from the maker's MakerNote, in a raw file and a JPEG alike, by
     /// the lists ExifTool's documentation gives, each read whole, since
     /// files hold part of it:
@@ -1804,6 +1811,13 @@ impl CameraSettings {
     /// [`AutoDistortionControl`](crate::AutoDistortionControl) or Sony's
     /// distortion compensation, a [`LensCompensation`]
     /// ([`DistortionCorrection`]).
+    ///
+    /// It is the menu setting: what the camera was set to do. Exif 3.1's
+    /// DistortionCorrection is another value: whether the camera did apply a
+    /// correction to the picture. Only
+    /// [`CameraFile::entries`](crate::CameraFile::entries) gives that one, by
+    /// its tag
+    /// [`DISTORTION_CORRECTION`](crate::tags::exif::DISTORTION_CORRECTION).
     ///
     /// Read from the maker's MakerNote, in a raw file and a JPEG alike, by
     /// the lists ExifTool's documentation gives, each read whole, since
@@ -1863,6 +1877,13 @@ impl CameraSettings {
     /// picture's corners, the lens's chromatic aberration: its menu's Lens
     /// Comp.: Chro. Aber., such as [`Auto`](LensCompensation::Auto).
     /// Nikon records no such setting in a plain tag.
+    ///
+    /// It is the menu setting: what the camera was set to do. Exif 3.1's
+    /// ChromaticAberrationCorrection is another value: whether the camera did
+    /// apply a correction to the picture. Only
+    /// [`CameraFile::entries`](crate::CameraFile::entries) gives that one, by
+    /// its tag
+    /// [`CHROMATIC_ABERRATION_CORRECTION`](crate::tags::exif::CHROMATIC_ABERRATION_CORRECTION).
     ///
     /// Read from Sony's MakerNote, in a raw file and a JPEG alike, from
     /// 0x2012, which ExifTool's documentation calls
