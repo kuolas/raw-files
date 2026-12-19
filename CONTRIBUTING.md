@@ -524,6 +524,34 @@ A few conventions:
     do.
   - `Options`, which opens files, starts from `new()`. Its setters
     follow the same rule: `with_limits` sets what `limits()` returns.
+    The methods that read under those limits are named after the
+    constructors they stand for: `Options::from_bytes` is
+    `CameraFile::from_bytes`, and `Options::xmp_from_bytes` is
+    `Xmp::from_bytes`. They take `&self`, as the standard library's
+    `OpenOptions::open` does, so one `Options` opens many files.
+- **A public function whose only effect is its result is
+  `#[must_use]`**, as the standard library marks `Duration::as_secs`. A
+  call that drops the result then gives a warning.
+  - A function that returns a `Result` or an iterator needs no mark of its
+    own, since `Result` and the iterators are marked. An iterator type of
+    raw-files' own is marked too, as `LanguageAlternativeIter` is.
+  - Clippy's `must_use_candidate` lint finds most of the others. It passes
+    over some, such as the methods of `CameraFile` and a constructor that
+    takes an `impl Into<String>`. Those are marked by hand.
+  - A test of `tests/source_layout.rs` checks them all.
+- **A method takes `self` or `&self` as the standard library's do.**
+  - A method of a struct takes `&self`, even when the struct is `Copy`,
+    as `Duration::as_secs` does. So does a method of an enum whose
+    variants hold data, as `IpAddr::is_loopback` does.
+  - A method of an enum with no data takes `self`, as `Ordering::is_eq`
+    does.
+  - A `to_…` conversion of a `Copy` value takes `self`, as
+    `f64::to_degrees` does, and so does every `into_…` conversion. The
+    guidelines' table of conversions says so (C-CONV).
+  - A method that gives its value back changed takes `self`, as every
+    `with_…` method and `Rational::reduced` do.
+  - `Size::area` takes `self` too, as a number's methods do: a `Size` is
+    two numbers with public fields.
 - **A function that can refuse its arguments returns
   `Result<_, ValueError>`**, and its `# Errors` section lists the
   variants in the order it checks them
