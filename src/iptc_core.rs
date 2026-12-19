@@ -25,9 +25,8 @@ use crate::datetime::DateTime;
 /// [`Xmp::iptc_core`](crate::Xmp::iptc_core) gives the values an XMP
 /// packet or sidecar holds, and [`Iim::iptc_core`](crate::Iim::iptc_core)
 /// those an IIM block holds. Each getter names its XMP property and the
-/// IIM dataset that holds the same value in an IIM block, and lists what
-/// gives `None` or nothing in a packet; `Iim::iptc_core` says how a
-/// block's datasets are read.
+/// IIM dataset that holds the same value in an IIM block;
+/// `Iim::iptc_core` says how a block's datasets are read.
 ///
 /// Every value is optional, and a list may be empty. Cameras write none
 /// of them: an editor, or a photographer through one, writes them. A
@@ -35,6 +34,15 @@ use crate::datetime::DateTime;
 /// NUL, with spaces at either end dropped. An empty text or list item
 /// is left out, and an empty language counts as none. No length limit
 /// applies beyond the cap on the packet or the block.
+///
+/// A getter that gives one text, as a `&str`, gives `None` when:
+///
+/// - the packet or the block does not hold the value;
+/// - the packet holds it in another form than simple text;
+/// - nothing is left once it is cleaned.
+///
+/// Each of the other getters lists what gives `None` or an empty list in a
+/// packet.
 ///
 /// # One source, never merged
 ///
@@ -239,12 +247,6 @@ impl IptcCore {
     /// The job title of the creator, the first of
     /// [`creators`](Self::creators): XMP's `photoshop:AuthorsPosition`, a
     /// text. In IIM, dataset 2:85, By-line Title.
-    ///
-    /// `None` when, as for every text getter below:
-    ///
-    /// - the packet holds no such property;
-    /// - its value is not simple text;
-    /// - nothing is left once it is cleaned.
     pub fn creator_job_title(&self) -> Option<&str> {
         self.creator_job_title.as_deref()
     }
@@ -307,7 +309,8 @@ impl IptcCore {
     /// as a code or a text: XMP's `Iptc4xmpCore:IntellectualGenre`, a
     /// text. In IIM, dataset 2:04, Object Attribute Reference, whose name
     /// after a number and a colon is the genre: `000:Actuality` gives
-    /// `Actuality`.
+    /// `Actuality`. A reference with no colon, or with nothing after it,
+    /// gives `None`.
     pub fn intellectual_genre(&self) -> Option<&str> {
         self.intellectual_genre.as_deref()
     }
@@ -347,7 +350,8 @@ impl IptcCore {
     /// XMP's `Iptc4xmpCore:SubjectCode`, an unordered array of texts. In
     /// IIM, dataset 2:12, Subject Reference, once per code, whose field
     /// after the first colon is the code: `IPTC:01002003` gives
-    /// `01002003`.
+    /// `01002003`. A reference with no colon, or with no code after it, is
+    /// left out.
     ///
     /// Empty in the cases [`keywords`](Self::keywords) lists.
     pub fn subject_codes(&self) -> &[String] {
@@ -610,8 +614,11 @@ impl IptcCore {
 /// in the IPTC Core namespace. The standard lets a part hold several
 /// addresses, numbers or URLs, and leaves how they are separated to the
 /// program that shows them, so raw-files does not split them. Each text
-/// is cleaned as every text of the metadata is, and a part with nothing
-/// left is `None`.
+/// is cleaned as every text of the metadata is. A part is `None` when:
+///
+/// - the structure has no such field;
+/// - the field is not simple text;
+/// - nothing is left once it is cleaned.
 ///
 /// A structure may be written in any of XMP Part 1's three forms: an
 /// `rdf:Description` inside the property, `rdf:parseType="Resource"`, or

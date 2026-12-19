@@ -23,14 +23,21 @@
 ///
 /// Each text is read from its standard Exif tag, cleaned as every text
 /// value of the metadata is: cut at the first NUL, trimmed of spaces at
-/// both ends, with bytes that are not UTF-8 replaced by U+FFFD, and `None`
-/// when nothing is left. A camera writes a field its owner has not set as
-/// NULs or spaces, so such a field is `None`. The artist, the copyright
-/// notice, the photographer, the editor and the title are names and
-/// notices, refused as damage when longer than 255 bytes; the description
-/// and the comment are free text of any length, line breaks included, up
-/// to the cap on any one value. Each getter names its tag and says what
-/// else gives `None`.
+/// both ends, with bytes that are not UTF-8 replaced by U+FFFD. Each
+/// getter names its tag and the tag's types. A text is `None` when:
+///
+/// - the file does not record the tag, or records it in another type;
+/// - nothing is left once it is cleaned: a camera writes a field its owner
+///   has not set as NULs or spaces;
+/// - it is longer than 255 bytes, for the artist, the copyright notice,
+///   the photographer, the editor and the title: a name or a notice that
+///   long is damage;
+/// - it is longer than the cap on one value,
+///   [`Limits::max_value_bytes`](crate::Limits::max_value_bytes), the only
+///   limit on the description and the comment.
+///
+/// The description and the comment are free text, line breaks included.
+/// Their getters say what else gives `None`.
 ///
 /// The texts name people, and raw-files gives them as the file records
 /// them: nothing is hidden or shortened, and there is no option to hide

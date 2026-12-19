@@ -691,7 +691,8 @@ impl FocusPoints {
     /// frame, and each area fits inside it around its center. It is a
     /// slice: iterate it to draw every point, or index it with
     /// [`primary_index`](Self::primary_index) to find the primary among
-    /// them.
+    /// them. Empty only for a list built with no point added: a list a file
+    /// gives has one at least.
     pub fn points(&self) -> &[FocusPoint] {
         &self.points
     }
@@ -1194,7 +1195,8 @@ impl PlacedFocusLayout {
     /// Every point the picture shows, in rising order of their numbers.
     /// Each number is above 0 and above the number before it, so no two
     /// points share one; each center lies on the frame, and each box fits
-    /// inside it around its center. It may be empty.
+    /// inside it around its center. Empty when the picture holds no point's
+    /// box whole.
     pub fn points(&self) -> &[FocusLayoutPoint] {
         &self.points
     }
