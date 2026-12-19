@@ -714,6 +714,7 @@ impl FocusPoints {
 
     /// The primary point, the one [`Metadata::focus`](crate::Metadata::focus)
     /// reports, or `None` when no point is marked as the primary.
+    /// [`with_primary_index`](Self::with_primary_index) marks it.
     #[must_use]
     pub fn primary(&self) -> Option<FocusPoint> {
         self.points.get(self.primary?).copied()
