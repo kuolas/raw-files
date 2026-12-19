@@ -26,6 +26,8 @@
 //! | A preview's bytes, a JPEG stream or pixels | [`CameraFile::read_preview`], [`CameraFile::read_preview_into`] | bytes, as [`PreviewFormat`] says |
 //! | What the camera recorded about the picture | [`CameraFile::metadata`] | [`Metadata`] |
 //! | Every entry of the file's TIFF directories | [`CameraFile::entries`] | [`Entries`] of [`Entry`] |
+//! | The directories those entries lie in | [`Entries::directories`] | [`Directory`] |
+//! | The entries of one directory | [`Entries::in_directory`] | [`Entry`] |
 //! | One entry, by its directory and a tag of [`tags`] | [`Entries::entry`] | [`Entry`] |
 //! | One entry's value | [`CameraFile::read_value`] | [`Value`] |
 //! | A MakerNote record a maker hides, deciphered | [`CameraFile::read_deciphered_value`] | [`Value`] |
@@ -57,6 +59,32 @@
 //! | The autofocus points it used | [`Metadata::focus_points`] | [`FocusPoints`] |
 //! | The layout of the body's autofocus points | [`Metadata::focus_layout`] | [`FocusLayout`] |
 //! | That layout placed on the picture | [`Metadata::placed_focus_layout`] | [`PlacedFocusLayout`] |
+//!
+//! Several menu settings share a name, such as Number of shots. Their menu
+//! and the items above them in it tell them apart: [`MenuItem::menu`] and
+//! [`MenuItem::under`].
+//!
+//! # Printing a value
+//!
+//! Some values print with `{}`, and others have a method that gives their
+//! text:
+//!
+//! - **An enum of plain values**, such as [`MeteringMode`], prints its
+//!   name, which `name()` gives too.
+//! - **A camera setting with a variant per maker**, such as
+//!   [`DynamicRangeOptimization`], does not print. `setting_name()` gives
+//!   the maker's word for the setting. `name()` gives the name of what the
+//!   variant holds. [`HighDynamicRange`] has no `name()`, since it holds
+//!   several values.
+//! - **A small value with one text form** prints it: a [`Size`], a
+//!   [`Point`], a [`DateTime`], a [`Directory`] and an [`IimKey`]. A
+//!   [`Rational`] and a [`SignedRational`] print as the file stores them,
+//!   such as `10/3200`.
+//! - **A [`Value`]** prints through [`Value::display`].
+//! - **An [`Error`]** and a [`ValueError`] print their message.
+//! - **Any other value**, such as an [`Exposure`] or a [`Latitude`], does
+//!   not print. Its methods give its parts. [`Camera::display_name`] and
+//!   [`Lens::display_name`] give a text to show.
 //!
 //! # XMP sidecars
 //!
@@ -119,6 +147,40 @@
 //! }
 //! # Ok(())
 //! # }
+//! ```
+//!
+//! Say why a file did not open, by the error's [`ErrorKind`]. An I/O
+//! error's own text does not say what the reader reported, which is its
+//! `source()`:
+//!
+//! ```
+//! use std::error::Error as _;
+//!
+//! use raw_files::{CameraFile, ErrorKind};
+//!
+//! /// Why a file did not open, for a message to its user.
+//! fn reason(err: &raw_files::Error) -> String {
+//!     match (err.kind(), err.source()) {
+//!         (ErrorKind::Io, Some(cause)) => format!("could not be read: {cause}"),
+//!         (ErrorKind::UnknownFormat, _) => "is not a file raw-files reads".to_owned(),
+//!         (kind, _) => format!("did not open, {kind}: {err}"),
+//!     }
+//! }
+//!
+//! let missing = CameraFile::open("no-such-file.nef").unwrap_err();
+//! assert_eq!(missing.kind(), ErrorKind::Io);
+//! assert!(reason(&missing).starts_with("could not be read: "));
+//!
+//! let notes = CameraFile::from_bytes(b"Shot in Giverny.").unwrap_err();
+//! assert_eq!(reason(&notes), "is not a file raw-files reads");
+//!
+//! // A TIFF header whose first directory starts at byte 8, where the
+//! // file ends.
+//! let cut = CameraFile::from_bytes(b"II*\0\x08\0\0\0").unwrap_err();
+//! assert_eq!(
+//!     reason(&cut),
+//!     "did not open, malformed file: data runs past the end of the file at byte 8",
+//! );
 //! ```
 //!
 //! Print when a picture was taken, with which camera and lens, and at what
