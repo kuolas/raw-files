@@ -165,7 +165,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///
     /// - [`UnknownFormat`](crate::ErrorKind::UnknownFormat) if the file is
     ///   not a RAW file, a JPEG file or a TIFF picture this version
-    ///   recognizes.
+    ///   recognizes, or is a JPEG file cut short before its frame header.
     /// - [`Malformed`](crate::ErrorKind::Malformed) if its structure is
     ///   damaged.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if reading its
