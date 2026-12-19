@@ -557,6 +557,19 @@ impl CameraSettings {
     /// such as the "uncalibrated" a program may write when it rewrites a
     /// JPEG, is never overruled by a MakerNote the program left behind,
     /// which may no longer describe the picture.
+    ///
+    /// `None` when:
+    ///
+    /// - the file records no ColorSpace, neither in its Exif tags nor in a
+    ///   Nikon MakerNote;
+    /// - Exif's ColorSpace is neither 1, sRGB, nor 65535, "uncalibrated",
+    ///   such as 2, which Exif does not define;
+    /// - Exif's is "uncalibrated", and there is no Interoperability IFD, or
+    ///   its index is missing or is not `R03`, Adobe RGB's;
+    /// - Exif's is missing, and Nikon's code is neither 1, sRGB, nor 2,
+    ///   Adobe RGB, such as 4, BT.2100;
+    /// - the ColorSpace read, Exif's where the file holds one, else Nikon's,
+    ///   is not one SHORT.
     pub fn color_space(&self) -> Option<ColorSpace> {
         self.color_space
     }

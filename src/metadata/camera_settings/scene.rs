@@ -33,9 +33,10 @@ use std::fmt;
 /// `Copy`, since Nikon's holds a text, and has no `Default`: a setting is
 /// always one maker's. It has no `Display` either, as
 /// [`DynamicRangeOptimization`](crate::DynamicRangeOptimization) has none: a
-/// viewer writes the setting's name and the scene's together. Sony's type
-/// converts into it with `From`; Nikon's text does not, since a text is not
-/// always a scene.
+/// viewer writes the setting's name and the scene's together. Nor has it
+/// `Ord`: its variants are different makers' settings, and no order between
+/// them means anything. Sony's type converts into it with `From`; Nikon's
+/// text does not, since a text is not always a scene.
 ///
 /// # Examples
 ///

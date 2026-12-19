@@ -30,8 +30,9 @@ use std::fmt;
 /// a wildcard arm: another maker's setting is added as a variant. It is
 /// `Copy`, and has no `Default`: a setting is always one maker's. It has
 /// no `Display` either, as [`PictureStyle`](crate::PictureStyle) has none: a
-/// viewer writes the setting's name and the step's together. Each maker's type
-/// converts into it with `From`.
+/// viewer writes the setting's name and the step's together. Nor has it
+/// `Ord`: its variants are different makers' settings, and no order between
+/// them means anything. Each maker's type converts into it with `From`.
 ///
 /// # Examples
 ///
