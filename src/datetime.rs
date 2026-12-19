@@ -177,7 +177,7 @@ pub struct DateTime {
     nanosecond: u32,
     /// How many sub-second digits were recorded, from 1 to 9; 0 when none
     /// were. `.5` and `.50` give the same `nanosecond` and differ here.
-    subsec_digits: u8,
+    subsecond_digits: u8,
     /// Minutes east of UTC.
     offset: Option<i16>,
 }
@@ -246,7 +246,7 @@ impl DateTime {
             minute,
             second,
             nanosecond: 0,
-            subsec_digits: 0,
+            subsecond_digits: 0,
             offset: None,
         })
     }
@@ -289,7 +289,7 @@ impl DateTime {
         }
         Ok(Self {
             nanosecond,
-            subsec_digits: digits,
+            subsecond_digits: digits,
             ..self
         })
     }
@@ -615,7 +615,7 @@ impl DateTime {
     /// [`Display`](fmt::Display) form; so do a time without sub-seconds and
     /// one whose recorded digits are zeros.
     pub fn subsecond_digits(&self) -> u8 {
-        self.subsec_digits
+        self.subsecond_digits
     }
 
     /// The offset of the camera's clock from UTC, in minutes east of UTC:
@@ -705,12 +705,12 @@ impl fmt::Display for DateTime {
             "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
             self.year, self.month, self.day, self.hour, self.minute, self.second,
         )?;
-        if self.subsec_digits > 0 {
+        if self.subsecond_digits > 0 {
             // The recorded digits are the leading ones of the nine; the
             // rest are zeros the reader added.
-            let dropped = 9 - u32::from(self.subsec_digits);
+            let dropped = 9 - u32::from(self.subsecond_digits);
             let digits = self.nanosecond / 10_u32.pow(dropped);
-            let width = usize::from(self.subsec_digits);
+            let width = usize::from(self.subsecond_digits);
             write!(f, ".{digits:0width$}")?;
         }
         if let Some(offset) = self.offset {
