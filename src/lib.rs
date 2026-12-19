@@ -415,20 +415,24 @@
 //!   values in it.
 //! - **A JPEG whose Exif segment is missing or cannot be read still
 //!   opens.** Its previews are the file itself and the large thumbnails
-//!   its MPF list holds. Its image size is the only value read from it,
-//!   and its orientation is the default, no transform.
+//!   its MPF list holds. Its metadata holds the image size, the XMP packet
+//!   and the IPTC block, which lie outside the Exif segment. Its
+//!   orientation is the default, no transform.
 //! - **An untrusted file cannot make the library allocate or walk without
 //!   bound.** [`Limits`] caps the number of directories, their entries and
 //!   their nesting. It also caps the size of a preview and of an entry's
 //!   value, and the markers a walk over a JPEG stream reads. For an XMP
-//!   packet, it caps how deep it nests and how many values it gives. Its
-//!   defaults suit untrusted input.
+//!   packet, it caps how deep it nests and how many values it gives. For
+//!   an IPTC block, it caps how many datasets it holds. Its defaults suit
+//!   untrusted input.
 //! - **A cap fails only what it must.** A cap the walk cannot go on without
 //!   fails the open with [`LimitExceeded`](ErrorKind::LimitExceeded): the
 //!   first directory's size, or the total number of directories. So does a
-//!   Make longer than the cap on one value in a TIFF file other than a DNG or
-//!   a TIFF picture, every RAW file among them, since the Make tells its
-//!   format. A preview larger than allowed fails that read alone. A value
+//!   Make longer than the cap on one value in a TIFF file, every RAW file
+//!   among them, since the Make tells its format. A DNG, a TIFF picture and
+//!   a file whose first directory is stored in tiles do not fail by it: each
+//!   is told before its Make is read.
+//!   A preview larger than allowed fails that read alone. A value
 //!   larger than allowed fails its own [`CameraFile::read_value`] or
 //!   [`CameraFile::read_deciphered_value`], is `None` to the metadata, and
 //!   costs the previews and directories located by it. A directory past the
@@ -452,7 +456,9 @@
 //!   asked for. Opening also reads, for the metadata, what it needs of the
 //!   MakerNote records a maker hides, and the bytes that give the key of
 //!   Nikon's. On every file measured they lay in blocks it had read
-//!   already.
+//!   already. Opening reads the XMP packet and the IPTC block a file embeds
+//!   too, each whole, under the cap on one value. Every XMP packet measured
+//!   but one lay in blocks it had read already.
 //! - **Pure Rust, with no dependencies outside the standard library.** The
 //!   crate forbids `unsafe` code.
 //! - **No serde feature,** since it would be a dependency. A caller that
