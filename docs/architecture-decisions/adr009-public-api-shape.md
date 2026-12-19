@@ -140,10 +140,13 @@ file or a picture file, a JPEG or a TIFF picture
   not a record.
 - A value with no empty state that means anything, such as a `Size`, a
   `Point`, a `Flash` or a `WhiteBalanceFineTune`, has no `Default`.
-- `Limits` caps what a file could make large or long:
+- `Limits` caps what a file could make large, long or deep:
   - every allocation whose size comes from the file;
-  - the IFDs a walk visits;
-  - the markers a walk over a JPEG stream reads.
+  - the IFDs a walk visits, the entries each holds, and how deep they
+    nest;
+  - the markers a walk over a JPEG stream reads;
+  - how deep an XMP packet's XML nests, and how many values it gives;
+  - the datasets an IIM block holds.
 
   Its defaults are safe for untrusted input, and `Limits::unlimited()`
   sets every cap to the largest value its type holds. A minor release
