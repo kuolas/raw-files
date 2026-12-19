@@ -121,6 +121,7 @@ impl SkippedDirectory {
 
     /// The listed directory that holds the link, such as
     /// [`Directory::Ifd(0)`](Directory::Ifd) for IFD0's SubIFDs tag.
+    #[must_use]
     pub fn parent(&self) -> Directory {
         self.parent
     }
@@ -129,6 +130,7 @@ impl SkippedDirectory {
     /// [`tags::tiff::SUB_IFDS`](crate::tags::tiff::SUB_IFDS). `None` for
     /// the pointer to the next directory, which follows a directory's
     /// entries and has no tag.
+    #[must_use]
     pub fn tag(&self) -> Option<u16> {
         self.tag
     }
@@ -136,6 +138,7 @@ impl SkippedDirectory {
     /// Where the link leads in the file: the position the directory was to
     /// start at. `None` when the link's value could not be read, or names a
     /// position past the largest offset.
+    #[must_use]
     pub fn offset(&self) -> Option<u64> {
         self.offset
     }
@@ -146,6 +149,7 @@ impl SkippedDirectory {
     /// may list it; [`Malformed`](ErrorKind::Malformed) when the file
     /// contradicts its format there. The same kind as opening a file gives
     /// for the same cause.
+    #[must_use]
     pub fn kind(&self) -> ErrorKind {
         self.kind
     }

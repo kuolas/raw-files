@@ -83,6 +83,7 @@ pub enum PictureStyle {
 impl PictureStyle {
     /// The maker's word for the setting, for a viewer's label: "Picture
     /// Control", "Creative Style" or "Creative Look".
+    #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             PictureStyle::PictureControl(_) => "Picture Control",
@@ -96,6 +97,7 @@ impl PictureStyle {
     /// typed: the `name` of the variant's own type,
     /// [`PictureControl::name`], [`CreativeStyle::name`] or
     /// [`CreativeLook::name`]. `None` when that type gives none.
+    #[must_use]
     pub fn name(&self) -> Option<&str> {
         match self {
             PictureStyle::PictureControl(control) => control.name(),
@@ -213,6 +215,7 @@ impl PictureControl {
     /// `VIVID` or a name the photographer typed, cleaned as every text.
     ///
     /// `None` when the name is blank, or holds a byte that is not ASCII.
+    #[must_use]
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
     }
@@ -222,6 +225,7 @@ impl PictureControl {
     /// Under a preset itself it equals [`name`](Self::name).
     ///
     /// `None` when the base is blank, or holds a byte that is not ASCII.
+    #[must_use]
     pub fn base(&self) -> Option<&str> {
         self.base.as_deref()
     }
@@ -230,6 +234,7 @@ impl PictureControl {
     /// adjust or Quick sharp, or value by value.
     ///
     /// `None` when the record holds a code the list does not name.
+    #[must_use]
     pub fn adjustment(&self) -> Option<PictureControlAdjustment> {
         self.adjustment
     }
@@ -244,6 +249,7 @@ impl PictureControl {
     /// - the record holds 0, which this value cannot hold;
     /// - the record is of a version that has Quick sharp in its place,
     ///   0300, 0301, 0302 or 0310.
+    #[must_use]
     pub fn quick_adjust(&self) -> Option<PictureControlValue> {
         self.quick_adjust
     }
@@ -258,6 +264,7 @@ impl PictureControl {
     ///   photographer typed;
     /// - the record is of a version that has quick adjust in its place,
     ///   0100 or 0200.
+    #[must_use]
     pub fn quick_sharp(&self) -> Option<PictureControlValue> {
         self.quick_sharp
     }
@@ -267,6 +274,7 @@ impl PictureControl {
     /// `None` when the record marks it not available, as under the
     /// `AUTO` control of the later bodies, or holds 0 at the 108-byte
     /// versions: the Z bodies offer no auto sharpening.
+    #[must_use]
     pub fn sharpening(&self) -> Option<PictureControlValue> {
         self.sharpening
     }
@@ -278,6 +286,7 @@ impl PictureControl {
     /// - the record marks it not available;
     /// - the record holds 0;
     /// - the record is of a version that records none, 0100 or 0200.
+    #[must_use]
     pub fn mid_range_sharpening(&self) -> Option<PictureControlValue> {
         self.mid_range_sharpening
     }
@@ -290,6 +299,7 @@ impl PictureControl {
     /// - the record holds 0 at the 108-byte versions, whose bodies offer
     ///   no auto clarity;
     /// - the record is of a version that records none, as 0100 is.
+    #[must_use]
     pub fn clarity(&self) -> Option<PictureControlValue> {
         self.clarity
     }
@@ -297,6 +307,7 @@ impl PictureControl {
     /// Contrast, in steps, or [`Auto`](PictureControlValue::Auto).
     ///
     /// `None` when the record marks it not available.
+    #[must_use]
     pub fn contrast(&self) -> Option<PictureControlValue> {
         self.contrast
     }
@@ -305,6 +316,7 @@ impl PictureControl {
     ///
     /// `None` when the record marks it not available, as on the Coolpix
     /// bodies, or holds 0.
+    #[must_use]
     pub fn brightness(&self) -> Option<PictureControlValue> {
         self.brightness
     }
@@ -313,6 +325,7 @@ impl PictureControl {
     ///
     /// `None` when the record marks it not available, as under
     /// `MONOCHROME`.
+    #[must_use]
     pub fn saturation(&self) -> Option<PictureControlValue> {
         self.saturation
     }
@@ -321,6 +334,7 @@ impl PictureControl {
     ///
     /// `None` when the record marks it not available, as under
     /// `MONOCHROME` and on the Coolpix bodies, or holds 0.
+    #[must_use]
     pub fn hue(&self) -> Option<PictureControlValue> {
         self.hue
     }
@@ -330,6 +344,7 @@ impl PictureControl {
     ///
     /// `None` when the record marks it not available, as outside a
     /// monochrome control, or holds a code the list does not name.
+    #[must_use]
     pub fn filter_effect(&self) -> Option<PictureControlFilterEffect> {
         self.filter_effect
     }
@@ -339,6 +354,7 @@ impl PictureControl {
     ///
     /// `None` when the record marks it not available, as outside a
     /// monochrome control, or holds a code the list does not name.
+    #[must_use]
     pub fn toning(&self) -> Option<PictureControlToning> {
         self.toning
     }
@@ -347,6 +363,7 @@ impl PictureControl {
     ///
     /// `None` when the record marks it not available, as every measured
     /// file does, or holds 0.
+    #[must_use]
     pub fn toning_saturation(&self) -> Option<PictureControlValue> {
         self.toning_saturation
     }
@@ -528,6 +545,7 @@ impl CreativeStyle {
     /// - the file records none, as seven of Sony's DSLRs do;
     /// - the text is blank;
     /// - the tag is not ASCII.
+    #[must_use]
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
     }
@@ -536,6 +554,7 @@ impl CreativeStyle {
     ///
     /// `None` when the file records none, as the DSC-R1 and the DSLR-A100
     /// do, or when the tag is not one SLONG.
+    #[must_use]
     pub fn contrast(&self) -> Option<i32> {
         self.contrast
     }
@@ -544,6 +563,7 @@ impl CreativeStyle {
     ///
     /// `None` when the file records none, as the DSC-R1 and the DSLR-A100
     /// do, or when the tag is not one SLONG.
+    #[must_use]
     pub fn saturation(&self) -> Option<i32> {
         self.saturation
     }
@@ -552,6 +572,7 @@ impl CreativeStyle {
     ///
     /// `None` when the file records none, as the DSC-R1 and the DSLR-A100
     /// do, or when the tag is not one SLONG.
+    #[must_use]
     pub fn sharpness(&self) -> Option<i32> {
         self.sharpness
     }
@@ -644,6 +665,7 @@ impl CreativeLook {
     /// - the file records none;
     /// - the text is blank;
     /// - the tag is not ASCII.
+    #[must_use]
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
     }
@@ -652,6 +674,7 @@ impl CreativeLook {
     ///
     /// `None` when the file records none, or when the tag is not one
     /// SLONG.
+    #[must_use]
     pub fn contrast(&self) -> Option<i32> {
         self.contrast
     }
@@ -660,6 +683,7 @@ impl CreativeLook {
     ///
     /// `None` when the file records none, or when the tag is not one
     /// SLONG.
+    #[must_use]
     pub fn saturation(&self) -> Option<i32> {
         self.saturation
     }
@@ -670,6 +694,7 @@ impl CreativeLook {
     ///
     /// `None` when the file records none, or when the tag is not one
     /// SLONG.
+    #[must_use]
     pub fn sharpness(&self) -> Option<i32> {
         self.sharpness
     }
@@ -779,6 +804,7 @@ pub enum PictureControlAdjustment {
 impl PictureControlAdjustment {
     /// The adjustment's name, for an information panel, such as "Quick
     /// adjust"; the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             PictureControlAdjustment::Default => "Default settings",
@@ -831,6 +857,7 @@ pub enum PictureControlFilterEffect {
 impl PictureControlFilterEffect {
     /// The filter effect's name, for an information panel, such as
     /// "Yellow"; the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             PictureControlFilterEffect::Off => "Off",
@@ -895,6 +922,7 @@ pub enum PictureControlToning {
 impl PictureControlToning {
     /// The toning's name, for an information panel, such as "Sepia"; the
     /// type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             PictureControlToning::BlackAndWhite => "Black-and-white",

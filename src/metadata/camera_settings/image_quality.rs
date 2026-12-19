@@ -39,6 +39,7 @@ pub enum RawImageSize {
 impl RawImageSize {
     /// The size's name, for an information panel: "Large", "Medium" or
     /// "Small".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             RawImageSize::Large => "Large",
@@ -90,6 +91,7 @@ pub enum ColorSpace {
 impl ColorSpace {
     /// The color space's name, for an information panel: "sRGB" or "Adobe
     /// RGB".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             ColorSpace::Srgb => "sRGB",
@@ -160,6 +162,7 @@ pub enum RawCompression {
 impl RawCompression {
     /// The compression's name, for an information panel, such as
     /// "Lossless compressed"; the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             RawCompression::Uncompressed => "Uncompressed",
@@ -245,6 +248,7 @@ pub enum JpegQuality {
 impl JpegQuality {
     /// The step's name, for an information panel, such as "Extra fine";
     /// the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             JpegQuality::Economy => "Economy",
@@ -300,6 +304,7 @@ pub enum JpegCompression {
 impl JpegCompression {
     /// The compression's name, for an information panel: "Size priority"
     /// or "Optimal quality".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             JpegCompression::SizePriority => "Size priority",

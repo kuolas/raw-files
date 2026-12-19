@@ -97,6 +97,7 @@ impl WhiteBalance {
     /// raw-files does not read it, so its mode is Exif's. `None` when neither
     /// gives a mode: for a light no mode stands for, such as Exif's standard
     /// light D65, and when the camera records "unknown" or "other".
+    #[must_use]
     pub fn mode(&self) -> Option<WhiteBalanceMode> {
         self.mode
     }
@@ -123,6 +124,7 @@ impl WhiteBalance {
     /// as the files checked show; the [`mode`](Self::mode) beside it says
     /// which. Under every other setting every Sony file checked records 0,
     /// which gives `None`.
+    #[must_use]
     pub fn color_temperature(&self) -> Option<u32> {
         self.color_temperature
     }
@@ -140,6 +142,7 @@ impl WhiteBalance {
     /// on every Sony body checked but the DSLR-A100, A200, A700 and A900,
     /// the SLT-A55V, the NEX-5, the DSC-F828 and the DSC-R1, which record
     /// none and give `None`.
+    #[must_use]
     pub fn fine_tune(&self) -> Option<WhiteBalanceFineTune> {
         self.fine_tune
     }
@@ -167,6 +170,7 @@ impl WhiteBalance {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn preset_slot(&self) -> Option<u32> {
         self.preset_slot
     }
@@ -188,6 +192,7 @@ impl WhiteBalance {
     /// - LightSource or Exif's WhiteBalance is not one SHORT;
     /// - the maker's MakerNote names a [`mode`](Self::mode) other than
     ///   [`Fluorescent`](WhiteBalanceMode::Fluorescent).
+    #[must_use]
     pub fn fluorescent_lamp(&self) -> Option<FluorescentLamp> {
         self.fluorescent_lamp
     }
@@ -301,12 +306,14 @@ impl WhiteBalanceFineTune {
 
     /// The shift along the amber to blue axis, in the camera's steps:
     /// positive towards blue, negative towards amber.
+    #[must_use]
     pub fn amber_blue(&self) -> SignedRational {
         self.amber_blue
     }
 
     /// The shift along the green to magenta axis, in the camera's steps:
     /// positive towards magenta, negative towards green.
+    #[must_use]
     pub fn green_magenta(&self) -> SignedRational {
         self.green_magenta
     }
@@ -362,6 +369,7 @@ pub enum WhiteBalanceMode {
 impl WhiteBalanceMode {
     /// The setting's name, for an information panel, such as "Daylight";
     /// the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             WhiteBalanceMode::Auto => "Auto",
@@ -430,6 +438,7 @@ pub enum FluorescentLamp {
 impl FluorescentLamp {
     /// The lamp's name, for an information panel, such as "Cool white
     /// fluorescent"; the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             FluorescentLamp::Daylight => "Daylight fluorescent",

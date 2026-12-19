@@ -8,6 +8,11 @@
 //! The second test is for a mistake that nothing else shows. The compiler
 //! never reads a `tests.rs` that no file declares, so its tests would
 //! silently stop running.
+//!
+//! The third test checks a rule of the same section that Clippy checks
+//! only in part: a public function whose only effect is its result is
+//! `#[must_use]`. Clippy's `must_use_candidate` passes over some, such as
+//! the methods of `CameraFile`.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -90,5 +95,59 @@ fn every_tests_rs_is_declared_by_the_file_its_folder_is_named_for() {
         undeclared.is_empty(),
         "tests.rs files that never run; add `#[cfg(test)]` and `mod tests;` for each:\n{}",
         undeclared.join("\n")
+    );
+}
+
+/// Whether a function of this signature needs no `#[must_use]` of its own:
+/// it returns nothing, or a `Result` or an iterator, which are marked
+/// themselves.
+fn needs_no_must_use(signature: &str) -> bool {
+    // The bounds of a `where` may hold an arrow of their own.
+    let signature = signature.split(" where ").next().unwrap_or(signature);
+    let Some((_, returned)) = signature.rsplit_once(") -> ") else {
+        return true;
+    };
+    let name = returned.split('<').next().unwrap_or(returned);
+    name == "Result" || name == "impl Iterator" || name.ends_with("Iter")
+}
+
+#[test]
+fn every_public_function_that_returns_a_value_is_must_use() {
+    let mut checked = 0;
+    let mut unmarked = Vec::new();
+    for (path, text) in source_files() {
+        if is_tests_rs(&path) {
+            continue;
+        }
+        let lines: Vec<&str> = text.lines().map(str::trim).collect();
+        for (index, line) in lines.iter().enumerate() {
+            if !line.starts_with("pub fn ") && !line.starts_with("pub const fn ") {
+                continue;
+            }
+            // A signature of several lines ends at the one that opens the
+            // body, or that holds a short body whole.
+            let length = lines[index..]
+                .iter()
+                .position(|line| line.ends_with('{') || line.ends_with('}'))
+                .unwrap_or_else(|| panic!("no body at {}:{}", path.display(), index + 1));
+            if needs_no_must_use(&lines[index..=index + length].join(" ")) {
+                continue;
+            }
+            checked += 1;
+            let marked = lines[..index]
+                .iter()
+                .rev()
+                .take_while(|line| line.starts_with("#["))
+                .any(|line| line.starts_with("#[must_use"));
+            if !marked {
+                unmarked.push(format!("{}:{}", path.display(), index + 1));
+            }
+        }
+    }
+    assert!(checked > 0, "no public function found under src/");
+    assert!(
+        unmarked.is_empty(),
+        "public functions that return a value and are not `#[must_use]`; mark each:\n{}",
+        unmarked.join("\n")
     );
 }

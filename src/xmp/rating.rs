@@ -133,6 +133,7 @@ impl Rating {
     /// The rating as a number, to compare and sort by: -1.0 for
     /// [`Rejected`](Self::Rejected), 0.0 for [`Unrated`](Self::Unrated),
     /// and the stars as a decimal, so 25/10 gives 2.5.
+    #[must_use]
     pub fn to_f64(self) -> f64 {
         match self {
             Rating::Rejected => -1.0,

@@ -348,6 +348,7 @@ pub struct CameraSettings {
 impl CameraSettings {
     /// The white balance the camera was set to. Always present, though
     /// each of its parts is optional.
+    #[must_use]
     pub fn white_balance(&self) -> &WhiteBalance {
         &self.white_balance
     }
@@ -357,6 +358,7 @@ impl CameraSettings {
     ///
     /// Read from Exif's ExposureProgram. `None` also when the camera
     /// records its 0, "not defined", as some cameras do.
+    #[must_use]
     pub fn exposure_program(&self) -> Option<ExposureProgram> {
         self.exposure_program
     }
@@ -366,6 +368,7 @@ impl CameraSettings {
     ///
     /// Read from Exif's MeteringMode. `None` also when the camera records
     /// its 0, "unknown".
+    #[must_use]
     pub fn metering_mode(&self) -> Option<MeteringMode> {
         self.metering_mode
     }
@@ -379,6 +382,7 @@ impl CameraSettings {
     /// tags hold, and when the value contradicts itself, as a flash that
     /// fired on a camera without a flash function does, or sets bits Exif
     /// reserves.
+    #[must_use]
     pub fn flash(&self) -> Option<Flash> {
         self.flash
     }
@@ -422,6 +426,7 @@ impl CameraSettings {
     ///   the NEX-7 and the SLT-A77V;
     /// - the file is of another maker's camera, but for the Sony-built
     ///   Hasselblad Lunar.
+    #[must_use]
     pub fn shutter(&self) -> Option<Shutter> {
         self.shutter
     }
@@ -437,6 +442,7 @@ impl CameraSettings {
     /// and 1 on, which the SLT-A99V, the ILCE-7S and every later Sony body
     /// checked record; any other value gives `None`. Only Sony records it,
     /// so a file of any other maker gives `None`.
+    #[must_use]
     pub fn electronic_front_curtain_setting(&self) -> Option<bool> {
         self.electronic_front_curtain_setting
     }
@@ -476,6 +482,7 @@ impl CameraSettings {
     ///   [`aps_c_capture_setting`](Self::aps_c_capture_setting) gives, but
     ///   not the area the picture uses. A cropped ILCE-7S raw gives the
     ///   setting [`Off`](ApsCCapture::Off).
+    #[must_use]
     pub fn image_area(&self) -> Option<ImageArea> {
         self.image_area
     }
@@ -507,6 +514,7 @@ impl CameraSettings {
     ///   agree with its Exif exposure time, or Exif records none;
     /// - the value is neither 0 nor 1;
     /// - the file is of another maker's camera.
+    #[must_use]
     pub fn aps_c_capture_setting(&self) -> Option<ApsCCapture> {
         self.aps_c_capture_setting
     }
@@ -543,6 +551,7 @@ impl CameraSettings {
     ///   holds no raw data: the Z 9 writes the JPEG's own size there;
     /// - the file is a Sony body's, since its tag gives an APS-C raw the
     ///   code of a medium one.
+    #[must_use]
     pub fn raw_image_size(&self) -> Option<RawImageSize> {
         self.raw_image_size
     }
@@ -570,6 +579,7 @@ impl CameraSettings {
     ///   Adobe RGB, such as 4, BT.2100;
     /// - the ColorSpace read, Exif's where the file holds one, else Nikon's,
     ///   is not one SHORT.
+    #[must_use]
     pub fn color_space(&self) -> Option<ColorSpace> {
         self.color_space
     }
@@ -614,6 +624,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn focus_mode(&self) -> Option<FocusMode> {
         self.focus_mode
     }
@@ -671,6 +682,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn focus_area_mode(&self) -> Option<FocusAreaMode> {
         self.focus_area_mode
     }
@@ -712,6 +724,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn af_fine_tune(&self) -> Option<AfFineTune> {
         self.af_fine_tune
     }
@@ -765,6 +778,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn stabilization(&self) -> Option<Stabilization> {
         self.stabilization
     }
@@ -830,6 +844,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn auto_iso(&self) -> Option<bool> {
         self.auto_iso
     }
@@ -878,6 +893,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn exposure_fine_tune(&self) -> Option<SignedRational> {
         self.exposure_fine_tune
     }
@@ -931,6 +947,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn release_mode(&self) -> Option<ReleaseMode> {
         self.release_mode
     }
@@ -984,6 +1001,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn bracketing(&self) -> Option<Bracketing> {
         self.bracketing
     }
@@ -1023,6 +1041,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn daylight_saving_time(&self) -> Option<bool> {
         self.daylight_saving_time
     }
@@ -1056,6 +1075,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn raw_bit_depth(&self) -> Option<u32> {
         self.raw_bit_depth
     }
@@ -1109,6 +1129,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn raw_compression(&self) -> Option<RawCompression> {
         self.raw_compression
     }
@@ -1156,6 +1177,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn jpeg_quality(&self) -> Option<JpegQuality> {
         self.jpeg_quality
     }
@@ -1192,6 +1214,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn jpeg_compression(&self) -> Option<JpegCompression> {
         self.jpeg_compression
     }
@@ -1231,6 +1254,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn contrast(&self) -> Option<Contrast> {
         self.contrast
     }
@@ -1269,6 +1293,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn saturation(&self) -> Option<Saturation> {
         self.saturation
     }
@@ -1307,6 +1332,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn sharpness(&self) -> Option<Sharpness> {
         self.sharpness
     }
@@ -1349,6 +1375,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn scene_capture_type(&self) -> Option<SceneCaptureType> {
         self.scene_capture_type
     }
@@ -1390,6 +1417,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn custom_rendered(&self) -> Option<bool> {
         self.custom_rendered
     }
@@ -1428,6 +1456,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn gain_control(&self) -> Option<GainControl> {
         self.gain_control
     }
@@ -1483,6 +1512,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn picture_style(&self) -> Option<&PictureStyle> {
         self.picture_style.as_ref()
     }
@@ -1538,6 +1568,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn dynamic_range_optimization(&self) -> Option<DynamicRangeOptimization> {
         self.dynamic_range_optimization
     }
@@ -1614,6 +1645,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn high_dynamic_range(&self) -> Option<HighDynamicRange> {
         self.high_dynamic_range
     }
@@ -1664,6 +1696,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn high_iso_noise_reduction(&self) -> Option<HighIsoNoiseReduction> {
         self.high_iso_noise_reduction
     }
@@ -1716,6 +1749,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn long_exposure_noise_reduction(&self) -> Option<bool> {
         self.long_exposure_noise_reduction
     }
@@ -1753,6 +1787,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn multi_frame_noise_reduction(&self) -> Option<bool> {
         self.multi_frame_noise_reduction
     }
@@ -1814,6 +1849,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn vignetting_correction(&self) -> Option<VignettingCorrection> {
         self.vignetting_correction
     }
@@ -1882,6 +1918,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn distortion_correction(&self) -> Option<DistortionCorrection> {
         self.distortion_correction
     }
@@ -1929,6 +1966,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn chromatic_aberration_compensation(&self) -> Option<LensCompensation> {
         self.chromatic_aberration_compensation
     }
@@ -2052,6 +2090,7 @@ impl CameraSettings {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn scene(&self) -> Option<&Scene> {
         self.scene.as_ref()
     }

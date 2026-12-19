@@ -198,28 +198,33 @@ pub struct Entry {
 
 impl Entry {
     /// The directory the entry lies in.
+    #[must_use]
     pub fn directory(&self) -> Directory {
         self.directory
     }
 
     /// The entry's tag: what the value means, by the number the file uses.
+    #[must_use]
     pub fn tag(&self) -> u16 {
         self.entry.tag()
     }
 
     /// How the entry's values are stored.
+    #[must_use]
     pub fn field_type(&self) -> FieldType {
         self.entry.field_type()
     }
 
     /// How many values the entry holds, as recorded: for text, its bytes,
     /// the NUL included.
+    #[must_use]
     pub fn count(&self) -> u32 {
         self.entry.count()
     }
 
     /// The length of the value in bytes: the count times the size of one
     /// value of the type.
+    #[must_use]
     pub fn value_len(&self) -> u32 {
         self.entry.value_len()
     }
@@ -237,6 +242,7 @@ impl Entry {
     /// an Exif tag that a camera writes in IFD0 has none there. Each name
     /// has a constant in [`tags`](crate::tags), in the module of its kind
     /// of directory.
+    #[must_use]
     pub fn name(&self) -> Option<&'static str> {
         names::name(self.directory, self.tag())
     }
@@ -246,6 +252,7 @@ impl Entry {
     ///
     /// A caller that holds the file in memory can borrow the bytes of a
     /// value from it by this range rather than read them.
+    #[must_use]
     pub fn byte_range(&self) -> Option<Range<u64>> {
         let start = self.entry.value_offset()?;
         // Checked when the file was opened: the value lies inside it.
@@ -439,6 +446,7 @@ impl Value {
     }
 
     /// The field type of the values.
+    #[must_use]
     pub fn field_type(&self) -> FieldType {
         match self {
             Self::Byte(_) => FieldType::Byte,
@@ -459,6 +467,7 @@ impl Value {
     }
 
     /// How many values there are: the entry's count. For text, its bytes.
+    #[must_use]
     pub fn len(&self) -> usize {
         match self {
             Self::Byte(v) | Self::Ascii(v) | Self::Undefined(v) | Self::Utf8(v) => v.len(),
@@ -475,6 +484,7 @@ impl Value {
     }
 
     /// Whether there are no values: an entry whose count is 0.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -727,12 +737,14 @@ impl Entries {
     }
 
     /// The number of entries, of every directory.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether there are no entries: the file holds no directory raw-files
     /// reads, as a JPEG without an Exif segment.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -741,6 +753,7 @@ impl Entries {
     /// whether or not any of its entries could be listed. Empty when the
     /// file holds none that raw-files reads, as a JPEG with no Exif segment
     /// and no MP Index.
+    #[must_use]
     pub fn directories(&self) -> &[Directory] {
         &self.directories
     }
@@ -752,6 +765,7 @@ impl Entries {
     /// could not be listed, which [`directories`](Self::directories) still
     /// names. A directory left out whole is in neither:
     /// [`skipped_directories`](Self::skipped_directories) lists it.
+    #[must_use]
     pub fn in_directory(&self, directory: Directory) -> &[Entry] {
         self.lookup(directory)
             .and_then(|found| self.entries.get(found.entries.clone()))
@@ -766,6 +780,7 @@ impl Entries {
     /// [`tags`](crate::tags) names the numbers of the tags
     /// [`Entry::name`] has a name for, per kind of directory, such as
     /// [`tags::exif::DATE_TIME_ORIGINAL`](crate::tags::exif::DATE_TIME_ORIGINAL).
+    #[must_use]
     pub fn entry(&self, directory: Directory, tag: u16) -> Option<Entry> {
         self.in_directory(directory)
             .iter()
@@ -777,6 +792,7 @@ impl Entries {
     /// not be checked: an unknown type, a length that overflows, or a value
     /// outside the file or the part of it the directory was read in. 0 for
     /// a directory the file does not have.
+    #[must_use]
     pub fn skipped_entries(&self, directory: Directory) -> u32 {
         self.lookup(directory).map_or(0, |found| found.skipped)
     }
@@ -793,6 +809,7 @@ impl Entries {
     /// and Sony's private directory add at most two, and each needs a
     /// directory of the structure read before it, IFD0 or the Exif IFD,
     /// whose place in the count it takes.
+    #[must_use]
     pub fn skipped_directories(&self) -> &[SkippedDirectory] {
         &self.skipped
     }

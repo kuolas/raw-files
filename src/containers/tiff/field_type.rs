@@ -92,6 +92,7 @@ impl FieldType {
     /// assert_eq!(FieldType::from_code(129), Some(FieldType::Utf8));
     /// assert_eq!(FieldType::from_code(14), None);
     /// ```
+    #[must_use]
     pub fn from_code(code: u16) -> Option<Self> {
         Some(match code {
             1 => Self::Byte,
@@ -123,6 +124,7 @@ impl FieldType {
     /// assert_eq!(FieldType::Short.to_code(), 3);
     /// assert_eq!(FieldType::from_code(129).map(FieldType::to_code), Some(129));
     /// ```
+    #[must_use]
     pub const fn to_code(self) -> u16 {
         match self {
             Self::Byte => 1,
@@ -143,6 +145,7 @@ impl FieldType {
     }
 
     /// The number of bytes one value of the type takes: 1, 2, 4 or 8.
+    #[must_use]
     pub const fn size(self) -> u32 {
         match self {
             Self::Byte | Self::Ascii | Self::SByte | Self::Undefined | Self::Utf8 => 1,
@@ -164,6 +167,7 @@ impl FieldType {
     /// assert_eq!(FieldType::SRational.name(), "SRATIONAL");
     /// assert_eq!(FieldType::Utf8.to_string(), FieldType::Utf8.name());
     /// ```
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Self::Byte => "BYTE",

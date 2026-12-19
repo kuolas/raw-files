@@ -337,12 +337,14 @@ impl Xmp {
     /// The number of properties. A structure's fields, an array's items
     /// and a value's qualifiers are not counted: they belong to their
     /// property.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.properties.len()
     }
 
     /// Whether the packet holds no property, as the packets of some Nikon
     /// bodies hold none.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.properties.is_empty()
     }
@@ -354,6 +356,7 @@ impl Xmp {
     /// The two are compared byte for byte, as XMP Part 1 compares names:
     /// a namespace URI with or without its final slash names two
     /// namespaces.
+    #[must_use]
     pub fn property(&self, namespace: &str, name: &str) -> Option<&XmpValue> {
         find(&self.properties, namespace, name)
     }
@@ -373,6 +376,7 @@ impl Xmp {
     /// `x:xmptk` attribute of the `x:xmpmeta` element around the
     /// properties, such as `XMP Core 4.4.0-Exiv2`. `None` when the packet
     /// names none, or names it with an empty text.
+    #[must_use]
     pub fn toolkit(&self) -> Option<&str> {
         self.toolkit.as_deref()
     }
@@ -381,6 +385,7 @@ impl Xmp {
     /// of its `rdf:Description` elements, the first that is not empty.
     /// `None` when every one is empty or missing, as in most packets: the
     /// packet describes the file that holds it.
+    #[must_use]
     pub fn about(&self) -> Option<&str> {
         self.about.as_deref()
     }
@@ -438,6 +443,7 @@ impl Xmp {
     /// # Ok::<(), raw_files::Error>(())
     /// ```
     #[doc(alias = "stars")]
+    #[must_use]
     pub fn rating(&self) -> Option<Rating> {
         let text = self
             .property(crate::namespaces::XMP, "Rating")?
@@ -460,6 +466,7 @@ impl Xmp {
     ///
     /// The label comes from this packet alone: IIM has none, and nothing
     /// is merged with a sidecar or Exif.
+    #[must_use]
     pub fn label(&self) -> Option<&str> {
         clean(
             self.property(crate::namespaces::XMP, "Label")?
@@ -506,6 +513,7 @@ impl Xmp {
     /// # Ok::<(), raw_files::Error>(())
     /// ```
     #[doc(alias = "IPTC")]
+    #[must_use]
     pub fn iptc_core(&self) -> &IptcCore {
         self.iptc_core.as_deref().unwrap_or(&iptc::EMPTY)
     }
@@ -586,6 +594,7 @@ pub struct XmpProperty {
 impl XmpProperty {
     /// A property of the namespace whose URI is `namespace`, named `name`,
     /// with `value`. A text may be given for a simple value.
+    #[must_use]
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -599,16 +608,19 @@ impl XmpProperty {
     }
 
     /// The URI of the property's namespace.
+    #[must_use]
     pub fn namespace(&self) -> &str {
         &self.namespace
     }
 
     /// The property's local name, its name within its namespace.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
     /// The property's value.
+    #[must_use]
     pub fn value(&self) -> &XmpValue {
         &self.value
     }
@@ -669,12 +681,14 @@ pub struct XmpValue {
 
 impl XmpValue {
     /// A simple value: a text, which may be empty.
+    #[must_use]
     pub fn simple(text: impl Into<String>) -> Self {
         Self::of(XmpForm::Simple(text.into()))
     }
 
     /// A simple value that is a URI, written with `rdf:resource` in a
     /// packet.
+    #[must_use]
     pub fn uri(uri: impl Into<String>) -> Self {
         Self::of(XmpForm::Uri(uri.into()))
     }
@@ -684,6 +698,7 @@ impl XmpValue {
     /// XMP Part 1 allows a name once in a structure. So a field whose
     /// namespace and name repeat an earlier field's is left out, as the
     /// reader leaves it out.
+    #[must_use]
     pub fn structure(fields: impl IntoIterator<Item = XmpProperty>) -> Self {
         let mut kept: Vec<XmpProperty> = Vec::new();
         for field in fields {
@@ -696,6 +711,7 @@ impl XmpValue {
 
     /// An array of `kind`, of `items` in the order given. The items may be
     /// of any form.
+    #[must_use]
     pub fn array(kind: XmpArrayKind, items: impl IntoIterator<Item = XmpValue>) -> Self {
         Self::of(XmpForm::Array {
             kind,
@@ -739,12 +755,14 @@ impl XmpValue {
 
     /// The value's form, to match on. Every form is listed, so a match
     /// needs no wildcard arm.
+    #[must_use]
     pub fn form(&self) -> &XmpForm {
         &self.form
     }
 
     /// The text of a simple value, or the URI of a URI value. `None` for a
     /// structure or an array.
+    #[must_use]
     pub fn text(&self) -> Option<&str> {
         match &self.form {
             XmpForm::Simple(text) | XmpForm::Uri(text) => Some(text),
@@ -764,6 +782,7 @@ impl XmpValue {
     /// The fields of a structure, in the packet's order; empty for any
     /// other form. [`form`](Self::form) tells an empty structure from a
     /// value that is none.
+    #[must_use]
     pub fn fields(&self) -> &[XmpProperty] {
         match &self.form {
             XmpForm::Structure(fields) => fields,
@@ -774,6 +793,7 @@ impl XmpValue {
     /// The value of a structure's field named `name` in the namespace
     /// `namespace`. `None` when the value is no structure, or has no such
     /// field.
+    #[must_use]
     pub fn field(&self, namespace: &str, name: &str) -> Option<&XmpValue> {
         find(self.fields(), namespace, name)
     }
@@ -781,6 +801,7 @@ impl XmpValue {
     /// The items of an array, in the packet's order; empty for any other
     /// form. [`form`](Self::form) tells an empty array from a value that
     /// is none.
+    #[must_use]
     pub fn items(&self) -> &[XmpValue] {
         match &self.form {
             XmpForm::Array { items, .. } => items,
@@ -790,12 +811,14 @@ impl XmpValue {
 
     /// Every qualifier of the value, in the packet's order, `xml:lang`
     /// among them; empty when the value has none.
+    #[must_use]
     pub fn qualifiers(&self) -> &[XmpProperty] {
         &self.qualifiers
     }
 
     /// The value of the qualifier named `name` in the namespace
     /// `namespace`. `None` when the value has no such qualifier.
+    #[must_use]
     pub fn qualifier(&self, namespace: &str, name: &str) -> Option<&XmpValue> {
         find(&self.qualifiers, namespace, name)
     }
@@ -809,6 +832,7 @@ impl XmpValue {
     /// them with [`str::eq_ignore_ascii_case`]. A language set on a
     /// structure or an array is the default of its fields or items, and
     /// is not repeated on them.
+    #[must_use]
     pub fn language(&self) -> Option<&str> {
         self.qualifier(crate::namespaces::XML, "lang")
             .and_then(XmpValue::text)
@@ -910,6 +934,7 @@ pub enum XmpArrayKind {
 impl XmpArrayKind {
     /// The kind's name, the RDF element a packet writes the array with:
     /// "Bag", "Seq" or "Alt".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             XmpArrayKind::Unordered => "Bag",

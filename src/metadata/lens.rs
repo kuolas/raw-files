@@ -154,6 +154,7 @@ impl Lens {
     ///
     /// `None` when the file records none, or a blank one, as the Nikon D6,
     /// D780 and Z fc write for an F-mount lens.
+    #[must_use]
     pub fn recorded_make(&self) -> Option<&str> {
         self.recorded_make.as_deref()
     }
@@ -164,6 +165,7 @@ impl Lens {
     /// [`with_recorded_model`](Self::with_recorded_model). In a file, a
     /// model made only of `-` characters, which Sony writes for a manual
     /// lens, names no lens and is read as `None`.
+    #[must_use]
     pub fn recorded_model(&self) -> Option<&str> {
         self.recorded_model.as_deref()
     }
@@ -175,6 +177,7 @@ impl Lens {
     /// `None` when the file records none: no public sample of a Sony camera
     /// records one. `None` too for a blank one, which the Nikon D6, D780
     /// and Z fc write for an F-mount lens.
+    #[must_use]
     pub fn serial_number(&self) -> Option<&str> {
         self.serial_number.as_deref()
     }
@@ -186,6 +189,7 @@ impl Lens {
     /// `None`, unless the file is a Nikon one whose Exif gives none of the
     /// lens's four range values: the four are then read from Nikon's
     /// MakerNote.
+    #[must_use]
     pub fn min_focal_length(&self) -> Option<Rational> {
         self.min_focal_length
     }
@@ -197,6 +201,7 @@ impl Lens {
     /// `None`, unless the file is a Nikon one whose Exif gives none of the
     /// lens's four range values: the four are then read from Nikon's
     /// MakerNote.
+    #[must_use]
     pub fn max_focal_length(&self) -> Option<Rational> {
         self.max_focal_length
     }
@@ -208,6 +213,7 @@ impl Lens {
     /// `None`, unless the file is a Nikon one whose Exif gives none of the
     /// lens's four range values: the four are then read from Nikon's
     /// MakerNote.
+    #[must_use]
     pub fn f_number_at_min_focal_length(&self) -> Option<Rational> {
         self.f_number_at_min_focal_length
     }
@@ -220,6 +226,7 @@ impl Lens {
     /// `None`, unless the file is a Nikon one whose Exif gives none of the
     /// lens's four range values: the four are then read from Nikon's
     /// MakerNote.
+    #[must_use]
     pub fn f_number_at_max_focal_length(&self) -> Option<Rational> {
         self.f_number_at_max_focal_length
     }
@@ -251,6 +258,7 @@ impl Lens {
     ///   most of the ILCE-7RM2's measured files;
     /// - a version of 0, which no measured file holds;
     /// - a file with no MakerNote that raw-files can read.
+    #[must_use]
     pub fn firmware(&self) -> Option<FirmwareVersion> {
         self.firmware
     }
@@ -313,6 +321,7 @@ impl Lens {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn identifier(&self) -> Option<LensIdentifier> {
         self.identifier
     }
@@ -351,6 +360,7 @@ impl Lens {
     /// let recorded = Lens::default().with_recorded_make("NIKON");
     /// assert_eq!(recorded.make(), None);
     /// ```
+    #[must_use]
     pub fn make(&self) -> Option<Make> {
         self.row().map(|row| row.make)
     }
@@ -437,6 +447,7 @@ impl Lens {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn model(&self) -> Option<&'static str> {
         self.row().map(|row| row.name)
     }
@@ -574,6 +585,7 @@ impl Lens {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn display_name(&self) -> Option<String> {
         if let Some(row) = self.row() {
             return Some(format!("{} {}", row.make, row.name));

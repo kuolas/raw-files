@@ -118,6 +118,7 @@ impl CameraState {
     ///   filled with them;
     /// - a file of another maker's camera, but for the Sony-built
     ///   Hasselblad Lunar's.
+    #[must_use]
     pub fn shutter_count(&self) -> Option<u32> {
         self.shutter_count
     }
@@ -145,6 +146,7 @@ impl CameraState {
     ///   Exif's, or whose Exif records no exposure time;
     /// - a Sony count whose three bytes are all `FF`;
     /// - a file of another maker's camera.
+    #[must_use]
     pub fn mechanical_shutter_count(&self) -> Option<u32> {
         self.mechanical_shutter_count
     }
@@ -174,6 +176,7 @@ impl CameraState {
     /// - a record that starts with another byte than the body's measured
     ///   files write, as one that a program enciphered twice, or whose
     ///   second byte is another than theirs, 1.
+    #[must_use]
     pub fn ambient_temperature(&self) -> Option<i32> {
         self.ambient_temperature
     }
@@ -199,6 +202,7 @@ impl CameraState {
     /// - a file that does not hold the record;
     /// - a record that starts with another byte than the ILCE-7M2's
     ///   measured files write, as one that a program enciphered twice.
+    #[must_use]
     pub fn camera_temperature(&self) -> Option<i32> {
         self.camera_temperature
     }
@@ -224,6 +228,7 @@ impl CameraState {
     /// - a file that does not hold the record;
     /// - a record that starts with another byte than the ILCE-7M2's
     ///   measured files write, as one that a program enciphered twice.
+    #[must_use]
     pub fn battery_level(&self) -> Option<u32> {
         self.battery_level
     }
@@ -276,6 +281,7 @@ impl CameraState {
     ///   JPEGs' does;
     /// - a record whose three numbers are all zero, or whose roll is 360
     ///   degrees or more.
+    #[must_use]
     pub fn roll(&self) -> Option<Rational> {
         self.roll
     }
@@ -293,6 +299,7 @@ impl CameraState {
     ///
     /// `None` where the file gives no [`roll`](Self::roll), and on the
     /// D7200, which records the roll alone.
+    #[must_use]
     pub fn pitch(&self) -> Option<Rational> {
         self.pitch
     }
@@ -307,6 +314,7 @@ impl CameraState {
     ///
     /// `None` where the file gives no [`roll`](Self::roll), and on the
     /// D7200, which records the roll alone.
+    #[must_use]
     pub fn yaw(&self) -> Option<Rational> {
         self.yaw
     }
@@ -349,6 +357,7 @@ impl CameraState {
     ///   the earlier Z bodies, or a record that is not UNDEFINED, does
     ///   not hold 16 bytes or holds another version than the one
     ///   measured.
+    #[must_use]
     pub fn sequence_number(&self) -> Option<u32> {
         self.sequence_number
     }
@@ -377,6 +386,7 @@ impl CameraState {
     ///   measured files write, as one that a program enciphered twice;
     /// - a record that holds 0: a count that includes the picture cannot
     ///   be 0, and no measured file holds it.
+    #[must_use]
     pub fn shots_since_power_up(&self) -> Option<u32> {
         self.shots_since_power_up
     }

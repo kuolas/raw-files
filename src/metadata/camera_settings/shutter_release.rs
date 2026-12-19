@@ -44,6 +44,7 @@ pub enum Shutter {
 impl Shutter {
     /// The shutter's name, for an information panel: "Mechanical",
     /// "Electronic" or "Electronic front curtain".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Shutter::Mechanical => "Mechanical",
@@ -107,6 +108,7 @@ pub enum ReleaseMode {
 impl ReleaseMode {
     /// The mode's name, for an information panel, such as "Self-timer";
     /// the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             ReleaseMode::Single => "Single frame",
@@ -173,6 +175,7 @@ pub enum Bracketing {
 impl Bracketing {
     /// The bracketing's name, for an information panel, such as "White
     /// balance"; the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Bracketing::Off => "Off",

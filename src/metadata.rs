@@ -224,6 +224,7 @@ impl Metadata {
     /// serial number; and, from those texts, the maker and the name the
     /// body is sold under, as [`Camera::make`] and [`Camera::model`] give
     /// them. Always present, though each of its values is optional.
+    #[must_use]
     pub fn camera(&self) -> &Camera {
         &self.camera
     }
@@ -237,6 +238,7 @@ impl Metadata {
     /// file writes its own name, so a caller cannot tell which without
     /// reading the text. It is `None` on a file that records none, such as
     /// those of the Sony DSC-F828 and DSC-R1.
+    #[must_use]
     pub fn software(&self) -> Option<&str> {
         self.software.as_deref()
     }
@@ -279,6 +281,7 @@ impl Metadata {
     /// assert_eq!(caption(&metadata), "Impression, soleil levant, by Claude Monet");
     /// assert_eq!(caption(&Metadata::default()), "untitled");
     /// ```
+    #[must_use]
     pub fn authorship(&self) -> &Authorship {
         &self.authorship
     }
@@ -324,6 +327,7 @@ impl Metadata {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn location(&self) -> Option<&Location> {
         self.location.as_ref()
     }
@@ -382,6 +386,7 @@ impl Metadata {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn xmp(&self) -> Option<&Xmp> {
         self.xmp.as_ref()
     }
@@ -460,6 +465,7 @@ impl Metadata {
     /// # }
     /// ```
     #[doc(alias = "IPTC")]
+    #[must_use]
     pub fn iim(&self) -> Option<&Iim> {
         self.iim.as_ref()
     }
@@ -484,6 +490,7 @@ impl Metadata {
     ///
     /// A fraction of a second or an offset that cannot be read counts as
     /// one the file does not record, and the time is still given.
+    #[must_use]
     pub fn capture_time(&self) -> Option<DateTime> {
         self.capture_time
     }
@@ -526,6 +533,7 @@ impl Metadata {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn digitized_time(&self) -> Option<DateTime> {
         self.digitized_time
     }
@@ -536,12 +544,14 @@ impl Metadata {
     /// [`NoTransforms`](Orientation::NoTransforms) when the file records
     /// none that can be read, or a value that is not one of Exif's eight,
     /// such as 0.
+    #[must_use]
     pub fn orientation(&self) -> Orientation {
         self.orientation
     }
 
     /// The exposure the picture was taken with. Always present, though each
     /// of its values is optional.
+    #[must_use]
     pub fn exposure(&self) -> &Exposure {
         &self.exposure
     }
@@ -561,6 +571,7 @@ impl Metadata {
     /// build the settings with the `with_…` methods of [`CameraSettings`]
     /// and set them with
     /// [`with_camera_settings`](Self::with_camera_settings).
+    #[must_use]
     pub fn camera_settings(&self) -> &CameraSettings {
         &self.camera_settings
     }
@@ -568,6 +579,7 @@ impl Metadata {
     /// The state the camera was in when it took the picture, such as how
     /// many times it had released its shutter (see [`CameraState`]).
     /// Always present, though each of its values is optional.
+    #[must_use]
     pub fn camera_state(&self) -> &CameraState {
         &self.camera_state
     }
@@ -639,6 +651,7 @@ impl Metadata {
     /// assert_eq!(flicker.and_then(|setting| setting.value_name()), Some("OFF"));
     /// assert!(Metadata::default().menu_settings().is_empty());
     /// ```
+    #[must_use]
     pub fn menu_settings(&self) -> &MenuSettings {
         &self.menu_settings
     }
@@ -646,6 +659,7 @@ impl Metadata {
     /// The lens the picture was taken with. Always present, though each of
     /// its values is optional: a file that describes no lens gives a lens
     /// with every value `None`.
+    #[must_use]
     pub fn lens(&self) -> &Lens {
         &self.lens
     }
@@ -660,6 +674,7 @@ impl Metadata {
     /// `None` for a JPEG file or a TIFF picture, which holds no raw data,
     /// and for a raw file none of whose directories describes raw data and
     /// gives its width and height.
+    #[must_use]
     pub fn raw_size(&self) -> Option<Size> {
         self.raw_size
     }
@@ -729,6 +744,7 @@ impl Metadata {
     /// #     Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn image_size(&self) -> Option<Size> {
         self.image_size
     }
@@ -785,6 +801,7 @@ impl Metadata {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn focus(&self) -> Option<Focus> {
         self.focus_points.as_ref()?.primary_focus()
     }
@@ -837,6 +854,7 @@ impl Metadata {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn focus_points(&self) -> Option<&FocusPoints> {
         self.focus_points.as_ref()
     }
@@ -897,6 +915,7 @@ impl Metadata {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn focus_layout(&self) -> Option<FocusLayout> {
         self.focus_layout
     }
@@ -982,6 +1001,7 @@ impl Metadata {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn placed_focus_layout(&self) -> Option<&PlacedFocusLayout> {
         self.placed_focus_layout.as_ref()
     }

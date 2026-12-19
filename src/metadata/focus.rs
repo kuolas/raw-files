@@ -251,6 +251,7 @@ impl Focus {
 
     /// The size of the frame the center and the area are measured in. It
     /// never has a zero side.
+    #[must_use]
     pub fn frame(&self) -> Size {
         self.frame
     }
@@ -264,6 +265,7 @@ impl Focus {
     /// and row y; for a center on the right edge, x = width, that is the
     /// last column, x - 1, and likewise the last row, y - 1, for a center
     /// on the bottom edge, y = height.
+    #[must_use]
     pub fn center(&self) -> Point {
         self.center
     }
@@ -276,6 +278,7 @@ impl Focus {
     /// and the frame's width, so the width is at most 2 × x and at most
     /// 2 × (frame width - x); down, the same holds for the height, y and
     /// the frame's height.
+    #[must_use]
     pub fn size(&self) -> Option<Size> {
         self.size
     }
@@ -283,6 +286,7 @@ impl Focus {
     /// Whether the camera confirmed focus: `Some(true)` when it records that
     /// it found focus, `Some(false)` when it records a miss, and `None` when
     /// the file does not say.
+    #[must_use]
     pub fn in_focus(&self) -> Option<bool> {
         self.in_focus
     }
@@ -291,6 +295,7 @@ impl Focus {
     /// readers give [`Recorded`](FocusOrigin::Recorded) for every position
     /// a camera wrote, and [`Table`](FocusOrigin::Table) for every point
     /// placed from a table.
+    #[must_use]
     pub fn origin(&self) -> FocusOrigin {
         self.origin
     }
@@ -401,6 +406,7 @@ pub enum FocusOrigin {
 impl FocusOrigin {
     /// The origin's name, for an information panel, such as "Placed from
     /// a table"; the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             FocusOrigin::Recorded => "Recorded",
@@ -516,18 +522,21 @@ impl FocusPoint {
 
     /// The camera's number for the point, or `None` when the file gives
     /// none, as for a position the camera measured.
+    #[must_use]
     pub fn number(&self) -> Option<u16> {
         self.number
     }
 
     /// The center of the point's area, as its distances from the left and
     /// top edges of the frame of the list that holds it.
+    #[must_use]
     pub fn center(&self) -> Point {
         self.center
     }
 
     /// The width and height of the point's area, or `None` when the file
     /// records no size.
+    #[must_use]
     pub fn size(&self) -> Option<Size> {
         self.size
     }
@@ -535,6 +544,7 @@ impl FocusPoint {
     /// Whether the camera confirmed focus at this point: `Some(true)` when
     /// it records that it found focus, `Some(false)` when it records a
     /// miss, and `None` when the file does not say.
+    #[must_use]
     pub fn in_focus(&self) -> Option<bool> {
         self.in_focus
     }
@@ -678,6 +688,7 @@ impl FocusPoints {
 
     /// The size of the frame every point is measured in. It never has a
     /// zero side.
+    #[must_use]
     pub fn frame(&self) -> Size {
         self.frame
     }
@@ -685,6 +696,7 @@ impl FocusPoints {
     /// Where the points came from, the same for the whole list: a
     /// position the camera measured, or points placed from a table of the
     /// body's points.
+    #[must_use]
     pub fn origin(&self) -> FocusOrigin {
         self.origin
     }
@@ -695,12 +707,14 @@ impl FocusPoints {
     /// [`primary_index`](Self::primary_index) to find the primary among
     /// them. Empty only for a list built with no point added: a list a file
     /// gives has one at least.
+    #[must_use]
     pub fn points(&self) -> &[FocusPoint] {
         &self.points
     }
 
     /// The primary point, the one [`Metadata::focus`](crate::Metadata::focus)
     /// reports, or `None` when no point is marked as the primary.
+    #[must_use]
     pub fn primary(&self) -> Option<FocusPoint> {
         self.points.get(self.primary?).copied()
     }
@@ -739,6 +753,7 @@ impl FocusPoints {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn primary_index(&self) -> Option<usize> {
         self.primary
     }
@@ -874,17 +889,20 @@ impl FocusLayoutPoint {
 
     /// The camera's number for the point, as it writes it in a file that
     /// names the point.
+    #[must_use]
     pub fn number(&self) -> u16 {
         self.number
     }
 
     /// The center of the point's box, as its distances from the left and
     /// top edges of the layout's frame.
+    #[must_use]
     pub fn center(&self) -> Point {
         self.center
     }
 
     /// The width and height of the point's box.
+    #[must_use]
     pub fn size(&self) -> Size {
         self.size
     }
@@ -1047,12 +1065,14 @@ impl FocusLayout {
     /// tag, trimmed of padding as
     /// [`Camera::recorded_model`](crate::Camera::recorded_model) gives it,
     /// such as `NIKON D600`.
+    #[must_use]
     pub fn recorded_model(&self) -> &'static str {
         self.recorded_model
     }
 
     /// The size of the frame every point is measured in: the body's
     /// full-size output, whatever the shot. It never has a zero side.
+    #[must_use]
     pub fn frame(&self) -> Size {
         self.frame
     }
@@ -1062,6 +1082,7 @@ impl FocusLayout {
     /// and above the number before it, so no two points share one; each
     /// center lies on the frame, and each box fits inside it around its
     /// center.
+    #[must_use]
     pub fn points(&self) -> &'static [FocusLayoutPoint] {
         self.points
     }
@@ -1070,6 +1091,7 @@ impl FocusLayout {
     /// that number, as for 0, which no point has. A point of
     /// [`Metadata::focus_points`](crate::Metadata::focus_points) is found here
     /// by its [`number`](FocusPoint::number).
+    #[must_use]
     pub fn point(&self, number: u16) -> Option<FocusLayoutPoint> {
         // `new` takes the points only in rising order of their numbers.
         point_numbered(self.points, number)
@@ -1190,6 +1212,7 @@ impl PlacedFocusLayout {
     /// still the table's. So scale the layout onto any picture or preview,
     /// the picture itself included ([`scaled_to`](Self::scaled_to)). It
     /// never has a zero side.
+    #[must_use]
     pub fn frame(&self) -> Size {
         self.frame
     }
@@ -1199,6 +1222,7 @@ impl PlacedFocusLayout {
     /// points share one; each center lies on the frame, and each box fits
     /// inside it around its center. Empty when the picture holds no point's
     /// box whole.
+    #[must_use]
     pub fn points(&self) -> &[FocusLayoutPoint] {
         &self.points
     }
@@ -1209,6 +1233,7 @@ impl PlacedFocusLayout {
     /// [`Metadata::focus_points`](crate::Metadata::focus_points) placed
     /// from the table is found here by its
     /// [`number`](FocusPoint::number).
+    #[must_use]
     pub fn point(&self, number: u16) -> Option<FocusLayoutPoint> {
         // `new` takes the points only in rising order of their numbers.
         point_numbered(&self.points, number)

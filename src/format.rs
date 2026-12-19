@@ -117,12 +117,14 @@ impl Format {
     ///
     /// Detection tries the formats in this order, asking only those that
     /// the file's container, TIFF or JPEG, can hold.
+    #[must_use]
     pub fn all() -> &'static [Format] {
         &[Format::Nef, Format::Arw, Format::Jpeg, Format::Tiff]
     }
 
     /// The name of the format as a person would say it, for example in a
     /// file picker: "Nikon NEF".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Format::Nef => "Nikon NEF",
@@ -134,6 +136,7 @@ impl Format {
 
     /// The file extensions that files of this format carry, in lower case and
     /// without the leading dot.
+    #[must_use]
     pub fn extensions(self) -> &'static [&'static str] {
         match self {
             Format::Nef => &["nef", "nrw"],

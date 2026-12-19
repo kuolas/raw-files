@@ -116,12 +116,14 @@ impl Location {
 
     /// The latitude, as the file records it: GPSLatitudeRef and
     /// GPSLatitude, or as given to [`new`](Self::new).
+    #[must_use]
     pub fn latitude(&self) -> Latitude {
         self.latitude
     }
 
     /// The longitude, as the file records it: GPSLongitudeRef and
     /// GPSLongitude, or as given to [`new`](Self::new).
+    #[must_use]
     pub fn longitude(&self) -> Longitude {
         self.longitude
     }
@@ -135,6 +137,7 @@ impl Location {
     /// fraction with a denominator above zero, or a GPSAltitudeRef that
     /// is not one byte of 0 to 3. [`Altitude`] says why the surface the
     /// height is measured from is not given.
+    #[must_use]
     pub fn altitude(&self) -> Option<Altitude> {
         self.altitude
     }
@@ -152,6 +155,7 @@ impl Location {
     /// cannot be read: hours or minutes that are not whole, or seconds
     /// whose denominator is not a power of ten up to 10⁹ (1, 10, 100 and
     /// so on), whose zeros are the digits of the fraction of a second.
+    #[must_use]
     pub fn time(&self) -> Option<DateTime> {
         self.time
     }
@@ -164,6 +168,7 @@ impl Location {
     /// in a way that cannot be read: a GPSImgDirection that is not one
     /// fraction below 360°, or a GPSImgDirectionRef that is neither `T`
     /// nor `M`. No north is assumed when the reference is missing.
+    #[must_use]
     pub fn image_direction(&self) -> Option<Direction> {
         self.image_direction
     }
@@ -176,6 +181,7 @@ impl Location {
     /// the first NUL and trimmed of spaces at both ends. `None` when the
     /// file does not record it, when it is blank, as the Nikon Z 9 writes
     /// it, or longer than 255 bytes, or not of type ASCII.
+    #[must_use]
     pub fn map_datum(&self) -> Option<&str> {
         self.map_datum.as_deref()
     }
@@ -325,22 +331,26 @@ impl Latitude {
 
     /// The degrees, as recorded; never negative, since the hemisphere is
     /// [`is_south`](Self::is_south).
+    #[must_use]
     pub fn degrees(&self) -> Rational {
         self.angle.degrees
     }
 
     /// The minutes of arc, as recorded, below 60.
+    #[must_use]
     pub fn minutes(&self) -> Rational {
         self.angle.minutes
     }
 
     /// The seconds of arc, as recorded, below 60.
+    #[must_use]
     pub fn seconds(&self) -> Rational {
         self.angle.seconds
     }
 
     /// Whether the latitude lies south of the equator: the file's
     /// GPSLatitudeRef `S`, or a latitude built by [`south`](Self::south).
+    #[must_use]
     pub fn is_south(&self) -> bool {
         self.south
     }
@@ -348,6 +358,7 @@ impl Latitude {
     /// The latitude in decimal degrees, negative to the south, as a map
     /// takes it: the degrees, plus the minutes over 60 and the seconds
     /// over 3600. 48° 51.4933′ north gives about 48.85822.
+    #[must_use]
     pub fn to_decimal_degrees(self) -> f64 {
         signed(self.angle.to_decimal_degrees(), self.south)
     }
@@ -437,22 +448,26 @@ impl Longitude {
 
     /// The degrees, as recorded; never negative, since the hemisphere is
     /// [`is_west`](Self::is_west).
+    #[must_use]
     pub fn degrees(&self) -> Rational {
         self.angle.degrees
     }
 
     /// The minutes of arc, as recorded, below 60.
+    #[must_use]
     pub fn minutes(&self) -> Rational {
         self.angle.minutes
     }
 
     /// The seconds of arc, as recorded, below 60.
+    #[must_use]
     pub fn seconds(&self) -> Rational {
         self.angle.seconds
     }
 
     /// Whether the longitude lies west of the prime meridian: the file's
     /// GPSLongitudeRef `W`, or a longitude built by [`west`](Self::west).
+    #[must_use]
     pub fn is_west(&self) -> bool {
         self.west
     }
@@ -460,6 +475,7 @@ impl Longitude {
     /// The longitude in decimal degrees, negative to the west, as a map
     /// takes it: the degrees, plus the minutes over 60 and the seconds
     /// over 3600.
+    #[must_use]
     pub fn to_decimal_degrees(self) -> f64 {
         signed(self.angle.to_decimal_degrees(), self.west)
     }
@@ -533,6 +549,7 @@ impl Altitude {
 
     /// The meters from the reference, as recorded; never negative, since
     /// the side is [`is_below`](Self::is_below).
+    #[must_use]
     pub fn meters(&self) -> Rational {
         self.meters
     }
@@ -540,11 +557,13 @@ impl Altitude {
     /// Whether the altitude lies below the reference: the file's
     /// GPSAltitudeRef 1 or 3, or an altitude built by
     /// [`below`](Self::below).
+    #[must_use]
     pub fn is_below(&self) -> bool {
         self.below
     }
 
     /// The altitude in meters as a decimal, negative below the reference.
+    #[must_use]
     pub fn to_meters(self) -> f64 {
         signed(self.meters.to_f64(), self.below)
     }
@@ -611,11 +630,13 @@ impl Direction {
 
     /// The degrees clockwise from [`north`](Self::north), as recorded,
     /// below 360.
+    #[must_use]
     pub fn degrees(&self) -> Rational {
         self.degrees
     }
 
     /// The north the degrees count from.
+    #[must_use]
     pub fn north(&self) -> North {
         self.north
     }
@@ -648,6 +669,7 @@ pub enum North {
 impl North {
     /// The north's name, for an information panel: "True north" or
     /// "Magnetic north".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             North::True => "True north",

@@ -185,6 +185,7 @@ impl Orientation {
     }
 
     /// The Exif `Orientation` tag value for this orientation, from 1 to 8.
+    #[must_use]
     pub fn to_exif(self) -> u16 {
         match self {
             Self::NoTransforms => 1,
@@ -203,6 +204,7 @@ impl Orientation {
     /// "Mirror left to right", "Rotate 90 degrees clockwise" or "Rotate 90
     /// degrees counterclockwise, then mirror left to right".
     /// [`Display`](fmt::Display) writes the same.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Self::NoTransforms => "No change",
@@ -221,6 +223,7 @@ impl Orientation {
     /// When true (Exif 5 to 8), the displayed width is the stored height and
     /// the displayed height is the stored width. This matters when choosing a
     /// preview that fits a box.
+    #[must_use]
     pub fn swaps_dimensions(self) -> bool {
         matches!(self.rotation_degrees(), 90 | 270)
     }

@@ -1286,6 +1286,13 @@ does. An entry that can break a caller opens with **Breaking:**.
   // 0.11.0
   let caps: Vec<u32> = all_limits.iter().map(Limits::max_ifds).collect();
   ```
+- Every public function with no effect but its result is now
+  `#[must_use]`, as the standard library marks its own
+  ([#343](https://github.com/kuolas/raw-files/issues/343)). Getters,
+  constructors and conversions are such functions. A call that drops the
+  result, such as `preview.size();` alone on a line, gives the
+  `unused_must_use` warning. A build that denies warnings stops at it
+  until the result is used or the call is removed.
 - `Limits::default()` lets one preview take 256 MiB, where it let one
   take 128 MiB
   ([#302](https://github.com/kuolas/raw-files/issues/302)). A TIFF

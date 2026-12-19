@@ -166,6 +166,7 @@ impl Flash {
     }
 
     /// Whether the flash fired, from bit 0 of Exif's Flash.
+    #[must_use]
     pub fn has_fired(&self) -> bool {
         self.fired
     }
@@ -175,6 +176,7 @@ impl Flash {
     /// [`Auto`](FlashMode::Auto). `None` for their 0, "unknown", and where
     /// Exif's Flash says the camera has no flash function, whose mode is
     /// not read.
+    #[must_use]
     pub fn mode(&self) -> Option<FlashMode> {
         self.mode
     }
@@ -189,6 +191,7 @@ impl Flash {
     /// `false` also when the file does not say: Exif's bit reads "no
     /// red-eye reduction mode or unknown" when clear, and it is not read
     /// where Exif's Flash says the camera has no flash function.
+    #[must_use]
     pub fn red_eye_reduction(&self) -> bool {
         self.red_eye_reduction
     }
@@ -205,6 +208,7 @@ impl Flash {
     /// - the flash did not fire, since it sent no light back;
     /// - the two bits hold 0, a flash that cannot detect its return light;
     /// - they hold 1, which Exif reserves.
+    #[must_use]
     pub fn return_light(&self) -> Option<bool> {
         self.return_light
     }
@@ -235,6 +239,7 @@ impl Flash {
     /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings)
     /// and
     /// [Sony's](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings).
+    #[must_use]
     pub fn source(&self) -> Option<FlashSource> {
         self.source
     }
@@ -259,6 +264,7 @@ impl Flash {
     ///
     /// What the files record is in the notes on
     /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings).
+    #[must_use]
     pub fn control(&self) -> Option<FlashControl> {
         self.control
     }
@@ -282,6 +288,7 @@ impl Flash {
     ///
     /// What the files record is in the notes on
     /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings).
+    #[must_use]
     pub fn sync(&self) -> Option<FlashSync> {
         self.sync
     }
@@ -315,6 +322,7 @@ impl Flash {
     /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings)
     /// and
     /// [Sony's](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings).
+    #[must_use]
     pub fn compensation(&self) -> Option<SignedRational> {
         self.compensation
     }
@@ -350,6 +358,7 @@ pub enum FlashMode {
 impl FlashMode {
     /// The mode's name, for an information panel: "Fill flash", "Flash
     /// off" or "Auto flash".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             FlashMode::Fill => "Fill flash",
@@ -396,6 +405,7 @@ pub enum FlashSource {
 impl FlashSource {
     /// The source's name, for an information panel: "Built-in" or
     /// "External".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             FlashSource::BuiltIn => "Built-in",
@@ -447,6 +457,7 @@ pub enum FlashControl {
 impl FlashControl {
     /// The control's name, for an information panel: "TTL", "Auto
     /// aperture", "Manual" or "Repeating".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             FlashControl::Ttl => "TTL",
@@ -503,6 +514,7 @@ pub enum FlashSync {
 impl FlashSync {
     /// The sync's name, for an information panel: "Front curtain", "Rear
     /// curtain", "Slow sync" or "Slow rear-curtain sync".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             FlashSync::FrontCurtain => "Front curtain",

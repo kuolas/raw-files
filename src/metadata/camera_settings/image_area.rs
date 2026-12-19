@@ -79,6 +79,7 @@ pub enum ImageArea {
 impl ImageArea {
     /// The area's name, for an information panel, such as "Full frame";
     /// the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             ImageArea::FullFrame => "Full frame",
@@ -135,6 +136,7 @@ pub enum ApsCCapture {
 
 impl ApsCCapture {
     /// The setting's name, for an information panel: "Off" or "On".
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             ApsCCapture::Off => "Off",

@@ -70,6 +70,7 @@ pub enum HighDynamicRange {
 impl HighDynamicRange {
     /// The maker's word for the setting, for a viewer's label: "HDR" or
     /// "Auto HDR".
+    #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             HighDynamicRange::Hdr(_) => "HDR",
@@ -79,6 +80,7 @@ impl HighDynamicRange {
 
     /// Whether the setting was on, whichever maker's it is: the `is_on`
     /// of the variant's own type, [`Hdr::is_on`] or [`AutoHdr::is_on`].
+    #[must_use]
     pub fn is_on(&self) -> bool {
         match self {
             HighDynamicRange::Hdr(hdr) => hdr.is_on(),
@@ -198,6 +200,7 @@ impl Hdr {
     }
 
     /// Whether HDR was on.
+    #[must_use]
     pub fn is_on(&self) -> bool {
         self.on
     }
@@ -210,6 +213,7 @@ impl Hdr {
     /// - the file records HDR as off;
     /// - the file records the D600's parts instead;
     /// - the record marks the strength not available.
+    #[must_use]
     pub fn strength(&self) -> Option<HdrStrength> {
         self.strength
     }
@@ -217,6 +221,7 @@ impl Hdr {
     /// The difference in exposure between the two shots, the D600's
     /// exposure differential, or `None` when none is recorded: when the
     /// file records HDR as off, or a strength instead.
+    #[must_use]
     pub fn exposure_differential(&self) -> Option<HdrExposureDifferential> {
         self.exposure_differential
     }
@@ -224,6 +229,7 @@ impl Hdr {
     /// How much the camera smoothed the boundaries between the two shots,
     /// the D600's smoothing, or `None` when none is recorded: when the
     /// file records HDR as off, or a strength instead.
+    #[must_use]
     pub fn smoothing(&self) -> Option<HdrSmoothing> {
         self.smoothing
     }
@@ -269,6 +275,7 @@ pub enum HdrStrength {
 impl HdrStrength {
     /// The step's name, for an information panel, such as "Extra high";
     /// the type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             HdrStrength::Low => "Low",
@@ -358,6 +365,7 @@ pub enum HdrSmoothing {
 impl HdrSmoothing {
     /// The step's name, for an information panel, such as "Normal"; the
     /// type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             HdrSmoothing::Off => "Off",
@@ -453,12 +461,14 @@ impl AutoHdr {
     }
 
     /// Whether Auto HDR was on.
+    #[must_use]
     pub fn is_on(&self) -> bool {
         self.on
     }
 
     /// The difference in exposure between the three shots, or `None`
     /// when none is recorded, as when Auto HDR is off.
+    #[must_use]
     pub fn exposure_difference(&self) -> Option<AutoHdrExposureDifference> {
         self.exposure_difference
     }

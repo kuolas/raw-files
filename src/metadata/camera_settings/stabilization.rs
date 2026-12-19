@@ -78,12 +78,14 @@ impl Stabilization {
     }
 
     /// Whether the stabilization was on.
+    #[must_use]
     pub fn is_on(&self) -> bool {
         self.on
     }
 
     /// The stabilization's mode, or `None` when none is recorded: when it
     /// is off, or the file records no mode, as every Sony file does.
+    #[must_use]
     pub fn mode(&self) -> Option<StabilizationMode> {
         self.mode
     }
@@ -126,6 +128,7 @@ pub enum StabilizationMode {
 impl StabilizationMode {
     /// The mode's name, for an information panel, such as "Active"; the
     /// type's docs list them all.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             StabilizationMode::Normal => "Normal",
