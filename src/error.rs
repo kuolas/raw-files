@@ -155,8 +155,9 @@ pub enum ErrorKind {
     Unsupported,
     /// The file contradicts itself or its format.
     Malformed,
-    /// Reading the file would cross a limit set by `Limits`, or needs more
-    /// memory than this platform can give.
+    /// Reading the file would cross a limit set by
+    /// [`Limits`](crate::Limits), or needs more memory than this platform
+    /// can give.
     LimitExceeded,
 }
 

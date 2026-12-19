@@ -16,24 +16,24 @@ use crate::error::ErrorKind;
 /// [`tag`](Self::tag), [`offset`](Self::offset) and [`kind`](Self::kind):
 ///
 /// - **A link into the TIFF header, or past the largest offset.** No
-///   directory can start in the header's 8 bytes. `Malformed`; the offset
+///   directory can start in the header's 8 bytes. [`Malformed`]; the offset
 ///   is where the link leads, or `None` for a position past the largest
 ///   offset, which no `u64` holds.
 /// - **Bytes that are not a directory.** The link leads to bytes that
 ///   cannot be read as a table of entries: one that would pass the end of
 ///   the file, or of the part of it the directory is read in, such as a
 ///   Nikon PreviewIFD put past the MakerNote's declared length, or one with
-///   no entries. `Malformed`, or `LimitExceeded` when a cap of
+///   no entries. [`Malformed`], or [`LimitExceeded`] when a cap of
 ///   [`Limits`](crate::Limits) refused it, such as a count of entries over
 ///   [`Limits::max_ifd_entries`](crate::Limits::max_ifd_entries).
 /// - **A directory with an entry that cannot be checked**, of an unknown
 ///   type or with its value outside the file: a SubIFD, or Sony's private
-///   directory, is left out whole. `Malformed`.
+///   directory, is left out whole. [`Malformed`].
 /// - **A link whose value cannot be read**: the offset is `None`. A
 ///   SubIFDs value longer than
 ///   [`Limits::max_value_bytes`](crate::Limits::max_value_bytes) is
-///   `LimitExceeded`. An Exif, GPS or Interoperability IFD tag that is not
-///   one SHORT, LONG or IFD is `Malformed`: raw-files reads each only so.
+///   [`LimitExceeded`]. An Exif, GPS or Interoperability IFD tag that is not
+///   one SHORT, LONG or IFD is [`Malformed`]: raw-files reads each only so.
 ///   So is a Nikon MakerNote's PreviewIFD tag (0x0011) that is not one
 ///   LONG, the one shape Nikon writes it in. An entry that cannot be read
 ///   at all, of a type TIFF does not define or with its value outside the
@@ -41,14 +41,14 @@ use crate::error::ErrorKind;
 ///   [`Entries::skipped_entries`](crate::Entries::skipped_entries).
 /// - **The SubIFDs of a directory at the depth cap**,
 ///   [`Limits::max_ifd_depth`](crate::Limits::max_ifd_depth): each one is
-///   listed, `LimitExceeded`. No camera file nests that deep.
+///   listed, [`LimitExceeded`]. No camera file nests that deep.
 ///
 /// The Sony DSLR-A100 writes the position of its raw data where IFD0's
 /// SubIFDs tag (0x014A) and its pointer to Sony's private directory
 /// (0xC634) lead, and the bytes there are no directory. Every file of that
 /// body lists both: the default limits refuse them for their count of
-/// entries (`LimitExceeded`), and limits that allow it find entries of
-/// types TIFF does not define (`Malformed`).
+/// entries ([`LimitExceeded`]), and limits that allow it find entries of
+/// types TIFF does not define ([`Malformed`]).
 ///
 /// A link to a directory already listed is not one: the directory is
 /// listed once, under the first link that led to it. Within the TIFF
@@ -68,6 +68,9 @@ use crate::error::ErrorKind;
 /// directory links to it.
 ///
 /// It has no public constructor: only a file gives one.
+///
+/// [`Malformed`]: ErrorKind::Malformed
+/// [`LimitExceeded`]: ErrorKind::LimitExceeded
 ///
 /// # Examples
 ///
@@ -137,10 +140,12 @@ impl SkippedDirectory {
         self.offset
     }
 
-    /// Why the directory is left out: `LimitExceeded` when a cap of
+    /// Why the directory is left out:
+    /// [`LimitExceeded`](ErrorKind::LimitExceeded) when a cap of
     /// [`Limits`](crate::Limits) stopped the reader, so that a larger limit
-    /// may list it; `Malformed` when the file contradicts its format there.
-    /// The same kind as opening a file gives for the same cause.
+    /// may list it; [`Malformed`](ErrorKind::Malformed) when the file
+    /// contradicts its format there. The same kind as opening a file gives
+    /// for the same cause.
     pub fn kind(&self) -> ErrorKind {
         self.kind
     }

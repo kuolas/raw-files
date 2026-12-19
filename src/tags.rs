@@ -23,8 +23,18 @@
 //!
 //! A constant is the name [`Entry::name`](crate::Entry::name) gives the
 //! tag in that kind of directory, in capitals, with an underscore where a
-//! word starts; an acronym is one word. A maker's own directories have no
-//! constants, since no maker publishes its tags.
+//! word starts:
+//!
+//! - An acronym is one word: `ISO_SPEED` for `ISOSpeed`, and `GPS_DOP` for
+//!   `GPSDOP`, which holds two.
+//! - So is a single letter that stands for a word: `F_NUMBER` for
+//!   `FNumber`, and `GPS_H_POSITIONING_ERROR` for `GPSHPositioningError`.
+//! - So are the three small letters that end two names of the standard:
+//!   `ISO_SPEED_LATITUDE_YYY` for `ISOSpeedLatitudeyyy`, and
+//!   `ISO_SPEED_LATITUDE_ZZZ` for `ISOSpeedLatitudezzz`.
+//!
+//! A maker's own directories have no constants, since no maker publishes
+//! its tags.
 //!
 //! # Examples
 //!
