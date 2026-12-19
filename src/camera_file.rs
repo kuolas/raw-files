@@ -34,13 +34,14 @@ use crate::preview::{self, Preview};
 /// as the file stores them: a TIFF picture's picture, or the small
 /// thumbnail most NEF files keep ([`PreviewFormat`](crate::PreviewFormat)).
 ///
-/// Opening reads only the file's structure, through a cache of 64 KiB
-/// blocks, so a few blocks rather than the whole file, and finds the
-/// previews, the metadata and the entries; no preview, entry's value or raw
-/// data is read until asked for. The previews are listed with their sizes,
-/// and a preview's bytes are read only when asked for, so showing a preview
-/// costs the structure plus that preview, whether the file is on a disk, on
-/// a network share or in memory.
+/// Opening reads the file's structure and the values the metadata needs,
+/// not the whole file. It reads a few blocks of 64 KiB, kept in a cache. A
+/// long value outside them, such as an XMP packet, takes a read of its own.
+/// The crate's [guarantees](crate#guarantees) say what else it reads. The previews are listed with their sizes, and a preview's
+/// bytes are read only when asked for. So showing a preview costs the
+/// opening plus that preview, whether the file is on a disk, on a network
+/// share or in memory. Any other value of an entry is read when
+/// [`read_value`](Self::read_value) asks for it.
 ///
 /// `R` is any reader that can seek: a [`File`] from [`open`](Self::open),
 /// a `Cursor<&[u8]>` from [`from_bytes`](Self::from_bytes), or anything
@@ -154,6 +155,10 @@ impl<R: Read + Seek> CameraFile<R> {
     /// blocks through a cache of its own, and seeks before every read, so
     /// the wrapper's buffer is never used.
     ///
+    /// The reader is taken by value, and an open that fails drops it. Pass
+    /// `&mut reader` to keep it: a mutable reference to a reader is a
+    /// reader too.
+    ///
     /// This is [`Options::new().from_reader(reader)`](Options::from_reader).
     ///
     /// # Errors
@@ -172,6 +177,29 @@ impl<R: Read + Seek> CameraFile<R> {
     /// error. It costs at most what that segment holds, as damage there
     /// does: the Exif values and the thumbnail, or the MPF list's large
     /// thumbnails.
+    ///
+    /// # Examples
+    ///
+    /// Keep the reader, to give it to another library when raw-files does
+    /// not read the file:
+    ///
+    /// ```
+    /// use std::io::{Cursor, Read, Seek};
+    ///
+    /// use raw_files::{CameraFile, ErrorKind};
+    ///
+    /// # fn main() -> std::io::Result<()> {
+    /// let mut reader = Cursor::new(b"GIF89a");
+    /// let err = CameraFile::from_reader(&mut reader).unwrap_err();
+    /// assert_eq!(err.kind(), ErrorKind::UnknownFormat);
+    ///
+    /// reader.rewind()?;
+    /// let mut start = [0; 3];
+    /// reader.read_exact(&mut start)?;
+    /// assert_eq!(&start, b"GIF");
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn from_reader(reader: R) -> Result<Self> {
         Options::new().from_reader(reader)
     }
@@ -522,6 +550,9 @@ impl<R: Read + Seek> CameraFile<R> {
 
     /// The largest preview, the last of [`previews`](Self::previews), or
     /// `None` when there are none.
+    ///
+    /// For a JPEG file, it is the file itself, unless an image the file
+    /// carries has more pixels.
     pub fn largest_preview(&self) -> Option<Preview> {
         self.previews.last().copied()
     }

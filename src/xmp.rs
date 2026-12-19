@@ -260,7 +260,8 @@ impl Xmp {
     /// At most [`Limits::max_value_bytes`] are read, 1 MiB by default.
     /// [`open`](Self::open) says how a sidecar is named, and
     /// [`Options::xmp_from_reader`](crate::Options::xmp_from_reader)
-    /// reads under other limits.
+    /// reads under other limits. The reader is taken by value; pass
+    /// `&mut reader` to keep it.
     ///
     /// # Errors
     ///
@@ -274,9 +275,11 @@ impl Xmp {
     /// # Examples
     ///
     /// Read a sidecar that darktable wrote, a whole XML document with no
-    /// packet wrapper:
+    /// packet wrapper, and keep the reader:
     ///
     /// ```
+    /// use std::io::Cursor;
+    ///
     /// use raw_files::{Xmp, namespaces};
     ///
     /// let sidecar = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -289,10 +292,13 @@ impl Xmp {
     ///  </rdf:RDF>
     /// </x:xmpmeta>
     /// "#;
-    /// let xmp = Xmp::from_reader(sidecar.as_bytes())?;
+    /// let mut reader = Cursor::new(sidecar);
+    /// let xmp = Xmp::from_reader(&mut reader)?;
     /// assert_eq!(xmp.toolkit(), Some("XMP Core 4.4.0-Exiv2"));
     /// let subject = xmp.property(namespaces::DC, "subject").map(|v| v.items().len());
     /// assert_eq!(subject, Some(1));
+    /// // The reader is still the caller's, at the end of what was read.
+    /// assert_eq!(usize::try_from(reader.position()), Ok(sidecar.len()));
     /// # Ok::<(), raw_files::Error>(())
     /// ```
     #[doc(alias = "sidecar")]

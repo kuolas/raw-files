@@ -552,9 +552,10 @@ impl Value {
 /// directory, in the order it lists its entries, which need not be sorted
 /// by tag.
 ///
-/// [`CameraFile::entries`](crate::CameraFile::entries) gives them. A tag that a
-/// directory lists twice is listed twice; [`entry`](Self::entry) finds the
-/// first, as raw-files' own readers do.
+/// [`CameraFile::entries`](crate::CameraFile::entries) gives them. It has no
+/// public constructor: only a file gives one. A tag that a directory lists
+/// twice is listed twice; [`entry`](Self::entry) finds the first, as
+/// raw-files' own readers do.
 ///
 /// An entry that could not be checked when the file was opened is left
 /// out, and [`skipped_entries`](Self::skipped_entries) counts it. A
@@ -590,8 +591,12 @@ impl Value {
 ///     // A Z 9 file leaves none out; a DSLR-A100's, the two that IFD0
 ///     // links to.
 ///     for skipped in entries.skipped_directories() {
+///         let link = match skipped.tag() {
+///             Some(tag) => format!("tag {tag:#06X}"),
+///             None => "its next-directory pointer".to_owned(),
+///         };
 ///         println!(
-///             "a directory {} links to was left out: {}",
+///             "a directory {} links to through {link} was left out: {}",
 ///             skipped.parent(),
 ///             skipped.kind(),
 ///         );
@@ -740,6 +745,11 @@ impl Entries {
 
     /// The entries of `directory`, in the order it lists them; empty when
     /// the file has no such directory.
+    ///
+    /// It is empty too for a directory that was read but whose entries
+    /// could not be listed, which [`directories`](Self::directories) still
+    /// names. A directory left out whole is in neither:
+    /// [`skipped_directories`](Self::skipped_directories) lists it.
     pub fn in_directory(&self, directory: Directory) -> &[Entry] {
         self.lookup(directory)
             .and_then(|found| self.entries.get(found.entries.clone()))
