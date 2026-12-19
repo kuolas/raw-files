@@ -26,7 +26,8 @@ as its camera's raw files. Then they say what raw-files reads from it.
 These pages were written in December 2026 from the Exif standard and
 TIFF 6.0, in the editions listed in
 [licenses-and-references.md](licenses-and-references.md). What a file
-shows is tagged **[F]**. Two things were checked against files:
+shows is tagged **[F]**. The table says what was checked, and against
+which files:
 
 | Topic | Checked against files | Where |
 |---|---|---|
