@@ -7,9 +7,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use raw_files::{
-    Altitude, Authorship, Camera, CameraSettings, DateTime, DiffractionCompensation, Direction,
-    Format, Latitude, Lens, LensIdentifier, Location, Longitude, MenuItem, MenuSetting,
-    MenuSettingOrigin, MenuSettings, Metadata, North, Rational,
+    Altitude, Authorship, Camera, CameraSettings, DateTime, Direction, Format, Latitude, Lens,
+    LensIdentifier, Location, Longitude, MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings,
+    Metadata, North, Rational,
 };
 
 use crate::support::samples::diffraction_agrees;
@@ -123,7 +123,7 @@ pub(crate) struct MenuSettingsCount {
     pub(crate) menu_blocks: [usize; 3],
     /// Each recorded Model with its Software.
     pub(crate) menu_block_firmware: BTreeSet<(String, String)>,
-    pub(crate) diffraction: BTreeMap<DiffractionCompensation, usize>,
+    pub(crate) diffraction: BTreeMap<bool, usize>,
     pub(crate) diffraction_bodies: BTreeSet<Body>,
     pub(crate) diffraction_disagrees: usize,
 }
@@ -349,9 +349,9 @@ impl MetadataTally {
                 .menu_block_firmware
                 .insert((model.to_owned(), software.to_owned()));
         }
-        if let Some(setting) = metadata.camera_settings().diffraction_compensation() {
+        if let Some(on) = metadata.camera_settings().diffraction_compensation() {
             let count = &mut self.menu_settings;
-            *count.diffraction.entry(setting).or_default() += 1;
+            *count.diffraction.entry(on).or_default() += 1;
             count.diffraction_bodies.insert(body(camera));
         }
         self.menu_settings.diffraction_disagrees += usize::from(!diffraction_agrees(metadata));
@@ -603,23 +603,17 @@ fn the_metadata_tally_counts_diffraction_compensation_and_where_it_disagrees() {
             MenuSettingOrigin::MenuBlock,
         ))
     };
-    let set = |setting: DiffractionCompensation| {
-        CameraSettings::default().with_diffraction_compensation(setting)
-    };
+    let set = |on: bool| CameraSettings::default().with_diffraction_compensation(on);
     let files = [
         // On twice and off once, each from its item; a code that gives
         // none; then an "off" with no list, an "on" beside a 0 and no
         // value beside a 1, which disagree.
-        ("NIKON Z 9", item(1), set(DiffractionCompensation::On)),
-        ("NIKON Z 9", item(1), set(DiffractionCompensation::On)),
-        ("NIKON Z 8", item(0), set(DiffractionCompensation::Off)),
+        ("NIKON Z 9", item(1), set(true)),
+        ("NIKON Z 9", item(1), set(true)),
+        ("NIKON Z 8", item(0), set(false)),
         ("NIKON Z 8", item(2), CameraSettings::default()),
-        (
-            "NIKON D6",
-            MenuSettings::default(),
-            set(DiffractionCompensation::Off),
-        ),
-        ("NIKON Z6_3", item(0), set(DiffractionCompensation::On)),
+        ("NIKON D6", MenuSettings::default(), set(false)),
+        ("NIKON Z6_3", item(0), set(true)),
         ("NIKON Z6_3", item(1), CameraSettings::default()),
         // A 1 of another place, which counts its codes apart, and no
         // value: they agree, since the setting is read from a block alone.
@@ -643,12 +637,7 @@ fn the_metadata_tally_counts_diffraction_compensation_and_where_it_disagrees() {
         );
     }
     let menu = &tally.menu_settings;
-    let counts: Vec<_> = menu
-        .diffraction
-        .iter()
-        .map(|(setting, &files)| (setting.name(), files))
-        .collect();
-    assert_eq!(counts, [("Off", 2), ("On", 3)]);
+    assert_eq!(menu.diffraction, BTreeMap::from([(false, 2), (true, 3)]));
     assert_eq!(menu.diffraction_bodies.len(), 4);
     assert_eq!(menu.diffraction_disagrees, 3);
 }

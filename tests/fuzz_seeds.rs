@@ -52,7 +52,7 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
-use raw_files::{CameraFile, DiffractionCompensation, MenuItem, MenuSettingOrigin, PreviewFormat};
+use raw_files::{CameraFile, MenuItem, MenuSettingOrigin, PreviewFormat};
 
 use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
@@ -384,7 +384,7 @@ fn the_menu_block_seed_gives_its_settings_from_the_block() {
         );
         assert_eq!(
             metadata.camera_settings().diffraction_compensation(),
-            Some(DiffractionCompensation::Off),
+            Some(false),
             "{order:?}"
         );
     }

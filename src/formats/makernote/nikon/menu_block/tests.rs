@@ -729,12 +729,7 @@ fn diffraction_compensation_is_the_lists_byte_off_on_or_none() {
     for order in ORDERS {
         for layout in LAYOUTS {
             let at = place(layout, MenuItem::DiffractionCompensation);
-            for (byte, expected) in [
-                (0, Some(DiffractionCompensation::Off)),
-                (1, Some(DiffractionCompensation::On)),
-                (2, None),
-                (0xFF, None),
-            ] {
+            for (byte, expected) in [(0, Some(false)), (1, Some(true)), (2, None), (0xFF, None)] {
                 let record = shot_info(
                     layout,
                     count_of(layout),
@@ -786,7 +781,7 @@ fn a_file_whose_block_is_not_read_gives_no_diffraction_compensation() {
         let metadata = metadata_with(order, z9, &passing, Some(&record));
         assert_eq!(
             metadata.camera_settings().diffraction_compensation(),
-            Some(DiffractionCompensation::On)
+            Some(true)
         );
     }
 }

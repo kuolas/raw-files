@@ -78,7 +78,7 @@ fn full_settings() -> CameraSettings {
             AutoDistortionControl::OnUnderwater,
         )),
         chromatic_aberration_compensation: Some(LensCompensation::Auto),
-        diffraction_compensation: Some(DiffractionCompensation::On),
+        diffraction_compensation: Some(true),
         scene: Some(Scene::SceneMode("AUTO(FLASH OFF)".to_owned())),
     }
 }
@@ -235,10 +235,7 @@ fn getters_return_what_was_set() {
         settings.chromatic_aberration_compensation(),
         Some(LensCompensation::Auto)
     );
-    assert_eq!(
-        settings.diffraction_compensation(),
-        Some(DiffractionCompensation::On)
-    );
+    assert_eq!(settings.diffraction_compensation(), Some(true));
     assert_eq!(
         settings.scene(),
         Some(&Scene::SceneMode("AUTO(FLASH OFF)".to_owned()))
@@ -566,11 +563,9 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                 },
             ),
             (
-                start
-                    .clone()
-                    .with_diffraction_compensation(DiffractionCompensation::Off),
+                start.clone().with_diffraction_compensation(false),
                 CameraSettings {
-                    diffraction_compensation: Some(DiffractionCompensation::Off),
+                    diffraction_compensation: Some(false),
                     ..start.clone()
                 },
             ),
@@ -677,7 +672,7 @@ fn every_builder_in_a_chain_equals_the_value_built_field_by_field() {
             AutoDistortionControl::OnUnderwater,
         ))
         .with_chromatic_aberration_compensation(LensCompensation::Auto)
-        .with_diffraction_compensation(DiffractionCompensation::On)
+        .with_diffraction_compensation(true)
         .with_scene(Scene::SceneMode("AUTO(FLASH OFF)".to_owned()));
     assert_eq!(settings, full_settings());
 }
@@ -723,7 +718,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_vignetting_correction(VignetteControl::Normal.into())
         .with_distortion_correction(AutoDistortionControl::On.into())
         .with_chromatic_aberration_compensation(LensCompensation::Off)
-        .with_diffraction_compensation(DiffractionCompensation::Off)
+        .with_diffraction_compensation(false)
         .with_scene(Scene::SceneMode("SPORT".to_owned()));
     // Every value of `earlier` differs from the full record's, so each
     // builder below has one to replace.
@@ -767,7 +762,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_vignetting_correction(VignetteControl::Low.into())
         .with_distortion_correction(AutoDistortionControl::OnUnderwater.into())
         .with_chromatic_aberration_compensation(LensCompensation::Auto)
-        .with_diffraction_compensation(DiffractionCompensation::On)
+        .with_diffraction_compensation(true)
         .with_scene(full.scene.clone().unwrap());
     assert_eq!(settings, full);
 }

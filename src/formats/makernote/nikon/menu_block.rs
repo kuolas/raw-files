@@ -61,7 +61,6 @@ use super::shot_info::le_u32;
 use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::io::Source;
-use crate::metadata::camera_settings::lens_corrections::DiffractionCompensation;
 use crate::metadata::menu_settings::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
 
 /// Where in ShotInfo's head the count of its offsets lies.
@@ -377,17 +376,17 @@ pub(super) fn read<R: Read + Seek>(
     Ok(settings(&block, layout, plain).map(MenuSettings::from_sorted))
 }
 
-/// Nikon's diffraction compensation, from `settings`, the list a menu
-/// block gave ([`read`]): the code of its
+/// Whether Nikon's diffraction compensation was on, from `settings`, the
+/// list a menu block gave ([`read`]): the code of its
 /// [`DiffractionCompensation`](MenuItem::DiffractionCompensation) item, 0
 /// off and 1 on, as the settings page names them. The typed value reads
 /// the list's own byte, so the two never disagree.
 ///
 /// `None` when the list does not hold the item, or holds another code.
-pub(super) fn diffraction_compensation(settings: &MenuSettings) -> Option<DiffractionCompensation> {
+pub(super) fn diffraction_compensation(settings: &MenuSettings) -> Option<bool> {
     match settings.setting(MenuItem::DiffractionCompensation)?.value() {
-        0 => Some(DiffractionCompensation::Off),
-        1 => Some(DiffractionCompensation::On),
+        0 => Some(false),
+        1 => Some(true),
         _ => None,
     }
 }

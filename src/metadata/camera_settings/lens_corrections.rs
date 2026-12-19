@@ -2,9 +2,9 @@
 
 //! The corrections the camera made for its lens: [`VignettingCorrection`]
 //! and [`DistortionCorrection`], which hold Nikon's [`VignetteControl`] and
-//! [`AutoDistortionControl`] or Sony's [`LensCompensation`], and Nikon's
-//! [`DiffractionCompensation`]. [`CameraSettings`](crate::CameraSettings)
-//! gives each for a file through a getter of its own, such as
+//! [`AutoDistortionControl`] or Sony's [`LensCompensation`].
+//! [`CameraSettings`](crate::CameraSettings) gives each for a file through a
+//! getter of its own, such as
 //! [`vignetting_correction`](crate::CameraSettings::vignetting_correction).
 
 use std::fmt;
@@ -366,54 +366,6 @@ impl LensCompensation {
 
 impl fmt::Display for LensCompensation {
     /// Writes [`name`](LensCompensation::name).
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name())
-    }
-}
-
-/// Nikon's diffraction compensation: whether the camera reduced the
-/// softening that diffraction brings at small apertures.
-/// [`CameraSettings::diffraction_compensation`](crate::CameraSettings::diffraction_compensation)
-/// gives it.
-///
-/// The menu setting has the same value in the photo shooting menu and the
-/// video recording menu, as the Z 9's Reference Guide says.
-///
-/// `DiffractionCompensation` is `#[non_exhaustive]`, so match on it with
-/// a wildcard arm. It orders as its variants are listed, and a new variant
-/// is added after the existing ones, so an order once observed holds. Its
-/// [`name`](Self::name)s, which `Display` writes too, are "Off" and "On".
-///
-/// # Examples
-///
-/// ```
-/// use raw_files::DiffractionCompensation;
-///
-/// assert_eq!(DiffractionCompensation::On.name(), "On");
-/// assert_eq!(DiffractionCompensation::Off.to_string(), "Off");
-/// assert!(DiffractionCompensation::Off < DiffractionCompensation::On);
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum DiffractionCompensation {
-    /// The compensation off.
-    Off,
-    /// The camera compensated for diffraction.
-    On,
-}
-
-impl DiffractionCompensation {
-    /// The setting's name, for an information panel: "Off" or "On".
-    pub fn name(self) -> &'static str {
-        match self {
-            DiffractionCompensation::Off => "Off",
-            DiffractionCompensation::On => "On",
-        }
-    }
-}
-
-impl fmt::Display for DiffractionCompensation {
-    /// Writes [`name`](DiffractionCompensation::name).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }
