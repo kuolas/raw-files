@@ -35,10 +35,15 @@ use crate::metadata::camera_settings::image_area::ImageArea;
 /// The recorded maker and model are the file's text, cleaned as every text
 /// value is and nothing more: cut at the first NUL character, trimmed of
 /// spaces at both ends, with any bytes that are not UTF-8 replaced by
-/// U+FFFD, and `None` when nothing is left or when the text before the NUL
-/// is longer than 255 bytes. So a program gets the text that another reader
-/// of the same file shows, such as `NIKON CORPORATION` and `NIKON Z 9` from
-/// a Nikon Z 9, or `SONY` and `ILCE-7M4` from a Sony ILCE-7M4.
+/// U+FFFD. So a program gets the text that another reader of the same file
+/// shows, such as `NIKON CORPORATION` and `NIKON Z 9` from a Nikon Z 9, or
+/// `SONY` and `ILCE-7M4` from a Sony ILCE-7M4. Each is `None` when:
+///
+/// - the file does not record its tag, or records it in another type than
+///   ASCII or UTF-8;
+/// - nothing is left once it is cleaned;
+/// - the text before the NUL is longer than 255 bytes, or the value longer
+///   than [`Limits::max_value_bytes`](crate::Limits::max_value_bytes).
 ///
 /// From the recorded maker, raw-files recognizes the camera's maker, a
 /// [`Make`] that [`make`](Self::make) gives, such as [`Make::Nikon`] from

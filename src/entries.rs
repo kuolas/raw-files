@@ -738,7 +738,9 @@ impl Entries {
     }
 
     /// Every directory found, in the order it was found, each once, and
-    /// whether or not any of its entries could be listed.
+    /// whether or not any of its entries could be listed. Empty when the
+    /// file holds none that raw-files reads, as a JPEG with no Exif segment
+    /// and no MP Index.
     pub fn directories(&self) -> &[Directory] {
         &self.directories
     }
@@ -782,7 +784,8 @@ impl Entries {
     /// Each directory left out because it could not be read, with the link
     /// that led to it and the cause, in the order they were met: those the
     /// TIFF structure links to, then those of the MakerNote and of Sony's
-    /// private directory. [`SkippedDirectory`] says what each looks like.
+    /// private directory. Empty when none was left out.
+    /// [`SkippedDirectory`] says what each looks like.
     ///
     /// Never more than [`Limits::max_ifds`](crate::Limits::max_ifds), so a
     /// file cannot make the list long. Each one the TIFF structure links to

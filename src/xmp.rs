@@ -789,7 +789,7 @@ impl XmpValue {
     }
 
     /// Every qualifier of the value, in the packet's order, `xml:lang`
-    /// among them.
+    /// among them; empty when the value has none.
     pub fn qualifiers(&self) -> &[XmpProperty] {
         &self.qualifiers
     }

@@ -470,10 +470,20 @@ impl Metadata {
     /// is the Exif one or, on older Nikon bodies, which record none, the
     /// time-zone setting of the camera's clock.
     ///
-    /// Both are what the camera was set to. A clock that was never set
-    /// gives its default date, which the library cannot tell from a real
-    /// one: the raw.pixls.us sample 2956 of the Nikon 1 J1 records
-    /// 2010-01-01 00:11, with its time-zone setting of +02:00.
+    /// Both are what the camera was set to. On some cameras, a clock that
+    /// was never set gives its default date, which the library cannot tell
+    /// from a real one: the raw.pixls.us sample 2956 of the Nikon 1 J1
+    /// records 2010-01-01 00:11, with its time-zone setting of +02:00.
+    ///
+    /// `None` when:
+    ///
+    /// - the file does not record DateTimeOriginal, or not as an ASCII text
+    ///   in Exif's form, `YYYY:MM:DD HH:MM:SS`;
+    /// - the text names no real date and time, such as one of zeros. Other
+    ///   cameras write zeros, or spaces, when the clock was never set.
+    ///
+    /// A fraction of a second or an offset that cannot be read counts as
+    /// one the file does not record, and the time is still given.
     pub fn capture_time(&self) -> Option<DateTime> {
         self.capture_time
     }
@@ -490,6 +500,9 @@ impl Metadata {
     /// it stores the picture later, as when it makes a JPEG from a raw
     /// file it holds. The capture time never falls back on this one, so a
     /// file that records only this time gives no capture time.
+    ///
+    /// `None` in the cases [`capture_time`](Self::capture_time) lists, for
+    /// DateTimeDigitized.
     ///
     /// The time-zone setting stands in for a missing offset whether or not
     /// this time equals the capture time. A program that wrote this time in
@@ -642,8 +655,11 @@ impl Metadata {
     ///
     /// It can include masked border pixels and padding beyond the visible
     /// image. On a camera's medium or small raw it is that smaller stored
-    /// size, not the sensor's. A JPEG file or a TIFF picture holds no raw
-    /// data, so it has no raw size.
+    /// size, not the sensor's.
+    ///
+    /// `None` for a JPEG file or a TIFF picture, which holds no raw data,
+    /// and for a raw file none of whose directories describes raw data and
+    /// gives its width and height.
     pub fn raw_size(&self) -> Option<Size> {
         self.raw_size
     }

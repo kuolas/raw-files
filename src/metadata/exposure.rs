@@ -180,6 +180,9 @@ impl Exposure {
 
     /// The exposure compensation chosen, in EV, as stored, such as -2/3.
     /// A zero, such as 0/6, means no compensation, not an unknown one.
+    ///
+    /// `None` when the file does not record it, or records it in a way
+    /// that cannot be read, such as with a denominator of 0.
     pub fn exposure_bias(&self) -> Option<SignedRational> {
         self.exposure_bias
     }

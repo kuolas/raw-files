@@ -462,7 +462,8 @@ impl IimDataset {
     }
 
     /// The data, as recorded. A text is not cleaned or decoded here:
-    /// [`Iim::is_utf8`] says whether the block declares UTF-8.
+    /// [`Iim::is_utf8`] says whether the block declares UTF-8. Empty for a
+    /// dataset recorded with no data.
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }

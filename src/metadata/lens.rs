@@ -151,6 +151,9 @@ impl Lens {
     /// The lens's maker as the file records it: the Exif LensMake, cleaned
     /// of padding by the reader as every text value is, or as given to
     /// [`with_recorded_make`](Self::with_recorded_make).
+    ///
+    /// `None` when the file records none, or a blank one, as the Nikon D6,
+    /// D780 and Z fc write for an F-mount lens.
     pub fn recorded_make(&self) -> Option<&str> {
         self.recorded_make.as_deref()
     }
@@ -165,7 +168,13 @@ impl Lens {
         self.recorded_model.as_deref()
     }
 
-    /// The lens's serial number, as the text the file records.
+    /// The lens's serial number, as text: the Exif LensSerialNumber,
+    /// cleaned of padding by the reader as every text value is, or as given
+    /// to [`with_serial_number`](Self::with_serial_number).
+    ///
+    /// `None` when the file records none: no public sample of a Sony camera
+    /// records one. `None` too for a blank one, which the Nikon D6, D780
+    /// and Z fc write for an F-mount lens.
     pub fn serial_number(&self) -> Option<&str> {
         self.serial_number.as_deref()
     }
