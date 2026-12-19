@@ -2,11 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 11, 2026-12-09
+- Revision: 12, 2026-12-18
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
   walk's cap #144; pixels as previews #302; changed defaults #308; the
-  lists of strips read #312
+  lists of strips read #312; a record's text and order #343
 
 ## Context
 
@@ -132,6 +132,12 @@ file or a picture file, a JPEG or a TIFF picture
   Nor has it `Display`: std's docs advise a display adapter, such as
   `Path::display`, for a type with no one obvious text form, and
   `Value::display` is one.
+- A record gathers values that each mean something alone, as `Metadata`,
+  `Exposure` and `Preview` do. It has no `Display` and no `Ord`, since it
+  has no one text to show and no one order to sort by. A caller prints
+  and sorts by the values its getters give. A small value whose parts
+  make one thing, such as a `Size`, a `Point` or a `FirmwareVersion`, is
+  not a record.
 - A value with no empty state that means anything, such as a `Size`, a
   `Point`, a `Flash` or a `WhiteBalanceFineTune`, has no `Default`.
 - `Limits` caps what a file could make large or long:
@@ -245,6 +251,12 @@ Rejected:
   128 MiB, and their pictures could not be read until the next major
   release. The `image` crate says its default may change in a major
   version.
+- **`Ord` derived on every record**, as the guidelines' list of common
+  traits would have it. A derived order compares the fields as the struct
+  lists them, so the order of that list would be part of the API. A field
+  moved, or added before another, would change how a caller's list sorts.
+- **A `Display` that lists a record's values.** `Debug` prints that list
+  already.
 - **A separate builder type**, as the builder pattern of the Rust API
   Guidelines has it (C-BUILDER). Every value of such a record is
   optional, so the empty record is already a valid start for every

@@ -857,6 +857,7 @@ impl From<String> for XmpValue {
 ///
 /// ISO 16684-1 fixes the data model at these four forms, so the enum is
 /// not marked `#[non_exhaustive]`: a match on it needs no wildcard arm.
+/// It has no order and no text form, as [`XmpValue`] has none.
 ///
 /// # Examples
 ///
