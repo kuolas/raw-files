@@ -20,9 +20,10 @@
 //! the autofocus points it used, and [`FocusLayout`] every autofocus point
 //! of the body, where raw-files has its table of them.
 //!
-//! Every value is optional. A file may not record it, or may record it in a
-//! way that cannot be read, such as a tag of the wrong type; either way the
-//! value is `None`, and the others are unaffected.
+//! A file may not record a value, or may record it in a way that cannot be
+//! read, such as a tag of the wrong type. Either way the others are
+//! unaffected. [`Metadata`]'s docs say which values are then `None`, and
+//! which are records that are always there.
 //!
 //! A program that uses raw-files can build these values for its own tests,
 //! without a camera file: [`Metadata`], [`Camera`], [`Authorship`],
@@ -69,14 +70,34 @@ use crate::xmp::Xmp;
 /// the file is opened. The [crate docs](crate#what-a-file-gives) list its
 /// values, each with the method that reads it.
 ///
-/// Every value is `None` when the file does not record it, or records it
-/// in a way that cannot be read. A damaged value costs only itself, and a
-/// damaged directory only the values in it. The rest is still read, and
-/// the file still opens with its previews.
+/// Some parts are always there, and the others are an `Option`:
+///
+/// - **A record of optional values is always there**:
+///   [`camera`](Self::camera), [`authorship`](Self::authorship),
+///   [`exposure`](Self::exposure),
+///   [`camera_settings`](Self::camera_settings),
+///   [`camera_state`](Self::camera_state),
+///   [`menu_settings`](Self::menu_settings) and [`lens`](Self::lens). It
+///   is empty when the file records none of its values.
+/// - **The orientation is always there**: it is
+///   [`NoTransforms`](Orientation::NoTransforms) when the file records
+///   none that can be read, or a value that is not one of Exif's eight,
+///   such as 0.
+/// - **Every other part is an `Option`**. A text, a time, a size, the
+///   location and a [`Focus`] have no empty state. The XMP packet and the
+///   IPTC block are each a block the file holds or does not hold. A part is
+///   `None` when the file does not record it, or records it in a way that
+///   cannot be read. The focus, its points and the layouts are `None` in
+///   more cases, such as on a body raw-files has no table of. Their getters
+///   list them.
+///
+/// A damaged value costs only itself, and a damaged directory only the
+/// values in it. The rest is still read, and the file still opens with its
+/// previews.
 ///
 /// A program builds a `Metadata` for its tests without a file.
-/// `Metadata::default()` is an empty one: every value is `None`, and the
-/// orientation is [`NoTransforms`](Orientation::NoTransforms). A `with_…`
+/// `Metadata::default()` is an empty one: every record is empty, every
+/// `Option` is `None`, and the orientation is `NoTransforms`. A `with_…`
 /// method, such as [`with_camera`](Self::with_camera), sets one value and
 /// replaces any set before. It is named after the method that reads the
 /// value back.
@@ -89,8 +110,9 @@ use crate::xmp::Xmp;
 ///
 /// # Examples
 ///
-/// Every value is optional, so each is handled on its own; a file that
-/// lacks one still gives the others:
+/// The camera is always there, and the values it holds are optional, as the
+/// image size is. Each is handled on its own, since a file that lacks one
+/// still gives the others:
 ///
 /// ```no_run
 /// use raw_files::CameraFile;
@@ -113,7 +135,7 @@ use crate::xmp::Xmp;
 /// ```
 ///
 /// A program's tests build a `Metadata` without a camera file, from the
-/// empty one, and read back what they set; what they do not set stays
+/// empty one, and read back what they set. A value they do not set stays
 /// `None`:
 ///
 /// ```
@@ -499,7 +521,8 @@ impl Metadata {
     /// upright. For a file, it is the same value the previews carry
     /// ([`Preview::orientation`](crate::Preview::orientation)), and
     /// [`NoTransforms`](Orientation::NoTransforms) when the file records
-    /// none.
+    /// none that can be read, or a value that is not one of Exif's eight,
+    /// such as 0.
     pub fn orientation(&self) -> Orientation {
         self.orientation
     }

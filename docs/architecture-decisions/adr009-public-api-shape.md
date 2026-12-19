@@ -105,9 +105,9 @@ file or a picture file, a JPEG or a TIFF picture
 - Enums that may gain variants and records that may gain fields are
   `#[non_exhaustive]`, and structs expose getters; only small fixed value
   types such as `Size` have public fields.
-- A record whose every value is optional, such as `Metadata`,
-  `Exposure` or `Lens`, starts from its empty `default()`, and a
-  `with_…` method sets each value. It has no separate builder type.
+- A record that may be empty, such as `Metadata`, `Exposure` or `Lens`,
+  starts from its empty `default()`, and a `with_…` method sets each
+  value. It has no separate builder type.
 - A record that may gain a value that cannot be copied is `Clone` and
   not `Copy`, even when every value it holds can be copied. Such a value
   would otherwise break callers. `Exposure`, `CameraSettings` and

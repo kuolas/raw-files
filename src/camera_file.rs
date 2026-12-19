@@ -321,9 +321,9 @@ impl<R: Read + Seek> CameraFile<R> {
     /// picture was taken, its exposure, the camera's settings, the lens,
     /// the orientation, the sizes and where the camera focused.
     ///
-    /// Reading it reads nothing from the file, so it never fails. A value
-    /// the file does not record, or records in a way that cannot be read,
-    /// is `None`.
+    /// Reading it reads nothing from the file, so it never fails.
+    /// [`Metadata`] says which parts are always there, and what `None`
+    /// means for the others.
     ///
     /// # Examples
     ///
