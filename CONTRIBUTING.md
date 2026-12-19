@@ -595,9 +595,13 @@ A few conventions:
   - A `to_…` conversion of a `Copy` value takes `self`, as
     `f64::to_degrees` does, and so does every `into_…` conversion. The
     guidelines' table of conversions says so (C-CONV).
-  - A method that gives its value back changed takes `self`, as every
-    `with_…` method and `Rational::reduced` do.
-  - `Size::area` takes `self` too, as a number's methods do: a `Size` is
+  - A `with_…` method takes `self` and returns the value changed, so that
+    calls chain. `Rational::reduced` and `SignedRational::reduced` take
+    `self` too, as `i32::abs` does.
+  - A `scaled_to` method takes `&self`, as `str::to_uppercase` does. A
+    caller scales the value as read once for each frame, so the method
+    leaves it with the caller.
+  - `Size::area` takes `self`, as a number's methods do: a `Size` is
     two numbers with public fields.
 - **A function that can refuse its arguments returns
   `Result<_, ValueError>`**, and its `# Errors` section lists the
