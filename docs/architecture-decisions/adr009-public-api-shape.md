@@ -2,11 +2,12 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 12, 2026-12-18
+- Revision: 13, 2026-12-19
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
   walk's cap #144; pixels as previews #302; changed defaults #308; the
-  lists of strips read #312; a record's text and order #343
+  lists of strips read #312; a record's text and order, which values are
+  records and how one grows #343
 
 ## Context
 
@@ -102,9 +103,10 @@ file or a picture file, a JPEG or a TIFF picture
   broken, the first in the function's documented order is returned.
 - A lookup, such as `Format::from_extension`, and a getter return
   `Option`: no value there is an answer, not a refusal.
-- Enums that may gain variants and records that may gain fields are
-  `#[non_exhaustive]`, and structs expose getters; only small fixed value
-  types such as `Size` have public fields.
+- Enums that may gain variants are `#[non_exhaustive]`. A record keeps its
+  fields private and gives each value through a getter, so it can gain a
+  value without breaking a caller. Only small fixed value types such as
+  `Size` have public fields.
 - A record that may be empty, such as `Metadata`, `Exposure` or `Lens`,
   starts from its empty `default()`, and a `with_…` method sets each
   value. It has no separate builder type.
@@ -128,16 +130,20 @@ file or a picture file, a JPEG or a TIFF picture
   not fit in an `i64`. `Direction` has no order because a bearing turns
   round to its start.
 - `Value` has no `Eq` or `Hash`. Its FLOAT and DOUBLE values are
-  floating-point numbers, and a NaN is not equal to itself.
+  floating-point numbers, and a NaN is not equal to itself. It has no
+  `PartialOrd` either: values of two types have no order between them,
+  and its fractions have none.
   Nor has it `Display`: std's docs advise a display adapter, such as
   `Path::display`, for a type with no one obvious text form, and
   `Value::display` is one.
-- A record gathers values that each mean something alone, as `Metadata`,
-  `Exposure` and `Preview` do. It has no `Display` and no `Ord`, since it
-  has no one text to show and no one order to sort by. A caller prints
-  and sorts by the values its getters give. A small value whose parts
-  make one thing, such as a `Size`, a `Point` or a `FirmwareVersion`, is
-  not a record.
+- A record gathers values that a caller reads one at a time, by a getter
+  of their own or by a key. `Metadata`, `Exposure` and `Preview` are
+  records, and so is `Xmp`. So are the settings of several values, such
+  as `Flash`, `Stabilization` and `Hdr`. A record has no `Display` and no
+  `Ord`, since it has no one text to show and no one order to sort by. A
+  caller prints and sorts by the values it gives. A small value whose
+  parts make one thing, such as a `Size`, a `Point`, a `DateTime` or a
+  `FirmwareVersion`, is not a record.
 - A value with no empty state that means anything, such as a `Size`, a
   `Point`, a `Flash` or a `WhiteBalanceFineTune`, has no `Default`.
 - `Limits` caps what a file could make large, long or deep:
@@ -260,6 +266,14 @@ Rejected:
   moved, or added before another, would change how a caller's list sorts.
 - **A `Display` that lists a record's values.** `Debug` prints that list
   already.
+- **A record as values that each mean something alone**, as before. The
+  mode of a `Flash` means nothing until it says whether it fired, and a
+  `Flash` has no one text and no one order either.
+- **`#[non_exhaustive]` on a record**, as `Limits` once had. Its fields
+  are private, so no caller could build it or match it by them, and the
+  attribute changed nothing.
+- **`PartialOrd` derived on `Value`.** It would order values of two types
+  by the order of the variants, which means nothing.
 - **A separate builder type**, as the builder pattern of the Rust API
   Guidelines has it (C-BUILDER). Every value of such a record is
   optional, so the empty record is already a valid start for every
