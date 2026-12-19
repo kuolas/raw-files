@@ -238,6 +238,18 @@ This group of values follows, read from the same directories:
 
 - what editing software, such as Nikon's, writes into the file.
 
+One more group waits for a camera file that records it. Exif 3.1 has
+four tags that say what the camera applied to the picture:
+
+- whether it corrected the distortion, the chromatic aberration and the
+  shading (DistortionCorrection, ChromaticAberrationCorrection and
+  ShadingCorrection);
+- whether it reduced the noise, and how strongly (NoiseReduction).
+
+No file I have measured records one. `CameraSettings` gives the makers'
+menu settings for the same things. Until a file records these tags,
+they have no getter: `CameraFile::entries` would give one as an entry.
+
 ### Focus points
 
 Where the camera focused, in coordinates that place it on a preview, to

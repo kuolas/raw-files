@@ -21,6 +21,11 @@ use std::fmt;
 /// - [`ShadingCompensation`](Self::ShadingCompensation), Sony's shading
 ///   compensation, one of its three [`LensCompensation`]s.
 ///
+/// It is the maker's menu setting, read from its MakerNote, and not Exif
+/// 3.1's ShadingCorrection
+/// ([`SHADING_CORRECTION`](crate::tags::exif::SHADING_CORRECTION)),
+/// which says whether the camera applied a correction.
+///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`name`](Self::name) the step's
 /// name, whichever maker's it is.
@@ -165,6 +170,11 @@ impl fmt::Display for VignetteControl {
 ///   auto distortion control;
 /// - [`DistortionCompensation`](Self::DistortionCompensation), Sony's
 ///   distortion compensation, one of its three [`LensCompensation`]s.
+///
+/// It is the maker's menu setting, read from its MakerNote, and not Exif
+/// 3.1's DistortionCorrection
+/// ([`DISTORTION_CORRECTION`](crate::tags::exif::DISTORTION_CORRECTION)),
+/// which says whether the camera applied a correction.
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`name`](Self::name) the choice's
