@@ -161,10 +161,11 @@ use crate::xmp::Xmp;
 ///     Some(Point { x: 4905, y: 2461 })
 /// );
 /// // The focus is a list of that one point, its primary.
-/// let points = metadata.focus_points().expect("a focus is a list of one point");
-/// assert_eq!(points.points().len(), 1);
+/// let points = metadata.focus_points();
+/// assert_eq!(points.map(|points| points.points().len()), Some(1));
+/// let primary = points.and_then(|points| points.primary());
 /// assert_eq!(
-///     points.primary().map(|point| point.center()),
+///     primary.map(|point| point.center()),
 ///     Some(Point { x: 4905, y: 2461 })
 /// );
 /// assert_eq!(metadata.camera().serial_number(), None);

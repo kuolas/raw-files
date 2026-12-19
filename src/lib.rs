@@ -189,6 +189,8 @@
 //!     Point, Size,
 //! };
 //!
+//! # fn main() -> Result<(), raw_files::ValueError> {
+//!
 //! /// A caption for the point the camera focused on, if the file names one.
 //! fn caption(metadata: &Metadata) -> Option<String> {
 //!     let points = metadata.focus_points()?;
@@ -205,8 +207,7 @@
 //!
 //! // A Nikon Z 9 records the position it focused at.
 //! let frame = Size { width: 8256, height: 5504 };
-//! let recorded = Focus::new(frame, Point { x: 4905, y: 2461 }, FocusOrigin::Recorded)
-//!     .expect("the center lies on the frame");
+//! let recorded = Focus::new(frame, Point { x: 4905, y: 2461 }, FocusOrigin::Recorded)?;
 //! let z9 = Metadata::default().with_focus(recorded);
 //! assert_eq!(caption(&z9).as_deref(), Some("Recorded: at (4905, 2461)"));
 //!
@@ -218,8 +219,7 @@
 //!     .with_size(Size { width: 164, height: 164 });
 //! let placed = FocusPoints::new(frame, FocusOrigin::Table)
 //!     .and_then(|points| points.with_point(point_38))
-//!     .and_then(|points| points.with_primary_index(0))
-//!     .expect("the point lies on the frame");
+//!     .and_then(|points| points.with_primary_index(0))?;
 //! let d600 = Metadata::default()
 //!     .with_focus_points(placed)
 //!     .with_camera_settings(
@@ -229,6 +229,8 @@
 //!     caption(&d600).as_deref(),
 //!     Some("Placed from a table: point 38 at (1812, 1705), Single point"),
 //! );
+//! # Ok(())
+//! # }
 //! ```
 //!
 //! Show how the camera was set, as a viewer's information panel does.

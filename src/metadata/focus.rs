@@ -1137,9 +1137,9 @@ impl FocusLayout {
 /// assert_eq!(layout.points().len(), 3);
 ///
 /// let on_preview = layout.scaled_to(Size { width: 984, height: 656 })?;
-/// let point = on_preview.point(38).expect("point 38 is on the preview");
-/// assert_eq!(point.center(), Point { x: 193, y: 252 });
-/// assert_eq!(point.size(), Size { width: 41, height: 41 });
+/// let point = on_preview.point(38);
+/// assert_eq!(point.map(|point| point.center()), Some(Point { x: 193, y: 252 }));
+/// assert_eq!(point.map(|point| point.size()), Some(Size { width: 41, height: 41 }));
 /// # Ok(())
 /// # }
 /// ```

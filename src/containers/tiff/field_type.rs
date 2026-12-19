@@ -34,11 +34,11 @@ use std::fmt;
 /// ```
 /// use raw_files::FieldType;
 ///
-/// let rational = FieldType::from_code(5).expect("code 5 is RATIONAL");
-/// assert_eq!(rational.to_string(), "RATIONAL");
+/// assert_eq!(FieldType::from_code(5), Some(FieldType::Rational));
+/// assert_eq!(FieldType::Rational.to_string(), "RATIONAL");
 /// // Three RATIONALs, such as GPS latitude's degrees, minutes and
 /// // seconds, take 24 bytes: too many to fit in the entry.
-/// assert_eq!(3 * rational.size(), 24);
+/// assert_eq!(3 * FieldType::Rational.size(), 24);
 /// assert_eq!(2 * FieldType::Short.size(), 4);
 /// ```
 #[non_exhaustive]
