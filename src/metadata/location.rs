@@ -479,7 +479,8 @@ impl Longitude {
 ///
 /// Two altitudes are equal when their side and their fraction are the
 /// same as recorded, as for [`Rational`]. There is no `Ord`; sort by
-/// [`to_meters`](Self::to_meters) to order by height.
+/// [`to_meters`](Self::to_meters) to order by height. There is no
+/// `Display` either: a program writes the height in the unit it shows.
 ///
 /// # Examples
 ///
@@ -559,7 +560,11 @@ impl Altitude {
 /// # Equality
 ///
 /// Two directions are equal when their north and their fraction are the
-/// same as recorded, as for [`Rational`]. There is no `Ord`.
+/// same as recorded, as for [`Rational`]. There is no `Ord`, since a
+/// bearing turns round to its start: 359° lies beside 0°, not at the far
+/// end from it. A program that needs an order sorts by the degrees,
+/// `direction.degrees().to_f64()`, among directions that count from one
+/// north. There is no `Display` either, as for [`Latitude`].
 ///
 /// # Examples
 ///
