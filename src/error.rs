@@ -37,7 +37,7 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 /// picture.
 ///
 /// [`kind()`](Error::kind) says what went wrong, by category, and
-/// [`offset()`](Error::offset) says where in the file, when that is known.
+/// [`offset()`](Error::offset) says where, when that is known.
 /// An error that came from the reader keeps the [`io::Error`] as its
 /// [`source()`](std::error::Error::source).
 ///
@@ -46,25 +46,36 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 ///
 /// # Examples
 ///
+/// Say what went wrong. An I/O error's own text does not say what the
+/// reader reported, so that is printed from its source:
+///
 /// ```
-/// use std::io::{self, Read};
+/// use std::error::Error as _;
+/// use std::io;
 ///
-/// use raw_files::{ErrorKind, Result};
+/// use raw_files::{CameraFile, Error, ErrorKind};
 ///
-/// fn first_byte(mut reader: impl Read) -> Result<u8> {
-///     let mut byte = [0];
-///     reader.read_exact(&mut byte)?;
-///     Ok(byte[0])
+/// fn describe(err: &Error) -> String {
+///     match (err.kind(), err.source()) {
+///         (ErrorKind::Io, Some(cause)) => format!("could not read the file: {cause}"),
+///         (ErrorKind::Malformed, _) => format!("the file is damaged: {err}"),
+///         _ => format!("cannot read this file: {err}"),
+///     }
 /// }
 ///
-/// let err = first_byte(io::empty()).unwrap_err();
-/// match err.kind() {
-///     ErrorKind::Io => println!("could not read the file: {err}"),
-///     ErrorKind::Malformed => println!("the file is damaged: {err}"),
-///     _ => println!("cannot read this file: {err}"),
-/// }
-/// assert_eq!(err.kind(), ErrorKind::Io);
+/// // `?` turns a reader's error into this one, as `from` does.
+/// let err = Error::from(io::Error::other("the card was removed"));
+/// assert_eq!(describe(&err), "could not read the file: the card was removed");
 /// assert_eq!(err.offset(), None);
+///
+/// // A TIFF header whose first directory starts at byte 8, where the
+/// // file ends.
+/// let err = CameraFile::from_bytes(b"II*\0\x08\0\0\0").unwrap_err();
+/// assert_eq!(
+///     describe(&err),
+///     "the file is damaged: data runs past the end of the file at byte 8",
+/// );
+/// assert_eq!(err.offset(), Some(8));
 /// ```
 // Boxed so that the error is one pointer wide and `Result<T>` stays small.
 pub struct Error(Box<Inner>);
@@ -132,6 +143,10 @@ pub enum ErrorKind {
     Io,
     /// The file is not a RAW file, a JPEG file or a TIFF picture that this
     /// version of raw-files recognizes.
+    ///
+    /// A JPEG file is of unknown format too when it has no frame header
+    /// that gives the picture's size, as one cut short before it. So is a
+    /// JPEG file whose picture is stored lossless.
     UnknownFormat,
     /// The file was recognized, but this variant of its format, or this
     /// feature of it, is not supported. This version of raw-files returns
@@ -188,8 +203,18 @@ impl Error {
         self.0.kind
     }
 
-    /// Returns the byte offset in the file where the problem was found, when
-    /// it is known.
+    /// Returns the byte offset where the problem was found, when it is
+    /// known. It counts in the bytes that were read: the file's, or those
+    /// given to [`Xmp::from_bytes`](crate::Xmp::from_bytes) or
+    /// [`Iim::from_bytes`](crate::Iim::from_bytes).
+    ///
+    /// - [`Malformed`](ErrorKind::Malformed) and
+    ///   [`LimitExceeded`](ErrorKind::LimitExceeded) give one.
+    /// - [`UnknownFormat`](ErrorKind::UnknownFormat) and
+    ///   [`Unsupported`](ErrorKind::Unsupported) give `None`: the error is
+    ///   about the whole file or record.
+    /// - [`Io`](ErrorKind::Io) gives one when the file ended before the
+    ///   length it had when it was opened. Otherwise it gives `None`.
     pub fn offset(&self) -> Option<u64> {
         self.0.offset
     }
