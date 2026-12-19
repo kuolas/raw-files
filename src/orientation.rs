@@ -67,6 +67,61 @@ use std::fmt;
 /// assert_eq!(en_francais(Orientation::NoTransforms), "aucun changement");
 /// ```
 ///
+/// # Turning a point with the picture
+///
+/// A point of the stored pixels, such as the center of a
+/// [`Focus`](crate::Focus), moves when a viewer turns the picture. Its new
+/// place comes from the same two parts, the turn first.
+///
+/// The point and the stored size must be of one frame. For a focus, the
+/// size is [`Focus::frame`](crate::Focus::frame), which may differ from the
+/// image size. To turn it on a preview, place it there with
+/// [`Focus::scaled_to`](crate::Focus::scaled_to) first, and give the
+/// preview's size:
+///
+/// ```
+/// use raw_files::{Orientation, Point, Size};
+///
+/// /// Where `point`, which lies on the stored picture, is on the upright one.
+/// fn upright(point: Point, stored: Size, orientation: Orientation) -> Point {
+///     let Point { x, y } = point;
+///     let Size { width, height } = stored;
+///     let (x, y) = match orientation.rotation_degrees() {
+///         90 => (height - y, x),
+///         180 => (width - x, height - y),
+///         270 => (y, width - x),
+///         _ => (x, y),
+///     };
+///     // The mirror acts on the turned picture, so across its width.
+///     let width = if orientation.swaps_dimensions() { height } else { width };
+///     let x = if orientation.is_mirrored() { width - x } else { x };
+///     Point { x, y }
+/// }
+///
+/// // Near the top-left corner of a stored picture of 60x40 pixels.
+/// let (point, stored) = (Point { x: 10, y: 5 }, Size { width: 60, height: 40 });
+/// let turned = |orientation| {
+///     let Point { x, y } = upright(point, stored, orientation);
+///     (x, y)
+/// };
+/// // These four keep the size, 60x40.
+/// assert_eq!(turned(Orientation::NoTransforms), (10, 5));
+/// assert_eq!(turned(Orientation::FlipHorizontal), (50, 5));
+/// assert_eq!(turned(Orientation::Rotate180), (50, 35));
+/// assert_eq!(turned(Orientation::FlipVertical), (10, 35));
+/// // These four stand the picture on its side, 40x60.
+/// assert_eq!(turned(Orientation::Rotate90FlipH), (5, 10));
+/// assert_eq!(turned(Orientation::Rotate90), (35, 10));
+/// assert_eq!(turned(Orientation::Rotate270FlipH), (35, 50));
+/// assert_eq!(turned(Orientation::Rotate270), (5, 50));
+/// ```
+///
+/// A [`Point`](crate::Point) holds its distances from the left and top
+/// edges, so one at x from the left is at `width - x` from the right. For
+/// the column of a pixel, which counts from 0, it is `width - 1 - x`. A focus
+/// area turns with its center, and its width and height change places when
+/// [`swaps_dimensions`](Self::swaps_dimensions) says so.
+///
 /// # Examples
 ///
 /// ```
