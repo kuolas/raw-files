@@ -92,7 +92,7 @@
 //! holds no raw size, it gives large for a body the table says offers no
 //! raw sizes.
 //!
-//! On Sony files five settings are `None`:
+//! On Sony files six settings are `None`:
 //!
 //! - the image area: Sony records its APS-C capture setting, not the area
 //!   the picture uses;
@@ -101,7 +101,8 @@
 //! - AF fine-tune: Sony keeps its AF micro adjustment in blocks raw-files
 //!   does not read, or in an enciphered one that no file can check;
 //! - daylight saving time: Sony records none in a plain tag;
-//! - the JPEG compression: it is a setting of Nikon's alone.
+//! - the JPEG compression: it is a setting of Nikon's alone;
+//! - the diffraction compensation: Sony records no such setting.
 //!
 //! A program that uses raw-files can build these values for its own
 //! tests, without a camera file: [`CameraSettings`], [`WhiteBalance`],
@@ -156,18 +157,63 @@ use white_balance::WhiteBalance;
 
 use crate::rational::SignedRational;
 
-/// How the camera was set for a picture: its white balance, exposure
-/// program, metering mode, flash, shutter, image area, raw image size,
-/// color space, focus mode, AF-area mode, AF fine-tune, stabilization, auto
-/// ISO, exposure fine-tuning, release mode, bracketing, daylight saving
-/// time, raw bit depth and compression, JPEG quality and compression, the
-/// directions of contrast, saturation and sharpness it processed the
-/// picture in, the scene capture type, custom rendering, gain control, the
-/// maker's picture style, dynamic range optimization and high dynamic
-/// range setting, the noise reductions, the vignetting and distortion
-/// corrections, the chromatic aberration compensation, the diffraction
-/// compensation, and the scene, for a viewer's information panel beside
-/// the exposure.
+/// How the camera was set for a picture: what a viewer's information panel
+/// shows beside the exposure.
+///
+/// Each setting has a getter. The white balance is always there, with each
+/// of its parts optional. Every other getter returns an `Option` of its
+/// type, or of a reference to it:
+///
+/// | Setting | Getter | Type |
+/// |---|---|---|
+/// | The white balance, with its color temperature and fine-tuning | [`white_balance`](Self::white_balance) | [`WhiteBalance`] |
+/// | The exposure program, such as aperture priority | [`exposure_program`](Self::exposure_program) | [`ExposureProgram`] |
+/// | The metering mode | [`metering_mode`](Self::metering_mode) | [`MeteringMode`] |
+/// | The flash: whether it fired, and how | [`flash`](Self::flash) | [`Flash`] |
+/// | The shutter used, such as electronic | [`shutter`](Self::shutter) | [`Shutter`] |
+/// | Sony's electronic front curtain setting | [`electronic_front_curtain_setting`](Self::electronic_front_curtain_setting) | `bool` |
+/// | The image area, such as full frame or an APS-C crop | [`image_area`](Self::image_area) | [`ImageArea`] |
+/// | Sony's APS-C capture setting | [`aps_c_capture_setting`](Self::aps_c_capture_setting) | [`ApsCCapture`] |
+/// | The raw image size, such as large | [`raw_image_size`](Self::raw_image_size) | [`RawImageSize`] |
+/// | The color space | [`color_space`](Self::color_space) | [`ColorSpace`] |
+/// | The focus mode | [`focus_mode`](Self::focus_mode) | [`FocusMode`] |
+/// | The AF-area mode | [`focus_area_mode`](Self::focus_area_mode) | [`FocusAreaMode`] |
+/// | AF fine-tune | [`af_fine_tune`](Self::af_fine_tune) | [`AfFineTune`] |
+/// | The stabilization | [`stabilization`](Self::stabilization) | [`Stabilization`] |
+/// | Auto ISO | [`auto_iso`](Self::auto_iso) | `bool` |
+/// | The fine-tuning of the metering, in EV | [`exposure_fine_tune`](Self::exposure_fine_tune) | [`SignedRational`] |
+/// | The release mode, such as continuous | [`release_mode`](Self::release_mode) | [`ReleaseMode`] |
+/// | Bracketing | [`bracketing`](Self::bracketing) | [`Bracketing`] |
+/// | Daylight saving time on the camera's clock | [`daylight_saving_time`](Self::daylight_saving_time) | `bool` |
+/// | The bits of each raw sample | [`raw_bit_depth`](Self::raw_bit_depth) | `u32` |
+/// | How the raw data is compressed | [`raw_compression`](Self::raw_compression) | [`RawCompression`] |
+/// | The JPEG's quality step | [`jpeg_quality`](Self::jpeg_quality) | [`JpegQuality`] |
+/// | Nikon's JPEG compression, for an even size or the best quality | [`jpeg_compression`](Self::jpeg_compression) | [`JpegCompression`] |
+/// | The direction of the contrast processing | [`contrast`](Self::contrast) | [`Contrast`] |
+/// | The direction of the saturation processing | [`saturation`](Self::saturation) | [`Saturation`] |
+/// | The direction of the sharpness processing | [`sharpness`](Self::sharpness) | [`Sharpness`] |
+/// | Exif's type of scene, such as a portrait | [`scene_capture_type`](Self::scene_capture_type) | [`SceneCaptureType`] |
+/// | Whether the picture was processed in a custom way | [`custom_rendered`](Self::custom_rendered) | `bool` |
+/// | The gain adjustment | [`gain_control`](Self::gain_control) | [`GainControl`] |
+/// | The maker's picture style, such as a Picture Control | [`picture_style`](Self::picture_style) | [`PictureStyle`] |
+/// | The dynamic range optimization, such as Active D-Lighting | [`dynamic_range_optimization`](Self::dynamic_range_optimization) | [`DynamicRangeOptimization`] |
+/// | The high dynamic range setting | [`high_dynamic_range`](Self::high_dynamic_range) | [`HighDynamicRange`] |
+/// | The high ISO noise reduction | [`high_iso_noise_reduction`](Self::high_iso_noise_reduction) | [`HighIsoNoiseReduction`] |
+/// | The long exposure noise reduction | [`long_exposure_noise_reduction`](Self::long_exposure_noise_reduction) | `bool` |
+/// | Sony's multi-frame noise reduction | [`multi_frame_noise_reduction`](Self::multi_frame_noise_reduction) | `bool` |
+/// | The vignetting correction | [`vignetting_correction`](Self::vignetting_correction) | [`VignettingCorrection`] |
+/// | The distortion correction | [`distortion_correction`](Self::distortion_correction) | [`DistortionCorrection`] |
+/// | Sony's chromatic aberration compensation | [`chromatic_aberration_compensation`](Self::chromatic_aberration_compensation) | [`LensCompensation`] |
+/// | Nikon's diffraction compensation | [`diffraction_compensation`](Self::diffraction_compensation) | `bool` |
+/// | The scene the camera was set to, or its auto mode | [`scene`](Self::scene) | [`Scene`] |
+///
+/// A setting that is on or off is an `Option<bool>`, as
+/// [`auto_iso`](Self::auto_iso) and
+/// [`diffraction_compensation`](Self::diffraction_compensation) are. It is
+/// an enum where its menu has or may have a third value, as [`ApsCCapture`],
+/// or where its values are not on and off, as [`LensCompensation`]. Where
+/// the setting has parts of its own, it is a struct built by `on()` and
+/// `off()`, as [`Stabilization`] and [`AfFineTune`].
 ///
 /// Every value is `None` when the file does not record it or records it in
 /// a way that cannot be read, such as a code that no variant names. A
@@ -186,11 +232,11 @@ use crate::rational::SignedRational;
 /// enciphers, auto ISO from another, and Nikon's diffraction compensation
 /// from a record Nikon encrypts; the image area, the raw image size, AF
 /// fine-tune, daylight saving time, the JPEG compression and the
-/// diffraction compensation are `None` for every Sony file; the APS-C capture setting and the electronic
-/// front curtain setting, the multi-frame noise reduction and the chromatic
-/// aberration compensation for every Nikon file. A Nikon file's long exposure
-/// noise reduction is never `Some(false)`. Each getter says where its value
-/// comes from.
+/// diffraction compensation are `None` for every Sony file; the APS-C
+/// capture setting and the electronic front curtain setting, the
+/// multi-frame noise reduction and the chromatic aberration compensation
+/// for every Nikon file. A Nikon file's long exposure noise reduction is
+/// never `Some(false)`. Each getter says where its value comes from.
 ///
 /// `CameraSettings::default()` is the empty record, with every value
 /// `None` and an empty [`WhiteBalance`]. A caller's tests start from it and
