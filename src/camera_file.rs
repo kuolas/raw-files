@@ -649,9 +649,9 @@ impl<R: Read + Seek> CameraFile<R> {
     }
 }
 
-/// Shows the format, the previews, the metadata and the number of
-/// entries; never the reader, which need not be `Debug`, nor each entry,
-/// which would bury the rest.
+/// Shows the format, the previews, the metadata, the number of entries and
+/// the limits the file is read under. It never shows the reader, which need
+/// not be `Debug`, nor each entry, which would bury the rest.
 impl<R> fmt::Debug for CameraFile<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CameraFile")
@@ -659,6 +659,7 @@ impl<R> fmt::Debug for CameraFile<R> {
             .field("previews", &self.previews)
             .field("metadata", &self.metadata)
             .field("entries", &self.entries.len())
+            .field("limits", &self.limits)
             .finish_non_exhaustive()
     }
 }
