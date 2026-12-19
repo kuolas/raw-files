@@ -223,6 +223,23 @@ fn values_are_read_to_the_limit_and_no_further() {
         err.to_string()
             .starts_with("the XMP packet gives more values than the limit")
     );
+    // The offset is of the element that gives the value too many, whether
+    // as its text or as its attribute.
+    let start = |tag: &str| text.find(tag).and_then(|at| u64::try_from(at).ok());
+    assert_eq!(err.offset(), start("<dc:format>"));
+    let one = Limits::default().with_max_xmp_values(1);
+    let err = Xmp::read(text.as_bytes(), &one).expect_err("past the limit");
+    assert_eq!(err.offset(), start("<rdf:Description"));
+    // An array is a value too, counted after its items, at the element
+    // that holds it.
+    let text = packet(
+        "<rdf:Description><dc:subject><rdf:Bag><rdf:li>a</rdf:li><rdf:li>b</rdf:li></rdf:Bag></dc:subject></rdf:Description>",
+    );
+    let err = Xmp::read(text.as_bytes(), &past).expect_err("past the limit");
+    let start = text
+        .find("<dc:subject>")
+        .and_then(|at| u64::try_from(at).ok());
+    assert_eq!(err.offset(), start);
     // A repeated property counts, though it is left out.
     let repeated = packet("<rdf:Description xmp:Rating='1'/><rdf:Description xmp:Rating='2'/>");
     let one = Limits::default().with_max_xmp_values(1);

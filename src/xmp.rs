@@ -157,7 +157,9 @@ impl Xmp {
     /// - [`Io`](crate::ErrorKind::Io) when the file cannot be opened or
     ///   read.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) when the file
-    ///   is longer than [`Limits::max_value_bytes`].
+    ///   is longer than [`Limits::max_value_bytes`]. The error's
+    ///   [`offset`](crate::Error::offset) is the limit itself, the place
+    ///   of the first byte too many.
     /// - Otherwise as for [`from_bytes`](Self::from_bytes).
     ///
     /// # Examples
@@ -219,7 +221,12 @@ impl Xmp {
     ///   [`offset`](crate::Error::offset) where in `bytes` it starts.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) when the XML
     ///   nests deeper than [`Limits::max_xml_depth`], or the packet gives
-    ///   more values than [`Limits::max_xmp_values`].
+    ///   more values than [`Limits::max_xmp_values`]. The error's
+    ///   [`offset`](crate::Error::offset) is where in `bytes` an element's
+    ///   start tag begins. That element is the first to nest too deep, or
+    ///   the one that gives the first value too many. An array or a
+    ///   structure is a value too, counted after its items or fields, at
+    ///   the element that holds it.
     ///
     /// # Examples
     ///
@@ -259,7 +266,9 @@ impl Xmp {
     ///
     /// - [`Io`](crate::ErrorKind::Io) when `reader` fails.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) when `reader`
-    ///   gives more than [`Limits::max_value_bytes`].
+    ///   gives more than [`Limits::max_value_bytes`]. The error's
+    ///   [`offset`](crate::Error::offset) is the limit itself, the place
+    ///   of the first byte too many, counted from where `reader` started.
     /// - Otherwise as for [`from_bytes`](Self::from_bytes).
     ///
     /// # Examples
