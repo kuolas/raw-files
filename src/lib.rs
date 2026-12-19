@@ -122,7 +122,9 @@
 //! ```
 //!
 //! Print when a picture was taken, with which camera and lens, and at what
-//! exposure. Each value is optional, so each is handled on its own:
+//! ISO. Each value is optional, so each is handled on its own. The example
+//! of [`Exposure`] prints the exposure time, the f-number and the exposure
+//! bias as a person reads them:
 //!
 //! ```no_run
 //! use raw_files::CameraFile;
@@ -139,13 +141,8 @@
 //! if let Some(name) = metadata.lens().display_name() {
 //!     println!("lens: {name}");
 //! }
-//! let exposure = metadata.exposure();
-//! if let (Some(time), Some(f_number), Some(iso)) = (
-//!     exposure.exposure_time(),
-//!     exposure.f_number(),
-//!     exposure.iso(),
-//! ) {
-//!     println!("{} s at f/{}, ISO {iso}", time.reduced(), f_number.to_f64());
+//! if let Some(iso) = metadata.exposure().iso() {
+//!     println!("ISO {iso}");
 //! }
 //! # Ok(())
 //! # }
