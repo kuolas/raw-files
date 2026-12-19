@@ -1418,6 +1418,10 @@ does. An entry that can break a caller opens with **Breaking:**.
   the arm.
 - The `Debug` form of `CameraFile` shows the limits the file is read under
   ([#343](https://github.com/kuolas/raw-files/issues/343)).
+- The `Debug` form of `DateTime` names its digits `subsecond_digits`, as
+  the getter is named
+  ([#343](https://github.com/kuolas/raw-files/issues/343)). It wrote
+  `subsec_digits`.
 
 ### Fixed
 
