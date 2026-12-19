@@ -1273,6 +1273,19 @@ does. An entry that can break a caller opens with **Breaking:**.
 
   Code that only compares the text still writes `as_deref`, as in
   `value.to_text().as_deref() == Some("SONY")`.
+- **Breaking:** the getters of `Limits`, such as `Limits::max_ifds`, take
+  `&self` again, where 0.10.0 made them take `self`
+  ([#343](https://github.com/kuolas/raw-files/issues/343)). The getters
+  of the other structs take `&self`, and `Limits` now follows them. It is
+  still `Copy`. A method call, `limits.max_ifds()`, compiles as before.
+  Only a getter named by its path changes, back to the form 0.9.0 had:
+
+  ```rust
+  // 0.10.0
+  let caps: Vec<u32> = all_limits.iter().copied().map(Limits::max_ifds).collect();
+  // 0.11.0
+  let caps: Vec<u32> = all_limits.iter().map(Limits::max_ifds).collect();
+  ```
 - `Limits::default()` lets one preview take 256 MiB, where it let one
   take 128 MiB
   ([#302](https://github.com/kuolas/raw-files/issues/302)). A TIFF
