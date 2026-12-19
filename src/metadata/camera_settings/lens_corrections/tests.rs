@@ -71,17 +71,6 @@ fn all_auto_distortion_controls() -> [AutoDistortionControl; 3] {
     all
 }
 
-fn all_diffraction_compensations() -> [DiffractionCompensation; 2] {
-    use DiffractionCompensation::*;
-    let all = [Off, On];
-    for setting in all {
-        match setting {
-            Off | On => {}
-        }
-    }
-    all
-}
-
 fn all_lens_compensations() -> [LensCompensation; 2] {
     use LensCompensation::*;
     let all = [Off, Auto];
@@ -112,11 +101,6 @@ fn every_name_is_the_one_documented_and_display_writes_it() {
         LensCompensation::name,
         &["Off", "Auto"],
     );
-    assert_names(
-        &all_diffraction_compensations(),
-        DiffractionCompensation::name,
-        &["Off", "On"],
-    );
 }
 
 #[test]
@@ -126,5 +110,4 @@ fn every_enum_orders_as_its_variants_are_listed() {
     assert_ordered(&all_vignette_controls());
     assert_ordered(&all_auto_distortion_controls());
     assert_ordered(&all_lens_compensations());
-    assert_ordered(&all_diffraction_compensations());
 }

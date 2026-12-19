@@ -3884,7 +3884,7 @@ lens's firmware by a program of its own, and the menu settings on
 | A Z lens's firmware | 81 |
 | The menu settings, from ShotInfo's menu block | 18: 3 Z 8, 3 Z 9 and 12 Z6III, all at 01.00; none left out at the gate or by the check ([section 7](#7-lensdata-and-shotinfo)) |
 | The menu settings, from the plain 0x004E | 68, of 12 bodies ([section 8.12](#812-menu-settings)) |
-| Diffraction compensation, from the menu block | 18, each On |
+| Diffraction compensation, from the menu block | 18, each on |
 
 ### 12.5 What the view leaves out
 

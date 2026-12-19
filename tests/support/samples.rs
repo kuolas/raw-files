@@ -25,17 +25,16 @@ use std::path::{Path, PathBuf};
 
 use raw_files::{
     ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, Bracketing,
-    Camera, CameraFile, ColorSpace, Contrast, DRangeOptimizer, DiffractionCompensation, Directory,
-    DistortionCorrection, DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType,
-    FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync, FluorescentLamp,
-    FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
-    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
-    ImageArea, IptcCore, JpegCompression, JpegQuality, LensCompensation, LensIdentifier, Make,
-    MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Orientation, PictureControlValue,
-    PictureStyle, Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImageSize,
-    ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter,
-    SignedRational, Size, StabilizationMode, VignetteControl, VignettingCorrection,
-    WhiteBalanceMode,
+    Camera, CameraFile, ColorSpace, Contrast, DRangeOptimizer, Directory, DistortionCorrection,
+    DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType, FirmwareVersion, FlashControl,
+    FlashMode, FlashSource, FlashSync, FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode,
+    FocusOrigin, Format, GainControl, HdrExposureDifferential, HdrSmoothing, HdrStrength,
+    HighDynamicRange, HighIsoNoiseReduction, ImageArea, IptcCore, JpegCompression, JpegQuality,
+    LensCompensation, LensIdentifier, Make, MenuItem, MenuSettingOrigin, Metadata, MeteringMode,
+    Orientation, PictureControlValue, PictureStyle, Point, Preview, PreviewFormat, Rating,
+    Rational, RawCompression, RawImageSize, ReleaseMode, Saturation, Scene, SceneCaptureType,
+    SceneSelection, Sharpness, Shutter, SignedRational, Size, StabilizationMode, VignetteControl,
+    VignettingCorrection, WhiteBalanceMode,
 };
 
 /// The path of the sample file `name`, or `None`, with a note on stderr,
@@ -502,8 +501,8 @@ pub struct SampleAngles {
 }
 
 /// Whether the diffraction compensation that `metadata` gives agrees
-/// with its list of menu settings, which it is read from: `Off` where the
-/// list's item holds 0, `On` where it holds 1, both read from a menu
+/// with its list of menu settings, which it is read from: off where the
+/// list's item holds 0, on where it holds 1, both read from a menu
 /// block, and `None` where the list holds another code, no such item, or
 /// the item from another place, which counts its codes apart.
 pub fn diffraction_agrees(metadata: &Metadata) -> bool {
@@ -513,8 +512,8 @@ pub fn diffraction_agrees(metadata: &Metadata) -> bool {
         .filter(|setting| setting.origin() == MenuSettingOrigin::MenuBlock)
         .map(|setting| setting.value());
     let from_list = match item {
-        Some(0) => Some(DiffractionCompensation::Off),
-        Some(1) => Some(DiffractionCompensation::On),
+        Some(0) => Some(false),
+        Some(1) => Some(true),
         _ => None,
     };
     metadata.camera_settings().diffraction_compensation() == from_list
@@ -772,7 +771,7 @@ pub struct SampleSettings {
     pub vignetting_correction: Option<VignettingCorrection>,
     pub distortion_correction: Option<DistortionCorrection>,
     pub chromatic_aberration_compensation: Option<LensCompensation>,
-    pub diffraction_compensation: Option<DiffractionCompensation>,
+    pub diffraction_compensation: Option<bool>,
     pub scene: Option<SampleScene>,
 }
 

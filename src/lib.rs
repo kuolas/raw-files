@@ -528,8 +528,8 @@ pub use metadata::camera_settings::image_quality::{
     ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize,
 };
 pub use metadata::camera_settings::lens_corrections::{
-    AutoDistortionControl, DiffractionCompensation, DistortionCorrection, LensCompensation,
-    VignetteControl, VignettingCorrection,
+    AutoDistortionControl, DistortionCorrection, LensCompensation, VignetteControl,
+    VignettingCorrection,
 };
 pub use metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
 pub use metadata::camera_settings::picture_style::{

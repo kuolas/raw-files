@@ -383,9 +383,8 @@ use focus::FocusTally;
 use iim::IimTally;
 use metadata::{AUTHORSHIP_TEXTS, LENS_TEXT_SOURCES, LOCATION_PARTS, MetadataTally};
 use raw_files::{
-    ApsCCapture, Camera, CameraFile, CameraSettings, DateTime, DiffractionCompensation, Format,
-    Lens, MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings, Metadata, Orientation,
-    PreviewFormat, Rational, Size,
+    ApsCCapture, Camera, CameraFile, CameraSettings, DateTime, Format, Lens, MenuItem, MenuSetting,
+    MenuSettingOrigin, MenuSettings, Metadata, Orientation, PreviewFormat, Rational, Size,
 };
 use settings::SettingsTally;
 use state::{MIN_TURNED, StateTally, TURNED_PER_DISAGREEMENT};
@@ -763,7 +762,7 @@ impl Tally {
              files whose diffraction compensation disagrees with their menu settings: {}",
             menu.diffraction
                 .iter()
-                .map(|(setting, files)| format!("{setting}: {files}"))
+                .map(|(&on, files)| format!("{}: {files}", if on { "on" } else { "off" }))
                 .collect::<Vec<_>>()
                 .join(", "),
             menu.diffraction_bodies.len(),
@@ -1675,9 +1674,7 @@ fn the_output_holds_no_text_a_file_records() {
             1,
             MenuSettingOrigin::MenuBlock,
         )))
-        .with_camera_settings(
-            CameraSettings::default().with_diffraction_compensation(DiffractionCompensation::On),
-        );
+        .with_camera_settings(CameraSettings::default().with_diffraction_compensation(true));
     let z9 = |count| file("NIKON CORPORATION", "NIKON Z 9", count);
     let mut tally = Tally::default();
     for metadata in [sony, nikon, z9(3), z9(4)] {
@@ -1716,7 +1713,7 @@ fn the_output_holds_no_text_a_file_records() {
         "Sony files with auto ISO: 1, of which on: 1, bodies: 1",
         "files with an APS-C capture setting: 1, of which on: 1, \
          by setting and raw width: {on 3936: 1}, bodies: 1",
-        "files with a diffraction compensation, by setting: {On: 1}, bodies: 1,",
+        "files with a diffraction compensation, by setting: {on: 1}, bodies: 1,",
         "menu blocks, files read / left out / with no list: 0 / 2 / 0, \
          pairs of body and firmware: 1",
         "Nikon: 2 cameras, 0 of at least 20 steps, 1 rises",

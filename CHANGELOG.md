@@ -1010,9 +1010,9 @@ does. An entry that can break a caller opens with **Breaking:**.
     whose block passes takes its list from the block alone.
   - Interval and Intervals×shots/interval, each held in two or three
     numbers, are not read.
-- `CameraSettings::diffraction_compensation` gives Nikon's diffraction
-  compensation as a new `DiffractionCompensation`, `Off` or `On`, and
-  `with_diffraction_compensation` sets one
+- `CameraSettings::diffraction_compensation` says whether Nikon's
+  diffraction compensation was on, as an `Option<bool>`, and
+  `with_diffraction_compensation` sets it
   ([#247](https://github.com/kuolas/raw-files/issues/247)). The camera
   set to it reduces the softening that diffraction brings at small
   apertures.
@@ -1020,10 +1020,10 @@ does. An entry that can break a caller opens with **Breaking:**.
     Diffraction compensation, so the two agree: on the Z 9 at firmware
     01.00 and 05.30, and the Z 8 and the Z6III at 01.00, where the
     block passes its checks. Every measured file whose block is read
-    gives `On`.
+    gives `Some(true)`.
   - No plain tag records it, nor 0x004E. A file whose block is not
-    read gives `None`, never `Off`: one of another firmware, or whose
-    block fails its checks; the D6, whose record of it no check of
+    read gives `None`, never `Some(false)`: one of another firmware, or
+    whose block fails its checks; the D6, whose record of it no check of
     files supports yet; and the other Z bodies.
 - TIFF pictures open, as `Format::Tiff`: the uncompressed pictures some
   cameras write in place of a JPEG, and editors' exports

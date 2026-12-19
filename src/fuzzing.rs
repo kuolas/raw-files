@@ -826,9 +826,7 @@ fn read_metadata(metadata: &Metadata) {
     let _ = settings
         .chromatic_aberration_compensation()
         .map(|compensation| compensation.to_string());
-    let _ = settings
-        .diffraction_compensation()
-        .map(|setting| setting.to_string());
+    let _ = settings.diffraction_compensation();
     if let Some(scene) = settings.scene() {
         read_scene(scene);
     }

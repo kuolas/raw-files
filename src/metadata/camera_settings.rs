@@ -146,9 +146,7 @@ use focusing::{AfFineTune, FocusAreaMode, FocusMode};
 use high_dynamic_range::HighDynamicRange;
 use image_area::{ApsCCapture, ImageArea};
 use image_quality::{ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize};
-use lens_corrections::{
-    DiffractionCompensation, DistortionCorrection, LensCompensation, VignettingCorrection,
-};
+use lens_corrections::{DistortionCorrection, LensCompensation, VignettingCorrection};
 use noise_reduction::HighIsoNoiseReduction;
 use picture_style::PictureStyle;
 use scene::Scene;
@@ -297,7 +295,7 @@ pub struct CameraSettings {
     pub(crate) vignetting_correction: Option<VignettingCorrection>,
     pub(crate) distortion_correction: Option<DistortionCorrection>,
     pub(crate) chromatic_aberration_compensation: Option<LensCompensation>,
-    pub(crate) diffraction_compensation: Option<DiffractionCompensation>,
+    pub(crate) diffraction_compensation: Option<bool>,
     pub(crate) scene: Option<Scene>,
 }
 
@@ -1856,9 +1854,11 @@ impl CameraSettings {
     }
 
     /// Whether Nikon's camera reduced the softening that diffraction
-    /// brings at small apertures, high f-numbers: its photo shooting
-    /// menu's Diffraction compensation, such as
-    /// [`On`](DiffractionCompensation::On). Sony records no such setting.
+    /// brings at small apertures, high f-numbers: `Some(true)` when its
+    /// photo shooting menu's Diffraction compensation was on, `Some(false)`
+    /// when it was off. Sony records no such setting. The video recording
+    /// menu has the same setting, with the same value, as the Z 9's
+    /// Reference Guide says.
     ///
     /// Read from the menu block of a Z body's ShotInfo, a block of Nikon's
     /// MakerNote that Nikon encrypts, from the byte that
@@ -1866,13 +1866,11 @@ impl CameraSettings {
     /// as its [`MenuItem::DiffractionCompensation`](crate::MenuItem::DiffractionCompensation)
     /// item: on the Z 9 at firmware 01.00 and 05.30, the Z 8 at 01.00 and
     /// the Z6III at 01.00, where the block passes the checks that list
-    /// says. 0 is [`Off`](DiffractionCompensation::Off) and 1
-    /// [`On`](DiffractionCompensation::On), the Z 9's Reference Guide's
-    /// OFF and ON, as ExifTool's documentation lists them. The list's
+    /// says. 0 is off and 1 on, the Z 9's Reference Guide's OFF and ON, as
+    /// ExifTool's documentation lists them. The list's
     /// [`value_name`](crate::MenuSetting::value_name) gives the guide's
-    /// words, OFF and ON; `name()` writes them as the other two-valued
-    /// settings are written. Every measured
-    /// file whose block is read holds 1. No plain tag records the setting.
+    /// words. Every measured file whose block is read holds 1. No plain tag
+    /// records the setting.
     ///
     /// `None` when:
     ///
@@ -1891,18 +1889,19 @@ impl CameraSettings {
     /// # Examples
     ///
     /// ```no_run
-    /// use raw_files::{CameraFile, DiffractionCompensation};
+    /// use raw_files::CameraFile;
     ///
     /// # fn main() -> raw_files::Result<()> {
     /// let file = CameraFile::open("photo.nef")?;
     /// let settings = file.metadata().camera_settings();
-    /// if settings.diffraction_compensation() == Some(DiffractionCompensation::On) {
+    /// if settings.diffraction_compensation() == Some(true) {
     ///     println!("diffraction compensated");
     /// }
     /// # Ok(())
     /// # }
     /// ```
-    pub fn diffraction_compensation(&self) -> Option<DiffractionCompensation> {
+    #[must_use]
+    pub fn diffraction_compensation(&self) -> Option<bool> {
         self.diffraction_compensation
     }
 
@@ -2302,12 +2301,13 @@ impl CameraSettings {
         self
     }
 
-    /// Sets Nikon's diffraction compensation, in place of any set before;
+    /// Sets whether Nikon's diffraction compensation was on, in place of any
+    /// value set before;
     /// [`diffraction_compensation`](Self::diffraction_compensation) reads
     /// it.
     #[must_use]
-    pub fn with_diffraction_compensation(mut self, setting: DiffractionCompensation) -> Self {
-        self.diffraction_compensation = Some(setting);
+    pub fn with_diffraction_compensation(mut self, on: bool) -> Self {
+        self.diffraction_compensation = Some(on);
         self
     }
 
