@@ -82,16 +82,23 @@ use crate::datetime::DateTime;
 /// # Ok::<(), raw_files::Error>(())
 /// ```
 ///
-/// A program's tests build the values of a picture:
+/// A program's tests build the values of a picture. A text is given as it
+/// is where it has one language, and as a [`LanguageAlternative`] where it
+/// has more:
 ///
 /// ```
 /// use raw_files::{IptcCore, LanguageAlternative};
 ///
+/// let title = LanguageAlternative::new("Impression, Sunrise")
+///     .with_text("fr", "Impression, soleil levant");
 /// let iptc = IptcCore::default()
+///     .with_title(title)
 ///     .with_creators(["Claude Monet"])
-///     .with_copyright_notice(LanguageAlternative::new("Public domain"))
+///     .with_copyright_notice("Public domain")
 ///     .with_city("Le Havre");
 /// assert_eq!(iptc.creators(), ["Claude Monet"]);
+/// let notice = iptc.copyright_notice().map(|notice| notice.default_text());
+/// assert_eq!(notice, Some("Public domain"));
 /// assert_eq!(iptc.city(), Some("Le Havre"));
 /// assert!(iptc.keywords().is_empty());
 /// ```
@@ -401,16 +408,16 @@ impl IptcCore {
 
     /// Sets the title that [`title`](Self::title) gives.
     #[must_use]
-    pub fn with_title(mut self, title: LanguageAlternative) -> Self {
-        self.title = Some(title);
+    pub fn with_title(mut self, title: impl Into<LanguageAlternative>) -> Self {
+        self.title = Some(title.into());
         self
     }
 
     /// Sets the description that [`description`](Self::description)
     /// gives.
     #[must_use]
-    pub fn with_description(mut self, description: LanguageAlternative) -> Self {
-        self.description = Some(description);
+    pub fn with_description(mut self, description: impl Into<LanguageAlternative>) -> Self {
+        self.description = Some(description.into());
         self
     }
 
@@ -433,8 +440,8 @@ impl IptcCore {
     /// Sets the copyright notice that
     /// [`copyright_notice`](Self::copyright_notice) gives.
     #[must_use]
-    pub fn with_copyright_notice(mut self, notice: LanguageAlternative) -> Self {
-        self.copyright_notice = Some(notice);
+    pub fn with_copyright_notice(mut self, notice: impl Into<LanguageAlternative>) -> Self {
+        self.copyright_notice = Some(notice.into());
         self
     }
 
@@ -510,8 +517,8 @@ impl IptcCore {
     /// Sets the terms that
     /// [`rights_usage_terms`](Self::rights_usage_terms) gives.
     #[must_use]
-    pub fn with_rights_usage_terms(mut self, terms: LanguageAlternative) -> Self {
-        self.rights_usage_terms = Some(terms);
+    pub fn with_rights_usage_terms(mut self, terms: impl Into<LanguageAlternative>) -> Self {
+        self.rights_usage_terms = Some(terms.into());
         self
     }
 
@@ -581,16 +588,16 @@ impl IptcCore {
 
     /// Sets the text that [`alt_text`](Self::alt_text) gives.
     #[must_use]
-    pub fn with_alt_text(mut self, text: LanguageAlternative) -> Self {
-        self.alt_text = Some(text);
+    pub fn with_alt_text(mut self, text: impl Into<LanguageAlternative>) -> Self {
+        self.alt_text = Some(text.into());
         self
     }
 
     /// Sets the text that
     /// [`extended_description`](Self::extended_description) gives.
     #[must_use]
-    pub fn with_extended_description(mut self, text: LanguageAlternative) -> Self {
-        self.extended_description = Some(text);
+    pub fn with_extended_description(mut self, text: impl Into<LanguageAlternative>) -> Self {
+        self.extended_description = Some(text.into());
         self
     }
 }
@@ -797,7 +804,9 @@ const DEFAULT_LANGUAGE: &str = "x-default";
 
 impl LanguageAlternative {
     /// One text, in the default language `x-default`. Add other
-    /// languages with [`with_text`](Self::with_text).
+    /// languages with [`with_text`](Self::with_text). A text converts into
+    /// the same value with `From`, so a setter of [`IptcCore`] takes one as
+    /// it is.
     pub fn new(default: impl Into<String>) -> Self {
         Self {
             items: vec![(DEFAULT_LANGUAGE.to_owned(), default.into())],
@@ -860,6 +869,22 @@ impl LanguageAlternative {
     }
 }
 
+/// The text in the default language, as [`LanguageAlternative::new`] gives
+/// it.
+impl From<&str> for LanguageAlternative {
+    fn from(text: &str) -> Self {
+        Self::new(text)
+    }
+}
+
+/// The text in the default language, as [`LanguageAlternative::new`] gives
+/// it.
+impl From<String> for LanguageAlternative {
+    fn from(text: String) -> Self {
+        Self::new(text)
+    }
+}
+
 impl<'a> IntoIterator for &'a LanguageAlternative {
     type Item = (&'a str, &'a str);
     type IntoIter = LanguageAlternativeIter<'a>;
@@ -880,6 +905,15 @@ fn position(items: &[(String, String)], language: &str) -> Option<usize> {
 /// An iterator over the languages and texts of a [`LanguageAlternative`],
 /// in order, which [`LanguageAlternative::iter`] gives. Each item is a
 /// language tag and its text.
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::LanguageAlternative;
+///
+/// let title = LanguageAlternative::new("Sunrise").with_text("fr", "Lever du soleil");
+/// assert_eq!(title.iter().next_back(), Some(("fr", "Lever du soleil")));
+/// ```
 #[derive(Clone, Debug)]
 pub struct LanguageAlternativeIter<'a> {
     items: std::slice::Iter<'a, (String, String)>,

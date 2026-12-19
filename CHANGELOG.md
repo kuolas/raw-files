@@ -631,7 +631,8 @@ does. An entry that can break a caller opens with **Breaking:**.
     the two accessibility texts. A text is found by its language without
     regard to case, and `default_text` gives the `x-default` text, else
     the first. It iterates as `(language, text)` pairs, through
-    `LanguageAlternativeIter`.
+    `LanguageAlternativeIter`. A `&str` or a `String` converts into
+    a `LanguageAlternative`, as its `x-default` text.
   - Texts are cleaned as every text is, and an empty text or item is
     left out. An item with no language takes its array's, as XML's
     `xml:lang` is inherited. A value in another form than the
@@ -641,7 +642,9 @@ does. An entry that can break a caller opens with **Breaking:**.
     Working Group's rule for a caller that wants one value.
   - `Xmp::with_property` reads them again, so they never disagree with
     the properties. `IptcCore` and `LanguageAlternative` have `with_…`
-    methods for a caller's tests.
+    methods for a caller's tests. The six of `IptcCore` that set a
+    language alternative also take a text as it is:
+    `with_title("A title")`.
   - No committed or downloaded sample file holds an IPTC Core value, so
     the reader is checked on packets built in the tests, in the shapes
     of a darktable sidecar and a Lightroom packet among others.

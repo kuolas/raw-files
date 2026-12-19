@@ -97,6 +97,17 @@ fn each_contact_info_with_method_sets_what_its_getter_gives() {
 }
 
 #[test]
+fn a_text_given_as_it_is_becomes_the_default_text() {
+    let title = IptcCore::default().with_title(LanguageAlternative::new("A title"));
+    assert_eq!(IptcCore::default().with_title("A title"), title);
+    let owned = String::from("A title");
+    assert_eq!(IptcCore::default().with_title(owned), title);
+    let alternative = title.title().expect("a title");
+    let items: Vec<(&str, &str)> = alternative.iter().collect();
+    assert_eq!(items, [("x-default", "A title")]);
+}
+
+#[test]
 fn a_language_alternative_finds_its_texts_without_case() {
     let title = LanguageAlternative::new("Sunrise").with_text("fr", "Lever du soleil");
     assert_eq!(title.default_text(), "Sunrise");

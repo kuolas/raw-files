@@ -62,20 +62,12 @@ fn each_language_alternative_is_read_alone() {
         assert_eq!(getter(&iptc).cloned(), one("text"), "{name}");
         // Every other value stays empty.
         let only = match name {
-            "dc:title" => IptcCore::default().with_title(LanguageAlternative::new("text")),
-            "dc:description" => {
-                IptcCore::default().with_description(LanguageAlternative::new("text"))
-            }
-            "dc:rights" => {
-                IptcCore::default().with_copyright_notice(LanguageAlternative::new("text"))
-            }
-            "xmpRights:UsageTerms" => {
-                IptcCore::default().with_rights_usage_terms(LanguageAlternative::new("text"))
-            }
-            "Iptc4xmpCore:AltTextAccessibility" => {
-                IptcCore::default().with_alt_text(LanguageAlternative::new("text"))
-            }
-            _ => IptcCore::default().with_extended_description(LanguageAlternative::new("text")),
+            "dc:title" => IptcCore::default().with_title("text"),
+            "dc:description" => IptcCore::default().with_description("text"),
+            "dc:rights" => IptcCore::default().with_copyright_notice("text"),
+            "xmpRights:UsageTerms" => IptcCore::default().with_rights_usage_terms("text"),
+            "Iptc4xmpCore:AltTextAccessibility" => IptcCore::default().with_alt_text("text"),
+            _ => IptcCore::default().with_extended_description("text"),
         };
         assert_eq!(iptc, only, "{name}");
     }
