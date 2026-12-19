@@ -293,3 +293,27 @@ fn unlimited_is_the_maximum_of_each_type() {
     assert_eq!(limits.max_xmp_values(), u32::MAX);
     assert_eq!(limits.max_iim_datasets(), u32::MAX);
 }
+
+#[test]
+fn a_getter_passed_by_path_takes_a_reference() {
+    let all_limits = [Limits::default(), Limits::default().with_max_ifds(7)];
+    let caps: Vec<u32> = all_limits.iter().map(Limits::max_ifds).collect();
+    assert_eq!(caps, [256, 7]);
+    let caps: [fn(&Limits) -> u32; 6] = [
+        Limits::max_ifd_entries,
+        Limits::max_ifd_depth,
+        Limits::max_jpeg_markers,
+        Limits::max_xml_depth,
+        Limits::max_xmp_values,
+        Limits::max_iim_datasets,
+    ];
+    assert_eq!(
+        caps.map(|cap| cap(&all_limits[0])),
+        [1_000, 5, 1_024, 64, 10_000, 1_000]
+    );
+    let caps: [fn(&Limits) -> u64; 2] = [Limits::max_preview_bytes, Limits::max_value_bytes];
+    assert_eq!(
+        caps.map(|cap| cap(&all_limits[0])),
+        [256 * 1024 * 1024, 1024 * 1024]
+    );
+}
