@@ -83,7 +83,9 @@
 //! - **A [`Value`]** prints through [`Value::display`].
 //! - **An [`Error`]** and a [`ValueError`] print their message.
 //! - **Any other value**, such as an [`Exposure`] or a [`Latitude`], does
-//!   not print. Its methods give its parts. [`Camera::display_name`] and
+//!   not print. A caller prints its parts. Its methods give them, or its
+//!   public fields, as a [`FirmwareVersion`]'s do, or its variants, as a
+//!   [`LensIdentifier`]'s do. [`Camera::display_name`] and
 //!   [`Lens::display_name`] give a text to show.
 //!
 //! # XMP sidecars
@@ -463,8 +465,11 @@
 //!   crate forbids `unsafe` code.
 //! - **No serde feature,** since it would be a dependency. A caller that
 //!   stores metadata serializes what the getters return: text, integers,
-//!   booleans, small structs of these, and enums whose `name` gives their
-//!   text. A [`Directory`] gives its text through `Display`. A [`Value`]
+//!   booleans, small structs of these, and enums. Most enums give their
+//!   text through `name`. One with no `name`, such as a [`Rating`] or a
+//!   [`LensIdentifier`], has variants that hold values. A caller stores
+//!   which variant it is, and the value it holds, if any. A
+//!   [`Directory`] gives its text through `Display`. A [`Value`]
 //!   holds its numbers, fractions or bytes in a vector.
 //!
 //! # Formats
