@@ -238,17 +238,64 @@ Before a release, go through three things.
    - the Cargo metadata.
 
    Where the project departs from a guideline on purpose, it says so
-   where a reader would look:
-   - `DateTime`, `Rational`, `SignedRational`, `Rating` and
-     `SubjectDistance` have no `Ord`: their docs say what to sort by,
-     and the record on the public API's shape says why (ADR009);
-   - there is no serde feature, because the crate has no dependencies,
-     and the crate docs say so;
+   where a reader would look. In the checklist's order:
+   - a name keeps a one-letter word of the name it comes from, as
+     `f_number`, `aps_c_capture_setting` and `tags::tiff::X_RESOLUTION`
+     do, so that a reader who knows that name finds it (C-CASE);
+   - `Xmp::in_namespace` and `Iim::datasets` return an `impl Iterator`,
+     not a type named after the method. It adds no public type, and a
+     named one can replace it later without breaking a caller
+     (C-ITER-TY);
+   - `LanguageAlternative::iter` returns a `LanguageAlternativeIter`, not
+     an `Iter`. Every type is at the crate's root, where `Iter` would not
+     say of what (C-ITER-TY);
+   - some types lack a common trait (C-COMMON-TRAITS):
+     - a record, such as `Metadata` or `Preview`, has no `Display` and no
+       `Ord`. The record on the public API's shape says why (ADR009);
+     - `DateTime`, `Rational`, `SignedRational`, `Rating`,
+       `SubjectDistance`, `Latitude`, `Longitude`, `Altitude`,
+       `Direction` and `Location` have no `Ord`. Their docs say what to
+       sort by, or why nothing would do, and ADR009 says why;
+     - an enum with a variant per maker, such as `PictureStyle`, has no
+       `Display` and no `Ord`. Neither has one that holds a fraction,
+       such as `PictureControlValue`. Their docs say why;
+     - `Rating`, `SubjectDistance`, `Latitude`, `Longitude`, `Altitude`,
+       `Direction`, `FirmwareVersion` and `LensIdentifier` have no
+       `Display`, for want of one obvious text form, as their docs say;
+     - a value with no empty state that means anything, such as `Size`,
+       has no `Default`, as ADR009 says;
+     - a record that may gain a value that cannot be copied, such as
+       `Exposure`, is `Clone` and not `Copy`, as ADR009 says;
+     - `Value` has no `Eq`, `Hash` or `Display`, as ADR009 says: it may
+       hold a NaN, and `Value::display` gives its text;
+     - `Error` has no `Clone` and no `PartialEq`, since the `io::Error` it
+       may keep has neither, as its docs say;
    - `Entries` has no `FromIterator` or `Extend`: an `Entry` comes only
-     from a file, as the crate docs say;
-   - `Xmp` and `Iim` have no `FromIterator` or `Extend` either: each is
-     a record, built from `default()` with its `with_…` methods, as
-     their docs say.
+     from a file, as the crate docs say (C-COLLECT);
+   - `Xmp`, `Iim` and `MenuSettings` have no `FromIterator` or `Extend`
+     either: each is a record, built from `default()` with its `with_…`
+     methods, as their docs say;
+   - `LanguageAlternative` has neither: it is never empty, as its docs
+     say, and an iterator may be;
+   - there is no serde feature, because the crate has no dependencies,
+     and the crate docs say so (C-SERDE);
+   - a record that may be empty starts from `default()` and has no
+     `new()`, except `Options`, as
+     [Code style and checks](#code-style-and-checks) says (C-CTOR);
+   - `Options::from_bytes` and `Options::from_reader` take `&self`, though
+     a `from_…` function is usually a constructor. The same section says
+     why (C-CTOR);
+   - a setter for a yes or a no takes a `bool`, as the standard library's
+     `TcpStream::set_nodelay` does, since its name says what is on. The
+     docs of `CameraSettings` give the rule (C-CUSTOM-TYPE);
+   - a record has no separate builder type: its `with_…` methods build it
+     from `default()`, as ADR009 says (C-BUILDER);
+   - `Size`, `Point`, `Rational`, `SignedRational`, `FirmwareVersion` and
+     `IimKey` have public fields: each is a small fixed value, as ADR009
+     says (C-STRUCT-PRIVATE);
+   - the license is the GPL-3.0-or-later, not a permissive one, as the
+     [README](README.md#license) and the record on the license say
+     (ADR002, C-PERMISSIVE).
 
    The items about macros, smart pointers and destructors have nothing to
    apply to yet.
