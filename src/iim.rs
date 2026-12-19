@@ -277,6 +277,9 @@ impl Iim {
     /// A block without it declares no character set, and its texts are,
     /// by IIM, in a 7-bit or 8-bit set of ISO 646 or ISO 4873. Editors
     /// write UTF-8 to such blocks too.
+    ///
+    /// The answer is read from dataset 1:90, which
+    /// [`with_dataset`](Self::with_dataset) adds.
     #[must_use]
     pub fn is_utf8(&self) -> bool {
         self.dataset(datasets::CODED_CHARACTER_SET) == Some(&UTF8_DESIGNATION[..])
@@ -318,7 +321,9 @@ impl Iim {
     ///
     /// # One source, never merged
     ///
-    /// The values come from this block alone: they are not merged with
+    /// The values are read from the datasets, which
+    /// [`with_dataset`](Self::with_dataset) adds. They come from this block
+    /// alone: they are not merged with
     /// Exif's texts, the XMP packet's or a sidecar's, and Photoshop's MD5
     /// digest of the block, its resource 1061, is not checked. The
     /// Metadata Working Group's guidelines give a rule for a caller that

@@ -415,7 +415,9 @@ impl Xmp {
     /// - the number has more than nine digits after the point, or is too
     ///   long to keep as a [`Rational`](crate::Rational).
     ///
-    /// The rating comes from this packet alone. IIM has no rating, and
+    /// The rating is read from the property, which
+    /// [`with_property`](Self::with_property) sets. It comes from this
+    /// packet alone. IIM has no rating, and
     /// raw-files merges nothing between a file's packet, a sidecar and
     /// Exif: a caller holding both a sidecar and a file's packet chooses
     /// between their ratings.
@@ -464,8 +466,10 @@ impl Xmp {
     /// - its value is not simple text;
     /// - nothing is left once it is cleaned.
     ///
-    /// The label comes from this packet alone: IIM has none, and nothing
-    /// is merged with a sidecar or Exif.
+    /// The label is read from the property, which
+    /// [`with_property`](Self::with_property) sets. It comes from this
+    /// packet alone: IIM has none, and nothing is merged with a sidecar or
+    /// Exif.
     #[must_use]
     pub fn label(&self) -> Option<&str> {
         clean(
