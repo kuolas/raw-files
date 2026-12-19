@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-10-10
+- Revision: 2, 2026-12-18
+- Issue: #343
 
 ## Context
 
@@ -22,8 +24,14 @@ In `Cargo.toml`:
   library, the API documentation is part of what it ships.
 - **Clippy `dbg_macro`, `todo`, `unimplemented` warn** — with CI's
   `-D warnings` they keep debugging leftovers and stubs off `master`.
-  Clippy's default lint set otherwise applies; the stricter `pedantic` group
-  is not enabled, because its casting lints are noisy in binary-parsing code.
+- **Clippy `mod_module_files` and `must_use_candidate` warn.** Each checks
+  a convention of [CONTRIBUTING.md](../../CONTRIBUTING.md#code-style-and-checks):
+  where the file of a module is, and `#[must_use]` on a function whose only
+  effect is its result.
+
+Clippy's default lint set otherwise applies. The stricter `pedantic` group is
+not enabled as a whole, because its casting lints are noisy in binary-parsing
+code. `must_use_candidate` is the one lint taken from it.
 
 And as a rule of the code:
 
@@ -32,7 +40,7 @@ And as a rule of the code:
   panic would take the caller's program down with it. No lint enforces this
   without drowning the code in noise (`clippy::indexing_slicing` would flag
   every bounds-checked slice); tests on truncated and corrupted input do, and
-  fuzzing will once there is a parser to fuzz.
+  so does [fuzzing](../TESTING.md#fuzzing).
 
 No `[profile.release]` is set: a library's profile settings do not apply to
 the programs that depend on it.
