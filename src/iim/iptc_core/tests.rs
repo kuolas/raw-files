@@ -82,11 +82,9 @@ fn each_language_alternative_is_one_default_item() {
         );
         // Nothing else is read from it.
         let only = match number {
-            5 => IptcCore::default().with_title(LanguageAlternative::new("Impression, Sunrise")),
-            120 => IptcCore::default()
-                .with_description(LanguageAlternative::new("Impression, Sunrise")),
-            _ => IptcCore::default()
-                .with_copyright_notice(LanguageAlternative::new("Impression, Sunrise")),
+            5 => IptcCore::default().with_title("Impression, Sunrise"),
+            120 => IptcCore::default().with_description("Impression, Sunrise"),
+            _ => IptcCore::default().with_copyright_notice("Impression, Sunrise"),
         };
         assert_eq!(iptc, only, "2:{number}");
     }
