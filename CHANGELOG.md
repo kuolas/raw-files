@@ -1416,6 +1416,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   arm, and a wildcard arm written for 0.10.0 is now unreachable, which
   the compiler warns of. A program built with warnings denied removes
   the arm.
+- The `Debug` form of `CameraFile` shows the limits the file is read under
+  ([#343](https://github.com/kuolas/raw-files/issues/343)).
 
 ### Fixed
 

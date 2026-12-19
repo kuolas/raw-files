@@ -535,3 +535,13 @@ fn debug_shows_the_format_and_previews_without_the_reader() {
     assert!(text.contains("entries: 0"), "{text}");
     assert!(text.ends_with(", .. }"), "{text}");
 }
+
+#[test]
+fn debug_shows_the_limits_the_file_is_read_under() {
+    let (bytes, at) = file_with_blob();
+    let limits = Limits::default().with_max_preview_bytes(4321);
+    let file = handle(Cursor::new(bytes), three(at), limits);
+    let text = format!("{file:?}");
+    assert!(text.contains(&format!("limits: {limits:?}")), "{text}");
+    assert!(text.contains("max_preview_bytes: 4321"), "{text}");
+}
