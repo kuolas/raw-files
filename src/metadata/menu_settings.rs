@@ -216,7 +216,7 @@ impl<'a> IntoIterator for &'a MenuSettings {
 ///
 /// // A name built at run time, as a caller restoring a stored list has it.
 /// let stored = String::from("OFF");
-/// let restored = MenuSetting::new(item, 2, MenuSettingOrigin::SettingsRecord).with_value_name(stored);
+/// let restored = MenuSetting::new(item, 2, MenuSettingOrigin::SettingsRecord).with_value_name(&stored);
 /// assert_eq!(restored, setting);
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -224,6 +224,8 @@ pub struct MenuSetting {
     item: MenuItem,
     value: i64,
     origin: MenuSettingOrigin,
+    /// Borrowed from the readers' tables, or owned where a caller gave it.
+    /// The two are equal, and hash alike, where the texts are.
     value_name: Option<Cow<'static, str>>,
 }
 
@@ -245,12 +247,26 @@ impl MenuSetting {
     }
 
     /// The setting with `name` as its value's name, the maker's words for
-    /// the value, such as `OFF` or `10 s`. A borrowed text that is not
-    /// `'static` is passed as a `String`, with `to_owned()`.
+    /// the value, such as `OFF` or `10 s`.
     #[must_use]
-    pub fn with_value_name(mut self, name: impl Into<Cow<'static, str>>) -> Self {
-        self.value_name = Some(name.into());
+    pub fn with_value_name(mut self, name: impl Into<String>) -> Self {
+        self.value_name = Some(Cow::Owned(name.into()));
         self
+    }
+
+    /// As [`with_value_name`](Self::with_value_name), with a name of the
+    /// readers' tables, which is borrowed: naming the values of a file's
+    /// settings allocates nothing.
+    #[must_use]
+    pub(crate) fn with_borrowed_value_name(mut self, name: &'static str) -> Self {
+        self.value_name = Some(Cow::Borrowed(name));
+        self
+    }
+
+    /// Whether the value's name is borrowed, as the readers' tests check.
+    #[cfg(test)]
+    pub(crate) fn borrows_value_name(&self) -> bool {
+        matches!(self.value_name, Some(Cow::Borrowed(_)))
     }
 
     /// Which setting this is.

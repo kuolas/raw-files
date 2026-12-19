@@ -201,7 +201,7 @@ pub(super) fn read(record: &[u8], order: ByteOrder, model: Option<&str>) -> Menu
                 MenuSetting::new(item, i64::from(value), MenuSettingOrigin::SettingsRecord);
             let listed = item != MenuItem::AutoBracketingIncrement || exposure_bracketing;
             match name(tag, value, body).filter(|_| listed) {
-                Some(name) => setting.with_value_name(name),
+                Some(name) => setting.with_borrowed_value_name(name),
                 None => setting,
             }
         })

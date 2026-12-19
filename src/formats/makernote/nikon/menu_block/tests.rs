@@ -101,6 +101,12 @@ fn a_block_that_passes_reads_back_setting_by_setting_in_the_items_order() {
                 .iter()
                 .all(|setting| setting.origin() == MenuSettingOrigin::MenuBlock)
         );
+        // Each name is the table's own text, not a copy.
+        assert!(
+            settings
+                .iter()
+                .all(|setting| setting.value_name().is_none() || setting.borrows_value_name())
+        );
         // A named code, a signed byte below zero, and a role.
         assert_eq!(
             get(&settings, MenuItem::DiffractionCompensation),
