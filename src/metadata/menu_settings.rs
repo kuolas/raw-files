@@ -57,23 +57,36 @@ use std::fmt;
 ///
 /// # Examples
 ///
-/// Look up a setting, and list them all with their menu:
+/// Look up a setting, and list them all. Two settings may share a name, as
+/// two of the three here do, so each is listed after its menu and the items
+/// above it:
 ///
 /// ```
 /// use raw_files::{MenuItem, MenuSetting, MenuSettingOrigin, MenuSettings};
 ///
-/// let record = MenuSettingOrigin::SettingsRecord;
+/// let block = MenuSettingOrigin::MenuBlock;
 /// let settings = MenuSettings::default()
-///     .with_setting(MenuSetting::new(MenuItem::PhotoFlickerReduction, 2, record).with_value_name("OFF"))
-///     .with_setting(MenuSetting::new(MenuItem::MaximumShotsPerBurst, 200, record));
-/// let flicker = settings.setting(MenuItem::PhotoFlickerReduction);
-/// assert_eq!(flicker.and_then(|setting| setting.value_name()), Some("OFF"));
-/// assert_eq!(settings.len(), 2);
+///     .with_setting(MenuSetting::new(MenuItem::PhotoFlickerReduction, 0, block).with_value_name("OFF"))
+///     .with_setting(MenuSetting::new(MenuItem::AutoBracketingNumberOfShots, 0, block).with_value_name("0F"))
+///     .with_setting(MenuSetting::new(MenuItem::MultipleExposureNumberOfShots, 2, block));
+/// let bracket = settings.setting(MenuItem::AutoBracketingNumberOfShots);
+/// assert_eq!(bracket.and_then(|setting| setting.value_name()), Some("0F"));
+/// assert_eq!(settings.len(), 3);
+///
+/// let mut lines = Vec::new();
 /// for setting in &settings {
 ///     let item = setting.item();
-///     let value = setting.value_name().map_or(setting.value().to_string(), str::to_owned);
-///     println!("{}: {item}: {value}", item.menu());
+///     let mut path = vec![item.menu().name()];
+///     path.extend(item.under());
+///     path.push(item.name());
+///     let value = setting.value().to_string();
+///     lines.push(format!("{}: {}", path.join(" > "), setting.value_name().unwrap_or(&value)));
 /// }
+/// assert_eq!(lines, [
+///     "Photo shooting menu > Photo flicker reduction: OFF",
+///     "Photo shooting menu > Auto bracketing > Number of shots: 0F",
+///     "Photo shooting menu > Multiple exposure > Number of shots: 2",
+/// ]);
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct MenuSettings {

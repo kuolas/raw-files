@@ -568,7 +568,9 @@ impl Metadata {
     /// # Examples
     ///
     /// Print every setting a file records, with its value's name where the
-    /// guides give one:
+    /// guides give one. Several settings share a name, such as Number of
+    /// shots, so each is printed after its menu and the items above it,
+    /// which tell them apart:
     ///
     /// ```no_run
     /// use raw_files::CameraFile;
@@ -576,8 +578,12 @@ impl Metadata {
     /// # fn main() -> raw_files::Result<()> {
     /// let file = CameraFile::open("photo.nef")?;
     /// for setting in file.metadata().menu_settings() {
+    ///     let item = setting.item();
+    ///     let mut path = vec![item.menu().name()];
+    ///     path.extend(item.under());
+    ///     path.push(item.name());
     ///     let value = setting.value().to_string();
-    ///     println!("{}: {}", setting.name(), setting.value_name().unwrap_or(&value));
+    ///     println!("{}: {}", path.join(" > "), setting.value_name().unwrap_or(&value));
     /// }
     /// # Ok(())
     /// # }
