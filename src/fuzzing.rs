@@ -579,7 +579,7 @@ fn read_entry(entry: &Entry) {
 
 /// Asks `value` for each of its forms, as a caller showing it would: its
 /// type, its length, its bytes, its text, its short form, cut by default
-/// and at no value, and its `Debug` form.
+/// and at no value, its `Debug` form, and each fraction's forms.
 fn read_value(value: &Value) {
     let _ = value.field_type();
     let _ = (value.len(), value.is_empty());
@@ -587,6 +587,30 @@ fn read_value(value: &Value) {
     let _ = value.to_text();
     let _ = format!("{} {:.0}", value.display(), value.display());
     let _ = format!("{value:?}");
+    // A file's fractions, as stored: a zero denominator can occur here.
+    match value {
+        Value::Rational(fractions) => fractions.iter().copied().for_each(read_fraction),
+        Value::SRational(fractions) => fractions.iter().copied().for_each(read_signed_fraction),
+        _ => {}
+    }
+}
+
+/// Prints `fraction` as stored, in lowest terms, as a decimal and as an
+/// exposure time, as a caller showing it would.
+fn read_fraction(fraction: Rational) {
+    let _ = fraction.to_string();
+    let _ = fraction.reduced();
+    let _ = fraction.to_f64();
+    let _ = fraction.display_exposure_time().to_string();
+}
+
+/// Prints `fraction` as stored, in lowest terms, as a decimal and as a
+/// number of EV, as a caller showing it would.
+fn read_signed_fraction(fraction: SignedRational) {
+    let _ = fraction.to_string();
+    let _ = fraction.reduced();
+    let _ = fraction.to_f64();
+    let _ = fraction.display_ev().to_string();
 }
 
 /// Asks `location` for every part, and converts each coordinate and the
@@ -594,23 +618,23 @@ fn read_value(value: &Value) {
 /// fuzzed on values the reader built from arbitrary bytes.
 fn read_location(location: &Location) {
     let latitude = location.latitude();
-    let _ = (
+    let _ = (latitude.is_south(), latitude.to_decimal_degrees());
+    let longitude = location.longitude();
+    let _ = (longitude.is_west(), longitude.to_decimal_degrees());
+    // A zero is a real value here, unlike in the exposure.
+    for fraction in [
         latitude.degrees(),
         latitude.minutes(),
         latitude.seconds(),
-        latitude.is_south(),
-        latitude.to_decimal_degrees(),
-    );
-    let longitude = location.longitude();
-    let _ = (
         longitude.degrees(),
         longitude.minutes(),
         longitude.seconds(),
-        longitude.is_west(),
-        longitude.to_decimal_degrees(),
-    );
+    ] {
+        read_fraction(fraction);
+    }
     if let Some(altitude) = location.altitude() {
-        let _ = (altitude.meters(), altitude.is_below(), altitude.to_meters());
+        read_fraction(altitude.meters());
+        let _ = (altitude.is_below(), altitude.to_meters());
     }
     if let Some(time) = location.time() {
         read_time(&time);
@@ -691,9 +715,7 @@ fn read_metadata(metadata: &Metadata) {
         exposure.focal_length(),
     ];
     if let Some(bias) = exposure.exposure_bias() {
-        let _ = bias.to_string();
-        let _ = bias.reduced();
-        let _ = bias.to_f64();
+        read_signed_fraction(bias);
     }
     if let Some(distance) = exposure.subject_distance() {
         let _ = distance.to_meters();
@@ -716,9 +738,7 @@ fn read_metadata(metadata: &Metadata) {
         lens.f_number_at_max_focal_length(),
     ]);
     for fraction in fractions.into_iter().flatten() {
-        let _ = fraction.to_string();
-        let _ = fraction.reduced();
-        let _ = fraction.to_f64();
+        read_fraction(fraction);
     }
     let _ = metadata.raw_size();
     let _ = metadata.image_size();
@@ -731,8 +751,7 @@ fn read_metadata(metadata: &Metadata) {
         .into_iter()
         .flatten()
     {
-        let _ = angle.to_string();
-        let _ = angle.to_f64();
+        read_fraction(angle);
     }
     let mut origins = metadata
         .menu_settings()
@@ -766,9 +785,7 @@ fn read_metadata(metadata: &Metadata) {
             flash.sync().map(|sync| sync.to_string()),
         );
         if let Some(compensation) = flash.compensation() {
-            let _ = compensation.to_string();
-            let _ = compensation.reduced();
-            let _ = compensation.to_f64();
+            read_signed_fraction(compensation);
         }
     }
     let _ = settings.focus_mode().map(|mode| mode.to_string());
@@ -784,9 +801,7 @@ fn read_metadata(metadata: &Metadata) {
     });
     let _ = settings.auto_iso();
     if let Some(fine_tune) = settings.exposure_fine_tune() {
-        let _ = fine_tune.to_string();
-        let _ = fine_tune.reduced();
-        let _ = fine_tune.to_f64();
+        read_signed_fraction(fine_tune);
     }
     let _ = settings.release_mode().map(|mode| mode.to_string());
     let _ = settings
@@ -963,9 +978,7 @@ fn read_picture_style(style: &PictureStyle) {
             ];
             for value in values.into_iter().flatten() {
                 if let PictureControlValue::Steps(steps) = value {
-                    let _ = steps.to_string();
-                    let _ = steps.reduced();
-                    let _ = steps.to_f64();
+                    read_signed_fraction(steps);
                 }
             }
         }
@@ -1053,13 +1066,13 @@ fn read_high_dynamic_range(setting: HighDynamicRange) {
             let _ = hdr.strength().map(|strength| strength.to_string());
             let _ = hdr.smoothing().map(|smoothing| smoothing.to_string());
             if let Some(HdrExposureDifferential::Ev(ev)) = hdr.exposure_differential() {
-                let _ = (ev.to_string(), ev.reduced(), ev.to_f64());
+                read_fraction(ev);
             }
         }
         HighDynamicRange::AutoHdr(auto_hdr) => {
             let _ = auto_hdr.is_on();
             if let Some(AutoHdrExposureDifference::Ev(ev)) = auto_hdr.exposure_difference() {
-                let _ = (ev.to_string(), ev.reduced(), ev.to_f64());
+                read_fraction(ev);
             }
         }
     }

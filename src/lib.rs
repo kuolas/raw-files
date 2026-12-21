@@ -79,7 +79,10 @@
 //! - **A small value with one text form** prints it: a [`Size`], a
 //!   [`Point`], a [`DateTime`], a [`Directory`] and an [`IimKey`]. A
 //!   [`Rational`] and a [`SignedRational`] print as the file stores them,
-//!   such as `10/3200`.
+//!   such as `10/3200`. An exposure time prints as a person reads it, such
+//!   as `1/320 s`, through [`Rational::display_exposure_time`], and a
+//!   number of EV, such as `-0.7 EV`, through
+//!   [`SignedRational::display_ev`].
 //! - **A [`Value`]** prints through [`Value::display`].
 //! - **An [`Error`]** and a [`ValueError`] print their message.
 //! - **Any other value**, such as an [`Exposure`] or a [`Latitude`], does
@@ -629,7 +632,7 @@ pub use metadata::menu_settings::{Menu, MenuItem, MenuSetting, MenuSettingOrigin
 pub use options::Options;
 pub use orientation::Orientation;
 pub use preview::{Preview, PreviewFormat};
-pub use rational::{Rational, SignedRational};
+pub use rational::{EvDisplay, ExposureTimeDisplay, Rational, SignedRational};
 pub use value_error::ValueError;
 pub use xmp::rating::Rating;
 pub use xmp::{Xmp, XmpArrayKind, XmpForm, XmpProperty, XmpValue};

@@ -9,7 +9,9 @@
 //! numerator and denominator the file recorded. [`Rational`] holds an
 //! unsigned one and [`SignedRational`] a signed one; a caller reduces them
 //! with `reduced` to compare or show them in lowest terms, or turns them
-//! into a decimal with `to_f64`. Each type's `new` refuses a fraction with
+//! into a decimal with `to_f64`. An exposure time prints as a person reads
+//! it through `display_exposure_time`, and a number of EV through
+//! `display_ev`. Each type's `new` refuses a fraction with
 //! a zero denominator, which is no number, so that a caller can build its
 //! own for its tests. The readers build every signed fraction of the
 //! metadata through `new` too, and every unsigned one of the exposure and
@@ -21,7 +23,11 @@
 //! [`Value`](crate::Value) is checked by nothing: it is as the file
 //! records it, a zero denominator included.
 
+mod display;
+
 use std::fmt;
+
+pub use display::{EvDisplay, ExposureTimeDisplay};
 
 use crate::value_error::ValueError;
 
@@ -169,6 +175,28 @@ impl Rational {
             numerator: self.numerator / divisor,
             denominator: self.denominator / divisor,
         }
+    }
+
+    /// The fraction as an exposure time for people to read, which `{}`
+    /// prints: `1/N s` below a second and seconds from one second, such as
+    /// `1/320 s` for 10/3200 and `8 s` for 8/1. [`ExposureTimeDisplay`]
+    /// gives every form.
+    ///
+    /// The fraction is taken to be a time in seconds, and nothing checks
+    /// that it is one. [`Exposure::exposure_time`](crate::Exposure::exposure_time)
+    /// gives such a fraction.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::Rational;
+    ///
+    /// let time = Rational { numerator: 10, denominator: 13 };
+    /// assert_eq!(time.display_exposure_time().to_string(), "1/1.3 s");
+    /// ```
+    #[must_use = "this does not print the time, it returns an object that `{}` prints"]
+    pub fn display_exposure_time(self) -> ExposureTimeDisplay {
+        ExposureTimeDisplay::new(self)
     }
 }
 
@@ -319,6 +347,29 @@ impl SignedRational {
             },
             _ => self,
         }
+    }
+
+    /// The fraction as a number of EV for people to read, which `{}`
+    /// prints: a sign, the number to a tenth and ` EV`, such as `+0.3 EV`
+    /// for 1/3 and `0 EV` for 0/6. [`EvDisplay`] gives every form.
+    ///
+    /// The fraction is taken to be a number of EV, and nothing checks that
+    /// it is one. Three getters give such a fraction:
+    /// [`Exposure::exposure_bias`](crate::Exposure::exposure_bias),
+    /// [`CameraSettings::exposure_fine_tune`](crate::CameraSettings::exposure_fine_tune)
+    /// and [`Flash::compensation`](crate::Flash::compensation).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::SignedRational;
+    ///
+    /// let bias = SignedRational { numerator: 33, denominator: 100 };
+    /// assert_eq!(bias.display_ev().to_string(), "+0.3 EV");
+    /// ```
+    #[must_use = "this does not print the number, it returns an object that `{}` prints"]
+    pub fn display_ev(self) -> EvDisplay {
+        EvDisplay::new(self)
     }
 }
 

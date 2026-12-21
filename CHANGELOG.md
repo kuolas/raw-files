@@ -1104,6 +1104,26 @@ does. An entry that can break a caller opens with **Breaking:**.
 
   A caller built it before from `menu`, `under` and `name`. `Menu::name`
   is now a `const fn`.
+- `Rational::display_exposure_time` and `SignedRational::display_ev`
+  print an exposure time and a number of EV as a person reads them,
+  through `ExposureTimeDisplay` and `EvDisplay`
+  ([#354](https://github.com/kuolas/raw-files/issues/354)). A fraction
+  still prints as the file stores it:
+
+  ```rust
+  println!("{}", exposure_time.display_exposure_time()); // 10/3200: 1/320 s
+  println!("{}", exposure_bias.display_ev()); // -4/6: -0.7 EV
+  ```
+
+  The forms:
+  - a time shorter than a second is `1/N s`, N to a tenth under 10;
+  - a longer one is its seconds to a tenth, such as `8 s`;
+  - a number of EV is its sign and the number to a tenth, such as
+    `+0.3 EV`, and zero is `0 EV`, with no sign.
+
+  `Exposure::exposure_bias`, `CameraSettings::exposure_fine_tune` and
+  `Flash::compensation` all give a number of EV. A caller wrote these
+  forms for itself before.
 
 ### Changed
 

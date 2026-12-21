@@ -851,8 +851,9 @@ impl CameraSettings {
 
     /// The photographer's fine-tuning of the camera's metering, in EV, as
     /// the file records it: a fraction with the numerator and denominator
-    /// it stored, such as `-3/6`, half a stop under. A recorded zero, such
-    /// as `0/6`, is a fine-tuning of zero.
+    /// it stored, such as `-3/6`, half a stop under, which
+    /// [`display_ev`](SignedRational::display_ev) prints as `-0.5 EV`. A
+    /// recorded zero, such as `0/6`, is a fine-tuning of zero.
     ///
     /// It shifts every exposure the camera meters, unlike the exposure
     /// compensation of one shot,
@@ -887,7 +888,7 @@ impl CameraSettings {
     /// let file = CameraFile::open("photo.nef")?;
     /// if let Some(fine_tune) = file.metadata().camera_settings().exposure_fine_tune() {
     ///     if fine_tune.numerator != 0 {
-    ///         println!("metering fine-tuned by {fine_tune} EV");
+    ///         println!("metering fine-tuned by {}", fine_tune.display_ev());
     ///     }
     /// }
     /// # Ok(())

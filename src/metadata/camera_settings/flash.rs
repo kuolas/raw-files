@@ -294,8 +294,9 @@ impl Flash {
     }
 
     /// The flash compensation the photographer set, in EV, as the file
-    /// records it: a fraction such as `-2/6`, which a caller reduces for
-    /// display. A recorded zero, such as `0/10`, is a compensation of
+    /// records it: a fraction such as `-2/6`, which
+    /// [`display_ev`](SignedRational::display_ev) prints as a person reads
+    /// it, `-0.3 EV`. A recorded zero, such as `0/10`, is a compensation of
     /// zero. A camera may record it whether or not the flash fired.
     ///
     /// Read from the MakerNote:

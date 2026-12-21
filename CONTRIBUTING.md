@@ -272,6 +272,11 @@ Before a release, go through three things.
        `Value::display` gives its text;
      - `Error` has no `Clone` and no `PartialEq`, since the `io::Error` it
        may keep has neither, as its docs say;
+     - a display adapter, `ValueDisplay`, `ExposureTimeDisplay` or
+       `EvDisplay`, has only `Clone`, `Copy`, `Debug` and `Display`, as
+       the standard library's `path::Display` has only `Debug` and
+       `Display`. It is made to be printed, and a caller compares the
+       value it was made from;
    - `Entries` has no `FromIterator` or `Extend`: an `Entry` comes only
      from a file, as the crate docs say (C-COLLECT);
    - `Xmp`, `Iim` and `MenuSettings` have no `FromIterator` or `Extend`
@@ -600,7 +605,9 @@ A few conventions:
     guidelines' table of conversions says so (C-CONV).
   - A `with_…` method takes `self` and returns the value changed, so that
     calls chain. `Rational::reduced` and `SignedRational::reduced` take
-    `self` too, as `i32::abs` does.
+    `self` too, as `i32::abs` does, and so do
+    `Rational::display_exposure_time` and `SignedRational::display_ev`:
+    their adapter keeps a copy of the fraction, not a borrow.
   - A `scaled_to` method takes `&self`, as `str::to_uppercase` does. A
     caller scales the value as read once for each frame, so the method
     leaves it with the caller.
