@@ -34,44 +34,19 @@ use crate::rational::{Rational, SignedRational};
 /// # Examples
 ///
 /// Print the exposure as a person reads it. A fraction prints as the file
-/// stores it, such as `10/3200` or `0/6`, so each is put into words first.
-/// Each value is optional, so each is handled on its own:
+/// stores it, such as `10/3200` or `0/6`, so the exposure time is printed
+/// through [`Rational::display_exposure_time`] and the bias through
+/// [`SignedRational::display_ev`]. Each value is optional, so each is
+/// handled on its own:
 ///
 /// ```
 /// use raw_files::{Exposure, Rational, SignedRational};
-///
-/// /// A number rounded to a tenth.
-/// fn tenth(number: f64) -> f64 {
-///     (number * 10.0).round() / 10.0
-/// }
-///
-/// /// A time of a second or more in seconds, and a shorter one as `1/N`.
-/// fn time_text(time: Rational) -> String {
-///     let seconds = time.to_f64();
-///     let n = 1.0 / seconds;
-///     let n = if n < 10.0 { tenth(n) } else { n.round() };
-///     if n > 1.0 {
-///         format!("1/{n} s")
-///     } else {
-///         format!("{} s", tenth(seconds))
-///     }
-/// }
-///
-/// /// A bias with its sign, and `0 EV` for none.
-/// fn bias_text(bias: SignedRational) -> String {
-///     let ev = tenth(bias.to_f64());
-///     if ev == 0.0 {
-///         "0 EV".to_owned()
-///     } else {
-///         format!("{ev:+} EV")
-///     }
-/// }
 ///
 /// /// The values a file records, such as `1/320 s, f/9, ISO 64, 0 EV`.
 /// fn exposure_text(exposure: &Exposure) -> String {
 ///     let mut values = Vec::new();
 ///     if let Some(time) = exposure.exposure_time() {
-///         values.push(time_text(time));
+///         values.push(time.display_exposure_time().to_string());
 ///     }
 ///     if let Some(f_number) = exposure.f_number() {
 ///         // To a hundredth, since some lenses open to f/0.95.
@@ -82,7 +57,7 @@ use crate::rational::{Rational, SignedRational};
 ///         values.push(format!("ISO {iso}"));
 ///     }
 ///     if let Some(bias) = exposure.exposure_bias() {
-///         values.push(bias_text(bias));
+///         values.push(bias.display_ev().to_string());
 ///     }
 ///     values.join(", ")
 /// }
@@ -103,14 +78,14 @@ use crate::rational::{Rational, SignedRational};
 /// let fast = Exposure::default().with_f_number(Rational::new(95, 100)?);
 /// assert_eq!(exposure_text(&fast), "f/0.95");
 ///
-/// assert_eq!(time_text(Rational::new(10, 10)?), "1 s");
-/// assert_eq!(time_text(Rational::new(10, 13)?), "1/1.3 s");
-/// assert_eq!(time_text(Rational::new(1, 250)?), "1/250 s");
-/// assert_eq!(time_text(Rational::new(5, 2183)?), "1/437 s");
+/// assert_eq!(Rational::new(10, 10)?.display_exposure_time().to_string(), "1 s");
+/// assert_eq!(Rational::new(10, 13)?.display_exposure_time().to_string(), "1/1.3 s");
+/// assert_eq!(Rational::new(1, 250)?.display_exposure_time().to_string(), "1/250 s");
+/// assert_eq!(Rational::new(5, 2183)?.display_exposure_time().to_string(), "1/437 s");
 ///
-/// assert_eq!(bias_text(SignedRational::new(1, 3)?), "+0.3 EV");
-/// assert_eq!(bias_text(SignedRational::new(-2, 3)?), "-0.7 EV");
-/// assert_eq!(bias_text(SignedRational::new(6, 6)?), "+1 EV");
+/// assert_eq!(SignedRational::new(1, 3)?.display_ev().to_string(), "+0.3 EV");
+/// assert_eq!(SignedRational::new(-2, 3)?.display_ev().to_string(), "-0.7 EV");
+/// assert_eq!(SignedRational::new(6, 6)?.display_ev().to_string(), "+1 EV");
 /// # Ok(())
 /// # }
 /// ```
@@ -140,6 +115,8 @@ impl Exposure {
 
     /// How long the shutter was open, in seconds, as stored, such as
     /// 10/3200 for 1/320 s.
+    /// [`display_exposure_time`](Rational::display_exposure_time) prints
+    /// it as a person reads it, such as `1/320 s`.
     ///
     /// A recorded 0 means the camera did not know it, and the readers give
     /// `None`.
@@ -183,8 +160,10 @@ impl Exposure {
         self.focal_length_in_35mm_film
     }
 
-    /// The exposure compensation chosen, in EV, as stored, such as -2/3.
-    /// A zero, such as 0/6, means no compensation, not an unknown one.
+    /// The exposure compensation chosen, in EV, as stored, such as -2/3,
+    /// which [`display_ev`](SignedRational::display_ev) prints as
+    /// `-0.7 EV`. A zero, such as 0/6, means no compensation, not an
+    /// unknown one.
     ///
     /// `None` when the file does not record it, or records it in a way
     /// that cannot be read, such as with a denominator of 0.
