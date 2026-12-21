@@ -1085,6 +1085,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   - nothing is rounded, so turning adds no error to that of
     `scaled_to`, and an orientation then its inverse give the focus
     back.
+- `Focus::top_left`, `FocusPoint::top_left` and
+  `FocusLayoutPoint::top_left` give the top-left corner of a focus area,
+  where a viewer starts to draw it
+  ([#354](https://github.com/kuolas/raw-files/issues/354)). It is
+  `x - w / 2` and `y - h / 2` in whole numbers, so an odd side's half
+  pixel goes toward the center, as `Focus`'s docs have said.
 
 ### Changed
 

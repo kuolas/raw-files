@@ -1845,3 +1845,58 @@ fn a_turned_value_keeps_everything_but_its_places() {
         assert_eq!(turned.origin(), FocusOrigin::Table, "{orientation:?}");
     }
 }
+
+#[test]
+fn the_corner_of_an_area_moves_half_of_each_side_toward_the_center() {
+    // Odd sides: the half pixel goes toward the center.
+    assert_eq!(z9_focus().top_left(), Some(point(4_760, 2_300)));
+    // Even sides, and an area that reaches the left and top edges.
+    let even = built(
+        size(6_016, 4_016),
+        point(3_008, 2_007),
+        Some(size(164, 164)),
+        None,
+    );
+    assert_eq!(even.unwrap().top_left(), Some(point(2_926, 1_925)));
+    let on_edges = built(size(60, 40), point(5, 6), Some(size(10, 12)), None);
+    assert_eq!(on_edges.unwrap().top_left(), Some(point(0, 0)));
+    // No area, no corner.
+    let bare = Focus::new(size(60, 40), point(10, 5), FocusOrigin::Recorded).unwrap();
+    assert_eq!(bare.top_left(), None);
+    assert_eq!(FocusPoint::new(point(10, 5)).top_left(), None);
+    // The list's points and the layout's give the same corner.
+    let point_of_list = FocusPoint::new(point(4_905, 2_461)).with_size(size(291, 323));
+    assert_eq!(point_of_list.top_left(), Some(point(4_760, 2_300)));
+    let point_of_layout = FocusLayoutPoint::new(1, point(4_905, 2_461), size(291, 323));
+    assert_eq!(point_of_layout.top_left(), point(4_760, 2_300));
+}
+
+#[test]
+fn a_point_built_alone_gives_a_corner_of_0_where_its_area_reaches_past_zero() {
+    // 30 pixels wide at x = 10 would start at -5, and 20 high at y = 4 at
+    // -6; the other axis keeps its corner.
+    let wide = FocusPoint::new(point(10, 50)).with_size(size(30, 20));
+    assert_eq!(wide.top_left(), Some(point(0, 40)));
+    let high = FocusLayoutPoint::new(1, point(50, 4), size(30, 20));
+    assert_eq!(high.top_left(), point(35, 0));
+    let largest = FocusPoint::new(point(0, 0)).with_size(size(u32::MAX, u32::MAX));
+    assert_eq!(largest.top_left(), Some(point(0, 0)));
+}
+
+#[test]
+fn a_checked_area_spans_from_its_corner_inside_the_frame_however_turned() {
+    for list in turning_lists() {
+        for orientation in orientations() {
+            let turned = list.turned_by(orientation);
+            let frame = turned.frame();
+            for point in turned.points() {
+                let (Some(corner), Some(area)) = (point.top_left(), point.size()) else {
+                    continue;
+                };
+                let case = format!("{orientation:?} on {}, {point:?}", list.frame());
+                assert!(corner.x + area.width <= frame.width, "{case}");
+                assert!(corner.y + area.height <= frame.height, "{case}");
+            }
+        }
+    }
+}

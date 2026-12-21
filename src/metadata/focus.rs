@@ -65,7 +65,8 @@ use crate::value_error::ValueError;
 /// column of the area, with 145 columns on each side. The same holds
 /// down, for the top edge, `y - h / 2`, and row y. Moved either way, an
 /// area that fits by the rule of [`with_size`](Self::with_size) stays
-/// inside the frame.
+/// inside the frame. [`top_left`](Self::top_left) gives the corner so
+/// placed.
 ///
 /// The frame has the framing of the previews, at whatever scale the file
 /// records. To place the focus on a preview, scale x and the width by the
@@ -281,6 +282,56 @@ impl Focus {
     #[must_use]
     pub fn size(&self) -> Option<Size> {
         self.size
+    }
+
+    /// The top-left corner of the focus area, as its distances from the
+    /// left and top edges of the frame, or `None` when the file records no
+    /// size.
+    ///
+    /// For an area `w` × `h` centered at (x, y), it is at `x - w / 2`
+    /// across and `y - h / 2` down, in whole numbers, so that an odd
+    /// side's half pixel goes toward the center, as the
+    /// [coordinates](Self#coordinates) say. The area fits inside the frame
+    /// around its center, so the corner always lies on the frame, and the
+    /// area spans from it `w` pixels across and `h` down, inside the frame.
+    ///
+    /// It is read from the center and the area each time it is asked for,
+    /// so it has no `with_…` method of its own: [`new`](Self::new) sets the
+    /// center and [`with_size`](Self::with_size) the area.
+    ///
+    /// To show the area turned with the picture, turn the focus with
+    /// [`turned_by`](Self::turned_by) first, then take the corner. A corner
+    /// taken first and then turned may be a pixel away on an axis whose
+    /// side is odd, since the half pixel goes toward the center after the
+    /// turn, not before it.
+    ///
+    /// # Examples
+    ///
+    /// The Z 9's 291 × 323 area centered at (4905, 2461), on its own and
+    /// mirrored left to right:
+    ///
+    /// ```
+    /// use raw_files::{Focus, FocusOrigin, Orientation, Point, Size};
+    ///
+    /// # fn main() -> Result<(), raw_files::ValueError> {
+    /// let frame = Size { width: 8256, height: 5504 };
+    /// let focus = Focus::new(frame, Point { x: 4905, y: 2461 }, FocusOrigin::Recorded)?
+    ///     .with_size(Size { width: 291, height: 323 })?;
+    /// // 4905 - 291 / 2 and 2461 - 323 / 2, each half dropped.
+    /// assert_eq!(focus.top_left(), Some(Point { x: 4760, y: 2300 }));
+    ///
+    /// let mirrored = focus.turned_by(Orientation::FlipHorizontal);
+    /// assert_eq!(mirrored.top_left(), Some(Point { x: 3206, y: 2300 }));
+    ///
+    /// // A focus recorded without its area has no corner.
+    /// let point = Focus::new(frame, Point { x: 4905, y: 2461 }, FocusOrigin::Recorded)?;
+    /// assert_eq!(point.top_left(), None);
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn top_left(&self) -> Option<Point> {
+        self.size.map(|size| corner(self.center, size))
     }
 
     /// Whether the camera confirmed focus: `Some(true)` when it records that
@@ -605,6 +656,41 @@ impl FocusPoint {
     #[must_use]
     pub fn size(&self) -> Option<Size> {
         self.size
+    }
+
+    /// The top-left corner of the point's area, as its distances from the
+    /// left and top edges of the frame of the list that holds it, or `None`
+    /// when the point has no size: for an area `w` × `h` centered at
+    /// (x, y), `x - w / 2` across and `y - h / 2` down, in whole numbers,
+    /// as [`Focus::top_left`] gives it.
+    ///
+    /// A point of a [`FocusPoints`] always has its corner on the list's
+    /// frame, since [`FocusPoints::with_point`] refuses an area that does
+    /// not fit around its center. A point built alone, which no frame has
+    /// checked, gives 0 on an axis where its area would reach past zero:
+    /// one centered at x = 10 with an area 30 pixels wide has its corner at
+    /// x = 0, not at -5.
+    ///
+    /// It is read from the center and the area each time it is asked for,
+    /// so it has no `with_…` method of its own: [`new`](Self::new) sets the
+    /// center and [`with_size`](Self::with_size) the area. To show the
+    /// points turned with the picture, turn the list with
+    /// [`FocusPoints::turned_by`] first, then take the corners, as
+    /// [`Focus::top_left`] says.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::{FocusPoint, Point, Size};
+    ///
+    /// let point = FocusPoint::new(Point { x: 3008, y: 2007 });
+    /// assert_eq!(point.top_left(), None);
+    /// let boxed = point.with_size(Size { width: 164, height: 164 });
+    /// assert_eq!(boxed.top_left(), Some(Point { x: 2926, y: 1925 }));
+    /// ```
+    #[must_use]
+    pub fn top_left(&self) -> Option<Point> {
+        self.size.map(|size| corner(self.center, size))
     }
 
     /// Whether the camera confirmed focus at this point: `Some(true)` when
@@ -1033,6 +1119,39 @@ impl FocusLayoutPoint {
     #[must_use]
     pub fn size(&self) -> Size {
         self.size
+    }
+
+    /// The top-left corner of the point's box, as its distances from the
+    /// left and top edges of the layout's frame: for a box `w` × `h`
+    /// centered at (x, y), `x - w / 2` across and `y - h / 2` down, in
+    /// whole numbers, as [`Focus::top_left`] gives it.
+    ///
+    /// A point of a [`FocusLayout`] or of a [`PlacedFocusLayout`] always
+    /// has its corner on the layout's frame, since their constructors
+    /// refuse a box that does not fit around its center. A point built
+    /// alone, which no frame has checked, gives 0 on an axis where its box
+    /// would reach past zero.
+    ///
+    /// It is read from the center and the box each time it is asked for,
+    /// so it has no `with_…` method of its own: [`new`](Self::new) sets
+    /// both. To draw the grid turned with the picture, turn the placed
+    /// layout with [`PlacedFocusLayout::turned_by`] first, then take the
+    /// corners, as [`Focus::top_left`] says.
+    ///
+    /// # Examples
+    ///
+    /// The center point of the Nikon D600's layout:
+    ///
+    /// ```
+    /// use raw_files::{FocusLayoutPoint, Point, Size};
+    ///
+    /// let size = Size { width: 164, height: 164 };
+    /// let point = FocusLayoutPoint::new(1, Point { x: 3008, y: 2007 }, size);
+    /// assert_eq!(point.top_left(), Point { x: 2926, y: 1925 });
+    /// ```
+    #[must_use]
+    pub fn top_left(&self) -> Point {
+        corner(self.center, self.size)
     }
 }
 
@@ -1629,6 +1748,19 @@ fn scaled_point(center: Point, size: Option<Size>, old: Size, new: Size) -> (Poi
         (area.width != 0 && area.height != 0).then_some(area)
     });
     (center, size)
+}
+
+/// The top-left corner of an area of `size` centered at `center`, by the
+/// rule of [`Focus::top_left`]: half of each side, the half pixel of an
+/// odd one dropped, taken from the center. An area that fits around its
+/// center, as every focus type checks, never reaches past zero; for one
+/// that no frame has checked, the difference saturates at 0, so that no
+/// value can make it panic.
+fn corner(center: Point, size: Size) -> Point {
+    Point {
+        x: center.x.saturating_sub(size.width / 2),
+        y: center.y.saturating_sub(size.height / 2),
+    }
 }
 
 /// `size`, the size of a frame or of an area, as a viewer shows it once
