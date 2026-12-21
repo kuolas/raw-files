@@ -70,14 +70,18 @@ use std::fmt;
 /// # Turning a point with the picture
 ///
 /// A point of the stored pixels, such as the center of a
-/// [`Focus`](crate::Focus), moves when a viewer turns the picture. Its new
-/// place comes from the same two parts, the turn first.
+/// [`Focus`](crate::Focus), moves when a viewer turns the picture.
+/// [`Focus::turned_by`](crate::Focus::turned_by),
+/// [`FocusPoints::turned_by`](crate::FocusPoints::turned_by) and
+/// [`PlacedFocusLayout::turned_by`](crate::PlacedFocusLayout::turned_by)
+/// turn a focus, a list of points and a placed layout, the frame, each
+/// center and each area together. To turn one on a preview, place it
+/// there with its `scaled_to` first, then turn it.
 ///
-/// The point and the stored size must be of one frame. For a focus, the
-/// size is [`Focus::frame`](crate::Focus::frame), which may differ from the
-/// image size. To turn it on a preview, place it there with
-/// [`Focus::scaled_to`](crate::Focus::scaled_to) first, and give the
-/// preview's size:
+/// A point of a caller's own takes its new place from the same two parts,
+/// the turn first. The point and the stored size must be of one frame: for
+/// a point of a focus, [`Focus::frame`](crate::Focus::frame), which may
+/// differ from the image size, and on a preview, the preview's size:
 ///
 /// ```
 /// use raw_files::{Orientation, Point, Size};

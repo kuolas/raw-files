@@ -26,6 +26,7 @@
 use std::fmt;
 
 use crate::geometry::{Point, Size};
+use crate::orientation::Orientation;
 use crate::value_error::ValueError;
 
 /// Where the camera's autofocus aimed, as the camera recorded it: the
@@ -43,9 +44,8 @@ use crate::value_error::ValueError;
 /// The center is a [`Point`], and the frame and the area are [`Size`]s,
 /// all in pixels and in the orientation of the stored image, like every
 /// size and preview the library reports: a viewer that rotates a preview
-/// to show it upright rotates the point with it, as an
-/// [example of `Orientation`](crate::Orientation#turning-a-point-with-the-picture)
-/// does.
+/// to show it upright turns the focus with it, by
+/// [`turned_by`](Self::turned_by).
 ///
 /// The center is a distance from the frame's left and top edges, so the
 /// middle of the frame is at (width / 2, height / 2), as the cameras
@@ -357,6 +357,72 @@ impl Focus {
             focus = focus.with_in_focus(in_focus);
         }
         Ok(focus)
+    }
+
+    /// The same focus where a viewer shows it once it has applied
+    /// `orientation` to the picture, as a viewer does to show a preview
+    /// upright. The frame, the center and the area turn with the picture;
+    /// whether focus was confirmed and the [`origin`](Self::origin) are
+    /// kept.
+    ///
+    /// An orientation is a turn clockwise, then a mirror left to right or
+    /// none, as [`Orientation`'s table](Orientation#rotation-and-mirror)
+    /// shows, so "turned" here covers the mirror too. The frame's and the
+    /// area's width and height change places when
+    /// [`swaps_dimensions`](Orientation::swaps_dimensions) says so. The
+    /// rule an area fits by, that of [`with_size`](Self::with_size), is
+    /// the same from either edge and on either axis, so the turned area
+    /// still fits around the turned center, and this always gives a focus.
+    ///
+    /// Nothing is rounded: every value moves by whole pixels. So an
+    /// orientation and then its inverse give this focus back:
+    /// [`Rotate90`](Orientation::Rotate90) and
+    /// [`Rotate270`](Orientation::Rotate270) undo each other, and each of
+    /// the other six undoes itself.
+    ///
+    /// To show the focus on a preview, scale it to the preview's stored
+    /// size first, then turn it, as the example does. A focus turned
+    /// first would be scaled to the upright size, and the rounding of
+    /// [`scaled_to`](Self::scaled_to), a half up, may then put it a pixel
+    /// away.
+    ///
+    /// # Examples
+    ///
+    /// The Z 9's focus of [`Focus`]'s example, placed on a 1920 × 1280
+    /// preview that a viewer turns 90 degrees clockwise to show upright:
+    ///
+    /// ```
+    /// use raw_files::{Focus, FocusOrigin, Orientation, Point, Size};
+    ///
+    /// # fn main() -> Result<(), raw_files::ValueError> {
+    /// let frame = Size { width: 8256, height: 5504 };
+    /// let focus = Focus::new(frame, Point { x: 4905, y: 2461 }, FocusOrigin::Recorded)?
+    ///     .with_size(Size { width: 291, height: 323 })?
+    ///     .with_in_focus(true);
+    /// let on_preview = focus.scaled_to(Size { width: 1920, height: 1280 })?;
+    /// assert_eq!(on_preview.center(), Point { x: 1141, y: 572 });
+    ///
+    /// let upright = on_preview.turned_by(Orientation::Rotate90);
+    /// assert_eq!(upright.frame(), Size { width: 1280, height: 1920 });
+    /// assert_eq!(upright.center(), Point { x: 708, y: 1141 });
+    /// assert_eq!(upright.size(), Some(Size { width: 75, height: 68 }));
+    /// assert_eq!(upright.in_focus(), Some(true));
+    /// // A turn the other way gives the focus on the preview back.
+    /// assert_eq!(upright.turned_by(Orientation::Rotate270), on_preview);
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn turned_by(&self, orientation: Orientation) -> Self {
+        // A turned focus passes the checks of `new` and `with_size`, as
+        // the docs above say, so its values are set here, with no
+        // `Result` to unwrap.
+        Self {
+            frame: turned_size(self.frame, orientation),
+            center: turned_center(self.center, self.frame, orientation),
+            size: self.size.map(|size| turned_size(size, orientation)),
+            ..*self
+        }
     }
 }
 
@@ -795,6 +861,67 @@ impl FocusPoints {
         }
         scaled.primary = self.primary;
         Ok(scaled)
+    }
+
+    /// The same list where a viewer shows it once it has applied
+    /// `orientation` to the picture, as a viewer does to show a preview
+    /// upright: the frame and each point turned as [`Focus::turned_by`]
+    /// turns a focus, by the same rule, so that it always gives a list.
+    /// The points keep their numbers, their order and whether focus was
+    /// confirmed at each, and the list keeps its primary and its
+    /// [`origin`](Self::origin).
+    ///
+    /// An orientation is a turn, then a mirror or none, so "turned" here
+    /// covers the mirror too. Nothing is rounded, so an orientation and
+    /// then its inverse give this list back. To show the points on a
+    /// preview, scale the list to the preview's stored size first, then
+    /// turn it, as the example does; [`Focus::turned_by`] says why.
+    ///
+    /// # Examples
+    ///
+    /// The two points of the Nikon D600 of the type's example, placed on a
+    /// 1504 × 1004 preview that a viewer turns 90 degrees
+    /// counterclockwise to show upright:
+    ///
+    /// ```
+    /// use raw_files::{FocusOrigin, FocusPoint, FocusPoints, Orientation, Point, Size};
+    ///
+    /// # fn main() -> Result<(), raw_files::ValueError> {
+    /// let frame = Size { width: 6016, height: 4016 };
+    /// let area = Size { width: 164, height: 164 };
+    /// let points = FocusPoints::new(frame, FocusOrigin::Table)?
+    ///     .with_point(FocusPoint::new(Point { x: 3008, y: 2007 }).with_number(1).with_size(area))?
+    ///     .with_point(FocusPoint::new(Point { x: 2768, y: 1503 }).with_number(13).with_size(area))?
+    ///     .with_primary_index(1)?;
+    /// let on_preview = points.scaled_to(Size { width: 1504, height: 1004 })?;
+    ///
+    /// let upright = on_preview.turned_by(Orientation::Rotate270);
+    /// assert_eq!(upright.frame(), Size { width: 1004, height: 1504 });
+    /// let centers: Vec<Point> = upright.points().iter().map(FocusPoint::center).collect();
+    /// assert_eq!(centers, [Point { x: 502, y: 752 }, Point { x: 376, y: 812 }]);
+    /// assert_eq!(upright.primary().and_then(|point| point.number()), Some(13));
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn turned_by(&self, orientation: Orientation) -> Self {
+        // Each turned point passes the checks of `with_point` in the
+        // turned frame, as `Focus::turned_by` says, so the list is built
+        // here, with no `Result` to unwrap.
+        let points = self
+            .points
+            .iter()
+            .map(|point| FocusPoint {
+                center: turned_center(point.center, self.frame, orientation),
+                size: point.size.map(|size| turned_size(size, orientation)),
+                ..*point
+            })
+            .collect();
+        Self {
+            frame: turned_size(self.frame, orientation),
+            points,
+            ..*self
+        }
     }
 
     /// The primary point as a [`Focus`], in this list's frame and with its
@@ -1282,6 +1409,65 @@ impl PlacedFocusLayout {
         // none: it returns the layout, never an error.
         Self::new(frame, points)
     }
+
+    /// The same layout where a viewer shows it once it has applied
+    /// `orientation` to the picture, as a viewer does to show a preview
+    /// upright: the frame and each point's center and box turned as
+    /// [`Focus::turned_by`] turns a focus, by the same rule, so that it
+    /// always gives a layout. Every point is kept, with its number, in the
+    /// same order, so [`point`](Self::point) still finds each by its
+    /// number.
+    ///
+    /// An orientation is a turn, then a mirror or none, so "turned" here
+    /// covers the mirror too. Nothing is rounded, so an orientation and
+    /// then its inverse give this layout back. To draw the grid on a
+    /// preview, scale the layout to the preview's stored size first, then
+    /// turn it, as the example does; [`Focus::turned_by`] says why.
+    ///
+    /// # Examples
+    ///
+    /// Point 38 of the type's example, placed on the 984 × 656 preview,
+    /// then mirrored left to right, as a viewer shows a preview whose
+    /// orientation is [`FlipHorizontal`](Orientation::FlipHorizontal):
+    ///
+    /// ```
+    /// use raw_files::{FocusLayoutPoint, Orientation, PlacedFocusLayout, Point, Size};
+    ///
+    /// # fn main() -> Result<(), raw_files::ValueError> {
+    /// let window = Size { width: 3936, height: 2624 };
+    /// let size = Size { width: 164, height: 164 };
+    /// let layout = PlacedFocusLayout::new(
+    ///     window,
+    ///     vec![FocusLayoutPoint::new(38, Point { x: 772, y: 1009 }, size)],
+    /// )?;
+    /// let on_preview = layout.scaled_to(Size { width: 984, height: 656 })?;
+    /// assert_eq!(on_preview.point(38).map(|point| point.center()), Some(Point { x: 193, y: 252 }));
+    ///
+    /// let shown = on_preview.turned_by(Orientation::FlipHorizontal);
+    /// assert_eq!(shown.frame(), Size { width: 984, height: 656 });
+    /// assert_eq!(shown.point(38).map(|point| point.center()), Some(Point { x: 791, y: 252 }));
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn turned_by(&self, orientation: Orientation) -> Self {
+        // Each turned point passes the checks of `new` in the turned
+        // frame, its number in its place, as `Focus::turned_by` says, so
+        // the layout is built here, with no `Result` to unwrap.
+        let points = self
+            .points
+            .iter()
+            .map(|point| FocusLayoutPoint {
+                center: turned_center(point.center, self.frame, orientation),
+                size: turned_size(point.size, orientation),
+                ..*point
+            })
+            .collect();
+        Self {
+            frame: turned_size(self.frame, orientation),
+            points,
+        }
+    }
 }
 
 /// Whether `points`, the points of a layout in the frame `frame`, are
@@ -1443,6 +1629,50 @@ fn scaled_point(center: Point, size: Option<Size>, old: Size, new: Size) -> (Poi
         (area.width != 0 && area.height != 0).then_some(area)
     });
     (center, size)
+}
+
+/// `size`, the size of a frame or of an area, as a viewer shows it once
+/// it has applied `orientation`: its width and height change places when
+/// the orientation stands the picture on its side, by the rule of
+/// [`Focus::turned_by`].
+fn turned_size(size: Size, orientation: Orientation) -> Size {
+    if orientation.swaps_dimensions() {
+        Size {
+            width: size.height,
+            height: size.width,
+        }
+    } else {
+        size
+    }
+}
+
+/// `center`, a point of the frame `frame`, where a viewer shows it once it
+/// has applied `orientation`, by the rule of [`Focus::turned_by`]: turned
+/// clockwise first, a turn of 90 degrees taking (x, y) on a frame W × H to
+/// (H - y, x), one of 180 to (W - x, H - y) and one of 270 to (y, W - x);
+/// then mirrored, where the orientation mirrors, across the turned frame,
+/// x going to its width less x.
+///
+/// The center lies on its frame, as every focus type checks, so no
+/// difference here is below zero; each saturates all the same, so that
+/// no value can make it panic.
+fn turned_center(center: Point, frame: Size, orientation: Orientation) -> Point {
+    let Point { x, y } = center;
+    let Size { width, height } = frame;
+    let (x, y) = match orientation.rotation_degrees() {
+        90 => (height.saturating_sub(y), x),
+        180 => (width.saturating_sub(x), height.saturating_sub(y)),
+        270 => (y, width.saturating_sub(x)),
+        _ => (x, y),
+    };
+    // The mirror acts on the turned picture, so across its width.
+    let width = turned_size(frame, orientation).width;
+    let x = if orientation.is_mirrored() {
+        width.saturating_sub(x)
+    } else {
+        x
+    };
+    Point { x, y }
 }
 
 #[cfg(test)]

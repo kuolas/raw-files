@@ -1622,3 +1622,226 @@ fn placed_layout_equality_is_by_every_value() {
     let set: std::collections::HashSet<PlacedFocusLayout> = all.into_iter().collect();
     assert_eq!(set.len(), others.len() + 1);
 }
+
+/// The eight orientations, in the order of their Exif numbers.
+fn orientations() -> impl Iterator<Item = Orientation> {
+    (1..=8).map(|number| Orientation::from_exif(number).unwrap())
+}
+
+/// The orientation that undoes `orientation`: a turn of 90 degrees
+/// clockwise and one of 270 undo each other, and each of the other six, a
+/// half turn or a mirror after a turn, undoes itself.
+fn inverse(orientation: Orientation) -> Orientation {
+    match orientation {
+        Orientation::Rotate90 => Orientation::Rotate270,
+        Orientation::Rotate270 => Orientation::Rotate90,
+        other => other,
+    }
+}
+
+/// A list of points on a frame of odd sides and one on a frame of even
+/// sides. Each has a point on each corner and on each edge, with no area,
+/// since none fits there; then, inside, a point with an odd area, one with
+/// an even area, and two whose areas reach two edges each, one of each
+/// side odd and one even. The points are numbered from 1 in that order,
+/// the first with an area is the primary, and every other one with an
+/// area has focus confirmed.
+fn turning_lists() -> [FocusPoints; 2] {
+    [size(61, 41), size(60, 40)].map(|frame| {
+        let (w, h) = (frame.width, frame.height);
+        let bare = [
+            (0, 0),
+            (w, 0),
+            (0, h),
+            (w, h),
+            (w / 2, 0),
+            (0, h / 2),
+            (w, h / 2),
+            (w / 2, h),
+        ];
+        let mut list = FocusPoints::new(frame, FocusOrigin::Table).unwrap();
+        for (number, (x, y)) in (1..).zip(bare) {
+            let bare = FocusPoint::new(point(x, y)).with_number(number);
+            list = list.with_point(bare).unwrap();
+        }
+        let boxed = [
+            (point(10, 12), size(7, 9)),
+            (point(w - 10, h - 12), size(8, 6)),
+            // From the left edge, 0, to 10, and from h - 12 to the bottom
+            // edge, h, the half pixel of 11 on the center's side.
+            (point(5, h - 6), size(10, 11)),
+            // From w - 12 to the right edge, and from the top edge to 10.
+            (point(w - 6, 5), size(11, 10)),
+        ];
+        for (number, (center, area)) in (9..).zip(boxed) {
+            let boxed = FocusPoint::new(center)
+                .with_number(number)
+                .with_size(area)
+                .with_in_focus(number % 2 == 0);
+            list = list.with_point(boxed).unwrap();
+        }
+        list.with_primary_index(8).unwrap()
+    })
+}
+
+/// Each point of `list` as a focus of its own, in the list's frame.
+fn each_as_a_focus(list: &FocusPoints) -> Vec<Focus> {
+    let frame = list.frame();
+    let point_as_focus =
+        |point: &FocusPoint| built(frame, point.center(), point.size(), point.in_focus()).unwrap();
+    list.points().iter().map(point_as_focus).collect()
+}
+
+/// The points of `list` that have an area, as a placed layout of them.
+fn as_a_layout(list: &FocusPoints) -> PlacedFocusLayout {
+    let points = list
+        .points()
+        .iter()
+        .filter_map(|point| {
+            let area = point.size()?;
+            Some(FocusLayoutPoint::new(point.number()?, point.center(), area))
+        })
+        .collect();
+    PlacedFocusLayout::new(list.frame(), points).unwrap()
+}
+
+#[test]
+fn a_center_turns_as_the_example_of_orientation_asserts() {
+    let focus = Focus::new(size(60, 40), point(10, 5), FocusOrigin::Recorded).unwrap();
+    let expected = [
+        (Orientation::NoTransforms, size(60, 40), point(10, 5)),
+        (Orientation::FlipHorizontal, size(60, 40), point(50, 5)),
+        (Orientation::Rotate180, size(60, 40), point(50, 35)),
+        (Orientation::FlipVertical, size(60, 40), point(10, 35)),
+        (Orientation::Rotate90FlipH, size(40, 60), point(5, 10)),
+        (Orientation::Rotate90, size(40, 60), point(35, 10)),
+        (Orientation::Rotate270FlipH, size(40, 60), point(35, 50)),
+        (Orientation::Rotate270, size(40, 60), point(5, 50)),
+    ];
+    for (orientation, frame, center) in expected {
+        let turned = focus.turned_by(orientation);
+        assert_eq!(turned.frame(), frame, "{orientation:?}");
+        assert_eq!(turned.center(), center, "{orientation:?}");
+    }
+}
+
+#[test]
+fn an_area_turns_with_its_center_and_swaps_its_sides_with_the_frame() {
+    let focus = built(size(60, 40), point(10, 12), Some(size(7, 9)), None).unwrap();
+    let upright = focus.turned_by(Orientation::Rotate90);
+    assert_eq!(upright.frame(), size(40, 60));
+    assert_eq!(upright.center(), point(28, 10));
+    assert_eq!(upright.size(), Some(size(9, 7)));
+    let mirrored = focus.turned_by(Orientation::FlipHorizontal);
+    assert_eq!(mirrored.frame(), size(60, 40));
+    assert_eq!(mirrored.center(), point(50, 12));
+    assert_eq!(mirrored.size(), Some(size(7, 9)));
+}
+
+#[test]
+fn an_orientation_then_its_inverse_gives_the_value_back() {
+    for list in turning_lists() {
+        let layout = as_a_layout(&list);
+        for orientation in orientations() {
+            let back = inverse(orientation);
+            let case = format!("{orientation:?} on {}", list.frame());
+            assert_eq!(list.turned_by(orientation).turned_by(back), list, "{case}");
+            assert_eq!(
+                layout.turned_by(orientation).turned_by(back),
+                layout,
+                "{case}"
+            );
+            for focus in each_as_a_focus(&list) {
+                let turned = focus.turned_by(orientation);
+                assert_eq!(turned.turned_by(back), focus, "{case}, {focus:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn four_quarter_turns_give_the_value_back() {
+    let four = Orientation::Rotate90;
+    for list in turning_lists() {
+        let turned = list.turned_by(four).turned_by(four);
+        assert_eq!(turned.turned_by(four).turned_by(four), list);
+        let layout = as_a_layout(&list);
+        let turned = layout.turned_by(four).turned_by(four);
+        assert_eq!(turned.turned_by(four).turned_by(four), layout);
+        for focus in each_as_a_focus(&list) {
+            let turned = focus.turned_by(four).turned_by(four);
+            assert_eq!(turned.turned_by(four).turned_by(four), focus);
+        }
+    }
+}
+
+#[test]
+fn every_turned_value_passes_the_checks_of_its_constructors() {
+    for list in turning_lists() {
+        for orientation in orientations() {
+            let case = format!("{orientation:?} on {}", list.frame());
+            let turned = list.turned_by(orientation);
+            let mut rebuilt = FocusPoints::new(turned.frame(), turned.origin()).unwrap();
+            for point in turned.points() {
+                rebuilt = rebuilt.with_point(*point).expect(&case);
+            }
+            let primary = turned.primary_index().unwrap();
+            let rebuilt = rebuilt.with_primary_index(primary).unwrap();
+            assert_eq!(rebuilt, turned, "{case}");
+
+            let turned = as_a_layout(&list).turned_by(orientation);
+            let rebuilt = PlacedFocusLayout::new(turned.frame(), turned.points().to_vec());
+            assert_eq!(rebuilt, Ok(turned), "{case}");
+
+            for focus in each_as_a_focus(&list) {
+                let turned = focus.turned_by(orientation);
+                let (frame, center) = (turned.frame(), turned.center());
+                let rebuilt = built(frame, center, turned.size(), turned.in_focus());
+                assert_eq!(rebuilt, Ok(turned), "{case}, {focus:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_turned_value_keeps_everything_but_its_places() {
+    let numbers = |list: &FocusPoints| -> Vec<Option<u16>> {
+        list.points().iter().map(FocusPoint::number).collect()
+    };
+    let confirmed = |list: &FocusPoints| -> Vec<Option<bool>> {
+        list.points().iter().map(FocusPoint::in_focus).collect()
+    };
+    let layout_numbers = |layout: &PlacedFocusLayout| -> Vec<u16> {
+        layout
+            .points()
+            .iter()
+            .map(FocusLayoutPoint::number)
+            .collect()
+    };
+    for list in turning_lists() {
+        let layout = as_a_layout(&list);
+        for orientation in orientations() {
+            let turned = list.turned_by(orientation);
+            assert_eq!(numbers(&turned), numbers(&list), "{orientation:?}");
+            assert_eq!(confirmed(&turned), confirmed(&list), "{orientation:?}");
+            assert_eq!(
+                turned.primary_index(),
+                list.primary_index(),
+                "{orientation:?}"
+            );
+            assert_eq!(turned.origin(), list.origin(), "{orientation:?}");
+            let turned = layout.turned_by(orientation);
+            assert_eq!(
+                layout_numbers(&turned),
+                layout_numbers(&layout),
+                "{orientation:?}"
+            );
+        }
+    }
+    let focus = z9_focus_from(FocusOrigin::Table);
+    for orientation in orientations() {
+        let turned = focus.turned_by(orientation);
+        assert_eq!(turned.in_focus(), Some(true), "{orientation:?}");
+        assert_eq!(turned.origin(), FocusOrigin::Table, "{orientation:?}");
+    }
+}
