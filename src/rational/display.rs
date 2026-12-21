@@ -2,7 +2,8 @@
 
 //! The texts of an exposure time and of a compensation, for people to
 //! read: [`ExposureTimeDisplay`], which [`Rational::display_exposure_time`]
-//! gives, and [`EvDisplay`], which [`SignedRational::display_ev`] gives.
+//! gives, and [`EvDisplay`], which [`Rational::display_ev`] and
+//! [`SignedRational::display_ev`] give.
 //!
 //! Cameras store an exposure time of 1/320 s as 10/3200 and a third of a
 //! stop as 1/3, 33/100 or 3/10, so each adapter writes the number the
@@ -90,72 +91,107 @@ impl fmt::Display for ExposureTimeDisplay {
     }
 }
 
-/// A number of EV for people to read, such as `+0.3 EV`, `-0.7 EV` or
-/// `0 EV`, which `{}` prints; [`SignedRational::display_ev`] gives one.
+/// A number of EV for people to read, such as `+0.3 EV`, `-0.7 EV`,
+/// `3 EV` or `0 EV`, which `{}` prints; [`Rational::display_ev`] and
+/// [`SignedRational::display_ev`] give one.
 ///
-/// The fraction is taken to be a number of EV, or stops:
+/// The fraction is taken to be a number of EV, or stops. A
+/// [`SignedRational`] writes its sign, as a compensation has one; a
+/// [`Rational`] has none to write, as a difference between the shots of
+/// a high dynamic range picture has none:
 ///
 /// | Number | Form | Examples |
 /// |---|---|---|
 /// | zero, once rounded to a tenth | `0 EV`, with no sign | `0/6`, `4/100` and `-4/100` are `0 EV` |
-/// | any other | its sign, the number to a tenth with no trailing zero, then ` EV` | `1/3`, `33/100` and `3/10` are `+0.3 EV`, `-2/3` is `-0.7 EV`, `6/6` is `+1 EV` |
+/// | any other, from a `SignedRational` | its sign, the number to a tenth with no trailing zero, then ` EV` | `1/3`, `33/100` and `3/10` are `+0.3 EV`, `-2/3` is `-0.7 EV`, `6/6` is `+1 EV` |
+/// | any other, from a `Rational` | the number to a tenth with no trailing zero, then ` EV`, with no sign | `3/1` is `3 EV`, `5/2` is `2.5 EV`, `1/3` is `0.3 EV` |
 /// | no number: a zero denominator | the fraction as its own `Display` writes it, with no unit | `1/0` |
 ///
 /// The number is rounded a half away from zero, so `1/4` is `+0.3 EV` and
 /// `-1/4` is `-0.3 EV`. A setting a camera records in sixths, tenths or
 /// hundredths gives one text however it is stored. The minus is ASCII, as
 /// Rust prints a number. Width, fill, alignment and precision are not
-/// applied.
+/// applied, nor is `+`.
 ///
 /// The form is for people to read, as `Debug`'s is, and may change in any
 /// release. A program that needs the number takes
-/// [`SignedRational::to_f64`].
+/// [`SignedRational::to_f64`] or [`Rational::to_f64`].
 ///
 /// # Examples
 ///
 /// ```
-/// use raw_files::SignedRational;
+/// use raw_files::{Rational, SignedRational};
 ///
 /// let bias = SignedRational { numerator: -4, denominator: 6 };
 /// assert_eq!(bias.display_ev().to_string(), "-0.7 EV");
 ///
 /// let none = SignedRational { numerator: 0, denominator: 6 };
 /// assert_eq!(format!("{}", none.display_ev()), "0 EV");
+///
+/// let difference = Rational { numerator: 5, denominator: 2 };
+/// assert_eq!(difference.display_ev().to_string(), "2.5 EV");
 /// ```
 #[derive(Clone, Copy, Debug)]
 pub struct EvDisplay {
-    ev: SignedRational,
+    ev: Ev,
+}
+
+/// The fraction an [`EvDisplay`] writes, kept as stored: a signed one
+/// writes its sign, an unsigned one has none to write.
+#[derive(Clone, Copy, Debug)]
+enum Ev {
+    Signed(SignedRational),
+    Unsigned(Rational),
 }
 
 impl EvDisplay {
-    /// The text of `ev`, a number of EV.
-    pub(super) fn new(ev: SignedRational) -> Self {
-        Self { ev }
+    /// The text of `ev`, a number of EV, with its sign.
+    pub(super) fn signed(ev: SignedRational) -> Self {
+        Self { ev: Ev::Signed(ev) }
+    }
+
+    /// The text of `ev`, a number of EV, with no sign.
+    pub(super) fn unsigned(ev: Rational) -> Self {
+        Self {
+            ev: Ev::Unsigned(ev),
+        }
     }
 }
 
 impl fmt::Display for EvDisplay {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let SignedRational {
-            numerator,
-            denominator,
-        } = self.ev;
-        // Checked before any division: no number.
-        if denominator == 0 {
-            return write!(f, "{}", self.ev);
-        }
-        // The magnitudes, as unsigned numbers, so that `i32::MIN` has one;
-        // rounding the magnitude a half up rounds the number a half away
-        // from zero.
-        let n = rounded(
-            10 * u64::from(numerator.unsigned_abs()),
-            u64::from(denominator.unsigned_abs()),
-        );
+        // The tenths of EV, rounded, and the sign to write before them.
+        let (n, sign) = match self.ev {
+            Ev::Signed(ev) => {
+                // Checked before any division: no number.
+                if ev.denominator == 0 {
+                    return write!(f, "{ev}");
+                }
+                // The magnitudes, as unsigned numbers, so that `i32::MIN`
+                // has one; rounding the magnitude a half up rounds the
+                // number a half away from zero.
+                let n = rounded(
+                    10 * u64::from(ev.numerator.unsigned_abs()),
+                    u64::from(ev.denominator.unsigned_abs()),
+                );
+                let negative = (ev.numerator < 0) != (ev.denominator < 0);
+                (n, Some(if negative { '-' } else { '+' }))
+            }
+            Ev::Unsigned(ev) => {
+                // Checked before any division: no number.
+                if ev.denominator == 0 {
+                    return write!(f, "{ev}");
+                }
+                let n = rounded(10 * u64::from(ev.numerator), u64::from(ev.denominator));
+                (n, None)
+            }
+        };
         if n == 0 {
             return f.write_str("0 EV");
         }
-        let negative = (numerator < 0) != (denominator < 0);
-        f.write_char(if negative { '-' } else { '+' })?;
+        if let Some(sign) = sign {
+            f.write_char(sign)?;
+        }
         tenths(f, n)?;
         f.write_str(" EV")
     }

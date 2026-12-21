@@ -220,7 +220,9 @@ impl Hdr {
 
     /// The difference in exposure between the two shots, the D600's
     /// exposure differential, or `None` when none is recorded: when the
-    /// file records HDR as off, or a strength instead.
+    /// file records HDR as off, or a strength instead. A number of EV,
+    /// such as `2/1`, prints through [`display_ev`](Rational::display_ev)
+    /// as `2 EV`.
     #[must_use]
     pub fn exposure_differential(&self) -> Option<HdrExposureDifferential> {
         self.exposure_differential
@@ -302,9 +304,10 @@ impl fmt::Display for HdrStrength {
 /// of steps.
 ///
 /// `HdrExposureDifferential` is `#[non_exhaustive]`, so match on it with a
-/// wildcard arm. It has no `Display`: how a number of EV is written is the
-/// viewer's choice. It has no `Ord`, as [`Rational`] has none: compare two
-/// numbers of EV by [`to_f64`](Rational::to_f64).
+/// wildcard arm. It has no `Display`, since no one text suits `Auto`;
+/// [`display_ev`](Rational::display_ev) prints the number of EV. It has no
+/// `Ord`, as [`Rational`] has none: compare two numbers of EV by
+/// [`to_f64`](Rational::to_f64).
 ///
 /// # Examples
 ///
@@ -314,7 +317,7 @@ impl fmt::Display for HdrStrength {
 /// let differential = HdrExposureDifferential::Ev(Rational { numerator: 3, denominator: 1 });
 /// let text = match differential {
 ///     HdrExposureDifferential::Auto => "auto".to_string(),
-///     HdrExposureDifferential::Ev(ev) => format!("{} EV", ev.to_f64()),
+///     HdrExposureDifferential::Ev(ev) => ev.display_ev().to_string(),
 ///     _ => String::new(),
 /// };
 /// assert_eq!(text, "3 EV");
@@ -467,7 +470,9 @@ impl AutoHdr {
     }
 
     /// The difference in exposure between the three shots, or `None`
-    /// when none is recorded, as when Auto HDR is off.
+    /// when none is recorded, as when Auto HDR is off. A number of EV,
+    /// such as `5/2`, prints through [`display_ev`](Rational::display_ev)
+    /// as `2.5 EV`.
     #[must_use]
     pub fn exposure_difference(&self) -> Option<AutoHdrExposureDifference> {
         self.exposure_difference
@@ -484,22 +489,28 @@ impl AutoHdr {
 /// EV is `2/2` and 2.5 EV `5/2`.
 ///
 /// `AutoHdrExposureDifference` is `#[non_exhaustive]`, so match on it with
-/// a wildcard arm. It has no `Display`: how a number of EV is written is
-/// the viewer's choice. It has no `Ord`, as [`Rational`] has none: compare
-/// two numbers of EV by [`to_f64`](Rational::to_f64).
+/// a wildcard arm. It has no `Display`, since no one text suits `Auto`;
+/// [`display_ev`](Rational::display_ev) prints the number of EV. It has no
+/// `Ord`, as [`Rational`] has none: compare two numbers of EV by
+/// [`to_f64`](Rational::to_f64).
 ///
 /// # Examples
 ///
 /// ```
 /// use raw_files::{AutoHdrExposureDifference, Rational};
 ///
-/// let difference = AutoHdrExposureDifference::Ev(Rational { numerator: 5, denominator: 2 });
-/// let text = match difference {
-///     AutoHdrExposureDifference::Auto => "auto".to_string(),
-///     AutoHdrExposureDifference::Ev(ev) => format!("{} EV", ev.to_f64()),
-///     _ => String::new(),
-/// };
-/// assert_eq!(text, "2.5 EV");
+/// fn text(difference: AutoHdrExposureDifference) -> String {
+///     match difference {
+///         AutoHdrExposureDifference::Auto => "auto".to_string(),
+///         AutoHdrExposureDifference::Ev(ev) => ev.display_ev().to_string(),
+///         _ => String::new(),
+///     }
+/// }
+///
+/// let lowest = Rational { numerator: 2, denominator: 2 };
+/// assert_eq!(text(AutoHdrExposureDifference::Ev(lowest)), "1 EV");
+/// let halves = Rational { numerator: 5, denominator: 2 };
+/// assert_eq!(text(AutoHdrExposureDifference::Ev(halves)), "2.5 EV");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]

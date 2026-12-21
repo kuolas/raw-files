@@ -606,8 +606,9 @@ A few conventions:
   - A `with_…` method takes `self` and returns the value changed, so that
     calls chain. `Rational::reduced` and `SignedRational::reduced` take
     `self` too, as `i32::abs` does, and so do
-    `Rational::display_exposure_time` and `SignedRational::display_ev`:
-    their adapter keeps a copy of the fraction, not a borrow.
+    `Rational::display_exposure_time`, `Rational::display_ev` and
+    `SignedRational::display_ev`: their adapter keeps a copy of the
+    fraction, not a borrow.
   - A `scaled_to` method takes `&self`, as `str::to_uppercase` does. A
     caller scales the value as read once for each frame, so the method
     leaves it with the caller.
