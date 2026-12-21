@@ -212,25 +212,29 @@
 //! # }
 //! ```
 //!
-//! Find where the camera focused on the largest preview. That is the
-//! window in which to measure how sharp the picture is. A file that records
-//! no focus point gives `None`, and a point recorded without its area has
-//! no [`Focus::size`]:
+//! Find where the camera focused on the largest preview, shown upright.
+//! That is the window in which to measure how sharp the picture is. A file
+//! that records no focus point gives `None`, and a point recorded without
+//! its area has no [`Focus::size`]:
 //!
 //! ```no_run
 //! use raw_files::CameraFile;
 //!
 //! # fn main() -> raw_files::Result<()> {
 //! let file = CameraFile::open("photo.nef")?;
-//! // The camera measures the point in its own frame; scale it to the preview.
-//! let on_preview = file
+//! // The camera measures the point in its own frame; scale it to the
+//! // preview, then turn it as a viewer turns the preview upright.
+//! let upright = file
 //!     .largest_preview()
 //!     .zip(file.metadata().focus())
-//!     .and_then(|(preview, focus)| focus.scaled_to(preview.size()).ok());
-//! match on_preview {
+//!     .and_then(|(preview, focus)| {
+//!         let on_preview = focus.scaled_to(preview.size()).ok()?;
+//!         Some(on_preview.turned_by(preview.orientation()))
+//!     });
+//! match upright {
 //!     Some(focus) => {
 //!         let (center, frame) = (focus.center(), focus.frame());
-//!         println!("focused at {center} on the {frame} preview");
+//!         println!("focused at {center} on the upright {frame} preview");
 //!         if let Some(size) = focus.size() {
 //!             println!("measure sharpness in the {size} area around it");
 //!         }

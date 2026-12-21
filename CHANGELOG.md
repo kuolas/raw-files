@@ -1075,6 +1075,16 @@ does. An entry that can break a caller opens with **Breaking:**.
   that saves a preview to a file encodes the pixels first, with an
   image library: the `image` crate's `RgbImage::from_raw` takes them as
   they are.
+- `Focus::turned_by`, `FocusPoints::turned_by` and
+  `PlacedFocusLayout::turned_by` turn a focus with an `Orientation`, as
+  a viewer turns a preview upright
+  ([#354](https://github.com/kuolas/raw-files/issues/354)). A viewer
+  wrote this for itself before:
+  - the frame, each center and each area turn, and nothing else
+    changes;
+  - nothing is rounded, so turning adds no error to that of
+    `scaled_to`, and an orientation then its inverse give the focus
+    back.
 
 ### Changed
 

@@ -40,6 +40,7 @@ use crate::metadata::exposure::SubjectDistance;
 use crate::metadata::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
 use crate::metadata::location::Location;
 use crate::options::Options;
+use crate::orientation::Orientation;
 use crate::rational::{Rational, SignedRational};
 use crate::xmp::{Xmp, XmpForm, XmpProperty, XmpValue};
 
@@ -240,16 +241,25 @@ pub fn open(data: &[u8]) {
         && let Ok(on_preview) = focus.scaled_to(preview.size())
     {
         read_focus(&on_preview);
+        for orientation in orientations() {
+            read_focus(&on_preview.turned_by(orientation));
+        }
     }
     if let (Some(points), Some(preview)) = (file.metadata().focus_points(), largest)
         && let Ok(on_preview) = points.scaled_to(preview.size())
     {
         read_focus_points(&on_preview);
+        for orientation in orientations() {
+            read_focus_points(&on_preview.turned_by(orientation));
+        }
     }
     if let (Some(layout), Some(preview)) = (file.metadata().placed_focus_layout(), largest)
         && let Ok(on_preview) = layout.scaled_to(preview.size())
     {
         read_placed_focus_layout(&on_preview);
+        for orientation in orientations() {
+            read_placed_focus_layout(&on_preview.turned_by(orientation));
+        }
     }
     let _ = file.preview_at_least(Size {
         width: 1,
@@ -838,12 +848,18 @@ fn read_metadata(metadata: &Metadata) {
         read_focus(&focus);
         if let Ok(on_tiny) = focus.scaled_to(tiny) {
             read_focus(&on_tiny);
+            for orientation in orientations() {
+                read_focus(&on_tiny.turned_by(orientation));
+            }
         }
     }
     if let Some(points) = metadata.focus_points() {
         read_focus_points(points);
         if let Ok(on_tiny) = points.scaled_to(tiny) {
             read_focus_points(&on_tiny);
+            for orientation in orientations() {
+                read_focus_points(&on_tiny.turned_by(orientation));
+            }
         }
     }
     if let Some(layout) = metadata.focus_layout() {
@@ -853,9 +869,18 @@ fn read_metadata(metadata: &Metadata) {
         read_placed_focus_layout(layout);
         if let Ok(on_tiny) = layout.scaled_to(tiny) {
             read_placed_focus_layout(&on_tiny);
+            for orientation in orientations() {
+                read_placed_focus_layout(&on_tiny.turned_by(orientation));
+            }
         }
     }
     let _ = format!("{metadata:?}");
+}
+
+/// The eight orientations Exif defines, numbered 1 to 8, which a focus
+/// read from arbitrary bytes is turned by.
+fn orientations() -> impl Iterator<Item = Orientation> {
+    (1..=8).filter_map(Orientation::from_exif)
 }
 
 /// Asks `focus` for each of its values and its `Debug` form, as a caller
