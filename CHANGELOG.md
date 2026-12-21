@@ -10,6 +10,59 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-21
+
+The eleventh release reads the rest of full metadata
+([#50](https://github.com/kuolas/raw-files/issues/50)), and opens the
+TIFF pictures cameras write. The new values are more capture settings,
+how the camera made its JPEG, the XMP and IPTC fields, what enciphered
+and encrypted blocks hold, Nikon's menu settings and the lens by name. A
+preview may now be pixels, as a TIFF picture and most NEF thumbnails
+store them. The handle on an open file is named `CameraFile`, and it
+reads through `&self`. New methods give four things a viewer wrote for
+itself: a focus turned with the picture, a focus area's corner, a menu
+setting's whole path, and an exposure time or a number of EV as text.
+raw-files is now licensed under the GPL-3.0-or-later.
+
+Fourteen entries under Changed are marked **Breaking**. Nine change
+0.10.0's signatures, and each says what a caller does:
+
+- `RawFile` is `CameraFile`.
+- `CameraFile::read_value`, `read_preview` and `read_preview_into` take
+  `&self`; remove the `mut` the compiler reports as unused. A handle
+  over a reader that is `Sync` and not `Send` is no longer `Sync`.
+- `Entries::skipped` is `Entries::skipped_entries`.
+- The AF-area mode is `CameraSettings::focus_area_mode`;
+  `FocusPoints::area_mode` and `with_area_mode` are removed.
+- `FineTune` is `WhiteBalanceFineTune`.
+- A `Flash` is built with `Flash::fired()` or `Flash::not_fired()`, not
+  `Flash::new(bool)`, and `Flash::fired` is `Flash::has_fired`.
+- `PreviewFormat::mime_type` and `PreviewFormat::extension` return an
+  `Option`, `None` for pixels.
+- `Value::bytes` is `Value::as_bytes`, and `Value::text` is
+  `Value::to_text`, which returns a `Cow`; `into_owned` gives the
+  `String`.
+- A getter of `Limits` named by its path, such as `Limits::max_ifds`,
+  takes `&Limits`; drop the `.copied()` before `.map`.
+
+Four change a result, not a signature:
+
+- `Format::from_extension` knows `tif` and `tiff`. A program that took
+  every file it knows for a raw file asks `Format::is_raw` too.
+- A TIFF picture opens, as `Format::Tiff`, where 0.10.0 refused it or
+  opened it as a NEF or an ARW. A program asks `Format::is_raw` before
+  it takes a file that opens for a raw file.
+- The small thumbnail of most NEF files is a preview of pixels. A
+  program that saves a preview as a JPEG asks `Preview::format` first.
+- Each link the walk does not follow counts toward `Limits::max_ifds`.
+  A file whose directories and such links pass the cap fails with
+  `LimitExceeded`; no camera file measured comes near the default.
+
+The fourteenth is the license: a program that uses raw-files and is
+distributed now meets the GPL's terms, where it met MIT OR Apache-2.0's.
+The [API docs of 0.11.0](https://docs.rs/raw-files/0.11.0/raw_files/)
+hold the rules of each item named below.
+
 ### Added
 
 - `DateTime::to_local_nanoseconds` and `DateTime::to_unix_nanoseconds`
@@ -2431,7 +2484,8 @@ the rules of each item named below.
 - A DNG is of no known format, whatever camera maker its Make names.
   Converters and the phones that write DNG keep the maker's name.
 
-[Unreleased]: https://github.com/kuolas/raw-files/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/kuolas/raw-files/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/kuolas/raw-files/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/kuolas/raw-files/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/kuolas/raw-files/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/kuolas/raw-files/compare/v0.7.0...v0.8.0
