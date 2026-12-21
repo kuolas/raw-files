@@ -80,7 +80,8 @@ planned, in the order the [roadmap](https://github.com/kuolas/raw-files/blob/mas
 Where this page says *my own*, it is me, Alvaro Kuolas, who maintains
 raw-files. raw-files is checked on public sample files from
 [raw.pixls.us](https://raw.pixls.us/) and Wikimedia Commons, and on
-files from my own Nikon cameras. Each format's test data lists them:
+files from my own Nikon and Sony cameras. Each format's test data
+lists them:
 [NEF](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files) and
