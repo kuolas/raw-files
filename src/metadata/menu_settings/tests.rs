@@ -153,11 +153,13 @@ fn every_item_is_told_apart_by_its_menu_its_place_and_its_name() {
     let items: Vec<MenuItem> = ALL_ITEMS.iter().map(|&(_, item)| item).collect();
     assert_ordered(&items);
     let mut seen = HashSet::new();
+    let mut paths = HashSet::new();
     for &item in &items {
         assert!(
             seen.insert((item.menu(), item.under(), item.name())),
             "{item:?}"
         );
+        assert!(paths.insert(item.path()), "{item:?}");
         assert_eq!(item.to_string(), item.name(), "{item:?}");
         assert_eq!(item.name().trim(), item.name(), "{item:?}");
         assert!(!item.name().is_empty(), "{item:?}");
@@ -169,6 +171,18 @@ fn every_item_is_told_apart_by_its_menu_its_place_and_its_name() {
         .filter(|item| item.name() == "Number of shots")
         .count();
     assert_eq!(shots, 4);
+}
+
+#[test]
+fn every_path_is_the_menus_name_the_items_above_and_the_name() {
+    for &(_, item) in ALL_ITEMS {
+        let mut parts = vec![item.menu().name()];
+        parts.extend(item.under());
+        parts.push(item.name());
+        assert_eq!(item.path(), parts, "{item:?}");
+        assert!(item.path().len() >= 2, "{item:?}");
+        assert!(item.path().iter().all(|part| !part.is_empty()), "{item:?}");
+    }
 }
 
 #[test]

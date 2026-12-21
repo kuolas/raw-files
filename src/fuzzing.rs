@@ -750,6 +750,7 @@ fn read_metadata(metadata: &Metadata) {
             setting.origin().to_string(),
             item.menu(),
             item.under(),
+            item.path(),
         );
         let _ = (item.to_string(), item.menu().to_string());
     }

@@ -75,12 +75,9 @@ use std::fmt;
 ///
 /// let mut lines = Vec::new();
 /// for setting in &settings {
-///     let item = setting.item();
-///     let mut path = vec![item.menu().name()];
-///     path.extend(item.under());
-///     path.push(item.name());
+///     let path = setting.item().path().join(" > ");
 ///     let value = setting.value().to_string();
-///     lines.push(format!("{}: {}", path.join(" > "), setting.value_name().unwrap_or(&value)));
+///     lines.push(format!("{path}: {}", setting.value_name().unwrap_or(&value)));
 /// }
 /// assert_eq!(lines, [
 ///     "Photo shooting menu > Photo flicker reduction: OFF",
@@ -428,7 +425,7 @@ impl Menu {
     /// The menu's name, as the guides write it: `Photo shooting menu`,
     /// `Video recording menu`, `Custom settings menu`, `Setup menu`.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Menu::PhotoShooting => "Photo shooting menu",
             Menu::VideoRecording => "Video recording menu",
@@ -463,8 +460,8 @@ impl fmt::Display for Menu {
 /// words and the place are those of one guide, the Z 9's where it has the
 /// item, else the first of a fixed list of others: another body may word
 /// the setting otherwise or put it elsewhere. Several settings share a
-/// name, such as Number of shots: the menu and the items above tell them
-/// apart.
+/// name, such as Number of shots: [`path`](Self::path), the menu's name,
+/// the items above and the name, tells them apart.
 ///
 /// # Examples
 ///
@@ -475,6 +472,7 @@ impl fmt::Display for Menu {
 /// assert_eq!(item.name(), "Number of shots");
 /// assert_eq!(item.menu(), Menu::PhotoShooting);
 /// assert_eq!(item.under(), ["Auto bracketing"]);
+/// assert_eq!(item.path().join(" > "), "Photo shooting menu > Auto bracketing > Number of shots");
 /// assert_eq!(item.to_string(), "Number of shots");
 ///
 /// // A custom setting sits first under its group.
@@ -1041,17 +1039,50 @@ pub enum MenuItem {
     EnergySavingPhotoMode,
 }
 
-/// Where a [`MenuItem`] sits and how it is named.
+/// Where a [`MenuItem`] sits and how it is named. The path holds each
+/// text once: the items above the setting and its name are parts of it.
 struct Facts {
     menu: Menu,
+    /// The menu's name, the items above the setting, then its name.
+    path: &'static [&'static str],
+    /// The items above the setting: the path without its first and last
+    /// parts.
     under: &'static [&'static str],
+    /// The setting's name: the path's last part.
     name: &'static str,
 }
 
 impl Facts {
-    const fn new(menu: Menu, under: &'static [&'static str], name: &'static str) -> Self {
-        Facts { menu, under, name }
+    /// The facts of a setting of `menu` whose path is `path`.
+    ///
+    /// It is called in a `const` block only, as `facts!` calls it, so a
+    /// path of fewer than two parts stops the build, never a program.
+    const fn new(menu: Menu, path: &'static [&'static str]) -> Self {
+        let Some((_, below_menu)) = path.split_first() else {
+            panic!("a menu setting's path starts with its menu's name");
+        };
+        let Some((name, under)) = below_menu.split_last() else {
+            panic!("a menu setting's path ends with its name");
+        };
+        Facts {
+            menu,
+            path,
+            under,
+            name,
+        }
     }
+}
+
+/// The [`Facts`] of a setting, from its menu, the items above it and its
+/// name, built when the crate is compiled. Its path starts with the
+/// menu's name, so the path, the items and the name cannot disagree.
+macro_rules! facts {
+    ($menu:expr, &[$($under:expr),* $(,)?], $name:expr $(,)?) => {
+        const {
+            const PATH: &[&str] = &[$menu.name(), $($under,)* $name];
+            Facts::new($menu, PATH)
+        }
+    };
 }
 
 impl MenuItem {
@@ -1075,832 +1106,861 @@ impl MenuItem {
     /// A custom setting starts with its group, in the Z 9's guide's words:
     /// `Focus`, `Metering/exposure`, `Timers/AE lock`, `Shooting/display`,
     /// `Bracketing/flash`, `Controls` or `Video`.
+    ///
+    /// Two settings may share a name and the items above it, in two menus,
+    /// as Maximum sensitivity does in the photo shooting and the video
+    /// recording menu. [`path`](Self::path) gives the menu's name too,
+    /// which tells every setting apart.
     #[must_use]
     pub fn under(self) -> &'static [&'static str] {
         self.facts().under
+    }
+
+    /// The setting's whole path: its menu's name, as [`Menu::name`] gives
+    /// it, then the items above the setting, as [`under`](Self::under)
+    /// gives them, then the setting's name. So it has at least two parts.
+    ///
+    /// Two settings may share a name, but no two share a path. A caller
+    /// joins the parts with its own separator, as the example does.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::MenuItem;
+    ///
+    /// let item = MenuItem::AutoBracketingNumberOfShots;
+    /// assert_eq!(item.path(), ["Photo shooting menu", "Auto bracketing", "Number of shots"]);
+    /// assert_eq!(
+    ///     item.path().join(" > "),
+    ///     "Photo shooting menu > Auto bracketing > Number of shots"
+    /// );
+    /// ```
+    #[must_use]
+    pub fn path(self) -> &'static [&'static str] {
+        self.facts().path
     }
 
     /// Where the setting sits and how it is named, as the notes give it.
     fn facts(self) -> Facts {
         match self {
             MenuItem::ShootingMenuBank => {
-                Facts::new(Menu::PhotoShooting, &[], "Shooting menu bank")
+                facts!(Menu::PhotoShooting, &[], "Shooting menu bank")
             }
             MenuItem::ExtendedMenuBanks => {
-                Facts::new(Menu::PhotoShooting, &[], "Extended menu banks")
+                facts!(Menu::PhotoShooting, &[], "Extended menu banks")
             }
             MenuItem::PrimarySlotSelection => {
-                Facts::new(Menu::PhotoShooting, &[], "Primary slot selection")
+                facts!(Menu::PhotoShooting, &[], "Primary slot selection")
             }
             MenuItem::RolePlayedByCardInSlot2 => {
-                Facts::new(Menu::PhotoShooting, &[], "Role played by card in Slot 2")
+                facts!(Menu::PhotoShooting, &[], "Role played by card in Slot 2")
             }
             MenuItem::DxCropAlert => {
-                Facts::new(Menu::PhotoShooting, &["Image area"], "DX crop alert")
+                facts!(Menu::PhotoShooting, &["Image area"], "DX crop alert")
             }
-            MenuItem::MaximumSensitivity => Facts::new(
+            MenuItem::MaximumSensitivity => facts!(
                 Menu::PhotoShooting,
                 &["ISO sensitivity settings"],
                 "Maximum sensitivity",
             ),
-            MenuItem::MaximumSensitivityWithFlash => Facts::new(
+            MenuItem::MaximumSensitivityWithFlash => facts!(
                 Menu::PhotoShooting,
                 &["ISO sensitivity settings"],
                 "Maximum sensitivity with flash",
             ),
-            MenuItem::MinimumShutterSpeed => Facts::new(
+            MenuItem::MinimumShutterSpeed => facts!(
                 Menu::PhotoShooting,
                 &["ISO sensitivity settings"],
                 "Minimum shutter speed",
             ),
             MenuItem::DiffractionCompensation => {
-                Facts::new(Menu::PhotoShooting, &[], "Diffraction compensation")
+                facts!(Menu::PhotoShooting, &[], "Diffraction compensation")
             }
             MenuItem::PortraitImpressionBalance => {
-                Facts::new(Menu::PhotoShooting, &[], "Portrait impression balance")
+                facts!(Menu::PhotoShooting, &[], "Portrait impression balance")
             }
             MenuItem::PhotoFlickerReduction => {
-                Facts::new(Menu::PhotoShooting, &[], "Photo flicker reduction")
+                facts!(Menu::PhotoShooting, &[], "Photo flicker reduction")
             }
-            MenuItem::FlickerReductionIndicator => Facts::new(
+            MenuItem::FlickerReductionIndicator => facts!(
                 Menu::PhotoShooting,
                 &["Flicker reduction"],
                 "Flicker reduction indicator",
             ),
             MenuItem::HighFrequencyFlickerReduction => {
-                Facts::new(Menu::PhotoShooting, &[], "High-frequency flicker reduction")
+                facts!(Menu::PhotoShooting, &[], "High-frequency flicker reduction")
             }
             MenuItem::AfSubjectDetectionOptions => {
-                Facts::new(Menu::PhotoShooting, &[], "AF subject detection options")
+                facts!(Menu::PhotoShooting, &[], "AF subject detection options")
             }
             MenuItem::MfSubjectDetectionArea => {
-                Facts::new(Menu::PhotoShooting, &[], "MF subject detection area")
+                facts!(Menu::PhotoShooting, &[], "MF subject detection area")
             }
-            MenuItem::AutoBracketingSet => Facts::new(
+            MenuItem::AutoBracketingSet => facts!(
                 Menu::PhotoShooting,
                 &["Auto bracketing"],
                 "Auto bracketing set",
             ),
             MenuItem::AutoBracketingNumberOfShots => {
-                Facts::new(Menu::PhotoShooting, &["Auto bracketing"], "Number of shots")
+                facts!(Menu::PhotoShooting, &["Auto bracketing"], "Number of shots")
             }
             MenuItem::AutoBracketingIncrement => {
-                Facts::new(Menu::PhotoShooting, &["Auto bracketing"], "Increment")
+                facts!(Menu::PhotoShooting, &["Auto bracketing"], "Increment")
             }
             MenuItem::AutoBracketingAmount => {
-                Facts::new(Menu::PhotoShooting, &["Auto bracketing"], "Amount")
+                facts!(Menu::PhotoShooting, &["Auto bracketing"], "Amount")
             }
-            MenuItem::MultipleExposureNumberOfShots => Facts::new(
+            MenuItem::MultipleExposureNumberOfShots => facts!(
                 Menu::PhotoShooting,
                 &["Multiple exposure"],
                 "Number of shots",
             ),
-            MenuItem::ExposureSmoothing => Facts::new(
+            MenuItem::ExposureSmoothing => facts!(
                 Menu::PhotoShooting,
                 &["Interval timer shooting"],
                 "Exposure smoothing",
             ),
-            MenuItem::IntervalPriority => Facts::new(
+            MenuItem::IntervalPriority => facts!(
                 Menu::PhotoShooting,
                 &["Interval timer shooting"],
                 "Interval priority",
             ),
-            MenuItem::FocusShiftNumberOfShots => Facts::new(
+            MenuItem::FocusShiftNumberOfShots => facts!(
                 Menu::PhotoShooting,
                 &["Focus shift shooting"],
                 "No. of shots",
             ),
-            MenuItem::FocusStepWidth => Facts::new(
+            MenuItem::FocusStepWidth => facts!(
                 Menu::PhotoShooting,
                 &["Focus shift shooting"],
                 "Focus step width",
             ),
-            MenuItem::FocusShiftIntervalUntilNextShot => Facts::new(
+            MenuItem::FocusShiftIntervalUntilNextShot => facts!(
                 Menu::PhotoShooting,
                 &["Focus shift shooting"],
                 "Interval until next shot",
             ),
-            MenuItem::FirstFrameExposureLock => Facts::new(
+            MenuItem::FirstFrameExposureLock => facts!(
                 Menu::PhotoShooting,
                 &["Focus shift shooting"],
                 "First-frame exposure lock",
             ),
-            MenuItem::PixelShiftShootingMode => Facts::new(
+            MenuItem::PixelShiftShootingMode => facts!(
                 Menu::PhotoShooting,
                 &["Pixel shift shooting"],
                 "Pixel shift shooting mode",
             ),
-            MenuItem::PixelShiftNumberOfShots => Facts::new(
+            MenuItem::PixelShiftNumberOfShots => facts!(
                 Menu::PhotoShooting,
                 &["Pixel shift shooting"],
                 "Number of shots",
             ),
             MenuItem::PixelShiftDelay => {
-                Facts::new(Menu::PhotoShooting, &["Pixel shift shooting"], "Delay")
+                facts!(Menu::PhotoShooting, &["Pixel shift shooting"], "Delay")
             }
-            MenuItem::PixelShiftIntervalUntilNextShot => Facts::new(
+            MenuItem::PixelShiftIntervalUntilNextShot => facts!(
                 Menu::PhotoShooting,
                 &["Pixel shift shooting"],
                 "Interval until next shot",
             ),
             MenuItem::SelectUserPreset => {
-                Facts::new(Menu::PhotoShooting, &["Auto capture"], "Select user preset")
+                facts!(Menu::PhotoShooting, &["Auto capture"], "Select user preset")
             }
-            MenuItem::VideoFileType => Facts::new(Menu::VideoRecording, &[], "Video file type"),
-            MenuItem::VideoMaximumSensitivity => Facts::new(
+            MenuItem::VideoFileType => facts!(Menu::VideoRecording, &[], "Video file type"),
+            MenuItem::VideoMaximumSensitivity => facts!(
                 Menu::VideoRecording,
                 &["ISO sensitivity settings"],
                 "Maximum sensitivity",
             ),
-            MenuItem::VideoAutoIsoControlModeM => Facts::new(
+            MenuItem::VideoAutoIsoControlModeM => facts!(
                 Menu::VideoRecording,
                 &["ISO sensitivity settings"],
                 "Auto ISO control (mode M)",
             ),
             MenuItem::VideoFlickerReduction => {
-                Facts::new(Menu::VideoRecording, &[], "Video flicker reduction")
+                facts!(Menu::VideoRecording, &[], "Video flicker reduction")
             }
-            MenuItem::VideoAfAreaMode => Facts::new(Menu::VideoRecording, &[], "AF-area mode"),
+            MenuItem::VideoAfAreaMode => facts!(Menu::VideoRecording, &[], "AF-area mode"),
             MenuItem::ExternalRecCntrlHdmi => {
-                Facts::new(Menu::VideoRecording, &[], "External rec. cntrl (HDMI)")
+                facts!(Menu::VideoRecording, &[], "External rec. cntrl (HDMI)")
             }
             MenuItem::CustomSettingsBank => {
-                Facts::new(Menu::CustomSettings, &[], "Custom Settings bank")
+                facts!(Menu::CustomSettings, &[], "Custom Settings bank")
             }
             MenuItem::AfCPrioritySelection => {
-                Facts::new(Menu::CustomSettings, &["Focus"], "AF-C priority selection")
+                facts!(Menu::CustomSettings, &["Focus"], "AF-C priority selection")
             }
             MenuItem::AfSPrioritySelection => {
-                Facts::new(Menu::CustomSettings, &["Focus"], "AF-S priority selection")
+                facts!(Menu::CustomSettings, &["Focus"], "AF-S priority selection")
             }
-            MenuItem::BlockedShotAfResponse => Facts::new(
+            MenuItem::BlockedShotAfResponse => facts!(
                 Menu::CustomSettings,
                 &["Focus", "Focus tracking with lock-on"],
                 "Blocked shot AF response",
             ),
-            MenuItem::SubjectMotion => Facts::new(
+            MenuItem::SubjectMotion => facts!(
                 Menu::CustomSettings,
                 &["Focus", "Focus tracking with lock-on"],
                 "Subject motion",
             ),
             MenuItem::FocusPointsUsed => {
-                Facts::new(Menu::CustomSettings, &["Focus"], "Focus points used")
+                facts!(Menu::CustomSettings, &["Focus"], "Focus points used")
             }
-            MenuItem::StorePointsByOrientation => Facts::new(
+            MenuItem::StorePointsByOrientation => facts!(
                 Menu::CustomSettings,
                 &["Focus"],
                 "Store points by orientation",
             ),
-            MenuItem::AfActivation => Facts::new(Menu::CustomSettings, &["Focus"], "AF activation"),
-            MenuItem::ThreeDTrackingFaceDetection => Facts::new(
+            MenuItem::AfActivation => facts!(Menu::CustomSettings, &["Focus"], "AF activation"),
+            MenuItem::ThreeDTrackingFaceDetection => facts!(
                 Menu::CustomSettings,
                 &["Focus"],
                 "3D-tracking face-detection",
             ),
-            MenuItem::GroupAreaAfC1 => Facts::new(
+            MenuItem::GroupAreaAfC1 => facts!(
                 Menu::CustomSettings,
                 &["Focus", "Custom groupings (C1/C2)"],
                 "Group-area AF (C1)",
             ),
-            MenuItem::AutoAreaAfStartingPoint => Facts::new(
+            MenuItem::AutoAreaAfStartingPoint => facts!(
                 Menu::CustomSettings,
                 &["Focus"],
                 "Auto-area AF starting point",
             ),
             MenuItem::FocusPointPersistence => {
-                Facts::new(Menu::CustomSettings, &["Focus"], "Focus point persistence")
+                facts!(Menu::CustomSettings, &["Focus"], "Focus point persistence")
             }
             MenuItem::FocusModeRestrictions => {
-                Facts::new(Menu::CustomSettings, &["Focus"], "Focus mode restrictions")
+                facts!(Menu::CustomSettings, &["Focus"], "Focus mode restrictions")
             }
             MenuItem::FocusPointWrapAround => {
-                Facts::new(Menu::CustomSettings, &["Focus"], "Focus point wrap-around")
+                facts!(Menu::CustomSettings, &["Focus"], "Focus point wrap-around")
             }
-            MenuItem::ManualFocusModePointDisplay => Facts::new(
+            MenuItem::ManualFocusModePointDisplay => facts!(
                 Menu::CustomSettings,
                 &["Focus", "Focus point display"],
                 "Manual focus mode",
             ),
-            MenuItem::FocusPointBrightness => Facts::new(
+            MenuItem::FocusPointBrightness => facts!(
                 Menu::CustomSettings,
                 &["Focus", "Focus point options"],
                 "Focus point brightness",
             ),
-            MenuItem::DynamicAreaAfAssist => Facts::new(
+            MenuItem::DynamicAreaAfAssist => facts!(
                 Menu::CustomSettings,
                 &["Focus", "Focus point display"],
                 "Dynamic-area AF assist",
             ),
-            MenuItem::AfCInFocusDisplay => Facts::new(
+            MenuItem::AfCInFocusDisplay => facts!(
                 Menu::CustomSettings,
                 &["Focus", "Focus point display"],
                 "AF-C in-focus display",
             ),
-            MenuItem::LowLightAf => Facts::new(Menu::CustomSettings, &["Focus"], "Low-light AF"),
-            MenuItem::BuiltInAfAssistIlluminator => Facts::new(
+            MenuItem::LowLightAf => facts!(Menu::CustomSettings, &["Focus"], "Low-light AF"),
+            MenuItem::BuiltInAfAssistIlluminator => facts!(
                 Menu::CustomSettings,
                 &["Focus"],
                 "Built-in AF-assist illuminator",
             ),
-            MenuItem::FocusPeakingSensitivity => Facts::new(
+            MenuItem::FocusPeakingSensitivity => facts!(
                 Menu::CustomSettings,
                 &["Focus", "Focus peaking"],
                 "Focus peaking sensitivity",
             ),
-            MenuItem::FocusPeakingHighlightColor => Facts::new(
+            MenuItem::FocusPeakingHighlightColor => facts!(
                 Menu::CustomSettings,
                 &["Focus", "Focus peaking"],
                 "Focus peaking highlight color",
             ),
-            MenuItem::ManualFocusRingInAfMode => Facts::new(
+            MenuItem::ManualFocusRingInAfMode => facts!(
                 Menu::CustomSettings,
                 &["Focus"],
                 "Manual focus ring in AF mode",
             ),
-            MenuItem::IsoSensitivityStepValue => Facts::new(
+            MenuItem::IsoSensitivityStepValue => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure"],
                 "ISO sensitivity step value",
             ),
-            MenuItem::EvStepsForExposureCntrl => Facts::new(
+            MenuItem::EvStepsForExposureCntrl => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure"],
                 "EV steps for exposure cntrl",
             ),
-            MenuItem::ExpFlashCompStepValue => Facts::new(
+            MenuItem::ExpFlashCompStepValue => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure"],
                 "Exp./flash comp. step value",
             ),
-            MenuItem::EasyExposureCompensation => Facts::new(
+            MenuItem::EasyExposureCompensation => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure"],
                 "Easy exposure compensation",
             ),
-            MenuItem::MatrixMeteringFaceDetection => Facts::new(
+            MenuItem::MatrixMeteringFaceDetection => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure"],
                 "Matrix metering face detection",
             ),
-            MenuItem::CenterWeightedArea => Facts::new(
+            MenuItem::CenterWeightedArea => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure"],
                 "Center-weighted area",
             ),
-            MenuItem::FineTuneMatrixMetering => Facts::new(
+            MenuItem::FineTuneMatrixMetering => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure", "Fine-tune optimal exposure"],
                 "Matrix metering",
             ),
-            MenuItem::FineTuneCenterWeightedMetering => Facts::new(
+            MenuItem::FineTuneCenterWeightedMetering => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure", "Fine-tune optimal exposure"],
                 "Center-weighted metering",
             ),
-            MenuItem::FineTuneSpotMetering => Facts::new(
+            MenuItem::FineTuneSpotMetering => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure", "Fine-tune optimal exposure"],
                 "Spot metering",
             ),
-            MenuItem::FineTuneHighlightWeightedMetering => Facts::new(
+            MenuItem::FineTuneHighlightWeightedMetering => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure", "Fine-tune optimal exposure"],
                 "Highlight-weighted metering",
             ),
-            MenuItem::KeepExpWhenFChanges => Facts::new(
+            MenuItem::KeepExpWhenFChanges => facts!(
                 Menu::CustomSettings,
                 &["Metering/exposure"],
                 "Keep exp. when f/ changes",
             ),
-            MenuItem::ShutterReleaseButtonAeL => Facts::new(
+            MenuItem::ShutterReleaseButtonAeL => facts!(
                 Menu::CustomSettings,
                 &["Timers/AE lock"],
                 "Shutter-release button AE-L",
             ),
-            MenuItem::SelfTimerDelay => Facts::new(
+            MenuItem::SelfTimerDelay => facts!(
                 Menu::CustomSettings,
                 &["Timers/AE lock", "Self-timer"],
                 "Self-timer delay",
             ),
-            MenuItem::SelfTimerNumberOfShots => Facts::new(
+            MenuItem::SelfTimerNumberOfShots => facts!(
                 Menu::CustomSettings,
                 &["Timers/AE lock", "Self-timer"],
                 "Number of shots",
             ),
-            MenuItem::SelfTimerIntervalBetweenShots => Facts::new(
+            MenuItem::SelfTimerIntervalBetweenShots => facts!(
                 Menu::CustomSettings,
                 &["Timers/AE lock", "Self-timer"],
                 "Interval between shots",
             ),
-            MenuItem::PowerOffDelayPlayback => Facts::new(
+            MenuItem::PowerOffDelayPlayback => facts!(
                 Menu::CustomSettings,
                 &["Timers/AE lock", "Power off delay"],
                 "Playback",
             ),
-            MenuItem::PowerOffDelayMenus => Facts::new(
+            MenuItem::PowerOffDelayMenus => facts!(
                 Menu::CustomSettings,
                 &["Timers/AE lock", "Power off delay"],
                 "Menus",
             ),
-            MenuItem::MonitorOffDelayInformationDisplay => Facts::new(
+            MenuItem::MonitorOffDelayInformationDisplay => facts!(
                 Menu::CustomSettings,
                 &["Timers/AE lock", "Monitor off delay"],
                 "Information display",
             ),
-            MenuItem::MonitorOffDelayLiveView => Facts::new(
+            MenuItem::MonitorOffDelayLiveView => facts!(
                 Menu::CustomSettings,
                 &["Timers/AE lock", "Monitor off delay"],
                 "Live view",
             ),
-            MenuItem::PowerOffDelayPictureReview => Facts::new(
+            MenuItem::PowerOffDelayPictureReview => facts!(
                 Menu::CustomSettings,
                 &["Timers/AE lock", "Power off delay"],
                 "Picture review",
             ),
-            MenuItem::StandbyTimer => Facts::new(
+            MenuItem::StandbyTimer => facts!(
                 Menu::CustomSettings,
                 &["Timers/AE lock", "Power off delay"],
                 "Standby timer",
             ),
-            MenuItem::ContinuousHighSpeed => Facts::new(
+            MenuItem::ContinuousHighSpeed => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display", "Continuous shooting speed"],
                 "Continuous high-speed",
             ),
-            MenuItem::ContinuousLowSpeed => Facts::new(
+            MenuItem::ContinuousLowSpeed => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display", "Continuous shooting speed"],
                 "Continuous low-speed",
             ),
-            MenuItem::QuietShutterRelease => Facts::new(
+            MenuItem::QuietShutterRelease => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display", "Continuous shooting speed"],
                 "Quiet shutter release",
             ),
-            MenuItem::MaximumShotsPerBurst => Facts::new(
+            MenuItem::MaximumShotsPerBurst => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "Maximum shots per burst",
             ),
-            MenuItem::PreReleaseBurst => Facts::new(
+            MenuItem::PreReleaseBurst => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display", "Pre-Release Capture options"],
                 "Pre-release burst",
             ),
-            MenuItem::PostReleaseBurst => Facts::new(
+            MenuItem::PostReleaseBurst => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display", "Pre-Release Capture options"],
                 "Post-release burst",
             ),
-            MenuItem::SyncReleaseModeOptions => Facts::new(
+            MenuItem::SyncReleaseModeOptions => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "Sync. release mode options",
             ),
-            MenuItem::ExposureDelayMode => Facts::new(
+            MenuItem::ExposureDelayMode => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "Exposure delay mode",
             ),
-            MenuItem::ElectronicFrontCurtainShutter => Facts::new(
+            MenuItem::ElectronicFrontCurtainShutter => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "Electronic front-curtain shutter",
             ),
             MenuItem::ShutterType => {
-                Facts::new(Menu::CustomSettings, &["Shooting/display"], "Shutter type")
+                facts!(Menu::CustomSettings, &["Shooting/display"], "Shutter type")
             }
-            MenuItem::ExtendedShutterSpeedsM => Facts::new(
+            MenuItem::ExtendedShutterSpeedsM => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "Extended shutter speeds (M)",
             ),
-            MenuItem::FileNumberSequence => Facts::new(
+            MenuItem::FileNumberSequence => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "File number sequence",
             ),
-            MenuItem::ApplySettingsToLiveView => Facts::new(
+            MenuItem::ApplySettingsToLiveView => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "Apply settings to live view",
             ),
-            MenuItem::FramingGridDisplay => Facts::new(
+            MenuItem::FramingGridDisplay => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "Framing grid display",
             ),
-            MenuItem::RearControlPanel => Facts::new(
+            MenuItem::RearControlPanel => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "Rear control panel",
             ),
-            MenuItem::LcdIllumination => Facts::new(
+            MenuItem::LcdIllumination => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "LCD illumination",
             ),
-            MenuItem::DisplayOnDuringBurst => Facts::new(
+            MenuItem::DisplayOnDuringBurst => facts!(
                 Menu::CustomSettings,
                 &["Shooting/display"],
                 "Display on during burst",
             ),
             MenuItem::OpticalVr => {
-                Facts::new(Menu::CustomSettings, &["Shooting/display"], "Optical VR")
+                facts!(Menu::CustomSettings, &["Shooting/display"], "Optical VR")
             }
-            MenuItem::FlashSyncSpeed => Facts::new(
+            MenuItem::FlashSyncSpeed => facts!(
                 Menu::CustomSettings,
                 &["Bracketing/flash"],
                 "Flash sync speed",
             ),
-            MenuItem::FlashShutterSpeed => Facts::new(
+            MenuItem::FlashShutterSpeed => facts!(
                 Menu::CustomSettings,
                 &["Bracketing/flash"],
                 "Flash shutter speed",
             ),
-            MenuItem::ExposureCompForFlash => Facts::new(
+            MenuItem::ExposureCompForFlash => facts!(
                 Menu::CustomSettings,
                 &["Bracketing/flash"],
                 "Exposure comp. for flash",
             ),
-            MenuItem::AutoFlashIsoSensitivityControl => Facts::new(
+            MenuItem::AutoFlashIsoSensitivityControl => facts!(
                 Menu::CustomSettings,
                 &["Bracketing/flash"],
                 "Auto flash ISO sensitivity control",
             ),
-            MenuItem::ModelingFlash => Facts::new(
+            MenuItem::ModelingFlash => facts!(
                 Menu::CustomSettings,
                 &["Bracketing/flash"],
                 "Modeling flash",
             ),
-            MenuItem::AutoBracketingModeM => Facts::new(
+            MenuItem::AutoBracketingModeM => facts!(
                 Menu::CustomSettings,
                 &["Bracketing/flash"],
                 "Auto bracketing (mode M)",
             ),
-            MenuItem::BracketingOrder => Facts::new(
+            MenuItem::BracketingOrder => facts!(
                 Menu::CustomSettings,
                 &["Bracketing/flash"],
                 "Bracketing order",
             ),
-            MenuItem::FlashBurstPriority => Facts::new(
+            MenuItem::FlashBurstPriority => facts!(
                 Menu::CustomSettings,
                 &["Bracketing/flash"],
                 "Flash burst priority",
             ),
-            MenuItem::BracketingBurstOptions => Facts::new(
+            MenuItem::BracketingBurstOptions => facts!(
                 Menu::CustomSettings,
                 &["Bracketing/flash"],
                 "Bracketing burst options",
             ),
-            MenuItem::PreviewButton => Facts::new(
+            MenuItem::PreviewButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls"],
                 "Preview button",
             ),
-            MenuItem::Fn1Button => Facts::new(
+            MenuItem::Fn1Button => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Fn1 button",
             ),
-            MenuItem::Fn2Button => Facts::new(
+            MenuItem::Fn2Button => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Fn2 button",
             ),
-            MenuItem::Fn3Button => Facts::new(
+            MenuItem::Fn3Button => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Fn3 button",
             ),
-            MenuItem::VerticalFnButton => Facts::new(
+            MenuItem::VerticalFnButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Fn button for vertical shooting",
             ),
-            MenuItem::VerticalIsoSensitivityButton => Facts::new(
+            MenuItem::VerticalIsoSensitivityButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Vertical ISO sensitivity button",
             ),
-            MenuItem::ProtectFn4Button => Facts::new(
+            MenuItem::ProtectFn4Button => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Protect/Fn4 button",
             ),
-            MenuItem::AfOnButton => Facts::new(
+            MenuItem::AfOnButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "AF-ON button",
             ),
-            MenuItem::SubSelector => Facts::new(
+            MenuItem::SubSelector => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls"],
                 "Sub-selector",
             ),
-            MenuItem::SubSelectorCenter => Facts::new(
+            MenuItem::SubSelectorCenter => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Sub-selector center",
             ),
-            MenuItem::DispButton => Facts::new(
+            MenuItem::DispButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "DISP button",
             ),
-            MenuItem::OkButton => Facts::new(
+            MenuItem::OkButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "OK button",
             ),
-            MenuItem::WbButton => Facts::new(
+            MenuItem::WbButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "WB button",
             ),
-            MenuItem::PlaybackButton => Facts::new(
+            MenuItem::PlaybackButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Playback button",
             ),
-            MenuItem::VideoRecordButton => Facts::new(
+            MenuItem::VideoRecordButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Video record button",
             ),
-            MenuItem::VerticalAfOnButton => Facts::new(
+            MenuItem::VerticalAfOnButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "AF-ON button for vertical shooting",
             ),
-            MenuItem::MeteringButton => Facts::new(
+            MenuItem::MeteringButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls"],
                 "Metering button",
             ),
-            MenuItem::IsoSensitivityButton => Facts::new(
+            MenuItem::IsoSensitivityButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "ISO sensitivity button",
             ),
-            MenuItem::ExposureCompensationButton => Facts::new(
+            MenuItem::ExposureCompensationButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Exposure compensation button",
             ),
-            MenuItem::FlashModeButton => Facts::new(
+            MenuItem::FlashModeButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Flash mode button",
             ),
-            MenuItem::LensFnButton => Facts::new(
+            MenuItem::LensFnButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Lens Fn button",
             ),
-            MenuItem::BktButton => Facts::new(
+            MenuItem::BktButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "BKT button",
             ),
-            MenuItem::LensFn2Button => Facts::new(
+            MenuItem::LensFn2Button => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Lens Fn2 button",
             ),
-            MenuItem::LensControlRing => Facts::new(
+            MenuItem::LensControlRing => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (shooting)"],
                 "Lens control ring",
             ),
-            MenuItem::MultiSelectorCenterLiveView => Facts::new(
+            MenuItem::MultiSelectorCenterLiveView => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Multi selector center button"],
                 "Live view",
             ),
-            MenuItem::PlaybackOkButton => Facts::new(
+            MenuItem::PlaybackOkButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (playback)"],
                 "OK button",
             ),
-            MenuItem::PlaybackWbButton => Facts::new(
+            MenuItem::PlaybackWbButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (playback)"],
                 "WB button",
             ),
-            MenuItem::PlaybackPlaybackButton => Facts::new(
+            MenuItem::PlaybackPlaybackButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (playback)"],
                 "Playback button",
             ),
-            MenuItem::FrameAdvance => Facts::new(
+            MenuItem::FrameAdvance => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (playback)", "Sub-command dial"],
                 "Frame advance",
             ),
-            MenuItem::PlaybackBktButton => Facts::new(
+            MenuItem::PlaybackBktButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (playback)"],
                 "BKT button",
             ),
-            MenuItem::PlaybackFlashModeButton => Facts::new(
+            MenuItem::PlaybackFlashModeButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (playback)"],
                 "Flash mode button",
             ),
-            MenuItem::PlaybackLensFn2Button => Facts::new(
+            MenuItem::PlaybackLensFn2Button => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (playback)"],
                 "Lens Fn2 button",
             ),
-            MenuItem::PlaybackLensFnButton => Facts::new(
+            MenuItem::PlaybackLensFnButton => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Custom controls (playback)"],
                 "Lens Fn button",
             ),
-            MenuItem::ShutterSpeedLock => Facts::new(
+            MenuItem::ShutterSpeedLock => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Control lock"],
                 "Shutter speed lock",
             ),
-            MenuItem::ApertureLock => Facts::new(
+            MenuItem::ApertureLock => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Control lock"],
                 "Aperture lock",
             ),
-            MenuItem::ChangeMainSubAutofocusSetting => Facts::new(
+            MenuItem::ChangeMainSubAutofocusSetting => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Customize command dials", "Change main/sub"],
                 "Autofocus setting",
             ),
-            MenuItem::CommandDialsApertureSetting => Facts::new(
+            MenuItem::CommandDialsApertureSetting => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Customize command dials"],
                 "Aperture setting",
             ),
-            MenuItem::CommandDialsMenusAndPlayback => Facts::new(
+            MenuItem::CommandDialsMenusAndPlayback => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Customize command dials"],
                 "Menus and playback",
             ),
             MenuItem::MultiSelector => {
-                Facts::new(Menu::CustomSettings, &["Controls"], "Multi selector")
+                facts!(Menu::CustomSettings, &["Controls"], "Multi selector")
             }
-            MenuItem::ReverseExposureCompensation => Facts::new(
+            MenuItem::ReverseExposureCompensation => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Reverse dial rotation"],
                 "Exposure compensation",
             ),
-            MenuItem::ReverseShutterSpeedAperture => Facts::new(
+            MenuItem::ReverseShutterSpeedAperture => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Reverse dial rotation"],
                 "Shutter speed/aperture",
             ),
-            MenuItem::ReleaseButtonToUseDial => Facts::new(
+            MenuItem::ReleaseButtonToUseDial => facts!(
                 Menu::CustomSettings,
                 &["Controls"],
                 "Release button to use dial",
             ),
             MenuItem::ReverseIndicators => {
-                Facts::new(Menu::CustomSettings, &["Controls"], "Reverse indicators")
+                facts!(Menu::CustomSettings, &["Controls"], "Reverse indicators")
             }
-            MenuItem::LiveViewButtonOptions => Facts::new(
+            MenuItem::LiveViewButtonOptions => facts!(
                 Menu::CustomSettings,
                 &["Controls"],
                 "Live view button options",
             ),
-            MenuItem::ReverseRingForFocus => Facts::new(
+            MenuItem::ReverseRingForFocus => facts!(
                 Menu::CustomSettings,
                 &["Controls"],
                 "Reverse ring for focus",
             ),
-            MenuItem::VerticalMultiSelector => Facts::new(
+            MenuItem::VerticalMultiSelector => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Assign MB-N11 buttons"],
                 "Multi selector",
             ),
             MenuItem::ControlRingResponse => {
-                Facts::new(Menu::CustomSettings, &["Controls"], "Control ring response")
+                facts!(Menu::CustomSettings, &["Controls"], "Control ring response")
             }
-            MenuItem::FlickUp => Facts::new(
+            MenuItem::FlickUp => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Full-frame playback flicks"],
                 "Flick up",
             ),
-            MenuItem::FlickDown => Facts::new(
+            MenuItem::FlickDown => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Full-frame playback flicks"],
                 "Flick down",
             ),
-            MenuItem::FlickAdvanceDirection => Facts::new(
+            MenuItem::FlickAdvanceDirection => facts!(
                 Menu::CustomSettings,
                 &["Controls", "Full-frame playback flicks"],
                 "Flick advance direction",
             ),
-            MenuItem::PreferSubSelectorCenter => Facts::new(
+            MenuItem::PreferSubSelectorCenter => facts!(
                 Menu::CustomSettings,
                 &["Controls"],
                 "Prefer sub-selector center",
             ),
-            MenuItem::VideoPreviewButton => Facts::new(
+            MenuItem::VideoPreviewButton => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "Preview button",
             ),
-            MenuItem::VideoFn1Button => Facts::new(
+            MenuItem::VideoFn1Button => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "Fn1 button",
             ),
-            MenuItem::VideoFn2Button => Facts::new(
+            MenuItem::VideoFn2Button => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "Fn2 button",
             ),
-            MenuItem::VideoFn3Button => Facts::new(
+            MenuItem::VideoFn3Button => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "Fn3 button",
             ),
-            MenuItem::VideoVerticalFnButton => Facts::new(
+            MenuItem::VideoVerticalFnButton => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "Fn button for vertical shooting",
             ),
-            MenuItem::VideoAfOnButton => Facts::new(
+            MenuItem::VideoAfOnButton => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "AF-ON button",
             ),
-            MenuItem::VideoSubSelectorCenter => Facts::new(
+            MenuItem::VideoSubSelectorCenter => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "Sub-selector center",
             ),
-            MenuItem::VideoOkButton => Facts::new(
+            MenuItem::VideoOkButton => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "OK button",
             ),
-            MenuItem::VideoVerticalAfOnButton => Facts::new(
+            MenuItem::VideoVerticalAfOnButton => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "AF-ON button for vertical shooting",
             ),
-            MenuItem::VideoShutterReleaseButton => Facts::new(
+            MenuItem::VideoShutterReleaseButton => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "Shutter-release button",
             ),
-            MenuItem::VideoLensControlRing => Facts::new(
+            MenuItem::VideoLensControlRing => facts!(
                 Menu::CustomSettings,
                 &["Video", "Custom controls"],
                 "Lens control ring",
             ),
-            MenuItem::AfSpeed => Facts::new(Menu::CustomSettings, &["Video"], "AF speed"),
-            MenuItem::AfSpeedWhenToApply => Facts::new(
+            MenuItem::AfSpeed => facts!(Menu::CustomSettings, &["Video"], "AF speed"),
+            MenuItem::AfSpeedWhenToApply => facts!(
                 Menu::CustomSettings,
                 &["Video", "AF speed"],
                 "When to apply",
             ),
             MenuItem::AfTrackingSensitivity => {
-                Facts::new(Menu::CustomSettings, &["Video"], "AF tracking sensitivity")
+                facts!(Menu::CustomSettings, &["Video"], "AF tracking sensitivity")
             }
-            MenuItem::HighlightDisplayPattern => Facts::new(
+            MenuItem::HighlightDisplayPattern => facts!(
                 Menu::CustomSettings,
                 &["Video", "Highlight display"],
                 "Display pattern",
             ),
-            MenuItem::HighlightDisplayThreshold => Facts::new(
+            MenuItem::HighlightDisplayThreshold => facts!(
                 Menu::CustomSettings,
                 &["Video", "Highlight display"],
                 "Highlight display threshold",
             ),
-            MenuItem::Language => Facts::new(Menu::Setup, &[], "Language"),
-            MenuItem::MonitorBrightness => Facts::new(Menu::Setup, &[], "Monitor brightness"),
-            MenuItem::InformationDisplay => Facts::new(Menu::Setup, &[], "Information display"),
-            MenuItem::SaveFocusPosition => Facts::new(Menu::Setup, &[], "Save focus position"),
+            MenuItem::Language => facts!(Menu::Setup, &[], "Language"),
+            MenuItem::MonitorBrightness => facts!(Menu::Setup, &[], "Monitor brightness"),
+            MenuItem::InformationDisplay => facts!(Menu::Setup, &[], "Information display"),
+            MenuItem::SaveFocusPosition => facts!(Menu::Setup, &[], "Save focus position"),
             MenuItem::HdmiOutputResolution => {
-                Facts::new(Menu::Setup, &["HDMI"], "Output resolution")
+                facts!(Menu::Setup, &["HDMI"], "Output resolution")
             }
-            MenuItem::HdmiOutputRange => Facts::new(Menu::Setup, &["HDMI"], "Output range"),
+            MenuItem::HdmiOutputRange => facts!(Menu::Setup, &["HDMI"], "Output range"),
             MenuItem::HdmiOutputDataDepth => {
-                Facts::new(Menu::Setup, &["HDMI", "Advanced"], "Output data depth")
+                facts!(Menu::Setup, &["HDMI", "Advanced"], "Output data depth")
             }
-            MenuItem::HdmiNLogHdrOutputOptions => Facts::new(
+            MenuItem::HdmiNLogHdrOutputOptions => facts!(
                 Menu::Setup,
                 &["HDMI", "Advanced"],
                 "N-Log/HDR (HLG) output options",
             ),
             MenuItem::HdmiViewAssist => {
-                Facts::new(Menu::Setup, &["HDMI", "Advanced"], "View assist")
+                facts!(Menu::Setup, &["HDMI", "Advanced"], "View assist")
             }
             MenuItem::RemoteFnButton => {
-                Facts::new(Menu::Setup, &[], "Assign remote (WR) Fn button")
+                facts!(Menu::Setup, &[], "Assign remote (WR) Fn button")
             }
-            MenuItem::UsbPowerDelivery => Facts::new(Menu::Setup, &[], "USB power delivery"),
+            MenuItem::UsbPowerDelivery => facts!(Menu::Setup, &[], "USB power delivery"),
             MenuItem::EnergySavingPhotoMode => {
-                Facts::new(Menu::Setup, &[], "Energy saving (photo mode)")
+                facts!(Menu::Setup, &[], "Energy saving (photo mode)")
             }
         }
     }
