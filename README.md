@@ -9,6 +9,10 @@
 [![CI](https://github.com/kuolas/raw-files/actions/workflows/ci.yml/badge.svg)](https://github.com/kuolas/raw-files/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/crates/l/raw-files.svg)](LICENSE)
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kuolas/raw-files/master/docs/images/hero.webp" width="880" alt="An airliner seen from below, its thumbnail behind it, and amber brackets where the camera focused. A magnifier shows that area closer, and a panel lists the camera, the lens and the exposure.">
+</p>
+
 Read Nikon and Sony raw files, and camera JPEGs and TIFFs, in pure Rust.
 
 raw-files opens Nikon and Sony raw files, and the JPEG and TIFF
@@ -18,6 +22,11 @@ or rename photos, such as viewers, catalogs and file renamers.
 
 Pure Rust means no C or C++ library to build, link or ship, on macOS,
 Linux and Windows alike.
+
+The picture above shows what raw-files reads in one Nikon Z 9 frame:
+previews, where the camera focused, and the exposure. They come from
+its NEF and from a JPEG developed from it.
+[docs/images/README.md](docs/images/README.md) says how it was made.
 
 **Status: early.** raw-files does not decode the raw sensor data yet.
 The [roadmap](docs/ROADMAP.md) says what comes next.
