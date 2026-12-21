@@ -350,6 +350,12 @@ comments, the CHANGELOG, commit messages, pull requests and issues.
 - **The API's own names.** Write `CameraFile::entries`, not "the view of
   every entry". A term of the project's own is defined where it is
   first used.
+- **Full URLs in the README.** The crate's page on docs.rs shows the
+  README but does not resolve a relative link. So the README links a
+  page or file of the repository by its GitHub URL on `master`, such as
+  `https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md`. It
+  shows a picture by its `raw.githubusercontent.com` URL, as
+  [docs/images/README.md](docs/images/README.md) says.
 
 **Spelling.** Everything is American, prose and every name in code
 alike: color, center, meter, recognize. "License" is the noun and the
