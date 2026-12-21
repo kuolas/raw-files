@@ -493,6 +493,12 @@
 //! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files) and
 //! [TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files).
 
+// The logo docs.rs shows at the top of the sidebar. Published docs fetch
+// it from this path on master, so the file keeps its name and place.
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/kuolas/raw-files/master/docs/images/logo.svg"
+)]
+
 // The modules, in the four parts that docs/ARCHITECTURE.md describes.
 
 // The handle.
