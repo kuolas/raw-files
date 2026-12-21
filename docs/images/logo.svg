@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+ <title>raw-files</title>
+ <!-- A sensor's color filter tile, red, green, green and blue, under
+      glass in a graphite plate, inside the brackets of an autofocus area. -->
+ <defs>
+  <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#5D636C"/><stop offset="0.5" stop-color="#2E3238"/><stop offset="1" stop-color="#17191D"/>
+  </linearGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#fff" stop-opacity="0.6"/><stop offset="0.12" stop-color="#fff" stop-opacity="0.08"/><stop offset="1" stop-color="#000" stop-opacity="0.5"/>
+  </linearGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#fff" stop-opacity="0.75"/><stop offset="1" stop-color="#fff" stop-opacity="0.05"/>
+  </linearGradient>
+  <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#fff" stop-opacity="0.22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+   <stop offset="0" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.48" stop-color="#fff" stop-opacity="0.06"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#FFE3A3"/><stop offset="0.45" stop-color="#F5A524"/><stop offset="1" stop-color="#B86E05"/>
+  </linearGradient>
+  <clipPath id="wellClip"><rect x="58.0" y="58.0" width="140.0" height="140.0" rx="16"/></clipPath>
+  <filter id="brushed" x="0" y="0" width="1" height="1">
+   <feTurbulence type="fractalNoise" baseFrequency="0.004 0.9" numOctaves="2" seed="7" result="noise"/>
+   <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.1 0"/>
+   <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="outer" x="-10%" y="-10%" width="120%" height="125%">
+   <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+   <feOffset dy="3" result="s"/>
+   <feFlood flood-color="#000" flood-opacity="0.35"/>
+   <feComposite in2="s" operator="in"/>
+   <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="well" x="-10%" y="-10%" width="120%" height="120%">
+   <feOffset dy="3" in="SourceAlpha" result="o"/>
+   <feGaussianBlur in="o" stdDeviation="4" result="b"/>
+   <feComposite in="SourceAlpha" in2="b" operator="out" result="inner"/>
+   <feFlood flood-color="#000" flood-opacity="0.9"/>
+   <feComposite in2="inner" operator="in" result="shadow"/>
+   <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shadow"/></feMerge>
+  </filter>
+  <filter id="tileShadow" x="-20%" y="-20%" width="140%" height="150%">
+   <feGaussianBlur in="SourceAlpha" stdDeviation="2"/>
+   <feOffset dy="2.5" result="s"/>
+   <feFlood flood-color="#000" flood-opacity="0.6"/>
+   <feComposite in2="s" operator="in"/>
+   <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="drop" x="-20%" y="-20%" width="140%" height="150%">
+   <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+   <feOffset dy="3" result="s"/>
+   <feFlood flood-color="#000" flood-opacity="0.55"/>
+   <feComposite in2="s" operator="in"/>
+   <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#FF8A8E"/><stop offset="0.55" stop-color="#E5484D"/><stop offset="1" stop-color="#A3232A"/>
+  </linearGradient>
+  <linearGradient id="green1" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#7FE0A8"/><stop offset="0.55" stop-color="#2FA36B"/><stop offset="1" stop-color="#17683F"/>
+  </linearGradient>
+  <linearGradient id="green2" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#7FE0A8"/><stop offset="0.55" stop-color="#2FA36B"/><stop offset="1" stop-color="#17683F"/>
+  </linearGradient>
+  <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#8DB0FF"/><stop offset="0.55" stop-color="#3B6FE0"/><stop offset="1" stop-color="#1E3F99"/>
+  </linearGradient>
+ </defs>
+ <!-- The plate: graphite, brushed, lit from above. -->
+ <g filter="url(#outer)">
+  <rect x="6" y="4" width="244" height="244" rx="55" fill="url(#plate)"/>
+ </g>
+ <rect x="6" y="4" width="244" height="244" rx="55" fill="#fff" filter="url(#brushed)"/>
+ <path d="M6 59a55 55 0 0 1 55 -55h134a55 55 0 0 1 55 55v38q-122 34 -244 0z" fill="url(#sheen)"/>
+ <rect x="7" y="5" width="242" height="242" rx="54" fill="none" stroke="url(#rim)" stroke-width="2"/>
+ <!-- The well the tiles sit in, under glass. -->
+ <rect x="58.0" y="58.0" width="140.0" height="140.0" rx="16" fill="#0A0B0D" filter="url(#well)"/>
+ <rect x="57.5" y="57.5" width="141.0" height="141.0" rx="16.5" fill="none" stroke="#fff" stroke-opacity="0.2"/>
+ <g filter="url(#tileShadow)">
+  <rect x="67.0" y="67.0" width="56" height="56" rx="10" fill="url(#red)"/>
+  <rect x="67.75" y="67.75" width="54.5" height="54.5" rx="9.3" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="1.5"/>
+  <path d="M70.0 80.0a10 10 0 0 1 10 -10h30a10 10 0 0 1 10 10v12.3q-25.0 7.8 -50 0z" fill="url(#gloss)"/>
+  <rect x="68.5" y="68.5" width="53" height="53" rx="8.8" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+ </g>
+ <g filter="url(#tileShadow)">
+  <rect x="133.0" y="67.0" width="56" height="56" rx="10" fill="url(#green1)"/>
+  <rect x="133.75" y="67.75" width="54.5" height="54.5" rx="9.3" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="1.5"/>
+  <path d="M136.0 80.0a10 10 0 0 1 10 -10h30a10 10 0 0 1 10 10v12.3q-25.0 7.8 -50 0z" fill="url(#gloss)"/>
+  <rect x="134.5" y="68.5" width="53" height="53" rx="8.8" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+ </g>
+ <g filter="url(#tileShadow)">
+  <rect x="67.0" y="133.0" width="56" height="56" rx="10" fill="url(#green2)"/>
+  <rect x="67.75" y="133.75" width="54.5" height="54.5" rx="9.3" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="1.5"/>
+  <path d="M70.0 146.0a10 10 0 0 1 10 -10h30a10 10 0 0 1 10 10v12.3q-25.0 7.8 -50 0z" fill="url(#gloss)"/>
+  <rect x="68.5" y="134.5" width="53" height="53" rx="8.8" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+ </g>
+ <g filter="url(#tileShadow)">
+  <rect x="133.0" y="133.0" width="56" height="56" rx="10" fill="url(#blue)"/>
+  <rect x="133.75" y="133.75" width="54.5" height="54.5" rx="9.3" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="1.5"/>
+  <path d="M136.0 146.0a10 10 0 0 1 10 -10h30a10 10 0 0 1 10 10v12.3q-25.0 7.8 -50 0z" fill="url(#gloss)"/>
+  <rect x="134.5" y="134.5" width="53" height="53" rx="8.8" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+ </g>
+ <rect x="58.0" y="58.0" width="140.0" height="140.0" fill="url(#glass)" clip-path="url(#wellClip)"/>
+ <!-- The autofocus brackets: polished amber, raised above the plate. -->
+ <g filter="url(#drop)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="url(#gold)" stroke-width="12"><path d="M34 74V34h40"/><path d="M182 34h40v40"/><path d="M222 182v40h-40"/><path d="M74 222h-40v-40"/></g>
+  <g stroke="#FFF4D6" stroke-opacity="0.7" stroke-width="2.5" transform="translate(0 -3)"><path d="M34 74V34h40"/><path d="M182 34h40v40"/><path d="M222 182v40h-40"/><path d="M74 222h-40v-40"/></g>
+ </g>
+</svg>

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kuolas/raw-files/master/docs/images/logo.svg" width="128" alt="">
+</p>
+
 # raw-files
 
 [![crates.io](https://img.shields.io/crates/v/raw-files.svg)](https://crates.io/crates/raw-files)
