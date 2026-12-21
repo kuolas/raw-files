@@ -357,25 +357,23 @@ release's changes.
   [#105](https://github.com/kuolas/raw-files/issues/105),
   [#107](https://github.com/kuolas/raw-files/issues/107),
   [#150](https://github.com/kuolas/raw-files/issues/150)).
-- **On master, not released**: what the CHANGELOG lists under
-  [Unreleased](../CHANGELOG.md#unreleased), among it the handle named
-  `CameraFile`, the layout of a body's points placed on the picture,
-  more capture settings
-  ([#214](https://github.com/kuolas/raw-files/issues/214)), how the
-  camera made its JPEG
-  ([#230](https://github.com/kuolas/raw-files/issues/230)), the XMP
-  and IPTC fields
-  ([#237](https://github.com/kuolas/raw-files/issues/237)), what
-  enciphered and encrypted blocks hold, the camera's state among it
-  ([#247](https://github.com/kuolas/raw-files/issues/247)), Nikon's
-  menu settings from the plain record 0x004E and a Z body's menu block,
-  with its diffraction compensation as a camera setting (the same
-  issue), and the lens by name
-  ([#263](https://github.com/kuolas/raw-files/issues/263)).
-- **Next**: the eight groups that full metadata's issue lists
-  ([#50](https://github.com/kuolas/raw-files/issues/50)) are on master.
-  The [issues still open](https://github.com/kuolas/raw-files/issues)
-  come next, then a release of what master holds.
+- **0.11.0**: the rest of full metadata
+  ([#50](https://github.com/kuolas/raw-files/issues/50)): more capture
+  settings ([#214](https://github.com/kuolas/raw-files/issues/214)), how
+  the camera made its JPEG
+  ([#230](https://github.com/kuolas/raw-files/issues/230)), the XMP and
+  IPTC fields ([#237](https://github.com/kuolas/raw-files/issues/237)),
+  what enciphered and encrypted blocks hold, the camera's state and
+  Nikon's menu settings among it
+  ([#247](https://github.com/kuolas/raw-files/issues/247)), and the lens
+  by name ([#263](https://github.com/kuolas/raw-files/issues/263)). Also
+  the TIFF pictures cameras write
+  ([#302](https://github.com/kuolas/raw-files/issues/302)), the handle
+  named `CameraFile`, the layout of a body's points placed on the
+  picture, and four things a viewer wrote for itself
+  ([#354](https://github.com/kuolas/raw-files/issues/354)).
+- **Next**: the raw sensor data of NEF and ARW files, decoded, the next
+  capability in the order above. It is a plan, not a promise.
 
 ## Open questions
 
