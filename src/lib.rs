@@ -81,8 +81,9 @@
 //!   [`Rational`] and a [`SignedRational`] print as the file stores them,
 //!   such as `10/3200`. An exposure time prints as a person reads it, such
 //!   as `1/320 s`, through [`Rational::display_exposure_time`], and a
-//!   number of EV, such as `-0.7 EV`, through
-//!   [`SignedRational::display_ev`].
+//!   number of EV through `display_ev` on either fraction: with its sign,
+//!   such as `-0.7 EV`, through [`SignedRational::display_ev`], or with
+//!   none, such as `3 EV`, through [`Rational::display_ev`].
 //! - **A [`Value`]** prints through [`Value::display`].
 //! - **An [`Error`]** and a [`ValueError`] print their message.
 //! - **Any other value**, such as an [`Exposure`] or a [`Latitude`], does

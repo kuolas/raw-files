@@ -14,6 +14,10 @@ fn ev(numerator: i32, denominator: i32) -> String {
         .to_string()
 }
 
+fn unsigned_ev(numerator: u32, denominator: u32) -> String {
+    fraction(numerator, denominator).display_ev().to_string()
+}
+
 #[test]
 fn an_exposure_time_prints_as_a_camera_shows_it() {
     let cases = [
@@ -126,6 +130,52 @@ fn a_fraction_that_is_no_number_of_ev_prints_as_stored() {
 }
 
 #[test]
+fn an_unsigned_number_of_ev_prints_with_no_sign() {
+    let cases = [
+        ((0, 1), "0 EV"),
+        ((0, 6), "0 EV"),
+        // A third of a stop, as a signed fraction would store it.
+        ((1, 3), "0.3 EV"),
+        ((33, 100), "0.3 EV"),
+        ((3, 10), "0.3 EV"),
+        ((2, 3), "0.7 EV"),
+        // The steps of HDR: whole stops, and halves.
+        ((2, 2), "1 EV"),
+        ((5, 2), "2.5 EV"),
+        ((3, 1), "3 EV"),
+        ((12, 2), "6 EV"),
+    ];
+    for ((numerator, denominator), text) in cases {
+        assert_eq!(
+            unsigned_ev(numerator, denominator),
+            text,
+            "{numerator}/{denominator}"
+        );
+    }
+}
+
+#[test]
+fn an_unsigned_number_of_ev_rounds_a_half_up() {
+    assert_eq!(unsigned_ev(1, 4), "0.3 EV");
+    // A half that a decimal cannot hold exactly.
+    assert_eq!(unsigned_ev(15, 100), "0.2 EV");
+    assert_eq!(unsigned_ev(4, 100), "0 EV");
+    assert_eq!(unsigned_ev(5, 100), "0.1 EV");
+    assert_eq!(unsigned_ev(49, 20), "2.5 EV");
+    // The largest numbers give a text, not a panic, and are not cut to
+    // what a signed fraction holds.
+    assert_eq!(unsigned_ev(u32::MAX, 1), "4294967295 EV");
+    assert_eq!(unsigned_ev(u32::MAX, 2), "2147483647.5 EV");
+    assert_eq!(unsigned_ev(1, u32::MAX), "0 EV");
+}
+
+#[test]
+fn an_unsigned_fraction_that_is_no_number_of_ev_prints_as_stored() {
+    assert_eq!(unsigned_ev(1, 0), "1/0");
+    assert_eq!(unsigned_ev(0, 0), "0/0");
+}
+
+#[test]
 fn width_fill_alignment_and_precision_are_not_applied() {
     for (numerator, denominator) in [(10, 3200), (10, 13), (13, 10), (0, 10), (1, 0)] {
         let shown = fraction(numerator, denominator).display_exposure_time();
@@ -142,5 +192,29 @@ fn width_fill_alignment_and_precision_are_not_applied() {
         assert_eq!(format!("{shown:*<12}"), plain);
         assert_eq!(format!("{shown:.3}"), plain);
         assert_eq!(format!("{shown:>12.0}"), plain);
+    }
+    for (numerator, denominator) in [(5, 2), (3, 1), (0, 1), (1, 0)] {
+        let shown = fraction(numerator, denominator).display_ev();
+        let plain = shown.to_string();
+        assert_eq!(format!("{shown:>12}"), plain);
+        assert_eq!(format!("{shown:*<12}"), plain);
+        assert_eq!(format!("{shown:.3}"), plain);
+        assert_eq!(format!("{shown:>12.0}"), plain);
+    }
+}
+
+#[test]
+fn a_plus_flag_adds_no_sign() {
+    for (numerator, denominator) in [(10, 3200), (8, 1), (0, 10), (1, 0)] {
+        let shown = fraction(numerator, denominator).display_exposure_time();
+        assert_eq!(format!("{shown:+}"), shown.to_string());
+    }
+    for (numerator, denominator) in [(-2, 3), (6, 6), (0, 6), (1, 0)] {
+        let shown = signed_fraction(numerator, denominator).display_ev();
+        assert_eq!(format!("{shown:+}"), shown.to_string());
+    }
+    for (numerator, denominator) in [(5, 2), (3, 1), (0, 1), (1, 0)] {
+        let shown = fraction(numerator, denominator).display_ev();
+        assert_eq!(format!("{shown:+}"), shown.to_string());
     }
 }

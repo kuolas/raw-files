@@ -1104,10 +1104,11 @@ does. An entry that can break a caller opens with **Breaking:**.
 
   A caller built it before from `menu`, `under` and `name`. `Menu::name`
   is now a `const fn`.
-- `Rational::display_exposure_time` and `SignedRational::display_ev`
-  print an exposure time and a number of EV as a person reads them,
-  through `ExposureTimeDisplay` and `EvDisplay`
-  ([#354](https://github.com/kuolas/raw-files/issues/354)). A fraction
+- `Rational::display_exposure_time`, `SignedRational::display_ev` and
+  `Rational::display_ev` print an exposure time and a number of EV as a
+  person reads them, through `ExposureTimeDisplay` and `EvDisplay`
+  ([#354](https://github.com/kuolas/raw-files/issues/354),
+  [#358](https://github.com/kuolas/raw-files/issues/358)). A fraction
   still prints as the file stores it:
 
   ```rust
@@ -1119,11 +1120,13 @@ does. An entry that can break a caller opens with **Breaking:**.
   - a time shorter than a second is `1/N s`, N to a tenth under 10;
   - a longer one is its seconds to a tenth, such as `8 s`;
   - a number of EV is its sign and the number to a tenth, such as
-    `+0.3 EV`, and zero is `0 EV`, with no sign.
+    `+0.3 EV`, and zero is `0 EV`, with no sign;
+  - a number of EV in an unsigned fraction has no sign, such as `3 EV`.
 
   `Exposure::exposure_bias`, `CameraSettings::exposure_fine_tune` and
-  `Flash::compensation` all give a number of EV. A caller wrote these
-  forms for itself before.
+  `Flash::compensation` give a signed number of EV, and
+  `Hdr::exposure_differential` and `AutoHdr::exposure_difference` an
+  unsigned one. A caller wrote these forms for itself before.
 
 ### Changed
 

@@ -595,13 +595,14 @@ fn read_value(value: &Value) {
     }
 }
 
-/// Prints `fraction` as stored, in lowest terms, as a decimal and as an
-/// exposure time, as a caller showing it would.
+/// Prints `fraction` as stored, in lowest terms, as a decimal, as an
+/// exposure time and as a number of EV, as a caller showing it would.
 fn read_fraction(fraction: Rational) {
     let _ = fraction.to_string();
     let _ = fraction.reduced();
     let _ = fraction.to_f64();
     let _ = fraction.display_exposure_time().to_string();
+    let _ = fraction.display_ev().to_string();
 }
 
 /// Prints `fraction` as stored, in lowest terms, as a decimal and as a

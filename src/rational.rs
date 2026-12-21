@@ -10,8 +10,8 @@
 //! unsigned one and [`SignedRational`] a signed one; a caller reduces them
 //! with `reduced` to compare or show them in lowest terms, or turns them
 //! into a decimal with `to_f64`. An exposure time prints as a person reads
-//! it through `display_exposure_time`, and a number of EV through
-//! `display_ev`. Each type's `new` refuses a fraction with
+//! it through `display_exposure_time`, and a number of EV through either
+//! type's `display_ev`. Each type's `new` refuses a fraction with
 //! a zero denominator, which is no number, so that a caller can build its
 //! own for its tests. The readers build every signed fraction of the
 //! metadata through `new` too, and every unsigned one of the exposure and
@@ -198,6 +198,35 @@ impl Rational {
     pub fn display_exposure_time(self) -> ExposureTimeDisplay {
         ExposureTimeDisplay::new(self)
     }
+
+    /// The fraction as a number of EV for people to read, which `{}`
+    /// prints: the number to a tenth and ` EV`, with no sign, such as
+    /// `3 EV` for 3/1, `2.5 EV` for 5/2 and `0 EV` for 0/1. [`EvDisplay`]
+    /// gives every form.
+    ///
+    /// The fraction is taken to be a number of EV, and nothing checks that
+    /// it is one. Two getters give such a fraction in an `Ev` variant, a
+    /// difference in exposure between the shots of a high dynamic range
+    /// picture:
+    /// [`Hdr::exposure_differential`](crate::Hdr::exposure_differential)
+    /// and
+    /// [`AutoHdr::exposure_difference`](crate::AutoHdr::exposure_difference).
+    /// Such a difference has no sign, so none is written, while
+    /// [`SignedRational::display_ev`] writes one: 1/3 is `0.3 EV` here and
+    /// `+0.3 EV` there.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::Rational;
+    ///
+    /// let difference = Rational { numerator: 5, denominator: 2 };
+    /// assert_eq!(difference.display_ev().to_string(), "2.5 EV");
+    /// ```
+    #[must_use = "this does not print the number, it returns an object that `{}` prints"]
+    pub fn display_ev(self) -> EvDisplay {
+        EvDisplay::unsigned(self)
+    }
 }
 
 impl fmt::Display for Rational {
@@ -358,6 +387,8 @@ impl SignedRational {
     /// [`Exposure::exposure_bias`](crate::Exposure::exposure_bias),
     /// [`CameraSettings::exposure_fine_tune`](crate::CameraSettings::exposure_fine_tune)
     /// and [`Flash::compensation`](crate::Flash::compensation).
+    /// [`Rational::display_ev`] writes a number of EV held in an unsigned
+    /// fraction, with no sign.
     ///
     /// # Examples
     ///
@@ -369,7 +400,7 @@ impl SignedRational {
     /// ```
     #[must_use = "this does not print the number, it returns an object that `{}` prints"]
     pub fn display_ev(self) -> EvDisplay {
-        EvDisplay::new(self)
+        EvDisplay::signed(self)
     }
 }
 
