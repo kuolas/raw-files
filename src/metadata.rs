@@ -627,12 +627,9 @@ impl Metadata {
     /// # fn main() -> raw_files::Result<()> {
     /// let file = CameraFile::open("photo.nef")?;
     /// for setting in file.metadata().menu_settings() {
-    ///     let item = setting.item();
-    ///     let mut path = vec![item.menu().name()];
-    ///     path.extend(item.under());
-    ///     path.push(item.name());
+    ///     let path = setting.item().path().join(" > ");
     ///     let value = setting.value().to_string();
-    ///     println!("{}: {}", path.join(" > "), setting.value_name().unwrap_or(&value));
+    ///     println!("{path}: {}", setting.value_name().unwrap_or(&value));
     /// }
     /// # Ok(())
     /// # }

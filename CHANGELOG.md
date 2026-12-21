@@ -1091,6 +1091,19 @@ does. An entry that can break a caller opens with **Breaking:**.
   ([#354](https://github.com/kuolas/raw-files/issues/354)). It is
   `x - w / 2` and `y - h / 2` in whole numbers, so an odd side's half
   pixel goes toward the center, as `Focus`'s docs have said.
+- `MenuItem::path` gives a menu setting's whole path: its menu's name,
+  the items above it, then its name
+  ([#354](https://github.com/kuolas/raw-files/issues/354)). Two
+  settings may share a name, but no two share a path, so a list of
+  settings names each one apart:
+
+  ```rust
+  // Photo shooting menu > Auto bracketing > Number of shots
+  println!("{}", item.path().join(" > "));
+  ```
+
+  A caller built it before from `menu`, `under` and `name`. `Menu::name`
+  is now a `const fn`.
 
 ### Changed
 

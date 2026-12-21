@@ -60,9 +60,9 @@
 //! | The layout of the body's autofocus points | [`Metadata::focus_layout`] | [`FocusLayout`] |
 //! | That layout placed on the picture | [`Metadata::placed_focus_layout`] | [`PlacedFocusLayout`] |
 //!
-//! Several menu settings share a name, such as Number of shots. Their menu
-//! and the items above them in it tell them apart: [`MenuItem::menu`] and
-//! [`MenuItem::under`].
+//! Several menu settings share a name, such as Number of shots. Their
+//! path tells them apart: [`MenuItem::path`] gives the menu's name, the
+//! items above the setting, then its name.
 //!
 //! # Printing a value
 //!
