@@ -7,7 +7,7 @@
 [![crates.io](https://img.shields.io/crates/v/raw-files.svg)](https://crates.io/crates/raw-files)
 [![docs.rs](https://img.shields.io/docsrs/raw-files)](https://docs.rs/raw-files)
 [![CI](https://github.com/kuolas/raw-files/actions/workflows/ci.yml/badge.svg)](https://github.com/kuolas/raw-files/actions/workflows/ci.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/crates/l/raw-files.svg)](LICENSE)
+[![License: GPL-3.0-or-later](https://img.shields.io/crates/l/raw-files.svg)](https://github.com/kuolas/raw-files/blob/master/LICENSE)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/kuolas/raw-files/master/docs/images/hero.webp" width="880" alt="An airliner seen from below, its thumbnail behind it, and amber brackets where the camera focused. A magnifier shows that area closer, and a panel lists the camera, the lens and the exposure.">
@@ -26,10 +26,10 @@ Linux and Windows alike.
 The picture above shows what raw-files reads in one Nikon Z 9 frame:
 previews, where the camera focused, and the exposure. They come from
 its NEF and from a JPEG developed from it.
-[docs/images/README.md](docs/images/README.md) says how it was made.
+[docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
 **Status: early.** raw-files does not decode the raw sensor data yet.
-The [roadmap](docs/ROADMAP.md) says what comes next.
+The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
 
 ## What it does
 
@@ -75,16 +75,16 @@ Any other file, a DNG among them, is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is
 refused too, but under a Nikon or a Sony Make it is still taken for a
 raw file when it is stored in strips. DNG, Canon and Fujifilm are
-planned, in the order the [roadmap](docs/ROADMAP.md#formats) gives.
+planned, in the order the [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md#formats) gives.
 
 Where this page says *my own*, it is me, Alvaro Kuolas, who maintains
 raw-files. raw-files is checked on public sample files from
 [raw.pixls.us](https://raw.pixls.us/) and Wikimedia Commons, and on
 files from my own Nikon cameras. Each format's test data lists them:
-[NEF](docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
-[ARW](docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
-[JPEG](docs/formats/jpeg/test-data.md#2-the-sample-files) and
-[TIFF](docs/formats/tiff/test-data.md#2-the-built-files).
+[NEF](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
+[ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
+[JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files) and
+[TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files).
 
 ## Example
 
@@ -134,27 +134,27 @@ It needs Rust 1.95 or later, and depends on no other crate.
 - **Want to try raw-files on your own photos?** A test runs it over a
   folder of your camera files. It prints totals only, tied to no file,
   so its output can go into an issue.
-  [docs/TESTING.md](docs/TESTING.md#the-local-corpus-test) shows how.
+  [docs/TESTING.md](https://github.com/kuolas/raw-files/blob/master/docs/TESTING.md#the-local-corpus-test) shows how.
 - **Found a security problem?** Please don't open a public issue; see
-  [SECURITY.md](SECURITY.md).
-- **Want to contribute code or docs?** Read [CONTRIBUTING.md](CONTRIBUTING.md).
+  [SECURITY.md](https://github.com/kuolas/raw-files/blob/master/SECURITY.md).
+- **Want to contribute code or docs?** Read [CONTRIBUTING.md](https://github.com/kuolas/raw-files/blob/master/CONTRIBUTING.md).
 
 Everyone taking part is expected to follow the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+[Code of Conduct](https://github.com/kuolas/raw-files/blob/master/CODE_OF_CONDUCT.md).
 
 ## Documentation
 
 - [API documentation](https://docs.rs/raw-files): every type, with
   examples and the guarantees.
-- [Roadmap](docs/ROADMAP.md): what raw-files aims for and what comes
+- [Roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md): what raw-files aims for and what comes
   next.
-- [Format notes](docs/formats/README.md): what NEF, ARW, camera JPEG
+- [Format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md): what NEF, ARW, camera JPEG
   and TIFF files hold, and where each fact comes from.
-- [CHANGELOG.md](CHANGELOG.md): what changed in each release.
-- For working on raw-files: [CONTRIBUTING.md](CONTRIBUTING.md),
-  [docs/TESTING.md](docs/TESTING.md),
-  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the
-  [decision records](docs/architecture-decisions/README.md).
+- [CHANGELOG.md](https://github.com/kuolas/raw-files/blob/master/CHANGELOG.md): what changed in each release.
+- For working on raw-files: [CONTRIBUTING.md](https://github.com/kuolas/raw-files/blob/master/CONTRIBUTING.md),
+  [docs/TESTING.md](https://github.com/kuolas/raw-files/blob/master/docs/TESTING.md),
+  [docs/ARCHITECTURE.md](https://github.com/kuolas/raw-files/blob/master/docs/ARCHITECTURE.md) and the
+  [decision records](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/README.md).
 
 ## Acknowledgments
 
@@ -165,7 +165,7 @@ Everyone taking part is expected to follow the
   program, run on the sample files as an independent reader, has checked
   what raw-files reads again and again. None of its code or tables is in
   raw-files, which is written from the notes under its clean-room rule
-  ([ADR013](docs/architecture-decisions/adr013-clean-room-and-third-party-code.md)).
+  ([ADR013](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr013-clean-room-and-third-party-code.md)).
 - The **exiv2** project. The notes also draw on its
   [MakerNote documentation](https://exiv2.org/makernote.html), and its
   source was read as ExifTool's was. Its metadata listings on
@@ -185,13 +185,13 @@ Everyone taking part is expected to follow the
   say. None of their code was copied or translated, whatever its
   license. Every fact learned from them went through the notes and a
   sample file before it was coded, under the same clean-room rule
-  ([ADR013](docs/architecture-decisions/adr013-clean-room-and-third-party-code.md)).
+  ([ADR013](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr013-clean-room-and-third-party-code.md)).
 - [**raw.pixls.us**](https://raw.pixls.us/) and the photographers who
   gave their raw files to it under CC0. The public samples that CI
   downloads, and that the format notes cite file by file, are theirs.
 - **Wikimedia Commons** and the photographers whose camera JPEGs check
   the JPEG reader, under CC0, public-domain dedications and CC BY
-  licenses. [`tests/samples.tsv`](tests/samples.tsv) names each author
+  licenses. [`tests/samples.tsv`](https://github.com/kuolas/raw-files/blob/master/tests/samples.tsv) names each author
   whose license asks for credit.
 
 ## Trademarks
@@ -213,12 +213,12 @@ Software Foundation, either version 3 of the License, or (at your option)
 any later version. It is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
-[LICENSE](LICENSE) for the full text.
+[LICENSE](https://github.com/kuolas/raw-files/blob/master/LICENSE) for the full text.
 
 raw-files takes the license of the projects it studied: most of the
 readers whose documentation and source it read for facts are under the
 GPL or the LGPL, and GPL-3.0 is a license all of them can meet (the
-license decision, [ADR002](docs/architecture-decisions/adr002-license-mit-or-apache-2.md)).
+license decision, [ADR002](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr002-license-mit-or-apache-2.md)).
 Releases up to 0.10.0, and the repository before the change, were
 published under MIT OR Apache-2.0, and copies of them keep those terms.
 
