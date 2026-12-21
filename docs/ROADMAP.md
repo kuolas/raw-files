@@ -68,10 +68,12 @@ What a viewer or a file renamer needs next to the preview, as
   as the
   [NEF metadata section](formats/nef/makernote-and-metadata.md#8-viewer-metadata).
 
-Under way, and next: **full metadata**, every metadata value a file
-records. A program then needs no second reader beside raw-files. It
-comes before raw sensor data
-([ADR016](architecture-decisions/adr016-full-metadata-before-raw-data.md)).
+**Full metadata** is every metadata value a file records, so that a
+program needs no second reader beside raw-files. It comes before raw
+sensor data
+([ADR016](architecture-decisions/adr016-full-metadata-before-raw-data.md)),
+and raw-files reads the groups its issue lists
+([#50](https://github.com/kuolas/raw-files/issues/50)).
 
 raw-files gives these steps of it:
 
@@ -234,9 +236,10 @@ guides name, is named as Nikon's guides name it, on the
 compensation, is also a camera setting,
 `CameraSettings::diffraction_compensation`, read from the same byte.
 
-This group of values follows, read from the same directories:
+One group is not scheduled:
 
-- what editing software, such as Nikon's, writes into the file.
+- what editing software, such as Nikon's, writes into the file, read
+  from the same directories.
 
 One more group waits for a camera file that records it. Exif 3.1 has
 four tags that say what the camera applied to the picture:
