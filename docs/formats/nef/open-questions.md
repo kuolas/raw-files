@@ -98,9 +98,12 @@ checked.
 
 ### MakerNote and metadata
 
-- **Z-series white balance.** Whether 0x000C WB_RBLevels is present and
-  correct on every Z body. Every decoder gives 0x000C's white balance on
-  a Z body, and no failure has been reported.
+- **White balance of the D1 and the D100.** The D1's 0x000C does not hold
+  the gains its picture was made with, and one file does not show what the
+  numbers mean. The D100's gains lie in 0x0097 at version 0100, whose
+  places only the sources give: its one file's picture is too seldom gray
+  to confirm them
+  ([makernote-and-metadata.md](makernote-and-metadata.md#the-gains-the-cameras-applied)).
 - **Crop area.** Which body first wrote 0x0045 CropArea: the D5 (2016)
   does (file 2218) and the D810 (2014) does not, and no body in between
   was checked.

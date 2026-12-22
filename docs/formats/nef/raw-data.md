@@ -869,7 +869,10 @@ hostile file, so honor each offset. **[I]**
 - **D1.** Uncompressed. dcraw scales the red and blue white balance
   multipliers (red by 256/527, blue by 256/317); rawspeed carries a
   matching setting, and LibRaw moves them to its analog balance instead.
-  [1][7][13] **[S]**
+  [1][7][13] **[S]** The one file agrees that 0x000C does not hold the gains
+  to apply: its own picture was made with gains near 1
+  ([the measure](makernote-and-metadata.md#the-gains-the-cameras-applied)).
+  **[F]**
 - **D1X.** 4028 × 1324 stored (files 1785 and 1786) **[F]**, with a pixel
   aspect ratio of 0.5 in dcraw and
   LibRaw: each stored row covers two output rows. Double the height (or
@@ -1069,6 +1072,30 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
   bodies other than Coolpix. [5][6] **[S]** The value does not follow the
   bit depth: the 20 bodies with files of both depths write the same one at
   12 and at 14 bits. **[F]**
+- **The unit is confirmed on the samples.** I decoded the 113 files whose
+  layout raw-files reads and that hold the tag, 56 of 12 bits and 57 of 14.
+  In each picture I took the level that one sample in a thousand lies at or
+  below, for the darkest place of the 2 × 2 tile. **[F]**
+  - It lies within 10% below and 25% above the scaled level on 53 of the
+    56 files of 12 bits, and on 53 of the 57 of 14.
+  - On five others it is lower, by 12 to 69%. They were shot at ISO 6400
+    and 12800, where noise reaches further down. On two files of the D500
+    at 14 bits (2510, 2512) it is a third higher.
+  - Read unscaled, the value would lie above it on all 56, by more than
+    three times.
+  - 22 pairs of a body and an ISO have files at both depths. The 14-bit
+    level is 3.9 to 4.1 times the 12-bit one on 21, and 4.2 to 4.7 times
+    on the D500's. Four of the pairs:
+
+  | Body, ISO | Recorded | At 12 bits | At 14 bits |
+  |---|---|---|---|
+  | D850, 64 | 400 | 104 | 417 to 418 |
+  | D750, 100 | 600 | 151 | 605 |
+  | D4S, 280 | 768 | 195 | 782 |
+  | Z 30, 100 | 1008 | 253 | 1013 |
+
+  - The medium and small raws of the D500, D6, D850, Z 6 and Z 7 are 12-bit
+    files like the others: their level is scaled too.
 - **Which bodies write it.** 159 of the 289 files hold the tag, of 34
   bodies. The four values are equal in each. **[F]**
 
