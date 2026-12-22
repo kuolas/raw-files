@@ -527,9 +527,9 @@ Report a security problem in raw-files privately, as described in
    example, the ILCE-9, ILCE-1, ILCE-7M4 and ILCE-7M5 against the largest
    offset at which LibRaw or ExifTool reports a field (for example 0x188C
    in the last 0x2010 layout). Only matters if A16 is ever implemented.
-5. **cRAW highlights.** No sample reaches code 2047. A clipped highlight on
-   a cRAW body (an ILCE-9 or ILCE-7RM3 file) would show whether outputs
-   above 16383 occur in practice (A10).
+5. **cRAW highlights.** Answered: outputs above 16383 occur (A10). 63 public
+   files hold them, the highest 16628. No sample reaches code 2047
+   ([raw-data.md](raw-data.md#white-level)). **[F]**
 6. **ARW1 and non-multiple-of-32 widths.** Raw width 4600 (A290, A350,
    A380, A390) is not a multiple of 32. Answered in part: the strips of
    those bodies are not one byte per pixel, so they are not cRAW. Every

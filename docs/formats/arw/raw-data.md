@@ -50,7 +50,9 @@ and one ARQ. The script is my own, kept outside the repository. It read
 each raw IFD's tags, the size and the first four bytes of the raw data, and
 the SR2SubIFD's key and levels. On the lossless files it also read the frame
 header of every tile. "The 209 files" below are
-these.
+these. On the same day I read every sample of the 39 files of 16-bit words
+and of the two 12-bit packed ones, to see where they clip. For the 115 cRAW
+files I read what LibRaw's `unprocessed_raw` writes, run by hand.
 
 **Offsets, formulas and constants taken from implementation source code must
 be checked against that source and against sample files before they are
@@ -547,11 +549,11 @@ data should return the plain lookup.
   (files 5858 and 356). **[F]** The A700's one file is cRAW (2521). **[F]**
 - **Nibble order checked.** With the little-endian formula, same-color
   neighbors in file 5858 differ by 16.7 on average and the values range
-  from 134 to 1592; the big-endian alternative gives 167 and 0 to 4095.
+  from 123 to 3029; the big-endian alternative gives 167 and 0 to 4095.
   **[F]**
 - **Levels.** The data are at 12-bit scale, so the 14-bit-scale black and
   white levels must be divided by 4: file 5858's black 0x7310 is 512, and
-  its data minimum is 134, about 512/4. **[F]** rawspeed and rawler shift
+  its data minimum is 123, about 512/4. **[F]** rawspeed and rawler shift
   the levels right by 2 for this mode; LibRaw divides black by 4 when it
   exceeds 256 on packed Sony data. [5][12][18] **[S]**
 
@@ -884,11 +886,11 @@ what a raw decoder needs.
   a tail of 1 to 3 bytes is left as it is, and the cipher is its own
   inverse. [1][12][18][22] **[S]** The recurrence is in
   [makernote-and-metadata.md](makernote-and-metadata.md#6-the-sr2-keystream).
-- **Checked.** The keystream decrypts the SR2SubIFD of all 34 SR2, ARW and
-  ARQ samples that have one (every sample except the A100 and the SRF): the
-  result parses as an IFD of 101 to 232 entries with valid types. The
-  blocks are 11,932 to 62,112 bytes long, well under LibRaw's cap of
-  10,240,000. **[F]**
+- **Checked.** The keystream decrypts the SR2SubIFD of all 207 files that
+  have one, every file except the A100's and the SRF. Each result is an IFD
+  of 101 to 232 entries with valid types. No tag is there twice, and no
+  entry points outside the block. The blocks are 11,932 to 62,112 bytes
+  long, well under LibRaw's cap of 10,240,000. **[F]**
 - **Offsets inside are absolute.** The decrypted IFD's value offsets are
   file offsets, so rebase them by a checked subtraction of the SR2SubIFD's
   offset, and treat any offset outside the decrypted block as absent.
@@ -898,8 +900,7 @@ what a raw decoder needs.
   WB_RGGBLevels in the clear. **[F]**
   - All 127 files of FileFormat 3.3.3.0 or later have both, and none of the
     other 82 has either. **[F]**
-  - The plain 0x7310 equals the SR2SubIFD's on all 127. **[F]** 0x7313 was
-    compared on the files checked in October, and is identical there. **[F]**
+  - Both equal the SR2SubIFD's on all 127. **[F]**
 
   The SR2SubIFD is still written on the A7 V. **[F]**
   rawspeed and rawler read only the SR2SubIFD, and rawler fails when its
@@ -921,11 +922,11 @@ what a raw decoder needs.
 
 - **Scale.** The values are at 14-bit scale; ExifTool annotates 0x7310
   with "divide by 4". [22] **[S]** Divide by 4 for 12-bit packed data
-  (A900: black 512, data minimum 134) and for ARW1 (A200: 4, about 1 at
-  12-bit, and its data minimum is 0). Do not divide for 12-bit
-  uncompressed data, which are at 14-bit scale (file 1311), or for cRAW,
-  whose curve output is at 14-bit scale. Files 5858, 2271, 1311 **[F]**,
-  cRAW **[I]**
+  (black 512; data minimum 123 on the A900 and 119 on the A850) and for ARW1
+  (A200: 4, about 1 at 12-bit, and its data minimum is 0). Do not divide for 12-bit
+  uncompressed data, which are at 14-bit scale, or for cRAW, whose curve
+  output is at 14-bit scale. Files 5858, 356, 2271, 1311, 2044, 3478, 4830
+  **[F]**, cRAW **[I]**
 - **ARW 6.0.** 512 in the file; LibRaw uses 1024. See
   [ARW 6.0](#arw-60-compression-32766).
 - **Channel order: the decoders disagree.** LibRaw reads 0x7310 as fixed
@@ -936,6 +937,12 @@ what a raw decoder needs.
   RGGB in rawler's camera file; not measured), so on
   the samples they diverge only on the R1, where 0x7300's order is
   unknown. **[I]**
+- **The R1's masked columns.** Columns 3930 to 3965 of file 3221 were never
+  lit. Their means by place are 511.2 and 509.5 on even rows, 512.0 and 509.5
+  on odd ones. **[F]** They are near the recorded 514, 511, 512 and 513, but
+  fit no order of them. The R1's other records of four numbers, such as
+  0x7303, are in the order of its CFA, G R B G. So 0x7300 is likely in that
+  order too. **[I]**
 - **Fallbacks.** When the file gives nothing, dcraw falls back to a black
   of 128 at 12 bits (512 at 14) for raw widths above 3888, and 200 (800 at
   14) on the 5504-wide DSC bodies; LibRaw to 512 on cRAW and to 128 at 12
@@ -948,9 +955,9 @@ what a raw decoder needs.
 
 ### White level
 
-- **SR2SubIFD 0x787F** is 15360 in every sample that has it: one value on
-  the A200, A700 and A900, three from the NEX-5 on; the R1 has none.
-  **[F]** rawspeed and rawler use it as the white point (rawspeed takes
+- **SR2SubIFD 0x787F** is 15360 on all 206 files that have it, every one but
+  the R1's. It is one value on 14 DSLR bodies, the A200 to the A900, and
+  three equal ones on the 192 other files. **[F]** rawspeed and rawler use it as the white point (rawspeed takes
   the first value); LibRaw does not use it as the white point. [6][12][18]
   **[S]**
 - **DNG WhiteLevel 0xC61D** in the raw IFD, on the files that have the plain
@@ -959,11 +966,36 @@ what a raw decoder needs.
   [BitsPerSample is not reliable](#bitspersample-is-not-reliable)). **[F]**
   LibRaw uses it to repair a broken BitsPerSample.
   [3] **[S]**
-- **The two disagree in the same file** (for example 15360 against 16383
-  in files 1541 and 1542). **[F]** Which one matches real clipped
-  highlights was not measured. A user reports practical white points of
-  about 15360 to 16300. [29] **[S]**
-- **cRAW can exceed both**: its curve reaches 17204 with the common knots
+- **The two disagree in every file that has both.** **[F]** A user reports
+  practical white points of about 15360 to 16300. [29] **[S]**
+- **The samples clip where the DNG tag says, never at 15360.** A clipped
+  file has many samples at one highest value, and none above it. Of the 39
+  files of 16-bit words, 24 have 50 or more there: **[F]**
+
+  | Highest value | Files | BitsPerSample | 0xC61D |
+  |---|---|---|---|
+  | 16383 | 16, of 10 bodies | 14 | 16383 |
+  | 16383 | 4: ILCE-7RM2 (1313, 1314, 1315, 1318) | 14 | none |
+  | 16380 | 2: ILCE-7RM4 (3478), ILCE-7RM4A (4830) | 12 | 16380 |
+  | 16376 | 1: ILCE-7RM2 (1311) | 12 | none |
+  | 16368 | 1: DSC-R1 (3221) | 14 | none |
+
+  Five files of my ILCE-7M2, which writes no 0xC61D, clip too. The three of
+  14 bits do at 16383. The two of 12 bits do at 16380 and at 16376. **[F]**
+- **Samples above 15360 still measure light.** No file has more samples at
+  15360 than near it. Those 24 files hold 6.6 million samples from 15360 up
+  to below their highest value. I compared the green of a place with its red
+  and its blue on seven of them. Green goes on rising with the other two up
+  to 16300. **[F]** So 15360 is a level Sony chose to develop with, below
+  where the sensor's numbers end. **[I]**
+- **cRAW clips at the same place.** On 75 of the 115 cRAW files the samples
+  reach 16372, the value of the curve nearest 16383. On 47 of them, of 41
+  bodies, that is where most of the brightest samples are. 22 of those bodies
+  write no 0xC61D. **[F]** The coding spreads some samples above it: 63 files
+  hold values over 16383, the highest 16628. **[F]**
+- **12-bit packed** samples reach 4095 in file 356, three of them. Those of
+  file 5858 stay below 3030. **[F]**
+- **cRAW's curve can exceed both levels**: it reaches 17204 with the common knots
   (see [The 0x7010 tone curve](#the-0x7010-tone-curve)), and rawspeed lists
   16000 to 16628 for cRAW-era bodies, 15000 for the A850, 4095 for the
   12-bit A100 to A390, and 33192 at ISO 50 for the RX1R (unexplained).
@@ -1034,7 +1066,21 @@ to 1024, for example 2516, 1024, 1024, 1600 in file 1542) on ARW, 0x7303
 A100 (401, 256, 256, 574 in file 2346, little-endian). **[F]** rawspeed and
 rawler prefer 0x7303 when both exist; dcraw guesses the 0x7313 order from
 the greens. [1][12][18] **[S]** The details are in
-[makernote-and-metadata.md](makernote-and-metadata.md). In M/S files the
+[makernote-and-metadata.md](makernote-and-metadata.md).
+
+The camera applied the recorded gains. Where a file's own JPEG is gray, its
+raw data shows the gains used, by the method of
+[the NEF notes](../nef/makernote-and-metadata.md#the-gains-the-cameras-applied).
+I measured 37 files of 16-bit words so. The median difference from 0x7313's
+numbers over its green is 0.9% on red and 1.1% on blue. 35 files are within
+5%. **[F]**
+
+The R1's JPEG has no gray place. A fit over its least colored blocks gives
+red a gain of 1.94, where 500/256 is 1.95. File 3221 **[F]** So red is the
+second number, as the name of 0x7303 says. The same fit gives blue 1.72 to
+1.90, where 385/256 is 1.50. So this file does not confirm blue's gain. That
+the third number is blue rests on the tag's name alone. **[S]**
+ In M/S files the
 data are already white-balanced. [5][9] **[S]**
 
 ### Color matrix
@@ -1061,10 +1107,10 @@ support article, read through search extracts only)
 
 - **cRAW**: the stream format is the same; only the precision behind the
   curve changes. **[I]**
-- **Uncompressed**: file 1311 stores 12-bit values at 14-bit scale, so
-  nothing in the layout or the levels changes. **[F]** Three more files say
-  12 bits (2044, 3478, 4830). They have the same 2 bytes per pixel, and
-  their samples were not read. **[F]**
+- **Uncompressed**: the four files that say 12 bits (1311, 2044, 3478, 4830)
+  store them at 14-bit scale. Every sample is a multiple of 4, which holds
+  on none of the 35 files that say 14. So nothing in the layout or the
+  black level changes. **[F]**
 - **Tags**: BitsPerSample says 12 on these four files, and SonyRawFileType
   says 0 ("14-bit"). **[F]** So SonyRawFileType does not flag 12-bit data.
   From FileFormat 3.3.3.0 on, the WhiteLevel of 16380 agrees with
@@ -1273,16 +1319,12 @@ These are also tracked in [open-questions.md](open-questions.md).
   and A390 samples as ARW1 (with H + 8) and check that all bytes are
   consumed. Only their size says so yet. Also what the 8 extra rows of the
   A200 hold.
-- **cRAW at full scale.** A clipped-highlight cRAW sample from a 14-bit
-  body (for example ILCE-9 or ILCE-7M4) to see whether code 2047 occurs
-  and whether the output really exceeds 16383; compare with 0x787F 15360
-  and 0xC61D 16383.
-- **White level.** On A9, A7 IV and A1 uncompressed samples with clipped
-  areas, which of 0x787F (15360) and 0xC61D (16383) matches saturation.
-- **The scale of 12-bit data.** Whether files that say 12 bits hold their
-  samples at 14-bit scale, as file 1311 does. Both cRAW and uncompressed
-  files are open.
-- **R1 0x7300 channel order** against its GRBG CFA, from a uniform patch.
+- **cRAW at full scale.** Whether code 2047 ever occurs. The highest value
+  of the 115 files is 16628, and that code gives 17204.
+- **The scale of 12-bit cRAW.** Whether the cRAW files that say 12 bits hold
+  their samples at 14-bit scale, as the uncompressed ones do.
+- **R1 0x7300 channel order** against its GRBG CFA. The masked columns of
+  file 3221 do not settle it.
 - **M/S YCbCr.** The luma and chroma scale (precision 16, chroma
   midpoint), and whether rawler's doubled black is right.
 - **ARW 6.0.** The A7R VI tile layout (2×2?) and its stream tag (`0000`?);
