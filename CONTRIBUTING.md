@@ -678,7 +678,11 @@ In short:
   project's source**, whatever its license (dcraw, LibRaw, rawspeed,
   rawler, ExifTool, exiv2 and the like). Reading their source to settle a
   fact is fine. What you learned goes through the notes and a sample file
-  like any other fact. It is coded once a file confirms it. Where you
+  like any other fact. It is coded once a file confirms it. The fixed
+  tables a decoder needs are decided one by one, as the symbol lists of
+  NEF's compression are
+  ([ADR027](docs/architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md)).
+  Where you
   can, let someone else write the code for a part whose source you have
   read. Never take a program apart: no firmware or software is
   disassembled or decompiled to learn a format. Observing what a program

@@ -5,7 +5,8 @@
   [ADR006](adr006-ai-assisted-contributions.md), who is accountable for
   a contribution; [ADR007](adr007-pure-rust-cross-platform.md), pure Rust
 - Date: 2026-10-20
-- Revision: 2, 2026-12-04
+- Revision: 3, 2026-12-22
+- Issue: the lists of NEF's compression #364
 
 This record states how the project reads the licenses it meets. It is not
 legal advice.
@@ -68,7 +69,10 @@ compression and the substitution tables of its encrypted blocks, are
 published only in those decoders' source and are neither plainly facts nor
 plainly expression. The format notes call for a decision of their own
 before any such table is committed. For the ciphers' tables,
-[ADR025](adr025-enciphered-and-encrypted-blocks.md) is that decision.
+[ADR025](adr025-enciphered-and-encrypted-blocks.md) is that decision:
+raw-files measures its own. For the symbol lists of NEF's compression it
+is [ADR027](adr027-nef-huffman-lists-as-format-facts.md): they are facts
+of the format, taken from one published source and checked on files.
 
 ## Decision
 
@@ -88,7 +92,9 @@ We will build raw-files as a clean-room implementation.
   project's source code**, whatever its license: copyleft, dual, custom or
   none. Such source is read only to learn a fact or to settle a
   disagreement between sources, and the fact then goes through the notes
-  and a sample file like any other. Where practical, the person who reads
+  and a sample file like any other. A decoder's fixed tables are decided
+  apart ([ADR025](adr025-enciphered-and-encrypted-blocks.md),
+  [ADR027](adr027-nef-huffman-lists-as-format-facts.md)). Where practical, the person who reads
   such source is not the person who writes the raw-files code for the same
   part; the project is small, so this separation is a practice, not a
   requirement. An assistant that has read such source in a session counts

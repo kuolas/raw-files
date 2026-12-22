@@ -38,10 +38,11 @@ None of their code may be copied or transliterated into raw-files. This page
 states what the files hold and what each value means, in prose, tables and
 formulas. It gives no pseudocode and does not describe how a program is
 written; a program's behavior appears only where readers are compared. It
-gives the six Huffman tables as counts per code length, never their symbol
-lists, and reproduces no curve data. A decoder does need the symbol
-lists; where raw-files takes them from is an open decision (see
-[open-questions.md](open-questions.md)).
+gives the six Huffman tables as counts per code length, without their
+symbol lists, and reproduces no curve data. A decoder does need the symbol
+lists. raw-files treats them as facts of the format, to be taken from
+dcraw into these notes and checked on files
+([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md)).
 
 ## Where the raw data lives
 
@@ -227,8 +228,7 @@ are wrong on this point.
 Codes are canonical, assigned in JPEG DHT order from the number of codes of
 each length. [10] **[S]** The counts below are for code lengths 1 to 16.
 They were checked against dcraw 9.28 and match in LibRaw and rawspeed; they
-are structural facts about the code, and the symbol lists are deliberately
-omitted. [1][2][10] **[S]**
+are structural facts about the code. [1][2][10] **[S]**
 
 | Table | Use | Codes of length 1–16 | Codes | Longest |
 |---|---|---|---|---|
@@ -240,12 +240,10 @@ omitted. [1][2][10] **[S]**
 | 5 | 14-bit lossless | 0,1,4,2,2,3,1,2,0,0,0,0,0,0,0,0 | 15 | 8 |
 
 The last two columns follow from the counts. **[I]** No code is longer than
-11 bits. Table 0 has 14 codes and so 14 symbols; whoever transcribes the
-lists should check that none is missing, since one published list gives
-table 0 one symbol fewer. **[I]**
+11 bits. Table 0 has 14 codes and so 14 symbols; dcraw, LibRaw and rawspeed
+list 13 for it, so the last code has no symbol there. **[S]**
 
-The symbol lists are not given here (see
-[open-questions.md](open-questions.md)). Tables 0 and 1 share their counts
+The symbol lists are not given here yet. Tables 0 and 1 share their counts
 but not their symbols.
 
 ### Table selection
@@ -867,9 +865,10 @@ For the raw sensor data capability: **[I]**
 - **Corrupt data.** Decode what can be decoded and report a count of range
   violations, as LibRaw does with its data-error flag, rather than
   returning different pixels silently.
-- **Data tables.** Do not commit the Huffman symbol lists until the
-  provenance decision is recorded; derive black and white levels, CFA
-  phases and crops from sample files.
+- **Data tables.** Write the Huffman symbol lists into these notes first,
+  and check them on files
+  ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md));
+  derive black and white levels, CFA phases and crops from sample files.
 - **Byte order.** Tolerate a TIFF/MakerNote mismatch rather than rejecting
   the file as rawler does, unless the project decides otherwise.
 - **Tests.** One sample per layout row above, plus truncated and corrupted
@@ -906,7 +905,6 @@ These are also tracked in [open-questions.md](open-questions.md).
 - **Implementation conflicts** to settle with samples: the curve-index
   limit, the 0x44 0x40 curve, the end-of-data policy, and the sNEF
   conversion.
-- **Huffman symbol lists**: their provenance (a project decision).
 - **HE/HE\***: whether any work on it is ever in scope (a legal question).
 
 ## Sources

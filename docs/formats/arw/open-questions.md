@@ -38,8 +38,7 @@ that would answer Part 2.
 
    The tables of autofocus points and the per-body facts, the crops of
    older bodies without crop tags, the level fallbacks and the CFA
-   patterns, are settled (Part 5). The options for the rest are, as for
-   NEF:
+   patterns, are settled (Part 5). The options for the rest are:
    - (a) treat a short table as a format fact, transcribed from two
      independent sources with provenance recorded;
    - (b) derive it from sample files;

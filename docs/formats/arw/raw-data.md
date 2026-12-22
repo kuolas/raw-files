@@ -1016,8 +1016,7 @@ support article, read through search extracts only)
 
 What is not in the file, and where raw-files would have to get it. This is
 an input to the license decision in
-[open-questions.md](open-questions.md), as the Nikon Huffman tables are for
-NEF.
+[open-questions.md](open-questions.md).
 
 | Item | In the file? | Needed for | Notes |
 |---|---|---|---|

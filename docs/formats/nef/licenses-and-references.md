@@ -142,7 +142,7 @@ raw-files decided the working rules of section 4.1 in
 [ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md);
 the rules for contributors are in
 [CONTRIBUTING.md](../../../CONTRIBUTING.md#clean-room-and-third-party-code).
-The tables of section 4.2 still wait for a decision of their own.
+Section 4.2 says where the tables a decoder needs come from.
 
 ### 4.1 Facts and expression
 
@@ -167,24 +167,23 @@ So the working rules are:
    - the key of a serial number that holds letters.
 4. Never paste code, comments or tables from a GPL or LGPL source.
 
-### 4.2 Tables that need a decision
+### 4.2 The tables a decoder needs
 
 Three kinds of data are needed by a decoder. The first two are published in
 copyleft projects and in dcraw, which carries both outside its single
 restricted (Foveon) block. Its header states that all other code
 "remains free for all uses". [11] **[P]** That sits beside the earlier
-description of dcraw's license as ambiguous for the whole file, and is an
-input to the decision below, not legal advice. The third kind lives in
-copyleft projects.
+description of dcraw's license as ambiguous for the whole file, and is
+not legal advice. The third kind lives in copyleft projects.
 
 | Data | Where it is published | Why it is awkward |
 |---|---|---|
-| The symbol lists of the six Huffman tables used by compressed NEF (the counts per code length are given in [raw-data.md](raw-data.md)) | dcraw, LibRaw, rawspeed, rawler | Fixed in every decoder, not stored in the file; short numeric data repeated across projects |
+| The symbol lists of the six Huffman tables used by compressed NEF (the counts per code length are given in [raw-data.md](raw-data.md)) | dcraw, LibRaw, rawspeed, rawler | Fixed in every decoder, not stored in the file; short numeric data repeated across projects. Settled: facts of the format, taken from dcraw and checked on files ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md)) |
 | The two 256-byte substitution tables for MakerNote decryption | dcraw, LibRaw, ExifTool, exiv2 | Same: short, fixed, repeated; needed only for encrypted metadata. Settled: raw-files measures its own on files ([key-tables.md](key-tables.md), [ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)) |
 | Per-body tables: CFA phase, crop trims, white levels, black levels | rawspeed's `cameras.xml`, dcraw and LibRaw `identify` | Large collections; much can be derived from sample files |
 
 Whether a short numeric table that a file format requires is protected is
-unsettled. Three options, to be decided by the maintainers:
+unsettled. There were three options:
 
 - **(a) Treat as format facts.** Transcribe from at least two independent
   sources, check them against sample files, and record the provenance in the
@@ -192,8 +191,8 @@ unsettled. Three options, to be decided by the maintainers:
 - **(b) Derive empirically.** Reconstruct the table from sample files. This
   works for per-body values (white level, CFA phase, crop) and for the
   decryption tables, which can in principle be recovered from known
-  plaintext. It does not work for the Huffman symbol lists, which are not in
-  the file.
+  plaintext. For the Huffman symbol lists, which are not in the file, a
+  search in the bits of three files settled six codes of one table.
 - **(c) Strict clean-room.** One person documents the table from a
   non-copyleft or neutral description; a different person writes the code.
   Heaviest, but cleanest.
@@ -207,10 +206,15 @@ Commons [32]. The Commons files were read for these facts and are not
 redistributed: the repository holds no byte, title or uploader of
 theirs, only counts. No other project's table was read or compared
 ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md),
-[key-tables.md](key-tables.md)). **[F]** We suggest a decision between
-(a) and (c) before any Huffman table is committed, and committing none
-until it is recorded in an ADR. Raw sensor data needs it; previews and
-metadata do not. [I]
+[key-tables.md](key-tables.md)). **[F]**
+
+The Huffman symbol lists take (a), with one source in place of two
+([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md)).
+The lists of dcraw, LibRaw, rawspeed, rawler, rawloader and Bio-Formats
+are the same, and agreement among them proves nothing. The lists are to be
+transcribed from dcraw's source code into these notes, with decoding files
+as the independent check. The code is then written from the notes. Raw
+sensor data needs the lists; previews and metadata do not.
 
 ### 4.3 Out of scope: HE and HE*
 
@@ -241,8 +245,6 @@ cite them; do not copy their tables or prose.
 - Current availability and terms of Nikon's RAW SDK.
 - Whether an open specification of any part of the MakerNote exists
   outside community reverse engineering.
-- The provenance policy for the Huffman symbol lists (section 4.2). The
-  decryption tables are settled: they are measured on files.
 - The legal position of HE and HE* beyond what is reported in forums and
   press releases.
 
