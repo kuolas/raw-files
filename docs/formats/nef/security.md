@@ -231,8 +231,9 @@ sensor data or an encrypted block (see [the roadmap](../../ROADMAP.md)).
     High Efficiency formats by the first bytes of the raw strip (the two
     JPEG XS markers `FF 10 FF 50`) and by the compression value, and return
     a typed unsupported error. Never fall through to the Huffman path.
-    LibRaw refuses the HE files of a handful of bodies [11] **[S]**, and
-    gives noise for those of others [12] **[S]**. raw-files checks every
+    Before its 202611 snapshot, LibRaw refused the HE files of a handful of
+    bodies [11] **[S]**, and gave noise for those of others [12] **[S]**.
+    raw-files checks every
     file. See [licenses-and-references.md](licenses-and-references.md) for
     why HE is out of scope.
 12. **Treat the embedded JPEG as opaque.** For previews, check that the

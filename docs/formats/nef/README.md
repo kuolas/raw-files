@@ -126,8 +126,9 @@ lists them with their SHA-256.
   - A linearization curve in MakerNote 0x0096 maps the decoded values. Nikon's
     "lossy" modes are that curve [S].
 - **HE and HE\*** (Z 9 and later) are a JPEG XS-based codec. JPEG XS is
-  covered by a patent pool; whether it applies to HE is a legal question. No
-  open decoder has been released. raw-files should detect them and refuse them
+  covered by a patent pool; whether it applies to HE is a legal question.
+  LibRaw decodes HE files since its 202611 snapshot, but in no numbered
+  release. raw-files should detect them and refuse them
   [P/S].
 - **No mature NEF implementation is copied into raw-files.** They are GPL,
   LGPL, CDDL or under dcraw's own terms, and the clean-room rule takes no

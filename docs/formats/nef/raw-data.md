@@ -874,27 +874,42 @@ edge rule because averaging looks one pair ahead. [11] **[S]**, policy
 
 ### LibRaw's model list
 
-LibRaw recognizes HE strips only on the Z 9, Z 8, Z f and Z 6III, and
-only in a raw IFD of one strip; it refuses those files as unsupported.
-[4][8] **[S]** It does not recognize them on the Z5 II, the Z50 II or the
-ZR. [4] **[S]** On such a body LibRaw returns noise and a "data corrupted"
-warning, not an error. [31] **[S]**
+This is LibRaw as read in October 2026, before its 202611 snapshot. It
+recognized HE strips only on the Z 9, Z 8, Z f and Z 6III, and only in a
+raw IFD of one strip. It refused those files as unsupported. [4][8] **[S]**
+It did not recognize them on the Z5 II, the Z50 II or the ZR. [4] **[S]**
+On such a body LibRaw returned noise and a "data corrupted" warning, not an
+error. [31] **[S]**
+
+The snapshot decodes HE files of the same four bodies (below). How it
+treats the others was not read.
 
 The lesson: look for `FF 10 FF 50` at the strip start of every NEF,
 whatever the model and the strip count, before choosing any other path.
 **[I]**
 
-### Open-source status (October 2026)
+### Open-source status (December 2026)
+
+The rows on LibRaw and on the two pull requests were checked on 22 December
+2026, the others in October 2026.
 
 | Project | HE/HE\* status | Conf. |
 |---|---|---|
-| LibRaw | 0.21 reads the NEFCompression tag for HE; 0.22 (Changelog dated 2025-12-25) supports recent Z bodies with "standard compression only". The maintainers say their own decoder will come in a snapshot in autumn 2026. [9][35] | **[P]**/**[S]** |
-| LibRaw PR #826 | open, not merged; adds a decoder for the HE strips of the Z 9, Z 8, Z f and Z 6III [35] | **[P]** |
+| LibRaw, snapshot 202611 | decodes HE and HE\* files of the Z 8, Z 9, Z f and Z 6III; its Changelog is dated 2026-11-04 [9] | **[P]** |
+| LibRaw, releases | none decodes HE. 0.21 reads the NEFCompression tag for it; 0.22 (Changelog dated 2025-12-25) supports recent Z bodies with "standard compression only"; 0.22.3 (2026-10-26), the latest, is "bugfix-only" [9] | **[P]** |
+| LibRaw PR #826 | closed on 2026-11-06 without being merged, since the snapshot has a decoder; it added one for the Z 9, Z 8, Z f and Z 6III [35] | **[P]** |
 | dnglab (rawler) | returns an error [14] | **[S]** |
-| dnglab PR #835 | experimental decoder, opened 2026-08-30, still open; tested on one body (Z 6III); describes itself as largely AI-written; compared against a C reference decoder; the maintainer wants output to match LibRaw's coming decoder [34] | **[P]** |
+| dnglab PR #835 | experimental decoder, opened 2026-08-30, still open; tested on one body (Z 6III); describes itself as largely AI-written; compared against a C reference decoder; the maintainer wants output to match LibRaw's decoder [34] | **[P]** |
 | rawspeed, darktable | not supported [38] | **[S]** |
 | RawTherapee | not supported; Adobe DNG Converter suggested as a workaround [39] | **[S]** |
 | Adobe | Camera Raw and DNG Converter decode HE, but not on some ARM platforms, which fits a licensed binary SDK [40] | **[S]** |
+
+LibRaw's snapshots are "published every 9-18 months", with an API that "is
+not frozen, and may change". LibRaw says they should not be used in public
+services that process files of unknown provenance. [46] **[P]**
+
+None of this changes what raw-files does: it refuses HE and HE\* files
+([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 
 ### Patents: a legal question
 
@@ -1125,7 +1140,8 @@ These are also tracked in [open-questions.md](open-questions.md).
 
 ## Sources
 
-All retrieved October 2026, and [19] again in December 2026.
+All retrieved October 2026, and [9], [19], [34] and [35] again in
+December 2026.
 Implementation sources are read only; see
 [licenses-and-references.md](licenses-and-references.md). Entries marked
 "search extract" were read only through search-result snippets.
@@ -1138,7 +1154,7 @@ Implementation sources are read only; see
 [6] LibRaw, nikon.cpp — https://raw.githubusercontent.com/LibRaw/LibRaw/master/src/metadata/nikon.cpp (`parseNikonMakernote`: 0x0051, 0x0093, 0x0096/0x008C, 0x003D, 0x0045)
 [7] LibRaw, identify.cpp — https://raw.githubusercontent.com/LibRaw/LibRaw/master/src/metadata/identify.cpp (Nikon body rules, Coolpix flags)
 [8] LibRaw, decoders_libraw_dcrdefs.cpp — https://raw.githubusercontent.com/LibRaw/LibRaw/master/src/decoders/decoders_libraw_dcrdefs.cpp (`nikon_he_load_raw`)
-[9] LibRaw, Changelog — https://raw.githubusercontent.com/LibRaw/LibRaw/master/Changelog.txt ; tag 0.22.2: https://raw.githubusercontent.com/LibRaw/LibRaw/0.22.2/Changelog.txt
+[9] LibRaw, Changelog — https://raw.githubusercontent.com/LibRaw/LibRaw/master/Changelog.txt ; tags 0.22.2 and 0.22.3: https://raw.githubusercontent.com/LibRaw/LibRaw/0.22.2/Changelog.txt , https://raw.githubusercontent.com/LibRaw/LibRaw/0.22.3/Changelog.txt ; releases: https://api.github.com/repos/LibRaw/LibRaw/releases
 [10] rawspeed, NikonDecompressor.cpp — https://raw.githubusercontent.com/darktable-org/rawspeed/develop/src/librawspeed/decompressors/NikonDecompressor.cpp
 [11] rawspeed, NefDecoder.cpp — https://raw.githubusercontent.com/darktable-org/rawspeed/develop/src/librawspeed/decoders/NefDecoder.cpp (`decodeRawInternal`, `D100IsCompressed`, `NEFIsUncompressed`, `NEFIsUncompressedRGB`, `DecodeNikonSNef`, `decodeMetaDataInternal`)
 [12] rawspeed, RawImageDataU16.cpp — https://raw.githubusercontent.com/darktable-org/rawspeed/develop/src/librawspeed/common/RawImageDataU16.cpp (dithered lookup)
@@ -1175,6 +1191,7 @@ Implementation sources are read only; see
 [43] Licenses: LibRaw README — https://raw.githubusercontent.com/LibRaw/LibRaw/master/README.md ; dcraw COPYING (Debian) — https://sources.debian.org/src/dcraw/9.28-8/COPYING ; dnglab — https://github.com/dnglab/dnglab ; rawspeed — https://github.com/darktable-org/rawspeed ; rawloader — https://github.com/pedrocr/rawloader
 [44] Nikon, Z 9 online manual, specifications — https://onlinemanual.nikonimglib.com/z9/en/specifications_348.html
 [45] CIPA DC-008-Translation-2026, "Exchangeable image file format for digital still cameras: Exif Version 3.1" (January 2026), read December 2026 — https://www.cipa.jp/std/documents/download_e.html?CIPA_DC-008-2026-E
+[46] LibRaw, README, "Public snapshots", read December 2026 — https://raw.githubusercontent.com/LibRaw/LibRaw/master/README.md
 
 ### Sample files
 
