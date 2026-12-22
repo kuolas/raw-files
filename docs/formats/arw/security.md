@@ -22,7 +22,7 @@ throwaway scripts that are not in the repository; nothing here was fuzzed.
 
 The raw-files baseline is
 [ADR008](../../architecture-decisions/adr008-lints-and-panics.md): no
-`unsafe` code, and malformed input returns an error, never a panic. Section 3
+`unsafe` code, and malformed input gets a result, never a panic. Section 3
 shows why the second half matters as much as the first: a Rust ARW decoder
 without that rule panics on fuzzed files.
 
@@ -222,7 +222,7 @@ RAF, X3F and TIFF code. [16][17] **[S]**
 
 Every one of these is a panic, an abort or runaway work, not memory
 corruption: exactly the class Rust's safety does not cover and ADR008's
-"error, never a panic" rule does. The same reports are a ready-made list of
+"a result, never a panic" rule does. The same reports are a ready-made list of
 inputs for raw-files' own fuzz targets (item A17).
 
 ## 4. Additions to the generic layer, 2025–2026

@@ -3349,7 +3349,7 @@ Five documented tags with a list of codes hold a code off the list, on
 
 ## 9. Robustness pitfalls
 
-The raw-files rule is that a malformed file returns an error and never panics.
+The raw-files rule is that a malformed file gets a result, never a panic.
 The points specific to the MakerNote:
 
 1. **Relocated MakerNotes.** Tools that move the MakerNote without fixing

@@ -14,7 +14,7 @@ vulnerability records, advisories, changelogs and bug reports were read;
 no project's source code.
 
 The raw-files baseline is [ADR008](../../architecture-decisions/adr008-lints-and-panics.md):
-no `unsafe` code, and malformed input returns an error, never a panic.
+no `unsafe` code, and malformed input gets a result, never a panic.
 Most bugs below are of the kind Rust prevents, buffer overflows; what Rust
 does not prevent is a panic from an out-of-range index, an overflow that
 panics in a debug build and wraps in a release build, an unbounded

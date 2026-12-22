@@ -2807,8 +2807,8 @@ priority). At the level metadata needs:
 
 ## 11. Robustness pitfalls
 
-The raw-files rule is that a malformed file returns an error and never
-panics (see
+The raw-files rule is that a malformed file gets a result, never a
+panic (see
 [ADR008](../../architecture-decisions/adr008-lints-and-panics.md)). The
 points specific to Sony metadata:
 
