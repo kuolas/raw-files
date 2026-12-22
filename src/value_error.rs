@@ -142,6 +142,19 @@ pub enum ValueError {
     /// A chroma plane does not have the size that the subsampling gives it
     /// from the luma plane's.
     ChromaSizeMismatch,
+    /// The mosaic has no black levels to develop with.
+    NoBlackLevels,
+    /// The mosaic has no white level to develop with.
+    NoWhiteLevel,
+    /// The white level is not above every black level.
+    WhiteLevelNotAboveBlack,
+    /// The samples of the balanced mosaic take more bytes than
+    /// [`Limits::max_raw_image_bytes`](crate::Limits::max_raw_image_bytes)
+    /// allows.
+    BalancedMosaicAboveLimit,
+    /// The samples of the balanced mosaic take more memory than the
+    /// platform can give.
+    BalancedMosaicTooLargeForPlatform,
 }
 
 impl fmt::Display for ValueError {
@@ -201,6 +214,15 @@ impl fmt::Display for ValueError {
             Self::DamagedSamplesOutOfRange => "the damage counts more samples than the image holds",
             Self::ChromaSizeMismatch => {
                 "a chroma plane's size is not the one the subsampling gives it"
+            }
+            Self::NoBlackLevels => "the mosaic has no black levels",
+            Self::NoWhiteLevel => "the mosaic has no white level",
+            Self::WhiteLevelNotAboveBlack => "the white level is not above every black level",
+            Self::BalancedMosaicAboveLimit => {
+                "the balanced mosaic is larger than max_raw_image_bytes allows"
+            }
+            Self::BalancedMosaicTooLargeForPlatform => {
+                "the balanced mosaic is too large for this platform"
             }
         })
     }

@@ -297,12 +297,14 @@ so far:
 - samples of 14 bits in 16-bit words: the uncompressed raw of many Nikon
   DSLRs and Sony bodies, and the DSC-R1's SR2.
 
+`Mosaic::balanced` makes the samples ready for a program that demosaics for
+itself: the black level removed, scaled to white, and the colors balanced.
+
 It will also give:
 
 - **The other layouts**: Sony's compressed raw and lossless tiles, and
   packed samples.
 - **The levels of bodies whose files record none**, Nikon's and Sony's.
-- **A balanced mosaic**, for a program that demosaics for itself.
 - **Nikon's small raw and Sony's lossless medium and small raws as
   YCbCr**, which the camera has already demosaiced.
 

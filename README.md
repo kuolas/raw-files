@@ -41,7 +41,9 @@ The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) s
   picture's own picture or the small thumbnail of most NEF files.
 - **Raw data.** The sensor's samples, decoded and not developed. It reads
   NEF files in Nikon's lossless and lossy compression. It also reads NEF,
-  ARW and SR2 files of uncompressed 14-bit samples in 16-bit words.
+  ARW and SR2 files of uncompressed 14-bit samples in 16-bit words. A
+  program that demosaics for itself can get them balanced: black removed,
+  scaled to white, and each color multiplied by its gain.
 - **Metadata.** When and where the picture was taken, the camera and
   the lens, the exposure, and how the camera was set. Each maker's
   settings keep its own names, such as Nikon's Picture Control or

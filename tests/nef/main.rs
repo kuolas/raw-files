@@ -88,7 +88,7 @@ use support::nef::{
 };
 use support::samples::{
     CRD, Folder, XMP, check, check_enciphered, check_entries, check_every, check_fixture_tables,
-    check_metadata, check_placed_layout, check_raw, check_tables, sizes,
+    check_metadata, check_placed_layout, check_raw, check_tables, hash_balanced, mosaic, sizes,
 };
 use support::tiff_builder::{
     Built, EXIF_IFD, ORDERS, Order, RawValue, SHORT, SUB_IFDS, TiffBuilder,
@@ -1408,6 +1408,23 @@ fn the_sample_list_and_every_table_name_the_same_nikon_files() {
 #[test]
 fn every_nikon_samples_raw_data_reads_or_is_refused() {
     check_every(RAW, |expected| expected.file, check_raw);
+}
+
+#[test]
+fn a_file_with_no_white_level_is_balanced_with_the_callers() {
+    let Some(mosaic) = mosaic("nikon-z9-lossless.nef") else {
+        return;
+    };
+    let white = mosaic.white_balance_gains().unwrap();
+    let refused = mosaic.balanced(&white, &Limits::default()).err();
+    assert_eq!(refused, Some(ValueError::NoWhiteLevel));
+    // The top of 14 bits, a number for this test and not a measured level.
+    let mosaic = mosaic.with_white_level(16383.0).unwrap();
+    let balanced = mosaic.balanced(&white, &Limits::default()).unwrap();
+    // Worked out apart from raw-files, from the samples that LibRaw 0.22.3's
+    // `unprocessed_raw` writes for the file.
+    let hash = hash_balanced(balanced.samples());
+    assert_eq!(hash, 0xba7c_ec1f_b021_ff41, "{hash:#018x}");
 }
 
 #[test]

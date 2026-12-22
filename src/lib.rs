@@ -27,6 +27,7 @@
 //! | The previews | [`CameraFile::previews`], [`CameraFile::largest_preview`], [`CameraFile::preview_at_least`] | [`Preview`] |
 //! | A preview's bytes, a JPEG stream or pixels | [`CameraFile::read_preview`], [`CameraFile::read_preview_into`] | bytes, as [`PreviewFormat`] says |
 //! | The raw data, decoded and not developed | [`CameraFile::read_raw_image`] | [`RawImage`], a [`Mosaic`] or a [`YCbCr`] |
+//! | A mosaic ready for a demosaic algorithm | [`Mosaic::balanced`] | [`BalancedMosaic`] |
 //! | What the camera recorded about the picture | [`CameraFile::metadata`] | [`Metadata`] |
 //! | Every entry of the file's TIFF directories | [`CameraFile::entries`] | [`Entries`] of [`Entry`] |
 //! | The directories those entries lie in | [`Entries::directories`] | [`Directory`] |
@@ -385,6 +386,38 @@
 //! # }
 //! ```
 //!
+//! Read the raw data for a demosaic algorithm of your own. raw-files has
+//! none. [`Mosaic::balanced`] removes the black level, scales the samples to
+//! the white level and balances the colors, here with the camera's white. A
+//! file that records no white level needs one from the program, set with
+//! [`Mosaic::with_white_level`]:
+//!
+//! ```no_run
+//! use raw_files::{BalancedMosaic, Limits, Options, RawImage};
+//!
+//! /// The balanced mosaic of a file, or `None` when it holds no mosaic or
+//! /// records no white balance.
+//! fn balanced(path: &str) -> Result<Option<BalancedMosaic>, Box<dyn std::error::Error>> {
+//!     let limits = Limits::default();
+//!     let file = Options::new().with_limits(limits).open(path)?;
+//!     let Some(RawImage::Mosaic(mosaic)) = file.read_raw_image()? else {
+//!         return Ok(None);
+//!     };
+//!     let Some(white) = mosaic.white_balance_gains() else {
+//!         return Ok(None);
+//!     };
+//!     Ok(Some(mosaic.balanced(&white, &limits)?))
+//! }
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! if let Some(mosaic) = balanced("photo.arw")? {
+//!     let samples = mosaic.samples();
+//!     println!("{} samples behind {}", samples.len(), mosaic.pattern());
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
 //! Tell a raw file from the JPEG of the same shot by their names, before
 //! opening either. A photo browser that shows the two as one picture does
 //! this. [`Format::from_extension`] gives the format a name suggests, and
@@ -434,8 +467,8 @@
 //! - **An untrusted file cannot make the library allocate or walk without
 //!   bound.** [`Limits`] caps the number of directories, their entries and
 //!   their nesting. It also caps the size of a preview, of an entry's
-//!   value and of a decoded raw image, and the markers a walk over a JPEG
-//!   stream reads. For an XMP
+//!   value, of a decoded raw image and of a balanced mosaic, and the markers
+//!   a walk over a JPEG stream reads. For an XMP
 //!   packet, it caps how deep it nests and how many values it gives. For
 //!   an IPTC block, it caps how many datasets it holds. Its defaults suit
 //!   untrusted input.
@@ -647,6 +680,7 @@ pub use orientation::Orientation;
 pub use preview::{Preview, PreviewFormat};
 pub use rational::{EvDisplay, ExposureTimeDisplay, Rational, SignedRational};
 pub use raw_image::RawImage;
+pub use raw_image::balanced_mosaic::BalancedMosaic;
 pub use raw_image::black_levels::BlackLevels;
 pub use raw_image::cfa_pattern::{CfaColor, CfaPattern};
 pub use raw_image::mosaic::Mosaic;

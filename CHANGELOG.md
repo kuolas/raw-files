@@ -62,9 +62,17 @@ does. An entry that can break a caller opens with **Breaking:**.
   come from Sony's encrypted directory, read with the raw data and never when
   a file is opened. The white level is the DNG standard's WhiteLevel, which
   files from version 2.3.3 of Sony's format on record.
+- `Mosaic::balanced` makes a mosaic ready for a program that demosaics for
+  itself. It gives a `BalancedMosaic` of `f32` samples, with the black level
+  removed, the range up to the white level scaled to 1.0 and each color
+  multiplied by the gain the caller passes. Nothing is clipped, and
+  `clip_point` gives the number that every clipped sample of a color reaches.
+  A mosaic with no black or white level is refused with a `ValueError`, which
+  has five new variants.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
-  the cap back.
+  the cap back. `Mosaic::balanced` takes the limits as an argument, and holds
+  its own samples to the same cap.
 
 ### Fixed
 
