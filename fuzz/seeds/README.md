@@ -2,7 +2,8 @@
 
 The files a fuzz target starts from. A fuzzer finds a valid file header only
 by luck, and from an empty corpus it never builds a big-endian TIFF one, so
-each target is given a few valid files to mutate. The seeds are committed;
+each target is given a few valid files to mutate. One needs none:
+`raw_image_values` reads its input as plain numbers. The seeds are committed;
 the corpus the fuzzer writes is not. Where this page says *my own*, it is
 me, Alvaro Kuolas, who maintains raw-files, as
 [`tests/fixtures/README.md`](../../tests/fixtures/README.md) says.

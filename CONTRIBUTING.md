@@ -270,6 +270,9 @@ Before a release, go through three things.
      - `Value` has no `Eq`, `Hash`, `PartialOrd` or `Display`, as ADR009
        says: it may hold a NaN, its types have no order between them, and
        `Value::display` gives its text;
+     - `RawImage`, `Mosaic`, `YCbCr`, `Plane`, `Samples`, `BlackLevels`
+       and `WhiteBalanceGains` have no `Eq` and no `Hash`: they hold
+       floating-point numbers, or may, as their docs say;
      - `Error` has no `Clone` and no `PartialEq`, since the `io::Error` it
        may keep has neither, as its docs say;
      - a display adapter, `ValueDisplay`, `ExposureTimeDisplay` or

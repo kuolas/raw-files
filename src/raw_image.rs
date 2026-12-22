@@ -6,7 +6,7 @@
 //! Each file of this folder holds one value of it, checked when it is
 //! built, so that a program can build one without a file.
 
-use crate::{Rectangle, Size, ValueError};
+use crate::{Mosaic, RawDamage, Rectangle, Size, ValueError, YCbCr};
 
 pub(crate) mod black_levels;
 pub(crate) mod cfa_pattern;
@@ -17,6 +17,99 @@ pub(crate) mod samples;
 mod tile;
 pub(crate) mod white_balance_gains;
 pub(crate) mod ycbcr;
+
+/// The raw data of a file, decoded and not developed: the samples as the
+/// file stores them, with what it says about them.
+///
+/// It is of one of two kinds, each a type of its own:
+///
+/// - a [`Mosaic`], what most cameras record: one sample a place, behind a
+///   color filter array. A program demosaics and develops it;
+/// - a [`YCbCr`] image, a small raw that the camera already demosaiced.
+///
+/// `RawImage` is `#[non_exhaustive]`, so match on it with a wildcard arm.
+/// What both kinds have is also a method here: the size, the place of the
+/// picture and the damage.
+///
+/// There is no `Eq` and no `Hash`, since a mosaic's levels are
+/// floating-point numbers. [`Debug`](std::fmt::Debug) prints no sample.
+///
+/// # Examples
+///
+/// A program that handles a mosaic, and says so of any other kind:
+///
+/// ```
+/// use raw_files::{CfaColor, CfaPattern, Mosaic, RawImage, Samples, Size};
+///
+/// fn describe(image: &RawImage) -> String {
+///     match image {
+///         RawImage::Mosaic(mosaic) => format!(
+///             "{} samples behind {}, {} bits",
+///             mosaic.size(),
+///             mosaic.pattern(),
+///             mosaic.bit_depth(),
+///         ),
+///         _ => format!("{}, no mosaic", image.size()),
+///     }
+/// }
+///
+/// # fn main() -> Result<(), raw_files::ValueError> {
+/// use CfaColor::{Blue, Green, Red};
+///
+/// let size = Size { width: 2, height: 2 };
+/// let pattern = CfaPattern::new(size, &[Red, Green, Green, Blue])?;
+/// let mosaic = Mosaic::new(size, Samples::U16(vec![512; 4]), 14, pattern)?;
+/// assert_eq!(
+///     describe(&RawImage::Mosaic(mosaic)),
+///     "2x2 samples behind RGGB, 14 bits"
+/// );
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum RawImage {
+    /// One sample a place, behind a color filter array.
+    Mosaic(Mosaic),
+    /// A plane of luma and two smaller planes of chroma.
+    YCbCr(YCbCr),
+}
+
+impl RawImage {
+    /// The number of columns and rows of the image as stored, its border
+    /// included, as [`Metadata::raw_size`](crate::Metadata::raw_size) gives
+    /// it. Of a [`YCbCr`] image, it is the size of the luma plane.
+    ///
+    /// The camera's own word for the size, such as "Large", is
+    /// [`CameraSettings::raw_image_size`](crate::CameraSettings::raw_image_size).
+    #[must_use]
+    pub fn size(&self) -> Size {
+        match self {
+            Self::Mosaic(mosaic) => mosaic.size(),
+            Self::YCbCr(image) => image.size(),
+        }
+    }
+
+    /// Where the picture lies in the image, without the border, before any
+    /// [`Orientation`](crate::Orientation) is applied. `None` when the file
+    /// records no such rectangle.
+    #[must_use]
+    pub fn default_crop(&self) -> Option<Rectangle> {
+        match self {
+            Self::Mosaic(mosaic) => mosaic.default_crop(),
+            Self::YCbCr(image) => image.default_crop(),
+        }
+    }
+
+    /// What did not decode soundly, or `None` when every sample did.
+    #[must_use]
+    pub fn damage(&self) -> Option<&RawDamage> {
+        match self {
+            Self::Mosaic(mosaic) => mosaic.damage(),
+            Self::YCbCr(image) => image.damage(),
+        }
+    }
+}
 
 /// Checks that `crop` can be where the picture lies in a grid of `grid`.
 ///
@@ -33,3 +126,6 @@ fn check_crop(crop: Rectangle, grid: Size) -> Result<(), ValueError> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

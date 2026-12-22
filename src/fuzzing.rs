@@ -21,7 +21,7 @@ use crate::containers::photoshop;
 use crate::containers::tiff::{Block, FieldType, First, Held, Rule, Text, Tree, walk};
 use crate::datetime::DateTime;
 use crate::entries::{Entries, Entry, Value};
-use crate::geometry::Size;
+use crate::geometry::{Point, Rectangle, Size};
 use crate::iim::{Iim, IimDataset};
 use crate::io::Source;
 use crate::iptc_core::IptcCore;
@@ -42,7 +42,287 @@ use crate::metadata::location::Location;
 use crate::options::Options;
 use crate::orientation::Orientation;
 use crate::rational::{Rational, SignedRational};
+use crate::raw_image::RawImage;
+use crate::raw_image::black_levels::BlackLevels;
+use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
+use crate::raw_image::mosaic::Mosaic;
+use crate::raw_image::plane::Plane;
+use crate::raw_image::raw_damage::RawDamage;
+use crate::raw_image::samples::Samples;
+use crate::raw_image::white_balance_gains::WhiteBalanceGains;
+use crate::raw_image::ycbcr::{ChromaSubsampling, YCbCr};
 use crate::xmp::{Xmp, XmpForm, XmpProperty, XmpValue};
+
+/// The numbers a fuzz target takes from its input, one after the other.
+/// Past the end of the input, every number is zero.
+struct Numbers<'a>(&'a [u8]);
+
+impl Numbers<'_> {
+    /// The next `N` bytes.
+    fn bytes<const N: usize>(&mut self) -> [u8; N] {
+        let mut bytes = [0; N];
+        let (taken, rest) = self.0.split_at(N.min(self.0.len()));
+        bytes[..taken.len()].copy_from_slice(taken);
+        self.0 = rest;
+        bytes
+    }
+
+    /// A number from 0 to `largest`.
+    fn up_to(&mut self, largest: u8) -> u8 {
+        let [byte] = self.bytes();
+        byte % (largest + 1)
+    }
+
+    /// A number of 32 bits.
+    fn wide(&mut self) -> u32 {
+        u32::from_le_bytes(self.bytes())
+    }
+
+    /// Any floating-point number, a NaN and the infinities among them.
+    fn float(&mut self) -> f32 {
+        f32::from_le_bytes(self.bytes())
+    }
+
+    /// A size whose sides are each 0 to `largest`.
+    fn size(&mut self, largest: u8) -> Size {
+        Size {
+            width: self.up_to(largest).into(),
+            height: self.up_to(largest).into(),
+        }
+    }
+
+    /// How many values to give a grid of `size`: most often as many as it
+    /// has places, and else one more.
+    fn count(&mut self, size: Size) -> usize {
+        size.area() as usize + usize::from(self.up_to(15) == 15)
+    }
+
+    /// The samples of a grid of `size`, each most often below 2 to the
+    /// power of `bit_depth`.
+    fn samples(&mut self, size: Size, bit_depth: u32) -> Samples {
+        let count = self.count(size);
+        let shift = if self.up_to(15) == 15 {
+            0
+        } else {
+            16_u32.saturating_sub(bit_depth)
+        };
+        let sample = |_| u16::from_le_bytes(self.bytes()) >> shift.min(15);
+        Samples::U16((0..count).map(sample).collect())
+    }
+
+    /// A color of a color filter array.
+    fn color(&mut self) -> CfaColor {
+        match self.up_to(5) {
+            0 => CfaColor::Red,
+            1 => CfaColor::Green,
+            2 => CfaColor::Blue,
+            3 => CfaColor::Cyan,
+            4 => CfaColor::Magenta,
+            _ => CfaColor::Yellow,
+        }
+    }
+
+    /// A tile of colors, when the numbers make one.
+    fn pattern(&mut self) -> Option<CfaPattern> {
+        let size = self.size(7);
+        let colors: Vec<CfaColor> = (0..self.count(size)).map(|_| self.color()).collect();
+        let pattern = CfaPattern::new(size, &colors).ok()?;
+        let _ = pattern.color_at(self.wide(), self.wide());
+        let _ = format!("{pattern} {pattern:?}");
+        Some(pattern)
+    }
+
+    /// A tile of levels, when the numbers make one.
+    fn levels(&mut self) -> Option<BlackLevels> {
+        let size = self.size(7);
+        let levels: Vec<f32> = (0..self.count(size)).map(|_| self.float()).collect();
+        let levels = BlackLevels::new(size, &levels).ok()?;
+        let level = levels.level_at(self.wide(), self.wide());
+        assert!(level.is_finite() && level >= 0.0);
+        let _ = format!("{levels:?}");
+        Some(levels)
+    }
+
+    /// The gains of up to seven colors, those that are refused left out.
+    fn gains(&mut self) -> WhiteBalanceGains {
+        (0..self.up_to(7)).fold(WhiteBalanceGains::default(), |gains, _| {
+            let color = self.color();
+            gains.with_gain(color, self.float()).unwrap_or(gains)
+        })
+    }
+
+    /// A rectangle of small numbers, or of any.
+    fn rectangle(&mut self) -> Rectangle {
+        let any = self.up_to(15) == 15;
+        let mut side = || {
+            if any {
+                self.wide()
+            } else {
+                self.up_to(16).into()
+            }
+        };
+        Rectangle {
+            top_left: Point {
+                x: side(),
+                y: side(),
+            },
+            size: Size {
+                width: side(),
+                height: side(),
+            },
+        }
+    }
+
+    /// Damage to a few samples, or to any number of them.
+    fn damage(&mut self) -> Option<RawDamage> {
+        let any = self.up_to(15) == 15;
+        let mut number = || {
+            if any {
+                u64::from_le_bytes(self.bytes())
+            } else {
+                self.up_to(200).into()
+            }
+        };
+        let damage = RawDamage::new(number(), number()).ok()?;
+        Some(damage.with_offset(number()))
+    }
+
+    /// A mosaic, when the numbers make one, with each value it accepts.
+    fn mosaic(&mut self) -> Option<Mosaic> {
+        let pattern = self.pattern()?;
+        let (size, bit_depth) = (self.size(16), self.up_to(17).into());
+        let samples = self.samples(size, bit_depth);
+        let mut mosaic = Mosaic::new(size, samples, bit_depth, pattern).ok()?;
+        let samples = mosaic.samples().as_u16().unwrap_or_default();
+        assert_eq!(samples.len() as u64, size.area());
+        assert!(
+            samples
+                .iter()
+                .all(|&sample| u32::from(sample) >> bit_depth == 0)
+        );
+        // A refused value takes the mosaic with it, so each is tried on a
+        // copy, as a caller that goes on without the value would.
+        if let Some(levels) = self.levels() {
+            mosaic = mosaic
+                .with_black_levels(levels)
+                .with_recorded_black_levels(levels);
+        }
+        let (white, recorded) = (self.float(), self.float());
+        mosaic = mosaic.clone().with_white_level(white).unwrap_or(mosaic);
+        mosaic = mosaic
+            .clone()
+            .with_recorded_white_level(recorded)
+            .unwrap_or(mosaic);
+        let gains = self.gains();
+        mosaic = mosaic
+            .clone()
+            .with_white_balance_gains(gains)
+            .unwrap_or(mosaic);
+        if let Some(gains) = mosaic.white_balance_gains() {
+            assert!(
+                pattern
+                    .colors()
+                    .iter()
+                    .all(|&color| gains.gain(color).is_some())
+            );
+        }
+        let crop = self.rectangle();
+        mosaic = mosaic.clone().with_default_crop(crop).unwrap_or(mosaic);
+        if let Some(damage) = self.damage() {
+            mosaic = mosaic.clone().with_damage(damage).unwrap_or(mosaic);
+        }
+        let _ = (mosaic.black_levels(), mosaic.recorded_black_levels());
+        let _ = (mosaic.white_level(), mosaic.recorded_white_level());
+        assert_eq!((mosaic.bit_depth(), mosaic.pattern()), (bit_depth, pattern));
+        check_damage(mosaic.damage(), size.area());
+        let samples = mosaic.samples().clone();
+        assert_eq!(mosaic.clone().into_samples(), samples);
+        Some(mosaic)
+    }
+
+    /// A YCbCr image, when the numbers make one, with each value it accepts.
+    fn ycbcr(&mut self) -> Option<YCbCr> {
+        let subsampling = match self.up_to(1) {
+            0 => ChromaSubsampling::HalfWidth,
+            _ => ChromaSubsampling::HalfWidthAndHeight,
+        };
+        let bit_depth = self.up_to(17).into();
+        let mut plane = |size| Plane::new(size, self.samples(size, bit_depth)).ok();
+        let [luma, blue, red] = {
+            let chroma = Size {
+                width: 3,
+                height: 2,
+            };
+            let rows = if subsampling == ChromaSubsampling::HalfWidth {
+                2
+            } else {
+                4
+            };
+            [
+                plane(Size {
+                    width: 6,
+                    height: rows,
+                })?,
+                plane(chroma)?,
+                plane(chroma)?,
+            ]
+        };
+        let mut image = YCbCr::new(luma, blue, red, subsampling, bit_depth).ok()?;
+        let crop = self.rectangle();
+        image = image.clone().with_default_crop(crop).unwrap_or(image);
+        if let Some(damage) = self.damage() {
+            image = image.clone().with_damage(damage).unwrap_or(image);
+        }
+        assert_eq!(image.subsampling(), subsampling);
+        let planes = [image.luma(), image.chroma_blue(), image.chroma_red()];
+        for plane in planes {
+            let samples = plane.samples().as_u16().unwrap_or_default();
+            assert_eq!(samples.len() as u64, plane.size().area());
+            let largest = samples.iter().copied().max().unwrap_or_default();
+            assert!(u32::from(largest) >> image.bit_depth() == 0);
+        }
+        let held = planes.map(|plane| plane.size().area()).iter().sum();
+        check_damage(image.damage(), held);
+        assert_eq!(image.clone().into_planes().each_ref(), planes);
+        Some(image)
+    }
+}
+
+/// Checks that `damage` is to some sample, and to no more than the `held`
+/// ones of its image.
+fn check_damage(damage: Option<&RawDamage>, held: u64) {
+    if let Some(damage) = damage {
+        let damaged = damage.out_of_range_samples() + damage.missing_samples();
+        assert!(damaged > 0 && damaged <= held);
+        let _ = damage.offset();
+    }
+}
+
+/// Builds the values of a raw image from the numbers `data` holds, as a
+/// program builds them without a file: a mosaic, with its pattern, levels,
+/// gains, crop and damage, or a YCbCr image. Then it reads every getter of
+/// what was accepted, and checks it against the main rules of the docs.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory. What it builds is thrown away: a refusal is an
+/// expected outcome for arbitrary numbers.
+pub fn raw_image_values(data: &[u8]) {
+    let mut numbers = Numbers(data);
+    let image = match numbers.up_to(1) {
+        0 => numbers.mosaic().map(RawImage::Mosaic),
+        _ => numbers.ycbcr().map(RawImage::YCbCr),
+    };
+    let Some(image) = image else {
+        return;
+    };
+    if let Some(crop) = image.default_crop() {
+        assert!(crop.top_left.x + crop.size.width <= image.size().width);
+        assert!(crop.top_left.y + crop.size.height <= image.size().height);
+        let _ = crop.to_string();
+    }
+    let _ = image.damage();
+    let _ = format!("{image:?}");
+}
 
 /// Reads `data` as a TIFF file: the walk with the default limits, header
 /// first, then every value of every IFD the walk found, through each

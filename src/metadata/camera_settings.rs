@@ -551,6 +551,9 @@ impl CameraSettings {
     ///   holds no raw data: the Z 9 writes the JPEG's own size there;
     /// - the file is a Sony body's, since its tag gives an APS-C raw the
     ///   code of a medium one.
+    ///
+    /// The columns and rows of the decoded raw data are
+    /// [`RawImage::size`](crate::RawImage::size).
     #[must_use]
     pub fn raw_image_size(&self) -> Option<RawImageSize> {
         self.raw_image_size
