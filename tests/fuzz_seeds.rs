@@ -75,8 +75,8 @@ use support::jpeg_files::{
     z9_jpeg,
 };
 use support::nef::{
-    d1h_file, d1h_file_with, d300_file, z6iii_file, z9_file, z9_menu_block_file,
-    z9_menu_block_file_with,
+    IN_TABLE, TABLE_KEY, d1h_file, d1h_file_with, d300_file, nikon_apply, z6iii_file, z9_file,
+    z9_menu_block_file, z9_menu_block_file_with,
 };
 use support::nikon_codes::{AFTER_SPLIT_12, LOSSLESS_14, LOSSY_12, block, encode, lossless_block};
 use support::nikon_tiff::nikon_tiff;
@@ -255,7 +255,9 @@ fn photoshop_seeds() -> Vec<(String, Vec<u8>)> {
 /// Tiny raw files as starting inputs for the `raw_image` target: each file
 /// name with the bytes of the file. They hold 14-bit samples in 16-bit
 /// words, in each byte order and from one strip or several, with a crop of
-/// each maker's, and one has words out of range.
+/// each maker's, and one has words out of range. Two record what develops
+/// the samples: a black level with gains from ColorBalance, and gains from
+/// WB_RBLevels.
 fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
     let samples: Vec<u16> = (0..24).map(|i| i * 641 + 5).collect();
     let mut damaged = samples.clone();
@@ -297,7 +299,25 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
         let block = block(Order::Little, [0x44, 0x20], &anchors, Some(3));
         compressed(12, strip, block)
     };
+    // The black level and the gains, these from an encrypted record.
+    let mut color_balance = b"0205".to_vec();
+    color_balance.resize(18, 0);
+    color_balance.extend([583, 264, 264, 349].iter().flat_map(|&n| Order::Big.u16(n)));
+    nikon_apply(TABLE_KEY, &mut color_balance, 4);
+    let levels = nikon(Order::Big, &samples).build_with_makernote(|builder, makernote| {
+        builder
+            .ascii(makernote, 0x001D, IN_TABLE)
+            .short(makernote, 0x003D, &[600; 4])
+            .undefined(makernote, 0x0097, &color_balance)
+            .long(makernote, 0x00A7, &[0]);
+    });
+    let wb_rb_levels = nikon(Order::Little, &samples).build_with_makernote(|builder, makernote| {
+        let levels = [(424, 256), (437, 256), (256, 256), (256, 256)];
+        builder.rational(makernote, 0x000C, &levels);
+    });
     [
+        ("nikon-levels-color-balance.nef", levels),
+        ("nikon-levels-wb-rb.nef", wb_rb_levels),
         ("nikon-lossless.nef", lossless.build()),
         ("nikon-lossy-split.nef", lossy(strip.clone()).build()),
         (
