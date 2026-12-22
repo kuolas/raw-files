@@ -552,4 +552,31 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         ],
         deciphered: (3, 0),
     },
+    SampleEntries {
+        file: "nikon-1-j5-12bit-lossy.nef",
+        directories: &[
+            ("IFD0", 26, 0),
+            ("SubIFD0", 8, 0),
+            ("SubIFD1", 17, 0),
+            ("Exif", 33, 0),
+            ("GPS", 1, 0),
+            ("MakerNote", 59, 0),
+            ("MakerNote 0x0011", 7, 0),
+        ],
+        deciphered: (2, 0),
+    },
+    SampleEntries {
+        file: "nikon-d6-14bit-lossy.nef",
+        directories: &[
+            ("IFD0", 28, 0),
+            ("SubIFD0", 8, 0),
+            ("SubIFD1", 19, 0),
+            ("SubIFD2", 8, 0),
+            ("Exif", 40, 0),
+            ("GPS", 1, 0),
+            ("MakerNote", 75, 0),
+            ("MakerNote 0x0011", 7, 0),
+        ],
+        deciphered: (3, 0),
+    },
 ];
