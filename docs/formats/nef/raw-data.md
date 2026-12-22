@@ -16,20 +16,25 @@ community write-ups, and from Nikon's camera manuals.
 
 Claims carry the confidence tags of the NEF notes
 ([README](README.md#confidence-tags)). Files are cited as "file 5146",
-the id of the file in the public raw.pixls.us collection. The files cited
-here are described under [Sample files](#sample-files), and their URLs
-and SHA-256 hashes are in [test-data.md](test-data.md#21-the-ci-set).
+the id of the file in the public raw.pixls.us collection. The URLs and
+SHA-256 hashes of the files of the CI set are in
+[test-data.md](test-data.md#21-the-ci-set); any other id is in the
+collection's own catalog.
 
 Numbers in square brackets such as [3] refer to [Sources](#sources).
 
 **Offsets, formulas and constants taken from implementation source code must
 be checked against that source and against sample files before they are
 hard-coded.** Only the facts tagged **[F]** have been checked against real
-NEFs: the Z 9's raw IFD, the first bytes of its strip and the absence of
-tag 0x0093, on files 5146 to 5148, and the presence of 0x0093 and the
-absence of 0x0051 on the Z fc and the Z 30, on files 8559 and 5812, and
-byte 10 of 0x0051 on the three Z 9 files. No strip was decoded, and no
-other MakerNote value was read from them.
+files.
+
+**What was counted.** On 22 December 2026 I read the 277 NEF and 12 NRW
+files of the raw.pixls.us collection. The script is my own, kept outside
+the repository. It read each file's raw IFD, the first four bytes
+of its raw data, and the MakerNote's compression, size and black level
+tags. No strip was decoded, so a fact about the samples themselves still
+rests on the sources. "The 289 files" below are these. A count of my own
+files says so.
 
 **License hygiene.** The decoders read for this page are under dcraw's own
 license, LGPL-2.1 or CDDL-1.0 (LibRaw), and LGPL-2.1 (rawspeed, rawler,
@@ -55,12 +60,24 @@ dcraw into these notes and checked on files
   it is SubIFD1, the second of six SubIFDs: NewSubfileType 0,
   Compression 34713, PhotometricInterpretation 32803, 8280 × 5520,
   BitsPerSample 14, SamplesPerPixel 1 (files 5146 to 5148). **[F]**
+  - The raw IFD is SubIFD1 on 280 of the 289 files. It is SubIFD0 on
+    seven, of the D1, D1H, D1X, D2H and D100. **[F]**
+  - Some files have two CFA IFDs, so the tags above do not single one out
+    (see [Files with two CFA IFDs](#files-with-two-cfa-ifds)). **[F]**
+  - The other two are [scanner files](#scanner-files), which have no CFA
+    IFD. **[F]**
 - **The strip.** StripOffsets and StripByteCounts of that IFD give the data.
-  Most bodies write one strip; rawler notes that the D500 writes several.
-  [14] **[S]** The Z 9 writes one strip, of
-  49,679,511 bytes for lossless (file 5146), 28,565,504 for HE\* (file 5147)
-  and 17,139,200 for HE (file 5148). **[F]**
-- **TIFF Compression (0x0103)** of the raw IFD takes three values: [1][14][17]
+  - 262 of the 289 files hold one strip, every Huffman and HE file among
+    them. **[F]**
+  - rawler notes that the D500 writes several [14] **[S]**, but each of
+    its eight files holds one. **[F]**
+  - The other 27 are uncompressed files of 19 big-endian DSLRs, and hold
+    67 to 1,231 strips (see [Many strips](#many-strips)). **[F]**
+  - The Z 9 writes one strip, of
+    49,679,511 bytes for lossless (file 5146), 28,565,504 for HE\*
+    (file 5147) and 17,139,200 for HE (file 5148). **[F]**
+- **TIFF Compression (0x0103)** of the raw IFD takes three values. The 289
+  files hold two: 34713 on 243 and 1 on 46. **[F]** [1][14][17]
   - **34713**, Nikon compressed: the Huffman scheme below, although some
     packed layouts carry this value too (see
     [Telling the layouts apart](#telling-the-layouts-apart)). **[S]** The
@@ -69,14 +86,17 @@ dcraw into these notes and checked on files
   - **1**, uncompressed. **[S]**
   - **32769**, a packed layout with one pad byte after every ten pixels:
     dcraw handles the value that way, generically and without naming a
-    camera. [1] **[S]** Which bodies write it is not established; it is
-    probably old ones. **[I]**
+    camera. [1] **[S]** None of the 289 files holds it. **[F]**
 - **The compression parameters** are in MakerNote tag **0x0096**
-  (NEFLinearizationTable in ExifTool) [15], with **0x008C** as a fallback.
+  (NEFLinearizationTable in ExifTool) [15]. In one public file, the
+  compressed D1X's 1785, they are in **0x008C**, and there is no 0x0096.
+  **[F]**
   When a file has both, dcraw and LibRaw use the one that comes later in
   the MakerNote, and rawspeed and rawler use 0x0096. [1][6][11][14]
-  **[S]** Offsets inside the MakerNote are relative to its embedded TIFF
-  header, not to the file
+  **[S]** The two rules pick the same tag on every file: 191 hold both,
+  and 0x0096 comes later in each. **[F]** Which files hold which is under
+  [The 0x008C block](#the-0x008c-block). Offsets inside the MakerNote are
+  relative to its embedded TIFF header, not to the file
   ([makernote-and-metadata.md](makernote-and-metadata.md)). On the Z 9,
   0x0096 is present in the lossless file 5146 only; the HE and HE\* files
   5147 and 5148 carry 0x008C and not 0x0096, and all three carry 0x0051,
@@ -84,54 +104,86 @@ dcraw into these notes and checked on files
   ([makernote-and-metadata.md](makernote-and-metadata.md#2-key-tags)).
   **[F]**
 - **Byte order.** The 16-bit values in 0x0096 are in the MakerNote's byte
-  order, which can differ from the file's. [2][10] **[S]** Older NEFs are
+  order, which can differ from the file's. [2][10] **[S]** The two are
+  the same in each of the 289 files, and in each of 3,344 NEF files of
+  mine. **[F]** Older NEFs are
   big-endian; Nikon began writing little-endian MakerNotes with the D7100
   and D5200 (2013), and files re-saved by Nikon's software can keep some
   big-endian structures. [30] **[S]** The Z 9 is little-endian (`II`) in
-  the file and in the MakerNote (files 5146 to 5148). **[F]** rawler
+  the file and in the MakerNote (files 5146 to 5148). So is every other Z
+  body, the Z 6 and Z 7 among them. **[F]** rawler
   rejects a file whose TIFF and MakerNote byte orders differ [14] **[S]**;
   LibRaw has a fix for NEFs damaged by Nikon Transfer [9] **[P]**.
 
+### Files with two CFA IFDs
+
+19 of the 289 files have a second IFD of PhotometricInterpretation 32803
+with a CFAPattern: **[F]**
+
+| Body | The raw image | The other CFA IFD |
+|---|---|---|
+| Coolpix E5700 (4456) | SubIFD1, 2576 × 1924 | SubIFD0, 656 × 484 |
+| Z 6, eight files | SubIFD1, NewSubfileType 0 | SubIFD4, 1520 × 1010; 0 × 0 on the medium and small raws |
+| Z 7, eight files | SubIFD1, NewSubfileType 0 | SubIFD4, 2072 × 1380; 0 × 0 on the medium and small raws |
+| Z 50 (3647, 3648) | SubIFD1, NewSubfileType 0 | SubIFD4, 1400 × 932 |
+
+- **On the Z bodies** the other IFD says NewSubfileType 1, so that tag
+  tells the two apart. **[F]**
+- **On the E5700** both say NewSubfileType 0. Only the size tells them
+  apart. **[F]**
+- On all 287 files with a CFA IFD, the raw image is the largest of those
+  that say NewSubfileType 0. **[F]**
+
 ## NEFCompression
 
-MakerNote tag 0x0093 (NEFCompression) names the encoding. On the Z 9 and
-later bodies 0x0093 is absent and the same value is an int16u at byte 10 of
-tag 0x0051; ExifTool, LibRaw and rawler all read it there. [6][14][15][16]
-**[S]** On the Z 9, 0x0093 is absent from files 5146 to 5148, the lossless
-one included, as it is on most Z bodies checked; but the Z fc and the
-Z 30 write it, with the value 3, and no 0x0051 (files 8559 and 5812), so
-the compression of a Z body has to be looked for in both tags **[F]**.
+MakerNote tag 0x0093 (NEFCompression) names the encoding. On some Z bodies
+0x0093 is absent and the same value is an int16u at byte 10 of tag 0x0051;
+ExifTool, LibRaw and rawler all read it there. [6][14][15][16] **[S]** No
+file holds both tags, and the Z bodies are split between them. So the
+compression of a Z body has to be looked for in both: **[F]**
+
+- **0x0051**: the Z 6, Z 7, Z 8, Z 9, Z 50, Z f, Z50II, Z5II and Z6III.
+- **0x0093**: the Z 5, Z 6II, Z 7II, Z 30 and Z fc.
+
 Byte 10 of 0x0051 reads 3 on the lossless file 5146, 14 on the HE\* file
 5147 and 13 on the HE file 5148, as a u16 in the MakerNote's order
 **[F]**. The sources disagree on the byte order: LibRaw reads the field in
-the MakerNote's byte order, and only rawler forces little-endian; the
-three files are little-endian, so they do not tell the two apart. **[S]**
+the MakerNote's byte order, and only rawler forces little-endian. **[S]**
+All 59 files that hold 0x0051 are little-endian, so they do not tell the
+two apart. **[F]**
+
+The bodies in the table are those of the 289 files. How many files hold
+each value, and in which tag, is in
+[makernote-and-metadata.md](makernote-and-metadata.md#87-camera-settings).
 
 | Value | Name (ExifTool) | Layout | Bodies seen | Conf. |
 |---|---|---|---|---|
-| 1 | Lossy (type 1) | Huffman, full stored curve | Older DSLRs: D100, D200, D2X, D40, D80, D60 at 12-bit [22] | **[S]** |
-| 2 | Uncompressed | packed or unpacked; ExifTool notes the D100 writes this even when the TIFF tag says compressed | D100 and others [16] | **[S]** |
-| 3 | Lossless | Huffman, lossless tables, identity curve | D3/D300 generation onward (Clévy: D300, D700, D3X), all Z bodies [22] | **[S]** for the Clévy bodies, debut **[I]** |
-| 4 | Lossy (type 2) | Huffman, sparse curve, optional split | D300, D90, D5000 per Clévy; D3, D700 and later bodies [22] | **[S]** |
-| 5 | Striped packed 12 bits | several strips of 12-bit packed data | not established | **[S]** label, **[I]** layout |
-| 6 | Uncompressed (reduced to 12 bit) | not established | not established | **[S]** label |
-| 7 | Unpacked 12 bits (padded to 16) | 12 bits in 16-bit words | Coolpix P330/P340/P7700/P7800/A1000 | **[S]** label, **[I]** bodies |
-| 8 | Small | sNEF YCbCr | D4S, D810 "RAW S" | **[I]** |
-| 9 | Packed 12 bits (2 pixels in 3 bytes) | 12-bit packed, little-endian | Coolpix; possibly Z 12-bit uncompressed | **[S]** label, **[I]** bodies |
-| 10 | Packed 14 bits (4 pixels in 7 bytes) | 14-bit packed, rows padded | D6 uncompressed [16] **[S]**; Z bodies **[I]** | **[S]**/**[I]** |
-| 13 | High Efficiency | JPEG XS based | Z 9 (2022 firmware), Z 8, Z f, Z 6III, Z5 II | **[S]**; Z 9 strip **[F]** (below) |
-| 14 | High Efficiency\* | JPEG XS based | same | **[S]**; Z 9 strip **[F]** (below) |
+| 1 | Lossy (type 1) | Huffman, full stored curve | D1X, D2H, D2X, D2Xs, D40, D40X, D50, D60, D70, D70s, D80, D200, D3000; also D100 [22] **[S]** | **[S]** layout, **[F]** bodies |
+| 2 | Uncompressed | 12-bit packed with pad bytes | D100, whose Compression says 34713 | **[F]** |
+| 3 | Lossless | Huffman, lossless tables, identity curve | 38 bodies, the D3, the D300 and all 14 Z bodies among them | **[S]** layout, **[F]** bodies |
+| 4 | Lossy (type 2) | Huffman, sparse curve, optional split | 51 bodies: DSLRs from the D3 and D300 on, the Coolpix A, the Nikon 1 bodies, and the Z 5, Z 6, Z 6II, Z 7 and Z 7II | **[S]** layout, **[F]** bodies |
+| 5 | Striped packed 12 bits | several strips of 12-bit packed data | none | **[S]** label, **[I]** layout |
+| 6 | Uncompressed (reduced to 12 bit) | 12-bit packed in one strip | D4S, D6, D500, D810, D850, Z 6, Z 6II, Z 7, Z 7II, Z fc | **[F]** size and bodies |
+| 7 | Unpacked 12 bits (padded to 16) | 16-bit words | Coolpix P330, P7700, P7800 | **[F]** size and bodies |
+| 8 | Small | sNEF YCbCr, 3 bytes per pixel | D4S, D810 | **[F]** size and bodies |
+| 9 | Packed 12 bits (2 pixels in 3 bytes) | 12-bit packed | Coolpix P340 | **[F]** size and body |
+| 10 | Packed 14 bits (4 pixels in 7 bytes) | 14-bit packed, rows padded | D6, Z 6, Z 6II, Z 7, Z 7II, Z fc | **[F]** size and bodies |
+| 13 | High Efficiency | JPEG XS based | Z 8, Z 9, Z f, Z50II, Z5II, Z6III | **[S]** codec, **[F]** bodies |
+| 14 | High Efficiency\* | JPEG XS based | the same six | **[S]** codec, **[F]** bodies |
 
-For the Z 9, files 5148 (HE) and 5147 (HE\*) confirm rows 13 and 14 only
-in that their raw strips start with the JPEG XS markers `FF 10 FF 50`
-**[F]**; the NEFCompression value itself was not read.
+- **No value at all.** 46 files hold neither tag, exactly the 46 of TIFF
+  Compression 1. They are: **[F]**
+  - 27 files of big-endian DSLRs, in many strips;
+  - five of little-endian DSLRs, in 16-bit words;
+  - 12 of Coolpix bodies;
+  - the two scanner files.
+- **Undefined values.** 0, 11 and 12 are not defined [15] **[S]**, and no
+  file holds one **[F]**.
+- **Values 5 to 9.** ExifTool credits them to Iliah Borg and names no
+  camera for 5 or 6. [16] **[S]** LibRaw treats 7 and 9 as a sign of a
+  fixed-lens body [6] **[S]**, and only Coolpix files hold them **[F]**.
 
-Values 0, 11 and 12 are not defined. [15] **[S]** ExifTool credits values 5
-to 9 to Iliah Borg and names no camera for 5 or 6. [16] **[S]** LibRaw treats
-values 7 and 9 as a sign of a fixed-lens body, which suggests they come from
-Coolpix compacts [6] **[S]**; whether Z bodies write 9 for their 12-bit
-uncompressed files is not established **[I]**. The ExifTool names are also
-listed in
+The ExifTool names are also listed in
 [makernote-and-metadata.md](makernote-and-metadata.md#3-nefcompression-and-bit-depth).
 
 **No surveyed reader chooses the layout by NEFCompression**, except that
@@ -149,21 +201,40 @@ Huffman data and some packed layouts, and NEFCompression is only a
 cross-check (see [NEFCompression](#nefcompression)). The strip's first
 bytes and its size tell the layouts apart: [1][3][4][5][11] **[S]**
 
-| Strip | Layout |
-|---|---|
-| starts with `FF 10 FF 50` | HE/HE\* (JPEG XS); see [HE and HE\*](#he-and-he) |
-| B = ⌈W/10⌉ · 16 · H | 12-bit packed with a pad byte after every 10 pixels (D100) |
-| 2B = 3 · W · H | 12-bit packed, 1.5 bytes per pixel |
-| B = ceil16(⌈3W/2⌉) · H, where ⌈3W/2⌉ is not a multiple of 16 | 12-bit packed, rows padded to 16 bytes |
-| B = 3 · W · H | sNEF, 3 bytes per pixel |
-| B = 2 · W · H | one sample per 16-bit word |
-| B = ceil16(⌈14W/8⌉) · H | 14-bit packed, rows padded to 16 bytes (D6, Z) |
-| B = 3 · ceil16(⌈14W/8⌉) · H | three 14-bit packed frames of a pixel-shift merge (Z bodies and the D6) |
-| several strips, each full strip with 2 · B_strip = 3 · rows · W | striped 12-bit packed |
-| none of these sizes, Compression 34713 | Huffman |
+| Strip | Layout | Files **[F]** |
+|---|---|---|
+| starts with `FF 10 FF 50` | HE/HE\* (JPEG XS); see [HE and HE\*](#he-and-he) | 28, of six bodies |
+| B = ⌈W/10⌉ · 16 · H | 12-bit packed with a pad byte after every 10 pixels | 1: D100 (2996) |
+| 2B = 3 · W · H | 12-bit data at 1.5 bytes per pixel, of three layouts (below) | 32: 16 in one strip, 16 in many |
+| B = ceil16(⌈3W/2⌉) · H, where ⌈3W/2⌉ is not a multiple of 16 | 12-bit packed, rows padded to 16 bytes | 3: D6 (4724), Z 6 (3583), Z 6II (4165) |
+| B = 3 · W · H | sNEF, 3 bytes per pixel | 2: D4S (2227), D810 (2036); also a [scanner file](#scanner-files) |
+| B = 2 · W · H | one sample per 16-bit word | 20: 9 in one strip, 11 in many |
+| B = ceil16(⌈14W/8⌉) · H | 14-bit packed, rows padded to 16 bytes | 6: D6 (4717), Z 6 (3580), Z 6II (4162), Z 7 (2788), Z 7II (4217), Z fc (8566) |
+| B = 3 · ceil16(⌈14W/8⌉) · H | three 14-bit packed frames of a pixel-shift merge (Z bodies and the D6) | none |
+| several strips, each full strip with 2 · B_strip = 3 · rows · W | striped 12-bit packed | the 16 in many strips of the third row |
+| none of these sizes, Compression 34713 | Huffman | 192, of 75 bodies |
 
-where ceil16(x) rounds x up to a multiple of 16.
+where ceil16(x) rounds x up to a multiple of 16. For a file in many
+strips, B is the sum of their byte counts.
 
+Four files of Compression 1 fit no row: **[F]**
+
+- **Coolpix P6000, P7000 and P7100** (files 651, 598 and 585): 2,544,
+  3,248 and 448 bytes more than 1.5 · W · H.
+- **One scanner file**, of 6 bytes per pixel (file 4269).
+
+Notes on the rows:
+
+- **1.5 bytes per pixel is not one layout.** Plain packed data, 32-bit
+  words and interlaced fields all have that size (see
+  [Uncompressed and packed layouts](#uncompressed-and-packed-layouts)).
+  Eight Coolpix files of Compression 1 have it, with no NEFCompression to
+  help: **[F]**
+  - the sources give interlaced fields for the E5400 (212), E5700 (4456),
+    E8400 (2082) and E8800 (2769);
+  - they give 32-bit words for the B700 (1621), P950 (3806) and P1000
+    (3381);
+  - none was read for the P1100 (7689), so its layout is not known.
 - **The D100's padded layout is tagged as compressed**: TIFF Compression
   34713 over packed data. [1][11] **[S]** See
   [Per-body quirks](#per-body-quirks).
@@ -180,19 +251,21 @@ where ceil16(x) rounds x up to a multiple of 16.
   three times the 14-bit packed size as three frames of a pixel-shift
   merge. [5] **[S]**
 
-The first row is confirmed on the Z 9: the strips of files 5147 (HE\*)
-and 5148 (HE) start `FF 10 FF 50`, and the strip of the lossless file
-5146 starts `A2 E6 43`, with no marker. All three carry TIFF Compression
-34713, so only the strip's first bytes tell them apart. **[F]** The other
-rows and the notes above come from other programs' source alone, and
-wait for a sample file before they are coded (see
+**What the files confirm.** The first row holds on all 28 files whose
+NEFCompression is 13 or 14, and on no other. All 28 carry TIFF
+Compression 34713, as the Huffman files do. The sizes of the other rows
+are the files' own, where the table names files. **[F]** How the samples
+lie inside each layout comes from other programs' source alone. It waits
+for a decoded sample before it is coded (see
 [open-questions.md](open-questions.md#2-facts-to-establish-from-sample-files)).
 
 ### Disagreements
 
 - **Sizes that fit two layouts.** The formulas can coincide for some W
   and H. **[I]** On such a file dcraw and LibRaw read the D100 pad
-  layout, and rawspeed reads uncompressed data. [1][4][11] **[S]**
+  layout, and rawspeed reads uncompressed data. [1][4][11] **[S]** Only
+  the 16 12-bit files in many strips fit two rows of the table: 1.5 bytes
+  per pixel and striped. **[F]**
 - **HE files.** LibRaw looks for the JPEG XS markers only on four models
   and only in a raw IFD of one strip, and reads other HE files as Huffman
   data. [4][31] **[S]** See [HE and HE\*](#he-and-he).
@@ -252,8 +325,8 @@ The table follows from the version bytes of 0x0096 and the raw IFD's
 BitsPerSample, as the "Use" column says: tables 0 and 3 for lossy files
 at 12 and 14 bits, tables 2 and 5 for lossless ones (first version byte
 0x46). A lossy file whose split row is set (see [Split files](#split-files))
-changes to table 1 or 4 from that row on. Only lossy files of first
-version byte 0x44 have a split row, so the lossless tables have no
+changes to table 1 or 4 from that row on. Only files of version bytes 0x44
+0x20 and 0x44 0x40 have a split row, so the lossless tables have no
 after-split partner. [1][2][10] **[S]**
 
 ### The difference after each code
@@ -305,24 +378,37 @@ All 16-bit values are in the MakerNote's byte order. [2][10][14] **[S]**
 | 1 | u8 | second version byte |
 | 2 | 2110 bytes | present only when the first version byte is 0x49 **or** the second is 0x58; the fields below then start 2110 bytes later |
 | 2 | 4 × u16 | predictor seeds; the order is disputed, see [Disagreements](#disagreements-1) |
-| 10 | u16 | N, the number of curve values |
-| 12 | N × u16 | curve values; a lossless file's curve is the identity whatever they hold (see [The curve](#the-curve)) |
-| 562 | u16 | the split row, on lossy files only (below); offset from the start of the block, **not** moved by the 2110 bytes |
+| 10 | u16 | N, the number of curve values; on a lossless file it counts none (below) |
+| 12 | N × u16 | curve values; a lossless file has none, and its curve is the identity (see [The curve](#the-curve)) |
+| 562 | u16 | the split row, on files of version bytes 0x44 0x20 and 0x44 0x40 only (below); offset from the start of the block, **not** moved by the 2110 bytes |
 
 Notes: [1][2][10][14][18]
 
 - **Either version byte brings the 2110 bytes.** dcraw, rawspeed and
   rawler agree that a first byte of 0x49 or a second byte of 0x58 is
-  enough. The combination looks odd but is universal; keep it. **[S]** No
-  source names a body that writes 0x49 or 0x58 or says what the 2110
-  bytes hold; one write-up says its author does not know why. [18]
-  **[S]**
+  enough. The combination looks odd but is universal; keep it. **[S]**
+  - One file shows them: the compressed D1X file 1785, version bytes
+    0x44 0x58. Its block is 3,290 bytes long. Read 2110 bytes further on,
+    it holds four equal seeds, N = 567 and a curve that rises from 0 to
+    4095. **[F]**
+  - No 0x0096 starts with 0x49. Many 0x008C blocks do, and there the rule
+    does not fit (see [The 0x008C block](#the-0x008c-block)). **[F]**
+  - No source says what the 2110 bytes hold; one write-up says its author
+    does not know why they are there. [18] **[S]**
+- **A lossless block is 46 bytes long**, 34 of them after N, on all 88
+  public lossless files and on 1,345 of mine. N is 32 on the 12-bit files
+  and 34 on the 14-bit ones. That many values would need 64 or 68 bytes,
+  so N counts no curve values there. **[F]**
 - **Which files have a split row.** Files of version bytes 0x44 0x20
   have one in every reader, dcraw adding the condition that the anchor
   spacing of [The curve](#the-curve) is above 0. [1] **[S]** rawspeed,
-  rawler and LibRaw also read one for 0x44 0x40. [2][10][14] **[S]** A
-  sweep of raw.pixls.us samples reports a non-zero value at offset 562 on
-  a Z 6II file. [41] **[S]**
+  rawler and LibRaw also read one for 0x44 0x40. [2][10][14] **[S]** The
+  files that have one are under [Split files](#split-files).
+- **Offset 562 is a split row only past the curve's end.** With N = 257
+  the curve ends at offset 526. With N = 683 it runs to offset 1378, past
+  offset 562. The two bytes there are a curve value, 289 on all twelve
+  files. In the D1X's block the offset lies inside the 2110
+  bytes. **[F]**
 
 ### Disagreements
 
@@ -330,26 +416,62 @@ Notes: [1][2][10][14][18]
   by row: even row column 0, even row column 1, odd row column 0, odd row
   column 1. rawspeed and rawler read them column by column: even row
   column 0, odd row column 0, even row column 1, odd row column 1.
-  [1][2][10][14] **[S]** If the four seeds are always equal the question
-  is moot; reading them from sample files settles it. **[I]**
+  [1][2][10][14] **[S]** The order changes nothing: the four seeds are
+  equal in each of the 192 public Huffman files and in 1,345 of mine.
+  **[F]**
 
 ### Version bytes by generation
 
-| Version bytes | Meaning | Bodies reported | Conf. |
-|---|---|---|---|
-| 0x44 0x10 | lossy type 1 (NEFCompression 1), full stored curve | D100, D200, D2X, D40, D80, D60, 12-bit [22][41] | **[S]** [22] |
-| 0x44 0x20 | lossy type 2 (NEFCompression 4), sparse curve, optional split | D300, D90, D5000 (Clévy) [22] | **[S]** [22] |
-| 0x46 0x30 | lossless (NEFCompression 3), identity curve | D300, D700, D3X (Clévy) [22] | **[S]** [22] |
-| 0x44 0x40 | lossy "2nd version"; rawspeed and rawler take 2 bits less per sample for its curve (14 to 12, 12 to 10) | D780, D6, Z 5, Z 6, Z 7, Z 7II [14][19][41] | **[S]** (rawler names D780 and Z 7 **[S]**) |
-| 0x49 any, or any 0x58 | 2110 bytes before the seeds | none known | **[S]** |
+The 192 Huffman files hold the following. The block is 0x0096 on all of
+them but the D1X's, which has 0x008C alone. **[F]**
 
-- For 0x44 0x10 a full stored curve agrees with dcraw, which reads a
-  sparse curve only for 0x44 0x20. [1] **[S]** It also agrees with the N
-  values Clévy read (683 for lossy type 1, 567 for the D100) and with
-  Claff's per-body sizes (683 for the D200). [1][19][22] **[I]**
-- The D1H, D1X, D70 and D2H are not covered by any source. **[I]**
-- Read as ASCII, 0x44, 0x46, 0x49 and 0x58 are D, F, I and X. That may be
-  coincidence. **[I]**
+| Version bytes | NEFCompression | N | Block's length | Files, 12 / 14 bits | Bodies |
+|---|---|---|---|---|---|
+| 0x44 0x10 | 1 | 683 | 1412 | 12 / 0 | D2H, D2X, D2Xs, D40, D40X, D50, D60, D70, D70s, D80, D200, D3000 |
+| 0x44 0x58 | 1 | 567 | 3290 | 1 / 0 | D1X (1785) |
+| 0x44 0x20 | 4 | 257 | 624 | 47 / 30 | 44, listed by curve under [The curve](#the-curve) |
+| 0x44 0x40 | 4 | 257 | 624 | 7 / 7 | D6, D780, Z 5, Z 6, Z 6II, Z 7, Z 7II |
+| 0x46 0x30 | 3 | 32 or 34 | 46 | 41 / 47 | the 38 bodies of NEFCompression 3 |
+
+What each means: [1][14][19][22] **[S]**
+
+- **0x44 0x10**: lossy type 1, with the full curve stored. Clévy read it on
+  the D100 too, with N = 567. [22]
+- **0x44 0x20**: lossy type 2, with a sparse curve and an optional split.
+- **0x44 0x40**: lossy, the "2nd version". rawspeed and rawler take 2 bits
+  less per sample for its curve, 12 of 14 and 10 of 12.
+- **0x46 0x30**: lossless, with an identity curve.
+
+The collection has no compressed file of the D1H, and its D100 file is
+packed. **[F]** Read as ASCII, 0x44, 0x46, 0x49 and 0x58 are D, F, I and X. That
+may be coincidence. **[I]**
+
+### The 0x008C block
+
+0x008C is on 270 of the 289 files, all but those of the D1, the scanners
+and the Coolpix bodies other than the Coolpix A. **[F]** A Huffman file
+that has 0x0096 has this second block beside it. Only the D1X's file 1785
+keeps its raw data's parameters in it.
+
+| Version bytes | Length | Files **[F]** |
+|---|---|---|
+| 0x49 0x30 | 578 | 248: 178 beside a 0x0096, 70 without one |
+| 0x49 0x10 | 4160 | 13, of the D2H, D2Hs, D2X, D2Xs, D50, D70, D70s, D100 and D200 |
+| 0x49 0x20 | 8256 | 4: D40 (3618), D40X (804), D60 (3698), D80 (2104) |
+| 0x00 0x00 | 4 or 2112 | 4: D3000 (2161), D3100 (4229), D1H (5364), D1X (1786) |
+| 0x44 0x58 | 3290 | 1: D1X (1785) |
+
+The layout above, 2110 bytes and then the seeds, fits no block that starts
+with 0x49: **[F]**
+
+- one of 578 bytes ends before the seeds would start;
+- one of 4160 bytes has 53,456 where N would be, more values than it has
+  room for;
+- one of 8256 bytes has four consecutive numbers where the seeds would be,
+  such as 2739 to 2742.
+
+What these blocks hold is not known. Every Huffman file that has one keeps
+its raw data's parameters in 0x0096. **[F]**
 
 ## The curve
 
@@ -380,33 +502,41 @@ These facts come from other programs' source alone and wait for a sample
 file before they are coded (see
 [open-questions.md](open-questions.md#2-facts-to-establish-from-sample-files)).
 
-**Stored N values read directly** (Clévy, from parsed 0x0096 blocks)
-[22] **[S]**:
+**Every sparse curve tiles its range.** N is 257 on each of the 91 public
+files of lossy type 2. So s is 16 at 12 bits and 64 at 14 bits, and
+(N − 1) · s = L. Every stored curve, sparse or full, starts at 0 and never
+falls. **[F]**
 
-| N | Where |
-|---|---|
-| 32 or 34 | lossless |
-| 257 | lossy type 2 (sparse anchors) |
-| 567 | D100 |
-| 683 | lossy type 1 (curve stored in full) |
-
-For 257 anchors, s is L / 256: 16 at 12 bits and 64 at 14 bits. Both
-divide L exactly, since 257 − 1 = 256 divides 4096 and 16384, so the
-anchors tile the range. **[I]**
+**The flat end of a sparse curve.** On all 77 files of 0x44 0x20 the curve
+goes flat well before its last anchor. On 73 it stays flat to the end. On
+the other four the last anchor stands above. **[F]**
 
 **Encoding-table sizes** on Claff's site are 567, 683, 689, 769, 1025, 2753,
-3073 and 4097, and the first quantized level (where values start to be
-skipped) lies between 107 and 1601, depending on the body. [19] **[S]** How
-these sizes relate to the stored N is unconfirmed: 567 and 683 coincide
-with Clévy's values, but the larger ones are not seen in his data. **[I]**
+3073 and 4097. The first quantized level, where values start to be
+skipped, lies between 107 and 1601, depending on the body. [19] **[S]**
 
-| Encoding-table size | Bodies (Claff) [19] **[S]** |
-|---|---|
-| 567 | D1H, D100, D1X (lossy type 1) |
-| 683 | D70, D50, D40, D60, D80, D3000, D2H, D2X, D200 |
-| 689, 2753 | D3, D300, D700 generation, lossy type 2 |
-| 769, 3073 | D3S, D3X, D4, D800, D850, Df, D600, D7000, D7100, D500 and others |
-| 1025, 4097 | D7200, D750, D810, D5500, D5600; "2nd version" on D780, Z 6, Z 7 |
+- For a curve stored in full, the size is N: 567 or 683.
+- For a sparse one it is k · s + 1, where k is the anchor at which the
+  flat end starts. **[I]**, from the files' curves and his table
+- The files give the size his table lists for every body that both have,
+  but the D300S. **[F]**
+
+| Flat end from anchor | Size at 12 / 14 bits | Files, 12 / 14 bits | Bodies **[F]** |
+|---|---|---|---|
+| 43 | 689 / 2753 | 3 / 3 | D3, D300, D700 |
+| 48 | 769 / 3073 | 32 / 19 | D3S, D4, D5, D90, D300S, D500, D600, D610, D800, D850, D3100, D3200, D3300, D5000, D5100, D5200, D5300, D7000, D7100, D7500, Df, Coolpix A, and the Nikon 1 bodies but the J5 |
+| 64 | 1025 / 4097 | 12 / 8 | D4S, D750, D810, D3400, D3500, D5500, D5600, D7200, Nikon 1 J5 |
+| none (0x44 0x40) | 1025 / 4097, with the spacing s / 4 | 7 / 7 | D6, D780, Z 5, Z 6, Z 6II, Z 7, Z 7II |
+
+- **The last anchor can stand above the flat end.** It does on the 14-bit
+  files of the D5, D500, D7500 and D850 (2218, 2510, 1533, 1841). Their
+  curves are flat at 16380, and the last anchor is 16383. **[F]** A reader
+  that looks for the flat end from the curve's end does not find it there.
+- **The D300S** has the sizes of the D3 in Claff's table [19] **[S]**. Its
+  files 3055 and 3052 have the flat end at anchor 48. **[F]**
+- **The 0x44 0x40 curves have no flat end.** **[F]** They give Claff's
+  size only when their anchors stand s / 4 apart: 4 at 12 bits and 16 at
+  14. rawspeed and rawler read them so. **[I]**
 
 ### Disagreements
 
@@ -424,12 +554,14 @@ with Clévy's values, but the larger ones are not seen in his data. **[I]**
   bounds only if (N − 1) · s ≥ L − 1. **[I]**
 - **Full-curve bounds.** rawspeed rejects N = 0 and N > 0x4001. [10]
   **[S]** Neither dcraw nor LibRaw checks that the block actually holds
-  2N bytes of curve **[I]**; raw-files must.
+  2N bytes of curve **[I]**; raw-files must, on a lossy file. A lossless
+  block never holds them. **[F]**
 
-Recommendation: follow rawspeed's strictness (the anchors must tile L;
-the N of 257 that Clévy read satisfies it at both bit depths) and read
+Recommendation: follow rawspeed's strictness (the anchors must tile L, as
+those of all 91 files do) and read
 0x44 0x40 as a sparse curve from the version bytes, as rawspeed and
-rawler do. **[I]**
+rawler do. The curve sizes above agree with that reading; a decoded file
+has yet to confirm it. **[I]**
 
 ## Prediction
 
@@ -486,6 +618,17 @@ image: [2][20]
 - Reported bodies: the Nikon 1 J5 and D3400 at 12 bits, the D5500 and D500
   at 14 bits, in high-ISO lossy files. [20] **[S]** The trigger is unknown;
   a slow card was suspected and then contradicted. [20] **[S]**
+- A sweep of raw.pixls.us samples had reported the row on a Z 6II file.
+  [41] **[S]**
+- Eleven of the 91 public files of lossy type 2 have a row inside the
+  picture there. The other 80 hold 0. **[F]**
+
+  | After-split table | Files, with the row and the picture's rows |
+  |---|---|
+  | 1 (12 bits), 0x44 0x20 | Nikon 1 J5 (1342), 1555 of 3726; D3400 (1876), 3832 of 4016; D5000 (2825), 1037 of 2868; D5600 (2261), 345 of 4016 |
+  | 1 (12 bits), 0x44 0x40 | Z 6II (4164), 172 of 4040 |
+  | 4 (14 bits), 0x44 0x20 | D5 (2218), 133 of 3728; D5200 (2540), 925 of 4020; D5500 (2127), 3337 of 4016; D5600 (2260), 170 of 4016; D7000 (2578), 1268 of 3280 |
+  | 4 (14 bits), 0x44 0x40 | Z 6II (4161), 142 of 4040 |
 - rawspeed treats a split row of H or more as no split. [10] **[S]**
   Switch tables at most once.
 
@@ -496,13 +639,14 @@ orders exist; never assume one without evidence. [1][3][11][14]
 
 | Layout | Pixel formula | Row stride | Bodies | Conf. |
 |---|---|---|---|---|
-| 12-bit packed, big-endian | `p0 = b0<<4 \| b1>>4`, `p1 = (b1&15)<<8 \| b2` | 1.5 W | old DSLR uncompressed (D1, D1X, D2X, D200 …) | **[S]** |
-| 12-bit packed, little-endian | `p0 = b0 \| (b1&15)<<8`, `p1 = b1>>4 \| b2<<4` | 1.5 W, rounded up to 16 | Z 6, Z 7 12-bit uncompressed; other little-endian files | **[S]** |
+| 12-bit packed, big-endian | `p0 = b0<<4 \| b1>>4`, `p1 = (b1&15)<<8 \| b2` | 1.5 W | the 16 big-endian DSLRs of [Many strips](#many-strips) | **[S]**; stride and bodies **[F]** |
+| 12-bit packed, little-endian | `p0 = b0 \| (b1&15)<<8`, `p1 = b1>>4 \| b2<<4` | 1.5 W on the D4S, D500, D810, D850, Z 7, Z 7II and Z fc; ceil16(1.5 W) on the D6, Z 6 and Z 6II | the ten bodies of NEFCompression 6 | **[S]**; stride and bodies **[F]** |
 | 12-bit with pad byte | big-endian as above; a zero pad byte after every 15 data bytes (10 pixels) | 16 per 10 pixels | D100 **[S]**; TIFF Compression 32769 (generic in dcraw) | **[S]** for the layout |
-| 14-bit in 16-bit words | one u16 per pixel in the TIFF byte order | 2 W | D3, D300, D800, D810 uncompressed | **[S]** |
-| 14-bit packed | 7 bytes as a 56-bit little-endian integer G; pixel n = `(G >> 14n) & 0x3FFF`, n = 0..3 | ceil16(⌈14W/8⌉) | D6; Z uncompressed (NEFCompression 10) | **[S]** |
+| 14-bit in 16-bit words | one u16 per pixel in the TIFF byte order | 2 W | big-endian, in many strips: D3, D3S, D3X, D4, D300, D300S, D700, D800, D800E, D5100, Df; little-endian, in one: D4S, D5, D500, D810, D850 | **[S]**; stride and bodies **[F]** |
+| 14-bit packed | 7 bytes as a 56-bit little-endian integer G; pixel n = `(G >> 14n) & 0x3FFF`, n = 0..3 | ceil16(⌈14W/8⌉) | D6, Z 6, Z 6II, Z 7, Z 7II, Z fc (NEFCompression 10) | **[S]**; stride and bodies **[F]** |
 | 12-bit in 32-bit words | 32-bit little-endian words, 12-bit fields taken from the most significant end | from W | Coolpix NRW: P6000, P7000, P7100, B700, P950, P1000 | **[S]** |
-| 12-bit in 16-bit words | one u16 per pixel, 12 significant bits | 2 W | Coolpix P330, P340, P7700, P7800, A1000 | **[S]** |
+| 12-bit in 16-bit words | one u16 per pixel, 12 significant bits | 2 W | Coolpix P330, P7700, P7800, A1000 | **[S]**; stride and bodies **[F]** |
+| 12-bit packed, nibble order not settled | see [Telling the layouts apart](#telling-the-layouts-apart) | 1.5 W | Coolpix P340 (619) | stride and body **[F]** |
 | interlaced fields | 12-bit big-endian packed; all even rows, then all odd rows | 1.5 W | Coolpix E5000, E5400, E5700, E8400, E8800 | **[S]** |
 | sNEF | see [Small NEF](#small-nef-snef) | 3 W | D4S, D810 RAW S | **[S]** |
 
@@ -511,15 +655,17 @@ Notes:
 - **Big-endian 12-bit.** rawspeed and rawler read 12-bit packed data as
   big-endian in a big-endian file, rawspeed with exceptions per camera.
   [11][14] **[S]**
-- **Little-endian 12-bit.** Rows are padded to a multiple of 16 bytes,
-  ceil16(⌈3W/2⌉); LibRaw refuses rows under 2000 or over 64000 bytes. [3]
-  **[S]** dcraw reads the same nibble order from unpadded rows of "NIKON
-  …" bodies (see [Telling the layouts apart](#telling-the-layouts-apart)).
-  [1] **[S]**, equivalence **[I]** RawTherapee added the Z 7 12-bit case
-  in 2018. [28] **[S]** rawler reads this layout in a little-endian file
-  with under 16 bytes of padding per row. [14] **[S]** LibRaw's
-  out-of-bounds read CVE-2026-5342 was in its reading of this layout,
-  fixed in 0.22.1. [32] **[P]**
+- **Little-endian 12-bit.** LibRaw reads rows padded to a multiple of 16
+  bytes, ceil16(⌈3W/2⌉), and refuses rows under 2000 or over 64000 bytes.
+  [3] **[S]** Not every file pads them. The D810's file 2035 has rows of
+  11,070 bytes, and the D4S's file 2222 of 7,404, neither a multiple of 16.
+  The strip's size tells which it is. **[F]** dcraw reads the same nibble
+  order from unpadded rows of "NIKON …" bodies (see [Telling the layouts
+  apart](#telling-the-layouts-apart)). [1] **[S]**, equivalence **[I]**
+  RawTherapee added the Z 7 12-bit case in 2018. [28] **[S]** rawler reads
+  this layout in a little-endian file with under 16 bytes of padding per
+  row. [14] **[S]** LibRaw's out-of-bounds read CVE-2026-5342 was in its
+  reading of this layout, fixed in 0.22.1. [32] **[P]**
 - **Pad byte.** Each pad byte is zero; dcraw reports an error otherwise.
   [1] **[S]**
 - **14-bit in 16-bit words.** A row is 2W bytes at 14 bits per sample.
@@ -533,14 +679,34 @@ Notes:
   to 16, and cross-check it against B / H. **[I]**
 - **Z 9 and later.** rawspeed lists only 14-bit compressed modes for the
   Z 9, Z 8, Z f and Z 6III; they have no uncompressed layout. [13] **[S]**
-- **The Z 6/Z 7 TIFF byte order** is not confirmed; the 12-bit packing is
-  little-endian whatever the header says. [3][1] **[I]**
+- **The Z 6 and Z 7 TIFF byte order** is little-endian, on all eight files
+  of each body. **[F]** The 12-bit packing is little-endian whatever the
+  header says. [3][1] **[I]**
 - **P7800.** rawler notes the file is little-endian while the data is
   big-endian. [14] **[S]**
 
+### Many strips
+
+27 uncompressed files of 19 big-endian DSLRs hold their data in many
+strips, each under TIFF Compression 1 and with no NEFCompression. Every
+strip but the last holds RowsPerStrip rows, 4 to 20, with no padding. The
+last holds the rows that are left. The strips follow one another in the
+file with no gap. **[F]**
+
+| Strips | 12-bit packed, 1.5 bytes per pixel | 14 bits in 16-bit words |
+|---|---|---|
+| 67 to 133 | D1 (201), D1H (5364), D2H (5632), D2Hs (2852), D1X (1786) | none |
+| 238 to 287 | D200 (824), D3 (3517), D3S (5208), D700 (2256), D2X (9064), D2Xs (2871), D300 (929), D300S (3056) | none |
+| 407 to 412 | D4 (1977), Df (1385) | D3 (3521), D3S (5205), D700 (2251), D300 (926), D300S (3053) |
+| 547 to 549 | none | D5100 (1598), D4 (1974), Df (1389) |
+| 809 to 1,231 | D800 (759) | D3X (3708), D800 (755), D800E (1303) |
+
 ### Striped 12-bit packed
 
-NEFCompression 5 is probably this layout **[I]**: several strips
+NEFCompression 5 is probably this layout **[I]**, but no file holds that
+value **[F]**. The 16 12-bit files above have its size too, under
+Compression 1 **[F]**; how their bytes are to be read waits for a decoded
+sample. The sources describe several strips
 (RowsPerStrip < H), each full strip holding exactly `rows · W · 3 / 2`
 bytes. The data are 32-bit little-endian words read from their most
 significant bit, and each row ends in padding bits. [3][4] **[S]** LibRaw
@@ -560,15 +726,18 @@ hostile file, so honor each offset. **[I]**
   for every D100 [14] **[S]**; dcraw widens the packed files by 3 columns
   [1] **[S]**. libopenraw reports
   that most D100 files are packed because compression froze the camera.
-  [17] **[S]**
+  [17] **[S]** The one public file, 2996, is packed: Compression 34713,
+  NEFCompression 2, 3034 × 2024 and rows of 4,864 bytes, room for 3,040
+  pixels. **[F]**
 - **D1.** Uncompressed. dcraw scales the red and blue white balance
   multipliers (red by 256/527, blue by 256/317); rawspeed carries a
   matching setting, and LibRaw moves them to its analog balance instead.
   [1][7][13] **[S]**
-- **D1X.** 4024 × 1324 stored, with a pixel aspect ratio of 0.5 in dcraw and
+- **D1X.** 4028 × 1324 stored (files 1785 and 1786) **[F]**, with a pixel
+  aspect ratio of 0.5 in dcraw and
   LibRaw: each stored row covers two output rows. Double the height (or
   halve the width) to get square pixels and a roughly 3:2 image. dcraw trims
-  the width by 4. [1][13] **[S]**
+  the width by 4, to 4024. [1][13] **[S]**
 - **Coolpix E-series diagnostic raws.** Headerless dumps from the E900 to
   the E5700 era, identified by file size alone, some with four-color CMYG
   filters, and told apart from other brands' files by byte histograms.
@@ -578,25 +747,47 @@ hostile file, so honor each offset. **[I]**
 - **Coolpix NRW** (P6000, P7000, P7100, B700, P950, P1000). 12-bit in 32-bit
   words. dcraw and LibRaw set black to 255 on P7000-class bodies at
   ISO 400 and above. [7][13] **[S]**
-- **Coolpix P330, P340, P7700, P7800, A1000.** 12 bits in 16-bit words;
-  LibRaw sets the maximum to 65504 for the P7700 and P7800. [7][13]
-  **[S]** The P7800 has a little-endian file with big-endian data. [14]
-  **[S]**
-- **Nikon 1.** Standard Huffman NEF; LibRaw trims 2 rows. [7] **[S]**
+- **Coolpix P340.** Its file 619 has 1.5 bytes per pixel, so it is 12-bit
+  packed. **[F]**
+- **Coolpix P330, P7700, P7800, A1000.** 12 bits in 16-bit words; LibRaw
+  sets the maximum to 65504 for the P7700 and P7800. [7][13] **[S]** The
+  P7800 has a little-endian file with big-endian data. [14] **[S]**
+- **Nikon 1.** Standard Huffman NEF; LibRaw trims 2 rows. [7] **[S]** All
+  15 files are 12-bit files of version bytes 0x44 0x20. **[F]**
+
+### Scanner files
+
+The two files of Nikon's film scanners hold RGB pixels, not sensor data
+behind a color filter: **[F]**
+
+| Scanner | File | Size | Samples | Bytes per pixel |
+|---|---|---|---|---|
+| Coolscan IV ED | 4282 | 869 × 593 | three of 8 bits | 3 |
+| Coolscan V ED | 4269 | 818 × 546 | three of 16 bits | 6 |
+
+Each has TIFF Compression 1, PhotometricInterpretation 2 (RGB), one strip
+and no CFAPattern. The Coolscan IV ED's file has the size of an sNEF, 3
+bytes per pixel. Only its PhotometricInterpretation tells the two apart,
+since an sNEF says 32803. **[F]**
 
 ## Small NEF (sNEF)
 
 The D4S and D810 "RAW S" files store YCbCr, not CFA data. [21] **[S]**
 
-- **Detection.** B = 3 · W · H: three bytes per pixel. [1][11] **[S]**
-  ExifTool names NEFCompression value 8 "Small" [16] **[S]**; that sNEF
-  files carry it is **[I]**.
+- **Detection.** B = 3 · W · H: three bytes per pixel. [1][11] **[S]** The
+  two public files, of the D4S (2227) and the D810 (2036), have that size.
+  Both say Compression 34713, BitsPerSample 12, NEFCompression 8 and
+  ImageSizeRAW 3. **[F]**
+- **The CFA tags are there all the same.** Both files say
+  PhotometricInterpretation 32803 and carry an RGGB CFAPattern, although
+  the data are not CFA data. **[F]**
 - **Packing.** Every 6 bytes, read as a 48-bit little-endian integer, hold
   four 12-bit samples: sample k is bits 12k to 12k + 11, in the order Y0,
   Y1, Cb, Cr. [2] **[S]**, [21] **[S]**
 - **Format.** 4:2:2: one chroma pair per two horizontal pixels; chroma is
   offset by 2048; luma uses about 11 bits (maximum roughly 2392 to 2549,
-  depending on white balance). D810 FX sNEF is 2464 × 1640. [21] **[S]**
+  depending on white balance). [21] **[S]** The D4S file is 2464 × 1640
+  and the D810 file 3680 × 2456. **[F]**
 - **Not scene-linear.** The camera has already applied white balance and a
   gamma-like tone curve. [21] **[S]**
 
@@ -626,23 +817,38 @@ edge rule because averaging looks one pair ahead. [11] **[S]**, policy
   and 4128 × 2752 (S). [23] **[P]** ExifTool reports stored sizes of
   8288 × 5520, 7104 × 4728 and 6216 × 4136; converters then scale to the
   menu size. [24] **[S]**
-  - They are most likely a smaller Bayer CFA, not YCbCr: Iliah Borg
-    (LibRaw, RawDigger) said so in 2017, and a review using RawDigger
-    reports the camera resampling the raw data to the stored sizes. [25]
-    **[S]**
+  - They are a smaller Bayer CFA, not YCbCr: Iliah Borg (LibRaw,
+    RawDigger) said so in 2017, and a review using RawDigger reports the
+    camera resampling the raw data to the stored sizes. [25] **[S]** The
+    files agree (below).
   - Neither rawspeed nor LibRaw treats the D850's small raws apart: both
     read sNEF only when B = 3 · W · H, so they read these files as Huffman
     data. [4][13] **[S]**, consequence **[I]**
-  - Not confirmed at the byte level, nor which Huffman table they use
-    (presumably the 12-bit lossless one **[I]**).
+- **What the files hold.** Ten public files of five bodies are medium or
+  small raws. Each is a normal Huffman file: Compression 34713,
+  NEFCompression 3, BitsPerSample 12, one strip, an RGGB CFAPattern, and
+  the 46-byte lossless block of version bytes 0x46 0x30. So they take the
+  12-bit lossless table. **[F]**, the table **[I]** Their stored sizes, as
+  the raw IFD gives them: **[F]**
+
+  | Body | Medium | File | Small | File |
+  |---|---|---|---|---|
+  | D500 | 4800 × 3192 | 2516 | 4200 × 2792 | 2518 |
+  | D6 | 4786 × 3194 | 4722 | 4188 × 2796 | 4723 |
+  | D850 | 7104 × 4728 | 1836 | 6216 × 4136 | 1835 |
+  | Z 6 | 5196 × 3462 | 3586 | 4548 × 3030 | 3587 |
+  | Z 7 | 7104 × 4730 | 2794 | 6216 × 4140 | 2795 |
+
 - **Z 7II and Z 6II** offer M and S NEF, recorded at 12 bits with lossless
   compression. [26] **[P]**
 - **Z 8, Z 6III and Z f** record NEF at Large size only. [27] **[P]** The
   Z 9 was not checked; its specification lists M and S only for JPEG and
-  HEIF [44] **[S]**, so it is probably Large only **[I]**. A user reports
-  shooting M-size NEF on an original Z 7. [24] **[S]**
+  HEIF [44] **[S]**, so it is probably Large only **[I]**.
 - **Detecting the size.** ExifTool documents MakerNote 0x003E ImageSizeRAW:
-  1 Large, 2 Medium, 3 Small. [15] **[S]**
+  1 Large, 2 Medium, 3 Small. [15] **[S]** It is 2 on the five medium files
+  above and 3 on the five small ones. It is 3 on the two
+  [sNEF files](#small-nef-snef) too, so it does not tell a small Bayer raw
+  from an sNEF. **[F]**
 
 ## HE and HE\*
 
@@ -652,13 +858,12 @@ edge rule because averaging looks one pair ahead. [11] **[S]**, policy
   with a Bayer decorrelation step. [34][35] **[S]** The JPEG XS second
   edition (2022) added Bayer support, and an amendment defines a CMainBayer
   profile. [36] **[S]**
-- **Bodies.** Z 9 (from firmware 2.00), Z 8, Z f, Z 6III, and reportedly the
-  Z5 II. [4][31] **[S]** NEFCompression is 13 (HE) or 14 (HE\*), in
-  tag 0x0051. [16] **[S]**
+- **Bodies.** The Z 8, Z 9 (from firmware 2.00 [4] **[S]**), Z f, Z50II,
+  Z5II and Z6III: 28 public files, half HE and half HE\*. NEFCompression
+  is 13 (HE) or 14 (HE\*), in tag 0x0051. **[F]**
 - **Sniff.** The strip starts with the JPEG XS SOC and CAP markers,
-  `FF 10 FF 50`. [4] **[S]** Confirmed on the Z 9: the HE\* and HE strips
-  of files 5147 and 5148 start with them, and the lossless strip of file
-  5146 does not. **[F]**
+  `FF 10 FF 50`. [4] **[S]** It does so on all 28 files, and on no other
+  public file. **[F]**
 - **Reverse-engineered details**, from two unmerged pull requests [34][35]
   **[S]**: a 5/3 wavelet; four components from a Star-Tetrix-style
   decorrelation of the Bayer planes, which the header does not signal; the
@@ -709,22 +914,36 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
 - **MakerNote 0x003D BlackLevel**, int16u[4], one value per CFA channel, in
   14-bit units: shift right by 14 − b, b being BitsPerSample, for 12-bit
   files. [1][11][15] **[S]** LibRaw divides by 4 for 12-bit files of
-  bodies other than Coolpix. [5][6] **[S]**
+  bodies other than Coolpix. [5][6] **[S]** The value does not follow the
+  bit depth: the 20 bodies with files of both depths write the same one at
+  12 and at 14 bits. **[F]**
+- **Which bodies write it.** 159 of the 289 files hold the tag, of 34
+  bodies. The four values are equal in each. **[F]**
+
+  | Value | Bodies |
+  |---|---|
+  | 400 | D5, D500, D850, D7500 |
+  | 600 | D750, D810, D3300, D3400, D3500, D5300, D5500, D5600, D7200 |
+  | 768 | D4S |
+  | 800 | Nikon 1 J4, J5, S2 and V3 |
+  | 1008 | D6, D780 and the 14 Z bodies |
+
+  No other body of the 289 files writes it, the D600, D610, D3200, D5200,
+  D7100, Df and Coolpix A among them. **[F]**
 - **Channel order: the implementations disagree.** LibRaw reads the four
   values as fixed colors R, G1, G2, B, whatever the CFA layout. [6] **[S]**
   rawspeed stores them by position after setting an RGGB pattern [11]
   **[S]**, and rawler also stores them by position [14] **[S]**. The two
-  readings agree on RGGB bodies. **[I]** Every non-RGGB Nikon in rawspeed's
-  camera list is a pre-2010 body, so the difference matters only if one of
-  them writes 0x003D; which body first wrote it is not known. [13] **[S]**,
-  consequence **[I]** Until samples settle it, take LibRaw's reading as the
-  reference.
+  readings agree on RGGB bodies. **[I]** So the difference matters only on a
+  non-RGGB body that writes 0x003D. None does: all 159
+  files that hold it are RGGB files with four equal values, so the order
+  changes nothing. **[F]**
 - **Bodies without 0x003D.** (Per-body values on this page are quoted from
   rawspeed's `cameras.xml` for cross-checking against samples, not for
   transcription into code.) rawspeed lists a black level of 0 for the D1
-  to D3, D300, D700 and D7000 (the camera clipped or subtracted it), 400
-  (14-bit) and 100 (12-bit) for the D850, and 1008 and 251–252 for Z bodies,
-  which also write 0x003D. [13] **[S]**
+  to D3, D300, D700 and D7000 (the camera clipped or subtracted it). For
+  bodies that do write the tag it lists 400 (14-bit) and 100 (12-bit) for
+  the D850, and 1008 and 251–252 for Z bodies. [13] **[S]**
 - **Masked pixels.** NEFs are not known to carry usable optical-black
   margins; the per-body width trims in dcraw cut unusable columns, not
   calibrated black. **[I]**
@@ -751,20 +970,24 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
 - **Sources.** The raw IFD carries TIFF/EP CFARepeatPatternDim (0x828D)
   and CFAPattern (0x828E). dcraw and LibRaw read them; rawspeed ignores the
   tag and uses its camera list; rawler uses the tag only to find the IFD.
-  [1][11][14] **[S]**
-- **Patterns by body** (rawspeed's camera list) [13] **[S]**:
+  [1][11][14] **[S]** Every public file has both but the two
+  [scanner files](#scanner-files). **[F]**
+- **What the tag says**, on the other 287 files: **[F]**
 
-  | Pattern | Bodies |
-  |---|---|
-  | BGGR | D1, D1H, D1X, D40, D50, D70, D70s, Coolpix E5400, E8400, E8800 |
-  | GRBG | D100, D200 |
-  | GBRG | D2H, D2Hs, D40X, D60, D80, D90, D3000, D3100, D5000 |
-  | RGGB | most others, including the D2X and every Z body |
-  | CMYG | Coolpix E5000, E5700 |
+  | CFAPattern | Pattern | Files | Bodies |
+  |---|---|---|---|
+  | 0, 1, 1, 2 | RGGB | 260 | 72 bodies, the D2X and every Z body among them |
+  | 1, 2, 0, 1 | GBRG | 12 | D2H, D2Hs, D40X, D60, D80, D90, D3000, D3100, D5000, Coolpix P6000 |
+  | 2, 1, 1, 0 | BGGR | 11 | D1, D1H, D1X, D40, D50, D70, D70s, Coolpix E5400, E8400, E8800 |
+  | 1, 0, 2, 1 | GRBG | 3 | D100 (2996), D200 (824, 8079) |
+  | 5, 3, 1, 4 | yellow, cyan / green, magenta | 1 | Coolpix E5700 (4456) |
 
-  These values are quoted from rawspeed's `cameras.xml` for cross-checking
-  against samples, not for transcription into code.
-
+  Exif gives the codes for its own CFAPattern tag: 0 red, 1 green, 2 blue,
+  3 cyan, 4 magenta, 5 yellow. [45] (Table 13, p. 68) **[P]** That
+  TIFF/EP's tag takes the same ones is **[I]**.
+- **rawspeed's camera list agrees** on every body that is not RGGB in the
+  table, apart from the P6000, for which it was not read. It adds the
+  Coolpix E5000, four colors like the E5700. [13] **[S]**
 - **The pattern depends on the origin.** dcraw sets an RGGB pattern for the
   D200 together with a left margin of one column, which is GRBG at the
   visible origin and agrees with rawspeed's GRBG. [1][13] **[S]**,
@@ -818,11 +1041,14 @@ full history is in [security.md](security.md).
    reading of padded 12-bit rows had an out-of-bounds read here
    (CVE-2026-5342).
    [32] **[P]**
-4. **The 0x0096 block, field by field.** Bounds-check the two version
-   bytes, the 2110 bytes, the eight seed bytes, N, the 2N curve bytes
-   and the two bytes at offset 562; a short block is common.
-5. **The curve.** Reject N = 0; require N ≤ 0x4001 for a full curve;
-   require the anchors to tile L for a sparse one; reject a zero spacing.
+4. **The 0x0096 block**, or the D1X's 0x008C, **field by field.**
+   Bounds-check the two version bytes, the 2110 bytes, the eight seed bytes
+   and N. On a lossy file, check the 2N curve bytes too, and the two bytes
+   at offset 562 where a split row is read. A lossless block is 46 bytes
+   long and holds neither.
+5. **The curve**, on a lossy file. Reject N = 0; require N ≤ 0x4001 for a
+   full curve; require the anchors to tile L for a sparse one; reject a zero
+   spacing.
 6. **Huffman.** Build the six fixed tables once. Treat a shift above the
    category as corrupt, and handle category 0 without shifting. Two
    Huffman-style
@@ -861,10 +1087,11 @@ For the raw sensor data capability: **[I]**
   output ([ADR010](../../architecture-decisions/adr010-decoding-ends-at-a-linear-image.md)).
 - **Dispatch.** Look for the HE markers first; then compute every size
   candidate; resolve ties with NEFCompression; use the Huffman path only
-  for Compression 34713 when no size candidate matches.
-- **One parse of 0x0096** into a validated value holding the table, the
-  seeds, the curve, its range and the split row, rejected as a whole when
-  any field is out of range.
+  for Compression 34713 when no size candidate matches. At 1.5 bytes per
+  pixel under Compression 1, only the body tells the layouts apart.
+- **One parse of 0x0096**, or of 0x008C where a file has no 0x0096, into a
+  validated value holding the table, the seeds, the curve, its range and the
+  split row, rejected as a whole when any field is out of range.
 - **A sparse curve for 0x44 0x40**, from the version bytes, as rawspeed
   and rawler read it, with rawspeed's anchor check.
 - **Corrupt data.** Decode what can be decoded and report a count of range
@@ -914,7 +1141,8 @@ These are also tracked in [open-questions.md](open-questions.md).
 
 ## Sources
 
-All retrieved October 2026. Implementation sources are read only; see
+All retrieved October 2026, and [19] again in December 2026.
+Implementation sources are read only; see
 [licenses-and-references.md](licenses-and-references.md). Entries marked
 "search extract" were read only through search-result snippets.
 
@@ -962,6 +1190,7 @@ All retrieved October 2026. Implementation sources are read only; see
 [42] NVD, Foveon/X3F Huffman-style vulnerabilities in the LibRaw family — https://nvd.nist.gov/vuln/detail/CVE-2017-6890 ; https://nvd.nist.gov/vuln/detail/CVE-2020-35531
 [43] Licenses: LibRaw README — https://raw.githubusercontent.com/LibRaw/LibRaw/master/README.md ; dcraw COPYING (Debian) — https://sources.debian.org/src/dcraw/9.28-8/COPYING ; dnglab — https://github.com/dnglab/dnglab ; rawspeed — https://github.com/darktable-org/rawspeed ; rawloader — https://github.com/pedrocr/rawloader
 [44] Nikon, Z 9 online manual, specifications — https://onlinemanual.nikonimglib.com/z9/en/specifications_348.html
+[45] CIPA DC-008-Translation-2026, "Exchangeable image file format for digital still cameras: Exif Version 3.1" (January 2026), read December 2026 — https://www.cipa.jp/std/documents/download_e.html?CIPA_DC-008-2026-E
 
 ### Sample files
 

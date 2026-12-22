@@ -360,10 +360,10 @@ any process, not just baseline (section 7).
   uniformly.
 - **sNEF ("Small").** The raw IFD holds 3 bytes per pixel of 12-bit YCbCr
   4:2:2 (Y0 Y1 Cb Cr in each 6 bytes) instead of a CFA. [9] [10] **[S]**
-  ExifTool names NEFCompression value 8 "Small". [1] **[S]** That sNEF
-  files carry it is **[I]**: the sources describe an sNEF by its 3 bytes
-  per pixel, not by this value. See [raw-data.md](raw-data.md). The
-  container is otherwise the same; previews are unaffected as far as is known.
+  ExifTool names NEFCompression value 8 "Small". [1] **[S]** The two public
+  sNEF files, 2227 and 2036, carry it. **[F]** See
+  [raw-data.md](raw-data.md). The container is otherwise the same; previews
+  are unaffected as far as is known.
 - **HE and HE\* (Z 9 and later).** NEFCompression values 13 and 14 (Nikon
   MakerNote tag 0x0093) [1] **[S]**; on most Z bodies MakerNote tag 0x51
   records the compression [10] **[S]**, and tag 0x0093 is
@@ -378,9 +378,8 @@ any process, not just baseline (section 7).
   tree and of the PreviewIFD, and the four preview sizes are the same in
   the lossless, HE\* and HE files; the raw strip's content and length
   differ; and the MakerNote IFD differs by one tag, 0x0096, present in the
-  lossless file only (files 5146 to 5148). **[F]** The Z fc and Z 30 write
-  0x0093 instead of 0x51 (files 8559 and 5812).
-  **[F]**
+  lossless file only (files 5146 to 5148). **[F]** The Z 5, Z 6II, Z 7II,
+  Z 30 and Z fc write 0x0093 instead of 0x51. **[F]**
 - **Z 9 SubIFDs that hold no preview.** After the two JPEG SubIFDs and the
   raw one, the Z 9 has three more (section 1.2). **[F]** SubIFD3 is an
   uncompressed 8-bit gray image of 384x256 (Photometric 1, one strip of
