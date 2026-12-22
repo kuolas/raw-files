@@ -59,7 +59,7 @@ set are on the [ARW test-data page](../arw/test-data.md#21-the-ci-set),
 and the camera JPEGs on the
 [JPEG test-data page](../jpeg/test-data.md#2-the-sample-files);
 the NEF files are the three Z 9 files of raw.pixls.us, one per
-compression mode, and 34 files of 27 other bodies, listed after them:
+compression mode, and 36 files of 29 other bodies, listed after them:
 
 | Id | Body | Compression | SHA-256 | License |
 |---|---|---|---|---|
@@ -80,17 +80,23 @@ The container and preview facts tagged **[F]** on the other NEF pages were
 measured on these three files on 2026-10-13, so this section is where the
 **[F]** tag points.
 
-The other 34 NEF files were downloaded from raw.pixls.us: 20 on
+The other 36 NEF files were downloaded from raw.pixls.us: 20 on
 2026-10-15, the next seven on 2026-10-19, for the focus point
 ([section 2.3](#23-files-checked-for-the-focus-point)), the next three
 of the table on 2026-10-20, for coverage cells of the focus point that no
 file filled, and the two D1X files (1785 and 1786) on 2026-10-23, to
 check the headerless MakerNote on a second body, one raw compressed
-(lossy type 1) and one uncompressed. The last two, of the D5100 and the
-D4S (1598 and 2224), were taken on 2026-12-22 from my copy of the
-collection of 2026-11-03, for the raw data: 16-bit words in many strips
-and in one. A count of this set dated before that day is of the other 35
-files. They cover the generations from the
+(lossy type 1) and one uncompressed. The last four were taken on
+2026-12-22 from my copy of the collection of 2026-11-03, for the raw data:
+
+- the D5100's and the D4S's (1598 and 2224), 16-bit words in many strips
+  and in one;
+- the Nikon 1 J5's (1342), 12-bit lossy with a split row;
+- the D6's (4721), 14-bit lossy of version bytes 0x44 0x40.
+
+A count of this set dated before that day is of the other 35 files.
+
+The files of the set cover the generations from the
 D1H (2001) to the Z5II (2025), both byte orders, the three versions of the
 embedded MakerNote, three small raws (D810, D850, Z 6), two DSLRs in live view
 (D5600, D5), the Z6III's three aspect ratios, two of them again in HE\*
@@ -155,6 +161,8 @@ and none is all zeros
 | 8559 | Z fc | 12bit compressed (Lossless) (3:2) | Four, of the sizes of file 5812's: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 210,864), 640x424, 1620x1080 and 5568x3712. `II` | `a213f29e52f02c0155030d204bf885c7b85ae65a78057a751ccb3ade2d141798` | CC0 |
 | 1598 | D5100 | 14bit 14bit uncompressed (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 110,800), 570x375 and 4928x3264, inside its 4992x3280 raw. The end of its raw data was never written ([raw-data.md](raw-data.md#14-bit-samples-in-16-bit-words)). `MM` | `2fb2f1b87a3b89de5ba9e56527f21a912ca624f2fa2a594cef108ee8d7180412` | CC0 |
 | 2224 | D4S | 14bit 14bit uncompressed (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 171,820), 640x424, 1620x1080 in SubIFD2 and 4928x3280, inside its 4936x3288 raw. `II` | `d31b3213a1aa4dd1bbbd59015bcc5459b7b6e968a96a5eff55099ae914c2ee8e` | CC0 |
+| 1342 | Nikon 1 J5 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 492,032), 1616x1080 in the MakerNote, and 5568x3712, inside its 5584x3726 raw. The raw's split row is 1555 ([raw-data.md](raw-data.md#split-files)). `II` | `56efc4f426fa489383a967102c6d30fa9d6b198ca0484c4725c91f0b0d47c063` | CC0 |
+| 4721 | D6 | 14bit 14bit compressed (Lossy (type 2)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 146,928), 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5584x3728 raw. `II` | `081d5dbc1d6c97935020d33ffa486dcaa8d4564cbde280cfadcf26ff61da2838` | CC0 |
 
 ### 2.2 Files checked for metadata
 
@@ -171,7 +179,7 @@ ExifTool's output for comparison
 ([section 2.4](#24-files-checked-for-the-camera-settings)).
 
 The tests in `tests/nef/` check every metadata value the reader gives,
-the focus point among them, for each of the 37 NEF files of section 2.1
+the focus point among them, for each of the 39 NEF files of section 2.1
 against a table generated from such a walk, by the reader's rules, with
 serial numbers recorded by their shape alone; that table, in
 `tests/nef/metadata.rs`, is the record of the values, so this page does

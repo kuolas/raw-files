@@ -212,4 +212,14 @@ pub(crate) const RAW: &[SampleRaw] = &[
             damage: None,
         }),
     },
+    // raw.pixls.us 1342
+    SampleRaw {
+        file: "nikon-1-j5-12bit-lossy.nef",
+        raw: Raw::Unsupported(NIKON_HUFFMAN),
+    },
+    // raw.pixls.us 4721
+    SampleRaw {
+        file: "nikon-d6-14bit-lossy.nef",
+        raw: Raw::Unsupported(NIKON_HUFFMAN),
+    },
 ];
