@@ -43,9 +43,10 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `ValueError` has sixteen new variants, one for each rule the types of a
   raw image hold their arguments to.
 - `CameraFile::read_raw_image` reads a file's raw data into a `RawImage`,
-  and gives `None` for a picture. A layout this version does not decode is
-  `Unsupported`, and the error's text names it. The previews and the
-  metadata of such a file still read.
+  and gives `None` for a picture. It decodes uncompressed 14-bit samples in
+  16-bit words, of NEF, ARW and SR2 files, with their pattern and the place
+  of the picture. Any other layout is `Unsupported`, and the error's text
+  names it. The previews and the metadata of such a file still read.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back.

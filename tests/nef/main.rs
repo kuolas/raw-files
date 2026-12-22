@@ -43,12 +43,15 @@
 //! - `samples.rs`: the previews of the downloaded samples;
 //! - `metadata.rs`: the metadata of the downloaded samples;
 //! - `entries.rs`: the directories of the downloaded samples and the counts
-//!   of their entries.
+//!   of their entries;
+//! - `raw.rs`: the raw data of the downloaded samples, as the image it
+//!   decodes to or the layout it is refused as.
 
 mod d600_session;
 mod entries;
 mod fixtures;
 mod metadata;
+mod raw;
 mod samples;
 #[path = "../support/mod.rs"]
 mod support;
@@ -60,6 +63,7 @@ use d600_session::{D600_DX, D600_FULL, D600_FX, D600_LANDSCAPE, D600_SESSION, D6
 use entries::ENTRIES;
 use fixtures::{FIXTURE_METADATA, FIXTURES};
 use metadata::METADATA;
+use raw::RAW;
 use raw_files::{
     Camera, CameraFile, CameraSettings, DateTime, Directory, ErrorKind, Exposure, Focus,
     FocusAreaMode, FocusMode, FocusOrigin, FocusPoints, Format, ImageArea, Lens, Limits, Make,
@@ -84,7 +88,7 @@ use support::nef::{
 };
 use support::samples::{
     CRD, Folder, XMP, check, check_enciphered, check_entries, check_every, check_fixture_tables,
-    check_metadata, check_placed_layout, check_tables, sizes,
+    check_metadata, check_placed_layout, check_raw, check_tables, sizes,
 };
 use support::tiff_builder::{
     Built, EXIF_IFD, ORDERS, Order, RawValue, SHORT, SUB_IFDS, TiffBuilder,
@@ -1365,7 +1369,7 @@ fn every_nikon_sample_gives_its_metadata() {
 }
 
 #[test]
-fn the_sample_list_and_the_tables_of_previews_metadata_and_entries_name_the_same_nikon_files() {
+fn the_sample_list_and_every_table_name_the_same_nikon_files() {
     // The list is compiled in, so this runs without any download.
     let normal = |file| (file, "normal");
     check_tables(
@@ -1393,8 +1397,17 @@ fn the_sample_list_and_the_tables_of_previews_metadata_and_entries_name_the_same
                     .map(|expected| normal(expected.file))
                     .collect(),
             ),
+            (
+                "raw data",
+                RAW.iter().map(|expected| normal(expected.file)).collect(),
+            ),
         ],
     );
+}
+
+#[test]
+fn every_nikon_samples_raw_data_reads_or_is_refused() {
+    check_every(RAW, |expected| expected.file, check_raw);
 }
 
 #[test]

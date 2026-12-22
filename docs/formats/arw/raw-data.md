@@ -32,17 +32,24 @@ the page follows the sample and says so. Several algorithms were *checked*
 on samples with throwaway scripts written from the prose descriptions: the
 cRAW block layout, ARW1 decoding, the lossless tile headers, the
 SR2SubIFD keystream and the SRF key chain. They are not implemented in
-raw-files, and the check scripts are not in the repository. **No pixel
-output was compared with a reference decoder**, so a check means "the data
-decode consistently with the description" (all bytes consumed, values in
-range, neighboring same-color pixels close), not "bit-exact".
+raw-files, and the check scripts are not in the repository. Such a check
+means "the data decode consistently with the description" (all bytes
+consumed, values in range, neighboring same-color pixels close), not
+"bit-exact".
+
+**What was decoded.** raw-files decodes one layout, the
+[uncompressed data](#uncompressed-data) in 16-bit words of 39 files, the
+SR2 among them. I compared every sample with what LibRaw 0.22.3's
+`unprocessed_raw` writes for the same file, run by hand as a program, on
+22 December 2026. All are equal. No other layout's output was compared
+with another decoder's.
 
 **What was counted.** On 22 December 2026 I read every file of the
 raw.pixls.us collection in Sony's formats: 206 ARW files, one SR2, one SRF
 and one ARQ. The script is my own, kept outside the repository. It read
 each raw IFD's tags, the size and the first four bytes of the raw data, and
 the SR2SubIFD's key and levels. On the lossless files it also read the frame
-header of every tile. No sample was decoded. "The 209 files" below are
+header of every tile. "The 209 files" below are
 these.
 
 **Offsets, formulas and constants taken from implementation source code must
@@ -551,9 +558,11 @@ data should return the plain lookup.
 ## Uncompressed data
 
 - **14-bit in 16-bit words.** Compression 1, B = 2·W·H, little-endian
-  words, no row padding, values at most 16383. [1][2][12] **[S]** Checked
-  on the ILCE-9, ILCE-7RM3 and ILCE-7M4 (APS-C) files: values ≤ 16383,
-  all four values of the low two bits present. Files 1542, 3251, 6933
+  words, no row padding, values at most 16383. [1][2][12] **[S]** All 38
+  ARW files of this size decode so, and equal LibRaw's output in every
+  sample. None holds a value above 16383, and nor do 56 files of my
+  ILCE-7M2. **[F]** On the ILCE-9, ILCE-7RM3 and ILCE-7M4 (APS-C) files,
+  all four values of the low two bits are present. Files 1542, 3251, 6933
   **[F]** Offered since the A7R II (2015). [23] **[S]**
 - **12-bit uncompressed is stored at 14-bit scale.** The A7R II's 12-bit
   uncompressed file (BitsPerSample 12, Compression 1, B = 2·W·H) has every
@@ -766,7 +775,10 @@ see [open-questions.md](open-questions.md). This is not legal advice.
   File 3221 **[F]** dcraw and LibRaw switch byte order by raw width
   (3984), rawspeed by a setting per camera and rawler by model. [1][4][12][18]
   **[S]** Decide it from FileFormat 1.0.0.0, and cross-check with the
-  value range. **[I]**
+  value range. **[I]** raw-files goes by the Model, `DSC-R1`, the one body
+  that wrote SR2 files. It is in IFD0, so a damaged MakerNote, where
+  FileFormat is, does not turn the samples around. Read big-endian, every
+  sample of file 3221 equals LibRaw's. **[F]**
 - **What is encrypted** in SR2, as in every later ARW, is the SR2SubIFD
   holding the levels and white balance; see
   [The SR2SubIFD](#the-sr2subifd-where-the-levels-are).

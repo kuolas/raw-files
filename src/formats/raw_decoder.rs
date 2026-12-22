@@ -13,18 +13,26 @@
 //!   tags and the size of the data: [`nef::raw_layout`] and
 //!   [`arw::raw_layout`]. A table gives a [`Layout`], one for each row of
 //!   the format notes, whether or not the crate decodes it.
-//! - [`RawDirectories::read`] refuses the layout by name.
-//! - [`strips`] reads where the data lies, for the tables and the decoders.
+//! - [`RawDirectories::read`] matches on the layout once. Each layout the
+//!   crate decodes has an arm of its own, which calls its decoder, such as
+//!   [`words`]. The others share the last arm, which refuses them by name.
+//! - [`strips`] reads where the data lies, for the tables and the decoders,
+//!   and [`pattern`] the color filter array's pattern. A decoder takes the
+//!   memory for its samples from [`sample_buffer`], which holds it to the
+//!   cap, and counts what is not sound in a [`Damage`].
 //!
 //! Every number read from the file is checked before it is used. A wrong
-//! structure is `Malformed`. A layout that is not decoded is `Unsupported`,
-//! and costs the file nothing else: its previews and its metadata were read
-//! when it was opened.
+//! structure is `Malformed`, and gives no image. Damage inside the data does
+//! not fail the read: the image reports it. A layout that is not decoded is
+//! `Unsupported`, and costs the file nothing else: its previews and its
+//! metadata were read when it was opened.
 //!
 //! The format notes give each layout and the files that show it
 //! (`docs/formats/nef/raw-data.md` and `docs/formats/arw/raw-data.md`).
 
+mod pattern;
 pub(super) mod strips;
+mod words;
 
 use std::io::{Read, Seek};
 
@@ -32,9 +40,12 @@ use super::{arw, nef};
 use crate::containers::tiff::tags::SUB_IFDS;
 use crate::containers::tiff::{Held, Ifd, Link, Tree};
 use crate::error::{Error, ErrorKind, Result};
-use crate::geometry::Size;
+use crate::geometry::{Rectangle, Size};
 use crate::io::{ByteOrder, Source};
+use crate::limits::Limits;
 use crate::raw_image::RawImage;
+use crate::raw_image::raw_damage::RawDamage;
+use crate::value_error::ValueError;
 
 /// The rules of the tags of a raw directory that the layout tables read:
 /// one number each, held in its entry. A tag of another type or count says
@@ -116,15 +127,20 @@ pub(crate) struct RawDirectories {
     /// store their raw data in a way no tag of the raw directory says.
     model: Option<String>,
     raw: std::result::Result<RawDirectory, Missing>,
+    /// Where the picture lies in the raw data, checked against its size:
+    /// the rectangle whose size
+    /// [`Metadata::image_size`](crate::Metadata::image_size) gives.
+    crop: Option<Rectangle>,
 }
 
 impl RawDirectories {
     /// What to keep of a file of `maker` whose IFDs are `tree`, whose raw
-    /// data `raw` describes, if a directory does, and whose Model is
-    /// `model`.
+    /// data `raw` describes, if a directory does, with the picture at
+    /// `crop`, and whose Model is `model`.
     pub(super) fn new(
         maker: Maker,
         raw: Option<RawDirectory>,
+        crop: Option<Rectangle>,
         tree: &Tree,
         model: Option<String>,
     ) -> Self {
@@ -145,11 +161,16 @@ impl RawDirectories {
                     .unwrap_or(tree.ifd0().offset()),
             }
         });
-        Self { maker, model, raw }
+        Self {
+            maker,
+            model,
+            raw,
+            crop,
+        }
     }
 
     /// Decodes the raw data from `src`, the file these directories came
-    /// from.
+    /// from, within `limits`.
     ///
     /// # Errors
     ///
@@ -158,16 +179,33 @@ impl RawDirectories {
     /// - `Malformed` when the file has no raw directory, or when the
     ///   directory contradicts itself or the file;
     /// - `LimitExceeded` when a cap stopped the walk before the raw
-    ///   directory, or when a list of strips is longer than the cap on one
-    ///   value;
+    ///   directory, when a list of strips is longer than the cap on one
+    ///   value, or when the samples would take more bytes than the cap on
+    ///   them;
     /// - `Io` when the reader fails.
-    pub(crate) fn read<R: Read + Seek>(&self, src: &mut Source<R>) -> Result<RawImage> {
+    pub(crate) fn read<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        limits: &Limits,
+    ) -> Result<RawImage> {
         let raw = self.raw.as_ref().map_err(|missing| missing.error())?;
         let layout = match self.maker {
             Maker::Nikon => nef::raw_layout::layout(src, raw)?,
             Maker::Sony => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
         };
-        Err(unsupported(layout.name()))
+        // An arm for each layout the crate decodes, before the last.
+        let image = match layout {
+            Layout::Words(order) => RawImage::Mosaic(words::decode(src, raw, order, limits)?),
+            refused => return Err(unsupported(refused.name())),
+        };
+        let Some(crop) = self.crop else {
+            return Ok(image);
+        };
+        match image {
+            RawImage::Mosaic(mosaic) => mosaic.with_default_crop(crop).map(RawImage::Mosaic),
+            RawImage::YCbCr(image) => image.with_default_crop(crop).map(RawImage::YCbCr),
+        }
+        .map_err(contradiction(raw))
     }
 }
 
@@ -197,6 +235,64 @@ fn unsupported(name: &str) -> Error {
     Error::unsupported(format!(
         "the raw data is {name}, which this version does not decode"
     ))
+}
+
+/// What turns the refusal of a value of a raw image into the error of the
+/// file whose raw data `raw` describes. The decoders check what they read
+/// before they build an image from it, so no file is known to reach this.
+fn contradiction(raw: &RawDirectory) -> impl Fn(ValueError) -> Error {
+    let offset = raw.ifd.offset();
+    move |refused| Error::malformed(refused.to_string(), offset)
+}
+
+/// An empty buffer with room for `count` samples: the one place where a
+/// decoder allocates by the size a file declares. `offset` is where the raw
+/// data starts, for the error.
+///
+/// # Errors
+///
+/// `LimitExceeded` when the samples would take more bytes than
+/// [`Limits::max_raw_image_bytes`], before anything is allocated, or more
+/// than this platform can give.
+fn sample_buffer(count: u64, limits: &Limits, offset: u64) -> Result<Vec<u16>> {
+    let bytes = count.checked_mul(size_of::<u16>() as u64);
+    if bytes.is_none_or(|bytes| bytes > limits.max_raw_image_bytes()) {
+        return Err(Error::limit(
+            "the raw image is larger than max_raw_image_bytes allows",
+            offset,
+        ));
+    }
+    let too_large = || Error::limit("the raw image is too large for this platform", offset);
+    let count = usize::try_from(count).map_err(|_| too_large())?;
+    let mut samples = Vec::new();
+    samples.try_reserve_exact(count).map_err(|_| too_large())?;
+    Ok(samples)
+}
+
+/// What a decoder met that did not decode soundly, counted as it goes.
+#[derive(Debug, Default)]
+struct Damage {
+    out_of_range: u64,
+    /// Where the first damage was met.
+    offset: Option<u64>,
+}
+
+impl Damage {
+    /// Counts a sample whose value at byte `offset` of the file was out of
+    /// range, and was given the nearest value in it.
+    fn out_of_range(&mut self, offset: u64) {
+        self.out_of_range += 1;
+        self.offset.get_or_insert(offset);
+    }
+
+    /// What to say of it on the image; `None` when every sample was sound.
+    fn report(self) -> Option<RawDamage> {
+        let damage = RawDamage::new(self.out_of_range, 0).ok()?;
+        Some(match self.offset {
+            Some(offset) => damage.with_offset(offset),
+            None => damage,
+        })
+    }
 }
 
 /// How a file lays its raw samples out: one for each row of the tables in

@@ -232,7 +232,10 @@ impl Limits {
     }
 
     /// How many bytes the samples of a decoded [`RawImage`](crate::RawImage)
-    /// may take at most.
+    /// may take at most, which is the most that
+    /// [`CameraFile::read_raw_image`](crate::CameraFile::read_raw_image)
+    /// allocates for them. A larger image is not read: the call fails with
+    /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded).
     ///
     /// Each sample takes 2 bytes in memory, however few bits the file
     /// stores it in. The samples of every plane count together.

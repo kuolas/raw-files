@@ -28,7 +28,8 @@ previews, where the camera focused, and the exposure. They come from
 its NEF and from a JPEG developed from it.
 [docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
-**Status: early.** raw-files does not decode the raw sensor data yet.
+**Status: early.** Of the raw sensor data, raw-files decodes uncompressed
+14-bit samples in 16-bit words, and no other layout yet.
 The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
 
 ## What it does
@@ -37,6 +38,9 @@ The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) s
   raw data, with the orientation to show them upright: JPEG streams, and
   pixels where the file stores them as they are, such as a TIFF
   picture's own picture or the small thumbnail of most NEF files.
+- **Raw data.** The sensor's samples, decoded and not developed, of NEF,
+  ARW and SR2 files that store them as uncompressed 14-bit samples in
+  16-bit words.
 - **Metadata.** When and where the picture was taken, the camera and
   the lens, the exposure, and how the camera was set. Each maker's
   settings keep its own names, such as Nikon's Picture Control or

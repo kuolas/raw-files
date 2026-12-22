@@ -4,7 +4,8 @@
 //!
 //! raw-files reads Nikon NEF and Sony ARW raw files, and the JPEG and TIFF
 //! pictures cameras write. It gives their previews, their metadata and where
-//! the camera focused. It does not decode the raw sensor data yet. The
+//! the camera focused. Of the raw sensor data, it decodes uncompressed
+//! 14-bit samples in 16-bit words, and no other layout yet. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
 //! [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md)
@@ -24,6 +25,7 @@
 //! |---|---|---|
 //! | The previews | [`CameraFile::previews`], [`CameraFile::largest_preview`], [`CameraFile::preview_at_least`] | [`Preview`] |
 //! | A preview's bytes, a JPEG stream or pixels | [`CameraFile::read_preview`], [`CameraFile::read_preview_into`] | bytes, as [`PreviewFormat`] says |
+//! | The raw data, decoded and not developed | [`CameraFile::read_raw_image`] | [`RawImage`], a [`Mosaic`] or a [`YCbCr`] |
 //! | What the camera recorded about the picture | [`CameraFile::metadata`] | [`Metadata`] |
 //! | Every entry of the file's TIFF directories | [`CameraFile::entries`] | [`Entries`] of [`Entry`] |
 //! | The directories those entries lie in | [`Entries::directories`] | [`Directory`] |
@@ -430,8 +432,9 @@
 //!   orientation is the default, no transform.
 //! - **An untrusted file cannot make the library allocate or walk without
 //!   bound.** [`Limits`] caps the number of directories, their entries and
-//!   their nesting. It also caps the size of a preview and of an entry's
-//!   value, and the markers a walk over a JPEG stream reads. For an XMP
+//!   their nesting. It also caps the size of a preview, of an entry's
+//!   value and of a decoded raw image, and the markers a walk over a JPEG
+//!   stream reads. For an XMP
 //!   packet, it caps how deep it nests and how many values it gives. For
 //!   an IPTC block, it caps how many datasets it holds. Its defaults suit
 //!   untrusted input.
@@ -442,7 +445,8 @@
 //!   among them, since the Make tells its format. A DNG, a TIFF picture and
 //!   a file whose first directory is stored in tiles do not fail by it: each
 //!   is told before its Make is read.
-//!   A preview larger than allowed fails that read alone. A value
+//!   A preview or a raw image larger than allowed fails that read alone.
+//!   So does raw data in a layout that is not decoded. A value
 //!   larger than allowed fails its own [`CameraFile::read_value`] or
 //!   [`CameraFile::read_deciphered_value`], is `None` to the metadata, and
 //!   costs the previews and directories located by it. A directory past the
@@ -460,7 +464,7 @@
 //! - **Opening reads little.** It reads the structure, each JPEG preview's
 //!   frame header and where a preview of pixels lies, a few blocks through
 //!   a cache rather than the whole file.
-//!   A preview's bytes are read only when asked for. Listing the entries
+//!   A preview's bytes and the raw data are read only when asked for. Listing the entries
 //!   reads nothing more. [`CameraFile::read_value`] and
 //!   [`CameraFile::read_deciphered_value`] read a value each time it is
 //!   asked for. Opening also reads, for the metadata, what it needs of the

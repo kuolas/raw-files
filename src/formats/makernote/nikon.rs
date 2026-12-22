@@ -457,7 +457,10 @@ mod rules {
 }
 
 /// Where the visible image lies in a file's raw data: at `default_crop`,
-/// the one its standard tags record, or else at CropArea, `crop_area`.
+/// the one its standard tags record, or else at CropArea, `crop_area`. The
+/// one place where the first comes before the second, for the image size
+/// and for the raw image's own crop
+/// ([`Reader::raw_crop`](crate::formats::makernote::Reader::raw_crop)).
 fn raw_crop(default_crop: Option<Rectangle>, crop_area: CropArea) -> Option<Rectangle> {
     default_crop.or(crop_area.rectangle())
 }

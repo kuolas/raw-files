@@ -17,11 +17,14 @@
 
 use std::any::Any;
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::ffi::OsStr;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 use raw_files::{
     ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, Bracketing,
@@ -32,9 +35,9 @@ use raw_files::{
     HighDynamicRange, HighIsoNoiseReduction, ImageArea, IptcCore, JpegCompression, JpegQuality,
     LensCompensation, LensIdentifier, Make, MenuItem, MenuSettingOrigin, Metadata, MeteringMode,
     Orientation, PictureControlValue, PictureStyle, Point, Preview, PreviewFormat, Rating,
-    Rational, RawCompression, RawImageSize, ReleaseMode, Saturation, Scene, SceneCaptureType,
-    SceneSelection, Sharpness, Shutter, SignedRational, Size, StabilizationMode, VignetteControl,
-    VignettingCorrection, WhiteBalanceMode,
+    Rational, RawCompression, RawImage, RawImageSize, ReleaseMode, Saturation, Scene,
+    SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational, Size, StabilizationMode,
+    VignetteControl, VignettingCorrection, WhiteBalanceMode,
 };
 
 /// The path of the sample file `name`, or `None`, with a note on stderr,
@@ -283,6 +286,139 @@ pub fn sizes(previews: &[Preview]) -> Vec<Size> {
     previews.iter().map(Preview::size).collect()
 }
 
+/// What reading the raw data of a sample file must give
+/// ([`CameraFile::read_raw_image`]).
+pub struct SampleRaw {
+    pub file: &'static str,
+    pub raw: Raw,
+}
+
+/// The image a sample's raw data decodes to, or the layout it is refused as,
+/// one of [`refusals`].
+pub enum Raw {
+    Mosaic(SampleMosaic),
+    Unsupported(&'static str),
+}
+
+/// The mosaic of a sample file: what the image says of itself, and its
+/// samples by their [`hash`].
+pub struct SampleMosaic {
+    pub size: (u32, u32),
+    pub bit_depth: u32,
+    pub pattern: &'static str,
+    /// Left, top, width and height.
+    pub default_crop: Option<[u32; 4]>,
+    pub hash: u64,
+    /// The samples out of range, those missing, and where the first is.
+    pub damage: Option<(u64, u64, u64)>,
+}
+
+/// What a refusal says the raw data is, one text a layout, so that a change
+/// of wording is one line here.
+pub mod refusals {
+    pub const HIGH_EFFICIENCY: &str = "compressed as High Efficiency";
+    pub const NIKON_HUFFMAN: &str = "compressed with Nikon's Huffman codes";
+    pub const NIKON_PACKED_12_PADDED: &str = "12-bit samples packed ten to 16 bytes";
+    pub const PACKED_12: &str = "12-bit samples in 1.5 bytes each";
+    pub const NIKON_SMALL: &str = "a small raw in YCbCr";
+    pub const NIKON_WORDS: &str = "16-bit words other than uncompressed 14-bit samples";
+    pub const ARW_6: &str = "compressed as ARW 6.0";
+    pub const SONY_LOSSLESS: &str = "compressed as lossless JPEG tiles";
+    pub const SONY_LOSSLESS_YCBCR: &str = "a YCbCr raw in lossless JPEG tiles";
+    pub const FOUR_SAMPLES: &str = "four samples a pixel, merged from several shots";
+    pub const ENCRYPTED: &str = "encrypted, as in SRF files";
+    pub const SONY_BLOCKS: &str = "compressed in Sony's blocks of 16 samples";
+    pub const ARW_1: &str = "compressed as in the first ARW files";
+    pub const DSLR_A100: &str = "stored as only the DSLR-A100 stores it";
+}
+
+/// The 64-bit FNV-1a hash of `samples`, each as two bytes, the low one
+/// first, in the order of the image.
+///
+/// It is the published algorithm, so that a script can work out the same
+/// number from another reader's output. The standard library's own hasher
+/// may change from one release to the next.
+pub fn hash(samples: &[u16]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for sample in samples {
+        for byte in sample.to_le_bytes() {
+            hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    hash
+}
+
+/// Checks that the raw data of `expected`'s file decodes to exactly the
+/// image expected of it, or is refused as the layout expected. The image is
+/// of the metadata's raw size, and its crop of the image size. Does nothing
+/// when the file has not been downloaded.
+pub fn check_raw(expected: &SampleRaw) {
+    let Some(path) = path(expected.file) else {
+        return;
+    };
+    let label = expected.file;
+    let file = CameraFile::open(&path).unwrap();
+    let image = match (file.read_raw_image(), &expected.raw) {
+        (Err(error), Raw::Unsupported(layout)) => {
+            assert_eq!(error.kind(), ErrorKind::Unsupported, "{label}: {error}");
+            assert_eq!(
+                error.to_string(),
+                format!("the raw data is {layout}, which this version does not decode"),
+                "{label}"
+            );
+            return;
+        }
+        (Ok(Some(image)), _) => image,
+        (other, _) => panic!("{label}: {other:?}"),
+    };
+    let (RawImage::Mosaic(mosaic), Raw::Mosaic(expected)) = (&image, &expected.raw) else {
+        panic!("{label}: an image of another kind, or one not expected: {image:?}");
+    };
+    let size = mosaic.size();
+    assert_eq!(
+        (size.width, size.height),
+        expected.size,
+        "{label}: the size"
+    );
+    assert_eq!(mosaic.bit_depth(), expected.bit_depth, "{label}: the depth");
+    assert_eq!(
+        mosaic.pattern().to_string(),
+        expected.pattern,
+        "{label}: the pattern"
+    );
+    let crop = mosaic.default_crop().map(|crop| {
+        let (corner, size) = (crop.top_left, crop.size);
+        [corner.x, corner.y, size.width, size.height]
+    });
+    assert_eq!(crop, expected.default_crop, "{label}: the crop");
+    let damage = mosaic.damage().map(|damage| {
+        (
+            damage.out_of_range_samples(),
+            damage.missing_samples(),
+            damage.offset().unwrap(),
+        )
+    });
+    assert_eq!(damage, expected.damage, "{label}: the damage");
+    let hash = hash(mosaic.samples().as_u16().unwrap());
+    assert_eq!(
+        hash, expected.hash,
+        "{label}: the samples, whose hash is {hash:#018x}"
+    );
+    let metadata = file.metadata();
+    assert_eq!(Some(size), metadata.raw_size(), "{label}: the raw size");
+    if let Some(crop) = mosaic.default_crop() {
+        assert_eq!(
+            Some(crop.size),
+            metadata.image_size(),
+            "{label}: the image size"
+        );
+    }
+}
+
+/// The most files [`check_every`] checks at a time: each may hold a decoded
+/// raw image, of up to 125 MiB in the files listed.
+const MAX_THREADS: usize = 8;
+
 /// Runs `check` on every item of a table of files, and fails once at the
 /// end if any check failed, naming each failing item's file, as `file`
 /// gives it, with its panic message, in the table's order.
@@ -292,17 +428,38 @@ pub fn sizes(previews: &[Preview]) -> Vec<Size> {
 /// file first lets one run show the whole effect of a change. The checks
 /// keep their asserts: each runs under `catch_unwind`, which turns an
 /// assert's panic back into a value.
-pub fn check_every<T>(items: &[T], file: impl Fn(&T) -> &str, check: impl Fn(&T)) {
-    let mut failures = Vec::new();
-    for item in items {
-        // The item and the check are only read, and nothing they hold is
-        // used again once a check has panicked, so no broken state can be
-        // seen after an unwind.
-        if let Err(payload) = panic::catch_unwind(AssertUnwindSafe(|| check(item))) {
-            let message = panic_message(payload.as_ref()).replace('\n', "\n    ");
-            failures.push(format!("{}: {message}", file(item)));
+///
+/// The files are checked a few at a time, on threads of their own, since
+/// decoding and hashing the raw data of one takes up to seconds without
+/// optimization.
+pub fn check_every<T: Sync>(
+    items: &[T],
+    file: impl Fn(&T) -> &str + Sync,
+    check: impl Fn(&T) + Sync,
+) {
+    let next = AtomicUsize::new(0);
+    let failures = Mutex::new(BTreeMap::new());
+    let threads = thread::available_parallelism().map_or(1, |n| n.get().min(MAX_THREADS));
+    thread::scope(|scope| {
+        for _ in 0..threads.min(items.len()) {
+            scope.spawn(|| {
+                while let Some((index, item)) = {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    items.get(index).map(|item| (index, item))
+                } {
+                    // The item and the check are only read, and nothing they
+                    // hold is used again once a check has panicked, so no
+                    // broken state can be seen after an unwind.
+                    if let Err(payload) = panic::catch_unwind(AssertUnwindSafe(|| check(item))) {
+                        let message = panic_message(payload.as_ref()).replace('\n', "\n    ");
+                        let failure = format!("{}: {message}", file(item));
+                        failures.lock().unwrap().insert(index, failure);
+                    }
+                }
+            });
         }
-    }
+    });
+    let failures: Vec<String> = failures.into_inner().unwrap().into_values().collect();
     assert!(
         failures.is_empty(),
         "{} of {} files failed:\n{}",

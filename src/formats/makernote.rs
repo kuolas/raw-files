@@ -52,6 +52,7 @@ use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
 use crate::error::{Error, ErrorKind, Result};
 use crate::formats::preview_finder::Candidate;
 use crate::formats::standard_tags::Standard;
+use crate::geometry::Rectangle;
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::metadata::Metadata;
@@ -118,6 +119,22 @@ pub(in crate::formats) trait Reader: Sized {
         picture: Picture,
         cipher: Cipher,
     ) -> Result<Metadata>;
+
+    /// Where the visible image lies in the file's raw data, whose size its
+    /// [`metadata`](Self::metadata) gives as the image size: the default
+    /// crop `standard` holds, or else one the MakerNote records. The
+    /// default is for a MakerNote that records none.
+    ///
+    /// # Errors
+    ///
+    /// `Io` when the reader fails.
+    fn raw_crop<R: Read + Seek>(
+        &self,
+        _src: &mut Source<R>,
+        standard: &Standard,
+    ) -> Result<Option<Rectangle>> {
+        Ok(standard.default_crop)
+    }
 
     /// Where the MakerNote's own preview is, as a candidate for the shared
     /// finder. `None`, the default, for a MakerNote that holds no preview

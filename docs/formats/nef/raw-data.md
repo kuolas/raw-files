@@ -32,9 +32,14 @@ files.
 files of the raw.pixls.us collection. The script is my own, kept outside
 the repository. It read each file's raw IFD, the first four bytes
 of its raw data, and the MakerNote's compression, size and black level
-tags. No strip was decoded, so a fact about the samples themselves still
-rests on the sources. "The 289 files" below are these. A count of my own
-files says so.
+tags. "The 289 files" below are these. A count of my own files says so.
+
+**What was decoded.** raw-files decodes one layout, the
+[14-bit samples in 16-bit words](#14-bit-samples-in-16-bit-words) of 16
+of the 289 files. I compared every sample with what LibRaw 0.22.3's
+`unprocessed_raw` writes for the same file, run by hand as a program. For
+every other layout, a fact about the samples themselves still rests on
+the sources.
 
 **License hygiene.** The decoders read for this page are under dcraw's own
 license, LGPL-2.1 or CDDL-1.0 (LibRaw), and LGPL-2.1 (rawspeed, rawler,
@@ -257,8 +262,9 @@ Notes on the rows:
 NEFCompression is 13 or 14, and on no other. All 28 carry TIFF
 Compression 34713, as the Huffman files do. The sizes of the other rows
 are the files' own, where the table names files. **[F]** How the samples
-lie inside each layout comes from other programs' source alone. It waits
-for a decoded sample before it is coded (see
+lie inside a layout is confirmed for 16-bit words alone. For the others
+it comes from other programs' source, and waits for a decoded sample
+before it is coded (see
 [open-questions.md](open-questions.md#2-facts-to-establish-from-sample-files)).
 
 ### Disagreements
@@ -644,7 +650,7 @@ orders exist; never assume one without evidence. [1][3][11][14]
 | 12-bit packed, big-endian | `p0 = b0<<4 \| b1>>4`, `p1 = (b1&15)<<8 \| b2` | 1.5 W | the 16 big-endian DSLRs of [Many strips](#many-strips) | **[S]**; stride and bodies **[F]** |
 | 12-bit packed, little-endian | `p0 = b0 \| (b1&15)<<8`, `p1 = b1>>4 \| b2<<4` | 1.5 W on the D4S, D500, D810, D850, Z 7, Z 7II and Z fc; ceil16(1.5 W) on the D6, Z 6 and Z 6II | the ten bodies of NEFCompression 6 | **[S]**; stride and bodies **[F]** |
 | 12-bit with pad byte | big-endian as above; a zero pad byte after every 15 data bytes (10 pixels) | 16 per 10 pixels | D100 **[S]**; TIFF Compression 32769 (generic in dcraw) | **[S]** for the layout |
-| 14-bit in 16-bit words | one u16 per pixel in the TIFF byte order | 2 W | big-endian, in many strips: D3, D3S, D3X, D4, D300, D300S, D700, D800, D800E, D5100, Df; little-endian, in one: D4S, D5, D500, D810, D850 | **[S]**; stride and bodies **[F]** |
+| 14-bit in 16-bit words | one u16 per pixel in the TIFF byte order | 2 W | big-endian, in many strips: D3, D3S, D3X, D4, D300, D300S, D700, D800, D800E, D5100, Df; little-endian, in one: D4S, D5, D500, D810, D850 | **[F]** |
 | 14-bit packed | 7 bytes as a 56-bit little-endian integer G; pixel n = `(G >> 14n) & 0x3FFF`, n = 0..3 | ceil16(⌈14W/8⌉) | D6, Z 6, Z 6II, Z 7, Z 7II, Z fc (NEFCompression 10) | **[S]**; stride and bodies **[F]** |
 | 12-bit in 32-bit words | 32-bit little-endian words, 12-bit fields taken from the most significant end | from W | Coolpix NRW: P6000, P7000, P7100, B700, P950, P1000 | **[S]** |
 | 12-bit in 16-bit words | one u16 per pixel, 12 significant bits | 2 W | Coolpix P330, P7700, P7800, A1000 | **[S]**; stride and bodies **[F]** |
@@ -670,8 +676,8 @@ Notes:
   reading of this layout, fixed in 0.22.1. [32] **[P]**
 - **Pad byte.** Each pad byte is zero; dcraw reports an error otherwise.
   [1] **[S]**
-- **14-bit in 16-bit words.** A row is 2W bytes at 14 bits per sample.
-  [11] **[S]** A Z 7II uncompressed file is about 84 MB against 97 MB for
+- **14-bit in 16-bit words.** See
+  [below](#14-bit-samples-in-16-bit-words). A Z 7II uncompressed file is about 84 MB against 97 MB for
   a D850, because the D850 does not pack. [29] **[S]**
 - **14-bit packed stride.** LibRaw's row length can fall short of
   ceil16(⌈14W/8⌉) when W is not a multiple of 4. [3] **[S]** RawTherapee
@@ -686,6 +692,29 @@ Notes:
   header says. [3][1] **[I]**
 - **P7800.** rawler notes the file is little-endian while the data is
   big-endian. [14] **[S]**
+
+### 14-bit samples in 16-bit words
+
+The 16 files are those of BitsPerSample 14 under Compression 1 whose
+data takes 2 · W · H bytes. **[F]**
+
+- **The words** are in the byte order of the file, big-endian on the 11
+  files in many strips and little-endian on the five in one. Read so,
+  every word is below 2^14 but those of one damaged file, below. Read in
+  the other order, more than half of each file's words are above. **[F]**
+- **The rows** run from the top, with no padding, through the strips in
+  the order of their list. Samples read so equal LibRaw's, all of them,
+  on 15 files. On the 16th they differ only in the words out of range.
+  **[F]**
+- **BitsPerSample tells the compact cameras apart.** The Coolpix A1000's
+  file (4337) has the same Compression and the same size, and says 12.
+  Its values go up to 4095. raw-files refuses it until that layout is
+  decoded. **[F]**
+- **A file whose data was never finished.** The D5100's file 1598 ends in
+  1,248 words above 2^14, the last of its last row. 1,234 of them are
+  `FF FF`, as erased flash memory reads. raw-files gives each the value
+  16383, and the image reports them as out of range. LibRaw gives the
+  words as they are, which is the one difference between the two. **[F]**
 
 ### Many strips
 
@@ -988,7 +1017,9 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
   and CFAPattern (0x828E). dcraw and LibRaw read them; rawspeed ignores the
   tag and uses its camera list; rawler uses the tag only to find the IFD.
   [1][11][14] **[S]** Every public file has both but the two
-  [scanner files](#scanner-files). **[F]**
+  [scanner files](#scanner-files). CFAPattern is of type BYTE, but on
+  the NRW files of the Coolpix P330, P340, P6000, P7000, P7100, P7700 and
+  P7800, where it is UNDEFINED. **[F]**
 - **What the tag says**, on the other 287 files: **[F]**
 
   | CFAPattern | Pattern | Files | Bodies |
@@ -1126,7 +1157,8 @@ For the raw sensor data capability: **[I]**
 
 These are also tracked in [open-questions.md](open-questions.md).
 
-- **The samples inside each layout**, which no file has confirmed yet.
+- **The samples inside each layout** but 16-bit words, which no file has
+  confirmed yet.
 - **The D1H's version bytes**, and what the 2110 bytes of the D1X's block
   and the 0x008C blocks that start with 0x49 hold.
 - **NEFCompression 5**: which bodies write it, and whether it is the

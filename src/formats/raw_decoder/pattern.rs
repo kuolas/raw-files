@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The color filter array's pattern, as the raw directory records it.
+
+use std::io::{Read, Seek};
+
+use super::RawDirectory;
+use crate::error::{Error, Result};
+use crate::geometry::Size;
+use crate::io::Source;
+use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
+
+/// The rules of the two tags of the pattern. CFAPattern is BYTEs on every
+/// file measured but the NRW files of seven Coolpix bodies, which write it
+/// as UNDEFINED, such as sample 1425.
+mod rules {
+    use crate::containers::tiff::tags;
+    use crate::containers::tiff::{FieldType, Held, Rule};
+
+    pub(super) const CFA_REPEAT_PATTERN_DIM: Held<[u32; 2]> =
+        Held::new(tags::CFA_REPEAT_PATTERN_DIM, &[FieldType::Short]);
+    pub(super) const CFA_PATTERN: Rule<Vec<u8>> =
+        Rule::new(tags::CFA_PATTERN, &[FieldType::Byte, FieldType::Undefined]);
+}
+
+/// The pattern that CFARepeatPatternDim and CFAPattern of `raw` give: a tile
+/// of so many rows and columns, and the color of each of its places, in
+/// rows from the top. The tile starts at the grid's top-left sample.
+///
+/// The colors are numbered as Exif numbers those of its own CFAPattern
+/// (CIPA DC-008-2026, Table 13): 0 red, 1 green, 2 blue, 3 cyan, 4 magenta,
+/// 5 yellow and 6 white.
+///
+/// # Errors
+///
+/// - `Malformed`, at the directory's offset, when the tile has no rows or no
+///   columns, when there are not as many colors as places, and when a color
+///   has a number above 6;
+/// - `Unsupported` when the directory lacks either tag, or holds it in
+///   another type or count, when a color is white, and when the tile is
+///   larger than [`CfaPattern`] holds. No measured file does any of these
+///   in a layout the crate decodes;
+/// - `Io` when the reader fails.
+pub(in crate::formats) fn read<R: Read + Seek>(
+    src: &mut Source<R>,
+    raw: &RawDirectory,
+) -> Result<CfaPattern> {
+    let malformed = |message| Error::malformed(message, raw.ifd.offset());
+    let tile = raw.ifd.held(rules::CFA_REPEAT_PATTERN_DIM);
+    let codes = raw.ifd.get(src, rules::CFA_PATTERN)?;
+    let (Some([height, width]), Some(codes)) = (tile, codes) else {
+        return Err(Error::unsupported(
+            "the raw data records no color filter pattern that raw-files reads",
+        ));
+    };
+    let size = Size { width, height };
+    if size.area() == 0 || u64::try_from(codes.len()) != Ok(size.area()) {
+        return Err(malformed(
+            "the raw data's color filter pattern has not one color for each place",
+        ));
+    }
+    let colors: Vec<CfaColor> = codes
+        .into_iter()
+        .map(|code| match code {
+            0 => Ok(CfaColor::Red),
+            1 => Ok(CfaColor::Green),
+            2 => Ok(CfaColor::Blue),
+            3 => Ok(CfaColor::Cyan),
+            4 => Ok(CfaColor::Magenta),
+            5 => Ok(CfaColor::Yellow),
+            6 => Err(Error::unsupported(
+                "the raw data's color filter pattern has a white filter, \
+                 which this version does not read",
+            )),
+            _ => Err(malformed(
+                "the raw data's color filter pattern has a color of no known number",
+            )),
+        })
+        .collect::<Result<_>>()?;
+    CfaPattern::new(size, &colors).map_err(|_| {
+        Error::unsupported("the raw data's color filter pattern is larger than this version reads")
+    })
+}

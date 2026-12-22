@@ -42,7 +42,8 @@ use crate::raw_image::RawImage;
 /// bytes are read only when asked for. So showing a preview costs the
 /// opening plus that preview, whether the file is on a disk, on a network
 /// share or in memory. Any other value of an entry is read when
-/// [`read_value`](Self::read_value) asks for it.
+/// [`read_value`](Self::read_value) asks for it. The raw data is read and
+/// decoded only by [`read_raw_image`](Self::read_raw_image).
 ///
 /// `R` is any reader that can seek: a [`File`] from [`open`](Self::open),
 /// a `Cursor<&[u8]>` from [`from_bytes`](Self::from_bytes), or anything
@@ -641,20 +642,66 @@ impl<R: Read + Seek> CameraFile<R> {
     /// costs nothing else: the previews and the metadata were read when the
     /// file was opened.
     ///
+    /// This version decodes one layout, uncompressed samples of 14 bits,
+    /// each in a 16-bit word. Many Nikon DSLRs and Sony bodies write it, and
+    /// the DSC-R1 in its SR2 files. The image is a
+    /// [`Mosaic`](crate::Mosaic) with its pattern, and with the place of the
+    /// picture when the file records one. Its levels and its gains are
+    /// `None`: they are not read yet.
+    ///
+    /// The image holds every sample that decoded soundly. A damaged file may
+    /// give one with samples that did not, which
+    /// [`RawImage::damage`] counts. A program that wants only whole images
+    /// checks it.
+    ///
+    /// Each call reads and decodes the whole raw data again, tens of
+    /// megabytes of it, so a program keeps the image.
+    ///
     /// # Errors
     ///
     /// - [`Unsupported`](crate::ErrorKind::Unsupported) if the raw data is
     ///   stored in a way this version does not decode. The error's text
-    ///   names the way. No layout is decoded yet.
+    ///   names the way.
     /// - [`Malformed`](crate::ErrorKind::Malformed) if what the file says
-    ///   of its raw data is wrong: no width or height, or a strip that runs
-    ///   past the end of the file.
-    /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if the list of
-    ///   the raw data's strips is longer than [`Limits::max_value_bytes`].
+    ///   of its raw data is wrong: no width or height, a strip that runs
+    ///   past the end of the file, or a pattern that contradicts itself.
+    /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if the samples
+    ///   take more than [`Limits::max_raw_image_bytes`], before anything is
+    ///   allocated, or more memory than the platform can give. Also if the
+    ///   list of the raw data's strips is longer than
+    ///   [`Limits::max_value_bytes`], or if a cap on the directories left out
+    ///   the one that describes the raw data.
     /// - [`Io`](crate::ErrorKind::Io) if the reader fails.
+    ///
+    /// # Examples
+    ///
+    /// Read the raw data, and say what a file gives in its place:
+    ///
+    /// ```no_run
+    /// use raw_files::{CameraFile, ErrorKind, RawImage};
+    ///
+    /// fn main() -> raw_files::Result<()> {
+    ///     let file = CameraFile::open("DSC00001.ARW")?;
+    ///     match file.read_raw_image() {
+    ///         Ok(Some(RawImage::Mosaic(mosaic))) => {
+    ///             println!("{} samples, {}", mosaic.size(), mosaic.pattern());
+    ///             if let Some(damage) = mosaic.damage() {
+    ///                 println!("{} are damaged", damage.out_of_range_samples());
+    ///             }
+    ///         }
+    ///         Ok(Some(image)) => println!("{}, no mosaic", image.size()),
+    ///         Ok(None) => println!("a picture, with no raw data"),
+    ///         Err(err) if err.kind() == ErrorKind::Unsupported => {
+    ///             println!("only the previews: {err}");
+    ///         }
+    ///         Err(err) => return Err(err),
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
     pub fn read_raw_image(&self) -> Result<Option<RawImage>> {
         match &self.raw {
-            Some(raw) => raw.read(&mut self.source()).map(Some),
+            Some(raw) => raw.read(&mut self.source(), &self.limits).map(Some),
             None => Ok(None),
         }
     }

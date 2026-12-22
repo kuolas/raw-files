@@ -181,6 +181,16 @@ pub(crate) const JPEG_INTERCHANGE_FORMAT_LENGTH: u16 =
 /// written here.
 pub(crate) const XMP: u16 = 0x02BC;
 
+/// How many rows and columns the pattern of the color filter array repeats
+/// after (CFARepeatPatternDim), as two SHORTs, read from the IFD of the raw
+/// data. TIFF/EP names it, whose tags [`crate::tags`] does not list.
+pub(crate) const CFA_REPEAT_PATTERN_DIM: u16 = 0x828D;
+
+/// The color of each place of that pattern (CFAPattern), as one byte each,
+/// in rows from the top, read from the IFD of the raw data. TIFF/EP names
+/// it too. Exif's own CFAPattern is another tag, 0xA302.
+pub(crate) const CFA_PATTERN: u16 = 0x828E;
+
 /// The IIM block a TIFF file embeds, read from IFD0: XMP Part 3's "IPTC
 /// dataset" tag (Table 12, p. 19), whose value is the block's bytes, of
 /// whatever type it is written. [`crate::tags`] has no constant for it,
