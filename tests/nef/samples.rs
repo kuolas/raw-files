@@ -9,8 +9,8 @@ use raw_files::Orientation;
 
 use crate::support::samples::{Jpeg, Rgb8, Sample};
 
-// Real files, downloaded: 35 NEF files of raw.pixls.us, all CC0, the
-// three of the Z 9, one per compression mode, and 32 files of 25 other
+// Real files, downloaded: 37 NEF files of raw.pixls.us, all CC0, the
+// three of the Z 9, one per compression mode, and 34 files of 27 other
 // Nikon bodies. They are listed with their hashes in `tests/samples.tsv`;
 // `scripts/fetch-samples.sh` downloads them. They are too large to commit,
 // so a test whose file is absent says so and passes: the suite runs
@@ -127,12 +127,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
     },
 ];
 
-/// The samples of 25 other bodies, from the D1H of 2001 to the Z5II of
+/// The samples of 27 other bodies, from the D1H of 2001 to the Z5II of
 /// 2025, each with the previews the reader finds in it, smallest first.
 /// They are the MakerNote's JPEG; the largest JPEG, in SubIFD0, on every
 /// file but the D1H's, the D1X's, the D100's and the E5700's; a JPEG 1080
 /// pixels high in SubIFD2 on the D750, D810, D850, D780, D5600, Z 6, Z f,
-/// Z6III, Z5II, Z50II, D5, Z 30 and Z fc; and a 160 by 120 JPEG in IFD0 on
+/// Z6III, Z5II, Z50II, D5, D4S, Z 30 and Z fc; and a 160 by 120 JPEG in IFD0 on
 /// the Z f, the Z6III, the Z5II, the Z50II and the P7800. The tables were
 /// made from a walk of each file's IFDs and MakerNote, by the reader's
 /// rules. The one JPEG of the D1H and of the D1X is in a MakerNote of the
@@ -1084,6 +1084,65 @@ pub(crate) const OTHER_SAMPLES: &[Sample] = &[
                 height: 3712,
                 offset: 1_348_608,
                 len: 2_827_393,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // D5100, 14-bit uncompressed in many strips (raw.pixls.us 1598)
+    Sample {
+        file: "nikon-d5100-14bit-uncompressed.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 110_800,
+            },
+            Jpeg {
+                width: 570,
+                height: 375,
+                offset: 16_620,
+                len: 94_160,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 4928,
+                height: 3264,
+                offset: 173_184,
+                len: 1_325_152,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // D4S, 14-bit uncompressed in one strip (raw.pixls.us 2224)
+    Sample {
+        file: "nikon-d4s-14bit-uncompressed.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 171_820,
+            },
+            Jpeg {
+                width: 640,
+                height: 424,
+                offset: 44_124,
+                len: 127_678,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1620,
+                height: 1080,
+                offset: 229_888,
+                len: 819_269,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 4928,
+                height: 3280,
+                offset: 1_049_600,
+                len: 980_885,
                 after_eoi: 0,
             },
         ],
