@@ -121,3 +121,29 @@ fn point_prints_x_then_y_in_parentheses() {
     assert_eq!(Point { x: 0, y: 0 }.to_string(), "(0, 0)");
     assert_eq!(Point { x: 1, y: u32::MAX }.to_string(), "(1, 4294967295)");
 }
+
+/// A rectangle of `width` by `height` whose top-left corner is at `x`, `y`.
+fn rectangle(x: u32, y: u32, width: u32, height: u32) -> Rectangle {
+    Rectangle {
+        top_left: Point { x, y },
+        size: size(width, height),
+    }
+}
+
+#[test]
+fn rectangles_order_by_corner_then_by_size() {
+    // By the corner first, however large the rectangle...
+    assert!(rectangle(1, 9, 100, 100) < rectangle(2, 0, 1, 1));
+    // ...then by the size at the same corner.
+    assert!(rectangle(1, 2, 3, 9) < rectangle(1, 2, 4, 1));
+    assert_eq!(rectangle(1, 2, 3, 4), rectangle(1, 2, 3, 4));
+    assert_ne!(rectangle(1, 2, 3, 4), rectangle(3, 4, 1, 2));
+}
+
+#[test]
+fn a_rectangle_prints_its_size_and_its_corner() {
+    assert_eq!(
+        rectangle(12, 8, 7008, 4672).to_string(),
+        "7008x4672 at (12, 8)"
+    );
+}

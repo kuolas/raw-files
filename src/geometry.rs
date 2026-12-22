@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Sizes and positions in pixels.
+//! Sizes, positions and rectangles in pixels.
 
 use std::fmt;
 
@@ -150,6 +150,54 @@ impl fmt::Display for Point {
     /// Writes `x`, then `y`, in parentheses: `(4128, 2752)`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "({}, {})", self.x, self.y)
+    }
+}
+
+/// A rectangle on an image, in pixels: where its top-left corner lies and
+/// how large it is, on the image as stored in the file, before any
+/// [`Orientation`](crate::Orientation) is applied.
+///
+/// The corner is a [`Point`], so it counts from the image's top-left. The
+/// rectangle covers `size.width` columns from column `top_left.x` on, and
+/// `size.height` rows from row `top_left.y` on.
+///
+/// Rectangles order by their corner, then by their size, so that they can
+/// key a map or be sorted; that order is only a convention.
+///
+/// As text ([`Display`](fmt::Display)), a rectangle is its size and its
+/// corner, `8640x5760 at (12, 12)`.
+///
+/// Its fields are public. There is no `Default`: a rectangle of 0 × 0
+/// covers nothing.
+///
+/// # Examples
+///
+/// The rows and the columns of a stored image that a rectangle covers:
+///
+/// ```
+/// use raw_files::{Point, Rectangle, Size};
+///
+/// let picture = Rectangle {
+///     top_left: Point { x: 12, y: 8 },
+///     size: Size { width: 7008, height: 4672 },
+/// };
+/// let columns = picture.top_left.x..picture.top_left.x + picture.size.width;
+/// let rows = picture.top_left.y..picture.top_left.y + picture.size.height;
+/// assert_eq!((columns, rows), (12..7020, 8..4680));
+/// assert_eq!(picture.to_string(), "7008x4672 at (12, 8)");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Rectangle {
+    /// The top-left corner: the first column and the first row covered.
+    pub top_left: Point,
+    /// How many columns and rows the rectangle covers.
+    pub size: Size,
+}
+
+impl fmt::Display for Rectangle {
+    /// Writes the size, then the corner: `8640x5760 at (12, 12)`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} at {}", self.size, self.top_left)
     }
 }
 

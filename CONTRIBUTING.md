@@ -297,9 +297,9 @@ Before a release, go through three things.
      docs of `CameraSettings` give the rule (C-CUSTOM-TYPE);
    - a record that may be empty has no separate builder type: its `with_…`
      methods build it from `default()`, as ADR009 says (C-BUILDER);
-   - `Size`, `Point`, `Rational`, `SignedRational`, `FirmwareVersion` and
-     `IimKey` have public fields: each is a small fixed value, as ADR009
-     says (C-STRUCT-PRIVATE);
+   - `Size`, `Point`, `Rectangle`, `Rational`, `SignedRational`,
+     `FirmwareVersion` and `IimKey` have public fields: each is a small
+     fixed value, as ADR009 says (C-STRUCT-PRIVATE);
    - the license is the GPL-3.0-or-later, not a permissive one, as the
      [README](README.md#license) and the record on the license say
      (ADR002, C-PERMISSIVE).
