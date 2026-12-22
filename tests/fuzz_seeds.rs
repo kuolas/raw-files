@@ -58,7 +58,7 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
-use raw_files::{CameraFile, MenuItem, MenuSettingOrigin, PreviewFormat};
+use raw_files::{CameraFile, MenuItem, MenuSettingOrigin, PreviewFormat, RawImage};
 
 use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
@@ -80,7 +80,8 @@ use support::nef::{
 };
 use support::nikon_codes::{AFTER_SPLIT_12, LOSSLESS_14, LOSSY_12, block, encode, lossless_block};
 use support::nikon_tiff::nikon_tiff;
-use support::tiff_builder::{ORDERS, Order, TiffBuilder};
+use support::sony_private::{EncryptedBlock, KEY};
+use support::tiff_builder::{ORDERS, Order, SHORT, SSHORT, TiffBuilder};
 use support::{iim_blocks, xmp_packets};
 
 /// The picture's size in the TIFF picture's seed: 16 by 10 pixels, 480
@@ -255,9 +256,10 @@ fn photoshop_seeds() -> Vec<(String, Vec<u8>)> {
 /// Tiny raw files as starting inputs for the `raw_image` target: each file
 /// name with the bytes of the file. They hold 14-bit samples in 16-bit
 /// words, in each byte order and from one strip or several, with a crop of
-/// each maker's, and one has words out of range. Two record what develops
-/// the samples: a black level with gains from ColorBalance, and gains from
-/// WB_RBLevels.
+/// each maker's, and one has words out of range. Three record what develops
+/// the samples: a Nikon black level with gains from ColorBalance, Nikon gains
+/// from WB_RBLevels, and Sony's levels and gains from its encrypted
+/// directory.
 fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
     let samples: Vec<u16> = (0..24).map(|i| i * 641 + 5).collect();
     let mut damaged = samples.clone();
@@ -315,7 +317,26 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
         let levels = [(424, 256), (437, 256), (256, 256), (256, 256)];
         builder.rational(makernote, 0x000C, &levels);
     });
+    let sony_levels = RawFile {
+        encrypted: Some(EncryptedBlock::new(
+            4098,
+            KEY,
+            &[
+                (0x7310, SHORT, &[512; 4]),
+                (0x7313, SSHORT, &[2516, 1024, 1024, 1600]),
+                (0x787F, SHORT, &[15360; 3]),
+            ],
+        )),
+        ..arw.clone()
+    }
+    .build_with(|builder, raw| {
+        builder
+            .short(raw, 0xC61D, &[16383])
+            .long(raw, 0xC61F, &[1, 1])
+            .long(raw, 0xC620, &[2, 4]);
+    });
     [
+        ("sony-levels.arw", sony_levels),
         ("nikon-levels-color-balance.nef", levels),
         ("nikon-levels-wb-rb.nef", wb_rb_levels),
         ("nikon-lossless.nef", lossless.build()),
@@ -552,6 +573,11 @@ fn every_raw_image_seed_decodes() {
             !name.ends_with("sr2"),
             "{name}"
         );
+        let RawImage::Mosaic(mosaic) = image else {
+            panic!("{name}: no mosaic");
+        };
+        let gains = mosaic.white_balance_gains();
+        assert_eq!(gains.is_some(), name.contains("levels"), "{name}");
     }
 }
 
