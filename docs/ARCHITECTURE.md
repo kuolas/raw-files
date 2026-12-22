@@ -180,7 +180,7 @@ through a re-export. A cell may leave out:
 | `src/value_error.rs` | `ValueError`: why a function refused its arguments, one variant per rule, each with a lowercase text that `Display` writes. | — |
 | `src/limits.rs` | `Limits`: the caps on what a file can make the library walk or allocate. | — |
 | `src/orientation.rs` | `Orientation`: what a viewer must do to the stored pixels to show the image upright, from the Exif tag's eight values. | — |
-| `src/geometry.rs` | `Size`, `Point` and `Rectangle`, in pixels as stored: a width and height, a position from the left and top, a corner with a size, and whether two sizes have one shape. | — |
+| `src/geometry.rs` | `Size`, `Point` and `Rectangle`, in pixels as stored: a width and height, a position from the left and top, a corner with a size, whether two sizes have one shape, and whether a rectangle lies in a grid. | — |
 | `src/text.rs` | The rules of text that values in several folders share: a text cleaned, cut at its first NUL with the spaces at either end dropped, from a `str` or from bytes; and XML's white space. | — |
 | `src/datetime.rs` | `DateTime`: the time a camera's clock showed, always a real date and time, with the fraction of a second and the UTC offset when recorded; read from Exif's texts, GPS's fields, an XMP date or IIM's date and time. | `value_error`, `text` (for `trim` and XML's white space) |
 | `src/rational.rs` | `Rational` and `SignedRational`: a fraction exactly as the file stored it, with its reduction to lowest terms and its value as a decimal. | `value_error` |
@@ -212,7 +212,7 @@ through a re-export. A cell may leave out:
 | `src/metadata/location.rs` | `Location`, `Latitude`, `Longitude`, `Altitude`, `Direction` and `North`: where a picture was taken, as the file records it, built through checked constructors. | `datetime`, `rational`, `value_error` |
 | `src/metadata/menu_settings.rs` | `MenuSettings`, `MenuSetting`, `MenuSettingOrigin`, `MenuItem` and `Menu`: the settings of a camera's menus, one per item, each the number the file records, the place of the file it comes from and its name in the maker's words, in the order of the notes on menu settings; built through `with_setting`. | — |
 | `src/preview.rs` | `Preview` and `PreviewFormat`: one preview in a file, with its byte range, size, format and orientation, and the choice among previews by size. | `geometry`, `orientation` |
-| `src/raw_image.rs` | The raw image's module: the samples a file stores as its raw data, with what the file says about them. | the files of `raw_image/` |
+| `src/raw_image.rs` | The raw image's module: the samples a file stores as its raw data, with what the file says about them, and the one test for the place of the picture in it. | the files of `raw_image/`, `geometry`, `value_error` |
 | `src/raw_image/samples.rs` | `Samples`: the samples of a raw image in a vector of their kind, and the check that they fill a grid. | `geometry`, `value_error` |
 | `src/raw_image/plane.rs` | `Plane`: one grid of samples with its size. | `raw_image/samples.rs`, `geometry`, `value_error` |
 | `src/raw_image/tile.rs` | `Tile`: the few values that repeat over a grid, for the types that hold one. | `geometry`, `value_error` |
@@ -220,6 +220,7 @@ through a re-export. A cell may leave out:
 | `src/raw_image/black_levels.rs` | `BlackLevels`: the black level at each place of the grid, as a tile. | `raw_image/tile.rs`, `geometry`, `value_error` |
 | `src/raw_image/white_balance_gains.rs` | `WhiteBalanceGains`: the gain of each color, which balances the white. | `raw_image/cfa_pattern.rs`, `value_error` |
 | `src/raw_image/raw_damage.rs` | `RawDamage`: how many samples did not decode soundly, and where in the file the damage starts. | `value_error` |
+| `src/raw_image/mosaic.rs` | `Mosaic`: the samples behind a color filter array, with the depth, pattern, crop, levels, gains and damage. | `raw_image.rs`, `raw_image/samples.rs`, `raw_image/cfa_pattern.rs`, `raw_image/black_levels.rs`, `raw_image/white_balance_gains.rs`, `raw_image/raw_damage.rs`, `geometry`, `value_error` |
 | `src/entries.rs` | `Directory`, `Entry`, `Value` and `Entries`: the raw view, every entry of every TIFF directory a file holds, as recorded, with its value decoded on request, and each directory left out as a `SkippedDirectory`. | `containers`, `io`, `error`, `rational`, `text` (for `clean_lossy`) |
 | `src/entries/display.rs` | `ValueDisplay`: the short form of a `Value` that `Value::display` gives, cut after a few values. | `entries`, `text` (for `trim`) |
 | `src/entries/names.rs` | The name of an entry's tag, from the table of `tags` for its kind of directory. | `entries`, `tags` |
