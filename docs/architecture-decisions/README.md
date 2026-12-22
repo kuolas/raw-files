@@ -34,6 +34,7 @@ Kuolas, who maintains raw-files.
 | [ADR023](adr023-every-entry-a-file-records.md) | Every entry a file records | Accepted |
 | [ADR024](adr024-xmp-and-iptc.md) | XMP and IPTC | Accepted |
 | [ADR025](adr025-enciphered-and-encrypted-blocks.md) | Enciphered and encrypted blocks | Accepted |
+| [ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md) | Raw sensor data as the file stores it | Accepted |
 
 ## When to write one
 
