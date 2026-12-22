@@ -44,7 +44,7 @@ and runs none of them.
 | `every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg`, in `tests/local_corpus/main.rs` | Runs the reader over a folder of your own camera files | As [the local corpus test](#the-local-corpus-test) says |
 | `write_fuzz_seeds`, in `src/containers/tiff/tests.rs` | Writes the seeds of the `tiff_walk` fuzz target again | `cargo test write_fuzz_seeds -- --ignored` |
 | `write_fuzz_seeds`, in `src/containers/jpeg/tests.rs` | Writes the seeds of the `jpeg_probe` fuzz target again | The same command |
-| `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
+| `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `raw_image`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/cipher/tests.rs` | Writes the seeds of the `decipher` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_settings/tests.rs` | Writes the seeds of the `menu_settings` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_block/tests.rs` | Writes the seeds of the `menu_block` fuzz target again | The same command |
@@ -201,20 +201,21 @@ rustup toolchain install nightly
 cargo install cargo-fuzz
 ```
 
-There are eleven targets:
+There are twelve targets:
 
 | Target | What it reads | Its seeds |
 |---|---|---|
 | `tiff_walk` | The input as a TIFF file: the header, the walk, and every value of every IFD found | `fuzz/seeds/tiff_walk` |
 | `jpeg_probe` | The search for a JPEG preview's frame header | `fuzz/seeds/jpeg_probe` |
 | `jpeg_segments` | The input as a JPEG file: the walk over its segments, the TIFF structure of its Exif segment with every value in it, the index of its MPF segment, and its segments of Photoshop's image resources joined and walked | `fuzz/seeds/jpeg_segments` |
-| `open` | The input opened as a caller would: its metadata, its focus points and layout placed on a preview, every preview, and every entry of its directories with its value, deciphered where its maker hides it | `fuzz/seeds/open`, `fuzz/seeds/tiff_walk` and `fuzz/seeds/jpeg_segments` |
+| `open` | The input opened as a caller would: its metadata, its focus points and layout placed on a preview, every preview, every entry of its directories with its value, deciphered where its maker hides it, and its raw data | `fuzz/seeds/open`, `fuzz/seeds/tiff_walk` and `fuzz/seeds/jpeg_segments` |
 | `xmp` | The input as an XMP packet: the XML reader, the RDF walk, and every value at every depth through each getter | `fuzz/seeds/xmp` |
 | `iim` | The input as an IIM block: the dataset reader, every dataset looked up, and every IPTC Core value | `fuzz/seeds/iim` |
 | `photoshop` | The input as a list of Photoshop's image resources: the walk that finds the IIM block, then the block read as `iim` reads one | `fuzz/seeds/photoshop` |
 | `decipher` | The input deciphered whole by Sony's cipher, then split into a Nikon file's clues and records: the key searched for, and each record decrypted with it | `fuzz/seeds/decipher` |
 | `menu_settings` | The input as Nikon's plain record of menu settings, 0x004E: a first byte that picks the body and the byte order, then the head and the records, each setting named for that body | `fuzz/seeds/menu_settings` |
 | `menu_block` | The input as a Z body's decrypted menu block: a first byte that picks the layout and which plain values the file records, seven bytes of plain values, then the block, checked and read | `fuzz/seeds/menu_block` |
+| `raw_image` | The raw data of the input, opened as a camera file under a lower cap on a raw image: the layout, the pattern and every sample, with the image checked against what its docs promise | `fuzz/seeds/raw_image` |
 | `raw_image_values` | No file: the input as the numbers a program builds a raw image from, each value that is accepted read back, and checked against the main rules of its docs | none, since any bytes build values |
 
 The seeds are a few valid files, committed in
@@ -236,7 +237,7 @@ committed, and libFuzzer refuses to start when it does not exist, hence
 the `mkdir`. The directories after it hold the seeds it starts from.
 The targets `jpeg_probe`, `xmp`, `iim` and `photoshop` run the same
 way, each with its name in place of `tiff_walk` throughout. So do
-`decipher`, `menu_settings` and `menu_block`. `raw_image_values` runs the
+`decipher`, `menu_settings`, `menu_block` and `raw_image`. `raw_image_values` runs the
 same way without the last directory, since it has no seeds. The other two:
 
 ```sh
@@ -302,7 +303,7 @@ must be present and is read. It keeps the files in a cache of their
 own, which its weekly run keeps from expiring. It is not a required
 check.
 
-`fuzz.yml` runs the four fuzz targets for ten minutes each, twice a
+`fuzz.yml` runs every fuzz target for ten minutes, twice a
 week and on request, started by hand from the Actions tab. It runs the
 commands above, with `-max_total_time=600`. It keeps the corpus each
 run found in the Actions cache for the next run. It uploads any failing

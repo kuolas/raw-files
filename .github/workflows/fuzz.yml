@@ -64,6 +64,8 @@ jobs:
             seeds: fuzz/seeds/menu_settings
           - target: menu_block
             seeds: fuzz/seeds/menu_block
+          - target: raw_image
+            seeds: fuzz/seeds/raw_image
           # Any bytes build values, so it needs no seed.
           - target: raw_image_values
             seeds: ""

@@ -113,6 +113,13 @@ me, Alvaro Kuolas, who maintains raw-files, as
   of odd length, and two blocks one after the other, as joined segments
   hold them.
 
+- `raw_image/` seeds the `raw_image` target with tiny raw files built in
+  code by
+  [`tests/support/built_raw.rs`](../../tests/support/built_raw.rs), five
+  in all. Each holds 24 samples of 14 bits in 16-bit words: a Nikon file
+  in each byte order, one whose last two words are out of range, a Sony
+  file, and one with the big-endian words of an SR2.
+
 The files are generated from the fixtures in
 `src/containers/tiff/tests.rs`, the stubs in
 `src/containers/jpeg/tests.rs` and the integration tests' fixtures, built in
@@ -122,6 +129,7 @@ readers of menu settings, never edited by hand, and a test for each folder
 (`the_fuzz_seeds_match_the_fixtures`, `the_jpeg_fuzz_seeds_match_the_stubs`,
 `the_jpeg_segments_fuzz_seeds_match_the_fixtures`,
 `the_open_fuzz_seeds_match_the_fixtures`,
+`the_raw_image_fuzz_seeds_match_the_files`,
 `the_xmp_fuzz_seeds_match_the_packets`,
 `the_iim_and_photoshop_fuzz_seeds_match_the_blocks`,
 `the_decipher_fuzz_seeds_match_the_records`,

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop`
-//! fuzz targets, written from the integration tests' fixtures: the RAW
+//! The seeds of the `open`, `jpeg_segments`, `raw_image`, `xmp`, `iim` and
+//! `photoshop` fuzz targets, written from the integration tests' fixtures: the RAW
 //! files into `fuzz/seeds/open/`, the JPEG files into
-//! `fuzz/seeds/jpeg_segments/`, the XMP packets into `fuzz/seeds/xmp/`,
+//! `fuzz/seeds/jpeg_segments/`, the tiny raw files into
+//! `fuzz/seeds/raw_image/`, the XMP packets into `fuzz/seeds/xmp/`,
 //! the IIM blocks into `fuzz/seeds/iim/` and the lists of Photoshop's
 //! image resources into `fuzz/seeds/photoshop/`.
 //!
@@ -27,14 +28,18 @@
 //!   three NEF files and frames 4, 42 and 49 of the D600 session; for
 //!   `jpeg_segments`, the Z 9's four JPEG files and frame 4's JPEG.
 //!
+//! The `raw_image` target starts from the raw files of
+//! `tests/support/built_raw.rs`, one for each layout that is decoded and one
+//! for each way its data can be damaged.
+//!
 //! The `xmp` target starts from the packets of `tests/support/xmp_packets.rs`:
 //! one of each form a value takes, one of the XML features the reader
 //! reads, and three in the shapes measured files show. The `iim` and
 //! `photoshop` targets start from the blocks and resource lists of
 //! `tests/support/iim_blocks.rs`.
 //!
-//! [`open_seeds`], [`jpeg_segments_seeds`], [`xmp_seeds`], [`iim_seeds`]
-//! and [`photoshop_seeds`] list them. The `open` target
+//! [`open_seeds`], [`jpeg_segments_seeds`], [`raw_image_seeds`],
+//! [`xmp_seeds`], [`iim_seeds`] and [`photoshop_seeds`] list them. The `open` target
 //! takes the `jpeg_segments` seeds too, as JPEG files are something it
 //! must open, and reaches the Nikon and Sony MakerNote readers through
 //! them.
@@ -44,6 +49,7 @@
 //! theirs. The ignored test `write_fuzz_seeds` regenerates the files after
 //! a fixture changes, and `the_open_fuzz_seeds_match_the_fixtures`,
 //! `the_jpeg_segments_fuzz_seeds_match_the_fixtures` and
+//! `the_raw_image_fuzz_seeds_match_the_files`,
 //! `the_xmp_fuzz_seeds_match_the_packets` and
 //! `the_iim_and_photoshop_fuzz_seeds_match_the_blocks` fail when a file
 //! is missing or has gone stale.
@@ -57,6 +63,7 @@ use raw_files::{CameraFile, MenuItem, MenuSettingOrigin, PreviewFormat};
 use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
 };
+use support::built_raw::{MadeBy, RawFile, words};
 use support::fixtures::{
     D600_FRAME_4_JPEG, Z9_1X1, Z9_16X9_JPEG, Z9_DX, Z9_DX_JPEG, Z9_FX_JPEG, Z9_PINPOINT,
     Z9_PINPOINT_JPEG, d600_frame, read_fixture,
@@ -244,6 +251,52 @@ fn photoshop_seeds() -> Vec<(String, Vec<u8>)> {
     ]
 }
 
+/// Tiny raw files as starting inputs for the `raw_image` target: each file
+/// name with the bytes of the file. They hold 14-bit samples in 16-bit
+/// words, in each byte order and from one strip or several, with a crop of
+/// each maker's, and one has words out of range.
+fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
+    let samples: Vec<u16> = (0..24).map(|i| i * 641 + 5).collect();
+    let mut damaged = samples.clone();
+    damaged[22..].fill(u16::MAX);
+    let strips = |order, samples: &[u16]| -> Vec<Vec<u8>> {
+        samples
+            .chunks(12)
+            .map(|strip| words(order, strip))
+            .collect()
+    };
+    let nikon = |order, samples: &[u16]| RawFile {
+        made_by: MadeBy::Nikon {
+            crop_area: Some([1, 1, 2, 4]),
+        },
+        ..RawFile::nikon(order, (4, 6), strips(order, samples))
+    };
+    let sr2 = RawFile {
+        model: "DSC-R1",
+        ..RawFile::sony((4, 6), vec![words(Order::Big, &samples)])
+    };
+    let arw = RawFile::sony((4, 6), vec![words(Order::Little, &samples)]);
+    [
+        ("nikon-words-le.nef", nikon(Order::Little, &samples).build()),
+        ("nikon-words-be.nef", nikon(Order::Big, &samples).build()),
+        (
+            "nikon-words-damaged.nef",
+            nikon(Order::Big, &damaged).build(),
+        ),
+        (
+            "sony-words.arw",
+            arw.build_with(|builder, raw| {
+                builder
+                    .long(raw, 0xC61F, &[1, 1])
+                    .long(raw, 0xC620, &[2, 4]);
+            }),
+        ),
+        ("sony-sr2-words.sr2", sr2.build()),
+    ]
+    .map(|(name, bytes)| (name.to_owned(), bytes))
+    .to_vec()
+}
+
 /// The XMP packets as starting inputs for the `xmp` target: each file
 /// name with the packet's bytes.
 fn xmp_seeds() -> Vec<(String, Vec<u8>)> {
@@ -283,7 +336,8 @@ fn seeds_dir(target: &str) -> PathBuf {
 }
 
 /// Writes the fixtures to `fuzz/seeds/open/`, the JPEG files to
-/// `fuzz/seeds/jpeg_segments/`, the XMP packets to `fuzz/seeds/xmp/`, the
+/// `fuzz/seeds/jpeg_segments/`, the tiny raw files to
+/// `fuzz/seeds/raw_image/`, the XMP packets to `fuzz/seeds/xmp/`, the
 /// IIM blocks to `fuzz/seeds/iim/` and the resource lists to
 /// `fuzz/seeds/photoshop/`, where the fuzz targets start from them.
 /// Ignored, as it writes to the source tree; run it after changing a
@@ -295,6 +349,7 @@ fn write_fuzz_seeds() {
     for (target, seeds) in [
         ("open", open_seeds()),
         ("jpeg_segments", jpeg_segments_seeds()),
+        ("raw_image", raw_image_seeds()),
         ("xmp", xmp_seeds()),
         ("iim", iim_seeds()),
         ("photoshop", photoshop_seeds()),
@@ -427,6 +482,30 @@ fn the_menu_block_seed_with_a_failing_block_gives_0x004e_s_list() {
 #[test]
 fn the_jpeg_segments_fuzz_seeds_match_the_fixtures() {
     assert_committed("jpeg_segments", jpeg_segments_seeds());
+}
+
+/// The committed seed files of the `raw_image` target hold the bytes of the
+/// files built for it, so that a changed file cannot leave the fuzzer
+/// starting from a stale one.
+#[test]
+fn the_raw_image_fuzz_seeds_match_the_files() {
+    assert_committed("raw_image", raw_image_seeds());
+}
+
+#[test]
+fn every_raw_image_seed_decodes() {
+    // A seed that is refused would leave the decoder unfuzzed.
+    for (name, bytes) in raw_image_seeds() {
+        let image = CameraFile::from_bytes(&bytes).unwrap().read_raw_image();
+        let image = image.unwrap().unwrap();
+        let damaged = name.contains("damaged");
+        assert_eq!(image.damage().is_some(), damaged, "{name}");
+        assert_eq!(
+            image.default_crop().is_some(),
+            !name.ends_with("sr2"),
+            "{name}"
+        );
+    }
 }
 
 /// The committed seed files of the `xmp` target hold the packets' bytes,
