@@ -22,6 +22,8 @@
 //!   ([`parse_tiff`]), with [`sony`], the reader every format whose files
 //!   carry Sony's MakerNote shares, and Sony's private directory
 //!   ([`private_ifd`]).
+//! - [`raw_layout`] tells how a file lays its raw samples out, when a
+//!   caller asks for them.
 //!
 //! A Sony camera writes its JPEG previews into the IFDs of IFD0's chain,
 //! never into a SubIFD:
@@ -60,6 +62,8 @@
 //! (`docs/formats/arw/container-and-previews.md`, section 1.3). A sample
 //! cited here by number is the file of that number on raw.pixls.us.
 
+pub(super) mod raw_layout;
+
 use std::io::{Read, Seek};
 
 use super::{
@@ -71,6 +75,7 @@ use crate::error::ErrorKind;
 use crate::error::Result;
 use crate::format::Format;
 use crate::formats::makernote::{Reader, sony};
+use crate::formats::raw_decoder::Maker;
 use crate::io::Source;
 use crate::limits::Limits;
 
@@ -223,7 +228,7 @@ fn private_ifd<R: Read + Seek>(
 ///
 /// `Io` when the reader fails.
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
-    parse_tiff::<sony::MakerNote, R>(src, tree, limits, Some(private_ifd))
+    parse_tiff::<sony::MakerNote, R>(src, tree, limits, Some(private_ifd), Maker::Sony)
 }
 
 #[cfg(test)]

@@ -39,6 +39,7 @@ fn handle<R: Read + Seek>(reader: R, previews: Vec<Preview>, limits: Limits) -> 
         metadata: Metadata::default(),
         entries: Entries::new(),
         cipher: Cipher::None,
+        raw: None,
     };
     CameraFile::from_parts(Source::new(reader).unwrap(), Format::Nef, parsed, limits)
 }
@@ -127,6 +128,7 @@ fn metadata_is_the_one_the_reader_found() {
         metadata: metadata.clone(),
         entries: Entries::new(),
         cipher: Cipher::None,
+        raw: None,
     };
     let file = CameraFile::from_parts(
         Source::new(Cursor::new(bytes)).unwrap(),

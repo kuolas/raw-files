@@ -79,7 +79,7 @@ const JPEG: u32 = 7;
 
 /// The PhotometricInterpretation value of a color filter array: raw
 /// sensor data, one color per pixel (CFA, from TIFF/EP).
-const CFA: u32 = 32803;
+pub(super) const CFA: u32 = 32803;
 
 /// The PhotometricInterpretation value of a sequential color filter: raw
 /// data with every color at every pixel, as Sony's pixel-shift ARQ files
@@ -115,10 +115,10 @@ pub(super) const TILE_TAGS: [u16; 4] = [TILE_WIDTH, TILE_LENGTH, TILE_OFFSETS, T
 const UNCOMPRESSED: u32 = 1;
 
 /// The PhotometricInterpretation value of RGB samples.
-const RGB: u32 = 2;
+pub(super) const RGB: u32 = 2;
 
 /// The PhotometricInterpretation value of YCbCr samples.
-const YCBCR: u32 = 6;
+pub(super) const YCBCR: u32 = 6;
 
 /// The bit of NewSubfileType that says the image is a reduced-resolution
 /// copy of another image of the file: bit 0.

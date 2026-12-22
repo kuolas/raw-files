@@ -91,6 +91,7 @@ use crate::containers::tiff::tags::COLOR_SPACE;
 use crate::containers::tiff::{Ifd, Rule, Text, Tree};
 use crate::error::Result;
 use crate::formats::preview_finder;
+use crate::formats::raw_decoder::RawDirectory;
 use crate::geometry::{Rectangle, Size};
 use crate::io::Source;
 use crate::metadata::Metadata;
@@ -242,10 +243,10 @@ mod rules {
 /// a camera wrote.
 const MAX_TEXT_LEN: usize = 255;
 
-/// What [`read`] reads from the standard tags: the metadata, and three
+/// What [`read`] reads from the standard tags: the metadata, and four
 /// facts that a format's own structures need. They say which crop the
-/// standard tags recorded, whether they recorded the color space, and how
-/// the raw data is stored.
+/// standard tags recorded, whether they recorded the color space, how the
+/// raw data is stored, and which IFD describes it.
 ///
 /// The standard tags come first (ADR011). A format's own crop, such as
 /// Nikon's crop area, may replace the raw size the image size otherwise
@@ -274,6 +275,9 @@ pub(crate) struct Standard {
     /// reader reads its raw compression from it, since the codes beyond
     /// TIFF 6.0's are each maker's own.
     pub(crate) raw_storage: RawStorage,
+    /// The IFD that gives the raw size, for the decoder of the raw data;
+    /// `None` when there is no raw size.
+    pub(crate) raw_directory: Option<RawDirectory>,
 }
 
 /// How a file's raw data is stored, as the IFD that holds it records it
@@ -335,7 +339,7 @@ pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<S
         ),
     };
     let raw = raw_data(src, tree)?;
-    let raw_size = raw.as_ref().map(|raw| raw.size);
+    let raw_size = raw.as_ref().map(|raw| raw.directory.size);
     let default_crop = raw.as_ref().and_then(|raw| raw.default_crop);
     camera_settings.raw_bit_depth = raw.as_ref().and_then(|raw| raw.bit_depth);
     let raw_storage = raw.as_ref().map(|raw| raw.storage).unwrap_or_default();
@@ -384,6 +388,7 @@ pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<S
             .exif()
             .is_some_and(|exif| exif.entry(COLOR_SPACE).is_some()),
         raw_storage,
+        raw_directory: raw.map(|raw| raw.directory),
     })
 }
 

@@ -14,13 +14,14 @@ use crate::containers::Structure;
 use crate::entries::{Directory, Entries, Entry, FieldType, Value};
 use crate::error::{Error, Result};
 use crate::format::Format;
-use crate::formats::{self, Cipher};
+use crate::formats::{self, Cipher, RawDirectories};
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::options::Options;
 use crate::preview::{self, Preview};
+use crate::raw_image::RawImage;
 
 /// An open camera file: its format, its previews, what the camera recorded
 /// about the picture, every entry of its directories, and the reader to
@@ -103,6 +104,10 @@ pub struct CameraFile<R> {
     /// when the file was opened; see
     /// [`read_deciphered_value`](Self::read_deciphered_value).
     cipher: Cipher,
+    /// What reading the raw data needs, found when the file was opened;
+    /// `None` when the file is a picture. See
+    /// [`read_raw_image`](Self::read_raw_image).
+    raw: Option<RawDirectories>,
     limits: Limits,
 }
 
@@ -230,6 +235,7 @@ impl<R: Read + Seek> CameraFile<R> {
             metadata,
             entries,
             cipher,
+            raw,
         } = parsed;
         preview::sort(&mut previews);
         Self {
@@ -239,6 +245,7 @@ impl<R: Read + Seek> CameraFile<R> {
             metadata,
             entries,
             cipher,
+            raw,
             limits,
         }
     }
@@ -623,6 +630,33 @@ impl<R: Read + Seek> CameraFile<R> {
             ));
         }
         self.source().read_into(offset, preview.byte_len(), buf)
+    }
+
+    /// Decodes the raw data of the file into an image of its own, which no
+    /// longer needs the file: the samples as the file stores them, decoded
+    /// and not developed, with what the file says about them.
+    ///
+    /// `Ok(None)` when the file holds no raw data: a JPEG file or a TIFF
+    /// picture. An error is always about raw data the file does hold, and
+    /// costs nothing else: the previews and the metadata were read when the
+    /// file was opened.
+    ///
+    /// # Errors
+    ///
+    /// - [`Unsupported`](crate::ErrorKind::Unsupported) if the raw data is
+    ///   stored in a way this version does not decode. The error's text
+    ///   names the way. No layout is decoded yet.
+    /// - [`Malformed`](crate::ErrorKind::Malformed) if what the file says
+    ///   of its raw data is wrong: no width or height, or a strip that runs
+    ///   past the end of the file.
+    /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if the list of
+    ///   the raw data's strips is longer than [`Limits::max_value_bytes`].
+    /// - [`Io`](crate::ErrorKind::Io) if the reader fails.
+    pub fn read_raw_image(&self) -> Result<Option<RawImage>> {
+        match &self.raw {
+            Some(raw) => raw.read(&mut self.source()).map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Returns the reader, giving up the handle.

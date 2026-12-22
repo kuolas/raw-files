@@ -224,6 +224,7 @@ fn parse<R: Read + Seek>(
         metadata,
         entries,
         cipher,
+        raw: None,
     })
 }
 

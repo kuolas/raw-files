@@ -68,6 +68,7 @@ fn one_preview(offset: u64) -> Parsed {
         metadata: Metadata::default(),
         entries: Entries::new(),
         cipher: Cipher::None,
+        raw: None,
     }
 }
 
@@ -1025,6 +1026,7 @@ fn a_tiff_based_file_is_read_in_the_order_of_its_steps() {
         &tree,
         &limits,
         Some(private_in_the_fifth_block),
+        raw_decoder::Maker::Sony,
     )
     .unwrap();
     let blocks: Vec<u64> = starts

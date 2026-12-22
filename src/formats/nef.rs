@@ -14,6 +14,8 @@
 //! - [`parse`] reads the file as every TIFF-based format does
 //!   ([`parse_tiff`]), with [`nikon`], the reader every format whose files
 //!   carry Nikon's MakerNote shares.
+//! - [`raw_layout`] tells how a file lays its raw samples out, when a
+//!   caller asks for them.
 //!
 //! A Nikon camera writes several JPEG previews beside the raw data: in the
 //! SubIFDs, in IFD0 on some recent bodies, and in the MakerNote's
@@ -34,6 +36,8 @@
 //! (`docs/formats/nef/container-and-previews.md` and
 //! `docs/formats/nef/makernote-and-metadata.md`).
 
+pub(super) mod raw_layout;
+
 use std::io::{Read, Seek};
 
 use super::{
@@ -43,6 +47,7 @@ use crate::containers::tiff::Tree;
 use crate::error::Result;
 use crate::format::Format;
 use crate::formats::makernote::{Reader, nikon};
+use crate::formats::raw_decoder::Maker;
 use crate::io::Source;
 use crate::limits::Limits;
 
@@ -103,7 +108,7 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 ///
 /// `Io` when the reader fails.
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
-    parse_tiff::<nikon::MakerNote, R>(src, tree, limits, None)
+    parse_tiff::<nikon::MakerNote, R>(src, tree, limits, None, Maker::Nikon)
 }
 
 #[cfg(test)]
