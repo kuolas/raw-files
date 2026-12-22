@@ -1204,12 +1204,15 @@ On the RX100M6, SonyCrop holds the aspect-ratio crop and DefaultCrop the
   6.0 compressed files say 16383. It is absent in the YCbCr medium and small raw IFDs
   (6930, 6931, 7364).
 
+Uncompressed samples clip at 0xC61D's value. Where a file has none, they
+clip at 16383 or up to 15 below it. None clip at 15360
+([raw-data.md](raw-data.md#white-level)). [F]
+
 A forum post calls 16384 a theoretical maximum, with practical white points
 of about 15360 to 16300. [S][22]
 
 rawspeed and rawler give 0x787F as the white level; LibRaw gives its own
-per-body maximum; libopenraw gives 0xC61D. Which is right is a decoding
-question for [raw-data.md](raw-data.md). [S][10][15][16][17]
+per-body maximum; libopenraw gives 0xC61D. [S][10][15][16][17]
 
 **Black level.** 0x7310 is 512 on most bodies, 800 on the 1-inch DSC-RX100
 and RX100M6 (5811, 3012), and 4 on the A200 (2271). The R1 uses 0x7300
@@ -1222,7 +1225,7 @@ written at 14-bit scale. ExifTool notes "divide by 4" for 0x7310 and
 storage: [F]
 
 - 12-bit **packed** data (DSLR-A900, file 5858): 0x7310 says 512 and the
-  data minimum is 134, about 512 / 4, so divide by 4. rawspeed does the
+  data minimum is 123, about 512 / 4, so divide by 4. rawspeed does the
   same for ARW1 (the A100 and A200). [S][15]
 - 12-bit **uncompressed** data (ILCE-7RM2, file 1311, Compression 1) is
   stored at 14-bit scale: the low two bits are always 0, the maximum is
@@ -3032,9 +3035,9 @@ enciphered 0x9401, where the record checks
 
 ## 13. Open questions
 
-1. **Which white level is right.** 0x787F (15360) and 0xC61D (16383) differ
-   in every file from the ILCE-9 on. A sample with clipped highlights
-   (any ILCE-7M4 or ILCE-9 file) would show where the data saturates.
+1. **Which white level is right.** Answered: the samples clip at 0xC61D's
+   value, and never at 0x787F's 15360
+   ([raw-data.md](raw-data.md#white-level)). [F]
 2. **First body with OffsetTime\* and plain 0x7310/0x7313.** Both appear
    between ARW 2.3.1 (ILCE-7RM2) and 2.3.3 (ILCE-9). Answered for the plain
    levels: none of the 11 public files of ARW 2.3.2 has them, and every one

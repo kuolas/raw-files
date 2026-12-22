@@ -207,17 +207,12 @@ checked.
 
 ### Raw data
 
-- **White level.** Which of 0x787F (15360) and 0xC61D (16383) matches
-  saturation, from clipped highlights in uncompressed ILCE-9, ILCE-7M4 or
-  ILCE-1 files ([raw-data.md](raw-data.md),
-  [makernote-and-metadata.md](makernote-and-metadata.md)).
-- **cRAW at full scale.** A clipped-highlight cRAW file from a 14-bit body
-  (ILCE-9, ILCE-7M4 or ILCE-7RM3) to see whether code 2047 occurs and
-  whether the output really exceeds 16383; no checked block went above code
-  2020 ([raw-data.md](raw-data.md), [security.md](security.md)).
-- **The scale of 12-bit data.** Whether files that say 12 bits hold their
-  samples at 14-bit scale, as file 1311 does. Both cRAW and uncompressed
-  files are open ([raw-data.md](raw-data.md#12-bit-fallback-modes),
+- **cRAW at full scale.** Whether code 2047 ever occurs. 63 public files
+  hold values above 16383, the highest 16628, and that code gives 17204
+  ([raw-data.md](raw-data.md#white-level), [security.md](security.md)).
+- **The scale of 12-bit cRAW.** Whether the cRAW files that say 12 bits hold
+  their samples at 14-bit scale, as the four uncompressed ones do
+  ([raw-data.md](raw-data.md#12-bit-fallback-modes),
   [security.md](security.md)).
 - **ARW1 on other A-mount bodies.** Decode the DSLR-A230, A290, A350, A380
   and A390 files (CC0; the A300 and A330 are not) as ARW1 with H + 8, and
@@ -238,7 +233,8 @@ checked.
   pattern and data offset need a file that raw.pixls.us does not have
   ([raw-data.md](raw-data.md)).
 - **R1 black-level order.** 0x7300's channel order against the R1's GRBG
-  CFA, from a uniform patch in a DSC-R1 file ([raw-data.md](raw-data.md)).
+  CFA. The masked columns of file 3221 fit no order of the four numbers
+  ([raw-data.md](raw-data.md#black-level)).
 - **A100 levels.** Where the A100's black and white levels are, if anywhere
   in the MRW block of file 2346 ([raw-data.md](raw-data.md)).
 - **M/S YCbCr.** The luma and chroma scale (precision 16, the chroma
@@ -346,6 +342,12 @@ SHA-256 are in [test-data.md](test-data.md#files-checked).
   4.0: files 1541 and 1542 (ILCE-9) have both, files 1310 and 1311
   (ILCE-7RM2, ARW 2.3.1) neither
   ([makernote-and-metadata.md](makernote-and-metadata.md)).
+- **Where the samples clip**: at the top of the 14-bit scale, as 0xC61D
+  says, and never at 0x787F's 15360. 24 uncompressed public files show it,
+  and 47 compressed ones ([raw-data.md](raw-data.md#white-level)).
+- **The scale of uncompressed 12-bit data**: 14 bits, every sample a multiple
+  of 4 (files 1311, 2044, 3478, 4830)
+  ([raw-data.md](raw-data.md#12-bit-fallback-modes)).
 - **The SR2SubIFD key**: the bytes `11 22 33 44` on every checked ARW, from
   file 2271 to file 8846, with another key only on the R1 (file 3221)
   ([makernote-and-metadata.md](makernote-and-metadata.md)).
