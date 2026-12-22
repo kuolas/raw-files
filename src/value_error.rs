@@ -122,6 +122,8 @@ pub enum ValueError {
     BlackLevelOutOfRange,
     /// A white balance gain is zero, below zero, infinite or not a number.
     WhiteBalanceGainOutOfRange,
+    /// The damage counts no sample, which is no damage.
+    NoDamagedSamples,
 }
 
 impl fmt::Display for ValueError {
@@ -171,6 +173,7 @@ impl fmt::Display for ValueError {
             Self::WhiteBalanceGainOutOfRange => {
                 "a white balance gain is not a finite number above zero"
             }
+            Self::NoDamagedSamples => "the damage counts no sample",
         })
     }
 }

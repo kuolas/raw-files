@@ -9,6 +9,7 @@
 pub(crate) mod black_levels;
 pub(crate) mod cfa_pattern;
 pub(crate) mod plane;
+pub(crate) mod raw_damage;
 pub(crate) mod samples;
 mod tile;
 pub(crate) mod white_balance_gains;
