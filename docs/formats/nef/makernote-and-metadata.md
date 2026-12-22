@@ -467,7 +467,7 @@ of the same file. **[F]**
 | Tag | Plain versions | Encrypted versions | Decrypt from byte |
 |---|---|---|---|
 | 0x0091 ShotInfo | 0100, 0102, 0103, 0400, 0600: 25 / 0 files; 14 public Coolpix files hold a block whose first bytes are not digits | 02xx (0204 to 0246, but 0237, which no file holds) and 08xx (0800 to 0811): 247 / 30,909 | 4; confirmed by the firmware's version from byte 4, from 0210 on |
-| 0x0097 ColorBalance | 0100, 0102, 0103; and the Coolpix 0500 and 0502, whose white balance lies as recorded: 10 / 0 | 0204 to 0228, 0400 to 0405, 0601, 0800 to 0803: 262 / 30,941 | 284 at 0204, 0206 to 0217, 0220 and 0601; 4 at 0218, 0219, 0221 to 0228, 0400 to 0405 and 0800 to 0803; confirmed by 0x000C's levels on 28,424 files, and at 0225 to 0228 (34 public files only), 0601 and 0800 to 0803 as below. Not confirmed: 0205 (4, as the sources give [S]), whose one public file records no 0x000C |
+| 0x0097 ColorBalance | 0100, 0102, 0103; and the Coolpix 0500 and 0502, whose white balance lies as recorded: 10 / 0 | 0204 to 0228, 0400 to 0405, 0601, 0800 to 0803: 262 / 30,941 | 284 at 0204, 0206 to 0217, 0220 and 0601; 4 at 0218, 0219, 0221 to 0228, 0400 to 0405 and 0800 to 0803; confirmed by 0x000C's levels on 28,424 files, and at 0225 to 0228 (34 public files only), 0601 and 0800 to 0803 as below. 0205's one public file records no 0x000C: its own picture confirms byte 4 ([section 6](#the-gains-the-cameras-applied)) |
 | 0x0098 LensData | 0100, 0101: 6 / 0 | 0201 to 0204, 0401 to 0403, 0800 to 0802: 262 / 30,939 | 4; confirmed by the lens's range on every file that records one |
 
 The notes once called the Coolpix 0500 and 0502 encrypted. Their
@@ -591,8 +591,10 @@ two checks above; my own files were not read for it. **[F]**
 | 0228 | D6, D780 | 12 | 12 | 0 | D6: 3,275 of 3,312; D780: 3,212 of 3,312 | 260: 3,029 and 2,991 |
 
 So `CameraFile::read_deciphered_value` decrypts 0225 to 0228 from
-byte 4. 0205 is still decrypted from byte 4 as the sources give: its
-one public file records no 0x000C to check it by. **[F]**
+byte 4. It decrypts 0205 from byte 4 too, as the sources give. Its one
+public file records no 0x000C to check it by, but the levels it then holds
+are those the file's picture was made with
+([section 6](#the-gains-the-cameras-applied)). **[F]**
 
 0x00A8 FlashInfo and 0x00B7 AFInfo2 are not encrypted. [S][5] Encrypted
 ColorBalance first appeared on the D2X, D2Hs and D50 in 2005. [S][18]
@@ -702,10 +704,11 @@ Sources, in the order raw-files should try them: [S][7][8][9][16]
    reading "R, B, then two greens" for the last two values is LibRaw's.
    ExifTool calls them unidentified, and rawler gives green a multiplier
    of 1. On a file with both tags, rawspeed and rawler give 0x000C's white
-   balance; they give 0x0097's only on a file without 0x000C. Which of the
-   two LibRaw gives on a file with both is not established. If a green
-   value is zero or missing, treat green as 1.0 and normalize to it. The
-   tag is present on most NEFs, including the Z bodies. [S][3][7][8][9]
+   balance; they give 0x0097's only on a file without 0x000C.
+   [S][3][7][8][9] LibRaw gives 0x000C's too: it does on the two files
+   where the records disagree
+   ([below](#the-gains-the-cameras-applied)). **[F]** The tag is present on
+   most NEFs, including the Z bodies.
 2. **MakerNote 0x0097** (ColorBalance), used when 0x000C is absent, with a
    per-version layout. Decryption is required from version 0200 on.
 3. A Coolpix-only 0x0014 block as a last resort, not relevant for DSLRs.
@@ -719,11 +722,11 @@ on 8 December 2026 from the bytes raw-files decrypts. **[F]**
 
 | Version | Bodies | Encrypted | Where the values are | Channel order |
 |---|---|---|---|---|
-| 0100 | D100 | no | four u16 at byte 72 [S]; no public file records 0x000C, so not compared | R, B, G, G [S] |
-| 0102 | D2H | no | four u16 at byte 10 [S]; no public file records 0x000C, so not compared | R, G, G, B [S] |
-| 0103 | D70, D70s | no | four u16 at byte 20 [S]; no public file records 0x000C, so not compared | R, G, B, G [S] |
+| 0100 | D100 | no | four 16-bit big-endian numbers from byte 72 [S]; its one public file records no 0x000C, and its picture is [too seldom gray](#the-gains-the-cameras-applied) to tell | R, B, G, G [S] |
+| 0102 | D2H | no | four 16-bit big-endian numbers from byte 10: 1 file, [by its picture](#the-gains-the-cameras-applied) | R, G, G, B |
+| 0103 | D70, D70s | no | four 16-bit big-endian numbers from byte 20: 2 files, [by their pictures](#the-gains-the-cameras-applied) | R, G, B, G |
 | 0204, 0206 to 0208, 0210 | D2X, D2Xs, D2Hs, D200, D40, D40X, D80, D60 | from 284 | four 16-bit big-endian numbers from byte 290: 11 files | R, G, G, B |
-| 0205 | D50 | from 4 [S] | the decrypted data's offset 14, byte 18 [S]; its one public file records no 0x000C, so not compared | R, G, G, B [S] |
+| 0205 | D50 | from 4 | four 16-bit big-endian numbers from byte 18: 1 file, [by its picture](#the-gains-the-cameras-applied) | R, G, G, B |
 | 0209, 0212, 0214 | D3, D3S, D3X, D300, D300S, D700 | from 284 | four 16-bit big-endian numbers from byte 294: 32 files | G, R, B, G |
 | 0211 | D90, D5000 | from 284 | four 16-bit big-endian numbers from byte 300: 3 files | G, R, B, G |
 | 0213 | D3000 | from 284 | four 16-bit big-endian numbers from byte 294: 1 file | R, G, G, B |
@@ -751,7 +754,9 @@ start instead. [S] What the sources say, against the files: **[F]**
   others), RGBG (0103), and GRBG for the 0209/0211/0212/0214 to 0217
   group. [S][3] The files agree where they can be compared, at 0209
   to 0217, and hold RGGB at 0210 and 0213, which the group leaves out.
-  At 0100, 0102, 0103 and 0205 no public file records 0x000C.
+  At 0100, 0102, 0103 and 0205 no public file records 0x000C. The files'
+  own pictures confirm the order at all but 0100, as
+  [below](#the-gains-the-cameras-applied).
 - The notes, from the sources, once gave 0204 and 0206 three values,
   R, G, B. Their files hold four, R, G, G, B, like 0207, 0208 and 0210.
 - ExifTool decodes no value at 0220 (ColorBalanceUnknown1). [S][3] Its
@@ -761,6 +766,70 @@ start instead. [S] What the sources say, against the files: **[F]**
 
 Normalize to a fixed order and divide by the first green. [S][3]
 
+**What 0x000C holds.** 274 of the 289 public NEF and NRW files hold it,
+each as four rationals. The greens are 1 on 272 of them. On the Coolpix
+B700 (1621) and P950 (3806) the first is 256/256 and the second 257/256.
+**[F]** The other 15 files are:
+
+| Files | What they hold instead |
+|---|---|
+| D100 (2996), D2H (5227, 5632), D50 (1282), D70 (2060), D70s (1117) | 0x0097, at versions 0100, 0102, 0205 and 0103 |
+| Coolpix E5400, E5700, E8400, E8800, P6000, P7000, P7100 | 0x0014 |
+| Coolscan IV ED, Coolscan V ED | nothing: their pixels are RGB |
+
+I ran LibRaw 0.22.3's `raw-identify` on the 274 files, as a program. It
+reports the red and blue of 0x000C over its green on 273 of them. The
+other is the D1's. **[F]**
+
+### The gains the cameras applied
+
+A file's own JPEG shows which gains the camera used, whatever its records
+say. Where the JPEG is gray, the raw data's green over its red is red's
+gain, and its green over its blue is blue's. No tone curve or color matrix
+changes that, since both keep gray gray. I measured it on 22 December 2026:
+
+- The picture is cut into 96 × 64 blocks. A block counts as gray when the
+  means of its red, green and blue in the JPEG lie within 2 steps of 255 of
+  each other. Where fewer than 12 blocks do, the limit is raised by steps,
+  to 8 at most.
+- The raw means of the same blocks have the black level removed. The gain
+  is the median over the gray blocks.
+- raw-files decoded the raw data where it reads the layout. For eight files
+  it does not, LibRaw's `unprocessed_raw` did, run as a program: the D1's
+  (201), D1H's (5364), D1X's 1786, D2H's 5632, D2Hs's (2852) and D100's
+  (2996), and the Z fc's 8563 and 8566.
+- The D1's file holds no JPEG. Its small RGB picture stands in, without its
+  black bars.
+- The check is against 0x000C, on 107 public files. Each has 20 gray blocks
+  or more, within 4 steps. The logarithms of its blocks' greens, in the JPEG
+  and in the raw data, correlate at 0.9 or more. The median difference is
+  1.0% on red and 0.8% on blue. 100 of the files are within 5% on both, and
+  the furthest, a D800's (751), is 30% off. **[F]**
+
+It settles three questions: **[F]**
+
+- **Where the gains are on a body without 0x000C.** The numbers of 0x0097
+  are the ones applied on four files:
+
+  | File | Version | Red, blue in 0x0097 | Red, blue in the picture |
+  |---|---|---|---|
+  | D2H, 5227 | 0102 | 2.199, 1.457 | 2.200, 1.458 |
+  | D70, 2060 | 0103 | 2.168, 1.516 | 2.214, 1.575 |
+  | D70s, 1117 | 0103 | 2.301, 1.430 | 2.390, 1.441 |
+  | D50, 1282 | 0205 | 2.208, 1.322 | 2.314, 1.347 |
+
+  The D50's rests on 15 gray blocks, fewer than the check asks for. The
+  others have 23 to 96. So the D50's record is encrypted from byte 4, as the sources say. The
+  pictures of the D100 and of the D2H's other file are too seldom gray.
+- **Which record to follow where two disagree.** On two Z fc files at
+  firmware 1.70 (8563, 8566), 0x000C gives 1.883 and 1.436, and 0x0097
+  gives 2.023 and 1.543. The pictures give 1.853 and 1.424 on one, 1.893
+  and 1.408 on the other: 0x000C's.
+- **The D1's 0x000C is not what to multiply by.** Its one file (201)
+  records 1.977 and 1.289. Its picture gives 0.981 and 1.013. The D1H's
+  file (5364), a D1X's (1785) and the D2Hs's (2852) agree with their
+  0x000C within 6%, on 16 to 24 gray blocks.
+
 ### The Z-series answer
 
 Z bodies do not need the encrypted 0800 ColorBalance. A Z 6 forum report
@@ -768,8 +837,9 @@ describes a normal 0x000C with usable values [S][16]. In the decoders,
 rawspeed, rawler and LibRaw all give a Z body's white balance from
 0x000C. None of them decodes the 0800 ColorBalance; LibRaw decodes
 versions 0200 to 0217 only [S][7][8][9]. No report of an absent or wrong
-0x000C on a Z body was found, but this is an absence of evidence rather
-than a proof. [I]
+0x000C on a Z body was found. All 85 public files of Z bodies hold one,
+and it is right on the two where 0x0097 disagrees
+([above](#the-gains-the-cameras-applied)). **[F]**
 
 The metadata raw-files reads from the plain tags gives the white balance
 setting ([section 8.7](#87-camera-settings)), not these multipliers;
