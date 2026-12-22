@@ -1159,11 +1159,12 @@ rules that work.
 
 **0x7010 SonyToneCurve.** It defines the curve from cRAW codes to output
 values, which can exceed 16383; see [raw-data.md](raw-data.md). Measured:
-8000, 10400, 12900, 14100 in every cRAW file except the NEX-5 (0, 9824, 11512,
-16362; file 1457) and in every other ARW before 4.0, uncompressed ones
-included; the R1's SR2 has no 0x7010 (file 3221); 0, 0, 0, 0 on ARW 4.0 and
-later uncompressed (6933), lossless and ARW 6.0 files. [F] The curve is used
-only for cRAW; the values in other files are not decoder input.
+8000, 10400, 12900, 14100 in every cRAW file but two, and in every other ARW
+before 4.0, uncompressed ones included. The two are the NEX-3's and the
+NEX-5's (0, 9824, 11512, 16362; files 348 and 1457). The R1's SR2 has no
+0x7010 (file 3221); 0, 0, 0, 0 on ARW 4.0 and later uncompressed (6933),
+lossless and ARW 6.0 files. [F] The curve is used only for cRAW; the values
+in other files are not decoder input.
 
 **0x7038 SonyRawImageSize** appears from ARW 4.0 (absent in the ILCE-9
 files). Lossless raws are padded to whole 512-pixel tiles, and 0x7038 gives
@@ -1188,6 +1189,8 @@ centered horizontal offset; the 16:9 file (3015) gives [12, 296], and
 **SonyCrop and DefaultCrop usually agree, but not always.** They are equal on
 the ILCE-9, 7SM3, 1, 7M4, 6700, 9M3, 1M2 and 7M5 samples. On the ILCE-7RM3
 (3251, and the ARQ 3255) 0x74C7 is (0, 8) while DefaultCropOrigin is (8, 8).
+The ILCE-7RM3A, 7RM4 and 7RM4A have a left edge of 0 there too
+([raw-data.md](raw-data.md#crop)).
 On the RX100M6, SonyCrop holds the aspect-ratio crop and DefaultCrop the
 3:2 sensor area. [F] Prefer DefaultCrop for the visible area
 ([section 9.4](#94-image-dimensions)).
@@ -1195,9 +1198,10 @@ On the RX100M6, SonyCrop holds the aspect-ratio crop and DefaultCrop the
 **White level.** Two values coexist: [F]
 
 - 0x787F in the encrypted SR2SubIFD is 15360 in every sample that has it;
-- the plain DNG WhiteLevel 0xC61D, present from ARW 2.3.3, is 16383 (16380
-  on the RX100M6, files 3012 and 3015), including the four ARW 6.0
-  compressed files. It is absent in the YCbCr medium and small raw IFDs
+- the plain DNG WhiteLevel 0xC61D, present from ARW 2.3.3, is 16383, or
+  16380 where BitsPerSample says 12
+  ([raw-data.md](raw-data.md#bitspersample-is-not-reliable)). The four ARW
+  6.0 compressed files say 16383. It is absent in the YCbCr medium and small raw IFDs
   (6930, 6931, 7364).
 
 A forum post calls 16384 a theoretical maximum, with practical white points
