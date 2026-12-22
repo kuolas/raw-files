@@ -116,6 +116,12 @@ pub enum ValueError {
     TileSideOutOfRange,
     /// The number of colors is not the width of the tile times its height.
     ColorCountMismatch,
+    /// The number of levels is not the width of the tile times its height.
+    LevelCountMismatch,
+    /// A black level is below zero, or infinite or not a number.
+    BlackLevelOutOfRange,
+    /// A white balance gain is zero, below zero, infinite or not a number.
+    WhiteBalanceGainOutOfRange,
 }
 
 impl fmt::Display for ValueError {
@@ -157,6 +163,13 @@ impl fmt::Display for ValueError {
             Self::TileSideOutOfRange => "a side of the tile is not 1 to 6",
             Self::ColorCountMismatch => {
                 "the number of colors is not the tile's width times its height"
+            }
+            Self::LevelCountMismatch => {
+                "the number of levels is not the tile's width times its height"
+            }
+            Self::BlackLevelOutOfRange => "a black level is below zero or not a finite number",
+            Self::WhiteBalanceGainOutOfRange => {
+                "a white balance gain is not a finite number above zero"
             }
         })
     }

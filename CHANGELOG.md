@@ -23,6 +23,11 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `CfaPattern` is the pattern of a color filter array, and gives the
   `CfaColor` of any place of the grid. It takes a tile of up to 6 × 6
   colors, and prints as `RGGB`.
+- `BlackLevels` gives the black level of any place of a mosaic. It takes a
+  tile of levels, as `CfaPattern` takes one of colors. They are `f32`,
+  finite and not below zero.
+- `WhiteBalanceGains` holds the gain of each color, which makes white come
+  out white. `CameraSettings::white_balance` stays the camera's setting.
 
 ## [0.11.0] - 2026-12-21
 
