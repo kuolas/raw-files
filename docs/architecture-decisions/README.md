@@ -35,6 +35,7 @@ Kuolas, who maintains raw-files.
 | [ADR024](adr024-xmp-and-iptc.md) | XMP and IPTC | Accepted |
 | [ADR025](adr025-enciphered-and-encrypted-blocks.md) | Enciphered and encrypted blocks | Accepted |
 | [ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md) | Raw sensor data as the file stores it | Accepted |
+| [ADR027](adr027-nef-huffman-lists-as-format-facts.md) | The Huffman lists of NEF's compression as facts of the format | Accepted |
 
 ## When to write one
 

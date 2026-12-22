@@ -52,7 +52,7 @@ through a cipher is checked.
 [ADR013](adr013-clean-room-and-third-party-code.md) and
 [ADR017](adr017-per-body-tables-measured-by-the-project.md) call for
 that decision too. Nikon's two tables are published only in other
-readers' source, under licenses raw-files cannot take.
+readers' source.
 
 We measured what the files show, on the public samples of
 [raw.pixls.us](https://raw.pixls.us/), on the first bytes of Nikon JPEG

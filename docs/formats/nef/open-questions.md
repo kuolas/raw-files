@@ -9,36 +9,15 @@ affects, and test-data.md describes the sample set that would answer Part 2.
 
 ## 1. Decisions for the maintainers
 
-1. **Provenance of format data tables.** Raw decoding needs data that is
-   published in copyleft projects and in dcraw, whose header states that
-   all its code outside a single restricted (Foveon) block is free for all
-   uses; dcraw's license is still described as ambiguous for the whole file
-   ([licenses-and-references.md](licenses-and-references.md)). That is an
-   input to the decision, not legal advice. The data:
-   - the symbol lists of the six NEF Huffman tables
-     ([raw-data.md](raw-data.md)). Their structure, the counts per code
-     length, is already documented.
-
-   The tables of autofocus points and the per-body facts are settled
-   (Part 5): the CFA phase, the crop trims and the levels. So are the
-   MakerNote cipher's two tables. The options for the rest are:
-   - (a) treat them as format facts, transcribed from two independent sources
-     with provenance recorded;
-   - (b) derive them from sample files;
-   - (c) a clean-room process, in which the person who reads the copyleft
-     source is not the person who writes the code.
-
-   The decision on the Huffman tables needs to be recorded in an ADR
-   before the first of them enters raw-files.
-2. **HE / HE\*.** The recommendation is to detect these files and return an
+1. **HE / HE\*.** The recommendation is to detect these files and return an
    "unsupported" error ([raw-data.md](raw-data.md)). Implementing a decoder
    would touch the JPEG XS patent pool. That is a legal question, not an
    engineering one.
-3. **Byte-order mismatch in raw decoding.** Nikon software can leave a NEF
+2. **Byte-order mismatch in raw decoding.** Nikon software can leave a NEF
    whose MakerNote byte order differs from the file's. Previews and
    metadata tolerate it (Part 5); the question is whether to reject it for
    raw decoding, as rawler does.
-4. **Strictness on corrupt data.** Implementations differ in three places
+3. **Strictness on corrupt data.** Implementations differ in three places
    ([raw-data.md](raw-data.md)):
    - what a value past the curve's end decodes to;
    - whether a curve whose anchor points do not tile the range decodes at
@@ -257,6 +236,13 @@ Each of these was a decision for the maintainers in Part 1, or, where
 it says so, a question of Part 2. A decision record or the code of
 raw-files has answered it; each names what did.
 
+- **The symbol lists of the six Huffman tables**
+  ([raw-data.md](raw-data.md#the-six-tables)): they are facts of the
+  format. They are to be transcribed into these notes from one published
+  source, dcraw, with decoding files as the independent check. The code
+  is then written from the notes
+  ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md),
+  [licenses-and-references.md](licenses-and-references.md#42-the-tables-a-decoder-needs)).
 - **The MakerNote cipher's two tables**
   ([makernote-and-metadata.md](makernote-and-metadata.md#5-the-decryption-algorithm)):
   raw-files measures its own on files. Each file states its key in the
@@ -280,8 +266,7 @@ raw-files has answered it; each names what did.
   and takes one from another project only by a decision made together
   with it
   ([ADR017](../../architecture-decisions/adr017-per-body-tables-measured-by-the-project.md)).
-  The next item settles the per-body facts; the rest of Part 1's
-  decision 1 stays open.
+  The next item settles the per-body facts.
 - **Per-body facts a raw decoder needs**: the color filter's phase, the
   crop that trims the border around the picture, and the black and white
   levels ([raw-data.md](raw-data.md)). A fact a file records in a tag is

@@ -40,8 +40,8 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-it
   into the notes, and code is written from the notes; never copy or
   translate code, comments or tables from another project's source,
   whatever its license, and never disassemble a program or firmware to
-  learn a format; permissive code only by a recorded decision with
-  attribution; ExifTool and exiv2 run only to compare, never in the suite
+  learn a format; a decoder's fixed tables and permissive code only by a
+  recorded decision, code with attribution; ExifTool and exiv2 run only to compare, never in the suite
   or CI; say in every commit, PR and doc how a third-party source was
   used.
 - New source files start with `// SPDX-License-Identifier: GPL-3.0-or-later`.

@@ -163,16 +163,17 @@ lists them with their SHA-256.
   - [raw-data.md](raw-data.md).
   - [makernote-and-metadata.md](makernote-and-metadata.md), for black level,
     white balance and decryption.
-  - [open-questions.md](open-questions.md), for the data-table decisions that
-    must be taken first.
+  - [open-questions.md](open-questions.md), for the decisions still open.
 
 ## License hygiene
 
 raw-files is GPL-3.0-or-later ([ADR002](../../architecture-decisions/adr002-license-mit-or-apache-2.md)).
 These pages restate algorithms in their own words, as prose, numbered
 steps, tables and formulas, never as another program's code or
-structure. They copy no code and no wholesale data tables, such as
-Huffman symbol lists or decryption tables. raw-files measures its
-decryption tables on files instead. Individual facts such as tag
-IDs, value meanings and per-body values are cited to their source. Keep
-it that way when extending them.
+structure. They copy no code and no wholesale data tables. raw-files
+measures its decryption tables on files instead. The symbol lists of the
+six Huffman tables count as facts of the format, to be written here in the
+notes' own form
+([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md)).
+Individual facts such as tag IDs, value meanings and per-body values are
+cited to their source. Keep it that way when extending them.
