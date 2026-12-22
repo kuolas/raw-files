@@ -429,9 +429,9 @@ metadata code:
   Uncompressed data shows in its size: its strip byte count matches the
   size that the dimensions and bit depth give, row padding included
   ([raw-data.md](raw-data.md)). [S][8][9][1]
-- Values 13 and 14 (HE, HE*) are not decodable with the open implementations
-  surveyed; report a typed "unsupported compression" error and never attempt
-  the lossless decoder on them. [S][9]
+- Values 13 and 14 (HE, HE*) need a decoder of their own, which raw-files
+  does not have. Report a typed "unsupported compression" error, and never
+  attempt the lossless decoder on them. [S][9]
 - LibRaw counts a file with value 7 or 9 as one from a fixed-lens
   (Coolpix) body. [S][7]
 
@@ -3404,7 +3404,8 @@ The points specific to the MakerNote:
    Z 7 (curve header 0x44 0x40, bit depth two bits lower than labeled);
    Z bodies (compression at byte 10 of 0x0051, but in 0x0093 on the
    Z 5, Z 6II, Z 7II, Z 30 and Z fc, which write no 0x0051);
-   Z 9 and later (HE and HE* undecodable).
+   the Z 8, Z 9, Z f, Z50II, Z5II and Z6III (HE and HE*, which raw-files
+   refuses).
    [S][1][3][8][9]
 9. **Nikon Scan files.** Scanner "NEFs" are TIFF RGB with a Nikon Scan IFD
    (tag 0x0E10); reject anything whose raw IFD is not CFA

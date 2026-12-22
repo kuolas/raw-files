@@ -66,7 +66,7 @@ each project's repository or by crates.io.
 | Project | Language | License (SPDX) | NEF coverage | Reuse status |
 |---|---|---|---|---|
 | dcraw | C | Custom, no SPDX: restricted Foveon code requires source release or GPL-2.0-or-later; ambiguous for the whole file [11][12] | Decode, lossy and lossless; no HE | Read only, no copying |
-| LibRaw | C++ | LGPL-2.1-only OR CDDL-1.0 [13] | Full decode, previews, metadata; HE/HE* not decoded | Read only, no copying |
+| LibRaw | C++ | LGPL-2.1-only OR CDDL-1.0 [13] | Full decode, previews, metadata; HE/HE* only in the 202611 snapshot | Read only, no copying |
 | rawspeed | C++ | LGPL-2.1 [15] | NEF and NRW decoders (darktable's engine) | Read only, no copying |
 | rawler / dnglab | Rust | LGPL-2.1 [16][17] | NEF and NRW; HE only in an open experimental PR | Read only, no copying |
 | rawloader | Rust | LGPL-2.1 [17] | Bayer NEF and NRW decode | Read only, no copying |
@@ -130,11 +130,15 @@ License information is **[P]**; maturity is **[I]**.
 - LibRaw 0.22.0: the project's Changelog dates it 2025-12-25, while the
   GitHub release is dated 2026-01-13. The 0.22.0 tag contains commits from
   as late as 2026-01-09, so 2026-01-13 is the release date. [14] **[P]**
-- LibRaw 0.22.1 was released on 2026-04-06 and 0.22.2 on 2026-07-16 (GitHub
-  releases). [14] **[P]**
-- HE and HE* (Nikon's High Efficiency modes) have no released open decoder.
-  Two proposals are open and unmerged as of 2026-10-10: dnglab PR #835
-  (experimental, tested on one body) and LibRaw PR #826. [28] **[P]**
+- LibRaw 0.22.1 was released on 2026-04-06, 0.22.2 on 2026-07-16 and 0.22.3
+  on 2026-10-26 (GitHub releases). [14] **[P]**
+- HE and HE* are Nikon's High Efficiency modes. LibRaw has an open decoder
+  for them since its 202611 snapshot, for the Z 8, Z 9, Z f and Z 6III. The
+  snapshot's Changelog is dated 2026-11-04. No numbered release has it, 0.22.3 included. [14]
+  **[P]**
+- Two proposals were never merged, as of 2026-12-22. LibRaw PR #826 was
+  closed for the snapshot's decoder. dnglab PR #835, experimental and tested
+  on one body, is still open. [28] **[P]**
 
 ## 4. Clean-room guidance for raw-files
 
@@ -220,7 +224,8 @@ sensor data needs the lists; previews and metadata do not.
 HE and HE* are built on a licensed third-party codec (intoPIX TicoRAW, a
 JPEG XS variant) and JPEG XS has a royalty-bearing patent pool. [28][29]
 **[S]** Implementing a decoder may need a patent license even though the
-copyright position is clean. When raw-files decodes raw data, it is to detect
+copyright position is clean. That LibRaw's 202611 snapshot decodes these
+files does not settle that question. When raw-files decodes raw data, it is to detect
 these files and return a clear unsupported error; see
 [security.md](security.md). Any future work on them needs legal advice first.
 
@@ -276,7 +281,11 @@ cite them; do not copy their tables or prose.
     https://raw.githubusercontent.com/LibRaw/LibRaw/master/README.md **[P]**
 [14] LibRaw Changelog and GitHub releases —
     https://raw.githubusercontent.com/LibRaw/LibRaw/0.22.2/Changelog.txt ,
-    https://api.github.com/repos/LibRaw/LibRaw/releases **[P]**
+    https://raw.githubusercontent.com/LibRaw/LibRaw/0.22.3/Changelog.txt ,
+    https://api.github.com/repos/LibRaw/LibRaw/releases ; the 202611
+    snapshot's, read December 2026 —
+    https://raw.githubusercontent.com/LibRaw/LibRaw/master/Changelog.txt
+    **[P]**
 [15] rawspeed repository — https://github.com/darktable-org/rawspeed **[P]**
 [16] dnglab / rawler repository — https://github.com/dnglab/dnglab **[P]**
 [17] crates.io API, per-crate pages (rawler, rawloader, imagepipe,
