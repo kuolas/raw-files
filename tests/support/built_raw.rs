@@ -130,6 +130,22 @@ impl RawFile {
     /// The bytes of the file, once `change` has changed the tags of its raw
     /// directory, the IFD it is given.
     pub fn build_with(&self, change: impl FnOnce(&mut TiffBuilder, IfdId)) -> Vec<u8> {
+        self.build_with_both(change, |_, _| {})
+    }
+
+    /// The bytes of the file, once `change` has changed the tags of its
+    /// MakerNote, the IFD it is given.
+    pub fn build_with_makernote(&self, change: impl FnOnce(&mut TiffBuilder, IfdId)) -> Vec<u8> {
+        self.build_with_both(|_, _| {}, change)
+    }
+
+    /// The bytes of the file, once `change` has changed the tags of its raw
+    /// directory, and `change_makernote` those of its MakerNote.
+    pub fn build_with_both(
+        &self,
+        change: impl FnOnce(&mut TiffBuilder, IfdId),
+        change_makernote: impl FnOnce(&mut TiffBuilder, IfdId),
+    ) -> Vec<u8> {
         let mut builder = TiffBuilder::new(self.order);
         let ifd0 = builder.ifd();
         let raw = builder.ifd();
@@ -201,6 +217,7 @@ impl RawFile {
             .short(raw, CFA_REPEAT_PATTERN_DIM, &[2, 2])
             .byte(raw, CFA_PATTERN, &[0, 1, 1, 2]);
         change(&mut builder, raw);
+        change_makernote(&mut builder, makernote);
         builder.build().bytes
     }
 }

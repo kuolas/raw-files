@@ -872,7 +872,8 @@ hostile file, so honor each offset. **[I]**
   [1][7][13] **[S]** The one file agrees that 0x000C does not hold the gains
   to apply: its own picture was made with gains near 1
   ([the measure](makernote-and-metadata.md#the-gains-the-cameras-applied)).
-  **[F]**
+  **[F]** raw-files gives no gains for it. The constants above are quoted,
+  not used.
 - **D1X.** 4028 × 1324 stored (files 1785 and 1786) **[F]**, with a pixel
   aspect ratio of 0.5 in dcraw and
   LibRaw: each stored row covers two output rows. Double the height (or
@@ -1096,6 +1097,8 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
 
   - The medium and small raws of the D500, D6, D850, Z 6 and Z 7 are 12-bit
     files like the others: their level is scaled too.
+- **What raw-files gives.** The recorded numbers as they are, and the level
+  on the samples' scale: the same at 14 bits, and a quarter at 12.
 - **Which bodies write it.** 159 of the 289 files hold the tag, of 34
   bodies. The four values are equal in each. **[F]**
 

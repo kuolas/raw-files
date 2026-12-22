@@ -842,8 +842,13 @@ and it is right on the two where 0x0097 disagrees
 ([above](#the-gains-the-cameras-applied)). **[F]**
 
 The metadata raw-files reads from the plain tags gives the white balance
-setting ([section 8.7](#87-camera-settings)), not these multipliers;
-full metadata reads these multipliers, and raw decoding uses them.
+setting ([section 8.7](#87-camera-settings)), not these multipliers. The raw
+image has them, as its gains:
+
+- 0x000C's, on every file that holds it but the D1's;
+- else 0x0097's, at versions 0102, 0103 and 0205. A file at any other
+  version holds 0x000C, but the D100's (0100), whose picture does not
+  confirm where its numbers lie.
 
 ## 7. LensData and ShotInfo
 
@@ -3970,7 +3975,7 @@ lens's firmware by a program of its own, and the menu settings on
 | Value | Where | Files, public / mine | Why it waits |
 |---|---|---|---|
 | A file with no key | every encrypted record of the file | 0 / 0 | its serial number names one of the 22 empty entries of the first key table, and no plain value gives its own key; since 8 December 2026 no measured file is such |
-| ColorBalance's white balance levels | 0x0097 | 262 / 30,941 | raw-development values, which wait with raw sensor data; 0x000C gives the levels in the clear |
+| ColorBalance's white balance levels | 0x0097 | 262 / 30,941 | the raw image reads them at 0205 alone, the one encrypted version whose files hold no 0x000C, which gives them in the clear ([section 6](#6-white-balance)) |
 | The focus distance | LensData byte 9 (0101 to 0203), 10 (0204), 11 and 78 (08xx) | 252 / 30,939 | no scale is documented, and no file holds Exif's SubjectDistance to check it |
 | The camera's roll, pitch and yaw, on bodies other than the Z 9, D7200 and Z 30 | ShotInfo's orientation record, from version 0231 | 144 / 0 | every file of those bodies is upright, so no file singles the place out; the D4S's record is all zero on its 7 files ([section 7](#7-lensdata-and-shotinfo)) |
 | A Z lens behind a teleconverter: its identifier and firmware | LensData 08xx | 0 / 0 | Exif may record the longer focal length, which the check would take for a disagreement; no measured file shows such a lens ([section 7](#7-lensdata-and-shotinfo)) |

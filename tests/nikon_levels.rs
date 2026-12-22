@@ -1,0 +1,374 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The black level and the white balance's gains of a Nikon file's raw data,
+//! read by `CameraFile::read_raw_image` from tiny files built in code
+//! ([`support::built_raw`]).
+//!
+//! The black level is given as recorded and on the samples' scale, at 12
+//! and at 14 bits. The gains come from WB_RBLevels, or from ColorBalance in
+//! a file that has none, encrypted or not. A tag that is missing, damaged
+//! or out of range costs its own value and nothing else of the image.
+
+mod support;
+
+use raw_files::{
+    BlackLevels, CameraFile, CfaColor, Limits, Mosaic, Options, RawImage, Size, WhiteBalanceGains,
+};
+use support::built_raw::{CFA_PATTERN, MadeBy, RawFile, words};
+use support::nef::{IN_TABLE, TABLE_KEY, nikon_apply};
+use support::nikon_codes::{LOSSLESS_12, encode, lossless_block};
+use support::tiff_builder::{IfdId, ORDERS, Order, TiffBuilder};
+
+/// The MakerNote's tags the tests write.
+const WB_RB_LEVELS: u16 = 0x000C;
+const SERIAL_NUMBER: u16 = 0x001D;
+const BLACK_LEVEL: u16 = 0x003D;
+const COLOR_BALANCE: u16 = 0x0097;
+const SHUTTER_COUNT: u16 = 0x00A7;
+
+/// The gains 2.5 and 1.25 as WB_RBLevels records them: red, blue and two
+/// greens, in 1/256 steps.
+const LEVELS: [(u32, u32); 4] = [(640, 256), (320, 256), (256, 256), (256, 256)];
+
+/// The mosaic of the file `bytes`, which holds no white level.
+fn mosaic(bytes: &[u8]) -> Mosaic {
+    let image = CameraFile::from_bytes(bytes).unwrap().read_raw_image();
+    match image {
+        Ok(Some(RawImage::Mosaic(mosaic))) => {
+            let white = (mosaic.white_level(), mosaic.recorded_white_level());
+            assert_eq!(white, (None, None));
+            assert_eq!(mosaic.damage(), None);
+            mosaic
+        }
+        other => panic!("no mosaic: {other:?}"),
+    }
+}
+
+/// A file of eight 14-bit samples in 16-bit words.
+fn words_file(order: Order) -> RawFile {
+    RawFile::nikon(order, (4, 2), vec![words(order, &[1000; 8])])
+}
+
+/// A file of eight 12-bit samples, compressed, as no layout decoded holds
+/// 12-bit samples otherwise.
+fn file_of_12_bits(order: Order) -> RawFile {
+    let strip = encode(&[300; 8], 4, LOSSLESS_12, None).bytes();
+    RawFile::nikon_compressed(order, (4, 2), 12, strip, lossless_block(order))
+}
+
+/// The mosaic of a file of 14-bit samples whose MakerNote `change` changes.
+fn with_makernote(order: Order, change: impl FnOnce(&mut TiffBuilder, IfdId)) -> Mosaic {
+    mosaic(&words_file(order).build_with_makernote(change))
+}
+
+/// Four black levels, in rows from the top.
+fn black(levels: [f32; 4]) -> Option<BlackLevels> {
+    let tile = Size {
+        width: 2,
+        height: 2,
+    };
+    Some(BlackLevels::new(tile, &levels).unwrap())
+}
+
+/// Gains of `red` and `blue`, green's 1.
+fn gains(red: f32, blue: f32) -> Option<WhiteBalanceGains> {
+    let gains = WhiteBalanceGains::default()
+        .with_gain(CfaColor::Red, red)
+        .and_then(|gains| gains.with_gain(CfaColor::Green, 1.0))
+        .and_then(|gains| gains.with_gain(CfaColor::Blue, blue));
+    Some(gains.unwrap())
+}
+
+#[test]
+fn a_recorded_black_level_is_scaled_to_samples_of_12_bits() {
+    for order in ORDERS {
+        let write = |builder: &mut TiffBuilder, makernote| {
+            builder.short(makernote, BLACK_LEVEL, &[1008, 1010, 1012, 1014]);
+        };
+        let recorded = black([1008.0, 1010.0, 1012.0, 1014.0]);
+
+        let at_14 = with_makernote(order, write);
+        assert_eq!(at_14.bit_depth(), 14);
+        assert_eq!(at_14.recorded_black_levels(), recorded, "{order:?}");
+        assert_eq!(at_14.black_levels(), recorded, "{order:?}");
+
+        let at_12 = mosaic(&file_of_12_bits(order).build_with_makernote(write));
+        assert_eq!(at_12.bit_depth(), 12);
+        assert_eq!(at_12.recorded_black_levels(), recorded, "{order:?}");
+        assert_eq!(at_12.black_levels(), black([252.0, 252.5, 253.0, 253.5]));
+    }
+}
+
+#[test]
+fn a_black_level_above_every_sample_is_only_a_recorded_one() {
+    let order = Order::Little;
+    let highest = with_makernote(order, |builder, makernote| {
+        builder.short(makernote, BLACK_LEVEL, &[16383; 4]);
+    });
+    assert_eq!(highest.black_levels(), black([16383.0; 4]));
+    // The highest sample of 12 bits is 4095, a quarter of 16380.
+    for (recorded, expected) in [(16380, black([4095.0; 4])), (16381, None)] {
+        let bytes = file_of_12_bits(order).build_with_makernote(|builder, makernote| {
+            builder.short(makernote, BLACK_LEVEL, &[recorded; 4]);
+        });
+        let at_12 = mosaic(&bytes);
+        assert_eq!(at_12.black_levels(), expected, "{recorded}");
+        assert_eq!(
+            at_12.recorded_black_levels(),
+            black([f32::from(recorded); 4])
+        );
+    }
+    let above = with_makernote(order, |builder, makernote| {
+        builder
+            .short(makernote, BLACK_LEVEL, &[1008, 1008, 1008, 16384])
+            .rational(makernote, WB_RB_LEVELS, &LEVELS);
+    });
+    assert_eq!(
+        above.recorded_black_levels(),
+        black([1008.0, 1008.0, 1008.0, 16384.0])
+    );
+    assert_eq!(above.black_levels(), None);
+    assert_eq!(above.white_balance_gains(), gains(2.5, 1.25));
+}
+
+#[test]
+fn a_black_level_that_breaks_its_rule_is_none() {
+    type Change = fn(&mut TiffBuilder, IfdId);
+    let cases: [(&str, Change); 4] = [
+        ("none", |_, _| {}),
+        ("three", |builder, makernote| {
+            builder.short(makernote, BLACK_LEVEL, &[1008; 3]);
+        }),
+        ("five", |builder, makernote| {
+            builder.short(makernote, BLACK_LEVEL, &[1008; 5]);
+        }),
+        ("of type LONG", |builder, makernote| {
+            builder.long(makernote, BLACK_LEVEL, &[1008; 4]);
+        }),
+    ];
+    for (what, change) in cases {
+        let mosaic = with_makernote(Order::Big, |builder, makernote| {
+            change(builder, makernote);
+            builder.rational(makernote, WB_RB_LEVELS, &LEVELS);
+        });
+        assert_eq!(mosaic.recorded_black_levels(), None, "{what}");
+        assert_eq!(mosaic.black_levels(), None, "{what}");
+        assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25), "{what}");
+    }
+}
+
+#[test]
+fn the_gains_are_the_recorded_levels_over_the_first_green() {
+    let as_recorded = |levels: [(u32, u32); 4]| {
+        ORDERS.map(|order| {
+            with_makernote(order, |builder, makernote| {
+                builder.rational(makernote, WB_RB_LEVELS, &levels);
+            })
+            .white_balance_gains()
+        })
+    };
+    assert_eq!(as_recorded(LEVELS), [gains(2.5, 1.25); 2]);
+    // The Coolpix B700's greens.
+    let [red, blue, green, _] = LEVELS;
+    let unequal = [red, blue, green, (257, 256)];
+    assert_eq!(as_recorded(unequal), [gains(2.5, 1.25); 2]);
+    let green_of_two = [red, blue, (512, 256), (512, 256)];
+    assert_eq!(as_recorded(green_of_two), [gains(1.25, 0.625); 2]);
+}
+
+#[test]
+fn levels_that_give_no_gain_cost_the_gains_alone() {
+    for (what, place, level) in [
+        ("no red", 0, (0, 256)),
+        ("red over zero", 0, (640, 0)),
+        ("no blue", 1, (0, 256)),
+        ("no green", 2, (0, 256)),
+        ("green over zero", 2, (256, 0)),
+        ("nothing over nothing", 2, (0, 0)),
+    ] {
+        let mut levels = LEVELS;
+        levels[place] = level;
+        let mosaic = with_makernote(Order::Little, |builder, makernote| {
+            builder.rational(makernote, WB_RB_LEVELS, &levels).short(
+                makernote,
+                BLACK_LEVEL,
+                &[600; 4],
+            );
+        });
+        assert_eq!(mosaic.white_balance_gains(), None, "{what}");
+        assert_eq!(mosaic.black_levels(), black([600.0; 4]), "{what}");
+    }
+    let three = with_makernote(Order::Little, |builder, makernote| {
+        builder.rational(makernote, WB_RB_LEVELS, &LEVELS[..3]);
+    });
+    assert_eq!(three.white_balance_gains(), None);
+}
+
+/// ColorBalance at `version`, with `levels` from byte `at`, longer than
+/// what is read of it. They are big-endian whatever the file's order, as an
+/// editor that turns the MakerNote's around leaves them.
+fn color_balance(version: &[u8; 4], at: usize, levels: [u16; 4]) -> Vec<u8> {
+    let mut record = version.to_vec();
+    record.resize(at, 0);
+    record.extend(levels.iter().flat_map(|&level| Order::Big.u16(level)));
+    record.resize(140, 0);
+    record
+}
+
+/// The mosaic of a file whose MakerNote holds `record` as ColorBalance, and
+/// the serial number and shutter count of [`TABLE_KEY`].
+fn with_color_balance(order: Order, record: &[u8]) -> Mosaic {
+    with_makernote(order, |builder, makernote| {
+        builder
+            .ascii(makernote, SERIAL_NUMBER, IN_TABLE)
+            .undefined(makernote, COLOR_BALANCE, record)
+            .long(makernote, SHUTTER_COUNT, &[0]);
+    })
+}
+
+#[test]
+fn a_file_with_no_wb_rb_levels_gives_color_balances_gains() {
+    for order in ORDERS {
+        // The D2H's, and the D70's.
+        let d2h = color_balance(b"0102", 10, [640, 256, 256, 320]);
+        let d70 = color_balance(b"0103", 20, [640, 256, 320, 256]);
+        for record in [&d2h, &d70] {
+            let mosaic = with_color_balance(order, record);
+            assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25), "{order:?}");
+        }
+        // The D50's, whose greens are not 256.
+        let mut d50 = color_balance(b"0205", 18, [660, 264, 264, 330]);
+        nikon_apply(TABLE_KEY, &mut d50, 4);
+        let mosaic = with_color_balance(order, &d50);
+        assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25), "{order:?}");
+    }
+}
+
+#[test]
+fn color_balance_gives_no_gains_where_they_cannot_be_told() {
+    let order = Order::Big;
+    // The D100's, whose places no file confirms.
+    let d100 = color_balance(b"0100", 72, [640, 320, 256, 256]);
+    // One of a body that writes WB_RBLevels too.
+    let mut d200 = color_balance(b"0207", 290, [640, 256, 256, 320]);
+    d200.resize(300, 0);
+    nikon_apply(TABLE_KEY, &mut d200, 284);
+    let whole = color_balance(b"0103", 20, [640, 256, 320, 256]);
+    let no_red = color_balance(b"0103", 20, [0, 256, 320, 256]);
+    for (what, record) in [
+        ("the D100's version", &d100[..]),
+        ("a version beside WB_RBLevels", &d200),
+        ("cut before blue ends", &whole[..25]),
+        ("no red", &no_red),
+        ("no version", &[0; 140]),
+        ("shorter than a version", b"01"),
+    ] {
+        let mosaic = with_color_balance(order, record);
+        assert_eq!(mosaic.white_balance_gains(), None, "{what}");
+    }
+    let to_blues_end = with_color_balance(order, &whole[..26]);
+    assert_eq!(to_blues_end.white_balance_gains(), gains(2.5, 1.25));
+
+    // An encrypted one in a file that gives no key.
+    let mut d50 = color_balance(b"0205", 18, [660, 264, 264, 330]);
+    nikon_apply(TABLE_KEY, &mut d50, 4);
+    let no_key = with_makernote(order, |builder, makernote| {
+        builder.undefined(makernote, COLOR_BALANCE, &d50);
+    });
+    assert_eq!(no_key.white_balance_gains(), None);
+}
+
+#[test]
+fn wb_rb_levels_come_before_a_color_balance_that_disagrees() {
+    let order = Order::Big;
+    let record = color_balance(b"0102", 10, [512, 256, 256, 512]);
+    let mosaic = with_makernote(order, |builder, makernote| {
+        builder
+            .rational(makernote, WB_RB_LEVELS, &LEVELS)
+            .undefined(makernote, COLOR_BALANCE, &record);
+    });
+    assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25));
+}
+
+#[test]
+fn a_d1_gives_no_gains_and_its_successors_do() {
+    for (model, expected) in [
+        ("NIKON D1", None),
+        ("NIKON D1H", gains(2.5, 1.25)),
+        ("NIKON D1X", gains(2.5, 1.25)),
+    ] {
+        let file = RawFile {
+            model,
+            ..words_file(Order::Big)
+        };
+        let bytes = file.build_with_makernote(|builder, makernote| {
+            builder.rational(makernote, WB_RB_LEVELS, &LEVELS);
+        });
+        assert_eq!(mosaic(&bytes).white_balance_gains(), expected, "{model}");
+    }
+}
+
+#[test]
+fn a_pattern_of_other_colors_keeps_its_image_and_takes_no_gains() {
+    let bytes = words_file(Order::Little).build_with_both(
+        |builder, raw| {
+            // Yellow, cyan, green, magenta: the Coolpix E5700's.
+            builder
+                .remove(raw, CFA_PATTERN)
+                .byte(raw, CFA_PATTERN, &[5, 3, 1, 4]);
+        },
+        |builder, makernote| {
+            builder.rational(makernote, WB_RB_LEVELS, &LEVELS).short(
+                makernote,
+                BLACK_LEVEL,
+                &[600; 4],
+            );
+        },
+    );
+    let mosaic = mosaic(&bytes);
+    assert_eq!(mosaic.white_balance_gains(), None);
+    assert_eq!(mosaic.black_levels(), black([600.0; 4]));
+}
+
+#[test]
+fn the_levels_are_given_with_a_crop_as_without_one() {
+    let file = RawFile {
+        made_by: MadeBy::Nikon {
+            crop_area: Some([1, 0, 2, 2]),
+        },
+        ..words_file(Order::Little)
+    };
+    let mosaic = mosaic(&file.build_with_makernote(|builder, makernote| {
+        builder
+            .short(makernote, BLACK_LEVEL, &[600; 4])
+            .rational(makernote, WB_RB_LEVELS, &LEVELS);
+    }));
+    assert!(mosaic.default_crop().is_some());
+    assert_eq!(mosaic.black_levels(), black([600.0; 4]));
+    assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25));
+}
+
+#[test]
+fn a_makernote_left_out_costs_the_levels_and_not_the_image() {
+    let bytes = words_file(Order::Little).build_with_makernote(|builder, makernote| {
+        builder
+            .short(makernote, BLACK_LEVEL, &[600; 4])
+            .rational(makernote, WB_RB_LEVELS, &LEVELS);
+        // More entries than the raw data's directory has.
+        for tag in 0x0100..0x0114 {
+            builder.short(makernote, tag, &[0]);
+        }
+    });
+    assert_eq!(mosaic(&bytes).black_levels(), black([600.0; 4]));
+    let capped = Options::new()
+        .with_limits(Limits::default().with_max_ifd_entries(20))
+        .from_bytes(&bytes)
+        .unwrap();
+    assert_eq!(capped.entries().skipped_directories().len(), 1);
+    let Ok(Some(RawImage::Mosaic(without))) = capped.read_raw_image() else {
+        panic!("no mosaic");
+    };
+    assert_eq!(without.samples(), mosaic(&bytes).samples());
+    assert_eq!(without.black_levels(), None);
+    assert_eq!(without.white_balance_gains(), None);
+}

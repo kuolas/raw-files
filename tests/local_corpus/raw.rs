@@ -28,6 +28,13 @@ pub(crate) struct RawTally {
     /// Images whose size is not the metadata's raw size, or whose picture
     /// is not of its image size: this must stay zero.
     pub(crate) disagreements: usize,
+    /// Mosaics with a black level, by the levels recorded and those to
+    /// develop with.
+    black_levels: BTreeMap<String, usize>,
+    /// Mosaics with a recorded black level and none to develop with.
+    unscaled: usize,
+    /// Mosaics with white balance gains.
+    gains: usize,
 }
 
 impl RawTally {
@@ -54,6 +61,18 @@ impl RawTally {
             || crop.is_some_and(|crop| Some(crop.size) != metadata.image_size())
         {
             self.disagreements += 1;
+        }
+        if let RawImage::Mosaic(mosaic) = &image {
+            match (mosaic.recorded_black_levels(), mosaic.black_levels()) {
+                (recorded, Some(levels)) => {
+                    let recorded = recorded.map(|recorded| recorded.levels().to_vec());
+                    let label = format!("{recorded:?} recorded, {:?}", levels.levels());
+                    *self.black_levels.entry(label).or_default() += 1;
+                }
+                (Some(_), None) => self.unscaled += 1,
+                (None, None) => {}
+            }
+            self.gains += usize::from(mosaic.white_balance_gains().is_some());
         }
         let settings = metadata.camera_settings();
         let stored = settings
@@ -94,12 +113,19 @@ impl RawTally {
             ("raw data decoded with damage", &self.damaged),
             ("raw data not decoded", &self.unsupported),
             ("raw data not read, by kind of error", &self.failed),
+            ("mosaics with a black level", &self.black_levels),
         ] {
             writeln!(out, "{what}: {}", outcomes.values().sum::<usize>())?;
             for (label, count) in outcomes {
                 writeln!(out, "  {count}: {label}")?;
             }
         }
+        writeln!(
+            out,
+            "mosaics whose recorded black level gives none to develop with: {}",
+            self.unscaled
+        )?;
+        writeln!(out, "mosaics with white balance gains: {}", self.gains)?;
         writeln!(
             out,
             "raw images whose size or crop is not the metadata's: {}",
@@ -119,12 +145,25 @@ fn each_file_counts_under_one_outcome() {
     high[15] = 0xFF;
     // 1.5 bytes a sample, a layout that is not decoded.
     let packed = RawFile::nikon(Order::Big, (4, 2), vec![vec![0; 12]]);
+    // Two black levels, the second above every sample, and one of the files
+    // with gains.
+    let leveled = |level, gains: bool| {
+        let file = RawFile::nikon(Order::Big, (4, 2), vec![vec![1; 16]]);
+        file.build_with_makernote(|builder, makernote| {
+            builder.short(makernote, 0x003D, &[level; 4]);
+            if gains {
+                builder.rational(makernote, 0x000C, &[(2, 1), (1, 1), (1, 1), (1, 1)]);
+            }
+        })
+    };
     let whole = sound.build();
     let mut tally = RawTally::default();
     for bytes in [
         &whole[..],
         &words(high).build(),
         &packed.build(),
+        &leveled(600, true),
+        &leveled(20000, false),
         // Its strip runs past the end of the file.
         &whole[..whole.len() - 1],
         &crate::support::jpeg_stub::stub((16, 8)),
@@ -138,11 +177,15 @@ fn each_file_counts_under_one_outcome() {
         output,
         format!(
             "files with no raw data: 1\n\
-             raw data decoded: 1\n  1: {label}\n\
+             raw data decoded: 3\n  3: {label}\n\
              raw data decoded with damage: 1\n  1: {label}\n\
              raw data not decoded: 1\n  1: the raw data is 12-bit samples \
              in 1.5 bytes each, which this version does not decode\n\
              raw data not read, by kind of error: 1\n  1: malformed file\n\
+             mosaics with a black level: 1\n  1: Some([600.0, 600.0, 600.0, 600.0]) \
+             recorded, [600.0, 600.0, 600.0, 600.0]\n\
+             mosaics whose recorded black level gives none to develop with: 1\n\
+             mosaics with white balance gains: 1\n\
              raw images whose size or crop is not the metadata's: 0\n"
         )
     );

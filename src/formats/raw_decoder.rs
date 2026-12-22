@@ -22,6 +22,8 @@
 //!   filter array's pattern. A decoder takes the
 //!   memory for its samples from [`sample_buffer`], which holds it to the
 //!   cap, and counts what is not sound in a [`Damage`].
+//! - [`Maker::with_levels`] adds the levels and the gains to a mosaic,
+//!   whichever decoder gave it, and then `read` adds the picture's place.
 //!
 //! Every number read from the file is checked before it is used. A wrong
 //! structure is `Malformed`, and gives no image. Damage inside the data does
@@ -40,8 +42,9 @@ mod words;
 
 use std::io::{Read, Seek};
 
-use super::makernote::nikon;
+use super::makernote::nikon::cipher::Key;
 use super::makernote::nikon::compression_block::CompressionBlock;
+use super::makernote::{Cipher, nikon};
 use super::{arw, nef};
 use crate::containers::tiff::tags::SUB_IFDS;
 use crate::containers::tiff::{Held, Ifd, Link, Tree};
@@ -51,6 +54,7 @@ use crate::geometry::{Rectangle, Size};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::raw_image::RawImage;
+use crate::raw_image::mosaic::Mosaic;
 use crate::raw_image::raw_damage::RawDamage;
 use crate::value_error::ValueError;
 
@@ -104,14 +108,52 @@ impl RawDirectory {
 /// the maker's decoders read outside the raw directory.
 #[derive(Debug)]
 pub(super) enum Maker {
-    /// Nikon ([`nef::raw_layout`]), with the file's MakerNote as it was
-    /// looked up at open. It says how compressed data is to be read.
-    Nikon(Lookup<nikon::MakerNote>),
+    /// Nikon ([`nef::raw_layout`]).
+    Nikon {
+        /// The file's MakerNote as it was looked up at open. It says how
+        /// compressed data is to be read, and records what develops it.
+        makernote: Lookup<nikon::MakerNote>,
+        /// The key of the MakerNote's encrypted records, if the file gives
+        /// one.
+        key: Option<Key>,
+    },
     /// Sony ([`arw::raw_layout`]).
     Sony,
 }
 
 impl Maker {
+    /// The maker of a file whose Nikon MakerNote is `makernote`, with what
+    /// `cipher` holds to decrypt it.
+    pub(super) fn nikon(makernote: Lookup<nikon::MakerNote>, cipher: Cipher) -> Self {
+        let key = match cipher {
+            Cipher::Nikon(key) => key,
+            Cipher::None | Cipher::Sony => None,
+        };
+        Self::Nikon { makernote, key }
+    }
+
+    /// `mosaic` with the levels and the gains the maker records outside the
+    /// raw directory, read from `src`. `model` is the camera's Model. A
+    /// MakerNote that was left out costs the values, not the image.
+    ///
+    /// # Errors
+    ///
+    /// `Io` when the reader fails.
+    fn with_levels<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        model: Option<&str>,
+        mosaic: Mosaic,
+    ) -> Result<Mosaic> {
+        match self {
+            Self::Nikon {
+                makernote: Lookup::Found(makernote),
+                key,
+            } => makernote.with_levels(src, *key, model, mosaic),
+            Self::Nikon { .. } | Self::Sony => Ok(mosaic),
+        }
+    }
+
     /// The block of the MakerNote that says how the raw data is compressed,
     /// read from `src`. `None` when the file has none.
     ///
@@ -125,9 +167,12 @@ impl Maker {
         &self,
         src: &mut Source<R>,
     ) -> Result<Option<CompressionBlock>> {
-        match self {
-            Self::Nikon(Lookup::Found(makernote)) => makernote.compression_block(src),
-            Self::Nikon(Lookup::Skipped(skipped)) => {
+        let Self::Nikon { makernote, .. } = self else {
+            return Ok(None);
+        };
+        match makernote {
+            Lookup::Found(makernote) => makernote.compression_block(src),
+            Lookup::Skipped(skipped) => {
                 let offset = skipped.offset().unwrap_or_default();
                 Err(match skipped.kind() {
                     ErrorKind::LimitExceeded => Error::limit(
@@ -142,7 +187,7 @@ impl Maker {
                     ),
                 })
             }
-            Self::Nikon(Lookup::Absent) | Self::Sony => Ok(None),
+            Lookup::Absent => Ok(None),
         }
     }
 }
@@ -169,7 +214,8 @@ enum Missing {
 pub(crate) struct RawDirectories {
     maker: Maker,
     /// The camera's Model, as the metadata records it: two of Sony's bodies
-    /// store their raw data in a way no tag of the raw directory says.
+    /// store their raw data in a way no tag of the raw directory says, and
+    /// one of Nikon's records gains that are not its raw data's.
     model: Option<String>,
     raw: std::result::Result<RawDirectory, Missing>,
     /// Where the picture lies in the raw data, checked against its size:
@@ -237,7 +283,7 @@ impl RawDirectories {
     ) -> Result<RawImage> {
         let raw = self.raw.as_ref().map_err(|missing| missing.error())?;
         let layout = match &self.maker {
-            Maker::Nikon(_) => nef::raw_layout::layout(src, raw)?,
+            Maker::Nikon { .. } => nef::raw_layout::layout(src, raw)?,
             Maker::Sony => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
         };
         // An arm for each layout the crate decodes, before the last.
@@ -248,6 +294,13 @@ impl RawDirectories {
                 RawImage::Mosaic(nikon_huffman::decode(src, raw, block.as_ref(), limits)?)
             }
             refused => return Err(unsupported(refused.name())),
+        };
+        let image = match image {
+            RawImage::Mosaic(mosaic) => {
+                let model = self.model.as_deref();
+                RawImage::Mosaic(self.maker.with_levels(src, model, mosaic)?)
+            }
+            image @ RawImage::YCbCr(_) => image,
         };
         let Some(crop) = self.crop else {
             return Ok(image);
