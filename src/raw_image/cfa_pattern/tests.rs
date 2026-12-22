@@ -8,12 +8,21 @@ const fn assert_traits<T: Send + Sync + Copy + 'static>() {}
 const _: () = assert_traits::<CfaPattern>();
 const _: () = assert_traits::<CfaColor>();
 
-/// Every color, in the order they are declared.
-const ALL: [CfaColor; 6] = [Red, Green, Blue, Cyan, Magenta, Yellow];
+const ALL: [CfaColor; 6] = CfaColor::ALL;
 
 /// The pattern of a 2 × 2 tile.
 fn two_by_two(colors: [CfaColor; 4]) -> CfaPattern {
     CfaPattern::new(size(2, 2), &colors).unwrap()
+}
+
+#[test]
+fn the_list_of_colors_holds_every_color() {
+    for color in ALL {
+        // A new variant fails to compile here until the list has it too.
+        match color {
+            Red | Green | Blue | Cyan | Magenta | Yellow => {}
+        }
+    }
 }
 
 #[test]
@@ -24,6 +33,9 @@ fn every_color_has_a_name_and_a_letter_of_its_own() {
         &["Red", "Green", "Blue", "Cyan", "Magenta", "Yellow"],
     );
     assert_ordered(&ALL);
+    for (place, color) in ALL.into_iter().enumerate() {
+        assert_eq!(color as usize, place, "{color:?}");
+    }
     for color in ALL {
         assert!(color.name().starts_with(color.letter()), "{color:?}");
     }

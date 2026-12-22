@@ -217,6 +217,8 @@ through a re-export. A cell may leave out:
 | `src/raw_image/plane.rs` | `Plane`: one grid of samples with its size. | `raw_image/samples.rs`, `geometry`, `value_error` |
 | `src/raw_image/tile.rs` | `Tile`: the few values that repeat over a grid, for the types that hold one. | `geometry`, `value_error` |
 | `src/raw_image/cfa_pattern.rs` | `CfaPattern` and `CfaColor`: the color filter array's tile, and the color of any place of the grid. | `raw_image/tile.rs`, `geometry`, `value_error` |
+| `src/raw_image/black_levels.rs` | `BlackLevels`: the black level at each place of the grid, as a tile. | `raw_image/tile.rs`, `geometry`, `value_error` |
+| `src/raw_image/white_balance_gains.rs` | `WhiteBalanceGains`: the gain of each color, which balances the white. | `raw_image/cfa_pattern.rs`, `value_error` |
 | `src/entries.rs` | `Directory`, `Entry`, `Value` and `Entries`: the raw view, every entry of every TIFF directory a file holds, as recorded, with its value decoded on request, and each directory left out as a `SkippedDirectory`. | `containers`, `io`, `error`, `rational`, `text` (for `clean_lossy`) |
 | `src/entries/display.rs` | `ValueDisplay`: the short form of a `Value` that `Value::display` gives, cut after a few values. | `entries`, `text` (for `trim`) |
 | `src/entries/names.rs` | The name of an entry's tag, from the table of `tags` for its kind of directory. | `entries`, `tags` |

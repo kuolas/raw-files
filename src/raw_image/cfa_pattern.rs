@@ -43,6 +43,16 @@ pub enum CfaColor {
 }
 
 impl CfaColor {
+    /// Every color, in the order they are declared.
+    pub(super) const ALL: [Self; 6] = [
+        Self::Red,
+        Self::Green,
+        Self::Blue,
+        Self::Cyan,
+        Self::Magenta,
+        Self::Yellow,
+    ];
+
     /// The color's name in English, such as "Red".
     /// [`Display`](fmt::Display) writes the same.
     #[must_use]
