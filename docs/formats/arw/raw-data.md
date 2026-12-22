@@ -19,9 +19,10 @@ on sample files.
 
 Claims carry the confidence tags of the ARW notes
 ([README](README.md#confidence-tags)). Files are cited by their
-raw.pixls.us id ("file 4466"). The list with URLs and SHA-256 hashes is
-source [40] under [Sources](#sources), and also in
-[test-data.md](test-data.md#files-checked).
+raw.pixls.us id ("file 4466"). The files checked in October are listed with
+their URLs and SHA-256 hashes in source [40] under [Sources](#sources), and
+also in [test-data.md](test-data.md#files-checked). Any other id is in the
+collection's own catalog.
 
 Numbers in square brackets such as [3] refer to [Sources](#sources).
 
@@ -35,6 +36,14 @@ raw-files, and the check scripts are not in the repository. **No pixel
 output was compared with a reference decoder**, so a check means "the data
 decode consistently with the description" (all bytes consumed, values in
 range, neighboring same-color pixels close), not "bit-exact".
+
+**What was counted.** On 22 December 2026 I read every file of the
+raw.pixls.us collection in Sony's formats: 206 ARW files, one SR2, one SRF
+and one ARQ. The script is my own, kept outside the repository. It read
+each raw IFD's tags, the size and the first four bytes of the raw data, and
+the SR2SubIFD's key and levels. On the lossless files it also read the frame
+header of every tile. No sample was decoded. "The 209 files" below are
+these.
 
 **Offsets, formulas and constants taken from implementation source code must
 be checked against that source and against sample files before they are
@@ -86,7 +95,8 @@ delinearization table.
   one strip; rawspeed rejects more than one strip under Compression 32767.
   [12] **[S]** Every strip and tile in the samples lies inside its file,
   with 0 to 25,088 bytes after the end of the data. **[F]**
-- **Tiles.** Lossless files (Compression 7) use 512×512 TIFF tiles. Their
+- **Tiles.** Lossless files (Compression 7) use 512×512 TIFF tiles, on all
+  38 files. Their
   raw IFD *also* carries StripOffsets (equal to the first tile's offset)
   and StripByteCounts (equal to the sum of the TileByteCounts), which is why
   the "first IFD with StripOffsets" rule still finds it. Files 4466, 6929,
@@ -97,7 +107,8 @@ delinearization table.
   then by tile 1. The tiles are contiguous, and each is padded after its
   EOI with 0 to 15 bytes of `FF`, inside its TileByteCount, so that every
   tile starts and ends on a 16-byte boundary (1 to 15 bytes in file 7364).
-  Files 4466, 6929, 6930, 6931, 6736, 7364, 8848 **[F]** A
+  Files 4466, 6929, 6930, 6931, 6736, 7364, 8848 **[F]** The order is column
+  by column, with no overlap, on all 38 lossless files. **[F]** A
   decoder must use each tile's own offset and never assume that tile i+1
   follows tile i.
 - **Tag order.** The raw SubIFD has its tags out of ascending order
@@ -119,7 +130,7 @@ SR2 and ARQ files: [3][12][18][21] **[S]**
 | 1 | Uncompressed | one sample per 16-bit word; big-endian words in SR2; four samples per pixel in ARQ | R1 (SR2); A7R II (2015) and later; ARQ | **[S]**, **[F]** |
 | 7 | JPEG | lossless JPEG (ITU-T T.81, SOF3) in 512×512 tiles; Bayer, or YCbCr for the M and S sizes | ILCE-1 (2021) and later | **[P]**, **[F]** |
 | 32766 | Sony ARW Compressed 2 (the value is shared with a NeXT scheme) | ARW 6.0 wavelet codec | ILCE-7M5 (A7 V), ILCE-7RM6 (A7R VI) | **[S]**, **[F]** for the A7 V |
-| 32767 | Sony ARW Compressed | three different layouts, told apart by size: cRAW, 12-bit packed, ARW1 | DSLR-A700 (2007) and later, up to the ILCE-1M2 | **[S]**, **[F]** |
+| 32767 | Sony ARW Compressed | three different layouts, told apart by size: cRAW, 12-bit packed, ARW1 | DSLR-A700 (2007) and later, still on the ILCE-1M2, DSC-RX1RM3, ILME-FX2 and ZV-E10M2 | **[S]**, **[F]** |
 
 The A100 carries no raw IFD at all; dcraw and LibRaw recognize it by its
 model and its IFD0 width, 3872. [1][3] **[S]**
@@ -127,21 +138,37 @@ model and its IFD0 width, 3872. [1][3] **[S]**
 ### BitsPerSample is not reliable
 
 BitsPerSample (0x0102) of the raw IFD often does not describe the data.
-Measured on cRAW files, whose strips all hold exactly one byte per pixel:
-**[F]**
+Counted by layout on the 209 files: **[F]**
 
-| BitsPerSample | cRAW files |
-|---|---|
-| 8 | DSLR-A700 (file 2521) |
-| 12 | NEX-5 (1457), SLT-A55 (964), DSC-RX100 (5811), SLT-A99 (3751), ILCE-7RM2 (1310), DSC-RX100M6 (3012, 3015), Hasselblad Lunar (4051) |
-| 14 | ILCE-7S (1582), ILCE-9 (1541), ILCE-7SM3 (5418), ILCE-7M4 (6936), ILCE-9M3 (7361), ILCE-1M2 (7835) |
+| Layout | BitsPerSample | Files |
+|---|---|---|
+| cRAW, one byte per pixel | 8 | 1: DSLR-A700 (2521) |
+| cRAW | 12 | 72, of 69 bodies |
+| cRAW | 14 | 42, of 34 bodies |
+| 12-bit packed | 12 | 2: DSLR-A850 (356), DSLR-A900 (5858) |
+| Compression 32767, no other layout's size: ARW1 on the A200, probably on the others | 12 | 8 |
+| 16-bit words | 12 | 4: ILCE-7RM2 (1311), ILCE-7RM3 (2044), ILCE-7RM4 (3478), ILCE-7RM4A (4830) |
+| 16-bit words | 14 | 35, the SR2 among them |
+| lossless Bayer tiles | 12 | 1: ZV-E10M2 (8021) |
+| lossless Bayer tiles | 14 | 18 |
+| lossless YCbCr tiles | 15, 15, 15 | 19 |
+| ARW 6.0 | 14 | 4 |
+| ARQ | 14 | 1 (3255) |
 
-Elsewhere: 12 on the A900's 12-bit packed data (5858) and on the A200's
-ARW1 stream (2271); 12 on the A7R II's 12-bit uncompressed file (1311),
-whose values are nevertheless at 14-bit scale (see
-[Uncompressed data](#uncompressed-data)); 14 on lossless Bayer and ARW 6.0
-files; and 15,15,15 on the YCbCr M/S tiles, whose lossless JPEG frames
-declare 16-bit precision. **[F]**
+The SRF says 14, 14, 14, and the A100's ARW does not record the tag. **[F]**
+
+- **cRAW at both depths.** Ten bodies have cRAW files that say 12 and
+  others that say 14. They are the ILCE-7M2, 7M3, 7RM2, 7RM3, 7RM4, 7RM4A,
+  9M2, 6300, 6400 and 6500. The strip, the tone curve's knots and the
+  SR2SubIFD's black level are alike in both. **[F]**
+- **The A7R II's 12-bit uncompressed file** (1311) has values at 14-bit
+  scale all the same (see [Uncompressed data](#uncompressed-data)). **[F]**
+- **The lossless file that says 12** declares a precision of 14 in the
+  frame of each of its 117 tiles. The other 18 Bayer files do too. **[F]**
+- **The YCbCr tiles** declare a precision of 16. **[F]**
+- **The DNG WhiteLevel follows the tag.** 108 files have 0xC61D. It is
+  16380 on the 26 that say 12, and 16383 on the 82 that say 14. **[F]**
+  16380 is 4 · 4095, the top of a 12-bit scale at 14 bits. **[I]**
 
 How readers differ: [1][3][12][18][20] **[S]**
 
@@ -164,15 +191,23 @@ Two tags name the mode, and neither should select the decoder.
 - **SonyRawFileType (raw IFD 0x7000).** ExifTool lists 0 uncompressed
   14-bit, 1 uncompressed 12-bit, 2 compressed, 3 lossless, 4 lossless
   compressed RAW 2, 6 compressed RAW 2. [21] **[S]** The samples disagree
-  with those meanings: the A7R II 12-bit uncompressed file says 0 (1311);
-  every lossless file says 4, never 3, for L, M and S alike (4466, 6929,
-  6930, 6931, 6736, 7364, 8848); the A200 says 3 for an ARW1 stream (2271);
-  the A7 V's ARW 6.0 files say 6 (8846–8850). **[F]** The R1 already writes
-  the tag (file 3221) **[F]**, as Clévy's notes say. [23] **[S]**
+  with those meanings. The tag follows the layout, not the bit depth: **[F]**
+
+  | 0x7000 | Layout of the files that hold it |
+  |---|---|
+  | 0 | 16-bit words, the four files that say 12 bits and the R1's SR2 among them; the ARQ |
+  | 1 | 12-bit packed (A850, A900) |
+  | 2 | cRAW |
+  | 3 | the eight files of no other layout's size under Compression 32767: ARW1 on the A200, probably on the others |
+  | 4 | lossless tiles, L, M and S alike |
+  | 6 | ARW 6.0 |
+
+  The R1 already writes the tag (file 3221) **[F]**, as Clévy's notes say.
+  [23] **[S]**
 - **RAWFileType (MakerNote 0x2029).** 0 compressed, 1 uncompressed, 2
-  lossless, 3 "Compressed RAW 2". [22] **[S]** It matches the samples where
-  present (1310 0, 1311 and 1542 1, 4466, 6929, 8848 2, 8846 and 8847 3)
-  but is absent before the A7R II (A99, RX100, ILCE-7S, Lunar). The A7 V
+  lossless, 3 "Compressed RAW 2". [22] **[S]** It matches the layout on
+  every file that has it, 143 of the 209. No file below FileFormat 3.3.1.0
+  has it. The A7 V
   writes 3 for both "Compressed" and "Compressed (HQ)"; MakerNote 0x202E
   Quality (4 and 5) tells them apart. **[F]**
 - **No surveyed decoder dispatches on either tag.** LibRaw stores 0x7000
@@ -185,23 +220,24 @@ Let W and H be the raw IFD's width and height and B the strip byte count
 SamplesPerPixel and the strip's size tell the layouts apart:
 [1][3][12][18] **[S]**
 
-| Tags and strip | Layout | Samples |
+| Tags and strip | Layout | Files, of the 209 **[F]** |
 |---|---|---|
-| no raw IFD; Model DSLR-A100 | ARW1 from the IFD0 0x014A offset, 3881×2608 | 2346 |
-| no StripOffsets in IFD0; SRF file | SRF, encrypted (see [SRF](#srf-dsc-f828-dsc-v3)) | 1351 |
-| Compression 32766 | ARW 6.0: refuse | 8846–8850 |
-| Compression 7, tiled, Photometric 32803, 1 sample | lossless Bayer tiles | 4466, 6929, 6736, 8848 |
-| Compression 7, tiled, Photometric 6, 3 samples | lossless YCbCr M/S tiles | 6930, 6931, 7364 |
-| Compression 1, 4 samples, B = 8·W·H, Photometric 32892 | ARQ | 3255 |
-| Compression 1, B = 2·W·H | 16-bit words: little-endian, or big-endian on the R1 (SR2) | 1311, 1542, 3221, 3251, 6933 |
-| Compression 32767, B = W·H | cRAW | 15 files |
-| Compression 32767, 2B = 3·W·H | 12-bit packed | 5858 |
+| no raw IFD; Model DSLR-A100 | ARW1 from the IFD0 0x014A offset, 3881×2608 | 1 (2346) |
+| no StripOffsets in IFD0; SRF file | SRF, encrypted (see [SRF](#srf-dsc-f828-dsc-v3)) | 1 (1351) |
+| Compression 32766 | ARW 6.0: refuse | 4, of the ILCE-7M5 (8846, 8847, 8849, 8850) |
+| Compression 7, tiled, Photometric 32803, 1 sample | lossless Bayer tiles | 19, of 13 bodies |
+| Compression 7, tiled, Photometric 6, 3 samples | lossless YCbCr M/S tiles | 19, of seven bodies |
+| Compression 1, 4 samples, B = 8·W·H, Photometric 32892 | ARQ | 1 (3255) |
+| Compression 1, B = 2·W·H | 16-bit words: little-endian, or big-endian on the R1 (SR2) | 39: 38 ARW of 21 bodies, and the SR2 (3221) |
+| Compression 32767, B = W·H | cRAW | 115, of 94 bodies |
+| Compression 32767, 2B = 3·W·H | 12-bit packed | 2: A850 (356), A900 (5858) |
 | Compression 32767, B = 2·W·H | 16-bit words (LibRaw only; no body known) | none |
-| Compression 32767, any other size | ARW1 with H + 8 rows | 2271 |
+| Compression 32767, any other size | ARW1 with H + 8 rows, checked on the A200 (2271) alone | 8, of eight bodies |
 
-Measured bytes per pixel: 2.0000 for Compression 1 (8.0000 for the ARQ),
-1.0000 for cRAW, 1.5000 for the A900, 1.0604 for the A200's ARW1 stream and
-0.56 to 0.62 for ARW 6.0. **[F]**
+Every file fits one row. The bytes per pixel are 2.0000 for Compression 1
+(8.0000 for the ARQ), 1.0000 for cRAW and 1.5000 for the 12-bit packed
+files. They are 0.88 to 1.32 for the eight files of the last row, and 0.56
+to 0.62 for ARW 6.0. **[F]**
 
 ### Disagreements
 
@@ -319,13 +355,22 @@ the DSLR-A200 (FileFormat 3.0.0.0) writes exactly this:
   over. File 2271 **[F]** This explains the "+8".
 - What the 8 extra rows hold, and whether the visible image is the first
   2600 rows, was not checked. **[I]**
-- Other 2008–2009 A-mount bodies are probably in the same family: the
-  exiv2 metadata dumps published by raw.pixls.us give strip sizes of 0.88
-  to 1.32 bytes per pixel for the A230, A290, A300, A330, A350, A380 and
-  A390 under Compression 32767 [39] **[S]**, which fits variable-length
-  ARW1 data rather than cRAW (exactly 1) or 12-bit packing (exactly 1.5).
-  **[I]** The 4600-wide bodies (A290, A350, A380, A390) cannot be cRAW in
-  any case, since 4600 is not a multiple of 32. **[I]**
+- Seven other A-mount bodies have strips that fit neither cRAW nor 12-bit
+  packing, and are probably ARW1 too. That rests on their size alone: no
+  data of theirs was decoded. **[I]** The exiv2 dumps that raw.pixls.us
+  publishes give the same sizes. [39] **[S]** Neither width is a multiple of
+  32, as every cRAW width is.
+
+  | Body | File | Raw IFD | Strip, bytes | Bytes per pixel **[F]** |
+  |---|---|---|---|---|
+  | A200 | 2271 | 3880 × 2600 | 10,697,704 | 1.0604 |
+  | A230 | 2448 | 3880 × 2600 | 12,428,376 | 1.2320 |
+  | A290 | 2730 | 4600 × 3064 | 13,663,448 | 0.9694 |
+  | A300 | 339 | 3880 × 2600 | 9,929,328 | 0.9843 |
+  | A330 | 355 | 3880 × 2600 | 8,883,620 | 0.8806 |
+  | A350 | 2053 | 4600 × 3064 | 14,666,352 | 1.0406 |
+  | A380 | 5346 | 4600 × 3064 | 18,626,540 | 1.3216 |
+  | A390 | 2497 | 4600 × 3064 | 13,087,392 | 0.9286 |
 
 ## cRAW (Compression 32767, one byte per pixel)
 
@@ -333,7 +378,8 @@ Sony's lossy "compressed RAW", called ARW2 by decoders: 16 same-color
 pixels in 16 bytes, followed by a tone curve. It has been written since the
 A700 (FileFormat 3.0.0.0, BitsPerSample 8, file 2521 **[F]**), although
 Clévy's prose dates it to ARW 2.1 [23] **[S]**, and it is still the
-"Compressed" mode of bodies up to the A1 II (file 7835 **[F]**). On the
+"Compressed" mode of recent bodies, such as the A1 II (file 7835) and the
+ZV-E10M2 (file 8022) **[F]**. On the
 A7 V, "Compressed" is the ARW 6.0 codec instead. [28] **[S]**, files
 8846–8850 **[F]**
 
@@ -384,17 +430,20 @@ A7 V, "Compressed" is the ARW 6.0 codec instead. [28] **[S]**, files
 - **Lookup at index 2·code.** The 11-bit code is doubled before the
   lookup, so only even entries are used and the largest index is 4094.
   [1][14][18] **[S]**
-- **Measured knots.** 8000, 10400, 12900, 14100 on every cRAW file except the
-  NEX-5, which stores 0, 9824, 11512, 16362 (file 1457), and on every pre-4.0
-  ARW with other data (ARW1, 12-bit packed, uncompressed: files 2271, 5858,
-  1311, 1542, 3251). The R1's SR2 has no 0x7010 (file 3221). 0, 0, 0, 0 on
-  4.0-and-later uncompressed (6933), lossless and ARW 6.0 files, where the tag
-  is not used. **[F]**
+- **Measured knots**, on the 206 files that hold the tag: **[F]**
+
+  | Knots | Files |
+  |---|---|
+  | 8000, 10400, 12900, 14100 | 113 of the 115 cRAW files, whatever their FileFormat; every file below FileFormat 4.0 with other data |
+  | 0, 9824, 11512, 16362 | the other two cRAW files: NEX-3 (348), NEX-5 (1457) |
+  | 0, 0, 0, 0 | every file of FileFormat 4.0 or later that is not cRAW, where the tag is not used |
+
+  The A100's ARW, the R1's SR2 and the SRF have no 0x7010. **[F]**
 - **The curve exceeds 14 bits.** With the common knots (2000, 2600, 3225,
   3525 after the shift), the top code maps to
   curve[4094] = 2000 + 2·600 + 4·625 + 8·300 + 16·569 = 17204, above 16383.
-  **[I]**, checked with a curve builder on the samples **[F]** With the NEX-5
-  knots the top value is 16360. **[I]** rawspeed's white levels for
+  **[I]**, checked with a curve builder on the samples **[F]** With the NEX-3
+  and NEX-5 knots the top value is 16360. **[I]** rawspeed's white levels for
   cRAW-era bodies range from 16000 to 16628 (16300 is the most common
   value, 16596 the next); the entries of 16500 and above sit above 14-bit
   full scale too.
@@ -425,8 +474,8 @@ the scale of the undithered `curve[2·code]` (see
 
 ### Checks on the samples
 
-All 15 cRAW files were checked, over 500,000 blocks in total (a sample of
-about 100 rows from each file). **[F]**
+All 15 cRAW files of the October checks were read, over 500,000 blocks in
+total (a sample of about 100 rows from each file). **[F]**
 
 - No block has its maximum below its minimum, and no block gives the
   same position for both.
@@ -437,8 +486,9 @@ about 100 rows from each file). **[F]**
   (for example 314 of 381,276 in file 2521; measured on 13 of the 15
   files). So the limit is 2047 only; limiting a pixel to the block's
   maximum would change real data.
-- Every cRAW width is a multiple of 32: 2816, 4288, 4608, 4736, 4928,
-  5504, 5664, 6048, 8000.
+- Every cRAW width is a multiple of 32, on all 115 public files: 2816, 3968,
+  4288, 4608, 4736, 4832, 4928, 5504, 5664, 6048, 6272, 6304, 7040, 7392,
+  8000, 8672 and 9600.
 
 ### Disagreements
 
@@ -486,9 +536,8 @@ data should return the plain lookup.
   `p0 = b0 | (b1 & 15) << 8`, `p1 = b1 >> 4 | b2 << 4`. [1][12][18] **[S]**
   (formula inferred from how the decoders read the data **[I]**)
 - **Bodies.** A700, A850 and A900 per the decoders [12][18] **[S]**; the
-  A900 sample is exactly 1.5000 bytes per pixel (6080×4048, file 5858).
-  **[F]** The A850 sample on raw.pixls.us is not CC0 and was not
-  downloaded; its published exiv2 dump also gives exactly 1.5. [39] **[S]**
+  A900 and A850 files are both 6080×4048 at exactly 1.5000 bytes per pixel
+  (files 5858 and 356). **[F]** The A700's one file is cRAW (2521). **[F]**
 - **Nibble order checked.** With the little-endian formula, same-color
   neighbors in file 5858 differ by 16.7 on average and the values range
   from 134 to 1592; the big-endian alternative gives 167 and 0 to 4095.
@@ -525,9 +574,11 @@ data should return the plain lookup.
 - **Each tile is a complete lossless JPEG** (SOI, SOF3, DHT, SOS, …, EOI,
   in that order in every tile of the seven lossless samples **[F]**)
   whose frame is **256 wide by 256 high with 4 components**, precision 14,
-  predictor (Ss) 1, point transform 0 and no restart interval. Checked on
-  the first and last tiles of files 4466, 6929, 6736 and 8848 **[F]**;
-  rawspeed's tiled decoder accepts only predictor 1 [15] **[S]**.
+  predictor (Ss) 1 and point transform 0. Every tile of the 19 files says
+  so, the file whose BitsPerSample is 12 included. **[F]** There is no
+  restart interval on the first and last tiles of files 4466, 6929, 6736
+  and 8848. **[F]** rawspeed's tiled decoder accepts only predictor 1 [15]
+  **[S]**.
 - **Component mapping.** One JPEG sample position is one 2×2 CFA quad:
   component 0 goes to (2y, 2x), 1 to (2y, 2x+1), 2 to (2y+1, 2x) and 3 to
   (2y+1, 2x+1). LibRaw, rawspeed and rawler agree. [8][12][18] **[S]** With
@@ -536,12 +587,15 @@ data should return the plain lookup.
   rules for the first line and the first column presumably apply. **[I]**
 - **The Huffman tables are in each tile** (DHT), so nothing has to be
   brought from outside. [8][12] **[S]**
-- **Tile count.** ⌈W/512⌉ · ⌈H/512⌉ in every lossless sample: 204 (17×12,
-  A1), 140 (A7 IV), 117 (A6700), 70 (A7 V APS-C). **[F]** rawspeed and
+- **Tile count.** ⌈W/512⌉ · ⌈H/512⌉ in each of the 38 lossless files, from
+  24 tiles to 247. **[F]** rawspeed and
   rawler check it; LibRaw does not. [12][18] **[S]**
 - **Storage order and padding**: column-major, with `FF` padding after
   each EOI; see [Where the raw data lives](#where-the-raw-data-lives).
   File 4466 **[F]**
+- **Bodies.** ILCE-1, ILCE-1M2, ILCE-6700, ILCE-7CM2, ILCE-7CR, ILCE-7M4,
+  ILCE-7M5, ILCE-7RM5, ILCE-9M3, DSC-RX1RM3, ILME-FX2, ZV-E1 and ZV-E10M2.
+  **[F]**
 - **First appearance.** The ILCE-1 wrote lossless Bayer files from
   firmware 1.00 (file 4466, Software "ILCE-1 v1.00") **[F]**; LibRaw added
   support in February 2021 [11] **[P]**. Sony's announcement that firmware
@@ -552,7 +606,9 @@ data should return the plain lookup.
 
 ImageWidth and ImageLength are rounded up to whole tiles; the usable size
 is in raw IFD tag 0x7038 SonyRawImageSize, and the visible area in
-DefaultCropOrigin/Size. [21] **[S]**
+DefaultCropOrigin/Size. [21] **[S]** On each of the 38 lossless files the
+raw IFD's size is 0x7038's, each side rounded up to a multiple of 512. No
+other file has 0x7038. **[F]** Two examples:
 
 | Body | Raw IFD | 0x7038 | DefaultCrop | File |
 |---|---|---|---|---|
@@ -574,18 +630,31 @@ ignores it in favor of its table. [4][12][18] **[S]**
   with 3 components and **precision 16**, although BitsPerSample says
   15,15,15. **[F]**
 
-  | Size | YCbCrSubSampling | SOF3 sampling | Raw IFD | Tiles | File |
-  |---|---|---|---|---|---|
-  | M (ILCE-7M4) | 2, 2 (4:2:0) | 2×2, 1×1, 1×1 | 5120×3584 | 70 | 6930 |
-  | S (ILCE-7M4) | 2, 1 (4:2:2) | 2×1, 1×1, 1×1 | 3584×2560 | 35 | 6931 |
-  | S (ILCE-9M3) | 2, 1 (4:2:2) | 2×1, 1×1, 1×1 | 3072×2048 | 24 | 7364 |
+  The subsampling follows the size on all 19 files: **[F]**
+
+  | Size | YCbCrSubSampling | SOF3 sampling | Quality (0x202E) | Files |
+  |---|---|---|---|---|
+  | M | 2, 2 (4:2:0) | 2×2, 1×1, 1×1 | 3 | 7 |
+  | S | 2, 1 (4:2:2) | 2×1, 1×1, 1×1 | 2 | 12 |
+
+  The files by body, with the usable size in 0x7038: **[F]**
+
+  | Body | M | S |
+  |---|---|---|
+  | DSC-RX1RM3 | 6684×4460 (8546) | 4784×3188 (8547) |
+  | ILCE-1M2 | 5628×3756 (7829) | 4332×2892 (7830), 4336×2896 (7834) |
+  | ILCE-7CR | 6280×4184 (7033) | 4784×3188 (7034), 4776×3180 (7037) |
+  | ILCE-7M4 | 4624×3080 (6930) | 3516×2344 (6931), 3568×2380 (6935) |
+  | ILCE-7RM5 | 6280×4184 (6233) | 4784×3188 (6234), 4776×3180 (6238) |
+  | ILCE-9M3 | 3944×2644 (7363) | 3016×2008 (7364), 3020×2012 (7369) |
+  | ILME-FX2 | 4624×3080 (8810) | 3516×2344 (8811) |
 
 - **Other tags.** The M/S raw IFDs carry a CFAPattern of 255, 255, 255,
   255, so a decoder that finds the raw IFD by the presence of CFAPattern
   must still check Photometric. They have no DNG WhiteLevel (0xC61D), but
   0x7310 (512) and the SR2SubIFD's 0x787F are present. **[F]** MakerNote
-  0x202E Quality says 3 on the M file but also on APS-C Bayer files, so it
-  does not identify YCbCr data. Files 6930, 6933, 6936, 7835 **[F]**
+  0x202E Quality says 3 on the M files but also on five APS-C lossless
+  Bayer files, so it does not identify YCbCr data. **[F]**
 - **Decoders.**
   - rawspeed rejects them (Photometric must be 32803). [12] **[S]**
   - rawler converts them to linear RGB, doubles the black level for YCbCr
@@ -794,8 +863,9 @@ what a raw decoder needs.
   offset (0x7200), length (0x7201) and key (0x7221, 4 bytes, read as a
   little-endian u32). [1][12][18][22] **[S]** On the A100, 0xC634 points to
   a Minolta MRW block instead. [22] **[S]**, file 2346 **[F]**
-- **The key is a constant.** 0x7221 is the bytes `11 22 33 44` on every ARW
-  sampled, from the A200 to the A7 V; only the R1 has another key. **[F]**
+- **The key is a constant.** 0x7221 is the bytes `11 22 33 44` on all 206
+  files that have an SR2SubIFD but the R1's: 205 ARW files and the ARQ. Only
+  the R1 has another key. My 56 ILCE-7M2 files hold the same one. **[F]**
 - **The keystream.** A 32-bit key seeds a lagged-Fibonacci XOR generator
   through a linear congruential step, on 32-bit words that wrap. Each data
   word, read as a big-endian u32, is XOR-ed with the next keystream word;
@@ -813,9 +883,13 @@ what a raw decoder needs.
   [1][12] **[S]**
 - **Plain copies.** From ARW 2.3.3 (FileFormat 3.3.3.0, the ILCE-9 of
   2017) the raw IFD also carries 0x7310 BlackLevel and 0x7313
-  WB_RGGBLevels in the clear, identical to the SR2SubIFD values; the A7R II
-  and earlier files do not. Files 1541, 1542, 3012, 3015, 3251 and every
-  later file **[F]** The SR2SubIFD is still written on the A7 V. **[F]**
+  WB_RGGBLevels in the clear. **[F]**
+  - All 127 files of FileFormat 3.3.3.0 or later have both, and none of the
+    other 82 has either. **[F]**
+  - The plain 0x7310 equals the SR2SubIFD's on all 127. **[F]** 0x7313 was
+    compared on the files checked in October, and is identical there. **[F]**
+
+  The SR2SubIFD is still written on the A7 V. **[F]**
   rawspeed and rawler read only the SR2SubIFD, and rawler fails when its
   white-balance tags are missing; LibRaw reads 0x7310/0x7313 in any IFD.
   [3][12][18] **[S]**
@@ -828,8 +902,8 @@ what a raw decoder needs.
 
 | Source | Bodies | Values in the samples |
 |---|---|---|
-| SR2SubIFD 0x7310, int16u[4], R G G B | ARW 2.0 and later | 512 on most bodies; 800 on the 1-inch RX100 and RX100M6 (5811, 3012, 3015); 4 on the A200 (2271); 512 on ARW 6.0 (8846–8850) **[F]** |
-| raw IFD 0x7310 (plain copy) | ARW 2.3.3 and later | identical to the SR2SubIFD **[F]** |
+| SR2SubIFD 0x7310, int16u[4], R G G B | ARW 2.0 and later | on 206 files, the four values equal in each: 512 on 176, ARW 6.0 included; 800 on 22, of 19 bodies; 4 on the A200 (2271); 0 on the seven other bodies of ARW1's size **[F]** |
+| raw IFD 0x7310 (plain copy) | ARW 2.3.3 and later | 512 on 114 files, 800 on 13; identical to the SR2SubIFD on all **[F]** |
 | SR2SubIFD 0x7300, int16u[4] | DSC-R1 | 514, 511, 512, 513 (3221) **[F]** |
 | MRW block | DSLR-A100 | not established |
 
@@ -867,9 +941,11 @@ what a raw decoder needs.
   **[F]** rawspeed and rawler use it as the white point (rawspeed takes
   the first value); LibRaw does not use it as the white point. [6][12][18]
   **[S]**
-- **DNG WhiteLevel 0xC61D** in the raw IFD, from the ILCE-9 on: 16383
-  (16380 on the RX100M6), and 16383 on ARW 6.0 too. Absent from the YCbCr
-  M/S raw IFDs. **[F]** LibRaw uses it to repair a broken BitsPerSample.
+- **DNG WhiteLevel 0xC61D** in the raw IFD, on the files that have the plain
+  copies above but the YCbCr M/S ones: 108 files. It is 16383, or 16380
+  where BitsPerSample says 12 (see
+  [BitsPerSample is not reliable](#bitspersample-is-not-reliable)). **[F]**
+  LibRaw uses it to repair a broken BitsPerSample.
   [3] **[S]**
 - **The two disagree in the same file** (for example 15360 against 16383
   in files 1541 and 1542). **[F]** Which one matches real clipped
@@ -889,7 +965,7 @@ what a raw decoder needs.
 
 - The raw IFD carries CFARepeatPatternDim (0x828D) and CFAPattern
   (0x828E). Measured: 1, 0, 2, 1 (GRBG) on the R1 (3221) and 0, 1, 1, 2
-  (RGGB) on every other CFA sample. **[F]**
+  (RGGB) on the 186 other files that hold CFA data under the tag. **[F]**
 - **No CFA tags**: the A100 (no raw IFD), the SRF and the ARQ (four
   samples per pixel). The M/S YCbCr IFDs carry 255, 255, 255, 255. **[F]**
 - rawspeed ignores the tag and uses its camera list: RGGB for every Sony
@@ -907,13 +983,20 @@ what a raw decoder needs.
   - DefaultCropOrigin (0xC61F) and DefaultCropSize (0xC620), DNG tags that
     Sony writes;
   - 0x7038 SonyRawImageSize on lossless files.
+- **Which files have them.** The two pairs of crop tags are on 127 files,
+  those of FileFormat 3.3.3.0 or later. The same files have the plain level
+  copies. 0x7038 is on the 38 lossless files alone. **[F]**
 - **0x74C7 is (left, top)**, as LibRaw reads it, not (top, left) as
   libopenraw does. The RX100M6 1:1 file gives (924, 12) for a centered
   3648×3648 crop of a 5504-wide raw: 924 = 12 + (5472 − 3648)/2. The 16:9
   file gives (12, 296). Files 3012, 3015 **[F]**
 - **The two crop pairs can disagree.** They are equal on the A9, 7S III,
-  A1, 7 IV, 6700, 9 III, 1 II and 7 V, but on the A7R III SonyCropTopLeft
-  is (0, 8) while DefaultCropOrigin is (8, 8). Files 3251, 3255 **[F]**
+  A1, 7 IV, 6700, 9 III, 1 II and 7 V. On four bodies the left edges
+  differ: **[F]**
+  - the ILCE-7RM3 and ILCE-7RM3A have 0 in SonyCropTopLeft and 8 in
+    DefaultCropOrigin;
+  - the ILCE-7RM4 and ILCE-7RM4A have 0 and 32.
+
   Prefer DefaultCrop for the visible area. **[I]**
 - **Aspect-ratio crops live only in SonyCrop.** On the RX100M6 the raw and
   DefaultCrop stay 3:2 (5504×3672 and 5472×3648) while SonyCrop, Exif
@@ -966,42 +1049,46 @@ support article, read through search extracts only)
 
 - **cRAW**: the stream format is the same; only the precision behind the
   curve changes. **[I]**
-- **Uncompressed**: the one 12-bit uncompressed sample (file 1311) stores
-  12-bit values at 14-bit scale, so nothing in the layout or the levels
-  changes. **[F]** Whether every body does the same is not established.
-- **Tags**: BitsPerSample said 12 on file 1311 but SonyRawFileType said 0
-  ("14-bit"). **[F]** So neither tag reliably flags a fallback; the low two
-  bits of the data do.
+- **Uncompressed**: file 1311 stores 12-bit values at 14-bit scale, so
+  nothing in the layout or the levels changes. **[F]** Three more files say
+  12 bits (2044, 3478, 4830). They have the same 2 bytes per pixel, and
+  their samples were not read. **[F]**
+- **Tags**: BitsPerSample says 12 on these four files, and SonyRawFileType
+  says 0 ("14-bit"). **[F]** So SonyRawFileType does not flag 12-bit data.
+  From FileFormat 3.3.3.0 on, the WhiteLevel of 16380 agrees with
+  BitsPerSample.
 - LibRaw guesses the scale of 12-bit data from the size of the levels.
   [5] **[S]** The low two bits of the data are a direct test.
-- No 12-bit fallback sample (for example A6300 or A6500 silent shutter)
-  was checked.
+- **The A6300 and A6500 have a cRAW file at each depth** (783 and 979, 1990
+  and 1989). The 12-bit ones differ in no tag of the layout but
+  BitsPerSample. **[F]** Which shutter or drive mode they were shot in was
+  not read.
 
 ## Per-body quirks
 
 - **DSLR-A100.** ARW1 from the IFD0 0x014A offset, 3881 columns, MRW
   metadata, a headered MakerNote (`SONY DSC`). [1][12][22] **[S]**, file
   2346 **[F]**
-- **DSLR-A200** (and probably the A230 to A390). ARW1 under Compression
-  32767 with H + 8; black 4 at 14-bit scale. File 2271 **[F]**
+- **DSLR-A200** (and, by the size of their data, the A230 to A390). ARW1
+  under Compression 32767 with H + 8; black 4 at 14-bit scale. File 2271 **[F]**
 - **DSLR-A700.** cRAW with BitsPerSample 8. File 2521 **[F]**
 - **DSLR-A850 and A900.** 12-bit packed uncompressed mode. [12][18]
   **[S]**, file 5858 **[F]**
-- **NEX-5.** Different 0x7010 knots (0, 9824, 11512, 16362). File 1457
-  **[F]**
+- **NEX-3 and NEX-5.** Different 0x7010 knots (0, 9824, 11512, 16362).
+  Files 348 and 1457 **[F]**
 - **DSC-R1 (SR2).** Big-endian 14-bit words; GRBG; black in 0x7300; no
   0x787F; width 3925 of 3984. [1] **[S]**, file 3221 **[F]**
 - **DSC-F828 and DSC-V3 (SRF).** Encrypted image at hard-coded offsets;
   RGBE CFA on the F828. [1][4] **[S]**
-- **1-inch RX bodies (RX100 series).** Black 800. Files 5811, 3012, 3015
-  **[F]**
+- **RX100 and RX10 series, RX0, RX0M2, HX95, HX99, ZV-1 and ZV-1M2.** Black
+  800, on all 22 files of these 19 bodies. **[F]**
 - **DSC-RX100M6.** Aspect-ratio modes keep a 3:2 raw; the crop is only in
   SonyCrop. Files 3012, 3015 **[F]**
 - **RX1, RX1R and A99.** An extra 6-column trim in dcraw and LibRaw; the
   RX1R has a declared black area and an ISO 50 white level in rawspeed.
   [1][16] **[S]**
-- **ILCE-7RM3.** SonyCropTopLeft and DefaultCropOrigin disagree. File 3251
-  **[F]**
+- **ILCE-7RM3, 7RM3A, 7RM4 and 7RM4A.** SonyCropTopLeft and
+  DefaultCropOrigin disagree (see [Crop](#crop)). **[F]**
 - **ILCE-1.** LibRaw has a workaround for files with a broken
   BitsPerSample. [3][11] **[S]**/**[I]**
 - **Hasselblad Lunar** (and the Stellar, Stellar II, HV and Lusso, which are
