@@ -28,6 +28,9 @@ does. An entry that can break a caller opens with **Breaking:**.
   finite and not below zero.
 - `WhiteBalanceGains` holds the gain of each color, which makes white come
   out white. `CameraSettings::white_balance` stays the camera's setting.
+- `RawDamage` says how many samples of a raw image did not decode soundly,
+  and where in the file the damage starts. A program can build one, to
+  test what it does with a damaged picture.
 
 ## [0.11.0] - 2026-12-21
 

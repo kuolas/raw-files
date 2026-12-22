@@ -8,7 +8,7 @@ const fn assert_traits<T: Send + Sync + Copy + 'static>() {}
 const _: () = assert_traits::<ValueError>();
 
 /// Every variant, in the order they are declared.
-const ALL: [ValueError; 31] = [
+const ALL: [ValueError; 32] = [
     ValueError::ZeroDenominator,
     ValueError::YearOutOfRange,
     ValueError::MonthOutOfRange,
@@ -40,6 +40,7 @@ const ALL: [ValueError; 31] = [
     ValueError::LevelCountMismatch,
     ValueError::BlackLevelOutOfRange,
     ValueError::WhiteBalanceGainOutOfRange,
+    ValueError::NoDamagedSamples,
 ];
 
 #[test]
