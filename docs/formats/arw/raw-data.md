@@ -599,9 +599,10 @@ ignores it in favor of its table. [4][12][18] **[S]**
   - Together these suggest the luma is on a scale above 14 bits, which
     the 16-bit precision supports. **[I]**
 - **No ground truth.** Treat M/S like Nikon's sNEF
-  ([../nef/raw-data.md](../nef/raw-data.md)): a three-channel, non-CFA,
-  already white-balanced image, with the raw YCbCr samples available and
-  any RGB conversion documented as an approximation. **[I]**
+  ([../nef/raw-data.md](../nef/raw-data.md)): a non-CFA, already
+  white-balanced image, given as three planes of YCbCr samples as stored,
+  with no RGB conversion
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 
 ## ARW 6.0 (Compression 32766)
 
@@ -922,7 +923,8 @@ what a raw decoder needs.
   (A7 IV 4736×3132, A7S 2816×1872, A1 II 5664×3768). Files 6933, 6936,
   1582, 7835 **[F]** LibRaw also detects crop-mode files by raw width on
   older full-frame bodies and trims 32 columns. [5] **[S]**
-- **Older bodies have no crop tags**; dcraw and LibRaw trim by raw width
+- **Older bodies have no crop tags**, and give no crop
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)); dcraw and LibRaw trim by raw width
   (for example 3984 to 3925 for the R1, −32 for 4288, −24 for 6048 with a
   further −6 on the RX1 and A99, −32 for 8000). [1][4] **[S]** LibRaw
   trims 9600-wide files by 36 on the ILCE-7RM5, ILCE-7CR and ILX-LR1 and
@@ -1028,7 +1030,7 @@ an input to the license decision in
 | Lossless JPEG Huffman tables | yes (DHT in each tile) | Compression 7 | Standard T.81. |
 | ARW 6.0 delinearization curve | **no** | Compression 32766 | 4096 entries, construction unknown; published only as tables extracted from Sony or Adobe output (LibRaw's embedded table, the unlicensed write-up's). **The hard case**; one reason ARW 6.0 is refused. [10][30] |
 | ARW 6.0 levels | partly (0x7310, 0xC61D, apparently halved) | Compression 32766 | LibRaw hard-codes 1024 and 39002. [5] |
-| Per-body crops | often (SonyCrop, DefaultCrop, 0x7038) | older bodies | Derive per-width trims from samples. |
+| Per-body crops | often (SonyCrop, DefaultCrop, 0x7038) | older bodies | A body that records none gives no crop ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)). |
 | Per-body black and white levels | usually (SR2SubIFD, raw IFD) | all | Fallbacks and practical white points: derive from samples. |
 | Color matrices | Sony's 0x7800 exists, meaning unknown | rendering only | Every decoder uses Adobe-derived per-body matrices. |
 | YCbCr→RGB coefficients, chroma midpoint | no | M/S, only if converting | LibRaw uses BT.601 and a midpoint of 16383. [9] |
@@ -1131,10 +1133,12 @@ For raw sensor data: **[I]**
   - SR2SubIFD decryption, because the black and white levels and the
     white balance of every ARW live there (the plain copies exist only from
     ARW 2.3.3, and 0x787F never has one).
-- **Second:** lossless M/S as a three-channel YCbCr image, flagged as
-  non-CFA, white-balanced and non-linear, with any RGB conversion labeled
-  approximate; 12-bit packed (A700, A850, A900); ARW1 (A100, A200), now
-  that its decoding and the A200's "+8" are checked on samples.
+- **Second:** lossless M/S as YCbCr in three planes, as stored, with no
+  RGB conversion
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md));
+  12-bit packed (A700, A850, A900); ARW1 of the A200, now that its decoding
+  and its "+8" are checked on samples, and of the A100 once files settle
+  its pattern and where the picture lies in its data.
 - **Later:** SRF (two bodies from 2003–2004, encrypted, RGBE, offsets not
   yet read from SRF2) and ARQ (simple layout, but a desktop-software
   product of hundreds of megabytes).
@@ -1142,8 +1146,10 @@ For raw sensor data: **[I]**
 - **Dispatch** on Compression, then Photometric and SamplesPerPixel, then
   exact byte counts; never on BitsPerSample; record SonyRawFileType,
   RAWFileType and Quality as cross-checks.
-- **Output:** samples at raw dimensions, with tile padding removed using
-  0x7038 when present; the CFA pattern relative to a named origin; black
+- **Output:** samples at raw dimensions; whether tile padding, which
+  0x7038 leaves out, belongs to them is open
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md));
+  the CFA pattern relative to a named origin; black
   and white levels from the file with their provenance (raw IFD, SR2SubIFD
   or fallback) and scale; DefaultCrop, SonyCrop and 0x7038 as separate
   metadata. Development to a linear image builds on this output

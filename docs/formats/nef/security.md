@@ -198,9 +198,11 @@ sensor data or an encrypted block (see [the roadmap](../../ROADMAP.md)).
    category and shift of every decoded symbol (reject a shift above the
    category and a category above 15, and handle category 0), bounds-check
    the predictor value
-   before indexing the curve, bounds-check the output row, and treat a
-   bitstream that ends early as an error or a flagged zero-fill, never a
-   panic. A hard-coded table still needs a test proving it is a complete,
+   before indexing the curve, and bounds-check the output row. A bitstream
+   that ends early gives zeros for the samples it leaves out, counted as
+   damage, never a panic
+   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+   A hard-coded table still needs a test proving it is a complete,
    valid prefix code. (Adjacent examples, none in NEF: CVE-2026-5318,
    and the Foveon/X3F bugs CVE-2017-6890 and CVE-2020-35531.)
 7. **Validate strides against the strip size (when relevant).** For packed

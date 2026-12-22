@@ -50,10 +50,11 @@ that would answer Part 2.
    turned out to be a published formula would remove the problem for the
    ARW 6.0 curve. The decision needs to be recorded in an ADR before the
    first table enters raw-files.
-2. **ARW 6.0.** The recommendation is to detect Compression 32766 and
-   return a typed unsupported error before reading the strip, while still
-   returning previews and metadata from these files
-   ([raw-data.md](raw-data.md), [security.md](security.md)). Lifting the
+2. **ARW 6.0.** raw-files refuses Compression 32766 with a typed
+   unsupported error, and still reads the previews and metadata of these
+   files
+   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md),
+   [security.md](security.md)). Lifting the
    refusal needs two answers: where the curve comes from (decision 1), and
    the patent position. The stream's names suggest Sony's LLVC wavelet
    codec, disclosed as SMPTE RDD 34:2015, which directs IP inquiries to
@@ -62,23 +63,7 @@ that would answer Part 2.
    ([licenses-and-references.md](licenses-and-references.md)). These are
    legal questions, not engineering ones, and the same posture as NEF
    HE/HE\*.
-3. **Scope for SRF, ARQ and the A100.** The one preview walk covers all of
-   them. For raw data
-   ([raw-data.md](raw-data.md),
-   [makernote-and-metadata.md](makernote-and-metadata.md)):
-   - SRF serves two bodies from 2003–2004, encrypts the image, has a
-     four-color CFA according to the decoders, and its SRF2 to SRF6
-     IFDs were not located;
-   - ARQ is a desktop-software product of hundreds of megabytes (a 16-shot
-     file is about 2 GB);
-   - the A100 keeps its white balance in a Minolta MRW block, and where its
-     levels are is unknown.
-
-   Which of these raw-files decodes for raw sensor data, and whether the
-   rest return a typed unsupported error, is to be decided. The pages
-   suggest SRF and ARQ later, and the MRW block and SRF key chain behind
-   "unsupported" until there is demand.
-4. **Strictness and output where implementations disagree.** One
+3. **Strictness and output where implementations disagree.** One
    behavior should be picked and tested for each
    ([raw-data.md](raw-data.md),
    [makernote-and-metadata.md](makernote-and-metadata.md)):
@@ -96,18 +81,9 @@ that would answer Part 2.
    - **cRAW widths not a multiple of 32.** dcraw and LibRaw leave the last
      columns undecoded, rawspeed rejects the file, rawler ignores the
      remainder. Every checked cRAW width is a multiple of 32.
-   - **ARW1 range violations.** dcraw and LibRaw report the violation and
-     finish the file, rawspeed fails the file, and rawler outputs the value
-     wrapped around.
-   - **M/S output form.** A three-channel YCbCr image flagged as
-     white-balanced, or an RGB conversion (LibRaw and rawler convert, with
-     different black levels)? The pages suggest YCbCr with any conversion
-     labeled approximate.
    - **Black-level channel order** on non-RGGB bodies: fixed color order
      (LibRaw) or CFA position (rawspeed, rawler). They differ only on the
      R1.
-   - **Corrupt data.** Decode what can be decoded and count bad blocks and
-     range violations, or fail the file?
 
 ## 2. Facts to establish from sample files
 
@@ -414,6 +390,21 @@ SHA-256 are in [test-data.md](test-data.md#files-checked).
 Each of these was a decision for the maintainers in Part 1. A decision
 record or the code of raw-files has answered it; each names what did.
 
+- **What raw-files does with SRF, ARQ and the A100's raw data**
+  ([raw-data.md](raw-data.md)). It refuses all three with a typed
+  unsupported error, and still reads their previews and metadata
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)):
+  - SRF until a file confirms its layout;
+  - ARQ until there is a kind of image for four samples a pixel;
+  - the A100's ARW until files settle its pattern and where the picture
+    lies in its data.
+- **The form of the M and S sizes** ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)):
+  a YCbCr image of three planes as stored, with no RGB conversion
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+- **Corrupt raw data.** What can be decoded is decoded. A value out of
+  range, such as a sum of ARW1's, takes the nearest value in range. The
+  image counts such samples and the missing ones
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 - **The MakerNote cipher and the SR2 keystream**, and whether to
   decrypt at all. The code computes the inverse of the substitution from
   its rule, with no table, and reads the enciphered blocks in its default
@@ -440,7 +431,10 @@ record or the code of raw-files has answered it; each names what did.
   records nowhere or where highlights clip below the white level a tag
   records, counts as a fact the file holds, a fact of the format. It is
   derived from sample files of the body and recorded in the format notes
-  with the file and the method, tagged **[F]**. It is never transcribed
+  with the file and the method, tagged **[F]**. Until a crop is measured, a
+  body that records none gives none
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+  Such a fact is never transcribed
   from another project's per-body table: the values the raw data notes
   quote from other decoders are there to be checked against the samples.
   The decision to measure per-body tables in the project leaves such
