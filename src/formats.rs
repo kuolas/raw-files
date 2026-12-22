@@ -18,6 +18,9 @@
 //! - `picture` holds what the picture formats, JPEG and TIFF, share: the
 //!   MakerNote read by the maker IFD0's Make names, and the metadata of a
 //!   file whose pixels are the picture.
+//! - `raw_decoder` decodes the raw data of a file on TIFF, when a caller
+//!   asks for it, by the layout the maker's own table gives (`nef`'s and
+//!   `arw`'s `raw_layout`).
 //! - `preview_finder` finds the previews and `standard_tags` reads the
 //!   standard tags, for the formats on TIFF and for the TIFF structure in a
 //!   JPEG file's Exif segment.
@@ -47,6 +50,7 @@ mod makernote;
 mod nef;
 mod picture;
 mod preview_finder;
+mod raw_decoder;
 mod standard_tags;
 mod tiff;
 
@@ -57,6 +61,8 @@ pub(crate) use makernote::Cipher;
 use makernote::{Picture, Reader, points};
 #[cfg(any(test, fuzzing))]
 pub(crate) use makernote::{fuzz_ciphers, fuzz_menu_block, fuzz_menu_settings};
+use raw_decoder::Maker;
+pub(crate) use raw_decoder::RawDirectories;
 
 use crate::containers::Structure;
 use crate::containers::jpeg::Segments;
@@ -88,6 +94,9 @@ pub(crate) struct Parsed {
     /// How the records the file's MakerNote hides are read back, with
     /// what the file gives to decipher them.
     pub cipher: Cipher,
+    /// What reading the raw data needs, for a raw file; `None` for a
+    /// picture, which holds none.
+    pub raw: Option<RawDirectories>,
 }
 
 /// One format the crate can detect, as two functions over `S`. `S` is the
@@ -324,6 +333,9 @@ type PrivateIfd<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Ifd>>;
 /// - **The cipher** of the records the MakerNote hides is its maker's,
 ///   with Nikon's key found from the file ([`Reader::cipher`]). It is read
 ///   before the MakerNote's metadata, from the standard tags' values.
+/// - **What reading the raw data needs** is the IFD that gives the raw
+///   size, the format's `maker` and the Model ([`RawDirectories`]). No byte
+///   of the raw data is read.
 ///
 /// # Errors
 ///
@@ -333,6 +345,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     tree: &Tree,
     limits: &Limits,
     private: Option<PrivateIfd<R>>,
+    maker: Maker,
 ) -> Result<Parsed> {
     let makernote = M::lookup(src, tree, limits)?;
     let private = match private {
@@ -341,7 +354,8 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     };
     let candidate = makernote.as_ref().found().and_then(M::preview_candidate);
     let previews = preview_finder::find(src, tree, candidate.as_slice(), limits)?;
-    let standard = standard_tags::read(src, tree)?;
+    let mut standard = standard_tags::read(src, tree)?;
+    let raw_directory = standard.raw_directory.take();
     let mut entries = Entries::of_tree(tree);
     makernote::add_entries_of(&makernote, &mut entries);
     let (mut metadata, cipher) = match &makernote {
@@ -366,11 +380,18 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
         Lookup::Skipped(skipped) => entries.skip(*skipped),
         Lookup::Absent => {}
     }
+    let raw = RawDirectories::new(
+        maker,
+        raw_directory,
+        tree,
+        metadata.camera.recorded_model.clone(),
+    );
     Ok(Parsed {
         previews,
         metadata,
         entries,
         cipher,
+        raw: Some(raw),
     })
 }
 

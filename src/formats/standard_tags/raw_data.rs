@@ -11,9 +11,10 @@
 use std::io::{Read, Seek};
 
 use super::{RawStorage, rules};
-use crate::containers::tiff::{Ifd, Rule, Tree};
+use crate::containers::tiff::{Ifd, Link, Rule, Tree};
 use crate::error::{Result, skip_damage};
 use crate::formats::preview_finder;
+use crate::formats::raw_decoder::RawDirectory;
 use crate::geometry::{Point, Rectangle, Size};
 use crate::io::Source;
 use crate::rational::Rational;
@@ -21,8 +22,9 @@ use crate::rational::Rational;
 /// What the IFD of the raw data records, as [`raw_data`] reads it.
 #[derive(Debug)]
 pub(super) struct RawData {
-    /// The raw size: the IFD's ImageWidth and ImageLength ([`raw_size`]).
-    pub(super) size: Size,
+    /// The IFD, with the raw size: its ImageWidth and ImageLength
+    /// ([`raw_size`]).
+    pub(super) directory: RawDirectory,
     /// Where the visible image lies in the raw data, when the IFD records a
     /// default crop that can be trusted ([`default_crop`]).
     pub(super) default_crop: Option<Rectangle>,
@@ -61,7 +63,7 @@ pub(super) fn raw_data<R: Read + Seek>(
     src: &mut Source<R>,
     tree: &Tree,
 ) -> Result<Option<RawData>> {
-    let mut largest: Option<(&Ifd, Size)> = None;
+    let mut largest: Option<(Link, &Ifd, Size)> = None;
     for (link, ifd) in tree.iter() {
         if link.holds_no_image() {
             continue;
@@ -75,20 +77,24 @@ pub(super) fn raw_data<R: Read + Seek>(
             continue;
         };
         // Only a larger one replaces it, so the first wins a tie.
-        if largest.is_none_or(|(_, best)| raw.area() > best.area()) {
-            largest = Some((ifd, raw));
+        if largest.is_none_or(|(_, _, best)| raw.area() > best.area()) {
+            largest = Some((link, ifd, raw));
         }
     }
-    let Some((ifd, size)) = largest else {
+    let Some((link, ifd, size)) = largest else {
         return Ok(None);
     };
     Ok(Some(RawData {
-        size,
         default_crop: default_crop(src, ifd, size)?,
         bit_depth: ifd
             .held(rules::BITS_PER_SAMPLE)
             .and_then(|[bits]| (bits > 0).then_some(bits)),
         storage: raw_storage(ifd),
+        directory: RawDirectory {
+            link,
+            ifd: ifd.clone(),
+            size,
+        },
     }))
 }
 

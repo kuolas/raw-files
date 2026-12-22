@@ -171,6 +171,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         metadata,
         entries,
         cipher,
+        raw: None,
     })
 }
 

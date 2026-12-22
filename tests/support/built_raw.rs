@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Tiny raw files of Nikon and Sony built in code, whose raw data is as
+//! small as a test needs and whose every tag a test can change, for the
+//! tests of [`CameraFile::read_raw_image`](raw_files::CameraFile::read_raw_image)
+//! and for the seeds of its fuzz target.
+//!
+//! Each has the layout of the maker's real files, with nothing but what the
+//! raw data needs:
+//!
+//! - IFD0 is a reduced-resolution image with the Make and the Model. It
+//!   points at one SubIFD and at the Exif IFD.
+//! - The SubIFD is the raw data's, with its strips.
+//! - The Exif IFD holds a MakerNote, a bare IFD: Nikon's headerless layout,
+//!   and Sony's without a header. Nikon's holds the CropArea a test asks
+//!   for.
+//!
+//! The strips lie in the file last row first, with a gap between them, so
+//! that a reader that ignores a strip's own offset gives wrong samples.
+
+use super::tiff_builder::{IfdId, Order, TiffBuilder};
+
+/// Where the first of the strips' places in the file is, past every IFD.
+const STRIPS_AT: u64 = 2048;
+
+/// The bytes between two strips.
+const GAP: u64 = 6;
+
+/// The tags of the raw directory, by their TIFF names.
+pub const COMPRESSION: u16 = 0x0103;
+pub const PHOTOMETRIC_INTERPRETATION: u16 = 0x0106;
+pub const STRIP_OFFSETS: u16 = 0x0111;
+pub const SAMPLES_PER_PIXEL: u16 = 0x0115;
+pub const STRIP_BYTE_COUNTS: u16 = 0x0117;
+pub const TILE_OFFSETS: u16 = 0x0144;
+pub const BITS_PER_SAMPLE: u16 = 0x0102;
+pub const IMAGE_WIDTH: u16 = 0x0100;
+pub const IMAGE_LENGTH: u16 = 0x0101;
+pub const CFA_REPEAT_PATTERN_DIM: u16 = 0x828D;
+pub const CFA_PATTERN: u16 = 0x828E;
+
+/// Who made a [`RawFile`], and what its MakerNote then holds.
+#[derive(Clone, Copy)]
+pub enum MadeBy {
+    /// Nikon, with this CropArea, if any: left, top, width and height.
+    Nikon { crop_area: Option<[u16; 4]> },
+    /// Sony.
+    Sony,
+}
+
+/// A raw file to build: 14-bit samples in 16-bit words, uncompressed,
+/// behind an RGGB color filter array, until a test changes a field.
+#[derive(Clone)]
+pub struct RawFile {
+    pub order: Order,
+    pub made_by: MadeBy,
+    pub model: &'static str,
+    pub size: (u32, u32),
+    /// The bytes of each strip, in the order of their rows.
+    pub strips: Vec<Vec<u8>>,
+    /// The size of a second color filter array, in a SubIFD of its own and
+    /// marked as a reduced copy, as the Z 6, Z 7 and Z 50 keep one.
+    pub reduced_copy: Option<(u32, u32)>,
+}
+
+impl RawFile {
+    /// A Nikon file in byte order `order`, with a grid of `size`.
+    pub fn nikon(order: Order, size: (u32, u32), strips: Vec<Vec<u8>>) -> Self {
+        Self {
+            order,
+            made_by: MadeBy::Nikon { crop_area: None },
+            model: "NIKON D4S",
+            size,
+            strips,
+            reduced_copy: None,
+        }
+    }
+
+    /// A Sony file, little-endian as they all are, with a grid of `size`.
+    pub fn sony(size: (u32, u32), strips: Vec<Vec<u8>>) -> Self {
+        Self {
+            order: Order::Little,
+            made_by: MadeBy::Sony,
+            model: "ILCE-7M4",
+            size,
+            strips,
+            reduced_copy: None,
+        }
+    }
+
+    /// The bytes of the file.
+    pub fn build(&self) -> Vec<u8> {
+        self.build_with(|_, _| {})
+    }
+
+    /// The bytes of the file, once `change` has changed the tags of its raw
+    /// directory, the IFD it is given.
+    pub fn build_with(&self, change: impl FnOnce(&mut TiffBuilder, IfdId)) -> Vec<u8> {
+        let mut builder = TiffBuilder::new(self.order);
+        let ifd0 = builder.ifd();
+        let raw = builder.ifd();
+        let exif = builder.ifd();
+        let makernote = builder.ifd();
+        let make = match self.made_by {
+            MadeBy::Nikon { .. } => "NIKON CORPORATION",
+            MadeBy::Sony => "SONY",
+        };
+        builder
+            .long(ifd0, 0x00FE, &[1])
+            .ascii(ifd0, 0x010F, make)
+            .ascii(ifd0, 0x0110, self.model)
+            .exif(ifd0, exif)
+            .undefined_ifd(exif, 0x927C, makernote);
+        let mut children = vec![raw];
+        if let Some((width, height)) = self.reduced_copy {
+            let copy = builder.ifd();
+            builder
+                .long(copy, 0x00FE, &[1])
+                .long(copy, IMAGE_WIDTH, &[width])
+                .long(copy, IMAGE_LENGTH, &[height])
+                .short(copy, PHOTOMETRIC_INTERPRETATION, &[32803]);
+            children.push(copy);
+        }
+        builder.subifds(ifd0, &children);
+        match self.made_by {
+            MadeBy::Nikon { crop_area } => {
+                builder.undefined(makernote, 0x0001, b"0210");
+                if let Some(crop) = crop_area {
+                    builder.short(makernote, 0x0045, &crop);
+                }
+            }
+            MadeBy::Sony => {
+                builder.short(makernote, 0xB001, &[388]);
+            }
+        }
+
+        // The last strip first in the file.
+        let mut offsets = vec![0; self.strips.len()];
+        let mut at = STRIPS_AT;
+        for (offset, strip) in offsets.iter_mut().zip(&self.strips).rev() {
+            builder.blob_at(at, strip);
+            *offset = u32::try_from(at).unwrap();
+            at += u64::try_from(strip.len()).unwrap() + GAP;
+        }
+        let lengths: Vec<u32> = self
+            .strips
+            .iter()
+            .map(|strip| u32::try_from(strip.len()).unwrap())
+            .collect();
+        builder
+            .long(raw, 0x00FE, &[0])
+            .long(raw, IMAGE_WIDTH, &[self.size.0])
+            .long(raw, IMAGE_LENGTH, &[self.size.1])
+            .short(raw, BITS_PER_SAMPLE, &[14])
+            .short(raw, COMPRESSION, &[1])
+            .short(raw, PHOTOMETRIC_INTERPRETATION, &[32803])
+            .long(raw, STRIP_OFFSETS, &offsets)
+            .short(raw, SAMPLES_PER_PIXEL, &[1])
+            .long(raw, STRIP_BYTE_COUNTS, &lengths)
+            .short(raw, CFA_REPEAT_PATTERN_DIM, &[2, 2])
+            .byte(raw, CFA_PATTERN, &[0, 1, 1, 2]);
+        change(&mut builder, raw);
+        builder.build().bytes
+    }
+}
+
+/// `samples` as 16-bit words in byte order `order`.
+pub fn words(order: Order, samples: &[u16]) -> Vec<u8> {
+    samples.iter().flat_map(|&word| order.u16(word)).collect()
+}

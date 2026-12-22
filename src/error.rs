@@ -150,8 +150,13 @@ pub enum ErrorKind {
     UnknownFormat,
     /// The file was recognized, but this variant of its format, or this
     /// feature of it, is not supported. This version of raw-files returns
-    /// it for a record a camera maker enciphers that it cannot decipher
-    /// ([`CameraFile::read_deciphered_value`](crate::CameraFile::read_deciphered_value)).
+    /// it for two things:
+    ///
+    /// - raw data stored in a way it does not decode, which the error's
+    ///   text names
+    ///   ([`CameraFile::read_raw_image`](crate::CameraFile::read_raw_image));
+    /// - a record a camera maker enciphers that it cannot decipher
+    ///   ([`CameraFile::read_deciphered_value`](crate::CameraFile::read_deciphered_value)).
     Unsupported,
     /// The file contradicts itself or its format.
     Malformed,
