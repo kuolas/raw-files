@@ -531,12 +531,14 @@ Report a security problem in raw-files privately, as described in
    a cRAW body (an ILCE-9 or ILCE-7RM3 file) would show whether outputs
    above 16383 occur in practice (A10).
 6. **ARW1 and non-multiple-of-32 widths.** Raw width 4600 (A290, A350,
-   A380, A390) is not a multiple of 32. Do those bodies write ARW1, cRAW or
-   something else? If cRAW, item A9's width rule needs a defined partial-block
-   behavior.
-7. **12-bit fallback modes.** Silent shutter, bulb and long-exposure noise
-   reduction drop some bodies to 12 bits. Do they change the strip size,
-   the 0x7010 curve or the levels in a way the dispatch rule (A8) misses?
+   A380, A390) is not a multiple of 32. Answered in part: the strips of
+   those bodies are not one byte per pixel, so they are not cRAW. Every
+   cRAW file has a width that is a multiple of 32
+   ([raw-data.md](raw-data.md#arw1-under-compression-32767)). **[F]** That
+   they are ARW1 waits for a decoded file.
+7. **12-bit fallback modes.** Answered: files that say 12 bits have the
+   strip size, the 0x7010 knots and the black level of those that say 14
+   ([raw-data.md](raw-data.md#bitspersample-is-not-reliable)). **[F]**
 8. **A100 firmware 1.00.** The reported thumbnail offset 0x10000 too small
    needs a firmware 1.00 file; any repair that reads at offset + 0x10000
    must be bounds-checked like any other offset.
