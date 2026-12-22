@@ -178,7 +178,7 @@ through a re-export. A cell may leave out:
 | `src/value_error.rs` | `ValueError`: why a function refused its arguments, one variant per rule, each with a lowercase text that `Display` writes. | — |
 | `src/limits.rs` | `Limits`: the caps on what a file can make the library walk or allocate. | — |
 | `src/orientation.rs` | `Orientation`: what a viewer must do to the stored pixels to show the image upright, from the Exif tag's eight values. | — |
-| `src/geometry.rs` | `Size` and `Point`, in pixels as stored: a width and height, a position from the left and top, and whether two sizes have one shape. | — |
+| `src/geometry.rs` | `Size`, `Point` and `Rectangle`, in pixels as stored: a width and height, a position from the left and top, a corner with a size, and whether two sizes have one shape. | — |
 | `src/text.rs` | The rules of text that values in several folders share: a text cleaned, cut at its first NUL with the spaces at either end dropped, from a `str` or from bytes; and XML's white space. | — |
 | `src/datetime.rs` | `DateTime`: the time a camera's clock showed, always a real date and time, with the fraction of a second and the UTC offset when recorded; read from Exif's texts, GPS's fields, an XMP date or IIM's date and time. | `value_error`, `text` (for `trim` and XML's white space) |
 | `src/rational.rs` | `Rational` and `SignedRational`: a fraction exactly as the file stored it, with its reduction to lowest terms and its value as a decimal. | `value_error` |

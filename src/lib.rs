@@ -77,8 +77,8 @@
 //!   variant holds. [`HighDynamicRange`] has no `name()`, since it holds
 //!   several values.
 //! - **A small value with one text form** prints it: a [`Size`], a
-//!   [`Point`], a [`DateTime`], a [`Directory`] and an [`IimKey`]. A
-//!   [`Rational`] and a [`SignedRational`] print as the file stores them,
+//!   [`Point`], a [`Rectangle`], a [`DateTime`], a [`Directory`] and an
+//!   [`IimKey`]. A [`Rational`] and a [`SignedRational`] print as the file stores them,
 //!   such as `10/3200`. An exposure time prints as a person reads it, such
 //!   as `1/320 s`, through [`Rational::display_exposure_time`], and a
 //!   number of EV through `display_ev` on either fraction: with its sign,
@@ -586,7 +586,7 @@ pub use datetime::DateTime;
 pub use entries::{Directory, Entries, Entry, FieldType, SkippedDirectory, Value, ValueDisplay};
 pub use error::{Error, ErrorKind, Result};
 pub use format::Format;
-pub use geometry::{Point, Size};
+pub use geometry::{Point, Rectangle, Size};
 pub use iim::{Iim, IimDataset, IimKey};
 pub use iptc_core::{CreatorContactInfo, IptcCore, LanguageAlternative, LanguageAlternativeIter};
 pub use limits::Limits;
