@@ -477,6 +477,14 @@ pub(super) fn is_raw_beside<R: Read + Seek>(
     Ok(false)
 }
 
+/// Whether `ifd` says that its image is a reduced copy of another one of the
+/// file: bit 0 of its NewSubfileType is set (TIFF 6.0, p. 36). One that is
+/// missing, or that cannot be read, does not say so.
+pub(super) fn is_reduced_copy(ifd: &Ifd) -> bool {
+    ifd.held(rules::NEW_SUBFILE_TYPE)
+        .is_some_and(|[bits]| bits & REDUCED_RESOLUTION != 0)
+}
+
 /// The value of the tag of `ifd` that `rule` names, a tag that says what
 /// the IFD's image is for; `None` when the IFD has no such tag.
 ///

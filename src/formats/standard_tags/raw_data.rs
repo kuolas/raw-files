@@ -43,7 +43,10 @@ pub(super) struct RawData {
 /// ([`Link::holds_no_image`](crate::containers::tiff::Link::holds_no_image)).
 /// An IFD counts as raw data when the preview finder says so
 /// ([`preview_finder::is_raw`]). One whose tags that test reads cannot be
-/// read is passed over, as the finder passes over it. A raw IFD counts only
+/// read is passed over, as the finder passes over it. So is one that says it
+/// is a reduced copy ([`preview_finder::is_reduced_copy`]): the Z 6, Z 7 and
+/// Z 50 keep a small copy of the raw data, which must not stand in for it
+/// when its own IFD is damaged. A raw IFD counts only
 /// when [`raw_size`] reads a size from it. Of those, the one with the most
 /// pixels gives the raw size, the first on a tie. The Coolpix E5700 writes
 /// a 656 by 484 raw image before its 2576 by 1924 one, both full-resolution
@@ -63,7 +66,9 @@ pub(super) fn raw_data<R: Read + Seek>(
         if link.holds_no_image() {
             continue;
         }
-        if skip_damage(preview_finder::is_raw(src, ifd))? != Some(true) {
+        if skip_damage(preview_finder::is_raw(src, ifd))? != Some(true)
+            || preview_finder::is_reduced_copy(ifd)
+        {
             continue;
         }
         let Some(raw) = raw_size(src, ifd)? else {

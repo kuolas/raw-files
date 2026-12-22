@@ -346,6 +346,31 @@ fn the_first_of_two_raw_ifds_of_equal_size_gives_the_sizes() {
 }
 
 #[test]
+fn a_reduced_copy_never_gives_the_raw_size() {
+    // The layout of the Z 6, Z 7 and Z 50: the raw data in one SubIFD, and
+    // a small copy of it, a color filter array too, in another, marked as
+    // reduced. When the first cannot be read, the copy does not stand in.
+    for damaged in [false, true] {
+        let metadata = metadata_of(|builder, ifd| {
+            builder.long(ifd, NEW_SUBFILE_TYPE, &[1]);
+            let subs = [builder.ifd(), builder.ifd()];
+            builder.subifds(ifd, &subs);
+            for (sub, size, reduced) in [(subs[0], RAW, 0), (subs[1], size(2072, 1380), 1)] {
+                builder.long(sub, NEW_SUBFILE_TYPE, &[reduced]);
+                raw_tags(builder, sub, size.width, size.height);
+            }
+            if damaged {
+                // An entry of no known type leaves the whole SubIFD out.
+                builder.raw(subs[0], 0x9999, 0xEEEE, 1, RawValue::Offset(0));
+            }
+        });
+        let expected = (!damaged).then_some(RAW);
+        assert_eq!(metadata.raw_size, expected, "damaged: {damaged}");
+        assert_eq!(metadata.image_size, expected, "damaged: {damaged}");
+    }
+}
+
+#[test]
 fn a_wider_raw_ifd_of_no_height_is_not_the_largest() {
     let metadata = two_raw_ifds(RAW, size(60_000, 0), [None, None]);
     assert_eq!(metadata.raw_size, Some(RAW));

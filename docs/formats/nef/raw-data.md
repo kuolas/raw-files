@@ -133,6 +133,8 @@ with a CFAPattern: **[F]**
   apart. **[F]**
 - On all 287 files with a CFA IFD, the raw image is the largest of those
   that say NewSubfileType 0. **[F]**
+- raw-files passes over an IFD that says 1, so that the small copy never
+  stands in for raw data whose own IFD is damaged.
 
 ## NEFCompression
 
