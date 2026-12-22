@@ -201,7 +201,7 @@ rustup toolchain install nightly
 cargo install cargo-fuzz
 ```
 
-There are ten targets:
+There are eleven targets:
 
 | Target | What it reads | Its seeds |
 |---|---|---|
@@ -215,6 +215,7 @@ There are ten targets:
 | `decipher` | The input deciphered whole by Sony's cipher, then split into a Nikon file's clues and records: the key searched for, and each record decrypted with it | `fuzz/seeds/decipher` |
 | `menu_settings` | The input as Nikon's plain record of menu settings, 0x004E: a first byte that picks the body and the byte order, then the head and the records, each setting named for that body | `fuzz/seeds/menu_settings` |
 | `menu_block` | The input as a Z body's decrypted menu block: a first byte that picks the layout and which plain values the file records, seven bytes of plain values, then the block, checked and read | `fuzz/seeds/menu_block` |
+| `raw_image_values` | No file: the input as the numbers a program builds a raw image from, each value that is accepted read back, and checked against the main rules of its docs | none, since any bytes build values |
 
 The seeds are a few valid files, committed in
 [`fuzz/seeds/`](../fuzz/seeds/README.md), which says what each folder
@@ -234,7 +235,9 @@ The first directory is where the fuzzer saves what it finds. It is not
 committed, and libFuzzer refuses to start when it does not exist, hence
 the `mkdir`. The directories after it hold the seeds it starts from.
 The targets `jpeg_probe`, `xmp`, `iim` and `photoshop` run the same
-way, each with its name in place of `tiff_walk` throughout. The other two:
+way, each with its name in place of `tiff_walk` throughout. So do
+`decipher`, `menu_settings` and `menu_block`. `raw_image_values` runs the
+same way without the last directory, since it has no seeds. The other two:
 
 ```sh
 mkdir -p fuzz/corpus/jpeg_segments

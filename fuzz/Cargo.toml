@@ -92,3 +92,10 @@ path = "fuzz_targets/menu_block.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "raw_image_values"
+path = "fuzz_targets/raw_image_values.rs"
+test = false
+doc = false
+bench = false

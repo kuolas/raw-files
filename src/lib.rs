@@ -641,6 +641,7 @@ pub use options::Options;
 pub use orientation::Orientation;
 pub use preview::{Preview, PreviewFormat};
 pub use rational::{EvDisplay, ExposureTimeDisplay, Rational, SignedRational};
+pub use raw_image::RawImage;
 pub use raw_image::black_levels::BlackLevels;
 pub use raw_image::cfa_pattern::{CfaColor, CfaPattern};
 pub use raw_image::mosaic::Mosaic;

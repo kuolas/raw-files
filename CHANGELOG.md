@@ -37,6 +37,11 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `YCbCr` is a raw image the camera already demosaiced: a plane of luma and
   two smaller planes of chroma, as the file stores them.
   `ChromaSubsampling` says how much smaller, 4:2:2 or 4:2:0.
+- `RawImage` is the raw data of a file, decoded and not developed: a
+  `Mosaic` or a `YCbCr` image. These types can be built and tested without
+  a file. No method reads one from a file yet.
+- `ValueError` has sixteen new variants, one for each rule the types of a
+  raw image hold their arguments to.
 
 ## [0.11.0] - 2026-12-21
 

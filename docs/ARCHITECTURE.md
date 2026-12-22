@@ -212,7 +212,7 @@ through a re-export. A cell may leave out:
 | `src/metadata/location.rs` | `Location`, `Latitude`, `Longitude`, `Altitude`, `Direction` and `North`: where a picture was taken, as the file records it, built through checked constructors. | `datetime`, `rational`, `value_error` |
 | `src/metadata/menu_settings.rs` | `MenuSettings`, `MenuSetting`, `MenuSettingOrigin`, `MenuItem` and `Menu`: the settings of a camera's menus, one per item, each the number the file records, the place of the file it comes from and its name in the maker's words, in the order of the notes on menu settings; built through `with_setting`. | — |
 | `src/preview.rs` | `Preview` and `PreviewFormat`: one preview in a file, with its byte range, size, format and orientation, and the choice among previews by size. | `geometry`, `orientation` |
-| `src/raw_image.rs` | The raw image's module: the samples a file stores as its raw data, with what the file says about them, and the one test for the place of the picture in it. | the files of `raw_image/`, `geometry`, `value_error` |
+| `src/raw_image.rs` | `RawImage`: the samples a file stores as its raw data, with what the file says about them, as a mosaic or as YCbCr; and the one test for the place of the picture in it. | the files of `raw_image/`, `geometry`, `value_error` |
 | `src/raw_image/samples.rs` | `Samples`: the samples of a raw image in a vector of their kind, and the check that they fill a grid. | `geometry`, `value_error` |
 | `src/raw_image/plane.rs` | `Plane`: one grid of samples with its size. | `raw_image/samples.rs`, `geometry`, `value_error` |
 | `src/raw_image/tile.rs` | `Tile`: the few values that repeat over a grid, for the types that hold one. | `geometry`, `value_error` |
@@ -307,7 +307,7 @@ through a re-export. A cell may leave out:
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/fuzzing.rs` | The entry points of the fuzz targets in `fuzz/`: each reads arbitrary bytes through a reader, through the file handle as a caller would, as an XMP packet, an IIM block or a list of Photoshop's image resources, or as records a maker hides, or as Nikon's plain record of menu settings or a Z body's menu block. | `io`, `containers`, `entries`, `formats` (for the ciphers', the menu settings' and the menu block's entries), `geometry`, `metadata/focus.rs`, `limits`, `metadata/location.rs`, `datetime`, `metadata`, `metadata/exposure.rs`, `options`, `orientation`, `rational`, `metadata/camera_settings.rs` and the files of `metadata/camera_settings/`, `xmp/rating.rs`, `xmp`, `iim`, `iptc_core` |
+| `src/fuzzing.rs` | The entry points of the fuzz targets in `fuzz/`: each reads arbitrary bytes through a reader, through the file handle as a caller would, as an XMP packet, an IIM block or a list of Photoshop's image resources, or as records a maker hides, or as Nikon's plain record of menu settings or a Z body's menu block; or builds the values of a raw image from them. | `io`, `containers`, `entries`, `formats` (for the ciphers', the menu settings' and the menu block's entries), `geometry`, `metadata/focus.rs`, `limits`, `metadata/location.rs`, `datetime`, `metadata`, `metadata/exposure.rs`, `options`, `orientation`, `rational`, `metadata/camera_settings.rs` and the files of `metadata/camera_settings/`, `raw_image` and the files of `raw_image/`, `xmp/rating.rs`, `xmp`, `iim`, `iptc_core` |
 | `fuzz/` | The fuzz targets and their committed seed inputs: a separate crate, never published, each target one call into `src/fuzzing.rs`. | the library, `libfuzzer-sys` |
 
 ## How a file is read
