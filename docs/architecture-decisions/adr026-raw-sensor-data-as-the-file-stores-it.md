@@ -1,0 +1,289 @@
+# ADR026: Raw sensor data as the file stores it
+
+- Status: Accepted
+- Builds on: [ADR009](adr009-public-api-shape.md), the shape of the
+  public API; [ADR010](adr010-decoding-ends-at-a-linear-image.md),
+  decoding ends at a linear image;
+  [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
+  what the file records and what raw-files reads into it
+- Date: 2026-12-22
+- Issue: #364
+
+## Context
+
+A raw file holds the samples the camera's sensor recorded.
+[ADR010](adr010-decoding-ends-at-a-linear-image.md) decided that
+raw-files decodes them, and develops them as far as a linear image. It
+puts the samples in scope, with their pattern, levels, crop and white
+balance. It does not say how a program gets them.
+
+Two kinds of program need them:
+
+- one that has raw-files develop the picture, which needs everything
+  development reads;
+- one that demosaics for itself, which needs the samples and the same
+  facts about them.
+
+We counted what the 498 NEF, NRW, ARW, SR2, SRF and ARQ files in our
+copy of [raw.pixls.us](https://raw.pixls.us/) hold, on 2026-12-22. The
+copy was made on 2026-11-03. The count read tags and sizes, and decoded
+no sample.
+
+| The samples | Files |
+|---|---|
+| A mosaic: one sample a pixel, behind a color filter array | 473 |
+| YCbCr with reduced chroma: Nikon's small raw, Sony's medium and small raws | 21 |
+| Red, green and blue at each pixel, from a film scanner | 2 |
+| Four samples a pixel, merged from several shots (ARQ) | 1 |
+| Encrypted, their layout not yet confirmed (SRF) | 1 |
+
+The files also showed:
+
+- **The pattern.** Every file that records a pattern records a tile of
+  2 × 2. One Coolpix body's colors are yellow, cyan, green and magenta.
+- **The picture's rectangle.** 122 of the 289 Nikon files record it, as
+  CropArea. 127 of the 209 Sony files do, as the DNG standard's
+  DefaultCrop tags.
+- **The black level.** 159 of the 289 Nikon files record one, and 130
+  record none, the D600's among them. The DSC-R1 and Sony's
+  bodies from the DSLR-A200 on record one, in an encrypted directory.
+- **The white level.** We know of no NEF tag that records one. Sony
+  files can record two that disagree, 15360 and 16383.
+- **The units.** A recorded level is not always on the samples' scale:
+  12-bit samples can come with a black level in 14-bit units.
+- **The size.** The largest mosaic has 9728 × 6656 samples, its tiles'
+  padding included. They take 123.5 MiB at 16 bits each. The ARQ file's
+  samples take 324.7 MiB.
+
+The format notes give the layouts
+([NEF](../formats/nef/raw-data.md), [ARW](../formats/arw/raw-data.md)).
+
+We read how other libraries give raw data, in their documentation alone,
+on 2026-12-22. The pages of LibRaw and Android state no version:
+
+- **The call.** rawler 0.8.0, rawloader 0.37.2 and libopenraw
+  0.4.0-alpha.13 each return an owned `RawImage` from one call.
+- **The kinds of image.** rawler and rawloader have one type for a
+  mosaic and for RGB, with a count of components a pixel. So has rawpy
+  0.28.0, whose calls for one sample are "Only usable for flat RAW
+  images".
+- **The samples.** rawler and rawloader wrap them in an enum,
+  `Integer(Vec<u16>)` or `Float(Vec<f32>)`.
+- **The border.** rawpy's `raw_image` "Includes margin", and its sizes
+  say where the picture lies. rawler gives an `active_area` and a
+  `crop_area`. Android's camera2 states the origin: "(0,0) is the
+  top-left of the full pixel array".
+- **The levels.** rawpy gives a `white_level` and a
+  `camera_white_level_per_channel`, "read from raw file metadata, if it
+  exists".
+- **Damage.** LibRaw keeps a "count of non-fatal data errors (out of
+  range, etc)". kamadak-exif 0.6.2 can return a partial result with the
+  errors it met.
+- **The cap.** The default is 512 MiB in image 0.25.10 and 256 MiB in
+  tiff 0.11.3.
+- **The planes.** v_frame 0.7.0 holds a video frame as a luma plane, two
+  chroma planes and a `subsampling` value.
+
+The DNG standard (1.7.1.0, chapter 5) maps stored raw values to linear
+reference values. They "encode zero light as 0.0, and the maximum useful
+value" as 1.0. Its steps are linearization, black subtraction, rescaling
+and clipping, and none of them balances the white.
+
+## Decision
+
+We will give **the samples as the file stores them, decoded and not
+developed, in one owned image that holds what the file says about
+them**: their size, pattern, levels, crop and white balance.
+
+- **One call.** `CameraFile::read_raw_image` decodes the raw data and
+  returns `Result<Option<RawImage>>`. The image no longer needs the
+  file. A file that holds no raw data, a JPEG or a TIFF picture, gives
+  `Ok(None)`, as [ADR009](adr009-public-api-shape.md) says of what a
+  file does not contain. So an error always means that something went
+  wrong.
+- **Two kinds of image.** `RawImage` is a `#[non_exhaustive]` enum of
+  two records. `Mosaic` holds samples behind a color filter array.
+  `YCbCr` holds a picture the camera already demosaiced: its white
+  balance is applied, and it is not linear. Each has the getters that
+  are true of it. What both have, such as the size and the damage, is
+  also a method of `RawImage`.
+- **Samples through an enum.** `Samples` is a `#[non_exhaustive]` enum
+  of sample kinds, with unsigned 16-bit samples as its one kind. They
+  lie in rows from the top, with no padding, and are not scaled to 16
+  bits. A curve the file stores for its samples is applied as part of
+  decoding. The image gives its buffer up without a copy.
+- **The whole stored grid.** An image of either kind holds the stored
+  grid, the border included, and its size is `Metadata::raw_size`.
+  `default_crop` gives the picture's `Rectangle` in it. It is `None` when
+  the file records no rectangle inside the grid.
+- **One origin.** Every coordinate counts from the grid's top-left
+  sample, the rectangle's and the pattern's. A crop therefore never
+  shifts the pattern.
+- **The pattern.** `CfaPattern` gives the `CfaColor` at any position of
+  the grid.
+- **The levels are a pair**, as
+  [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md)
+  has it:
+  - `black_levels` and `white_level` are the levels to develop with, on
+    the samples' scale;
+  - `recorded_black_levels` and `recorded_white_level` are what the file
+    records, in its own units.
+
+  Where no tag records a level, raw-files gives the one it measured on
+  sample files of the body. The format notes give the files and the
+  method. No level is copied from another project's table
+  ([ADR017](adr017-per-body-tables-measured-by-the-project.md)). A body
+  with no tag and no measured level gives `None`.
+- **Sony's encrypted directory**, which holds the levels, is read with
+  the raw data and never when the file is opened.
+  `CameraFile::entries` does not list it
+  ([ADR025](adr025-enciphered-and-encrypted-blocks.md)).
+- **The white balance as shot.** `white_balance_gains` gives the numbers
+  that balance the colors as the camera would have, and `None` when the
+  file records none. The plain words "white balance" stay with the
+  camera's setting.
+- **A balanced mosaic.** `Mosaic::balanced` gives a `BalancedMosaic`, a
+  type of its own, for a program that demosaics for itself. It holds
+  floating-point samples, the pattern and the rectangle:
+  - the black level is removed and the white level becomes 1.0, as the
+    DNG standard's black subtraction and rescaling do;
+  - each color is then multiplied by its gain, which the caller passes;
+  - nothing is clipped, where the standard clips at 1.0. Negative
+    values are kept, and each color's clip point is given.
+
+  The gains are always an argument, so this record sets no default
+  white. An image with no black or white level is refused with a
+  `ValueError`. A program that has levels of its own sets them first.
+- **YCbCr as three planes.** The luma and the two chroma planes are
+  given at their stored sizes, with how the chroma is reduced. The
+  image's size is the luma's. No sample is filled in, and none is
+  converted to RGB.
+- **Damage is reported on the image**, as a damaged directory is listed
+  as skipped ([ADR023](adr023-every-entry-a-file-records.md)).
+  - A wrong structure is an error of kind `Malformed`, and gives no
+    image. Examples are a strip outside the file and a curve that does
+    not cover its range.
+  - Damage inside the data does not fail the read. A value outside its
+    range takes the nearest value inside it and is counted. A sample
+    that cannot be decoded is left at zero and counted.
+  - `damage` gives both counts and where the damage starts. It is
+    `None` for a sound image.
+- **Memory is bounded.** `Limits::max_raw_image_bytes` bounds the bytes
+  of the decoded samples, 512 MiB by default. A larger image is refused
+  with `LimitExceeded`. Compressed data is read in pieces, so it needs no
+  cap. A balanced mosaic takes twice the bytes of its mosaic, so it is
+  bounded by `Limits` too.
+- **What is refused.** A raw layout raw-files does not decode gives an
+  error of kind `Unsupported`, and the file's previews and metadata
+  still read. These are refused:
+  - Nikon's High Efficiency and High Efficiency\*, and ARW 6.0, whose
+    decoding raises legal questions
+    ([NEF](../formats/nef/licenses-and-references.md#43-out-of-scope-he-and-he),
+    [ARW](../formats/arw/open-questions.md#1-decisions-for-the-maintainers));
+  - ARQ and a film scanner's NEF, until they have a kind of image of
+    their own, and SRF, until its layout is confirmed on a file;
+  - the DSLR-A100's ARW, which has no directory for its raw data and
+    records no pattern, until files settle its pattern and where the
+    picture lies in its data;
+  - a layout that only another program's source describes, until a file
+    shows it ([ADR013](adr013-clean-room-and-third-party-code.md)).
+
+Rejected:
+
+- **A description first, then the samples into the caller's buffer**, as
+  previews are read. The samples would travel apart from what describes
+  them, and development would take two arguments. `Metadata` already
+  describes the raw data without decoding it.
+- **`Unsupported` for a file with no raw data.** A JPEG would get the
+  error that a raw file raw-files cannot decode gets.
+- **One record with a value naming its layout**, as rawler and rawloader
+  have. A caller could read YCbCr samples as a mosaic without a check,
+  and a mosaic's pattern and levels would be optional.
+- **A plain slice of 16-bit samples.** It is the simplest thing true of
+  every NEF and ARW file. A floating-point image, such as a DNG file can
+  hold, would break it.
+- **Only the picture, with the pattern shifted to match.** The border is
+  lost, and a file that records no rectangle comes whole anyway.
+- **One getter whose value names its source**, for the levels. It would
+  be a second shape for what ADR021 settled, and the file's own units
+  would be lost.
+- **Only the levels the file records.** A D600 file would give no black
+  level.
+- **`white_balance` for the gains**, or `white_balance_multipliers`. The
+  first is one word for a setting and for numbers. The second is long.
+- **`FilterPattern` or `ColorFilterPattern`** for the pattern. "Filter"
+  alone also means a lens filter, and the second is long. The standards'
+  own name is CFAPattern.
+- **`Rect`.** Other libraries use it, but no type name of raw-files is
+  shortened.
+- **The balanced mosaic only with development.** A program with a
+  demosaic algorithm of its own would write these steps itself.
+- **Linear values without a white.** Such a program would still multiply
+  by the gains and work out each color's clip point.
+- **A balanced mosaic as shot by default.** It would set a default white
+  here, which belongs to development. It would also fail on a file that
+  records no gains.
+- **An option that makes damage an error.** A switch set when the file
+  is opened would change a read made later, and every decoder would be
+  tested both ways. A caller that wants this refuses an image whose
+  `damage` is not `None`.
+- **Damage always an error.** One bad block would lose the picture.
+- **A cap of 256 MiB**, twice the largest mosaic. The ARQ file's samples
+  take more, so the default would have to be raised to read such a file.
+- **Caps on the width and the height.** They limit a shape, where
+  `Limits` bounds allocations.
+- **A balanced mosaic under no limit**, since its mosaic was read under
+  one. At the default cap, one file could take 512 MiB and then 1 GiB
+  more.
+- **Three samples a pixel for YCbCr**, the chroma repeated. It gives
+  samples the file does not hold, in up to twice the memory.
+
+## What this decision does not cover
+
+- **Development**: the demosaic algorithm, highlights, the color model
+  and the white it balances with, which are
+  [ADR010](adr010-decoding-ends-at-a-linear-image.md)'s subject.
+- **High Efficiency and ARW 6.0.** Each needs a decision of its own on
+  its legal questions first.
+- **An RGB conversion of YCbCr.** The readers disagree on it, and it
+  waits for files that show which is right.
+- **A second sample kind.** It joins `Samples` when raw-files reads a
+  format that stores one.
+- **Each type's full signatures.** The API documentation gives them, by
+  the rules of ADR009.
+- **How a balanced mosaic is held to its limit**: where it takes the
+  limit from, and what it returns above it. That is decided with its
+  signature.
+- **How a level is measured.** The format notes give the method beside
+  each value.
+- **Which of Sony's two white levels is given.** It waits for files with
+  clipped highlights, which show where the samples clip.
+- **Whether some stored samples outside the picture belong to the grid.**
+  They are the padding of Sony's lossless tiles, and the eight rows a
+  DSLR-A200 file stores past its recorded height. The answer waits for
+  what the files show they hold. `Metadata::raw_size` follows it, so it
+  always agrees with the image's size.
+- **A crop for a body whose files record none.** One measured on sample
+  files of the body, as a level is, can be added without a break: a
+  `None` becomes a rectangle.
+- **A read into a buffer the caller reuses.** It can be added without a
+  break when a program needs one.
+- **Where a decoder's fixed tables come from.** NEF's Huffman lists have
+  a decision of their own.
+
+## Consequences
+
+- A program that demosaics for itself needs no other library to read a
+  file, and one that has raw-files develop reads the same image.
+- A program matches on `RawImage` before it reads samples, so it cannot
+  take YCbCr for a mosaic. Each match needs an arm for kinds added
+  later.
+- A caller that wants the picture alone applies `default_crop` itself.
+- A program checks `damage` to know that an image is whole. One that
+  does not may show a picture with missing rows.
+- A body whose files record no level gives none until sample files of it
+  are measured. Until then its mosaic is balanced only with levels from
+  the caller.
+- A balanced mosaic takes twice the bytes of the mosaic's 16-bit samples,
+  and the mosaic keeps its own.
+- New kinds of image and of samples are added without a break.
