@@ -46,6 +46,13 @@ does. An entry that can break a caller opens with **Breaking:**.
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back.
 
+### Fixed
+
+- `Metadata::raw_size` is `None` when a Z 6, Z 7 or Z 50 file's raw
+  directory cannot be read. It gave the size of a small copy of the raw
+  data, which these files keep in another directory. `image_size` and the
+  raw settings followed it ([#370](https://github.com/kuolas/raw-files/issues/370)).
+
 ## [0.11.0] - 2026-12-21
 
 The eleventh release reads the rest of full metadata

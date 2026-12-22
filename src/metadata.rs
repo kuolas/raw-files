@@ -670,7 +670,8 @@ impl Metadata {
     ///
     /// `None` for a JPEG file or a TIFF picture, which holds no raw data,
     /// and for a raw file none of whose directories describes raw data and
-    /// gives its width and height.
+    /// gives its width and height. A directory marked as a reduced copy
+    /// of another does not count.
     #[must_use]
     pub fn raw_size(&self) -> Option<Size> {
         self.raw_size

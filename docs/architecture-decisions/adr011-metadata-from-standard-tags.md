@@ -2,12 +2,13 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 20, 2026-12-08
+- Revision: 21, 2026-12-22
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
   #247; the lens's identifier and its text to show #263; the place
-  each menu setting comes from #282
+  each menu setting comes from #282; the raw size of a file whose raw
+  directory is damaged #370
 
 ## Context
 
@@ -194,10 +195,14 @@ block records is read where the files check it, as
 - **Sizes as stored.** The raw size is that of the largest IFD holding
   raw data, by pixel count, the first on a tie. A file can hold a small
   full-resolution raw image beside the real one, as the Coolpix E5700
-  sample does. The image size is the default crop (DefaultCropSize) or,
-  on NEF, CropArea, when it lies inside the raw. Otherwise it is the
-  raw size, border pixels included. The Exif pixel dimensions,
-  per-camera tables and Sony's aspect-ratio crop are not used.
+  sample does. An IFD marked as a reduced copy (NewSubfileType) is
+  passed over. The Z 6, Z 7 and Z 50 keep a small copy of the raw data
+  in one, which would give its own size when the real IFD is damaged.
+  Such a file has no raw size. The image size is the default crop
+  (DefaultCropSize) or, on NEF, CropArea, when it lies inside the raw.
+  Otherwise it is the raw size, border pixels included. The Exif pixel
+  dimensions, per-camera tables and Sony's aspect-ratio crop are not
+  used.
 - **Numbers as stored.** The exposure time, the f-number, the focal
   length, the exposure bias and the lens range keep the numerator and
   denominator the file recorded (`Rational`, `SignedRational`).
