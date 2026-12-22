@@ -72,7 +72,7 @@ use crate::error::Result;
 use crate::formats::makernote::Picture;
 use crate::formats::makernote::points::{self, PointTable};
 use crate::formats::standard_tags::Standard;
-use crate::geometry::Size;
+use crate::geometry::{Rectangle, Size};
 use crate::io::Source;
 use crate::metadata::Metadata;
 use crate::metadata::camera_settings::focusing::FocusMode;
@@ -456,6 +456,12 @@ mod rules {
         Held::new(tags::JPEG_INTERCHANGE_FORMAT_LENGTH, LONG);
 }
 
+/// Where the visible image lies in a file's raw data: at `default_crop`,
+/// the one its standard tags record, or else at CropArea, `crop_area`.
+fn raw_crop(default_crop: Option<Rectangle>, crop_area: CropArea) -> Option<Rectangle> {
+    default_crop.or(crop_area.rectangle())
+}
+
 /// The metadata of the file whose MakerNote is `makernote`: what the
 /// standard tags gave, `standard`, with what the MakerNote records that
 /// they lack. `picture` says what kind of picture the file holds, and so
@@ -559,7 +565,7 @@ fn metadata<R: Read + Seek>(
 ) -> Result<Metadata> {
     let Standard {
         mut metadata,
-        from_default_crop,
+        default_crop,
         exif_records_color_space,
         raw_storage,
     } = standard;
@@ -571,8 +577,8 @@ fn metadata<R: Read + Seek>(
     // size, as in a JPEG or a TIFF picture, CropArea is never a size
     // (ADR014).
     let crop = crop_area(src, makernote, metadata.raw_size)?;
-    if !from_default_crop && let CropArea::Size(image) = crop {
-        metadata.image_size = Some(image);
+    if let Some(picture) = raw_crop(default_crop, crop) {
+        metadata.image_size = Some(picture.size);
     }
     if metadata.camera.serial_number.is_none() {
         metadata.camera.serial_number = serial_number(src, makernote)?;

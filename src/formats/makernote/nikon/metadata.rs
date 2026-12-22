@@ -32,14 +32,14 @@ use super::block::MakerNote;
 use super::{CROP_AREA, rules};
 use crate::error::Result;
 use crate::formats::standard_tags;
-use crate::geometry::Size;
+use crate::geometry::{Rectangle, Size};
 use crate::io::Source;
 use crate::rational::Rational;
 
-/// What `makernote`'s CropArea gives, as [`crop_area`] reads it: the size
-/// of the visible image, or why there is none. The image size takes only
-/// a size. On a crop, the focus point tells the other two apart
-/// ([`in_crop`]).
+/// What `makernote`'s CropArea gives, as [`crop_area`] reads it: where the
+/// visible image lies in the raw data, or why there is none. The image size
+/// takes only a rectangle's. On a crop, the focus point tells the other two
+/// apart ([`in_crop`]).
 ///
 /// [`in_crop`]: super::crop::in_crop
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,12 +49,22 @@ pub(super) enum CropArea {
     /// There is a CropArea tag, but its value cannot be used, or there is
     /// no raw size to check it against.
     Unusable,
-    /// The size of the visible image that CropArea records.
-    Size(Size),
+    /// Where CropArea says the visible image lies in the raw data.
+    Rectangle(Rectangle),
 }
 
-/// The size of the visible image that `makernote`'s CropArea
-/// ([`CROP_AREA`]) records, in raw data of size `raw`:
+impl CropArea {
+    /// The rectangle, when CropArea gives one.
+    pub(super) fn rectangle(self) -> Option<Rectangle> {
+        match self {
+            Self::Rectangle(rectangle) => Some(rectangle),
+            Self::Absent | Self::Unusable => None,
+        }
+    }
+}
+
+/// Where `makernote`'s CropArea ([`CROP_AREA`]) says the visible image lies
+/// in raw data of size `raw`:
 ///
 /// - [`CropArea::Absent`] when the tag is missing, or stores its value
 ///   outside the block, where the reading of the block drops it;
@@ -64,7 +74,7 @@ pub(super) enum CropArea {
 ///   ([`rules::CROP_AREA`]);
 /// - [`CropArea::Unusable`] when its rectangle has a side of zero, or
 ///   does not lie inside the raw data ([`standard_tags::crop`]);
-/// - [`CropArea::Size`] otherwise.
+/// - [`CropArea::Rectangle`] otherwise.
 ///
 /// A JPEG has no raw size, so CropArea never gives a JPEG's image size
 /// (ADR014).
@@ -91,7 +101,7 @@ pub(super) fn crop_area<R: Read + Seek>(
         return Ok(CropArea::Unusable);
     };
     Ok(standard_tags::crop([left, top], [width, height], raw)
-        .map_or(CropArea::Unusable, CropArea::Size))
+        .map_or(CropArea::Unusable, CropArea::Rectangle))
 }
 
 /// The camera body's serial number that `makernote`'s SerialNumber

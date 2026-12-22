@@ -91,7 +91,7 @@ use crate::containers::tiff::tags::COLOR_SPACE;
 use crate::containers::tiff::{Ifd, Rule, Text, Tree};
 use crate::error::Result;
 use crate::formats::preview_finder;
-use crate::geometry::Size;
+use crate::geometry::{Rectangle, Size};
 use crate::io::Source;
 use crate::metadata::Metadata;
 use crate::metadata::camera::Camera;
@@ -243,9 +243,9 @@ mod rules {
 const MAX_TEXT_LEN: usize = 255;
 
 /// What [`read`] reads from the standard tags: the metadata, and three
-/// facts that a format's own structures need. They say whether the
-/// standard tags recorded the image size as a crop, and the color space,
-/// and how the raw data is stored.
+/// facts that a format's own structures need. They say which crop the
+/// standard tags recorded, whether they recorded the color space, and how
+/// the raw data is stored.
 ///
 /// The standard tags come first (ADR011). A format's own crop, such as
 /// Nikon's crop area, may replace the raw size the image size otherwise
@@ -261,9 +261,9 @@ const MAX_TEXT_LEN: usize = 255;
 pub(crate) struct Standard {
     /// The metadata, every value of it from the standard tags.
     pub(crate) metadata: Metadata,
-    /// Whether the image size is the raw IFD's default crop; `false` when
-    /// it is the raw size, or there is no image size.
-    pub(crate) from_default_crop: bool,
+    /// The raw IFD's default crop, whose size the image size then is;
+    /// `None` when the image size is the raw size, or there is none.
+    pub(crate) default_crop: Option<Rectangle>,
     /// Whether the Exif IFD keeps a ColorSpace entry, of any known type and
     /// any count, whether or not it gives a color space. `false` when there
     /// is no Exif IFD, and when the IFD's reader skipped the entry as
@@ -369,7 +369,7 @@ pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<S
         menu_settings: MenuSettings::default(),
         lens,
         raw_size,
-        image_size: default_crop.or(raw_size),
+        image_size: default_crop.map(|crop| crop.size).or(raw_size),
         // No standard tag records where the camera focused.
         focus_points: None,
         // None of the standard tags holds a layout: the readers give one
@@ -379,7 +379,7 @@ pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<S
     };
     Ok(Standard {
         metadata,
-        from_default_crop: default_crop.is_some(),
+        default_crop,
         exif_records_color_space: tree
             .exif()
             .is_some_and(|exif| exif.entry(COLOR_SPACE).is_some()),
