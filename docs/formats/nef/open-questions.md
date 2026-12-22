@@ -129,16 +129,16 @@ checked.
 
 ### Raw data
 
-- **The samples inside each layout.** Those of 14 bits in 16-bit words
-  are answered: 16 decoded files equal LibRaw's output
-  ([raw-data.md](raw-data.md#14-bit-samples-in-16-bit-words)) **[F]**. For
-  the other layouts, a decoded strip must confirm the
-  difference codes, the prediction and the curve's lookup. It must also
-  confirm the nibble and word order of the packed layouts
-  ([raw-data.md](raw-data.md#telling-the-layouts-apart)).
-- **The 0x44 0x40 curve.** Whether its anchors stand a quarter as far apart
-  as those of 0x44 0x20. The curves' sizes say so, and a decoded file would
-  confirm it ([raw-data.md](raw-data.md#the-curve)).
+- **The samples inside each layout.** Two layouts are answered, by decoded
+  files that equal LibRaw's output: 14 bits in 16-bit words, on 16 files
+  ([raw-data.md](raw-data.md#14-bit-samples-in-16-bit-words)), and Huffman
+  data, on 192 ([raw-data.md](raw-data.md#how-it-was-checked)) **[F]**. For
+  the packed layouts, a decoded strip must confirm the nibble and word
+  order ([raw-data.md](raw-data.md#telling-the-layouts-apart)).
+- **Ten Huffman codes.** No file of 192 public ones and 63 of mine uses
+  them, so what they mean is dcraw's word alone. A file whose raw data
+  raw-files reports as cut off at one of them would settle that code
+  ([raw-data.md](raw-data.md#what-each-code-means)).
 - **The D1H's version bytes.** No public file is a compressed D1H one.
 - **What the 2110 bytes hold** before the seeds of the compressed D1X file
   1785, and what the 0x008C blocks that start with 0x49 hold
@@ -151,8 +151,7 @@ checked.
 - **Lossless debut.** Whether lossless compression first appeared on the
   D3 and D300. Their files hold it. No public file of the D1, D2, D40 to
   D80, D100 or D200 bodies does **[F]**, which does not prove that none can.
-- **Medium and small raws.** Which Huffman table they use, presumably the
-  12-bit lossless one, and whether the Z 9 writes them.
+- **Medium and small raws.** Whether the Z 9 writes them.
 - **sNEF.** A reference conversion for sNEF (D810, D4S), where implementations
   disagree.
 
@@ -243,6 +242,18 @@ the files:
   nothing ([raw-data.md](raw-data.md#black-level)).
 - **The Z 7's byte order**: `II`, on all eight files (2788 to 2795).
 
+These were settled by decoding the 192 Huffman files of raw.pixls.us and
+comparing each sample with LibRaw's output, and by checks on the files alone
+([raw-data.md](raw-data.md#how-it-was-checked)):
+
+- **The Huffman scheme**: the bit order, 76 of the 86 codes, the difference
+  after each, the prediction, and the curve
+  ([raw-data.md](raw-data.md#the-huffman-scheme)).
+- **The 0x44 0x40 curve**: its anchors stand a quarter as far apart as those
+  of 0x44 0x20, on all 14 files ([raw-data.md](raw-data.md#the-curve)).
+- **The medium and small raws' table**: the 12-bit lossless one, on ten files
+  ([raw-data.md](raw-data.md#reduced-size-raws-on-later-bodies)).
+
 ## 5. Questions settled by a decision or by the code
 
 Each of these was a decision for the maintainers in Part 1, or, where
@@ -250,10 +261,9 @@ it says so, a question of Part 2. A decision record or the code of
 raw-files has answered it; each names what did.
 
 - **The symbol lists of the six Huffman tables**
-  ([raw-data.md](raw-data.md#the-six-tables)): they are facts of the
-  format. They are to be transcribed into these notes from one published
-  source, dcraw, with decoding files as the independent check. The code
-  is then written from the notes
+  ([raw-data.md](raw-data.md#the-six-tables)): they are facts of the format.
+  The notes give what each code means, read from one published source, dcraw,
+  and checked by decoding files. The code is written from the notes
   ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md),
   [licenses-and-references.md](licenses-and-references.md#42-the-tables-a-decoder-needs)).
 - **Corrupt raw data** ([raw-data.md](raw-data.md)). The readers differ
@@ -263,7 +273,8 @@ raw-files has answered it; each names what did.
     counted;
   - a curve whose anchor points do not tile the range is an error;
   - a bitstream that ends early keeps the samples decoded so far. The rest
-    are zero and counted.
+    are zero and counted. One that meets a code no file confirms is taken
+    to end there.
 - **The MakerNote cipher's two tables**
   ([makernote-and-metadata.md](makernote-and-metadata.md#5-the-decryption-algorithm)):
   raw-files measures its own on files. Each file states its key in the
@@ -336,7 +347,7 @@ raw-files has answered it; each names what did.
 - **Test data strategy.** The proposal was to download large samples in
   CI, pinned by SHA-256, and commit only tiny fixtures
   ([test-data.md](test-data.md)). The sample list
-  ([tests/samples.tsv](../../../tests/samples.tsv)) does so with 35 Nikon
+  ([tests/samples.tsv](../../../tests/samples.tsv)) does so with 39 Nikon
   raw files, and CI keeps the files in a cache that a workflow on
   `master` fills, so a pull request downloads nothing unless it changes
   the list ([CONTRIBUTING.md](../../../CONTRIBUTING.md)).

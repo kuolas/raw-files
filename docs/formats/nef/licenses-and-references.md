@@ -213,11 +213,12 @@ theirs, only counts. No other project's table was read or compared
 
 The Huffman symbol lists take (a), with one source in place of two
 ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md)).
-The lists of dcraw, LibRaw, rawspeed, rawler, rawloader and Bio-Formats
-are the same, and agreement among them proves nothing. The lists are to be
-transcribed from dcraw's source code into these notes, with decoding files
-as the independent check. The code is then written from the notes. Raw
-sensor data needs the lists; previews and metadata do not.
+The lists of dcraw, LibRaw, rawspeed, rawler, rawloader and Bio-Formats are
+the same, and agreement among them proves nothing. I read dcraw's source code
+for what each code means, and wrote it into these notes by category
+([raw-data.md](raw-data.md#what-each-code-means)). Decoding files is the
+independent check. The code is written from the notes. Raw sensor data needs
+the lists; previews and metadata do not.
 
 ### 4.3 Out of scope: HE and HE*
 

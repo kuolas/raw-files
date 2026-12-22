@@ -34,12 +34,15 @@ the repository. It read each file's raw IFD, the first four bytes
 of its raw data, and the MakerNote's compression, size and black level
 tags. "The 289 files" below are these. A count of my own files says so.
 
-**What was decoded.** raw-files decodes one layout, the
-[14-bit samples in 16-bit words](#14-bit-samples-in-16-bit-words) of 16
-of the 289 files. I compared every sample with what LibRaw 0.22.3's
-`unprocessed_raw` writes for the same file, run by hand as a program. For
-every other layout, a fact about the samples themselves still rests on
-the sources.
+**What was decoded.** Two layouts were, of 208 of the 289 files:
+
+- the [14-bit samples in 16-bit words](#14-bit-samples-in-16-bit-words)
+  of 16 files;
+- the [Huffman scheme](#the-huffman-scheme) of 192.
+
+I compared every sample with what LibRaw 0.22.3's `unprocessed_raw` writes
+for the same file, run by hand as a program. For every other layout, a
+fact about the samples themselves still rests on the sources.
 
 **License hygiene.** The decoders read for this page are under dcraw's own
 license, LGPL-2.1 or CDDL-1.0 (LibRaw), and LGPL-2.1 (rawspeed, rawler,
@@ -48,11 +51,12 @@ None of their code may be copied or transliterated into raw-files. This page
 states what the files hold and what each value means, in prose, tables and
 formulas. It gives no pseudocode and does not describe how a program is
 written; a program's behavior appears only where readers are compared. It
-gives the six Huffman tables as counts per code length, without their
-symbol lists, and reproduces no curve data. A decoder does need the symbol
-lists. raw-files treats them as facts of the format, to be taken from
-dcraw into these notes and checked on files
+reproduces no curve data. What each code of the six Huffman tables means is a
+fact of the format
 ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md)).
+I read dcraw 9.28's source code for it, wrote it down in a form of these
+notes' own, and checked it on files. None of dcraw's code is here or in
+raw-files.
 
 ## Where the raw data lives
 
@@ -262,9 +266,9 @@ Notes on the rows:
 NEFCompression is 13 or 14, and on no other. All 28 carry TIFF
 Compression 34713, as the Huffman files do. The sizes of the other rows
 are the files' own, where the table names files. **[F]** How the samples
-lie inside a layout is confirmed for 16-bit words alone. For the others
-it comes from other programs' source, and waits for a decoded sample
-before it is coded (see
+lie inside a layout is confirmed for 16-bit words and for Huffman data.
+For the others it comes from other programs' source, and waits for a
+decoded sample before it is coded (see
 [open-questions.md](open-questions.md#2-facts-to-establish-from-sample-files)).
 
 ### Disagreements
@@ -293,23 +297,44 @@ else. **[I]**
 Compressed NEF is a per-pixel DPCM over the CFA: each sample is predicted
 from an earlier sample of the same color, the difference is coded with a
 fixed Huffman alphabet of JPEG-style magnitude categories, and the decoded
-value goes through a one-dimensional lookup, the curve. [1][2][10] **[S]**
+value goes through a one-dimensional lookup, the curve. [1][2][10] **[F]**
 
 "Lossy" Nikon compression *is* the curve: the camera first quantizes the
 ADC values to fewer levels, then codes the quantized indices losslessly.
-"Lossless" uses an identity curve. [19] **[S]**
+[19] **[S]** "Lossless" uses an identity curve. **[F]**
 
 **The Huffman tables are not stored in the file.** Every decoder hard-codes
 the same six tables; only the predictor seeds and the curve come from
 0x0096. [1][2][10] **[S]** Some community descriptions say otherwise; they
 are wrong on this point.
 
+### How it was checked
+
+All 192 public Huffman files decode by the rules of this section. Four
+checks say so. The last two rest on no reader's tables: **[F]**
+
+- **Against LibRaw's output.** Every sample is equal on 177 files. The
+  other 15 differ where [LibRaw's output](#where-libraws-output-differs)
+  is not the file's.
+- **The end of the data.** The codes of 168 files end in the last byte of
+  the strip. Those of 21 end before it. Those of
+  [three](#strips-cut-short) would end two or three bytes after it.
+- **A changed meaning.** I gave each code in use the category or the shift
+  next to its own, 310 changes in all. Then I decoded a file that uses the
+  code much. Each change put samples out of range, or made the rows less
+  like the rows two above them.
+- **The same scene, not compressed.** Four bodies have a lossless, a lossy
+  and an uncompressed file of one scene, at 12 and at 14 bits: the D300 (924
+  to 929), D700 (2249 to 2256), D800 (750 to 759) and D810 (2029 to 2035).
+  The means of blocks of 64 × 64 pixels agree, with a correlation of 0.984
+  or more.
+
 ### The six tables
 
 Codes are canonical, assigned in JPEG DHT order from the number of codes of
-each length. [10] **[S]** The counts below are for code lengths 1 to 16.
-They were checked against dcraw 9.28 and match in LibRaw and rawspeed; they
-are structural facts about the code. [1][2][10] **[S]**
+each length. [10] **[F]** The counts below are for code lengths 1 to 16.
+They were checked against dcraw 9.28 and match in LibRaw and rawspeed.
+[1][2][10] **[S]**
 
 | Table | Use | Codes of length 1–16 | Codes | Longest |
 |---|---|---|---|---|
@@ -321,11 +346,74 @@ are structural facts about the code. [1][2][10] **[S]**
 | 5 | 14-bit lossless | 0,1,4,2,2,3,1,2,0,0,0,0,0,0,0,0 | 15 | 8 |
 
 The last two columns follow from the counts. **[I]** No code is longer than
-11 bits. Table 0 has 14 codes and so 14 symbols; dcraw, LibRaw and rawspeed
-list 13 for it, so the last code has no symbol there. **[S]**
+11 bits. Tables 0 and 1 share their counts, and not what their codes mean.
 
-The symbol lists are not given here yet. Tables 0 and 1 share their counts
-but not their symbols.
+### What each code means
+
+A code gives a category, and in tables 1 and 4 a shift, both explained under
+[The difference after each code](#the-difference-after-each-code). The
+tables below give the code of each category, and the shift where it is not
+zero. I read these facts in dcraw's source code. [1] Beside each code is
+the number of public files that use it. Those codes are confirmed. **[F]**
+
+At 12 bits, of 67 lossy files, 41 lossless ones and five with a split row:
+
+| Category | Table 0, lossy | Files | Table 2, lossless | Files | Table 1, after split | Files |
+|---|---|---|---|---|---|---|
+| 0 | `11110` | 67 | `11110` | 41 | `11111110` | 5 |
+| 1 | `1110` | 67 | `11100` | 41 | `1111110` | 5 |
+| 2 | `101` | 67 | `1100` | 41 | `111110` | 5 |
+| 3 | `011` | 67 | `100` | 41 | `11110` | 5 |
+| 4 | `010` | 67 | `010` | 41 | `1110` | 5 |
+| 5 | `00` | 67 | `00` | 41 | `110` | 5 |
+| 6 | `100` | 67 | `011` | 41 | `101`, shift 1 | 5 |
+| 7 | `110` | 67 | `101` | 41 | `100`, shift 2 | 5 |
+| 8 | `111110` | 65 | `1101` | 41 | `011`, shift 3 | 5 |
+| 9 | `1111110` | 53 | `11101` | 39 | `00`, shift 3 | 5 |
+| 10 | `111111110` | 20 | `111110` | 32 | `010`, shift 5 | 2 |
+| 11 | not confirmed | 0 | `1111110` | 28 | not confirmed | 0 |
+| 12 | not confirmed | 0 | `1111111` | 24 | not confirmed | 0 |
+
+At 14 bits, of 37 lossy files, 47 lossless ones and six with a split row:
+
+| Category | Table 3, lossy | Files | Table 5, lossless | Files | Table 4, after split | Files |
+|---|---|---|---|---|---|---|
+| 0 | `111110` | 37 | `111110` | 47 | `1111111110` | 6 |
+| 1 | `11110` | 37 | `1111110` | 47 | `111111110` | 6 |
+| 2 | `1110` | 37 | `111101` | 47 | `11111110` | 6 |
+| 3 | `1100` | 37 | `11100` | 47 | `1111110` | 6 |
+| 4 | `011` | 37 | `1100` | 47 | `111110` | 6 |
+| 5 | `00` | 37 | `100` | 47 | `11110` | 6 |
+| 6 | `010` | 37 | `010` | 47 | `1110` | 6 |
+| 7 | `100` | 37 | `00` | 47 | `110` | 6 |
+| 8 | `101` | 37 | `011` | 47 | `00` | 6 |
+| 9 | `1101` | 37 | `101` | 47 | `101`, shift 2 | 6 |
+| 10 | `1111110` | 37 | `1101` | 47 | `100`, shift 3 | 6 |
+| 11 | `11111110` | 33 | `11101` | 46 | `011`, shift 4 | 6 |
+| 12 | `111111110` | 18 | `111100` | 44 | `010`, shift 5 | 5 |
+| 13 | not confirmed | 0 | `11111110` | 42 | not confirmed | 0 |
+| 14 | not confirmed | 0 | `11111111` | 37 | not confirmed | 0 |
+
+**Ten codes are not confirmed.** No public file uses them, and none of 63
+files of mine. **[F]** They are what dcraw's list says of them alone: **[S]**
+
+| Table | Code | Category |
+|---|---|---|
+| 0 | `11111110` | 11 |
+| 0 | `1111111110` | 12 |
+| 0 | `1111111111` | none is given |
+| 1 | `111111110` | 11 |
+| 1 | `1111111110`, `1111111111` | 12 for both |
+| 3 | `1111111110` | 13 |
+| 3 | `1111111111` | 14 |
+| 4 | `11111111110` | 13 |
+| 4 | `11111111111` | 14 |
+
+These categories stand for a difference of 1,024 or more at 12 bits, and of
+4,096 or more at 14. In a lossy file with no split row, every value is below
+1,024 or 4,096, so no difference is that large. **[F]** raw-files does not
+code the ten
+([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md)).
 
 ### Table selection
 
@@ -335,50 +423,65 @@ at 12 and 14 bits, tables 2 and 5 for lossless ones (first version byte
 0x46). A lossy file whose split row is set (see [Split files](#split-files))
 changes to table 1 or 4 from that row on. Only files of version bytes 0x44
 0x20 and 0x44 0x40 have a split row, so the lossless tables have no
-after-split partner. [1][2][10] **[S]**
+after-split partner. [1][2][10] **[F]** The medium and small raws of
+[later bodies](#reduced-size-raws-on-later-bodies) take table 2, the 12-bit
+lossless one. **[F]**
 
 ### The difference after each code
 
-Each code stands for a one-byte symbol. Its low four bits are the
-category c, the number of significant bits of the difference; its high
-four bits are a shift q, which is non-zero only in the after-split
-tables. [2] **[S]** After-split symbols therefore have byte values above
-16; rawspeed once rejected them, which broke D5500 and D500 14-bit lossy
-files. [20] **[S]**
+Each code gives a category c, the number of significant bits of the
+difference, and a shift q, which is not zero only in the after-split
+tables. [2] **[F]** The published lists hold both in one byte, the shift in
+its high four bits. rawspeed once rejected the bytes above 16, which broke
+D5500 and D500 14-bit lossy files. [20] **[S]**
 
 - **Category 0** is a difference of 0, with no bits after the code.
 - **Otherwise c − q bits follow** the code, read as an unsigned number v
   (none when q = c, so that v = 0). The magnitude m is v when q = 0, and
   v · 2^q + 2^(q−1) when q > 0: the middle of a bucket 2^q values wide.
-  [2] **[S]**
+  [2] **[F]**
 - **The sign** follows the JPEG convention. When m < 2^(c−1) the
   difference is negative: m − (2^c − 1) when q = 0, and m − 2^c when
-  q > 0. Otherwise it is m. [2] **[S]**
-- **A shift above the category** cannot occur with the fixed tables
-  **[I]**; a decoder treats it as corrupt data.
-- **There is no category 16.** JPEG lossless gives category 16 a special
-  meaning (−32768, no extra bits), but the category is a four-bit field
-  and no Nikon table uses 16. [2][10] **[S]** A decoder that widens
-  symbols should reject categories above 15.
-
-These facts come from other programs' source alone and wait for a sample
-file before they are coded (see
-[open-questions.md](open-questions.md#2-facts-to-establish-from-sample-files)).
+  q > 0. Otherwise it is m. [2] **[F]**
+- **The tables bound both.** The highest category is 14, and no shift is
+  above its category. JPEG lossless gives a category 16 a special meaning,
+  and Nikon's tables have none.
 
 ### Bitstream
 
 The bitstream starts at the strip offset, is read MSB-first, has no JPEG
 `FF 00` byte stuffing, and runs continuously across rows with no per-row
-byte alignment. [1][10][14] **[I]** (inferred from how the decoders read
-it). The data carry no end marker; past the end dcraw decodes zero bits
-**[I]**, and raw-files needs its own documented policy (see
-[Decoder robustness checklist](#decoder-robustness-checklist)).
+byte alignment. [1][10][14] **[F]** The data carry no end marker.
+
+**After the last code.** 21 files have bytes left over. They are of the D1X,
+D2H, D3300, D5200, D5300, D7100 and the Nikon 1 bodies. Five files have 1 to
+5 such bytes, and 16 have 4,938 to 15,090. The picture's samples all come
+before them. **[F]**
+
+#### Strips cut short
+
+On three Nikon 1 files the file ends two or three bytes before the last
+codes do: the J1's 2956 and 2177 and the V1's 2210. The bits of their last
+two or three samples, the end of the last row, are not in the file. Read as
+zeros, as LibRaw's output has them, they give values below zero. raw-files
+counts these samples as missing. **[F]**
+
+### Where LibRaw's output differs
+
+- **The bottom rows** of 13 files are zero in LibRaw's output, and hold
+  samples in the file. They are the last two rows of nine Nikon 1 files.
+  They are the last three of the D40X (804), D60 (3698), D80 (2104) and
+  D3000 (2161). **[F]**
+- **The Z 6II's two files with a split row** (4161 and 4164). LibRaw gives a
+  clipped highlight a dark value of about L / 4, where a value after the
+  split lies past the curve's last anchor (see
+  [Prediction](#prediction)). **[F]**
 
 ## The 0x0096 block
 
 ### Layout
 
-All 16-bit values are in the MakerNote's byte order. [2][10][14] **[S]**
+All 16-bit values are in the MakerNote's byte order. [2][10][14] **[F]**
 
 | Offset | Size | Field |
 |---|---|---|
@@ -486,29 +589,28 @@ its raw data's parameters in 0x0096. **[F]**
 The curve maps each decoded value to the output value. [1][2] **[S]** Let
 b be the raw IFD's BitsPerSample (12 or 14) and L = 2^b. When N > 1, the
 anchor spacing is s = ⌊L / (N − 1)⌋. The version bytes say what the curve
-is: [1][2] **[S]**
+is: [1][2] **[F]**
 
 | Version bytes | Curve |
 |---|---|
 | 0x44 0x20 (lossy type 2) | sparse: the N stored values are anchors at the values 0, s, 2s, …, and a value between two anchors takes the value on the straight line between them |
-| 0x44 0x40 ("2nd version") | sparse over L / 4 values in LibRaw; the readers disagree (below) |
+| 0x44 0x40 ("2nd version") | sparse over L / 4 values: read the rest of this section with L / 4 in place of L |
 | 0x44 0x10 and other lossy files | stored in full: the N values are the curve for the values 0 to N − 1 |
 | first byte 0x46 (lossless) | identity |
 
 - **Between two anchors** A_k at ks and A_(k+1) at (k + 1)s, a value x
   maps to (A_k · ((k + 1)s − x) + A_(k+1) · (x − ks)) / s, in integer
-  division. [2] **[S]**
-- **A full curve** covers the values below N, and a larger value is out
-  of range. dcraw and LibRaw read a full curve only when N ≤ 0x4001.
-  [1][2] **[S]**
+  division. [2] **[F]**
+- **The last anchor** stands at the value L, one past the highest value of
+  a file with no split row. After one, values reach it and pass it (see
+  [Split files](#split-files)). **[F]**
+- **A full curve** covers the values below N. **[F]** dcraw and LibRaw read
+  a full curve only when N ≤ 0x4001. [1][2] **[S]**
 - **No spacing.** When N − 1 > L the spacing is 0 and no sparse curve
-  fits; dcraw then reads the values as a full curve. [1] **[S]**
+  fits; dcraw then reads the values as a full curve. [1] **[S]** No file
+  has such a curve. **[F]**
 - **A flat tail.** A curve can end in a run of equal values; LibRaw's
   range limit leaves that run out. [2] **[S]**
-
-These facts come from other programs' source alone and wait for a sample
-file before they are coded (see
-[open-questions.md](open-questions.md#2-facts-to-establish-from-sample-files)).
 
 **Every sparse curve tiles its range.** N is 257 on each of the 91 public
 files of lossy type 2. So s is 16 at 12 bits and 64 at 14 bits, and
@@ -544,18 +646,21 @@ skipped, lies between 107 and 1601, depending on the body. [19] **[S]**
   files 3055 and 3052 have the flat end at anchor 48. **[F]**
 - **The 0x44 0x40 curves have no flat end.** **[F]** They give Claff's
   size only when their anchors stand s / 4 apart: 4 at 12 bits and 16 at
-  14. rawspeed and rawler read them so. **[I]**
+  14. All 14 files decode so. **[F]**
 
 ### Disagreements
 
-- **The 0x44 0x40 curve.** dcraw reads it as a full curve. [1] **[S]**,
-  consequence **[I]** LibRaw reads it as sparse over L / 4 when s > 3,
-  with s and L divided by 4. [2] **[S]** Yet LibRaw also limits the decoded
-  values to L / 4 on every 0x44 0x40 file, whatever s, a conflict to
-  settle with samples. [2] **[S]**, conflict **[I]** rawspeed and rawler
-  instead read it with L = 2^(b−2); rawspeed names the Z 7, rawler the
-  D780 and Z 7. [10][14] **[S]** LibRaw and rawspeed agree when N − 1
-  divides L / 4. **[I]**
+- **The 0x44 0x40 curve.** The files settle it: the anchors stand a quarter as
+  far apart. Read so, the values of the 12 files with no split row stay on the
+  curve, and a clipped highlight comes near its last anchor. The samples equal
+  LibRaw's. Read as a full curve, nearly every sample of the Z 6II's two files
+  is out of range. **[F]** The readers differ in how they come to it. dcraw
+  reads a full curve. [1] **[S]**, consequence **[I]** LibRaw reads it as
+  sparse over L / 4 when s > 3, with s and L divided by 4. [2] **[S]** Yet
+  LibRaw also limits the decoded values to L / 4 on every 0x44 0x40 file,
+  whatever s. [2] **[S]** rawspeed and rawler instead read it with L =
+  2^(b−2); rawspeed names the Z 7, rawler the D780 and Z 7. [10][14] **[S]**
+  LibRaw and rawspeed agree when N − 1 divides L / 4. **[I]**
 - **Anchor coverage.** rawspeed requires (N − 1) · s = L and rejects the
   file otherwise; LibRaw interpolates past the anchors without checking.
   [2][10] **[S]** The last segment needs the last anchor, which is in
@@ -565,45 +670,44 @@ skipped, lies between 107 and 1601, depending on the body. [19] **[S]**
   2N bytes of curve **[I]**; raw-files must, on a lossy file. A lossless
   block never holds them. **[F]**
 
-Recommendation: follow rawspeed's strictness (the anchors must tile L, as
-those of all 91 files do) and read
-0x44 0x40 as a sparse curve from the version bytes, as rawspeed and
-rawler do. The curve sizes above agree with that reading; a decoded file
-has yet to confirm it. **[I]**
+raw-files is as strict as rawspeed: the anchors must tile L, as those of all
+91 files do.
 
 ## Prediction
 
 Each sample is the sum of its prediction and the decoded difference, and
-the sum wraps modulo 2^16. [1][2] **[S]**
+the readers wrap the sum modulo 2^16. [1][2] **[S]** No file's sum leaves
+the range below, but the ends of the
+[three strips cut short](#strips-cut-short). **[F]**
 
 - **Columns 2 onward** are predicted from the sample two columns to the
-  left in the same row, which has the same CFA color. [2] **[S]**
+  left in the same row, which has the same CFA color. [2] **[F]**
 - **Columns 0 and 1** are predicted from the same column two rows up, the
   last row of the same parity. In the first two rows they start from the
-  seeds: the seed of the row's parity and the column. [2] **[S]** It is not
+  seeds: the seed of the row's parity and the column. [2] **[F]** It is not
   a general "row above" predictor.
-- **Every column is coded**, including those a crop removes later.
-  [1][2][10] **[S]**
+- **Every column and row is coded**, including those a crop removes later.
+  [1][2][10] **[F]**
 - **The output** is the curve's value for the sample, a negative sample
   taken as 0 and a large one limited to the curve's range (the readers
-  disagree on the limit, below). [2] **[S]**
-- **The valid range.** Up to the split row a sample lies in 0 to L − 1;
-  from the split row on, in −16 to L + 15 (see
-  [Split files](#split-files)). With a full curve, N takes the place of
-  L. [1][2] **[S]** dcraw and LibRaw count a sample outside that range as
-  a data error and go on. [1][2] **[S]**
+  disagree on the limit, below). [2] **[F]**
+- **The valid range.** On every file with no split row, a value lies in 0 to L
+  − 1, or to N − 1 with a full curve. After a split row, the lowest value of
+  the eleven files is −8. On the Z 6II's two, whose curves end at 1,024 and
+  4,096, the highest are 1,039 and 4,108. **[F]** dcraw and LibRaw count a
+  sample below −16 or above L + 15 as a data error after the split, and go on.
+  [1][2] **[S]**
+- **What raw-files gives.** A value on the curve gives its sample: 0 to L
+  on a sparse curve, 0 to N − 1 on a full one, and 0 to L − 1 on a lossless
+  file. After the split, 16 more either way are sound too, and take the
+  curve's nearer end. Any other value takes that end as well, and is counted
+  as out of range.
 
-These facts come from other programs' source alone and wait for a sample
-file before they are coded (see
-[open-questions.md](open-questions.md#2-facts-to-establish-from-sample-files)).
-
-- **Arithmetic.** In Rust use `wrapping_add`, or a wider type with
-  explicit range checks; plain `+` on `u16` panics in debug builds. **[I]**
 - **The limit on the curve's index differs.** LibRaw limits it to 0x3fff
   at both bit depths, rawspeed to 15 bits, rawler to the effective bit
   depth. [2][10][14] **[S]** All stay in bounds, but they give different
-  pixels on corrupt data. Limit it to min(curve length, L) − 1 and count
-  the violations. **[I]**
+  pixels on corrupt data, and after a split row on sound data too (see
+  [Where LibRaw's output differs](#where-libraws-output-differs)).
 - **Dithering.** rawspeed and rawler can add a pseudo-random fraction of
   the step to the next curve value; LibRaw and dcraw do not. [12][14]
   **[S]** A library that returns sensor data should return the plain
@@ -618,11 +722,13 @@ file before they are coded (see
 Some lossy type 2 files switch to the after-split tables part-way down the
 image: [2][20]
 
-- The row is the u16 at offset 562 of 0x0096, and it is signaled nowhere
-  else, not in Exif. **[S]**
-- After the split, symbols carry a non-zero shift, so differences are
-  coarser, and the range check moves (see [Prediction](#prediction)). [2]
-  **[S]**
+- The row is the u16 at offset 562 of 0x0096. **[F]** It is signaled
+  nowhere else, not in Exif. **[S]**
+- After the split, the codes of the larger differences carry a shift, so
+  those are coarser. [2] **[F]** Such a difference is the middle of 2^q
+  values, so it is up to half of that away from the true one. The largest
+  shift is 5, so a value can come out 16 past the end of the curve. A
+  clipped highlight comes out up to 15 past it on the Z 6II's files. **[F]**
 - Reported bodies: the Nikon 1 J5 and D3400 at 12 bits, the D5500 and D500
   at 14 bits, in high-ISO lossy files. [20] **[S]** The trigger is unknown;
   a slow card was suspected and then contradicted. [20] **[S]**
@@ -858,8 +964,8 @@ edge rule because averaging looks one pair ahead. [11] **[S]**, policy
 - **What the files hold.** Ten public files of five bodies are medium or
   small raws. Each is a normal Huffman file: Compression 34713,
   NEFCompression 3, BitsPerSample 12, one strip, an RGGB CFAPattern, and
-  the 46-byte lossless block of version bytes 0x46 0x30. So they take the
-  12-bit lossless table. **[F]**, the table **[I]** Their stored sizes, as
+  the 46-byte lossless block of version bytes 0x46 0x30. They take the
+  12-bit lossless table. **[F]** Their stored sizes, as
   the raw IFD gives them: **[F]**
 
   | Body | Medium | File | Small | File |
@@ -1094,11 +1200,11 @@ full history is in [security.md](security.md).
    and N. On a lossy file, check the 2N curve bytes too, and the two bytes
    at offset 562 where a split row is read. A lossless block is 46 bytes
    long and holds neither.
-5. **The curve**, on a lossy file. Reject N = 0; require N ≤ 0x4001 for a
-   full curve; require the anchors to tile L for a sparse one; reject a zero
-   spacing.
-6. **Huffman.** Build the six fixed tables once. Treat a shift above the
-   category as corrupt, and handle category 0 without shifting. Two
+5. **The curve**, on a lossy file. Reject N = 0; require the block to hold
+   all N values; require the anchors to tile L for a sparse one; reject a
+   zero spacing, and a sample above the bit depth.
+6. **Huffman.** Build the six fixed tables once. A code no file confirms
+   ends the samples: nothing after it can be found. Two
    Huffman-style
    bugs in the LibRaw family, both in Foveon/X3F code and not NEF, show the
    class: CVE-2017-6890 (`foveon_load_camf()` in the separate
@@ -1137,19 +1243,11 @@ For the raw sensor data capability: **[I]**
   candidate; resolve ties with NEFCompression; use the Huffman path only
   for Compression 34713 when no size candidate matches. At 1.5 bytes per
   pixel under Compression 1, only the body tells the layouts apart.
-- **One parse of 0x0096**, or of 0x008C where a file has no 0x0096, into a
-  validated value holding the table, the seeds, the curve, its range and the
-  split row, rejected as a whole when any field is out of range.
-- **A sparse curve for 0x44 0x40**, from the version bytes, as rawspeed
-  and rawler read it, with rawspeed's anchor check.
 - **Corrupt data.** Decode what can be decoded and report a count of range
   violations, as LibRaw does with its data-error flag, rather than
   returning different pixels silently.
-- **Data tables.** Write the Huffman symbol lists into these notes first,
-  and check them on files
-  ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md));
-  derive black and white levels and CFA phases from sample files. A body
-  that records no crop gives none.
+- **Per-body values.** Derive black and white levels and CFA phases from
+  sample files. A body that records no crop gives none.
 - **Tests.** One sample per layout row above, plus truncated and corrupted
   variants; see [test-data.md](test-data.md).
 
@@ -1157,19 +1255,20 @@ For the raw sensor data capability: **[I]**
 
 These are also tracked in [open-questions.md](open-questions.md).
 
-- **The samples inside each layout** but 16-bit words, which no file has
-  confirmed yet.
+- **The samples inside each layout** but 16-bit words and Huffman data,
+  which no file has confirmed yet.
+- **Ten Huffman codes** that no file uses
+  ([above](#what-each-code-means)).
 - **The D1H's version bytes**, and what the 2110 bytes of the D1X's block
   and the 0x008C blocks that start with 0x49 hold.
 - **NEFCompression 5**: which bodies write it, and whether it is the
   striped layout LibRaw decodes.
 - **The byte order of 0x0051** on a big-endian MakerNote, which no file has.
-- **Medium and small raws**: which Huffman table they use, and whether the
-  Z 9 writes them.
+- **Medium and small raws**: whether the Z 9 writes them.
 - **Lossless debut**: whether lossless compression first appeared on the
   D3 and D300.
-- **Implementation conflicts** to settle with samples: the 0x44 0x40
-  curve and the sNEF conversion.
+- **An implementation conflict** to settle with samples: the sNEF
+  conversion.
 - **HE/HE\***: whether any work on it is ever in scope (a legal question).
 
 ## Sources

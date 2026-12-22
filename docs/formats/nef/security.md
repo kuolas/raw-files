@@ -194,10 +194,8 @@ sensor data or an encrypted block (see [the roadmap](../../ROADMAP.md)).
    (CVE-2015-3885, CVE-2020-35534, CVE-2018-4868.)
 6. **Make Huffman decoding total (when relevant).** The six Nikon tables are
    fixed in the decoder, not read from the file, so there is no table-parsing
-   attack surface of the DHT kind; the risk is in decoding. Guard the length
-   category and shift of every decoded symbol (reject a shift above the
-   category and a category above 15, and handle category 0), bounds-check
-   the predictor value
+   attack surface of the DHT kind; the risk is in decoding. Stop at bits
+   that start no known code, bounds-check the predictor value
    before indexing the curve, and bounds-check the output row. A bitstream
    that ends early gives zeros for the samples it leaves out, counted as
    damage, never a panic
