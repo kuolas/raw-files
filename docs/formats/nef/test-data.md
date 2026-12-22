@@ -59,7 +59,7 @@ set are on the [ARW test-data page](../arw/test-data.md#21-the-ci-set),
 and the camera JPEGs on the
 [JPEG test-data page](../jpeg/test-data.md#2-the-sample-files);
 the NEF files are the three Z 9 files of raw.pixls.us, one per
-compression mode, and 32 files of 25 other bodies, listed after them:
+compression mode, and 34 files of 27 other bodies, listed after them:
 
 | Id | Body | Compression | SHA-256 | License |
 |---|---|---|---|---|
@@ -80,13 +80,17 @@ The container and preview facts tagged **[F]** on the other NEF pages were
 measured on these three files on 2026-10-13, so this section is where the
 **[F]** tag points.
 
-The other 32 NEF files were downloaded from raw.pixls.us: 20 on
+The other 34 NEF files were downloaded from raw.pixls.us: 20 on
 2026-10-15, the next seven on 2026-10-19, for the focus point
 ([section 2.3](#23-files-checked-for-the-focus-point)), the next three
 of the table on 2026-10-20, for coverage cells of the focus point that no
 file filled, and the two D1X files (1785 and 1786) on 2026-10-23, to
 check the headerless MakerNote on a second body, one raw compressed
-(lossy type 1) and one uncompressed. They cover the generations from the
+(lossy type 1) and one uncompressed. The last two, of the D5100 and the
+D4S (1598 and 2224), were taken on 2026-12-22 from my copy of the
+collection of 2026-11-03, for the raw data: 16-bit words in many strips
+and in one. A count of this set dated before that day is of the other 35
+files. They cover the generations from the
 D1H (2001) to the Z5II (2025), both byte orders, the three versions of the
 embedded MakerNote, three small raws (D810, D850, Z 6), two DSLRs in live view
 (D5600, D5), the Z6III's three aspect ratios, two of them again in HE\*
@@ -149,6 +153,8 @@ and none is all zeros
 | 2218 | D5 | 14bit 14bit compressed (Lossy (type 2)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 216,932), 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5584x3728 raw. Each JPEG has only its quantization table before its frame header, and its Huffman table after it. `II` | `febde1abbb52dcd207f10d44412742af491d63ef96a9cbd8a491a33b98944eeb` | CC0 |
 | 5812 | Z 30 | 12bit 12bit compressed (Lossless) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 198,312), 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5600x3728 raw. IFD0 asks for a rotation (Orientation 8), which every preview takes. `II` | `75249c11a3a845367c7a322a1c4e7076f33c785ec2518fc6594c34c185b41161` | CC0 |
 | 8559 | Z fc | 12bit compressed (Lossless) (3:2) | Four, of the sizes of file 5812's: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 210,864), 640x424, 1620x1080 and 5568x3712. `II` | `a213f29e52f02c0155030d204bf885c7b85ae65a78057a751ccb3ade2d141798` | CC0 |
+| 1598 | D5100 | 14bit 14bit uncompressed (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 110,800), 570x375 and 4928x3264, inside its 4992x3280 raw. The end of its raw data was never written ([raw-data.md](raw-data.md#many-strips)). `MM` | `2fb2f1b87a3b89de5ba9e56527f21a912ca624f2fa2a594cef108ee8d7180412` | CC0 |
+| 2224 | D4S | 14bit 14bit uncompressed (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 171,820), 640x424, 1620x1080 in SubIFD2 and 4928x3280, inside its 4936x3288 raw. `II` | `d31b3213a1aa4dd1bbbd59015bcc5459b7b6e968a96a5eff55099ae914c2ee8e` | CC0 |
 
 ### 2.2 Files checked for metadata
 
@@ -165,7 +171,7 @@ ExifTool's output for comparison
 ([section 2.4](#24-files-checked-for-the-camera-settings)).
 
 The tests in `tests/nef/` check every metadata value the reader gives,
-the focus point among them, for each of the 35 NEF files of section 2.1
+the focus point among them, for each of the 37 NEF files of section 2.1
 against a table generated from such a walk, by the reader's rules, with
 serial numbers recorded by their shape alone; that table, in
 `tests/nef/metadata.rs`, is the record of the values, so this page does
@@ -202,7 +208,7 @@ The check read each file's MakerNote AFInfo2 (or AFInfo), FocusMode,
 CropHiSpeed and CropArea with a script of my own, kept outside the
 repository like that of section 2.2, and so did a check of the two D1X
 files, added on 2026-10-23. FocusMode is `MANUAL` on files 928, 1835
-and 8559 and an AF mode on every other file. What each of the 35 files
+and 8559 and an AF mode on every other file. What each of the first 35 files
 records, and the focus point that the rules of
 [ADR012](../../architecture-decisions/adr012-focus-points-as-the-camera-records-them.md)
 give from it:
@@ -339,7 +345,7 @@ the listings settle only which bodies would use one.
 
 The camera-settings facts tagged **[F]** in
 [makernote-and-metadata.md](makernote-and-metadata.md#87-camera-settings)
-were measured on 2026-10-23 on the 35 NEF files of section 2.1 and on
+were measured on 2026-10-23 on the first 35 NEF files of section 2.1 and on
 the D70 and D5300 JPEGs of the
 [JPEG test data](../jpeg/test-data.md#2-the-sample-files), with a
 bounds-checked script written from these pages that read each tag's

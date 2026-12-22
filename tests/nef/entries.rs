@@ -525,4 +525,31 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         ],
         deciphered: (3, 0),
     },
+    SampleEntries {
+        file: "nikon-d5100-14bit-uncompressed.nef",
+        directories: &[
+            ("IFD0", 25, 0),
+            ("SubIFD0", 8, 0),
+            ("SubIFD1", 17, 0),
+            ("Exif", 33, 0),
+            ("GPS", 1, 0),
+            ("MakerNote", 56, 0),
+            ("MakerNote 0x0011", 7, 0),
+        ],
+        deciphered: (3, 0),
+    },
+    SampleEntries {
+        file: "nikon-d4s-14bit-uncompressed.nef",
+        directories: &[
+            ("IFD0", 28, 0),
+            ("SubIFD0", 8, 0),
+            ("SubIFD1", 17, 0),
+            ("SubIFD2", 8, 0),
+            ("Exif", 33, 0),
+            ("GPS", 1, 0),
+            ("MakerNote", 61, 0),
+            ("MakerNote 0x0011", 7, 0),
+        ],
+        deciphered: (3, 0),
+    },
 ];
