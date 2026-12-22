@@ -78,6 +78,7 @@ use support::nef::{
     d1h_file, d1h_file_with, d300_file, z6iii_file, z9_file, z9_menu_block_file,
     z9_menu_block_file_with,
 };
+use support::nikon_codes::{AFTER_SPLIT_12, LOSSLESS_14, LOSSY_12, block, encode, lossless_block};
 use support::nikon_tiff::nikon_tiff;
 use support::tiff_builder::{ORDERS, Order, TiffBuilder};
 use support::{iim_blocks, xmp_packets};
@@ -276,7 +277,33 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
         ..RawFile::sony((4, 6), vec![words(Order::Big, &samples)])
     };
     let arw = RawFile::sony((4, 6), vec![words(Order::Little, &samples)]);
+    // Compressed: lossless, and lossy with a split row, whole and cut short.
+    let values: Vec<i32> = (0..24).map(|i| 290 + i * 7 % 20).collect();
+    let compressed = |bits, strip, block| RawFile {
+        made_by: MadeBy::Nikon {
+            crop_area: Some([1, 1, 2, 4]),
+        },
+        ..RawFile::nikon_compressed(Order::Little, (4, 6), bits, strip, block)
+    };
+    let lossless = compressed(
+        14,
+        encode(&values, 4, LOSSLESS_14, None).bytes(),
+        lossless_block(Order::Little),
+    );
+    let split = Some((3, AFTER_SPLIT_12));
+    let strip = encode(&values, 4, LOSSY_12, split).bytes();
+    let anchors: Vec<u16> = (0..=256).map(|i| (i * 16).min(4095)).collect();
+    let lossy = |strip| {
+        let block = block(Order::Little, [0x44, 0x20], &anchors, Some(3));
+        compressed(12, strip, block)
+    };
     [
+        ("nikon-lossless.nef", lossless.build()),
+        ("nikon-lossy-split.nef", lossy(strip.clone()).build()),
+        (
+            "nikon-lossy-damaged.nef",
+            lossy(strip[..strip.len() - 2].to_vec()).build(),
+        ),
         ("nikon-words-le.nef", nikon(Order::Little, &samples).build()),
         ("nikon-words-be.nef", nikon(Order::Big, &samples).build()),
         (
