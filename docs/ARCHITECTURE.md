@@ -221,6 +221,7 @@ through a re-export. A cell may leave out:
 | `src/raw_image/white_balance_gains.rs` | `WhiteBalanceGains`: the gain of each color, which balances the white. | `raw_image/cfa_pattern.rs`, `value_error` |
 | `src/raw_image/raw_damage.rs` | `RawDamage`: how many samples did not decode soundly, and where in the file the damage starts. | `value_error` |
 | `src/raw_image/mosaic.rs` | `Mosaic`: the samples behind a color filter array, with the depth, pattern, crop, levels, gains and damage. | `raw_image.rs`, `raw_image/samples.rs`, `raw_image/cfa_pattern.rs`, `raw_image/black_levels.rs`, `raw_image/white_balance_gains.rs`, `raw_image/raw_damage.rs`, `geometry`, `value_error` |
+| `src/raw_image/ycbcr.rs` | `YCbCr` and `ChromaSubsampling`: a raw image the camera already demosaiced, as a plane of luma and two smaller ones of chroma. | `raw_image.rs`, `raw_image/plane.rs`, `raw_image/raw_damage.rs`, `geometry`, `value_error` |
 | `src/entries.rs` | `Directory`, `Entry`, `Value` and `Entries`: the raw view, every entry of every TIFF directory a file holds, as recorded, with its value decoded on request, and each directory left out as a `SkippedDirectory`. | `containers`, `io`, `error`, `rational`, `text` (for `clean_lossy`) |
 | `src/entries/display.rs` | `ValueDisplay`: the short form of a `Value` that `Value::display` gives, cut after a few values. | `entries`, `text` (for `trim`) |
 | `src/entries/names.rs` | The name of an entry's tag, from the table of `tags` for its kind of directory. | `entries`, `tags` |

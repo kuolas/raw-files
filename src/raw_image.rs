@@ -16,6 +16,7 @@ pub(crate) mod raw_damage;
 pub(crate) mod samples;
 mod tile;
 pub(crate) mod white_balance_gains;
+pub(crate) mod ycbcr;
 
 /// Checks that `crop` can be where the picture lies in a grid of `grid`.
 ///
