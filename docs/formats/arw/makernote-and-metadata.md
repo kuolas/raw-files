@@ -3036,12 +3036,15 @@ enciphered 0x9401, where the record checks
    in every file from the ILCE-9 on. A sample with clipped highlights
    (any ILCE-7M4 or ILCE-9 file) would show where the data saturates.
 2. **First body with OffsetTime\* and plain 0x7310/0x7313.** Both appear
-   between ARW 2.3.1 (ILCE-7RM2) and 2.3.3 (ILCE-9). Check the ARW 2.3.2
-   bodies: ILCE-6500, ILCE-7SM2, ILCA-99M2, DSC-RX100M5.
-3. **0x74C7 on older bodies, and the ILCE-7RM3 offset.** Which bodies before
-   ARW 2.3.3 write SonyCropTopLeft/Size, and whether the ILCE-7RM3's (0, 8)
-   against DefaultCropOrigin (8, 8) holds on other firmware or other 2.3.5
-   bodies (ILCE-7RM4, ILCE-9M2).
+   between ARW 2.3.1 (ILCE-7RM2) and 2.3.3 (ILCE-9). Answered for the plain
+   levels: none of the 11 public files of ARW 2.3.2 has them, and every one
+   of 2.3.3 does. [F] OffsetTime\* on the ARW 2.3.2 bodies is open:
+   ILCE-6500, ILCE-7SM2, ILCA-99M2, DSC-RX100M5.
+3. **0x74C7 on older bodies, and the ILCE-7RM3 offset.** Answered: no public
+   file before ARW 2.3.3 has SonyCropTopLeft/Size. The ILCE-7RM3 writes
+   (0, 8) against (8, 8) under ARW 2.3.3 and 2.3.5 alike. The ILCE-7RM3A
+   has the same left edges, 0 against 8. The ILCE-7RM4 and ILCE-7RM4A
+   write (0, 20) against (32, 20). The ILCE-9M2 has equal pairs. [F]
 4. **SRF2 to SRF6.** Where SRF2 starts in file 1351 and with which key
    (byte order of SRF2Key; whether the keystream continues from SRF1);
    whether SRF3 to SRF5 are plain. This decides where SRF white balance

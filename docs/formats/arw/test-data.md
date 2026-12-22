@@ -298,7 +298,8 @@ Three traps in the catalog:
   4:3 although the image is 3:2 (files 4466, 6929, 6736, 8848). **[F]**
   Some aspect-ratio labels are wrong, and the ILCE-7 file is labeled
   "14bit compressed" under a file name that says "uncompressed". [1]
-  **[P]**
+  **[P]** The label is right: file 1536 is cRAW with BitsPerSample 14.
+  **[F]**
 - **The per-file metadata dumps are exiv2 output, not ExifTool's**, at
   `getfile.php/<id>/exif/<original name>.exif.txt`, and no hash is
   published for them. They omit what exiv2 does not decode (the raw IFD's
@@ -377,7 +378,7 @@ names `3 3 1 0` ARW 2.3.1, and so on. "Why" says what the file exercises.
 | `2 0 0 0` (1.0) | DSLR-A100 | 2346 | `SONY DSC` MakerNote header; 0x014A as a data pointer; Minolta block; ARW1 stream; 640×480 preview |
 | `3 0 0 0` (2.0) | DSLR-A200, DSLR-A700 | 2271, 2521 | ARW1 coding under Compression 32767; 8-bit cRAW; thumbnail length that runs past EOI |
 | `3 1 0 0` (2.1) | DSLR-A900 | 5858 | Packed 12-bit (1.5 bytes per pixel) |
-| `3 2 0 0` (2.2) | NEX-5 | 1457 | MakerNote values four bytes after the IFD; tone-curve knots unlike all others; 51 bytes of padding after the preview's EOI |
+| `3 2 0 0` (2.2) | NEX-5 | 1457 | MakerNote values four bytes after the IFD; tone-curve knots that only the NEX-3 shares; 51 bytes of padding after the preview's EOI |
 | `3 3 0 0` (2.3) | DSC-RX100, Hasselblad Lunar | 5811, 4051 | Black level 800 (1-inch sensor); non-Sony Make with a headerless MakerNote |
 | `3 3 1 0` (2.3.1) | SLT-A99, ILCE-7S, ILCE-7RM2 | 3751, 1582, 1311 | The only rotated sample (Orientation 8); the smallest file (APS-C crop, 14-bit cRAW); 12-bit uncompressed stored at 14-bit scale |
 | `3 3 3 0` (2.3.3) | ILCE-9, DSC-RX100M6 | 1542, 3015 | 14-bit uncompressed; first plain 0x7310 and 0x7313; a 16:9 crop with a 1920×1080 preview |
@@ -544,11 +545,11 @@ bytes. **[I]** unless marked.
 | The ARW 6.0 header fields beyond width and half-height; the four-tile layout | 8846 to 8850; ILCE-7RM6 files from dnglab's RawDB after a license check | Open: the A7 V full-frame files have one tile, so the four-tile layout is probably the A7R VI's |
 | CameraOrientation in deciphered 0x9400 | 3751 | Settled for the 9400a layout: byte 0x28 says 8, as IFD0 does **[F]**; the 9400b and 9400c offsets are unchecked on a rotated file |
 | The 0x9050 layout on ILCE-9M3 and ILCE-1M2 | 7361, 7364, 7835 and the other files of those bodies | Open: no layout's exposure time and f-number agree with Exif's; the ILCE-6700's files pass layout d ([makernote-and-metadata.md](makernote-and-metadata.md#what-the-deciphered-blocks-hold)) |
-| Which other A-mount DSLRs write ARW1 streams under Compression 32767 | DSLR-A230, A290, A350, A380, A390 (CC0); A300 and A330 are not CC0 | Open: the A200 does (2271) **[F]** |
-| 12-bit fallback in silent or continuous shooting | ILCE-6500 silent 12-bit and 14-bit files; the ILCE-6300 pair | Open: not downloaded |
-| The ILCE-7's bit depth and codec | The ILCE-7 file | Open: its label and file name disagree |
-| Lossless M and S on other bodies | M and S files of ILCE-1M2, ILCE-7RM5, ILCE-7CR, DSC-RX1RM3, ILME-FX2 | Open: checked on the ILCE-7M4 and ILCE-9M3 only |
-| The A7 V full-frame lossless file | 8845 | Open: not downloaded |
+| Which other A-mount DSLRs write ARW1 streams under Compression 32767 | DSLR-A230, A290, A350, A380, A390 (CC0); A300 and A330 are not CC0 | Partly answered: the A200 does (2271), and the other seven have strips of no other layout's size **[F]**; decoding them is open |
+| 12-bit fallback in silent or continuous shooting | ILCE-6500 12-bit and 14-bit files (1990, 1989); the ILCE-6300 pair (783, 979) | Partly answered: only BitsPerSample differs between the two of a pair **[F]**; the scale of the samples is open |
+| The ILCE-7's bit depth and codec | The ILCE-7 file (1536) | Settled: cRAW, BitsPerSample 14, as its label says **[F]** |
+| Lossless M and S on other bodies | M and S files of ILCE-1M2, ILCE-7RM5, ILCE-7CR, DSC-RX1RM3, ILME-FX2 | Settled: M is 4:2:0 and S is 4:2:2 on all seven bodies **[F]** ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)); the scale of the samples is open |
+| The A7 V full-frame lossless file | 8845 | Settled: lossless Bayer tiles, as in the APS-C file 8848 **[F]** |
 | Which bodies and firmware write OffsetTime\* | One file per body at FileFormat `3 3 2 0` to `3 3 5 0` (for example DSC-RX10M3, ILCE-6500, ILCE-7M3, ILCE-9M2), read from the bytes because the dumps under-report it | Open: absent on ILCE-7S firmware 3.20 (1582), present on ILCE-9 firmware 1.00 (1541) **[F]** |
 | How files edited by Sony's software differ (tag 0x7240) | None on the site; needs a CC0 file edited in Imaging Edge | Open |
 | The A100 firmware 1.00 thumbnail offset | An A100 file on firmware 1.00 | Open: 2346 is firmware 1.04 |
@@ -569,9 +570,6 @@ the file id, its hash and what was measured.
 - **The license of dnglab's ILCE-7RM6 and DSC-RX10M5 files**, which only
   the RawDB application shows; they are the only public source for the
   tiled ARW 6.0 layout.
-- **Whether file 8845** (A7 V, full frame, lossless) has the same
-  structure as the APS-C lossless file 8848, so it can join the minimal
-  set.
 
 ## Files checked
 

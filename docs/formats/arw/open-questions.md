@@ -215,19 +215,16 @@ checked.
   (ILCE-9, ILCE-7M4 or ILCE-7RM3) to see whether code 2047 occurs and
   whether the output really exceeds 16383; no checked block went above code
   2020 ([raw-data.md](raw-data.md), [security.md](security.md)).
-- **0x7010 knots.** Whether bodies other than the NEX-5 store other knots,
-  and whether the knots change with ISO or the 12-bit modes
-  ([raw-data.md](raw-data.md)).
-- **12-bit fallback modes.** A silent-shutter or continuous-drive 12-bit
-  file (ILCE-6300, ILCE-6500, ILCE-7M3), cRAW and uncompressed: confirm the
-  14-bit scaling, what BitsPerSample and SonyRawFileType say, and whether
-  the strip size, curve or levels change in a way the dispatch rule misses
-  ([raw-data.md](raw-data.md), [security.md](security.md)).
+- **The scale of 12-bit data.** Whether files that say 12 bits hold their
+  samples at 14-bit scale, as file 1311 does. Both cRAW and uncompressed
+  files are open ([raw-data.md](raw-data.md#12-bit-fallback-modes),
+  [security.md](security.md)).
 - **ARW1 on other A-mount bodies.** Decode the DSLR-A230, A290, A350, A380
-  and A390 files (CC0; the A300 and A330 are not) as ARW1 with H + 8 and
-  check that all bytes are consumed; the 4600-wide bodies cannot be cRAW.
+  and A390 files (CC0; the A300 and A330 are not) as ARW1 with H + 8, and
+  check that all bytes are consumed. Only their size suggests ARW1 so far.
   Also what the A200's eight extra rows hold
-  ([raw-data.md](raw-data.md), [security.md](security.md)).
+  ([raw-data.md](raw-data.md#arw1-under-compression-32767),
+  [security.md](security.md)).
 - **SRF2 to SRF6.** Where SRF2 starts in file 1351 and with which key (the
   byte order of SRF2Key, and whether the keystream continues from SRF1);
   whether SRF3 to SRF5 are plain; then read RawDataOffset and
@@ -245,12 +242,8 @@ checked.
 - **A100 levels.** Where the A100's black and white levels are, if anywhere
   in the MRW block of file 2346 ([raw-data.md](raw-data.md)).
 - **M/S YCbCr.** The luma and chroma scale (precision 16, the chroma
-  midpoint), whether rawler's doubled black level is right, and M/S files
-  from the ILCE-1, ILCE-1M2, ILCE-7RM5, ILCE-7CR, DSC-RX1RM3 and ILME-FX2
-  (subsampling per body) ([raw-data.md](raw-data.md),
-  [test-data.md](test-data.md)).
-- **Lossless 12-bit.** Whether any lossless file uses 12-bit precision
-  (ILCE-1 continuous or silent shutter) ([raw-data.md](raw-data.md)).
+  midpoint), and whether rawler's doubled black level is right. The
+  collection has no M or S file of the ILCE-1 ([raw-data.md](raw-data.md)).
 - **ARW 6.0 stream.** The meaning of the tile-stream header bytes 4 to 7
   and 12 to 15 on the ILCE-7M5; the ILCE-7RM6's tile layout (2×2?) and
   stream tag (`0000`?), from dnglab's RawDB files after a license check;
@@ -258,8 +251,6 @@ checked.
   ([raw-data.md](raw-data.md), [test-data.md](test-data.md)).
 - **ColorMatrix 0x7800.** What it maps; compare with Adobe's matrix for the
   ILCE-9 (file 1542) ([raw-data.md](raw-data.md)).
-- **The ILCE-7 file.** Its bit depth and codec, since its catalog label
-  and file name disagree ([test-data.md](test-data.md)).
 
 ### Security
 
@@ -277,9 +268,6 @@ listed under the pages above.
 
 - **Pixel output.** Whether decoded pixels match a reference decoder; no
   comparison was made on any checked file ([test-data.md](test-data.md)).
-- **File 8845** (ILCE-7M5, full frame, lossless). Whether it has the same
-  structure as the APS-C lossless file 8848, so it can join the minimal set
-  ([test-data.md](test-data.md)).
 - **The catalog's license field.** Whether it can change after upload;
   compare the `set=noncc0` view at intervals ([test-data.md](test-data.md)).
 - **Stable ids and URLs.** Whether raw.pixls.us ids and download URLs stay
@@ -384,6 +372,30 @@ SHA-256 are in [test-data.md](test-data.md#files-checked).
   inside the source frame's unchanged container (files 3255, 3251)
   ([raw-data.md](raw-data.md),
   [container-and-previews.md](container-and-previews.md)).
+
+These were settled by the 209 files of raw.pixls.us in Sony's formats. Their
+tags, data sizes and tile headers were read without decoding a sample
+([raw-data.md](raw-data.md#how-to-read-this-page)):
+
+- **Which bodies store other 0x7010 knots**: the NEX-3 and the NEX-5 (files
+  348 and 1457). The other 113 cRAW files share one set, and so do the 12-bit
+  and 14-bit files of ten bodies
+  ([raw-data.md](raw-data.md#the-0x7010-tone-curve)).
+- **What the tags of 12-bit files say**: BitsPerSample says 12, and
+  SonyRawFileType says the same as on 14-bit files. The strip's size, the
+  curve's knots and the black level do not change, so the layout is told
+  apart as before
+  ([raw-data.md](raw-data.md#bitspersample-is-not-reliable)).
+- **Lossless data at 12-bit precision**: none. The frames of all 19 lossless
+  Bayer files declare 14, although file 8021 (ZV-E10M2) says 12 in
+  BitsPerSample ([raw-data.md](raw-data.md#bayer-tiles)).
+- **The subsampling of the M and S sizes**: 4:2:0 for M and 4:2:2 for S, on
+  all seven bodies
+  ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)).
+- **The ILCE-7 file** (1536): cRAW, with BitsPerSample 14. Its catalog label
+  is right, and the "uncompressed" of its file name is not.
+- **File 8845** (ILCE-7M5, full frame): lossless Bayer tiles, with the same
+  tags as the APS-C file 8848 and a size of its own.
 
 ## 5. Questions settled by a decision or by the code
 

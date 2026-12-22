@@ -1259,24 +1259,20 @@ These are also tracked in [open-questions.md](open-questions.md).
   pattern and data offset (no sample on raw.pixls.us).
 - **ARW1 on other bodies.** Decode the A230, A290, A300, A330, A350, A380
   and A390 samples as ARW1 (with H + 8) and check that all bytes are
-  consumed; what the 8 extra rows of the A200 hold.
+  consumed. Only their size says so yet. Also what the 8 extra rows of the
+  A200 hold.
 - **cRAW at full scale.** A clipped-highlight cRAW sample from a 14-bit
   body (for example ILCE-9 or ILCE-7M4) to see whether code 2047 occurs
   and whether the output really exceeds 16383; compare with 0x787F 15360
   and 0xC61D 16383.
 - **White level.** On A9, A7 IV and A1 uncompressed samples with clipped
   areas, which of 0x787F (15360) and 0xC61D (16383) matches saturation.
-- **0x7010 knots.** Whether bodies other than the NEX-5 store other knots,
-  and whether the knots change with ISO or the 12-bit modes.
-- **12-bit fallback.** A silent-shutter or continuous-drive 12-bit sample
-  (A6300, A6500, A7 III) for both cRAW and uncompressed: confirm 14-bit
-  scaling and what BitsPerSample and SonyRawFileType say.
+- **The scale of 12-bit data.** Whether files that say 12 bits hold their
+  samples at 14-bit scale, as file 1311 does. Both cRAW and uncompressed
+  files are open.
 - **R1 0x7300 channel order** against its GRBG CFA, from a uniform patch.
 - **M/S YCbCr.** The luma and chroma scale (precision 16, chroma
-  midpoint), whether rawler's doubled black is right, and M/S files from
-  the A1, A1 II and A7R V (subsampling per body).
-- **Lossless 12-bit.** Whether any lossless file uses 12-bit precision
-  (A1 continuous or silent shutter).
+  midpoint), and whether rawler's doubled black is right.
 - **ARW 6.0.** The A7R VI tile layout (2×2?) and its stream tag (`0000`?);
   the meaning of the tile-stream header bytes 4–7 (`00 00 00 02`) and 12–15
   (`3D 00 6E 00`) on the A7 V; whether Compressed and Compressed (HQ)
