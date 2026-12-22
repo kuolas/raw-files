@@ -42,6 +42,9 @@ does. An entry that can break a caller opens with **Breaking:**.
   a file. No method reads one from a file yet.
 - `ValueError` has sixteen new variants, one for each rule the types of a
   raw image hold their arguments to.
+- `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
+  decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
+  the cap back.
 
 ## [0.11.0] - 2026-12-21
 

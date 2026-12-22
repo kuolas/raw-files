@@ -9,6 +9,7 @@ fn defaults() {
     assert_eq!(limits.max_ifd_entries(), 1_000);
     assert_eq!(limits.max_ifd_depth(), 5);
     assert_eq!(limits.max_preview_bytes(), 256 * 1024 * 1024);
+    assert_eq!(limits.max_raw_image_bytes(), 512 * 1024 * 1024);
     assert_eq!(limits.max_value_bytes(), 1024 * 1024);
     assert_eq!(limits.max_jpeg_markers(), 1_024);
     assert_eq!(limits.max_xml_depth(), 64);
@@ -28,6 +29,10 @@ fn with_max_ifds_changes_only_its_cap() {
     assert_eq!(
         limits.max_preview_bytes(),
         Limits::default().max_preview_bytes()
+    );
+    assert_eq!(
+        limits.max_raw_image_bytes(),
+        Limits::default().max_raw_image_bytes()
     );
     assert_eq!(
         limits.max_value_bytes(),
@@ -55,6 +60,10 @@ fn with_max_ifd_entries_changes_only_its_cap() {
     assert_eq!(
         limits.max_preview_bytes(),
         Limits::default().max_preview_bytes()
+    );
+    assert_eq!(
+        limits.max_raw_image_bytes(),
+        Limits::default().max_raw_image_bytes()
     );
     assert_eq!(
         limits.max_value_bytes(),
@@ -87,6 +96,10 @@ fn with_max_ifd_depth_changes_only_its_cap() {
         Limits::default().max_preview_bytes()
     );
     assert_eq!(
+        limits.max_raw_image_bytes(),
+        Limits::default().max_raw_image_bytes()
+    );
+    assert_eq!(
         limits.max_value_bytes(),
         Limits::default().max_value_bytes()
     );
@@ -107,6 +120,10 @@ fn with_max_ifd_depth_changes_only_its_cap() {
 fn with_max_preview_bytes_changes_only_its_cap() {
     let limits = Limits::default().with_max_preview_bytes(7);
     assert_eq!(limits.max_preview_bytes(), 7);
+    assert_eq!(
+        limits.max_raw_image_bytes(),
+        Limits::default().max_raw_image_bytes()
+    );
     assert_eq!(limits.max_ifds(), Limits::default().max_ifds());
     assert_eq!(
         limits.max_ifd_entries(),
@@ -131,6 +148,17 @@ fn with_max_preview_bytes_changes_only_its_cap() {
 }
 
 #[test]
+fn with_max_raw_image_bytes_changes_only_its_cap() {
+    let default = Limits::default();
+    let limits = default.with_max_raw_image_bytes(7);
+    assert_eq!(limits.max_raw_image_bytes(), 7);
+    assert_ne!(limits, default);
+    // Set back, nothing else differs.
+    let back = limits.with_max_raw_image_bytes(default.max_raw_image_bytes());
+    assert_eq!(back, default);
+}
+
+#[test]
 fn with_max_value_bytes_changes_only_its_cap() {
     let limits = Limits::default().with_max_value_bytes(7);
     assert_eq!(limits.max_value_bytes(), 7);
@@ -143,6 +171,10 @@ fn with_max_value_bytes_changes_only_its_cap() {
     assert_eq!(
         limits.max_preview_bytes(),
         Limits::default().max_preview_bytes()
+    );
+    assert_eq!(
+        limits.max_raw_image_bytes(),
+        Limits::default().max_raw_image_bytes()
     );
     assert_eq!(
         limits.max_jpeg_markers(),
@@ -172,6 +204,10 @@ fn with_max_jpeg_markers_changes_only_its_cap() {
         Limits::default().max_preview_bytes()
     );
     assert_eq!(
+        limits.max_raw_image_bytes(),
+        Limits::default().max_raw_image_bytes()
+    );
+    assert_eq!(
         limits.max_value_bytes(),
         Limits::default().max_value_bytes()
     );
@@ -193,6 +229,7 @@ fn other_caps_are_the_defaults(limits: Limits) -> bool {
         limits.max_ifd_entries(),
         limits.max_ifd_depth(),
         limits.max_preview_bytes(),
+        limits.max_raw_image_bytes(),
         limits.max_value_bytes(),
         limits.max_jpeg_markers(),
     ) == (
@@ -200,6 +237,7 @@ fn other_caps_are_the_defaults(limits: Limits) -> bool {
         default.max_ifd_entries(),
         default.max_ifd_depth(),
         default.max_preview_bytes(),
+        default.max_raw_image_bytes(),
         default.max_value_bytes(),
         default.max_jpeg_markers(),
     )
@@ -254,7 +292,8 @@ fn setters_chain_and_a_setter_restores_the_default() {
         .with_max_jpeg_markers(6)
         .with_max_xml_depth(7)
         .with_max_xmp_values(8)
-        .with_max_iim_datasets(9);
+        .with_max_iim_datasets(9)
+        .with_max_raw_image_bytes(10);
     assert_eq!(
         (
             limits.max_ifds(),
@@ -265,9 +304,10 @@ fn setters_chain_and_a_setter_restores_the_default() {
             limits.max_jpeg_markers(),
             limits.max_xml_depth(),
             limits.max_xmp_values(),
-            limits.max_iim_datasets()
+            limits.max_iim_datasets(),
+            limits.max_raw_image_bytes()
         ),
-        (1, 2, 3, 4, 5, 6, 7, 8, 9)
+        (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
     );
 }
 
@@ -287,6 +327,7 @@ fn unlimited_is_the_maximum_of_each_type() {
     assert_eq!(limits.max_ifd_entries(), u32::MAX);
     assert_eq!(limits.max_ifd_depth(), u32::MAX);
     assert_eq!(limits.max_preview_bytes(), u64::MAX);
+    assert_eq!(limits.max_raw_image_bytes(), u64::MAX);
     assert_eq!(limits.max_value_bytes(), u64::MAX);
     assert_eq!(limits.max_jpeg_markers(), u32::MAX);
     assert_eq!(limits.max_xml_depth(), u32::MAX);
