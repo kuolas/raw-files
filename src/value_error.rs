@@ -106,6 +106,11 @@ pub enum ValueError {
     /// The number of stars is 0, or above 5: a rating gives a picture
     /// more than 0 and at most 5 stars.
     StarsOutOfRange,
+    /// A side of a grid of samples is zero.
+    ZeroGridSide,
+    /// The number of samples is not the width of the grid times its
+    /// height.
+    SampleCountMismatch,
 }
 
 impl fmt::Display for ValueError {
@@ -140,6 +145,10 @@ impl fmt::Display for ValueError {
                 "a point's number is 0 or not above the number before it"
             }
             Self::StarsOutOfRange => "the number of stars is not above 0 and at most 5",
+            Self::ZeroGridSide => "a side of the grid is zero",
+            Self::SampleCountMismatch => {
+                "the number of samples is not the grid's width times its height"
+            }
         })
     }
 }

@@ -59,6 +59,8 @@ down to the values every part shares:
       - `src/xmp/` holds the `Rating` and the readers of a packet. The
         XML reader among them reads the structure of a packet already
         in memory, and knows nothing of XMP;
+      - `src/raw_image/` holds the parts of a raw image, such as
+        `Samples` and `Plane`;
       - `src/iim/` and `src/entries/` hold what only `Iim` and
         `Entries` give or use.
    3. Otherwise it stays at the root of `src/`, as `Size` does, which a
@@ -101,7 +103,7 @@ through a re-export. A cell may leave out:
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `datasets`, `datetime`, `entries`, `error`, `camera_file`, `format`, `geometry`, `iim`, `iptc_core`, `limits`, `metadata` and the files of `metadata/` and `metadata/camera_settings/`, `options`, `orientation`, `preview`, `rational`, `tags`, `value_error`, `namespaces`, `xmp`, `xmp/rating.rs` |
+| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `datasets`, `datetime`, `entries`, `error`, `camera_file`, `format`, `geometry`, `iim`, `iptc_core`, `limits`, `metadata` and the files of `metadata/` and `metadata/camera_settings/`, `options`, `orientation`, `preview`, `rational`, `raw_image` and the files of `raw_image/`, `tags`, `value_error`, `namespaces`, `xmp`, `xmp/rating.rs` |
 | `src/options.rs` | `Options`: how a file is opened, or an XMP sidecar or an IIM block read, and under which `Limits`. | `camera_file`, `limits`, `error`, `xmp`, `iim` |
 | `src/camera_file.rs` | `CameraFile`: the file handle, giving the format, the previews, the metadata and the entries, and reading a preview's bytes or an entry's value, deciphered where its maker hides it through the cipher the MakerNote reader found. | `containers`, `formats`, `io`, `options`, `preview`, `metadata`, `entries`, `format`, `limits`, `error`, `geometry` |
 
@@ -210,6 +212,9 @@ through a re-export. A cell may leave out:
 | `src/metadata/location.rs` | `Location`, `Latitude`, `Longitude`, `Altitude`, `Direction` and `North`: where a picture was taken, as the file records it, built through checked constructors. | `datetime`, `rational`, `value_error` |
 | `src/metadata/menu_settings.rs` | `MenuSettings`, `MenuSetting`, `MenuSettingOrigin`, `MenuItem` and `Menu`: the settings of a camera's menus, one per item, each the number the file records, the place of the file it comes from and its name in the maker's words, in the order of the notes on menu settings; built through `with_setting`. | — |
 | `src/preview.rs` | `Preview` and `PreviewFormat`: one preview in a file, with its byte range, size, format and orientation, and the choice among previews by size. | `geometry`, `orientation` |
+| `src/raw_image.rs` | The raw image's module: the samples a file stores as its raw data, with what the file says about them. | the files of `raw_image/` |
+| `src/raw_image/samples.rs` | `Samples`: the samples of a raw image in a vector of their kind, and the check that they fill a grid. | `geometry`, `value_error` |
+| `src/raw_image/plane.rs` | `Plane`: one grid of samples with its size. | `raw_image/samples.rs`, `geometry`, `value_error` |
 | `src/entries.rs` | `Directory`, `Entry`, `Value` and `Entries`: the raw view, every entry of every TIFF directory a file holds, as recorded, with its value decoded on request, and each directory left out as a `SkippedDirectory`. | `containers`, `io`, `error`, `rational`, `text` (for `clean_lossy`) |
 | `src/entries/display.rs` | `ValueDisplay`: the short form of a `Value` that `Value::display` gives, cut after a few values. | `entries`, `text` (for `trim`) |
 | `src/entries/names.rs` | The name of an entry's tag, from the table of `tags` for its kind of directory. | `entries`, `tags` |

@@ -15,6 +15,11 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `Rectangle` is a corner and a size on an image, in pixels as stored. It
   will give the place of the picture in a file's raw data
   ([#364](https://github.com/kuolas/raw-files/issues/364)).
+- `Samples` holds the samples of a raw image in a vector of their kind,
+  unsigned 16-bit numbers. It is `#[non_exhaustive]`, so that
+  floating-point samples can follow without a break.
+- `Plane` is one grid of samples with its size, such as an image's luma.
+  It always holds one sample for each place.
 
 ## [0.11.0] - 2026-12-21
 
