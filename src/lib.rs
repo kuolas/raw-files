@@ -648,6 +648,7 @@ pub use raw_image::plane::Plane;
 pub use raw_image::raw_damage::RawDamage;
 pub use raw_image::samples::Samples;
 pub use raw_image::white_balance_gains::WhiteBalanceGains;
+pub use raw_image::ycbcr::{ChromaSubsampling, YCbCr};
 pub use value_error::ValueError;
 pub use xmp::rating::Rating;
 pub use xmp::{Xmp, XmpArrayKind, XmpForm, XmpProperty, XmpValue};

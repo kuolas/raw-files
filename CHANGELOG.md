@@ -34,6 +34,9 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `Mosaic` is a raw image behind a color filter array: its samples, their
   depth and pattern, and what develops them. The levels come in pairs, one
   to develop with and one as the file records it.
+- `YCbCr` is a raw image the camera already demosaiced: a plane of luma and
+  two smaller planes of chroma, as the file stores them.
+  `ChromaSubsampling` says how much smaller, 4:2:2 or 4:2:0.
 
 ## [0.11.0] - 2026-12-21
 

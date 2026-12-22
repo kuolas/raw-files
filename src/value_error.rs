@@ -139,6 +139,9 @@ pub enum ValueError {
     NoGainForColor,
     /// The damage counts more samples than the image holds.
     DamagedSamplesOutOfRange,
+    /// A chroma plane does not have the size that the subsampling gives it
+    /// from the luma plane's.
+    ChromaSizeMismatch,
 }
 
 impl fmt::Display for ValueError {
@@ -196,6 +199,9 @@ impl fmt::Display for ValueError {
             Self::WhiteLevelOutOfRange => "the white level is not a finite number above zero",
             Self::NoGainForColor => "the white balance gains have none for a color of the pattern",
             Self::DamagedSamplesOutOfRange => "the damage counts more samples than the image holds",
+            Self::ChromaSizeMismatch => {
+                "a chroma plane's size is not the one the subsampling gives it"
+            }
         })
     }
 }
