@@ -24,6 +24,9 @@
 //!   ([`private_ifd`]).
 //! - [`raw_layout`] tells how a file lays its raw samples out, when a
 //!   caller asks for them.
+//! - [`raw_levels`] then reads what develops the samples, most of it from
+//!   the encrypted directory that Sony's private one points at
+//!   ([`encrypted_ifd`], [`keystream`]).
 //!
 //! A Sony camera writes its JPEG previews into the IFDs of IFD0's chain,
 //! never into a SubIFD:
@@ -62,7 +65,10 @@
 //! (`docs/formats/arw/container-and-previews.md`, section 1.3). A sample
 //! cited here by number is the file of that number on raw.pixls.us.
 
+pub(super) mod encrypted_ifd;
+mod keystream;
 pub(super) mod raw_layout;
+pub(super) mod raw_levels;
 
 use std::io::{Read, Seek};
 
@@ -190,7 +196,8 @@ fn private_pointer(tree: &Tree) -> Option<[u8; 4]> {
 ///
 /// No SR2Private measured has an entry that cannot be read. Only its table
 /// is read. Its entries locate the SR2SubIFD, which is encrypted, and hold
-/// the key; that directory is not parsed.
+/// the key. That directory is read only with the raw data
+/// ([`encrypted_ifd`]).
 ///
 /// # Errors
 ///
@@ -228,7 +235,7 @@ fn private_ifd<R: Read + Seek>(
 ///
 /// `Io` when the reader fails.
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
-    parse_tiff::<sony::MakerNote, R>(src, tree, limits, Some(private_ifd), |_, _| Maker::Sony)
+    parse_tiff::<sony::MakerNote, R>(src, tree, limits, Some(private_ifd), Maker::sony)
 }
 
 #[cfg(test)]

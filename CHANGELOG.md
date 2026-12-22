@@ -57,6 +57,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   scale, and `recorded_black_levels` holds the file's numbers, of 14-bit
   units also at 12 bits. The Z bodies and the later DSLRs record a black
   level, and nearly every body gains.
+- `CameraFile::read_raw_image` gives a Sony mosaic its black level, its white
+  level and its white balance gains as shot. The black level and the gains
+  come from Sony's encrypted directory, read with the raw data and never when
+  a file is opened. The white level is the DNG standard's WhiteLevel, which
+  files from version 2.3.3 of Sony's format on record.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back.

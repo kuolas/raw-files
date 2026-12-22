@@ -20,6 +20,7 @@ pub mod nef;
 pub mod nikon_codes;
 pub mod nikon_tiff;
 pub mod samples;
+pub mod sony_private;
 pub mod tiff_builder;
 pub mod tiff_picture;
 pub mod xmp_packets;

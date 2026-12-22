@@ -31,9 +31,9 @@ use entries::ENTRIES;
 use metadata::{LARGE_METADATA, METADATA};
 use raw::RAW;
 use raw_files::{
-    CameraFile, CameraSettings, Directory, ErrorKind, Exposure, FocusMode, FocusOrigin, Format,
-    Lens, Limits, Metadata, Options, Orientation, Point, PreviewFormat, RawCompression,
-    SignedRational, Size,
+    CameraFile, CameraSettings, CfaColor, Directory, ErrorKind, Exposure, FocusMode, FocusOrigin,
+    Format, Lens, Limits, Metadata, Options, Orientation, Point, PreviewFormat, RawCompression,
+    RawImage, SignedRational, Size, Value,
 };
 use samples::{LARGE_SAMPLES, SAMPLES};
 use support::arw::{
@@ -44,8 +44,8 @@ use support::arw::{
 };
 use support::jpeg_stub::{stub, stub_len};
 use support::samples::{
-    Folder, check, check_enciphered, check_entries, check_every, check_metadata,
-    check_placeholder_description, check_raw, check_tables, sizes,
+    Folder, Raw, check, check_enciphered, check_entries, check_every, check_metadata,
+    check_placeholder_description, check_raw, check_tables, path, sizes,
 };
 use support::tiff_builder::{BlobId, Built, ORDERS, Order};
 use support::{fraction, size_of};
@@ -789,6 +789,45 @@ fn the_sample_list_and_every_table_name_the_same_sony_files() {
 #[test]
 fn every_sony_samples_raw_data_reads_or_is_refused() {
     check_every(RAW, |expected| expected.file, check_raw);
+}
+
+#[test]
+fn a_samples_plain_levels_are_the_ones_read_from_the_encrypted_directory() {
+    // Files from version 2.3.3 of Sony's format on hold both, the plain
+    // copies in the directory of the raw data.
+    let levels = |file: &CameraFile<_>, tag| {
+        let entry = file.entries().entry(Directory::SubIfd(0), tag)?;
+        Some(match file.read_value(&entry).unwrap() {
+            Value::Short(levels) => levels.iter().map(|&n| f32::from(n)).collect(),
+            Value::SShort(levels) => levels.iter().map(|&n| f32::from(n)).collect::<Vec<_>>(),
+            other => panic!("{tag:#06X}: {other:?}"),
+        })
+    };
+    check_every(
+        RAW,
+        |expected| expected.file,
+        |expected| {
+            let (Raw::Mosaic(_), Some(path)) = (&expected.raw, path(expected.file)) else {
+                return;
+            };
+            let file = CameraFile::open(path).unwrap();
+            let (black, balance) = (levels(&file, 0x7310), levels(&file, 0x7313));
+            let Ok(Some(RawImage::Mosaic(mosaic))) = file.read_raw_image() else {
+                panic!("no mosaic");
+            };
+            assert_eq!(black.is_some(), balance.is_some());
+            // The files with the plain copies are those with a white level.
+            assert_eq!(black.is_some(), mosaic.recorded_white_level().is_some());
+            let (Some(black), Some(balance)) = (black, balance) else {
+                return;
+            };
+            let recorded = mosaic.recorded_black_levels().unwrap();
+            assert_eq!(recorded.levels(), black);
+            let gains = mosaic.white_balance_gains().unwrap();
+            assert_eq!(gains.gain(CfaColor::Red), Some(balance[0] / balance[1]));
+            assert_eq!(gains.gain(CfaColor::Blue), Some(balance[3] / balance[1]));
+        },
+    );
 }
 
 #[test]

@@ -27,14 +27,13 @@ use super::block::MakerNote;
 use super::cipher::{Key, version};
 use super::{COLOR_BALANCE, rules};
 use crate::containers::tiff::Ifd;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::formats::makernote::Cipher;
+use crate::formats::raw_decoder::gains;
 use crate::geometry::Size;
 use crate::io::{ByteOrder, Source};
 use crate::raw_image::black_levels::BlackLevels;
-use crate::raw_image::cfa_pattern::CfaColor;
 use crate::raw_image::mosaic::Mosaic;
-use crate::raw_image::white_balance_gains::WhiteBalanceGains;
 
 /// The Model of the one body whose 0x000C does not hold the gains of its
 /// raw data. The picture in its file was made with gains near 1, where
@@ -82,23 +81,10 @@ impl MakerNote {
         if model == Some(D1) {
             return Ok(mosaic);
         }
-        let Some(gains) = gains(src, ifd, key)? else {
-            return Ok(mosaic);
-        };
-        // The mosaic refuses gains that lack a color of its pattern, and is
-        // lost with them. So it is asked for its colors first, and no file
-        // is known to reach the error.
-        let pattern = mosaic.pattern();
-        if pattern
-            .colors()
-            .iter()
-            .any(|&color| gains.gain(color).is_none())
-        {
-            return Ok(mosaic);
+        match white_balance(src, ifd, key)? {
+            Some(levels) => gains::with_gains_over_green(mosaic, levels, ifd.offset()),
+            None => Ok(mosaic),
         }
-        mosaic
-            .with_white_balance_gains(gains)
-            .map_err(|refused| Error::malformed(refused.to_string(), ifd.offset()))
     }
 }
 
@@ -119,22 +105,22 @@ fn on_the_samples_scale(recorded: [f32; 4], bit_depth: u32) -> Option<BlackLevel
     BlackLevels::new(TILE, &levels).ok()
 }
 
-/// The gains of the white balance as shot, green's 1: those of 0x000C, else
-/// ColorBalance's.
+/// The levels of the white balance as shot, red, green and blue: those of
+/// 0x000C, else ColorBalance's.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
-fn gains<R: Read + Seek>(
+fn white_balance<R: Read + Seek>(
     src: &mut Source<R>,
     ifd: &Ifd,
     key: Option<Key>,
-) -> Result<Option<WhiteBalanceGains>> {
+) -> Result<Option<[f64; 3]>> {
     if let Some(levels) = ifd.get(src, rules::WB_RB_LEVELS)? {
         // The second green is 1/256 above the first on two Coolpix bodies,
         // and equal to it on every other file. The first is always 1.
         let [red, blue, green, _] = levels.map(|level| level.to_f64());
-        return Ok(over_green(red, green, blue));
+        return Ok(Some([red, green, blue]));
     }
     let Some(mut record) = ifd.head(src, COLOR_BALANCE, COLOR_BALANCE_HEAD)? else {
         return Ok(None);
@@ -153,7 +139,7 @@ fn gains<R: Read + Seek>(
         Some(f64::from(ByteOrder::Big.u16(*bytes)))
     });
     Ok(match (red, green, blue) {
-        (Some(red), Some(green), Some(blue)) => over_green(red, green, blue),
+        (Some(red), Some(green), Some(blue)) => Some([red, green, blue]),
         _ => None,
     })
 }
@@ -176,18 +162,6 @@ fn color_balance_places(version: u16) -> Option<[usize; 3]> {
         205 => Some([18, 20, 24]),
         _ => None,
     }
-}
-
-/// The gains whose ratios are those of the three levels, green's 1. `None`
-/// when a level gives no gain above zero: one that is zero, or a fraction
-/// over zero.
-fn over_green(red: f64, green: f64, blue: f64) -> Option<WhiteBalanceGains> {
-    let gain = |level: f64| (level / green) as f32;
-    WhiteBalanceGains::default()
-        .with_gain(CfaColor::Red, gain(red))
-        .and_then(|gains| gains.with_gain(CfaColor::Green, gain(green)))
-        .and_then(|gains| gains.with_gain(CfaColor::Blue, gain(blue)))
-        .ok()
 }
 
 #[cfg(test)]

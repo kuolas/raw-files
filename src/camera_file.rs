@@ -658,14 +658,22 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   do, and the D600, D800 and D7100 do not. The recorded number is on
     ///   the scale of 14-bit samples, whatever the file's depth. So in a file
     ///   of 12 bits, the level to develop with is a quarter of it.
-    /// - **The gains of the white balance as shot**, of nearly every Nikon
-    ///   body. They come from the MakerNote's WB_RBLevels (tag 0x000C), or
-    ///   from its ColorBalance (0x0097) on the D2H, D50, D70 and D70s, which
-    ///   write no WB_RBLevels.
+    /// - **The black level of a Sony file**, from Sony's encrypted directory,
+    ///   which is read here and never when a file is opened.
+    ///   [`entries`](Self::entries) does not list that directory.
+    /// - **The white level** of a Sony file that records the DNG standard's
+    ///   WhiteLevel (tag 0xC61D), as version 2.3.3 of Sony's format and later
+    ///   ones do. The ILCE-9 was the first. The encrypted directory holds
+    ///   another number under that name, 15360 in every file. It is not
+    ///   given, since samples above it are not clipped. No NEF file is known
+    ///   to record a white level.
+    /// - **The gains of the white balance as shot**, of nearly every body.
+    ///   Nikon's come from the MakerNote's WB_RBLevels (tag 0x000C), or from
+    ///   its ColorBalance (0x0097) on the D2H, D50, D70 and D70s, which write
+    ///   no WB_RBLevels. Sony's come from the encrypted directory.
     ///
-    /// No NEF file is known to record a white level. The levels and the gains
-    /// of a Sony file are `None`: they are not read yet. A value that is
-    /// damaged or out of range is `None` too, and costs nothing else.
+    /// A value that is damaged or out of range is `None`, and costs nothing
+    /// else.
     ///
     /// The image holds every sample that decoded soundly. A damaged file may
     /// give one with samples that did not, which

@@ -390,7 +390,7 @@ Both were checked on files, on 2026-11-29: [F]
 - The keystream decrypts the SR2SubIFD of all 207 public files that
   have one. Each gives a sound IFD of 101 to 232 entries, every entry
   type valid. Its documented entries are all raw-development values, so
-  it waits with raw sensor data ([section 14.5](#145-what-the-view-leaves-out)).
+  it is read with the raw data ([section 14.5](#145-what-the-view-leaves-out)).
 
 ## 4. The MakerNote substitution cipher
 
@@ -3022,9 +3022,10 @@ enciphered 0x9401, where the record checks
 
 1. Implement the keystream of [section 6](#6-the-sr2-keystream); it is about
    twenty lines and needs no table. Read white balance and black level from
-   the plain raw-SubIFD copies when present (ARW 2.3.3 and later) and
-   otherwise from the decrypted SR2SubIFD; the white level 0x787F exists
-   only in the SR2SubIFD. [F][I]
+   the decrypted SR2SubIFD, which every ARW from the DSLR-A200 on has. The
+   plain copies of ARW 2.3.3 and later equal it. [F] The white level is the
+   plain 0xC61D
+   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 2. Read 0x7010 SonyToneCurve (plain) for cRAW. [S]
 3. Raw sensor data needs no substitution cipher. Full metadata reads
    what the enciphered tags hold, where the files check it
@@ -3302,16 +3303,16 @@ changed. **[F]**
   11,932 to 62,112 bytes (56,958 the median), none past the end of the
   file. The view gives SR2Private's entries that locate it. The
   keystream decrypts it on all 207 public files that hold one. Its
-  documented entries are all raw-development values, so it waits with
-  raw sensor data. Listing it would read 12 to 62 KB more whenever an
-  ARW is opened
+  documented entries are all raw-development values, so raw-files reads
+  it with the raw data alone. Listing it would read 12 to 62 KB more
+  whenever an ARW is opened
   ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
   **[F]**
 - **The SRF chain** of the DSC-F828's SRF files: its IFDs after the
   first, SRF1 to SRF6, are encrypted with a chain of keys. The chain
   starts at a fixed place in the MakerNote
-  ([section 10](#10-a100-sr2-and-srf)). They wait with the SR2SubIFD,
-  for raw sensor data.
+  ([section 10](#10-a100-sr2-and-srf)). They wait for the raw data of
+  SRF files.
 - **The DSLR-A100's Minolta blocks**: the MRW block 0xC634 points to and
   the Minolta-format IFD of MakerNote tag 0xB028 are not TIFF
   directories the view walks: the 0xB028 entry's bytes only, and of the

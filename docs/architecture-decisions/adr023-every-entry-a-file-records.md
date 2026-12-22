@@ -301,7 +301,7 @@ Rejected:
   ([NEF notes](../formats/nef/makernote-and-metadata.md#in-a-jpeg-file)).
 - Sony's SR2SubIFD, which is encrypted as a whole, and the MakerNote
   chain of SRF files, which needs a key read from an enciphered record.
-  Both wait with raw sensor data
+  What they hold belongs to raw sensor data
   ([ADR025](adr025-enciphered-and-encrypted-blocks.md)).
 - Which typed values accept a UTF-8 entry beside an ASCII one:
   [ADR011](adr011-metadata-from-standard-tags.md) decides it, text by

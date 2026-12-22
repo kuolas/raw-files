@@ -311,6 +311,8 @@ pub struct SampleMosaic {
     pub default_crop: Option<[u32; 4]>,
     /// The four black levels to develop with, then as the file records them.
     pub black_levels: Option<([f32; 4], [f32; 4])>,
+    /// The white level, the same to develop with as the file records it.
+    pub white_level: Option<f32>,
     /// The gains of red, green and blue.
     pub gains: Option<[f32; 3]>,
     pub hash: u64,
@@ -421,7 +423,7 @@ pub fn check_raw(expected: &SampleRaw) {
 }
 
 /// Checks the levels and the gains of `mosaic`, the image of the file
-/// `label`. No file read so far gives a white level.
+/// `label`.
 fn check_levels(mosaic: &Mosaic, expected: &SampleMosaic, label: &str) {
     let (levels, recorded) = expected.black_levels.unzip();
     for (what, found, expected) in [
@@ -440,7 +442,8 @@ fn check_levels(mosaic: &Mosaic, expected: &SampleMosaic, label: &str) {
     });
     assert_eq!(gains, expected.gains, "{label}: the gains");
     let white = (mosaic.white_level(), mosaic.recorded_white_level());
-    assert_eq!(white, (None, None), "{label}: the white level");
+    let expected = (expected.white_level, expected.white_level);
+    assert_eq!(white, expected, "{label}: the white level");
 }
 
 /// The most files [`check_every`] checks at a time: each may hold a decoded

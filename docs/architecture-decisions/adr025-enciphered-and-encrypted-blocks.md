@@ -292,13 +292,13 @@ We rejected:
 
 ## What this decision does not cover
 
-- **Sony's SR2SubIFD and the SRF files' MakerNote chain.** Their
+- **Listing Sony's SR2SubIFD and the SRF files' MakerNote chain.** Their
   documented entries are all raw-development values, and listing the
-  SR2SubIFD would read 12 to 62 KB more whenever an ARW is opened. Both
-  wait with raw sensor data, as named gaps.
+  SR2SubIFD would read 12 to 62 KB more whenever an ARW is opened. Both are
+  named gaps. The SR2SubIFD's levels are read with the raw data
+  ([ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)).
 - **The raw-development values of the blocks**, such as ColorBalance's
-  levels and Sony's correction parameters. They wait with raw sensor
-  data.
+  levels and Sony's correction parameters. They belong to raw sensor data.
 - **The names of Nikon's menu settings**, which
   [ADR022](adr022-names-as-their-makers-write-them.md) takes from its
   manuals, the list that holds them, and the plain record 0x004E, which
