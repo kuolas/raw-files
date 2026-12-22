@@ -1102,8 +1102,6 @@ For the raw sensor data capability: **[I]**
   ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md));
   derive black and white levels and CFA phases from sample files. A body
   that records no crop gives none.
-- **Byte order.** Tolerate a TIFF/MakerNote mismatch rather than rejecting
-  the file as rawler does, unless the project decides otherwise.
 - **Tests.** One sample per layout row above, plus truncated and corrupted
   variants; see [test-data.md](test-data.md).
 
@@ -1111,30 +1109,16 @@ For the raw sensor data capability: **[I]**
 
 These are also tracked in [open-questions.md](open-questions.md).
 
-- **0x0096 version bytes** for the D1H, D1X, D70 and D2H; which bodies
-  write 0x49 or 0x58, and what the 2110 skipped bytes contain.
-- **Predictor seed order**: read the four seeds from samples; dcraw and
-  LibRaw (row-major) disagree with rawspeed and rawler (column-major), and
-  the question is moot if the seeds are always equal.
-- **NEFCompression 5 and 6**: which bodies write them, and whether 5 is the
+- **The samples inside each layout**, which no file has confirmed yet.
+- **The D1H's version bytes**, and what the 2110 bytes of the D1X's block
+  and the 0x008C blocks that start with 0x49 hold.
+- **NEFCompression 5**: which bodies write it, and whether it is the
   striped layout LibRaw decodes.
-- **NEFCompression 9 on Z bodies**: whether their 12-bit uncompressed files
-  carry 9, and the byte order of a Z 6/Z 7 TIFF header.
-- **0x0051 on Z bodies**: 0x0093 is absent from the Z 9 files, the lossless
-  one included, and from most Z bodies checked, while the Z fc and the Z 30
-  write 0x0093 and no 0x0051 (files 8559 and 5812), so the compression of
-  a Z body has to be looked for in both tags; byte 10 of 0x0051 reads 3,
-  14 and 13 on files 5146 to 5148, but their byte order, little-endian on
-  all three, cannot settle how the field is to be read on a big-endian
-  MakerNote.
-- **D850 M/S**: byte-level confirmation of a CFA layout and which Huffman
-  table they use; whether the Z 9 and the original Z 6/Z 7 write M/S NEF.
-- **0x003D**: the first body to write it, and its channel order on any
-  non-RGGB body.
-- **Curve sizes**: how Claff's encoding-table sizes relate to the stored
-  N on bodies after 2009.
+- **The byte order of 0x0051** on a big-endian MakerNote, which no file has.
+- **Medium and small raws**: which Huffman table they use, and whether the
+  Z 9 writes them.
 - **Lossless debut**: whether lossless compression first appeared on the
-  D3/D300.
+  D3 and D300.
 - **Implementation conflicts** to settle with samples: the 0x44 0x40
   curve and the sNEF conversion.
 - **HE/HE\***: whether any work on it is ever in scope (a legal question).
