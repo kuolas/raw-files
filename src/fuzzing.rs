@@ -53,6 +53,17 @@ use crate::raw_image::white_balance_gains::WhiteBalanceGains;
 use crate::raw_image::ycbcr::{ChromaSubsampling, YCbCr};
 use crate::xmp::{Xmp, XmpForm, XmpProperty, XmpValue};
 
+/// The cap on a decoded raw image that the targets open files under, 64 MiB,
+/// well below the 256 MiB at which the fuzzer takes one allocation for a
+/// finding. The default cap is above it.
+const RAW_IMAGE_CAP: u64 = 64 * 1024 * 1024;
+
+/// The limits the targets open a camera file under: the defaults, but for
+/// [`RAW_IMAGE_CAP`].
+fn limits() -> Limits {
+    Limits::default().with_max_raw_image_bytes(RAW_IMAGE_CAP)
+}
+
 /// The numbers a fuzz target takes from its input, one after the other.
 /// Past the end of the input, every number is zero.
 struct Numbers<'a>(&'a [u8]);
@@ -324,6 +335,49 @@ pub fn raw_image_values(data: &[u8]) {
     let _ = format!("{image:?}");
 }
 
+/// Opens `data` as a camera file and decodes its raw data, as a caller would,
+/// under [`limits`]. Then it checks the image against what
+/// [`CameraFile::read_raw_image`](crate::CameraFile::read_raw_image) and the
+/// image's own docs promise: its size is the metadata's, every sample is in
+/// its depth, the picture lies in the grid, and the samples take no more
+/// than the cap.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory. An error is an expected outcome for arbitrary
+/// bytes.
+pub fn raw_image(data: &[u8]) {
+    let Ok(file) = Options::new().with_limits(limits()).from_bytes(data) else {
+        return;
+    };
+    let Ok(Some(image)) = file.read_raw_image() else {
+        return;
+    };
+    let size = image.size();
+    assert_eq!(Some(size), file.metadata().raw_size());
+    if let Some(crop) = image.default_crop() {
+        assert!(crop.fits_inside(size));
+        assert_eq!(Some(crop.size), file.metadata().image_size());
+    }
+    let (planes, bit_depth): (Vec<&Samples>, u32) = match &image {
+        RawImage::Mosaic(mosaic) => (vec![mosaic.samples()], mosaic.bit_depth()),
+        RawImage::YCbCr(image) => (
+            [image.luma(), image.chroma_blue(), image.chroma_red()]
+                .map(Plane::samples)
+                .to_vec(),
+            image.bit_depth(),
+        ),
+    };
+    let mut held = 0;
+    for samples in planes {
+        let samples = samples.as_u16().unwrap_or_default();
+        held += samples.len() as u64;
+        let largest = samples.iter().copied().max().unwrap_or_default();
+        assert!(u32::from(largest) >> bit_depth == 0);
+    }
+    assert!(held * 2 <= RAW_IMAGE_CAP);
+    check_damage(image.damage(), held);
+}
+
 /// Reads `data` as a TIFF file: the walk with the default limits, header
 /// first, then every value of every IFD the walk found, through each
 /// accessor.
@@ -499,19 +553,20 @@ pub fn jpeg_segments(data: &[u8]) {
 }
 
 /// Opens `data` as a camera file, a RAW file, a JPEG or a TIFF picture, as a
-/// caller would, with the default options, then asks it everything the handle
+/// caller would, then asks it everything the handle
 /// answers: its format, every value of its metadata, formatted as a caller
 /// would print it, its largest preview and the focus point, the focus points
 /// and the layout placed on the picture each placed on it, the smallest
 /// preview at least 1 by 1, the bytes of every preview, read into one buffer,
-/// and every entry, with its value read and formatted, and deciphered where
-/// its maker hides it.
+/// every entry, with its value read and formatted, and deciphered where its
+/// maker hides it, and the raw data, decoded. The options are the default
+/// ones but for the cap on a raw image ([`limits`]).
 ///
 /// Whatever `data` holds, this must return, never panic, and do so in
 /// bounded time and memory. What it reads is thrown away: an error is an
 /// expected outcome for arbitrary bytes, so every `Result` is ignored.
 pub fn open(data: &[u8]) {
-    let Ok(file) = Options::new().from_bytes(data) else {
+    let Ok(file) = Options::new().with_limits(limits()).from_bytes(data) else {
         return;
     };
     let _ = file.format();
@@ -572,6 +627,7 @@ pub fn open(data: &[u8]) {
             read_value(&value);
         }
     }
+    let _ = file.read_raw_image();
 }
 
 /// Deciphers `data` as the MakerNote records a maker hides: whole by
