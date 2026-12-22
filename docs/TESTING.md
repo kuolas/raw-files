@@ -110,6 +110,19 @@ the settings they were shot with. Each of these is one file's value:
 
 In a section of one file, every total is that file's own.
 
+Each format's section counts what reading the raw data gave, one outcome
+a file:
+
+| Line | What it counts |
+|---|---|
+| `files with no raw data` | JPEG files and TIFF pictures |
+| `raw data decoded` | Images whose every sample was sound. Each kind says how the file says the data is stored, its depth, and the pattern and depth it decoded to |
+| `raw data decoded with damage` | Images that report damage, by the same |
+| `raw data not decoded` | Files whose layout this version does not decode, by the error's text, which names the layout. One layout is a single camera's, the DSLR-A100's |
+| `raw data not read, by kind of error` | Files whose raw data contradicts the file, or that crossed a limit |
+
+None of these fails the test.
+
 ### When it fails
 
 The test stops at once when the folder cannot be read. Otherwise it
@@ -139,6 +152,8 @@ prints every total first, then fails when:
 - a file's largest preview is not a whole JPEG, or one of its previews
   of pixels is not exactly its width times its height times 3 bytes;
 - a value of a file's entries cannot be read;
+- a raw image is not of the raw size the metadata gives, or its crop not
+  of the image size;
 - the metadata or the focus point of a file breaks one of the checks;
 - a camera's shutter count or mechanical shutter's count, over at
   least 21 files, falls in capture order on more than one step in 100.

@@ -18,7 +18,7 @@
 //! It walks the folder and its subfolders, and opens every file whose
 //! extension names a format raw-files reads. Of each file it reads the
 //! metadata, the previews, the bytes of the largest preview and of every
-//! preview of pixels, and the value of every entry.
+//! preview of pixels, the value of every entry, and the raw data.
 //!
 //! It skips the AppleDouble files and counts them. Such a file's name
 //! starts with `._`. Apple's macOS writes one beside a file to hold its
@@ -53,6 +53,9 @@
 //!   records, on every file with an F-mount identifier (below);
 //! - the diffraction compensation is the one the list of menu settings
 //!   gives as its item: off for 0, on for 1, else none;
+//! - every raw image has the metadata's raw size, and its crop the image
+//!   size. Raw data that is not decoded, or that reports damage, is counted
+//!   and not failed;
 //! - every largest preview is a whole JPEG, and every preview of pixels
 //!   is of its size's length (below);
 //! - the metadata gives the orientation the largest preview carries;
@@ -283,6 +286,10 @@
 //!   by its record and number. How many give each IPTC Core value, by its
 //!   name. How many hold a date and a time created that give no date. The
 //!   number of datasets in the largest block: never a dataset's bytes.
+//! - **The raw data**: how many files hold none; how many images decode, and
+//!   how many of them report damage, by how the data is stored and what it
+//!   decodes to; how many files are not decoded, by the layout; and how
+//!   many are not read otherwise, by the kind of error.
 //! - **The records a maker hides**: how many of the MakerNote's records
 //!   are given deciphered, by tag. How many cannot be deciphered, by tag
 //!   and the version their first four bytes give. How many fail to be
@@ -348,6 +355,7 @@
 //! - `xmp.rs`: the XMP packets;
 //! - `iim.rs`: the IIM blocks;
 //! - `deciphered.rs`: the MakerNote records a maker hides;
+//! - `raw.rs`: the raw data;
 //! - `counts.rs`: the counts in capture order;
 //! - `state.rs`: the rest of the camera's state;
 //! - `focus.rs`: the focus point, the points used and the layout.
@@ -360,6 +368,7 @@ mod entries;
 mod focus;
 mod iim;
 mod metadata;
+mod raw;
 mod settings;
 mod state;
 #[path = "../support/mod.rs"]
@@ -382,6 +391,7 @@ use entries::EntriesTally;
 use focus::FocusTally;
 use iim::IimTally;
 use metadata::{AUTHORSHIP_TEXTS, LENS_TEXT_SOURCES, LOCATION_PARTS, MetadataTally};
+use raw::RawTally;
 use raw_files::{
     ApsCCapture, Camera, CameraFile, CameraSettings, DateTime, Format, Lens, MenuItem, MenuSetting,
     MenuSettingOrigin, MenuSettings, Metadata, Orientation, PreviewFormat, Rational, Size,
@@ -529,6 +539,7 @@ struct Tally {
     xmp: XmpTally,
     iim: IimTally,
     deciphered: DecipheredTally,
+    raw: RawTally,
     counts: CountTally,
     state: StateTally,
     /// Files whose metadata gives an orientation other than their largest
@@ -640,6 +651,7 @@ impl Tally {
         self.xmp.print(out)?;
         self.iim.print(out)?;
         self.deciphered.print(out)?;
+        self.raw.print(out)?;
         self.counts.print(out)?;
         self.state.print(out)?;
         writeln!(
@@ -1295,8 +1307,8 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
         tally.xmp.record(&camera_file, None);
         tally.iim.record(&camera_file, None);
     }
-    // The records a maker hides are read last, at each way out, so that
-    // reading them adds nothing to the bytes counted for the preview.
+    // The records a maker hides and the raw data are read last, at each way
+    // out, so that reading them adds nothing to the bytes counted for the preview.
     let image_size = camera_file.metadata().image_size();
     if format == Format::Tiff
         && !camera_file.previews().iter().any(|preview| {
@@ -1314,6 +1326,7 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
             tally.no_preview += 1;
         }
         tally.deciphered.record(&camera_file);
+        tally.raw.record(&camera_file);
         return;
     };
     if preview.orientation() != camera_file.metadata().orientation() {
@@ -1371,6 +1384,7 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
                 tally.fail(error.kind());
             }
             tally.deciphered.record(&camera_file);
+            tally.raw.record(&camera_file);
             check_pixels(&camera_file, tally);
             return;
         }
@@ -1381,6 +1395,7 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
             .push(100.0 * bytes_read.get() as f64 / metadata.len() as f64);
     }
     tally.deciphered.record(&camera_file);
+    tally.raw.record(&camera_file);
     check_pixels(&camera_file, tally);
 }
 
@@ -1517,6 +1532,10 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
         assert_eq!(
             tally.entries.unreadable_values, 0,
             "some values of {format} files' entries could not be read"
+        );
+        assert_eq!(
+            tally.raw.disagreements, 0,
+            "some raw images of {format} files are not of the size the metadata gives"
         );
         assert_eq!(
             tally.metadata.display_name_not_by_rule, 0,
