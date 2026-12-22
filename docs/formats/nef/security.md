@@ -211,10 +211,13 @@ sensor data or an encrypted block (see [the roadmap](../../ROADMAP.md)).
    offset. Derive the layout from several agreeing facts rather than one
    tag. (CVE-2026-5342, in the padded 12-bit loader, was this bug.)
 8. **Bounds-check the 0x0096 block field by field (when relevant).** Check
-   each field on its own: header, the 2110 bytes before the seeds, seeds,
-   curve size, curve points and the split row at offset 562. Reject a curve
-   whose anchors do not tile the range, and ignore a split row at or past
-   the image height.
+   each field on its own: header, the 2110 bytes before the seeds, seeds
+   and curve size. On a lossy file, check the curve points too. Read the
+   split row at offset 562 only under version bytes 0x44 0x20 and
+   0x44 0x40. A lossless block is 46 bytes long and holds neither
+   ([raw-data.md](raw-data.md#layout)). Reject a sparse curve whose anchors
+   do not tile the range, and ignore a split row at or past the image
+   height.
 9. **Reject zero divisors.** Rational denominators, strip heights, tile
    sizes, crop sizes and the curve step are all checked before dividing.
    (CVE-2008-2696, CVE-2018-19567.)

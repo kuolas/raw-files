@@ -358,7 +358,7 @@ sensor data. [S][1]
 | 0x0045 | CropArea | u16[4] | left, top, width, height of the output rectangle | metadata, focus points, raw data |
 | 0x004E | NikonSettings | undef | the settings of the body's menus as tagged records, not encrypted: a head of 24 bytes, then records of eight bytes, each a tag, a type and a value; on 68 public files of 12 bodies, the D6, D780, D7500, D850, Z 5, Z 6, Z 6II, Z 7, Z 7II, Z 30, Z 50 and Z fc, and on none of mine; [section 8.12](#812-menu-settings) **[F]** | full metadata |
 | 0x004F | ColorTemperatureAuto | u16 | the color temperature, in kelvin, of the white balance the camera applied: the Z 9 records it under every setting, the D850 and the Z fc write 0 under daylight; on the D5, D850, D780 and every Z body **[F]** | metadata |
-| 0x0051 | (unnamed, Z bodies) | undef | 24 bytes: NEFCompression as a u16 at byte 10; byte order disputed (see the note below). Present on the Z 6 (2018) too, and on the Z f, Z6III, Z 9, Z5II and Z50II (files 3587, 6887, 7808 to 7810, 7812, 7813, 5146 to 5148, 7735, 7736, 7767, 7770); on 59 public files of nine bodies, these and the Z 7, Z 8 and Z 50, every one 24 bytes long ([section 8.10](#810-more-capture-settings)); absent on the Z fc (2021) and Z 30 (2022), which write 0x0093 instead (files 8559, 5812). Byte 10, read as a u16 in the MakerNote's byte order, little-endian on the three Z 9 files, is 3 (lossless) on the Z 9's lossless file, 14 (HE\*) on its HE\* file and 13 (HE) on its HE file (files 5146 to 5148) **[F]** | full metadata, raw data |
+| 0x0051 | (unnamed, Z bodies) | undef | 24 bytes: NEFCompression as a u16 at byte 10; byte order disputed (see the note below). Present on the Z 6 (2018) too, and on the Z f, Z6III, Z 9, Z5II and Z50II (files 3587, 6887, 7808 to 7810, 7812, 7813, 5146 to 5148, 7735, 7736, 7767, 7770); on 59 public files of nine bodies, these and the Z 7, Z 8 and Z 50, every one 24 bytes long ([section 8.10](#810-more-capture-settings)); absent on the Z 5, Z 6II, Z 7II, Z fc and Z 30, which write 0x0093 instead. Byte 10, read as a u16 in the MakerNote's byte order, little-endian on the three Z 9 files, is 3 (lossless) on the Z 9's lossless file, 14 (HE\*) on its HE\* file and 13 (HE) on its HE file (files 5146 to 5148) **[F]** | full metadata, raw data |
 | 0x0056 | MakerNotes0x56 | undef | 16 bytes from `0100`: the picture's place in its burst as a u32 at byte 8, 0 for a picture taken alone; on 41 public files of the Z 8, Z 9, Z f, Z5II, Z6III and Z50II; [section 8.10](#810-more-capture-settings) **[F]** | full metadata |
 | 0x0083 | LensType | byte | bits: 0 MF, 1 D, 2 G, 3 VR, 4 "1", 5 FT-1, 6 E, 7 AF-P [S][1]; equal to the eighth byte of an F-mount identifier on all 163 public and 44,272 of my files that hold one. [F] The [lens names](../lens-names.md#7-the-text-built-from-a-lenss-range) read bits 1, 2, 3 and 6 | metadata (lens) |
 | 0x0084 | Lens | rational[4] | the lens's shortest and longest focal length and the widest aperture at each; on every checked body with interchangeable lenses, from the D1H on; equal to Exif LensSpecification wherever both exist **[F]** | metadata |
@@ -367,10 +367,10 @@ sensor data. [S][1]
 | 0x0089 | ShootingMode | u16 (u8 on the D1 family and the D100) | bits for the release mode, bracketing and auto ISO; [section 8.10](#810-more-capture-settings) **[F]** | full metadata |
 | 0x008F | SceneMode | string | the scene mode as text, on the Coolpix bodies; blank outside a scene or auto mode; [section 8.11](#811-picture-style-and-processing) **[F]** | full metadata |
 | 0x0091 | ShotInfo | undef | model-specific; encrypted for versions 02xx and 08xx | full metadata |
-| 0x0093 | NEFCompression | u16 | compression hint; absent on the Z bodies checked but the Z fc and Z 30, which write 0x0051 instead, and on the D1H and E5700; present on the Z fc and Z 30, with the value 3 (lossless), where 0x0051 is absent (files 8559, 5812) **[F]** | full metadata, raw data |
+| 0x0093 | NEFCompression | u16 | compression hint; absent on the nine Z bodies that write 0x0051 instead and on every public file of Compression 1; present on the Z 5, Z 6II, Z 7II, Z 30 and Z fc, where 0x0051 is absent; the bodies by value are in [raw-data.md](raw-data.md#nefcompression) **[F]** | full metadata, raw data |
 | 0x0095 | NoiseReduction | string | `FPNR` where the long exposure noise reduction ran on the picture, else `OFF`; [section 8.11](#811-picture-style-and-processing) **[F]** | full metadata |
 | 0x0096 | NEFLinearizationTable | undef | curve and predictor seeds; unencrypted | raw data |
-| 0x008C | (older curve) | undef | the curve on a file without 0x0096 | raw data |
+| 0x008C | (older curve) | undef | the curve and seeds on one public file alone, the compressed D1X's 1785; what it holds on 269 others is not known ([raw-data.md](raw-data.md#the-0x008c-block)) **[F]** | raw data |
 | 0x0097 | ColorBalance | undef | white balance on older bodies; encrypted from version 0200 | full metadata, raw data |
 | 0x0098 | LensData | undef | lens description; encrypted from version 0201 | full metadata |
 | 0x00A7 | ShutterCount | u32 | how many times the camera has released its shutter: one LONG, on 266 of 287 public NEF and NRW files, of 75 bodies; every checked DSLR and mirrorless body but the D1, D1H, D1X and D100, and of the Coolpix bodies the Coolpix A alone; never 0. Decryption key input **[F]** | full metadata, raw data |
@@ -399,10 +399,9 @@ Notes:
 
 ## 3. NEFCompression and bit depth
 
-NEFCompression (0x0093; on most Z bodies it is in 0x0051, since 0x0093
-is absent from every checked Z body, the Z 6 included, but the Z fc and
-Z 30, which write 0x0093 and no 0x0051 (files 8559, 5812) **[F]**; the
-sources put it at byte 10 of 0x0051 on the Z 9 and later) takes these values. [S][1][3][9]
+NEFCompression takes the values below. [S][1][3][9] It is in 0x0093, or on
+nine of the 14 Z bodies checked at byte 10 of 0x0051. The Z 5, Z 6II,
+Z 7II, Z 30 and Z fc write 0x0093 and no 0x0051. **[F]**
 
 | Value | Meaning |
 |---|---|
@@ -419,8 +418,9 @@ sources put it at byte 10 of 0x0051 on the Z 9 and later) takes these values. [S
 | 13 | High Efficiency (HE) |
 | 14 | High Efficiency* (HE*) |
 
-Which bodies write values 5 and 6 is not established. [I] Decoding each of
-these is covered in [raw-data.md](raw-data.md). Three things matter for
+Which bodies write each value is in
+[raw-data.md](raw-data.md#nefcompression); no public file holds 5. **[F]**
+Decoding each of these is covered in [raw-data.md](raw-data.md). Three things matter for
 metadata code:
 
 - The value is a hint, not an authority. The TIFF Compression tag of the raw
@@ -3402,8 +3402,8 @@ The points specific to the MakerNote:
    (no next-IFD pointer); Coolpix NRW files (no 0x0096); D3 and D810
    (14-bit versus 16-bit and mislabeled uncompressed data); D780, Z 6 and
    Z 7 (curve header 0x44 0x40, bit depth two bits lower than labeled);
-   Z bodies (compression in 0x0051, at byte 10 on the Z 9 and later,
-   but in 0x0093 on the Z fc and Z 30, which write no 0x0051);
+   Z bodies (compression at byte 10 of 0x0051, but in 0x0093 on the
+   Z 5, Z 6II, Z 7II, Z 30 and Z fc, which write no 0x0051);
    Z 9 and later (HE and HE* undecodable).
    [S][1][3][8][9]
 9. **Nikon Scan files.** Scanner "NEFs" are TIFF RGB with a Nikon Scan IFD
