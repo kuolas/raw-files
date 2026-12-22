@@ -286,7 +286,7 @@ Rejected:
 
 ## Consequences
 
-- Callers can rely on getting an `Err`, never a panic, for any file
+- Callers can rely on getting a result, never a panic, for any file
   ([ADR008](adr008-lints-and-panics.md)); on allocations and walks
   bounded by `Limits`; and on detection by content, so a renamed file
   opens as what it is.

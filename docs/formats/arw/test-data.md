@@ -493,7 +493,7 @@ Everything in section 5.2 of the [NEF page](../nef/test-data.md) applies.
 ARW adds the cases below; [security.md](security.md) gives the history
 behind each. Derive them from valid fixtures so each breaks one rule, and,
 as CONTRIBUTING.md asks of regression tests, see each test fail before
-relying on it. Every one must produce an error, never a panic
+relying on it. Every one must get a result, never a panic
 ([ADR008](../../architecture-decisions/adr008-lints-and-panics.md)).
 
 - An IFD0 chain that loops (IFD2 back to IFD0), or that is longer than any

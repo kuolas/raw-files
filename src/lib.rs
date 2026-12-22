@@ -414,10 +414,10 @@
 //!
 //! # Guarantees
 //!
-//! - **A malformed file returns an error, never a panic.** Every offset
-//!   and length read from a file is checked before it is used. The tests
-//!   feed the readers truncated and corrupted files, and fuzz targets
-//!   exercise them.
+//! - **A malformed file gets a result, never a panic.** The result is an
+//!   error, or a value that holds what is sound. Every offset and length
+//!   read from a file is checked before it is used. The tests feed the
+//!   readers truncated and corrupted files, and fuzz targets exercise them.
 //! - **Damaged metadata costs only what it damages.** A tag that is
 //!   missing, of an unexpected type or out of range leaves its value
 //!   `None`. The other values and the previews stay as they are. A damaged

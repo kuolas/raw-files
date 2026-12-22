@@ -33,7 +33,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-it
   significant part of a commit is taken unchanged from AI output, add
   `Assisted-by: Claude` and tick the PR template's AI box. Never name a tool
   in `Co-Authored-By:`.
-- A malformed file returns an error, never a panic: check every offset and
+- A malformed file gets a result, never a panic: check every offset and
   length read from a file before using it (ADR008).
 - Clean room (CONTRIBUTING.md §Clean room and third-party code, ADR013):
   facts from documentation, sample files and other readers' output go

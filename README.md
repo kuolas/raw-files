@@ -112,8 +112,8 @@ The [API documentation](https://docs.rs/raw-files) has more examples.
 
 ## Safe on untrusted files
 
-A damaged or hostile file returns an error, never a panic, and raw-files
-holds no unsafe code. The
+A damaged or hostile file gets a result, never a panic: an error, or a
+value that holds what is sound. raw-files holds no unsafe code. The
 [API documentation](https://docs.rs/raw-files/latest/raw_files/#guarantees)
 lists every guarantee, such as the caps on the memory a file can ask
 for.

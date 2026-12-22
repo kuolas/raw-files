@@ -11,7 +11,7 @@ Claims carry the confidence tags of the NEF notes
 [Sources](#sources) at the end, retrieved in October 2026.
 
 The raw-files baseline is [ADR008](../../architecture-decisions/adr008-lints-and-panics.md):
-no `unsafe` code, and malformed input returns an error, never a panic. The
+no `unsafe` code, and malformed input gets a result, never a panic. The
 bugs below are mostly the kind Rust prevents (buffer overflows); what Rust
 does not prevent is a panic from an out-of-range index, an overflow in debug
 builds, a divide by zero, an unbounded allocation or an endless loop. Those

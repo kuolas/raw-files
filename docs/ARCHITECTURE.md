@@ -355,8 +355,9 @@ bytes into a buffer with `Source::read_into`, bypassing the block cache.
 ## Untrusted input
 
 Everything the library parses comes from a file. So every offset and
-length read from one is checked before it is used, and a bad value is
-an error, never a panic
+length read from one is checked before it is used. A bad value never
+causes a panic: the read gives an error, or a value that holds what is
+sound
 ([ADR008](architecture-decisions/adr008-lints-and-panics.md)). Every
 read goes through `io::Source`, which checks its offset and length
 against the file's length.
