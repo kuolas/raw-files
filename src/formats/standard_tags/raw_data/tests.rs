@@ -203,24 +203,24 @@ fn only_a_default_crop_is_reported_as_one() {
     // image size alone could not tell from the raw size.
     for (origin, size) in [([12, 8], [5976, 3984]), ([0, 0], [6000, 4000])] {
         let standard = standard_of(crop(origin, size));
-        assert!(standard.from_default_crop, "{origin:?}, {size:?}");
-        assert_eq!(
-            standard.metadata.image_size,
-            Some(Size {
-                width: size[0],
-                height: size[1]
-            })
-        );
+        let [x, y] = origin;
+        let [width, height] = size;
+        let expected = Rectangle {
+            top_left: Point { x, y },
+            size: Size { width, height },
+        };
+        assert_eq!(standard.default_crop, Some(expected));
+        assert_eq!(standard.metadata.image_size, Some(expected.size));
     }
     // A crop outside the raw, no crop, and no raw data.
     let outside = standard_of(crop([12, 8], [5990, 3984]));
-    assert!(!outside.from_default_crop);
+    assert_eq!(outside.default_crop, None);
     assert_eq!(outside.metadata.image_size, Some(RAW));
     let none = standard_of(|builder, ifd| raw_tags(builder, ifd, RAW.width, RAW.height));
-    assert!(!none.from_default_crop);
+    assert_eq!(none.default_crop, None);
     assert_eq!(none.metadata.image_size, Some(RAW));
     let no_raw = standard_of(|_, _| {});
-    assert!(!no_raw.from_default_crop);
+    assert_eq!(no_raw.default_crop, None);
     assert_eq!(no_raw.metadata.image_size, None);
 }
 

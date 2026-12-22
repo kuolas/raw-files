@@ -14,7 +14,7 @@ use super::{RawStorage, rules};
 use crate::containers::tiff::{Ifd, Rule, Tree};
 use crate::error::{Result, skip_damage};
 use crate::formats::preview_finder;
-use crate::geometry::Size;
+use crate::geometry::{Point, Rectangle, Size};
 use crate::io::Source;
 use crate::rational::Rational;
 
@@ -23,9 +23,9 @@ use crate::rational::Rational;
 pub(super) struct RawData {
     /// The raw size: the IFD's ImageWidth and ImageLength ([`raw_size`]).
     pub(super) size: Size,
-    /// The visible image, when the IFD records a default crop that can be
-    /// trusted ([`default_crop`]).
-    pub(super) default_crop: Option<Size>,
+    /// Where the visible image lies in the raw data, when the IFD records a
+    /// default crop that can be trusted ([`default_crop`]).
+    pub(super) default_crop: Option<Rectangle>,
     /// The bits each sample holds: the IFD's BitsPerSample, when it is one
     /// SHORT above zero. Sony's YCbCr medium and small raws record three
     /// values, one a sample, and have none.
@@ -120,8 +120,9 @@ fn raw_size<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Siz
         .map(|(width, height)| Size { width, height }))
 }
 
-/// The visible image of the raw data `ifd` describes, whose size is `raw`:
-/// the size its DefaultCropSize gives, when the crop can be trusted.
+/// Where the visible image lies in the raw data `ifd` describes, whose size
+/// is `raw`: at its DefaultCropOrigin, of its DefaultCropSize, when the crop
+/// can be trusted.
 ///
 /// The crop needs both its DefaultCropOrigin, the column and the row where
 /// it starts, and its DefaultCropSize, its width and height. Each must be
@@ -132,7 +133,11 @@ fn raw_size<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Siz
 /// # Errors
 ///
 /// `Io` when the reader fails.
-fn default_crop<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd, raw: Size) -> Result<Option<Size>> {
+fn default_crop<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    raw: Size,
+) -> Result<Option<Rectangle>> {
     let origin = (
         rules::DEFAULT_CROP_ORIGIN,
         rules::DEFAULT_CROP_ORIGIN_FRACTIONS,
@@ -147,19 +152,19 @@ fn default_crop<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd, raw: Size) -> Re
     Ok(crop([x, y], size, raw))
 }
 
-/// The size of the crop at column `x` and row `y`, of `width` by `height`,
-/// in raw data of size `raw`, when the crop can be trusted. It can when its
-/// size is above zero and it lies inside the raw data. In each direction,
-/// the start plus the size is then at most the raw size, and a sum that
-/// overflows is outside. `None` otherwise.
+/// The crop at column `x` and row `y`, of `width` by `height`, in raw data
+/// of size `raw`, when the crop can be trusted. It can when its size is
+/// above zero and it lies inside the raw data
+/// ([`Rectangle::fits_inside`]). `None` otherwise.
 ///
 /// The one test for every crop a file records, the DNG default crop here
 /// and a format's own, such as Nikon's crop area.
-pub(crate) fn crop([x, y]: [u32; 2], [width, height]: [u32; 2], raw: Size) -> Option<Size> {
-    let inside = |start: u32, length: u32, raw: u32| {
-        length > 0 && start.checked_add(length).is_some_and(|end| end <= raw)
+pub(crate) fn crop([x, y]: [u32; 2], [width, height]: [u32; 2], raw: Size) -> Option<Rectangle> {
+    let crop = Rectangle {
+        top_left: Point { x, y },
+        size: Size { width, height },
     };
-    (inside(x, width, raw.width) && inside(y, height, raw.height)).then_some(Size { width, height })
+    (width > 0 && height > 0 && crop.fits_inside(raw)).then_some(crop)
 }
 
 /// The two whole numbers a tag of `ifd` holds, in either form the DNG

@@ -217,7 +217,7 @@ pub(super) fn in_crop(
         return Some(focus);
     }
     let onto = match (crop_area, pixels) {
-        (CropArea::Size(window), _) => Onto::CropArea(window),
+        (CropArea::Rectangle(window), _) => Onto::CropArea(window.size),
         (CropArea::Unusable, _) => return None,
         (CropArea::Absent, None) => return Some(focus),
         (CropArea::Absent, Some(pixels)) => Onto::Pixels(pixels),

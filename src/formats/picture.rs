@@ -100,7 +100,7 @@ pub(super) fn metadata<R: Read + Seek>(
             ..standard.metadata
         },
         raw_storage: RawStorage::default(),
-        from_default_crop: false,
+        default_crop: None,
         ..standard
     };
     let mut metadata = match makernote {
