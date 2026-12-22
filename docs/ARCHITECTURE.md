@@ -113,8 +113,10 @@ through a re-export. A cell may leave out:
 |---|---|---|
 | `src/formats.rs` | The format table, one list per container; detection, where the first format that claims a file reads it into a `Parsed`; `is_picture`, which tells a TIFF picture from a raw file; `parse_tiff`, the steps every TIFF-based format takes; and the reads of the XMP packet and the IIM block a file embeds, the latter through Photoshop's resources where a file keeps it there. | `containers`, `io`, `format`, `preview`, `metadata`, `entries`, `limits`, `error`, `xmp`, `iim`, `makernote.rs` (for `Reader`, `Picture` and `add_entries_of`), `makernote/points.rs`, `standard_tags`, `preview_finder`, `raw_decoder` |
 | `src/formats/preview_finder.rs` | The preview finder the TIFF-based formats and the JPEG format share: which IFDs hold JPEG previews, each checked and measured from its own frame header; which hold previews of pixels, uncompressed 8-bit RGB with each pixel's samples together, in one run of strips; and whether an IFD describes a picture, as a camera or an editor stores one in the first IFD. | `containers`, `io`, `preview`, `orientation`, `error`, `geometry`, `limits` |
-| `src/formats/raw_decoder.rs` | The decoder of raw data: `RawDirectories`, what the handle keeps from opening to read it; `Layout`, one variant for each row of the format notes' tables; and `read`, which asks the maker's table for the layout and refuses one the crate does not decode by its name. | `nef/raw_layout.rs`, `arw/raw_layout.rs`, `raw_decoder/strips.rs`, `raw_image`, `containers`, `geometry`, `io`, `error` |
+| `src/formats/raw_decoder.rs` | The decoder of raw data: `RawDirectories`, what the handle keeps from opening to read it; `Layout`, one variant for each row of the format notes' tables; `read`, which asks the maker's table for the layout, calls its decoder, and refuses one the crate does not decode by its name; and the buffer held to the cap and the count of damage that the decoders share. | `nef/raw_layout.rs`, `arw/raw_layout.rs`, the files of `raw_decoder/`, `raw_image` and the files of `raw_image/`, `containers`, `geometry`, `io`, `limits`, `value_error`, `error` |
 | `src/formats/raw_decoder/strips.rs` | Where raw data stored in strips lies: each strip's place and length, checked against the file. | `raw_decoder.rs` (for `RawDirectory`), `containers`, `io`, `error` |
+| `src/formats/raw_decoder/pattern.rs` | The color filter array's pattern, from the raw directory's CFARepeatPatternDim and CFAPattern. | `raw_decoder.rs` (for `RawDirectory`), `raw_image/cfa_pattern.rs`, `containers`, `geometry`, `io`, `error` |
+| `src/formats/raw_decoder/words.rs` | The decoder of 14-bit samples in 16-bit words, in either byte order: each strip read in pieces, and a word out of range limited and counted. | `raw_decoder.rs`, `raw_decoder/strips.rs`, `raw_decoder/pattern.rs`, `raw_image/mosaic.rs`, `raw_image/samples.rs`, `io`, `limits`, `error` |
 | `src/formats/standard_tags.rs` | The metadata reader the TIFF-based formats and the JPEG reader share: `read`, which gives what the standard TIFF, Exif and GPS tags record, the rules of those tags and the rule every text is read by; and the Exif IFD's two size tags, for the test of a TIFF picture alone. | the files of `standard_tags/`, `containers`, `io`, `metadata`, `metadata/exposure.rs`, `metadata/lens.rs`, `metadata/camera.rs`, `metadata/camera_settings.rs` (for `CameraSettings`), `metadata/camera_settings/image_quality.rs` (for `RawCompression`), `metadata/camera_state.rs`, `metadata/menu_settings.rs`, `geometry`, `rational`, `text` (for `clean_lossy`), `error`, `preview_finder` (for `orientation`), `raw_decoder` (for `RawDirectory`) |
 | `src/formats/standard_tags/authorship.rs` | Who made the picture and what they wrote about it, from IFD0 and the Exif IFD: the artist, the copyright notice, the photographer, the editor, the title, the description, but for a text a camera writes by itself, and the comment under the ASCII code. | `standard_tags.rs` (for the rules and the text rule), `containers`, `error`, `io`, `metadata/authorship.rs`, `text` (for `clean_lossy`) |
 | `src/formats/standard_tags/exposure.rs` | The exposure, from the Exif IFD: the ISO, the exposure time, the f-number, the focal length, also in 35 mm terms, the exposure bias and the subject distance. | `standard_tags.rs` (for the rules), `containers`, `error`, `io`, `metadata/exposure.rs`, `rational` |
@@ -277,17 +279,19 @@ through a re-export. A cell may leave out:
 | `tests/nef/samples.rs` | Tests only: the previews that each downloaded NEF sample must give. | the library, `tests/support` |
 | `tests/nef/metadata.rs` | Tests only: the metadata that each downloaded NEF sample must give. | the library, `tests/support` |
 | `tests/nef/entries.rs` | Tests only: the directories of each downloaded NEF sample, with how many of each one's entries are listed and left out. | `tests/support` |
+| `tests/nef/raw.rs` | Tests only: what reading the raw data of each downloaded NEF sample must give: the image, with the hash of its samples, or the layout it is refused as. | `tests/support` |
 | `tests/arw/main.rs` | Tests only: the ARW reader from outside the crate, on each Sony layout built in code and on the downloaded Sony samples. | the other files of `tests/arw/`, `tests/support`, the downloaded samples |
 | `tests/arw/samples.rs` | Tests only: the previews that each downloaded Sony sample must give. | the library, `tests/support` |
 | `tests/arw/metadata.rs` | Tests only: the metadata that each downloaded Sony sample must give. | the library, `tests/support` |
 | `tests/arw/entries.rs` | Tests only: the directories of each downloaded Sony sample, with how many of each one's entries are listed and left out. | `tests/support` |
+| `tests/arw/raw.rs` | Tests only: what reading the raw data of each downloaded Sony sample must give, as `tests/nef/raw.rs`. | `tests/support` |
 | `tests/jpeg/main.rs` | Tests only: the JPEG reader from outside the crate, on files built in code, on the committed JPEGs of `tests/fixtures/` and on the downloaded samples. | the other files of `tests/jpeg/`, `tests/support`, `tests/fixtures`, the downloaded samples |
 | `tests/jpeg/fixtures.rs` | Tests only: the previews and the metadata that the committed JPEGs must give. | the library, `tests/support` |
 | `tests/jpeg/samples.rs` | Tests only: the previews that each downloaded JPEG sample must give. | the library, `tests/support` |
 | `tests/jpeg/metadata.rs` | Tests only: the metadata that each downloaded JPEG sample must give. | the library, `tests/support` |
 | `tests/jpeg/entries.rs` | Tests only: the directories of each downloaded JPEG sample, with how many of each one's entries are listed and left out. | `tests/support` |
 | `tests/tiff.rs` | Tests only: the TIFF reader from outside the crate, on TIFF pictures built in code: the format, the picture's size and no raw size under any Make, the standard tags, the XMP packet, and a Nikon MakerNote's JPEG, focus point and entries. | `tests/support` |
-| `tests/raw_image.rs` | Tests only: reading the raw data through the public API, on tiny files built in code: a file with none, each layout that is refused, and raw data that contradicts its file. | `tests/support` |
+| `tests/raw_image.rs` | Tests only: reading the raw data through the public API, on tiny files built in code: the samples in each byte order and form of strips, the pattern, the crop, the damage and the cap, a file with none, each layout that is refused, and raw data that contradicts its file. | `tests/support` |
 | `tests/fuzz_seeds.rs` | Tests only: writes the seeds of the `open`, `jpeg_segments`, `xmp`, `iim` and `photoshop` fuzz targets from the fixtures, packets and blocks, checks the committed seed files against them, and checks that the packets and blocks read. | `tests/support`, `tests/fixtures` |
 | `tests/robustness.rs` | Tests only: opening damaged RAW and JPEG files, cut at every length and overwritten byte by byte: each opens or fails, never panics. | `tests/support`, `tests/fixtures` |
 | `tests/local_corpus/main.rs` | Tests only: the reader run over a folder of your own camera files, ignored by default, the total of its tallies, and unit tests of what it counts and prints. | the other files of `tests/local_corpus/`, the library, `tests/support` |
@@ -371,6 +375,13 @@ nothing more. `read_value()` reads an entry's value from the file,
 unless the entry holds it. `read_preview()` and `read_preview_into()`
 check a preview's length against `max_preview_bytes`. They then read its
 bytes into a buffer with `Source::read_into`, bypassing the block cache.
+
+A raw image is read only when a caller asks for it. The handle passes
+the directories it kept to `raw_decoder`, which asks the maker's table
+(`nef/raw_layout.rs` or `arw/raw_layout.rs`) how the samples are laid
+out. A layout the crate decodes has a decoder of its own in
+`raw_decoder/`, which reads the data and builds a `RawImage`. Any other
+is refused as `Unsupported`.
 
 ## Untrusted input
 

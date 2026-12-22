@@ -4,18 +4,25 @@
 //! in code ([`support::built_raw`]) and on the stand-ins for whole files
 //! that the format tests share.
 //!
-//! A file with no raw data gives none. Raw data in a layout that is not
-//! decoded is refused by the layout's name, and raw data that contradicts
-//! the file is malformed. Neither costs the file anything else.
+//! 16-bit words are decoded in either byte order, from one strip or from
+//! several, with the pattern and the place of the picture. A word out of
+//! range is limited and counted. A file with no raw data gives none. Raw
+//! data in a layout that is not decoded is refused by the layout's name, and
+//! raw data that contradicts the file is malformed. Neither costs the file
+//! anything else.
 
 mod support;
 
-use raw_files::{CameraFile, Error, ErrorKind, Limits, Options, RawImage, Size};
-use support::built_raw::{
-    COMPRESSION, IMAGE_LENGTH, IMAGE_WIDTH, MadeBy, PHOTOMETRIC_INTERPRETATION, RawFile,
-    SAMPLES_PER_PIXEL, STRIP_BYTE_COUNTS, STRIP_OFFSETS, TILE_OFFSETS,
+use raw_files::{
+    CameraFile, CfaColor, Error, ErrorKind, Limits, Mosaic, Options, Point, RawDamage, RawImage,
+    Rectangle, Size,
 };
-use support::tiff_builder::{ORDERS, Order, RawValue};
+use support::built_raw::{
+    BITS_PER_SAMPLE, CFA_PATTERN, CFA_REPEAT_PATTERN_DIM, COMPRESSION, IMAGE_LENGTH, IMAGE_WIDTH,
+    MadeBy, PHOTOMETRIC_INTERPRETATION, RawFile, SAMPLES_PER_PIXEL, STRIP_BYTE_COUNTS,
+    STRIP_OFFSETS, TILE_OFFSETS, words,
+};
+use support::tiff_builder::{IfdId, ORDERS, Order, RawValue, TiffBuilder};
 
 /// What reading the raw data of the file `bytes` gives, which must open.
 fn read(bytes: &[u8]) -> Result<Option<RawImage>, Error> {
@@ -93,6 +100,23 @@ fn a_nikon_layout_that_is_not_decoded_is_refused_by_its_name() {
     // 12 bits padded to 16 bytes, so the size cannot tell.
     let several = "of a size that fits more than one known layout";
     assert_unsupported(&sized(NIKON, 32 * 4).build(), several);
+}
+
+#[test]
+fn a_nikon_files_words_are_decoded_only_where_it_says_14_bits() {
+    // The Coolpix A1000's file says 12, uncompressed as a DSLR's.
+    for bits in [None, Some(12)] {
+        let bytes = sized(NIKON, 20 * 4 * 2).build_with(|builder, raw| {
+            builder.remove(raw, BITS_PER_SAMPLE);
+            if let Some(bits) = bits {
+                builder.short(raw, BITS_PER_SAMPLE, &[bits]);
+            }
+        });
+        assert_unsupported(
+            &bytes,
+            "16-bit words other than uncompressed 14-bit samples",
+        );
+    }
 }
 
 #[test]
@@ -290,4 +314,339 @@ fn a_list_of_strips_over_the_cap_on_one_value_is_a_limit() {
     let file = Options::new().with_limits(limits).from_bytes(&bytes);
     let error = file.unwrap().read_raw_image().expect_err("no image");
     assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{error}");
+}
+
+/// The mosaic of the file `bytes`.
+fn mosaic(bytes: &[u8]) -> Mosaic {
+    match read(bytes) {
+        Ok(Some(RawImage::Mosaic(mosaic))) => mosaic,
+        other => panic!("no mosaic: {other:?}"),
+    }
+}
+
+/// The samples of `mosaic`.
+fn samples(mosaic: &Mosaic) -> &[u16] {
+    mosaic.samples().as_u16().unwrap()
+}
+
+/// `count` samples of 14 bits, each unlike its neighbors, whose two bytes
+/// differ, so that a word read in the wrong order shows.
+fn ramp(count: usize) -> Vec<u16> {
+    (0..count)
+        .map(|i| u16::try_from((i * 257 + 3) % 16_384).unwrap())
+        .collect()
+}
+
+/// `values`, a grid with rows of `width`, as strips of `rows` rows each in
+/// byte order `order`.
+fn strips(order: Order, values: &[u16], width: usize, rows: usize) -> Vec<Vec<u8>> {
+    values
+        .chunks(width * rows)
+        .map(|strip| words(order, strip))
+        .collect()
+}
+
+#[test]
+fn words_are_read_in_the_files_byte_order_from_one_strip_or_several() {
+    let values = ramp(4 * 6);
+    for order in ORDERS {
+        // One strip, two of three rows, and four rows then two.
+        for rows in [6, 3, 4] {
+            let file = RawFile::nikon(order, (4, 6), strips(order, &values, 4, rows));
+            let mosaic = mosaic(&file.build());
+            let label = format!("{order:?}, {rows} rows");
+            assert_eq!(samples(&mosaic), values, "{label}");
+            assert_eq!(
+                mosaic.size(),
+                Size {
+                    width: 4,
+                    height: 6
+                },
+                "{label}"
+            );
+            assert_eq!(mosaic.bit_depth(), 14, "{label}");
+            assert_eq!(mosaic.pattern().to_string(), "RGGB", "{label}");
+            assert_eq!(mosaic.damage(), None, "{label}");
+            assert_eq!(mosaic.default_crop(), None, "{label}");
+        }
+    }
+}
+
+#[test]
+fn a_sony_files_words_are_little_endian_but_an_sr2s() {
+    let values = ramp(4 * 2);
+    for (model, order) in [("ILCE-7M4", Order::Little), ("DSC-R1", Order::Big)] {
+        let file = RawFile {
+            model,
+            ..RawFile::sony((4, 2), vec![words(order, &values)])
+        };
+        // BitsPerSample says 12 on files of 14-bit samples.
+        for bits in [14, 12] {
+            let bytes = file.build_with(|builder, raw| {
+                builder
+                    .remove(raw, BITS_PER_SAMPLE)
+                    .short(raw, BITS_PER_SAMPLE, &[bits]);
+            });
+            let mosaic = mosaic(&bytes);
+            assert_eq!(samples(&mosaic), values, "{model}, {bits} bits");
+            assert_eq!(mosaic.bit_depth(), 14, "{model}, {bits} bits");
+        }
+    }
+}
+
+#[test]
+fn an_sr2_whose_makernote_is_left_out_keeps_its_byte_order() {
+    // The cap leaves out the sample's MakerNote, of 31 entries, and no
+    // directory that the raw data needs.
+    let Some(path) = support::samples::path("sony-dsc-r1.sr2") else {
+        return;
+    };
+    let limits = Limits::default().with_max_ifd_entries(30);
+    let capped = Options::new().with_limits(limits).open(&path).unwrap();
+    assert_eq!(capped.entries().skipped_directories().len(), 1);
+    let whole = CameraFile::open(&path).unwrap();
+    assert_eq!(
+        capped.read_raw_image().unwrap(),
+        whole.read_raw_image().unwrap()
+    );
+}
+
+#[test]
+fn an_image_of_several_reads_keeps_its_order_and_its_damages_place() {
+    // 2.5 MiB in one strip, which is read in pieces, with two words out of
+    // range in the last.
+    let (width, height) = (1024_u32, 1280_u32);
+    let mut values = ramp(1024 * 1280);
+    let first = 1024 * 1100 + 7;
+    values[first] = 16_384;
+    values[first + 1] = 16_383;
+    values[first + 2] = 65_535;
+    let file = RawFile::nikon(
+        Order::Big,
+        (width, height),
+        vec![words(Order::Big, &values)],
+    );
+    let mosaic = mosaic(&file.build());
+
+    values[first] = 16_383;
+    values[first + 2] = 16_383;
+    assert!(samples(&mosaic) == values, "a sample is out of its place");
+    // The strip starts at byte 2048, and each sample takes two.
+    let at = 2048 + 2 * u64::try_from(first).unwrap();
+    let damage = RawDamage::new(2, 0).unwrap().with_offset(at);
+    assert_eq!(mosaic.damage(), Some(&damage));
+}
+
+#[test]
+fn the_cap_on_a_raw_image_counts_two_bytes_a_sample() {
+    let bytes = RawFile::sony((4, 2), vec![vec![0; 16]]).build();
+    for (cap, reads) in [(16, true), (15, false), (0, false)] {
+        let limits = Limits::default().with_max_raw_image_bytes(cap);
+        let file = Options::new().with_limits(limits).from_bytes(&bytes);
+        let image = file.unwrap().read_raw_image();
+        match image {
+            Ok(image) => assert!(reads && image.is_some(), "a cap of {cap}"),
+            Err(error) => {
+                assert!(!reads, "a cap of {cap}: {error}");
+                assert_eq!(error.kind(), ErrorKind::LimitExceeded, "a cap of {cap}");
+                assert_eq!(error.offset(), Some(2048), "a cap of {cap}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_strip_that_does_not_hold_whole_rows_is_malformed() {
+    // 10 bytes and 6: 16 together, as two rows of 8 take.
+    let file = RawFile::nikon(Order::Little, (4, 2), vec![vec![0; 10], vec![0; 6]]);
+    assert_eq!(refused(&file.build()).0, ErrorKind::Malformed);
+}
+
+#[test]
+fn strips_that_overlap_ask_for_no_more_than_the_file_holds() {
+    // 64 strips on the same 4096 bytes, for a grid of 262,144 bytes.
+    let file = RawFile::nikon(Order::Little, (4, 32_768), vec![vec![0; 4096]]);
+    let bytes = file.build_with(|builder, raw| {
+        builder
+            .remove(raw, STRIP_OFFSETS)
+            .remove(raw, STRIP_BYTE_COUNTS)
+            .long(raw, STRIP_OFFSETS, &[2048; 64])
+            .long(raw, STRIP_BYTE_COUNTS, &[4096; 64]);
+    });
+    assert_eq!(refused(&bytes).0, ErrorKind::Malformed);
+}
+
+#[test]
+fn the_largest_sides_a_directory_can_declare_ask_for_no_memory() {
+    for file in [
+        RawFile::nikon(Order::Little, (u32::MAX, u32::MAX), vec![vec![0; 16]]),
+        RawFile::sony((u32::MAX, u32::MAX), vec![vec![0; 16]]),
+    ] {
+        assert_unsupported(&file.build(), "in a layout raw-files does not know");
+    }
+}
+
+/// A Nikon file of 4 by 2 zero samples whose pattern's two tags are what
+/// `tags` adds.
+fn patterned(tags: impl FnOnce(&mut TiffBuilder, IfdId)) -> Vec<u8> {
+    RawFile::nikon(Order::Little, (4, 2), vec![vec![0; 16]]).build_with(|builder, raw| {
+        builder
+            .remove(raw, CFA_REPEAT_PATTERN_DIM)
+            .remove(raw, CFA_PATTERN);
+        tags(builder, raw);
+    })
+}
+
+#[test]
+fn the_pattern_is_rows_by_columns_of_exifs_colors() {
+    use CfaColor::{Blue, Green, Red};
+    // One row of three columns, and three rows of one.
+    let wide = patterned(|builder, raw| {
+        builder
+            .short(raw, CFA_REPEAT_PATTERN_DIM, &[1, 3])
+            .byte(raw, CFA_PATTERN, &[0, 1, 2]);
+    });
+    let pattern = mosaic(&wide).pattern();
+    assert_eq!(
+        pattern.size(),
+        Size {
+            width: 3,
+            height: 1
+        }
+    );
+    assert_eq!(
+        [0, 1, 2, 3].map(|x| pattern.color_at(x, 1)),
+        [Red, Green, Blue, Red]
+    );
+
+    // The four colors of the Coolpix E5700, in the type that seven other
+    // Coolpix bodies write.
+    let four = patterned(|builder, raw| {
+        builder
+            .short(raw, CFA_REPEAT_PATTERN_DIM, &[2, 2])
+            .undefined(raw, CFA_PATTERN, &[5, 3, 1, 4]);
+    });
+    assert_eq!(mosaic(&four).pattern().to_string(), "YCGM");
+}
+
+#[test]
+fn a_pattern_that_contradicts_itself_is_malformed() {
+    for (tile, colors) in [
+        ([2, 2], &[0, 1, 1][..]),
+        ([2, 3], &[0, 1, 1, 2]),
+        ([0, 2], &[0, 1]),
+        ([2, 2], &[0, 1, 1, 7]),
+        ([2, 2], &[255, 255, 255, 255]),
+    ] {
+        let bytes = patterned(|builder, raw| {
+            builder
+                .short(raw, CFA_REPEAT_PATTERN_DIM, &tile)
+                .byte(raw, CFA_PATTERN, colors);
+        });
+        let (kind, text, offset) = refused(&bytes);
+        assert_eq!(kind, ErrorKind::Malformed, "{tile:?} {colors:?}: {text}");
+        assert!(offset.is_some(), "{tile:?} {colors:?}");
+    }
+}
+
+#[test]
+fn a_pattern_the_types_cannot_hold_is_unsupported() {
+    // No tags, a white filter, and a tile of seven columns.
+    for (tile, colors) in [
+        (None, vec![]),
+        (Some([2, 2]), vec![0, 1, 6, 2]),
+        (Some([1, 7]), vec![0, 1, 2, 0, 1, 2, 0]),
+    ] {
+        let bytes = patterned(|builder, raw| {
+            if let Some(tile) = tile {
+                builder
+                    .short(raw, CFA_REPEAT_PATTERN_DIM, &tile)
+                    .byte(raw, CFA_PATTERN, &colors);
+            }
+        });
+        let (kind, text, _) = refused(&bytes);
+        assert_eq!(kind, ErrorKind::Unsupported, "{tile:?} {colors:?}: {text}");
+    }
+}
+
+/// The DNG tags of a crop's corner and of its size.
+const DEFAULT_CROP_ORIGIN: u16 = 0xC61F;
+const DEFAULT_CROP_SIZE: u16 = 0xC620;
+
+/// The rectangle of `width` by `height` at (`x`, `y`).
+fn rectangle([x, y, width, height]: [u32; 4]) -> Rectangle {
+    Rectangle {
+        top_left: Point { x, y },
+        size: Size { width, height },
+    }
+}
+
+#[test]
+fn the_picture_lies_where_the_makers_crop_says() {
+    let nikon = |crop_area| RawFile {
+        made_by: MadeBy::Nikon { crop_area },
+        ..RawFile::nikon(Order::Little, (20, 6), vec![vec![0; 240]])
+    };
+    let sony = RawFile::sony((20, 6), vec![vec![0; 240]]);
+    let default_crop = |[x, y, width, height]: [u32; 4]| {
+        move |builder: &mut TiffBuilder, raw| {
+            builder.long(raw, DEFAULT_CROP_ORIGIN, &[x, y]).long(
+                raw,
+                DEFAULT_CROP_SIZE,
+                &[width, height],
+            );
+        }
+    };
+    for (what, bytes, crop) in [
+        (
+            "CropArea",
+            nikon(Some([2, 1, 4, 3])).build(),
+            Some([2, 1, 4, 3]),
+        ),
+        // It would end a column past the grid.
+        (
+            "CropArea off the grid",
+            nikon(Some([17, 1, 4, 3])).build(),
+            None,
+        ),
+        (
+            "DefaultCrop",
+            sony.build_with(default_crop([1, 2, 6, 4])),
+            Some([1, 2, 6, 4]),
+        ),
+        (
+            "both",
+            nikon(Some([2, 1, 4, 3])).build_with(default_crop([1, 2, 6, 4])),
+            Some([1, 2, 6, 4]),
+        ),
+        (
+            "DefaultCrop off the grid",
+            sony.build_with(default_crop([1, 3, 6, 4])),
+            None,
+        ),
+        ("neither", sony.build(), None),
+    ] {
+        let expected = crop.map(rectangle);
+        assert_eq!(mosaic(&bytes).default_crop(), expected, "{what}");
+        // The size of the picture is the same one the metadata gives.
+        let file = CameraFile::from_bytes(&bytes).unwrap();
+        let raw_size = file.metadata().raw_size();
+        assert_eq!(
+            file.metadata().image_size(),
+            expected.map(|crop| crop.size).or(raw_size),
+            "{what}"
+        );
+    }
+}
+
+#[test]
+fn a_raw_image_reads_twice_and_after_the_reader_was_used() {
+    let values = ramp(4 * 2);
+    let bytes = RawFile::sony((4, 2), vec![words(Order::Little, &values)]).build();
+    let file = CameraFile::from_bytes(&bytes).unwrap();
+    let first = file.read_raw_image().unwrap();
+    for entry in file.entries() {
+        file.read_value(entry).unwrap();
+    }
+    assert_eq!(file.read_raw_image().unwrap(), first);
 }

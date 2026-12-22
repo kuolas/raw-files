@@ -334,8 +334,9 @@ type PrivateIfd<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Ifd>>;
 ///   with Nikon's key found from the file ([`Reader::cipher`]). It is read
 ///   before the MakerNote's metadata, from the standard tags' values.
 /// - **What reading the raw data needs** is the IFD that gives the raw
-///   size, the format's `maker` and the Model ([`RawDirectories`]). No byte
-///   of the raw data is read.
+///   size, where the picture lies in it ([`Reader::raw_crop`]), the format's
+///   `maker` and the Model ([`RawDirectories`]). No byte of the raw data is
+///   read.
 ///
 /// # Errors
 ///
@@ -356,6 +357,10 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     let previews = preview_finder::find(src, tree, candidate.as_slice(), limits)?;
     let mut standard = standard_tags::read(src, tree)?;
     let raw_directory = standard.raw_directory.take();
+    let raw_crop = match &makernote {
+        Lookup::Found(makernote) => makernote.raw_crop(src, &standard)?,
+        Lookup::Skipped(_) | Lookup::Absent => standard.default_crop,
+    };
     let mut entries = Entries::of_tree(tree);
     makernote::add_entries_of(&makernote, &mut entries);
     let (mut metadata, cipher) = match &makernote {
@@ -383,6 +388,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     let raw = RawDirectories::new(
         maker,
         raw_directory,
+        raw_crop,
         tree,
         metadata.camera.recorded_model.clone(),
     );

@@ -14,10 +14,13 @@
 //! - `samples.rs`: the previews of the downloaded samples;
 //! - `metadata.rs`: the metadata of the downloaded samples;
 //! - `entries.rs`: the directories of the downloaded samples and the counts
-//!   of their entries.
+//!   of their entries;
+//! - `raw.rs`: the raw data of the downloaded samples, as the image it
+//!   decodes to or the layout it is refused as.
 
 mod entries;
 mod metadata;
+mod raw;
 mod samples;
 #[path = "../support/mod.rs"]
 mod support;
@@ -26,6 +29,7 @@ use std::io::Cursor;
 
 use entries::ENTRIES;
 use metadata::{LARGE_METADATA, METADATA};
+use raw::RAW;
 use raw_files::{
     CameraFile, CameraSettings, Directory, ErrorKind, Exposure, FocusMode, FocusOrigin, Format,
     Lens, Limits, Metadata, Options, Orientation, Point, PreviewFormat, RawCompression,
@@ -41,7 +45,7 @@ use support::arw::{
 use support::jpeg_stub::{stub, stub_len};
 use support::samples::{
     Folder, check, check_enciphered, check_entries, check_every, check_metadata,
-    check_placeholder_description, check_tables, sizes,
+    check_placeholder_description, check_raw, check_tables, sizes,
 };
 use support::tiff_builder::{BlobId, Built, ORDERS, Order};
 use support::{fraction, size_of};
@@ -746,7 +750,7 @@ fn the_hasselblad_lunar_sample_opens_as_a_sony_file() {
 }
 
 #[test]
-fn the_sample_list_and_the_tables_of_previews_metadata_and_entries_name_the_same_sony_files() {
+fn the_sample_list_and_every_table_name_the_same_sony_files() {
     // The list is compiled in, so this runs without any download.
     let previews: Vec<(&str, &str)> = SAMPLES
         .iter()
@@ -762,27 +766,29 @@ fn the_sample_list_and_the_tables_of_previews_metadata_and_entries_name_the_same
                 .map(|expected| (expected.file, "large")),
         )
         .collect();
-    // One table of entries for both tiers, each file under its own.
+    // One table of entries, and one of raw data, for both tiers, each file
+    // under its own.
     let large = |file| LARGE_SAMPLES.iter().any(|sample| sample.file == file);
-    let entries: Vec<(&str, &str)> = ENTRIES
+    let tiered = |file| (file, if large(file) { "large" } else { "normal" });
+    let entries = ENTRIES
         .iter()
-        .map(|expected| {
-            let tier = if large(expected.file) {
-                "large"
-            } else {
-                "normal"
-            };
-            (expected.file, tier)
-        })
+        .map(|expected| tiered(expected.file))
         .collect();
+    let raw = RAW.iter().map(|expected| tiered(expected.file)).collect();
     check_tables(
         "arw",
         &[
             ("previews", previews),
             ("metadata", metadata),
             ("entries", entries),
+            ("raw data", raw),
         ],
     );
+}
+
+#[test]
+fn every_sony_samples_raw_data_reads_or_is_refused() {
+    check_every(RAW, |expected| expected.file, check_raw);
 }
 
 #[test]

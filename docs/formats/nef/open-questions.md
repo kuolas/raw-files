@@ -129,7 +129,10 @@ checked.
 
 ### Raw data
 
-- **The samples inside each layout.** A decoded strip must confirm the
+- **The samples inside each layout.** Those of 14 bits in 16-bit words
+  are answered: 16 decoded files equal LibRaw's output
+  ([raw-data.md](raw-data.md#14-bit-samples-in-16-bit-words)) **[F]**. For
+  the other layouts, a decoded strip must confirm the
   difference codes, the prediction and the curve's lookup. It must also
   confirm the nibble and word order of the packed layouts
   ([raw-data.md](raw-data.md#telling-the-layouts-apart)).

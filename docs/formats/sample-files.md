@@ -13,7 +13,7 @@ raw-files.
 
 - [1. What the sample files are for](#1-what-the-sample-files-are-for)
 - [2. How a sample comes in](#2-how-a-sample-comes-in)
-- [3. The three tables](#3-the-three-tables)
+- [3. The tables](#3-the-tables)
 - [4. Who makes the rows](#4-who-makes-the-rows)
 - [5. How to check a row](#5-how-to-check-a-row)
 - [6. If you are a contributor](#6-if-you-are-a-contributor)
@@ -57,17 +57,19 @@ test-data page: [NEF](nef/test-data.md#1-sources-and-their-license-status),
 [ARW](arw/test-data.md#1-sources-and-their-license-status) and
 [JPEG](jpeg/test-data.md#1-sources-and-their-license-status).
 
-I add the file's line to the list and its rows to the three tables.
+I add the file's line to the list and its rows to the tables.
 
-## 3. The three tables
+## 3. The tables
 
-Each sample file has a row in each of three tables:
+Each sample file has a row in each of three tables, and a RAW file in a
+fourth:
 
 | Table | File | Type of a row | What a row holds |
 |---|---|---|---|
 | Previews | `samples.rs` | `Sample` | The orientation, and every preview, smallest first: its size, offset and length, and the bytes after its end marker |
 | Metadata | `metadata.rs` | `SampleMetadata` | Every value of `Metadata` the file must give, `None` where it must give none |
 | Entries | `entries.rs` | `SampleEntries` | Every directory, in the order the reader finds it, with the number of its entries listed and left out |
+| Raw data | `raw.rs` | `SampleRaw` | The image the raw data decodes to: its size, depth, pattern, crop and damage, and a hash of its samples. Or the layout it is refused as |
 
 The rows of each format are in the folder of its tests:
 [`tests/nef/`](../../tests/nef/),
@@ -96,7 +98,7 @@ gives. A location is recorded by which of its parts the file gives.
 
 I generate the rows with scripts of my own, kept outside the
 repository. They read the file's bytes by the rules the format notes
-and the decision records give. Each part of a row is made one of three
+and the decision records give. Each part of a row is made one of four
 ways:
 
 - **Previews, metadata values, focus points and camera settings.**
@@ -110,6 +112,11 @@ ways:
 - **Which texts and location parts a file gives.** Read from the
   entries raw-files lists. So these fields check the readers of the
   texts and the location, not the walk that lists the entries.
+- **The raw data.** Read by raw-files. Before the row enters, I compare
+  every sample by hand with what LibRaw's `unprocessed_raw` writes for
+  the same file. The row's hash then pins what was compared. LibRaw is
+  never run by the tests. The format notes name each file on which the
+  two differ, and why.
 
 A row may also be drafted from what raw-files reads, as section 6 allows
 a contributor. Every field is then checked against a read of the file

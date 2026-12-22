@@ -89,6 +89,11 @@ impl Strips {
         Ok(Self { strips, len: total })
     }
 
+    /// The strips, in the order of their rows.
+    pub(in crate::formats) fn iter(&self) -> impl Iterator<Item = Strip> {
+        self.strips.iter().copied()
+    }
+
     /// Where the first strip is.
     pub(in crate::formats) fn first(&self) -> Strip {
         self.strips[0]

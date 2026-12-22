@@ -56,6 +56,7 @@
 
 use std::io::{Read, Seek};
 
+use super::metadata::crop_area;
 use super::{PREVIEW_IFD, cipher, rules};
 use crate::containers::tiff::{Block, Ifd, Tree, ifd_in, parse_header};
 use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
@@ -63,6 +64,7 @@ use crate::error::{ErrorKind, Result, skip_damage};
 use crate::formats::makernote::{Cipher, MakerNoteBlock, Picture, Reader};
 use crate::formats::preview_finder::{self, Candidate};
 use crate::formats::standard_tags::Standard;
+use crate::geometry::Rectangle;
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::metadata::Metadata;
@@ -201,6 +203,21 @@ impl Reader for MakerNote {
             layout,
             preview,
         }))
+    }
+
+    /// The default crop `standard` holds, or else the MakerNote's CropArea
+    /// ([`raw_crop`](super::raw_crop)).
+    ///
+    /// # Errors
+    ///
+    /// `Io` when the reader fails.
+    fn raw_crop<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        standard: &Standard,
+    ) -> Result<Option<Rectangle>> {
+        let crop_area = crop_area(src, self, standard.metadata.raw_size)?;
+        Ok(super::raw_crop(standard.default_crop, crop_area))
     }
 
     /// What the MakerNote adds to the standard tags, as
