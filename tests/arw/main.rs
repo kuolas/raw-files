@@ -45,7 +45,7 @@ use support::arw::{
 use support::jpeg_stub::{stub, stub_len};
 use support::samples::{
     Folder, Raw, check, check_enciphered, check_entries, check_every, check_metadata,
-    check_placeholder_description, check_raw, check_tables, path, sizes,
+    check_placeholder_description, check_raw, check_tables, hash_balanced, mosaic, path, sizes,
 };
 use support::tiff_builder::{BlobId, Built, ORDERS, Order};
 use support::{fraction, size_of};
@@ -789,6 +789,21 @@ fn the_sample_list_and_every_table_name_the_same_sony_files() {
 #[test]
 fn every_sony_samples_raw_data_reads_or_is_refused() {
     check_every(RAW, |expected| expected.file, check_raw);
+}
+
+#[test]
+fn a_file_with_every_level_is_balanced_as_it_is_read() {
+    let Some(mosaic) = mosaic("sony-ilce-9-uncompressed.arw") else {
+        return;
+    };
+    let white = mosaic.white_balance_gains().unwrap();
+    let balanced = mosaic.balanced(&white, &Limits::default()).unwrap();
+    assert_eq!(balanced.size(), mosaic.size());
+    assert_eq!(balanced.default_crop(), mosaic.default_crop());
+    // Worked out apart from raw-files, from the samples that LibRaw 0.22.3's
+    // `unprocessed_raw` writes for the file.
+    let hash = hash_balanced(balanced.samples());
+    assert_eq!(hash, 0xe351_83ff_004f_e98e, "{hash:#018x}");
 }
 
 #[test]

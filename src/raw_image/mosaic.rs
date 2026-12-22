@@ -4,7 +4,8 @@
 
 use super::check_crop;
 use crate::{
-    BlackLevels, CfaPattern, RawDamage, Rectangle, Samples, Size, ValueError, WhiteBalanceGains,
+    BalancedMosaic, BlackLevels, CfaPattern, Limits, RawDamage, Rectangle, Samples, Size,
+    ValueError, WhiteBalanceGains,
 };
 
 /// A raw image behind a color filter array: one sample a place, each of one
@@ -13,7 +14,8 @@ use crate::{
 /// It is what most cameras record: the numbers the sensor gave, before any
 /// color, tone or white balance is worked out. The samples are decoded and
 /// not developed. A demosaic algorithm reads the [`samples`](Self::samples)
-/// and the [`pattern`](Self::pattern); the levels and the gains scale them.
+/// and the [`pattern`](Self::pattern); the levels and the gains scale them,
+/// as [`balanced`](Self::balanced) does in one call.
 ///
 /// **The grid.** The image holds every sample the file stores, those of the
 /// border around the picture too. [`default_crop`](Self::default_crop) says
@@ -222,6 +224,102 @@ impl Mosaic {
     #[must_use]
     pub fn damage(&self) -> Option<&RawDamage> {
         self.damage.as_ref()
+    }
+
+    /// The mosaic made ready for a demosaic algorithm: the black level
+    /// removed, the range from the largest black level to the white level
+    /// scaled to 1.0, and each color multiplied by its gain of `white`.
+    ///
+    /// [`BalancedMosaic`] says what each number means. Nothing is clipped.
+    /// The mosaic stays as it is.
+    ///
+    /// `white` is the caller's choice. The white of the picture as shot is
+    /// [`white_balance_gains`](Self::white_balance_gains). A gain for a color
+    /// the pattern does not have is not used.
+    ///
+    /// The levels are [`black_levels`](Self::black_levels) and
+    /// [`white_level`](Self::white_level). Many files record no white level,
+    /// and some no black one. A program that knows them sets them first, with
+    /// [`with_black_levels`](Self::with_black_levels) and
+    /// [`with_white_level`](Self::with_white_level).
+    ///
+    /// The balanced samples take 4 bytes each, beside the mosaic's own. They
+    /// are held to [`Limits::max_raw_image_bytes`] of `limits`: pass those
+    /// the file was opened with.
+    ///
+    /// # Errors
+    ///
+    /// Checked in this order:
+    ///
+    /// - [`ValueError::NoBlackLevels`]: the mosaic has no black levels to
+    ///   develop with.
+    /// - [`ValueError::NoWhiteLevel`]: it has no white level to develop with.
+    /// - [`ValueError::WhiteLevelNotAboveBlack`]: the white level is not
+    ///   above every black level.
+    /// - [`ValueError::NoGainForColor`]: `white` has none for a color of the
+    ///   pattern.
+    /// - [`ValueError::BalancedMosaicAboveLimit`]: the balanced samples take
+    ///   more bytes than `limits` allows. Nothing was allocated.
+    /// - [`ValueError::BalancedMosaicTooLargeForPlatform`]: they take more
+    ///   memory than the platform can give.
+    ///
+    /// # Examples
+    ///
+    /// Read a file, and balance it with the camera's white:
+    ///
+    /// ```no_run
+    /// use raw_files::{Limits, Options, RawImage};
+    ///
+    /// fn main() -> Result<(), Box<dyn std::error::Error>> {
+    ///     let limits = Limits::default();
+    ///     let file = Options::new().with_limits(limits).open("DSC00001.ARW")?;
+    ///     let Some(RawImage::Mosaic(mosaic)) = file.read_raw_image()? else {
+    ///         return Err("the file holds no mosaic".into());
+    ///     };
+    ///     let white = mosaic
+    ///         .white_balance_gains()
+    ///         .ok_or("the file records no white balance")?;
+    ///     let balanced = mosaic.balanced(&white, &limits)?;
+    ///     println!("{} samples, {}", balanced.size(), balanced.pattern());
+    ///     Ok(())
+    /// }
+    /// ```
+    ///
+    /// A mosaic with levels the program knows:
+    ///
+    /// ```
+    /// use raw_files::{
+    ///     BlackLevels, CfaColor, CfaPattern, Limits, Mosaic, Samples, Size, WhiteBalanceGains,
+    /// };
+    ///
+    /// # fn main() -> Result<(), raw_files::ValueError> {
+    /// use CfaColor::{Blue, Green, Red};
+    ///
+    /// let size = Size { width: 2, height: 2 };
+    /// let pattern = CfaPattern::new(size, &[Red, Green, Green, Blue])?;
+    /// // Halfway, black, white, and a little below black.
+    /// let samples = Samples::U16(vec![8448, 512, 16384, 448]);
+    /// let mosaic = Mosaic::new(size, samples, 15, pattern)?
+    ///     .with_black_levels(BlackLevels::new(Size { width: 1, height: 1 }, &[512.0])?)
+    ///     .with_white_level(16384.0)?;
+    ///
+    /// let white = WhiteBalanceGains::default()
+    ///     .with_gain(Red, 2.0)?
+    ///     .with_gain(Green, 1.0)?
+    ///     .with_gain(Blue, 1.5)?;
+    /// let balanced = mosaic.balanced(&white, &Limits::default())?;
+    /// assert_eq!(balanced.samples()[..3], [1.0, 0.0, 1.0]);
+    /// assert!(balanced.samples()[3] < 0.0);
+    /// assert_eq!(balanced.clip_point(Red), Some(2.0));
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn balanced(
+        &self,
+        white: &WhiteBalanceGains,
+        limits: &Limits,
+    ) -> Result<BalancedMosaic, ValueError> {
+        BalancedMosaic::new(self, white, limits)
     }
 
     /// The mosaic with the picture at `crop`.

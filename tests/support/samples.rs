@@ -345,13 +345,30 @@ pub mod refusals {
 /// number from another reader's output. The standard library's own hasher
 /// may change from one release to the next.
 pub fn hash(samples: &[u16]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for sample in samples {
-        for byte in sample.to_le_bytes() {
-            hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
-        }
+    hash_bytes(samples.iter().flat_map(|sample| sample.to_le_bytes()))
+}
+
+/// The hash of balanced samples, as [`hash`]: each as the four bytes of its
+/// bits. It is the same on every platform, since Rust's `f32` rounds each
+/// `-`, `/` and `*` as IEEE 754 has it, and no balanced sample is a NaN.
+pub fn hash_balanced(samples: &[f32]) -> u64 {
+    hash_bytes(samples.iter().flat_map(|sample| sample.to_le_bytes()))
+}
+
+/// The 64-bit FNV-1a hash of `bytes`.
+fn hash_bytes(bytes: impl Iterator<Item = u8>) -> u64 {
+    bytes.fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// The mosaic the raw data of the sample `file` decodes to, or `None` when
+/// the file has not been downloaded.
+pub fn mosaic(file: &str) -> Option<Mosaic> {
+    match CameraFile::open(path(file)?).unwrap().read_raw_image() {
+        Ok(Some(RawImage::Mosaic(mosaic))) => Some(mosaic),
+        other => panic!("{file}: {other:?}"),
     }
-    hash
 }
 
 /// Checks that the raw data of `expected`'s file decodes to exactly the

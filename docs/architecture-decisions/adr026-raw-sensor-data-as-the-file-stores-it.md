@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 2, 2026-12-22
+- Revision: 3, 2026-12-22
 - Issue: #364
 
 ## Context
@@ -153,15 +153,21 @@ them**: their size, pattern, levels, crop and white balance.
 - **A balanced mosaic.** `Mosaic::balanced` gives a `BalancedMosaic`, a
   type of its own, for a program that demosaics for itself. It holds
   floating-point samples, the pattern and the rectangle:
-  - the black level is removed and the white level becomes 1.0, as the
-    DNG standard's black subtraction and rescaling do;
+  - the black level is removed and the samples are rescaled, as the DNG
+    standard's black subtraction and rescaling do. As there, each place
+    has its own black level, and the whole grid has one scale: the range
+    from the largest black level to the white level becomes 1.0;
   - each color is then multiplied by its gain, which the caller passes;
   - nothing is clipped, where the standard clips at 1.0. Negative
-    values are kept, and each color's clip point is given.
+    values are kept, and each color's clip point, its gain, is given.
+    Every sample at the white level or above reaches it.
 
   The gains are always an argument, so this record sets no default
   white. An image with no black or white level is refused with a
-  `ValueError`. A program that has levels of its own sets them first.
+  `ValueError`, and so is one whose white level is not above its black
+  level. A program that has levels of its own sets them first. The
+  balanced mosaic also says what damage its mosaic had, since a demosaic
+  algorithm may be given nothing else.
 - **YCbCr as three planes.** The luma and the two chroma planes are
   given at their stored sizes, with how the chroma is reduced. The
   image's size is the luma's. No sample is filled in, and none is
@@ -179,8 +185,10 @@ them**: their size, pattern, levels, crop and white balance.
 - **Memory is bounded.** `Limits::max_raw_image_bytes` bounds the bytes
   of the decoded samples, 512 MiB by default. A larger image is refused
   with `LimitExceeded`. Compressed data is read in pieces, so it needs no
-  cap. A balanced mosaic takes twice the bytes of its mosaic, so it is
-  bounded by `Limits` too.
+  cap. A balanced mosaic takes twice the bytes of its mosaic, and the
+  same cap bounds its samples, counted on their own. `Mosaic::balanced`
+  takes the `Limits` as an argument. It reads no file, so above the cap it
+  gives a `ValueError`, as for any argument it refuses.
 - **What is refused.** A raw layout raw-files does not decode gives an
   error of kind `Unsupported`, and the file's previews and metadata
   still read. These are refused:
@@ -249,6 +257,17 @@ Rejected:
 - **A balanced mosaic under no limit**, since its mosaic was read under
   one. At the default cap, one file could take 512 MiB and then 1 GiB
   more.
+- **A mosaic that remembers the cap it was read under.** It would hold a
+  policy beside its samples. One built by a program would need a cap from
+  somewhere, and two mosaics of the same samples might not be equal.
+- **The default limits, with a second method for others**, as `Xmp` and
+  `Iim` are read from bytes. The short call would pass a cap the program
+  had lowered, and refuse an image read under a raised one.
+- **A cap of its own for the balanced mosaic.** A program that bounds
+  memory would have two caps to set for one use of it.
+- **A scale for each place of the black levels' tile.** The white level
+  would be exactly 1.0 at every place, but equal light would give unequal
+  numbers at two places of one color.
 - **Three samples a pixel for YCbCr**, the chroma repeated. It gives
   samples the file does not hold, in up to twice the memory.
 
@@ -265,9 +284,6 @@ Rejected:
   format that stores one.
 - **Each type's full signatures.** The API documentation gives them, by
   the rules of ADR009.
-- **How a balanced mosaic is held to its limit**: where it takes the
-  limit from, and what it returns above it. That is decided with its
-  signature.
 - **How a level is measured.** The format notes give the method beside
   each value.
 - **Sony's own WhiteLevel.** A getter of its own can give it when a program
@@ -299,5 +315,6 @@ Rejected:
   are measured. Until then its mosaic is balanced only with levels from
   the caller.
 - A balanced mosaic takes twice the bytes of the mosaic's 16-bit samples,
-  and the mosaic keeps its own.
+  and the mosaic keeps its own. So a mosaic of more than half the cap is
+  read, and is balanced only under a raised cap.
 - New kinds of image and of samples are added without a break.

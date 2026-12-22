@@ -248,6 +248,7 @@ impl Numbers<'_> {
         check_damage(mosaic.damage(), size.area());
         let samples = mosaic.samples().clone();
         assert_eq!(mosaic.clone().into_samples(), samples);
+        check_balanced(&mosaic, &gains, &limits());
         Some(mosaic)
     }
 
@@ -297,6 +298,37 @@ impl Numbers<'_> {
         assert_eq!(image.clone().into_planes().each_ref(), planes);
         Some(image)
     }
+}
+
+/// Balances `mosaic` with `white`, and checks the result, or that it was
+/// refused, against what [`Mosaic::balanced`] promises.
+fn check_balanced(mosaic: &Mosaic, white: &WhiteBalanceGains, limits: &Limits) {
+    let colors = mosaic.pattern();
+    let allowed = mosaic
+        .black_levels()
+        .zip(mosaic.white_level())
+        .is_some_and(|(black, white)| black.levels().iter().all(|&level| level < white))
+        && colors
+            .colors()
+            .iter()
+            .all(|&color| white.gain(color).is_some())
+        && mosaic.size().area() * 4 <= limits.max_raw_image_bytes();
+    let balanced = mosaic.balanced(white, limits);
+    assert_eq!(balanced.is_ok(), allowed);
+    let Ok(balanced) = balanced else {
+        return;
+    };
+    assert_eq!(
+        (balanced.size(), balanced.pattern(), balanced.default_crop()),
+        (mosaic.size(), colors, mosaic.default_crop())
+    );
+    assert_eq!(balanced.damage(), mosaic.damage());
+    for &color in colors.colors() {
+        assert_eq!(balanced.clip_point(color), white.gain(color));
+    }
+    assert_eq!(balanced.samples().len() as u64, mosaic.size().area());
+    assert!(balanced.samples().iter().all(|sample| !sample.is_nan()));
+    let _ = format!("{balanced:?}");
 }
 
 /// Checks that `damage` is to some sample, and to no more than the `held`
@@ -357,6 +389,10 @@ pub fn raw_image(data: &[u8]) {
     if let Some(crop) = image.default_crop() {
         assert!(crop.fits_inside(size));
         assert_eq!(Some(crop.size), file.metadata().image_size());
+    }
+    if let RawImage::Mosaic(mosaic) = &image {
+        let white = mosaic.white_balance_gains().unwrap_or_default();
+        check_balanced(mosaic, &white, &limits());
     }
     let (planes, bit_depth): (Vec<&Samples>, u32) = match &image {
         RawImage::Mosaic(mosaic) => (vec![mosaic.samples()], mosaic.bit_depth()),

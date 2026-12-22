@@ -27,6 +27,8 @@
 /// crosses a cap is not read ([`max_xml_depth`](Self::max_xml_depth),
 /// [`max_xmp_values`](Self::max_xmp_values)), and nor is an IIM block
 /// that crosses one ([`max_iim_datasets`](Self::max_iim_datasets)).
+/// [`Mosaic::balanced`](crate::Mosaic::balanced) reads no file, so the limits
+/// it is given refuse with a [`ValueError`](crate::ValueError).
 ///
 /// Build it from [`Limits::default()`], or [`Limits::unlimited()`], and
 /// change a cap with its `with_…` method, such as
@@ -142,8 +144,8 @@ impl Limits {
         self
     }
 
-    /// Sets how many bytes the samples of a decoded raw image may take, in
-    /// place of the cap set before;
+    /// Sets how many bytes the samples of a decoded raw image, or of a
+    /// balanced mosaic, may take, in place of the cap set before;
     /// [`max_raw_image_bytes`](Self::max_raw_image_bytes) reads it and says
     /// what counts.
     #[must_use]
@@ -240,9 +242,16 @@ impl Limits {
     /// Each sample takes 2 bytes in memory, however few bits the file
     /// stores it in. The samples of every plane count together.
     ///
-    /// The default, 512 MiB, holds an image of 268 million samples. The
-    /// largest color filter array measured, from an ILCE-7RM5, is 9728 by
-    /// 6656 samples and takes 123.5 MiB.
+    /// The cap also holds for the samples of a
+    /// [`BalancedMosaic`](crate::BalancedMosaic), of 4 bytes each, counted
+    /// apart from the mosaic's own. A larger one is refused by
+    /// [`Mosaic::balanced`](crate::Mosaic::balanced), with
+    /// [`ValueError::BalancedMosaicAboveLimit`](crate::ValueError::BalancedMosaicAboveLimit).
+    ///
+    /// The default, 512 MiB, holds an image of 268 million samples, or a
+    /// balanced mosaic of 134 million. The largest color filter array
+    /// measured, from an ILCE-7RM5, is 9728 by 6656 samples. It takes
+    /// 123.5 MiB, and 247 MiB balanced.
     #[must_use]
     pub fn max_raw_image_bytes(&self) -> u64 {
         self.max_raw_image_bytes
