@@ -4,6 +4,7 @@
 - Builds on: [ADR013](adr013-clean-room-and-third-party-code.md), the
   clean room
 - Date: 2026-12-22
+- Revision: 2, 2026-12-22
 - Issue: #364
 
 This record states how the project reads the licenses it meets. It is
@@ -77,6 +78,12 @@ source, dcraw, and check them on files.
   every fact learned from source code alone. The notes mark each code as
   confirmed or not. A code that no measured file uses waits, and so does
   the one dcraw gives no symbol.
+- **An unconfirmed code ends the samples.** Nothing after it can be found,
+  so the image reports that sample and the rest as missing, as it does
+  where the data ends early
+  ([ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)). Ten codes
+  are unconfirmed. They stand for differences larger than any sound file
+  measured holds, so bits that spell one are most likely damage.
 - **A list that files contradict is corrected from the files.** The
   notes then say so.
 
@@ -84,6 +91,9 @@ This holds for these six lists. It is no rule for another table.
 
 Rejected:
 
+- **An error for a file that uses an unconfirmed code.** In the four
+  lossy tables, damaged bits soon spell one. So most damaged files would
+  lose the samples before the damage too.
 - **The lists measured on files alone**, as the ciphers' tables were.
   The search in the bits settled six codes of one table. Working out the
   rest takes much longer than checking a list against the same files, and
@@ -114,9 +124,6 @@ Rejected:
   is taken, and ADR013 leaves that question open.
 - **What a decoder does with damaged data**, which
   [ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md) decides.
-- **What a read gives for a file that uses an unconfirmed code**: an
-  error, or an image that reports damage. That is decided with the
-  decoder.
 
 ## Consequences
 

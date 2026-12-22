@@ -34,7 +34,7 @@ is tagged **[F]**.
 | Authorship and location | Counted on the NEF files of raw.pixls.us and on my own | [makernote-and-metadata.md, sections 8.8 and 8.9](makernote-and-metadata.md#88-authorship), which give the counts |
 | The directories a file holds | Counted on the same kinds of file | [makernote-and-metadata.md, section 12](makernote-and-metadata.md#12-the-directories-a-file-holds) |
 | The XMP packet and the IPTC block | Counted on the NEF and NRW files of raw.pixls.us and on my own. Each property and dataset of IPTC Core is marked as observed on files or documented only. The tests check each sample's packet: its property count, its namespaces, its rating and its IPTC Core values. No committed or downloaded sample holds an IPTC block or an IPTC Core value, so the tests check those on files built in the tests | [The XMP and IPTC notes](../xmp-and-iptc.md), which give the counts; where the packet lies: [makernote-and-metadata.md, section 12.5](makernote-and-metadata.md#125-what-the-view-leaves-out) |
-| The raw data | Counted on the 289 NEF and NRW files of raw.pixls.us: the raw IFD's tags, the size and first bytes of the raw data, and the MakerNote's compression, size and black level tags. The 16 files of 14-bit samples in 16-bit words were decoded, and compared with LibRaw's output | [raw-data.md](raw-data.md#how-to-read-this-page) |
+| The raw data | Counted on the 289 NEF and NRW files of raw.pixls.us: the raw IFD's tags, the size and first bytes of the raw data, and the MakerNote's compression, size and black level tags. The 16 files of 14-bit samples in 16-bit words and the 192 of Huffman data were decoded, and compared with LibRaw's output | [raw-data.md](raw-data.md#how-to-read-this-page) |
 | The encrypted blocks and their decryption, LensData and ShotInfo: the lens's identifier and firmware, the roll, pitch and yaw, and a Z body's menu block with its diffraction compensation | Measured on the NEF and NRW files of raw.pixls.us and on my own, and Nikon's first key table also on the first bytes of Nikon JPEG files of Wikimedia Commons: each file's key, Nikon's two key tables, where each record starts to be encrypted, and each field's check; the menu block on the four pairs of body and firmware that files single out. The tests check each value on the CI set. The white balance multipliers are from the sources alone. | [makernote-and-metadata.md, sections 4 to 7](makernote-and-metadata.md#4-encrypted-blocks), and [section 12.4](makernote-and-metadata.md#124-the-encrypted-records) for what the files give; the tables: [key-tables.md](key-tables.md) |
 | The lens by name: the lens's maker and name, and its text to show | Each row of the table of lenses on files of my own, each lens stated by me, and its maker's page; the text built from the range compared with the model a Nikon body records, on the NEF and NRW files of raw.pixls.us and on my own. The tests check each sample's maker, name and text to show, and the table against the notes | [lens-names.md](../lens-names.md), which gives the rows, the identifiers with no name and the counts |
 | Nikon's menu settings by name | Each setting matched to a Nikon guide's item; each value counted on the NEF and NRW files of raw.pixls.us and, as counts only, on my own, and marked observed or documented only. The tests check each sample's list, by its length and three of its settings, and the code's tables against the settings page and the roles page | [menu-settings.md](menu-settings.md), which gives the settings, the values and the counts |
@@ -123,8 +123,8 @@ lists them with their SHA-256.
   - The tables are built into decoders; the file does not store them.
   - Each pixel is predicted from the pixel of the same color two columns to
     the left.
-  - A linearization curve in MakerNote 0x0096 maps the decoded values. Nikon's
-    "lossy" modes are that curve [S].
+  - A linearization curve in MakerNote 0x0096 maps the decoded values [F].
+    Nikon's "lossy" modes are that curve [S].
 - **HE and HE\*** (Z 9 and later) are a JPEG XS-based codec. JPEG XS is
   covered by a patent pool; whether it applies to HE is a legal question.
   LibRaw decodes HE files since its 202611 snapshot, but in no numbered
@@ -173,7 +173,7 @@ These pages restate algorithms in their own words, as prose, numbered
 steps, tables and formulas, never as another program's code or
 structure. They copy no code and no wholesale data tables. raw-files
 measures its decryption tables on files instead. The symbol lists of the
-six Huffman tables count as facts of the format, to be written here in the
+six Huffman tables count as facts of the format, written here in the
 notes' own form
 ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md)).
 Individual facts such as tag IDs, value meanings and per-body values are
