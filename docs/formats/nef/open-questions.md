@@ -15,10 +15,6 @@ affects, and test-data.md describes the sample set that would answer Part 2.
    Whether it may ever decode them is open: a decoder
    would touch the JPEG XS patent pool. That is a legal question, not an
    engineering one.
-2. **Byte-order mismatch in raw decoding.** Nikon software can leave a NEF
-   whose MakerNote byte order differs from the file's. Previews and
-   metadata tolerate it (Part 5); the question is whether to reject it for
-   raw decoding, as rawler does.
 
 ## 2. Facts to establish from sample files
 
@@ -133,38 +129,27 @@ checked.
 
 ### Raw data
 
-- **0x0096 version bytes.** The version bytes written by lossy type 1 bodies:
-  D1H, D1X, D70 and D2H are unconfirmed. Separately, which bodies write 0x49 or
-  0x58, and what the 2110 bytes before the seeds hold in those files.
-- **Predictor seed order.** dcraw and LibRaw give the four seeds of 0x0096
-  to the even row first, rawspeed and rawler to column 0 first. Read the
-  four seeds from samples; if they are always equal the question is moot
-  ([raw-data.md](raw-data.md)).
-- **NEFCompression 5 and 6.** Which bodies write them.
-- **NEFCompression 9.** Whether Z bodies write 9 for 12-bit uncompressed
-  files, or whether it comes only from Coolpix.
-- **NEFCompression on Z bodies.** Tag 0x0093 is absent from the Z 9 files,
-  the lossless one included (files 5146 to 5148), as the claim that Z bodies
-  keep the value in tag 0x0051 predicts; but the Z fc and the Z 30 write
-  0x0093, value 3, and no 0x0051 (files 8559, 5812), so reading the
-  compression on Z bodies must try both. Byte 10 of 0x0051, read as a u16
-  in the MakerNote's byte order, reads 3, 14 and 13 on files 5146 to 5148,
-  their lossless, HE\* and HE files
-  ([makernote-and-metadata.md](makernote-and-metadata.md#2-key-tags));
-  since all three MakerNotes are little-endian, those files do not tell
-  which byte order the sources mean ([raw-data.md](raw-data.md)).
+- **The samples inside each layout.** A decoded strip must confirm the
+  difference codes, the prediction and the curve's lookup. It must also
+  confirm the nibble and word order of the packed layouts
+  ([raw-data.md](raw-data.md#telling-the-layouts-apart)).
+- **The 0x44 0x40 curve.** Whether its anchors stand a quarter as far apart
+  as those of 0x44 0x20. The curves' sizes say so, and a decoded file would
+  confirm it ([raw-data.md](raw-data.md#the-curve)).
+- **The D1H's version bytes.** No public file is a compressed D1H one.
+- **What the 2110 bytes hold** before the seeds of the compressed D1X file
+  1785, and what the 0x008C blocks that start with 0x49 hold
+  ([raw-data.md](raw-data.md#the-0x008c-block)).
+- **NEFCompression 5.** Which bodies write it, and whether it is the
+  striped 12-bit layout. None of the 289 public files holds it.
+- **The byte order of 0x0051.** Which order the sources mean for its value
+  on a big-endian MakerNote. All 59 public files that hold it are
+  little-endian.
 - **Lossless debut.** Whether lossless compression first appeared on the
-  D3/D300.
-- **Curve sizes.** How Claff's encoding-table sizes relate to the stored
-  number of curve values N on bodies after 2009
-  ([raw-data.md](raw-data.md#the-curve)).
-- **D850 RAW M/S.** Confirmation at the byte level that these are a smaller
-  Bayer CFA with 12-bit lossless compression, and which Huffman table they use.
-  Also whether the Z 9 and the original Z 6/Z 7 write M/S NEF.
-- **BlackLevel.** Which body first wrote 0x003D BlackLevel, and its channel
-  order on any non-RGGB body that carries it.
-- **Z 7 header.** The byte order of a Z 7 TIFF header; the Z 6's is `II`
-  (file 3587). Their 12-bit packing is little-endian either way.
+  D3 and D300. Their files hold it. No public file of the D1, D2, D40 to
+  D80, D100 or D200 bodies does **[F]**, which does not prove that none can.
+- **Medium and small raws.** Which Huffman table they use, presumably the
+  12-bit lossless one, and whether the Z 9 writes them.
 - **sNEF.** A reference conversion for sNEF (D810, D4S), where implementations
   disagree.
 
@@ -225,6 +210,35 @@ details are in
 - **Crop area on recent bodies**: the D850, D780 and Z bodies write 0x0045
   CropArea, and it is the visible image inside the stored raw (files 1835,
   3827, 3587, 6887, 7808 to 7810, 5146 to 5148).
+
+These were settled by the 289 NEF and NRW files of raw.pixls.us, whose tags
+and strip sizes were read without decoding a sample
+([raw-data.md](raw-data.md#how-to-read-this-page)). The raw data page names
+the files:
+
+- **The version bytes of lossy type 1**: 0x44 0x10 on twelve bodies, the
+  D70 and D2H among them, and 0x44 0x58 on the D1X (file 1785)
+  ([raw-data.md](raw-data.md#version-bytes-by-generation)).
+- **Which bodies write 0x49 or 0x58**: only the D1X writes 0x58. No 0x0096
+  starts with 0x49, but most 0x008C blocks do
+  ([raw-data.md](raw-data.md#the-0x008c-block)).
+- **The order of the predictor seeds**: it changes nothing. The four are
+  equal in every Huffman file, 192 public ones and 1,345 of mine
+  ([raw-data.md](raw-data.md#disagreements-1)).
+- **NEFCompression 6 and 9**: ten bodies write 6 for 12-bit uncompressed
+  data, the Z 6 and Z 7 among them. Only the Coolpix P340 writes 9
+  ([raw-data.md](raw-data.md#nefcompression)).
+- **NEFCompression on Z bodies**: nine write it in 0x0051 and five in
+  0x0093, never both ([raw-data.md](raw-data.md#nefcompression)).
+- **Claff's encoding-table sizes**: they follow from the anchor at which
+  each curve's flat end starts ([raw-data.md](raw-data.md#the-curve)).
+- **The medium and small raws of the D850**: a smaller CFA image, 12-bit
+  and lossless. The D500, D6, Z 6 and Z 7 write them too
+  ([raw-data.md](raw-data.md#reduced-size-raws-on-later-bodies)).
+- **The black level's bodies and channel order**: 34 bodies write 0x003D.
+  All are RGGB and their four values are equal, so the order changes
+  nothing ([raw-data.md](raw-data.md#black-level)).
+- **The Z 7's byte order**: `II`, on all eight files (2788 to 2795).
 
 ## 5. Questions settled by a decision or by the code
 
@@ -302,7 +316,11 @@ raw-files has answered it; each names what did.
   so such a file gives the same previews and the same metadata as one
   whose orders agree, which the tests check on a MakerNote written in the
   other byte order ([tests/nef/main.rs](../../../tests/nef/main.rs)).
-  Whether raw decoding rejects it stays open in Part 1.
+- **Byte-order mismatch, for raw data**, once a question of Part 1: whether
+  to reject such a file, as rawler does. No rule is written for it. The two
+  orders are the same in each of the 289 public files and in each of 3,344
+  of mine. **[F]** So what the raw data of such a file looks like is not
+  known. A file that shows one reopens the question.
 - **The short-header layout**, a question of Part 2: whether to read the
   MakerNote that starts `Nikon\0\1\0`, written by the Coolpix E700 to
   E950, whose byte order the sources disagree on. raw-files reads it

@@ -3581,13 +3581,12 @@ MakerNote out of the critical path:
    record holds 0x000C's levels again, encrypted from byte 4
    ([section 4](#4-encrypted-blocks)). Every measured Z file records
    0x000C, so whether any Z body lacks it is still open. **[F]**
-4. **BlackLevel (0x003D) channel order.** Whether the four values are in
-   the fixed color order R, G1, G2, B or in CFA position order is not
-   established. LibRaw gives them in the first order, rawspeed and rawler
-   in the second. The two give the same black levels only on an RGGB
-   file. In rawspeed's camera list every non-RGGB Nikon is a
-   pre-2010 body, so there may be no practical difference, but which body
-   first wrote the tag is unknown. [S][7][8][9][17]
+4. **BlackLevel (0x003D) channel order.** Answered: it changes nothing.
+   LibRaw gives the four values by color, rawspeed and rawler by CFA
+   position [S][7][8][9]. All 159 public files that hold the tag are RGGB
+   files with four equal values
+   ([raw-data.md](raw-data.md#black-level)). **[F]** No public file of
+   a non-RGGB body in rawspeed's camera list holds it. [S][17] [F]
 5. **Bodies that write OffsetTimeOriginal.** Answered: the D850 and every
    later checked body. WorldTime agrees with it wherever both exist, and
    is taken to give the offset on the older bodies from the D300 on,
@@ -3610,8 +3609,9 @@ MakerNote out of the critical path:
    `II` on the Coolpix E5700 and P7800 and the Nikon 1 J1. The MakerNote's
    order equals the file's in every checked file. Readers must accept both
    `II` and `MM`. **[F]** [S][11]
-9. **Bodies that write NEFCompression 5 and 6.** Labels are known, bodies
-    are not.
+9. **Bodies that write NEFCompression 5 and 6.** Answered for 6: ten
+   bodies ([raw-data.md](raw-data.md#nefcompression)). No public file holds
+   5. **[F]**
 10. **The 0101 position.** Answered: ExifTool's offsets (70 to 82) hold
     the frame, the center, the area and the in-focus byte on the D5's
     live-view file: 5568x3712, (3077, 2427), 588x500, in focus (file 2218)
