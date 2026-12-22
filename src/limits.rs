@@ -43,6 +43,10 @@
 /// assert_eq!(limits.max_preview_bytes(), 32 * 1024 * 1024);
 /// assert_eq!(limits.max_ifds(), Limits::default().max_ifds());
 ///
+/// // A program on a small device refuses a raw image over 64 MiB.
+/// let limits = Limits::default().with_max_raw_image_bytes(64 * 1024 * 1024);
+/// assert_eq!(limits.max_raw_image_bytes(), 64 * 1024 * 1024);
+///
 /// // A JPEG stream may hold any number of fill bytes before a marker.
 /// let limits = Limits::default().with_max_jpeg_markers(65_536);
 /// assert_eq!(limits.max_jpeg_markers(), 65_536);
@@ -54,6 +58,7 @@ pub struct Limits {
     max_ifd_entries: u32,
     max_ifd_depth: u32,
     max_preview_bytes: u64,
+    max_raw_image_bytes: u64,
     max_value_bytes: u64,
     max_jpeg_markers: u32,
     max_xml_depth: u32,
@@ -68,6 +73,7 @@ impl Default for Limits {
             max_ifd_entries: 1_000,
             max_ifd_depth: 5,
             max_preview_bytes: 256 * 1024 * 1024,
+            max_raw_image_bytes: 512 * 1024 * 1024,
             max_value_bytes: 1024 * 1024,
             max_jpeg_markers: 1_024,
             max_xml_depth: 64,
@@ -92,6 +98,7 @@ impl Limits {
             max_ifd_entries: u32::MAX,
             max_ifd_depth: u32::MAX,
             max_preview_bytes: u64::MAX,
+            max_raw_image_bytes: u64::MAX,
             max_value_bytes: u64::MAX,
             max_jpeg_markers: u32::MAX,
             max_xml_depth: u32::MAX,
@@ -132,6 +139,16 @@ impl Limits {
     #[must_use]
     pub fn with_max_preview_bytes(mut self, n: u64) -> Self {
         self.max_preview_bytes = n;
+        self
+    }
+
+    /// Sets how many bytes the samples of a decoded raw image may take, in
+    /// place of the cap set before;
+    /// [`max_raw_image_bytes`](Self::max_raw_image_bytes) reads it and says
+    /// what counts.
+    #[must_use]
+    pub fn with_max_raw_image_bytes(mut self, n: u64) -> Self {
+        self.max_raw_image_bytes = n;
         self
     }
 
@@ -212,6 +229,20 @@ impl Limits {
     #[must_use]
     pub fn max_preview_bytes(&self) -> u64 {
         self.max_preview_bytes
+    }
+
+    /// How many bytes the samples of a decoded [`RawImage`](crate::RawImage)
+    /// may take at most.
+    ///
+    /// Each sample takes 2 bytes in memory, however few bits the file
+    /// stores it in. The samples of every plane count together.
+    ///
+    /// The default, 512 MiB, holds an image of 268 million samples. The
+    /// largest color filter array measured, from an ILCE-7RM5, is 9728 by
+    /// 6656 samples and takes 123.5 MiB.
+    #[must_use]
+    pub fn max_raw_image_bytes(&self) -> u64 {
+        self.max_raw_image_bytes
     }
 
     /// How many bytes the value of one entry may take at most, and the XMP
