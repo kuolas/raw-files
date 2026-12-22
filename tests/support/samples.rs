@@ -27,17 +27,18 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use raw_files::{
-    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, Bracketing,
-    Camera, CameraFile, ColorSpace, Contrast, DRangeOptimizer, Directory, DistortionCorrection,
-    DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType, FirmwareVersion, FlashControl,
-    FlashMode, FlashSource, FlashSync, FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode,
-    FocusOrigin, Format, GainControl, HdrExposureDifferential, HdrSmoothing, HdrStrength,
-    HighDynamicRange, HighIsoNoiseReduction, ImageArea, IptcCore, JpegCompression, JpegQuality,
-    LensCompensation, LensIdentifier, Make, MenuItem, MenuSettingOrigin, Metadata, MeteringMode,
-    Orientation, PictureControlValue, PictureStyle, Point, Preview, PreviewFormat, Rating,
-    Rational, RawCompression, RawImage, RawImageSize, ReleaseMode, Saturation, Scene,
-    SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational, Size, StabilizationMode,
-    VignetteControl, VignettingCorrection, WhiteBalanceMode,
+    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, BlackLevels,
+    Bracketing, Camera, CameraFile, CfaColor, ColorSpace, Contrast, DRangeOptimizer, Directory,
+    DistortionCorrection, DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType,
+    FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync, FluorescentLamp,
+    FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
+    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
+    ImageArea, IptcCore, JpegCompression, JpegQuality, LensCompensation, LensIdentifier, Make,
+    MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Mosaic, Orientation, PictureControlValue,
+    PictureStyle, Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImage,
+    RawImageSize, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness,
+    Shutter, SignedRational, Size, StabilizationMode, VignetteControl, VignettingCorrection,
+    WhiteBalanceMode,
 };
 
 /// The path of the sample file `name`, or `None`, with a note on stderr,
@@ -308,6 +309,10 @@ pub struct SampleMosaic {
     pub pattern: &'static str,
     /// Left, top, width and height.
     pub default_crop: Option<[u32; 4]>,
+    /// The four black levels to develop with, then as the file records them.
+    pub black_levels: Option<([f32; 4], [f32; 4])>,
+    /// The gains of red, green and blue.
+    pub gains: Option<[f32; 3]>,
     pub hash: u64,
     /// The samples out of range, those missing, and where the first is.
     pub damage: Option<(u64, u64, u64)>,
@@ -390,6 +395,7 @@ pub fn check_raw(expected: &SampleRaw) {
         [corner.x, corner.y, size.width, size.height]
     });
     assert_eq!(crop, expected.default_crop, "{label}: the crop");
+    check_levels(mosaic, expected, label);
     let damage = mosaic.damage().map(|damage| {
         (
             damage.out_of_range_samples(),
@@ -412,6 +418,29 @@ pub fn check_raw(expected: &SampleRaw) {
             "{label}: the image size"
         );
     }
+}
+
+/// Checks the levels and the gains of `mosaic`, the image of the file
+/// `label`. No file read so far gives a white level.
+fn check_levels(mosaic: &Mosaic, expected: &SampleMosaic, label: &str) {
+    let (levels, recorded) = expected.black_levels.unzip();
+    for (what, found, expected) in [
+        ("black levels", mosaic.black_levels(), levels),
+        ("recorded ones", mosaic.recorded_black_levels(), recorded),
+    ] {
+        let found = found.as_ref().map(BlackLevels::levels);
+        assert_eq!(
+            found,
+            expected.as_ref().map(<[f32; 4]>::as_slice),
+            "{label}: the {what}"
+        );
+    }
+    let gains = mosaic.white_balance_gains().map(|gains| {
+        [CfaColor::Red, CfaColor::Green, CfaColor::Blue].map(|color| gains.gain(color).unwrap())
+    });
+    assert_eq!(gains, expected.gains, "{label}: the gains");
+    let white = (mosaic.white_level(), mosaic.recorded_white_level());
+    assert_eq!(white, (None, None), "{label}: the white level");
 }
 
 /// The most files [`check_every`] checks at a time: each may hold a decoded

@@ -33,6 +33,8 @@
 //!   body's menus from the plain record 0x004E;
 //! - [`compression_block`] finds the block that says how the raw data is
 //!   compressed, when the raw data is read and never at open;
+//! - [`raw_levels`] reads the black level and the white balance's gains,
+//!   at the same time;
 //! - [`add_entries`](super::Reader::add_entries) lists both IFDs' entries
 //!   in the raw view, as the directories `MakerNote` and
 //!   `MakerNoteSub(0x0011)`.
@@ -56,6 +58,7 @@ mod menu_block;
 mod menu_settings;
 mod metadata;
 mod picture_control;
+mod raw_levels;
 mod settings;
 mod shot_info;
 #[cfg(test)]
@@ -128,6 +131,11 @@ const FLASH_TYPE: u16 = 0x0009;
 /// magenta to green. The oldest bodies write one, whose axis and sign no
 /// file shows.
 const FINE_TUNE_STEPS: u16 = 0x000B;
+
+/// The Nikon MakerNote tag that records the gains of the white balance as
+/// shot (WB_RBLevels): four RATIONALs, red, blue and two greens. The first
+/// green is 1 on every file, so the others are gains ([`raw_levels`]).
+const WB_RB_LEVELS: u16 = 0x000C;
 
 /// The Nikon MakerNote tag that records the ISO setting on the Coolpix
 /// bodies (ISOSelection), as ASCII text: `AUTO` for auto ISO, `MANUAL`
@@ -220,6 +228,11 @@ const HDR_INFO: u16 = 0x0035;
 /// mechanical shutter, records 0. The Z bodies, the D6, D780 and D850 and
 /// some Nikon 1 bodies write it.
 const MECHANICAL_SHUTTER_COUNT: u16 = 0x0037;
+
+/// The Nikon MakerNote tag that records the black level of the raw data
+/// (BlackLevel): four SHORTs, equal on every file, in the units of 14-bit
+/// samples also where the samples have 12 bits ([`raw_levels`]).
+const BLACK_LEVEL: u16 = 0x003D;
 
 /// The Nikon MakerNote tag that records the raw size the camera was set to
 /// (ImageSizeRAW): one SHORT, 1 large, 2 medium, 3 small. In a JPEG it
@@ -411,6 +424,8 @@ mod rules {
     pub(super) const FLASH_TYPE: Rule<Text> = Rule::new(super::FLASH_TYPE, ASCII);
     pub(super) const FINE_TUNE_STEPS: Held<[i16; 2]> =
         Held::new(super::FINE_TUNE_STEPS, &[FieldType::SShort]);
+    pub(super) const WB_RB_LEVELS: Rule<[Rational; 4]> =
+        Rule::new(super::WB_RB_LEVELS, &[FieldType::Rational]);
     pub(super) const ISO_SELECTION: Rule<Text> = Rule::new(super::ISO_SELECTION, ASCII);
     pub(super) const PREVIEW_IFD: Held<[u32; 1]> = Held::new(super::PREVIEW_IFD, LONG);
     pub(super) const FLASH_EXPOSURE_COMP: Held<[u8; 4]> =
@@ -433,6 +448,7 @@ mod rules {
     pub(super) const HDR_INFO: Rule<Vec<u8>> = Rule::new(super::HDR_INFO, &[FieldType::Undefined]);
     pub(super) const MECHANICAL_SHUTTER_COUNT: Held<[u32; 1]> =
         Held::new(super::MECHANICAL_SHUTTER_COUNT, LONG);
+    pub(super) const BLACK_LEVEL: Rule<[u32; 4]> = Rule::new(super::BLACK_LEVEL, SHORT);
     pub(super) const IMAGE_SIZE_RAW: Held<[u32; 1]> = Held::new(super::IMAGE_SIZE_RAW, SHORT);
     pub(super) const JPG_COMPRESSION: Held<[u32; 1]> = Held::new(super::JPG_COMPRESSION, SHORT);
     pub(super) const FINE_TUNE: Rule<[SignedRational; 2]> =

@@ -52,6 +52,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   Coolpix A write it, some of them as medium and small raws too. High
   Efficiency stays `Unsupported`. Where the codes end before the picture
   does, the image's damage counts the samples it lacks.
+- `CameraFile::read_raw_image` gives a Nikon mosaic its black level and its
+  white balance gains as shot. `Mosaic::black_levels` is on the samples'
+  scale, and `recorded_black_levels` holds the file's numbers, of 14-bit
+  units also at 12 bits. The Z bodies and the later DSLRs record a black
+  level, and nearly every body gains.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back.

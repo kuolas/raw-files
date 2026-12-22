@@ -289,7 +289,8 @@ a program needs to develop them. Under way for NEF and ARW files
 
 `CameraFile::read_raw_image` gives the samples as the file stores them,
 the border around the picture included, with their color filter pattern
-and the picture's rectangle. It decodes two layouts so far:
+and the picture's rectangle. A Nikon file's image also has the black level
+and the white balance gains the file records. It decodes two layouts so far:
 
 - Nikon's compressed raw, lossless and lossy;
 - samples of 14 bits in 16-bit words: the uncompressed raw of many Nikon
@@ -299,7 +300,8 @@ It will also give:
 
 - **The other layouts**: Sony's compressed raw and lossless tiles, and
   packed samples.
-- **The black and white levels, and the white balance as shot.**
+- **Sony's black and white levels and white balance as shot**, and a level
+  for Nikon's bodies that record none.
 - **A balanced mosaic**, for a program that demosaics for itself.
 - **Nikon's small raw and Sony's lossless medium and small raws as
   YCbCr**, which the camera has already demosaiced.

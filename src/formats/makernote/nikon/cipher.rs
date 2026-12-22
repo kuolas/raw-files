@@ -391,12 +391,12 @@ pub(in crate::formats) enum Encryption {
 /// Coolpix bodies' ShotInfo.
 ///
 /// The table is written from the NEF notes alone. They give
-/// ColorBalance's start at 0205 from the sources they cite, and no file
-/// confirms it: its one public file records no white balance levels to
-/// compare. At 0601 and 0800 to 0803 no source gives a start, and at 0225
-/// to 0228 the files contradict the one the sources give. The notes
-/// measured these on files: 284 at 0601, and 4 at 0225 to 0228 and 0800 to
-/// 0803.
+/// ColorBalance's start at 0205 from the sources they cite, and the one
+/// public file confirms it: decrypted from there, the record holds the
+/// gains the file's own picture was made with. At 0601 and 0800 to 0803 no
+/// source gives a start, and at 0225 to 0228 the files contradict the one
+/// the sources give. The notes measured these on files: 284 at 0601, and 4
+/// at 0225 to 0228 and 0800 to 0803.
 pub(in crate::formats) fn encryption(tag: u16, record: &[u8]) -> Option<Encryption> {
     if !is_record(tag) {
         return None;

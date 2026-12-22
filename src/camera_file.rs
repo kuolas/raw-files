@@ -492,9 +492,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   each starts with. The key was found when the file was opened, from
     ///   the file: from its serial number and shutter count, through two
     ///   tables measured on files, or from values the file records in the
-    ///   clear and the record repeats. ColorBalance's version 0205 is
-    ///   decrypted from the byte the published documentation gives, which
-    ///   no file has confirmed.
+    ///   clear and the record repeats.
     ///
     /// The same holds in a JPEG file's MakerNote. Nothing marks such an
     /// entry among the [`entries`](Self::entries): this read tells which
@@ -652,8 +650,22 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   DSLRs and Sony bodies write it, and the DSC-R1 in its SR2 files.
     ///
     /// The image is a [`Mosaic`](crate::Mosaic) with its pattern, and with
-    /// the place of the picture when the file records one. Its levels and
-    /// its gains are `None`: they are not read yet.
+    /// what else the file records of it:
+    ///
+    /// - **The place of the picture**, when the file records one.
+    /// - **The black level** of a Nikon body that writes BlackLevel in its
+    ///   MakerNote (tag 0x003D). The D750, D7200 and D850 and the Z bodies
+    ///   do, and the D600, D800 and D7100 do not. The recorded number is on
+    ///   the scale of 14-bit samples, whatever the file's depth. So in a file
+    ///   of 12 bits, the level to develop with is a quarter of it.
+    /// - **The gains of the white balance as shot**, of nearly every Nikon
+    ///   body. They come from the MakerNote's WB_RBLevels (tag 0x000C), or
+    ///   from its ColorBalance (0x0097) on the D2H, D50, D70 and D70s, which
+    ///   write no WB_RBLevels.
+    ///
+    /// No NEF file is known to record a white level. The levels and the gains
+    /// of a Sony file are `None`: they are not read yet. A value that is
+    /// damaged or out of range is `None` too, and costs nothing else.
     ///
     /// The image holds every sample that decoded soundly. A damaged file may
     /// give one with samples that did not, which

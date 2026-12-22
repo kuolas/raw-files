@@ -228,7 +228,7 @@ fn private_ifd<R: Read + Seek>(
 ///
 /// `Io` when the reader fails.
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
-    parse_tiff::<sony::MakerNote, R>(src, tree, limits, Some(private_ifd), |_| Maker::Sony)
+    parse_tiff::<sony::MakerNote, R>(src, tree, limits, Some(private_ifd), |_, _| Maker::Sony)
 }
 
 #[cfg(test)]

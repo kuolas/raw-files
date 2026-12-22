@@ -179,7 +179,7 @@ impl Mosaic {
     }
 
     /// The black level to develop with, on the samples' scale. `None` when
-    /// it is not known.
+    /// it is not known, as when the recorded one is above every sample.
     #[must_use]
     pub fn black_levels(&self) -> Option<BlackLevels> {
         self.black_levels.as_deref().copied()
@@ -208,7 +208,8 @@ impl Mosaic {
     }
 
     /// The gains that balance the colors as the camera would have, for the
-    /// picture as shot. `None` when the file records none.
+    /// picture as shot. `None` when the file records none, or records numbers
+    /// that are not its raw data's gains.
     ///
     /// They have a gain for every color of the [`pattern`](Self::pattern).
     /// Those read from a file have green's at 1.0.
