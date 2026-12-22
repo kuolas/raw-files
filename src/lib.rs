@@ -77,8 +77,8 @@
 //!   variant holds. [`HighDynamicRange`] has no `name()`, since it holds
 //!   several values.
 //! - **A small value with one text form** prints it: a [`Size`], a
-//!   [`Point`], a [`Rectangle`], a [`DateTime`], a [`Directory`] and an
-//!   [`IimKey`]. A [`Rational`] and a [`SignedRational`] print as the file stores them,
+//!   [`Point`], a [`Rectangle`], a [`CfaPattern`], a [`DateTime`], a
+//!   [`Directory`] and an [`IimKey`]. A [`Rational`] and a [`SignedRational`] print as the file stores them,
 //!   such as `10/3200`. An exposure time prints as a person reads it, such
 //!   as `1/320 s`, through [`Rational::display_exposure_time`], and a
 //!   number of EV through `display_ev` on either fraction: with its sign,
@@ -641,6 +641,7 @@ pub use options::Options;
 pub use orientation::Orientation;
 pub use preview::{Preview, PreviewFormat};
 pub use rational::{EvDisplay, ExposureTimeDisplay, Rational, SignedRational};
+pub use raw_image::cfa_pattern::{CfaColor, CfaPattern};
 pub use raw_image::plane::Plane;
 pub use raw_image::samples::Samples;
 pub use value_error::ValueError;
