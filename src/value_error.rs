@@ -124,6 +124,21 @@ pub enum ValueError {
     WhiteBalanceGainOutOfRange,
     /// The damage counts no sample, which is no damage.
     NoDamagedSamples,
+    /// The bit depth is not 1 to 16.
+    BitDepthOutOfRange,
+    /// A sample does not fit in the bit depth: it is 2 to that power, or
+    /// more.
+    SampleAboveBitDepth,
+    /// A side of the crop is zero.
+    ZeroCropSide,
+    /// The crop does not lie inside the grid.
+    CropOffGrid,
+    /// The white level is zero, below zero, infinite or not a number.
+    WhiteLevelOutOfRange,
+    /// The white balance gains have none for a color of the pattern.
+    NoGainForColor,
+    /// The damage counts more samples than the image holds.
+    DamagedSamplesOutOfRange,
 }
 
 impl fmt::Display for ValueError {
@@ -174,6 +189,13 @@ impl fmt::Display for ValueError {
                 "a white balance gain is not a finite number above zero"
             }
             Self::NoDamagedSamples => "the damage counts no sample",
+            Self::BitDepthOutOfRange => "the bit depth is not 1 to 16",
+            Self::SampleAboveBitDepth => "a sample does not fit in the bit depth",
+            Self::ZeroCropSide => "a side of the crop is zero",
+            Self::CropOffGrid => "the crop does not lie inside the grid",
+            Self::WhiteLevelOutOfRange => "the white level is not a finite number above zero",
+            Self::NoGainForColor => "the white balance gains have none for a color of the pattern",
+            Self::DamagedSamplesOutOfRange => "the damage counts more samples than the image holds",
         })
     }
 }

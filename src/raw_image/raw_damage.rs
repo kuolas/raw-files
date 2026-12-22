@@ -97,6 +97,19 @@ impl RawDamage {
     pub fn offset(&self) -> Option<u64> {
         self.offset
     }
+
+    /// Checks that an image of `held` samples can have this damage.
+    ///
+    /// # Errors
+    ///
+    /// [`DamagedSamplesOutOfRange`](ValueError::DamagedSamplesOutOfRange).
+    pub(super) fn check_samples(&self, held: u64) -> Result<(), ValueError> {
+        let damaged = self.out_of_range_samples.checked_add(self.missing_samples);
+        if damaged.is_none_or(|damaged| damaged > held) {
+            return Err(ValueError::DamagedSamplesOutOfRange);
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

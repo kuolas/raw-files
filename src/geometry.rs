@@ -194,6 +194,19 @@ pub struct Rectangle {
     pub size: Size,
 }
 
+impl Rectangle {
+    /// Whether every place of this rectangle lies in a grid of `grid`,
+    /// whose own top-left corner is at (0, 0).
+    ///
+    /// The sums are of two `u32`s, which a `u64` always holds.
+    pub(crate) fn fits_inside(self, grid: Size) -> bool {
+        let Self { top_left, size } = self;
+        let right = u64::from(top_left.x) + u64::from(size.width);
+        let bottom = u64::from(top_left.y) + u64::from(size.height);
+        right <= u64::from(grid.width) && bottom <= u64::from(grid.height)
+    }
+}
+
 impl fmt::Display for Rectangle {
     /// Writes the size, then the corner: `8640x5760 at (12, 12)`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

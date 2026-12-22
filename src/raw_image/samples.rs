@@ -91,6 +91,30 @@ impl Samples {
         }
         Ok(())
     }
+
+    /// Checks that every sample is below 2 to the power of `bit_depth`.
+    ///
+    /// # Errors
+    ///
+    /// [`BitDepthOutOfRange`](ValueError::BitDepthOutOfRange), then
+    /// [`SampleAboveBitDepth`](ValueError::SampleAboveBitDepth).
+    pub(super) fn check_bit_depth(&self, bit_depth: u32) -> Result<(), ValueError> {
+        if !(1..=u16::BITS).contains(&bit_depth) {
+            return Err(ValueError::BitDepthOutOfRange);
+        }
+        match self {
+            Self::U16(samples) => {
+                // A bit set in any sample is set in them all joined by OR,
+                // so one test at the end is enough. It is several times
+                // faster than one a sample, on millions of samples.
+                let bits = samples.iter().fold(0, |bits, sample| bits | sample);
+                if u32::from(bits) >> bit_depth != 0 {
+                    return Err(ValueError::SampleAboveBitDepth);
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 impl fmt::Debug for Samples {

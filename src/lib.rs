@@ -643,6 +643,7 @@ pub use preview::{Preview, PreviewFormat};
 pub use rational::{EvDisplay, ExposureTimeDisplay, Rational, SignedRational};
 pub use raw_image::black_levels::BlackLevels;
 pub use raw_image::cfa_pattern::{CfaColor, CfaPattern};
+pub use raw_image::mosaic::Mosaic;
 pub use raw_image::plane::Plane;
 pub use raw_image::raw_damage::RawDamage;
 pub use raw_image::samples::Samples;
