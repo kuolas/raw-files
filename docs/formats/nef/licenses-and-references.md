@@ -162,7 +162,6 @@ So the working rules are:
 3. Prefer to confirm a fact against a sample file over trusting any single
    implementation. Implementations disagree with each other in places, and
    a sample file settles which is right:
-   - what a value past the curve's end decodes to;
    - the curve of the lossy files with version bytes 0x44 0x40;
    - the key of a serial number that holds letters.
 4. Never paste code, comments or tables from a GPL or LGPL source.

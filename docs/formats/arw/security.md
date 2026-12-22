@@ -398,8 +398,10 @@ A10. **Tone-curve bounds and values above 14 bits (when relevant).** Require
 A11. **ARW1 range (when relevant).** The A100, and at least the DSLR-A200,
      store a column-major running-sum stream (files 2346 and 2271 decode
      with no range violation). **[F]** Keep the running sum in 0 to 4095 at
-     every step and treat a violation as an error; cap the code category
-     at 12; write only rows below the image height, because the stream
+     every step. A value outside takes the nearest value inside and is
+     counted
+     ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+     Cap the code category at 12; write only rows below the image height, because the stream
      covers more rows than the image. Evidence: rawspeed fa488def.
 
 A12. **Lossless tiles: count, geometry and order (when relevant).** Require

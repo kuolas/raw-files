@@ -9,20 +9,16 @@ affects, and test-data.md describes the sample set that would answer Part 2.
 
 ## 1. Decisions for the maintainers
 
-1. **HE / HE\*.** The recommendation is to detect these files and return an
-   "unsupported" error ([raw-data.md](raw-data.md)). Implementing a decoder
+1. **Decoding HE / HE\*.** raw-files refuses these files with an
+   "unsupported" error
+   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+   Whether it may ever decode them is open: a decoder
    would touch the JPEG XS patent pool. That is a legal question, not an
    engineering one.
 2. **Byte-order mismatch in raw decoding.** Nikon software can leave a NEF
    whose MakerNote byte order differs from the file's. Previews and
    metadata tolerate it (Part 5); the question is whether to reject it for
    raw decoding, as rawler does.
-3. **Strictness on corrupt data.** Implementations differ in three places
-   ([raw-data.md](raw-data.md)):
-   - what a value past the curve's end decodes to;
-   - whether a curve whose anchor points do not tile the range decodes at
-     all;
-   - whether a truncated bitstream gives an error or zero-filled rows.
 
 ## 2. Facts to establish from sample files
 
@@ -243,6 +239,14 @@ raw-files has answered it; each names what did.
   is then written from the notes
   ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md),
   [licenses-and-references.md](licenses-and-references.md#42-the-tables-a-decoder-needs)).
+- **Corrupt raw data** ([raw-data.md](raw-data.md)). The readers differ
+  on three cases, and raw-files decides each
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)):
+  - a value past the curve's end takes the curve's last value and is
+    counted;
+  - a curve whose anchor points do not tile the range is an error;
+  - a bitstream that ends early keeps the samples decoded so far. The rest
+    are zero and counted.
 - **The MakerNote cipher's two tables**
   ([makernote-and-metadata.md](makernote-and-metadata.md#5-the-decryption-algorithm)):
   raw-files measures its own on files. Each file states its key in the
@@ -275,7 +279,10 @@ raw-files has answered it; each names what did.
   records nowhere or where highlights clip below the white level a tag
   records, counts as a fact the file holds, a fact of the format. It is
   derived from sample files of the body and recorded in the format notes
-  with the file and the method, tagged **[F]**. It is never transcribed
+  with the file and the method, tagged **[F]**. Until a crop is measured, a
+  body that records none gives none
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+  Such a fact is never transcribed
   from another project's per-body table: the values the raw data notes
   quote from other decoders are there to be checked against the samples.
   The decision to measure per-body tables in the project leaves such

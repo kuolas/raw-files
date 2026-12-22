@@ -610,9 +610,10 @@ The D4S and D810 "RAW S" files store YCbCr, not CFA data. [21] **[S]**
 | LibRaw | averaged with the next pair; can be disabled | BT.601 (1.402 for Cr to R); luma normalized by 2549; chroma forced neutral near the top of the range | an empirical curve | marked as already applied [3][5] **[S]** |
 | RawDigger analysis | shared per pair | sYCC (BT.601), 2048 midpoint | about gamma 2; suggests deriving a curve from paired captures | applied in-camera in the linear domain [21] **[S]** |
 
-No implementation has ground truth. Expose sNEF as a three-channel,
-non-CFA, already white-balanced, non-linear image, with the raw YCbCr
-samples available and any RGB conversion documented as an approximation.
+No implementation has ground truth. Expose sNEF as a non-CFA, already
+white-balanced, non-linear image: three planes of YCbCr samples as stored,
+with no RGB conversion
+([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 W must be even (rawspeed also requires W ≥ 6), and the last pair needs an
 edge rule because averaging looks one pair ahead. [11] **[S]**, policy
 **[I]**
@@ -786,9 +787,11 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
   example D3 and D700 by 4 with a left margin of 2, D600 and D800 by 46, D4
   and Df by 52) [1][7] **[S]**; rawspeed has similar crops, and none for
   most Z bodies (Z 9: 12 columns) [13] **[S]**.
-- NEF has no equivalent of DNG's DefaultCrop: crop comes from 0x0045 or,
-  on a body that writes none, from trims derived from sample files of the
-  body, never from another decoder's table
+- NEF has no equivalent of DNG's DefaultCrop: the crop comes from 0x0045.
+  A body that writes none gives no crop
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+  Trims for such a body would be derived from its sample files, never from
+  another decoder's table
   ([open-questions.md](open-questions.md#5-questions-settled-by-a-decision-or-by-the-code)).
 
 ### White balance
@@ -827,8 +830,10 @@ full history is in [security.md](security.md).
    class: CVE-2017-6890 (`foveon_load_camf()` in the separate
    LibRaw-demosaic-pack-GPL2 add-on, before 0.18.2) and CVE-2020-35531
    (`get_huffman_diff()` in `x3f_utils_patched.cpp`, Sigma X3F). [42] **[S]**
-7. **End of data.** A bitstream that ends mid-image is either an error or
-   zero-filled with a flag; pick one and document it. Never panic.
+7. **End of data.** A bitstream that ends mid-image keeps the samples
+   decoded so far. The rest are zero, and the image reports them as missing
+   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+   Never panic.
 8. **Predictor and lookup.** Wrapping or checked arithmetic; count range
    violations instead of failing; clamp the curve index to the curve's
    length.
@@ -868,7 +873,8 @@ For the raw sensor data capability: **[I]**
 - **Data tables.** Write the Huffman symbol lists into these notes first,
   and check them on files
   ([ADR027](../../architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md));
-  derive black and white levels, CFA phases and crops from sample files.
+  derive black and white levels and CFA phases from sample files. A body
+  that records no crop gives none.
 - **Byte order.** Tolerate a TIFF/MakerNote mismatch rather than rejecting
   the file as rawler does, unless the project decides otherwise.
 - **Tests.** One sample per layout row above, plus truncated and corrupted
@@ -902,9 +908,8 @@ These are also tracked in [open-questions.md](open-questions.md).
   N on bodies after 2009.
 - **Lossless debut**: whether lossless compression first appeared on the
   D3/D300.
-- **Implementation conflicts** to settle with samples: the curve-index
-  limit, the 0x44 0x40 curve, the end-of-data policy, and the sNEF
-  conversion.
+- **Implementation conflicts** to settle with samples: the 0x44 0x40
+  curve and the sNEF conversion.
 - **HE/HE\***: whether any work on it is ever in scope (a legal question).
 
 ## Sources
