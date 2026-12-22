@@ -2,12 +2,12 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 13, 2026-12-19
+- Revision: 14, 2026-12-22
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
   walk's cap #144; pixels as previews #302; changed defaults #308; the
   lists of strips read #312; a record's text and order, which values are
-  records and how one grows #343
+  records and how one grows #343; no `unstable` feature #364
 
 ## Context
 
@@ -162,9 +162,9 @@ file or a picture file, a JPEG or a TIFF picture
   follows from the file's own length is no cap. The lists of strips
   read for previews of pixels while one file opens add up to at most
   that length, which a sound file does not reach.
-- raw-files stays **one crate**. The raw-data and development APIs arrive
-  behind an `unstable` Cargo feature, outside the compatibility promise,
-  until an application has used them.
+- raw-files stays **one crate**. The raw-data and development APIs are a
+  normal part of it, with no Cargo feature in front of them. Whether a
+  part of the API needs one is decided when 1.0 is planned.
 
 The first release has this surface:
 
@@ -231,6 +231,11 @@ Rejected:
 - **Several crates**, such as one for containers and one for decoding.
   They would turn internal boundaries into public ones before those
   boundaries have settled.
+- **An `unstable` Cargo feature in front of the raw-data and development
+  APIs**, as before, until an application has used them. A caller would
+  turn a feature on to reach the raw data, and the tests, the
+  documentation and CI would run with it and without it. Before 1.0 a
+  minor release may break the API in any case.
 - **`Option` from every constructor**, as before. It cannot say which
   rule refused a value, and after 1.0 a reason could not be added.
 - **`Result` for the focus types alone.** `?` cannot mix `Option` and
@@ -297,7 +302,5 @@ Rejected:
   exists.
 - Before 1.0, a minor release may still break the API; `#[non_exhaustive]`
   and getters keep most additions from needing to.
-- The `unstable` APIs carry no compatibility promise; a program using them
-  pins an exact version of raw-files.
 - Buffering is raw-files' job: the block cache is tuned on real files, and
   a caller's own buffering only adds a copy.
