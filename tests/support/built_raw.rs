@@ -13,7 +13,7 @@
 //! - The SubIFD is the raw data's, with its strips.
 //! - The Exif IFD holds a MakerNote, a bare IFD: Nikon's headerless layout,
 //!   and Sony's without a header. Nikon's holds the CropArea a test asks
-//!   for.
+//!   for, and what says how compressed raw data is to be read.
 //!
 //! The strips lie in the file last row first, with a gap between them, so
 //! that a reader that ignores a strip's own offset gives wrong samples.
@@ -21,7 +21,16 @@
 use super::tiff_builder::{IfdId, Order, TiffBuilder};
 
 /// Where the first of the strips' places in the file is, past every IFD.
-const STRIPS_AT: u64 = 2048;
+pub const STRIPS_AT: u64 = 2048;
+
+/// The same in a file with blocks in its MakerNote, the longest of which
+/// takes over 3 KiB.
+pub const COMPRESSED_AT: u64 = 8192;
+
+/// The MakerNote's tags for the block that says how Nikon's raw data is
+/// compressed: ContrastCurve and NEFLinearizationTable.
+pub const CONTRAST_CURVE: u16 = 0x008C;
+pub const LINEARIZATION_TABLE: u16 = 0x0096;
 
 /// The bytes between two strips.
 const GAP: u64 = 6;
@@ -61,6 +70,11 @@ pub struct RawFile {
     /// The size of a second color filter array, in a SubIFD of its own and
     /// marked as a reduced copy, as the Z 6, Z 7 and Z 50 keep one.
     pub reduced_copy: Option<(u32, u32)>,
+    /// BitsPerSample.
+    pub bits: u16,
+    /// UNDEFINED values of the MakerNote, each by its tag. With one or more,
+    /// Compression is Nikon's own.
+    pub blocks: Vec<(u16, Vec<u8>)>,
 }
 
 impl RawFile {
@@ -73,6 +87,24 @@ impl RawFile {
             size,
             strips,
             reduced_copy: None,
+            bits: 14,
+            blocks: Vec::new(),
+        }
+    }
+
+    /// A Nikon file of compressed raw data in one strip, at `bits` bits, that
+    /// `block` says how to read.
+    pub fn nikon_compressed(
+        order: Order,
+        size: (u32, u32),
+        bits: u16,
+        strip: Vec<u8>,
+        block: Vec<u8>,
+    ) -> Self {
+        Self {
+            bits,
+            blocks: vec![(LINEARIZATION_TABLE, block)],
+            ..Self::nikon(order, size, vec![strip])
         }
     }
 
@@ -85,6 +117,8 @@ impl RawFile {
             size,
             strips,
             reduced_copy: None,
+            bits: 14,
+            blocks: Vec::new(),
         }
     }
 
@@ -128,6 +162,9 @@ impl RawFile {
                 if let Some(crop) = crop_area {
                     builder.short(makernote, 0x0045, &crop);
                 }
+                for (tag, block) in &self.blocks {
+                    builder.undefined(makernote, *tag, block);
+                }
             }
             MadeBy::Sony => {
                 builder.short(makernote, 0xB001, &[388]);
@@ -136,7 +173,11 @@ impl RawFile {
 
         // The last strip first in the file.
         let mut offsets = vec![0; self.strips.len()];
-        let mut at = STRIPS_AT;
+        let (mut at, compression) = if self.blocks.is_empty() {
+            (STRIPS_AT, 1)
+        } else {
+            (COMPRESSED_AT, 34713)
+        };
         for (offset, strip) in offsets.iter_mut().zip(&self.strips).rev() {
             builder.blob_at(at, strip);
             *offset = u32::try_from(at).unwrap();
@@ -151,8 +192,8 @@ impl RawFile {
             .long(raw, 0x00FE, &[0])
             .long(raw, IMAGE_WIDTH, &[self.size.0])
             .long(raw, IMAGE_LENGTH, &[self.size.1])
-            .short(raw, BITS_PER_SAMPLE, &[14])
-            .short(raw, COMPRESSION, &[1])
+            .short(raw, BITS_PER_SAMPLE, &[self.bits])
+            .short(raw, COMPRESSION, &[compression])
             .short(raw, PHOTOMETRIC_INTERPRETATION, &[32803])
             .long(raw, STRIP_OFFSETS, &offsets)
             .short(raw, SAMPLES_PER_PIXEL, &[1])

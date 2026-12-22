@@ -110,24 +110,21 @@ impl RawTally {
 
 #[test]
 fn each_file_counts_under_one_outcome() {
-    use crate::support::built_raw::{COMPRESSION, RawFile};
+    use crate::support::built_raw::RawFile;
     use crate::support::tiff_builder::Order;
 
     let words = |samples: [u8; 16]| RawFile::sony((4, 2), vec![samples.to_vec()]);
     let sound = words([1; 16]);
     let mut high = [1; 16];
     high[15] = 0xFF;
-    let compressed = RawFile::nikon(Order::Big, (4, 2), vec![vec![0; 11]]);
+    // 1.5 bytes a sample, a layout that is not decoded.
+    let packed = RawFile::nikon(Order::Big, (4, 2), vec![vec![0; 12]]);
     let whole = sound.build();
     let mut tally = RawTally::default();
     for bytes in [
         &whole[..],
         &words(high).build(),
-        &compressed.build_with(|builder, raw| {
-            builder
-                .remove(raw, COMPRESSION)
-                .short(raw, COMPRESSION, &[34713]);
-        }),
+        &packed.build(),
         // Its strip runs past the end of the file.
         &whole[..whole.len() - 1],
         &crate::support::jpeg_stub::stub((16, 8)),
@@ -143,8 +140,8 @@ fn each_file_counts_under_one_outcome() {
             "files with no raw data: 1\n\
              raw data decoded: 1\n  1: {label}\n\
              raw data decoded with damage: 1\n  1: {label}\n\
-             raw data not decoded: 1\n  1: the raw data is compressed with \
-             Nikon's Huffman codes, which this version does not decode\n\
+             raw data not decoded: 1\n  1: the raw data is 12-bit samples \
+             in 1.5 bytes each, which this version does not decode\n\
              raw data not read, by kind of error: 1\n  1: malformed file\n\
              raw images whose size or crop is not the metadata's: 0\n"
         )

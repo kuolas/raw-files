@@ -4,8 +4,9 @@
 //!
 //! raw-files reads Nikon NEF and Sony ARW raw files, and the JPEG and TIFF
 //! pictures cameras write. It gives their previews, their metadata and where
-//! the camera focused. Of the raw sensor data, it decodes uncompressed
-//! 14-bit samples in 16-bit words, and no other layout yet. The
+//! the camera focused. Of the raw sensor data, it decodes Nikon's
+//! compressed NEF, lossless and lossy, and uncompressed 14-bit samples in
+//! 16-bit words, and no other layout yet. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
 //! [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md)

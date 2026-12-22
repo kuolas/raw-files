@@ -31,6 +31,8 @@
 //!   through that key;
 //! - [`menu_settings`](mod@menu_settings) reads the settings of the
 //!   body's menus from the plain record 0x004E;
+//! - [`compression_block`] finds the block that says how the raw data is
+//!   compressed, when the raw data is read and never at open;
 //! - [`add_entries`](super::Reader::add_entries) lists both IFDs' entries
 //!   in the raw view, as the directories `MakerNote` and
 //!   `MakerNoteSub(0x0011)`.
@@ -47,6 +49,7 @@
 mod af_info2;
 mod block;
 pub(in crate::formats) mod cipher;
+pub(in crate::formats) mod compression_block;
 mod crop;
 mod lens_data;
 mod menu_block;
@@ -309,6 +312,12 @@ const COOLPIX_SCENE_MODE: u16 = 0x008F;
 /// after the version at most versions ([`cipher`]).
 const SHOT_INFO: u16 = 0x0091;
 
+/// The Nikon MakerNote tag that records a tone curve (ContrastCurve): an
+/// UNDEFINED value that starts with two version bytes. On the compressed
+/// D1X alone, it holds instead what [`LINEARIZATION_TABLE`] holds on other
+/// bodies ([`compression_block`]).
+const CONTRAST_CURVE: u16 = 0x008C;
+
 /// The Nikon MakerNote tag that records how the raw data is compressed
 /// (NEFCompression): one SHORT, a code of Nikon's own. The bodies before
 /// the Z bodies write it, and the Z fc and the Z 30; the other Z bodies
@@ -319,6 +328,12 @@ const NEF_COMPRESSION: u16 = 0x0093;
 /// reduction ran on the picture (NoiseReduction): ASCII text, `FPNR`
 /// where it ran and `OFF` where it did not.
 const NOISE_REDUCTION: u16 = 0x0095;
+
+/// The Nikon MakerNote tag that holds what the decoder of compressed raw
+/// data needs (NEFLinearizationTable): an UNDEFINED value
+/// ([`compression_block`]). It starts with two version bytes. Then come the
+/// first values and a curve.
+const LINEARIZATION_TABLE: u16 = 0x0096;
 
 /// The Nikon MakerNote tag that records the white balance's levels and
 /// more of the color (ColorBalance): an UNDEFINED record that starts with
@@ -438,7 +453,11 @@ mod rules {
     pub(super) const HIGH_ISO_NOISE_REDUCTION: Held<[u32; 1]> =
         Held::new(super::HIGH_ISO_NOISE_REDUCTION, SHORT);
     pub(super) const AF_INFO2: Rule<Vec<u8>> = Rule::new(super::AF_INFO2, &[FieldType::Undefined]);
+    pub(super) const CONTRAST_CURVE: Rule<Vec<u8>> =
+        Rule::new(super::CONTRAST_CURVE, &[FieldType::Undefined]);
     pub(super) const NEF_COMPRESSION: Held<[u32; 1]> = Held::new(super::NEF_COMPRESSION, SHORT);
+    pub(super) const LINEARIZATION_TABLE: Rule<Vec<u8>> =
+        Rule::new(super::LINEARIZATION_TABLE, &[FieldType::Undefined]);
     pub(super) const NOISE_REDUCTION: Rule<Text> = Rule::new(super::NOISE_REDUCTION, ASCII);
     pub(super) const LENS_DATA: Rule<Vec<u8>> =
         Rule::new(super::LENS_DATA, &[FieldType::Undefined, FieldType::Byte]);

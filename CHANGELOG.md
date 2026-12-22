@@ -47,6 +47,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   16-bit words, of NEF, ARW and SR2 files, with their pattern and the place
   of the picture. Any other layout is `Unsupported`, and the error's text
   names it. The previews and the metadata of such a file still read.
+- `CameraFile::read_raw_image` decodes Nikon's compressed raw data, lossless
+  and lossy, at 12 and 14 bits. Nikon's DSLRs, Nikon 1 and Z bodies and the
+  Coolpix A write it, some of them as medium and small raws too. High
+  Efficiency stays `Unsupported`. Where the codes end before the picture
+  does, the image's damage counts the samples it lacks.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back.
