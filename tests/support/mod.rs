@@ -17,6 +17,7 @@ pub mod jpeg_builder;
 pub mod jpeg_files;
 pub mod jpeg_stub;
 pub mod nef;
+pub mod nikon_codes;
 pub mod nikon_tiff;
 pub mod samples;
 pub mod tiff_builder;

@@ -18,7 +18,7 @@ use crate::ValueError;
 ///   value the file's layout cannot hold, and given the nearest value it
 ///   can;
 /// - [`missing_samples`](Self::missing_samples): not decoded, and left
-///   zero, such as those past the end of a file that was cut short.
+///   zero, such as those a camera left out at the end of its data.
 ///
 /// It is `Clone` and not `Copy`, since it may gain a list of the places.
 /// There is no `Default`: damage to no sample is none, and

@@ -76,7 +76,6 @@ fn a_picture_holds_no_raw_data() {
 fn a_nikon_layout_that_is_not_decoded_is_refused_by_its_name() {
     // The compression, the size of the strip and the name.
     for (compression, len, name) in [
-        (34713, 123, "compressed with Nikon's Huffman codes"),
         (34713, 20 * 4 * 3 / 2, "12-bit samples in 1.5 bytes each"),
         (1, 20 * 4 * 3 / 2, "12-bit samples in 1.5 bytes each"),
         (34713, 48 * 4, "14-bit samples in rows padded to 16 bytes"),

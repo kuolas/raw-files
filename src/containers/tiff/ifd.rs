@@ -424,6 +424,25 @@ impl Ifd {
         Ok(Some(values))
     }
 
+    /// The bytes of the tag `rule` names, when its entry has one of the
+    /// rule's types; `None` when the tag is missing or has another type.
+    ///
+    /// For a value the caller cannot go on without, whose cap is then the
+    /// caller's error. [`get`](Self::get) reads by the same rule, and takes
+    /// a value over the cap for a missing one.
+    ///
+    /// # Errors
+    ///
+    /// As for [`u32s`](Self::u32s).
+    pub(crate) fn bytes<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        rule: Rule<Vec<u8>>,
+    ) -> Result<Option<Vec<u8>>> {
+        let value = self.value(src, rule.tag(), rule.types())?;
+        Ok(value.map(|(_, bytes)| bytes))
+    }
+
     /// The first value of tag `tag`, widened to 32 bits, when its type is
     /// SHORT, LONG or IFD; `None` when the tag is missing, has another type
     /// or has no values.

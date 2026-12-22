@@ -333,10 +333,11 @@ type PrivateIfd<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Ifd>>;
 /// - **The cipher** of the records the MakerNote hides is its maker's,
 ///   with Nikon's key found from the file ([`Reader::cipher`]). It is read
 ///   before the MakerNote's metadata, from the standard tags' values.
-/// - **What reading the raw data needs** is the IFD that gives the raw
-///   size, where the picture lies in it ([`Reader::raw_crop`]), the format's
-///   `maker` and the Model ([`RawDirectories`]). No byte of the raw data is
-///   read.
+/// - **What reading the raw data needs** is kept ([`RawDirectories`]): the
+///   IFD that gives the raw size, where the picture lies in it
+///   ([`Reader::raw_crop`]) and the Model. `maker` takes the MakerNote over,
+///   and keeps what the maker's raw data needs of it. No byte of the raw
+///   data is read.
 ///
 /// # Errors
 ///
@@ -346,7 +347,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     tree: &Tree,
     limits: &Limits,
     private: Option<PrivateIfd<R>>,
-    maker: Maker,
+    maker: fn(Lookup<M>) -> Maker,
 ) -> Result<Parsed> {
     let makernote = M::lookup(src, tree, limits)?;
     let private = match private {
@@ -386,7 +387,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
         Lookup::Absent => {}
     }
     let raw = RawDirectories::new(
-        maker,
+        maker(makernote),
         raw_directory,
         raw_crop,
         tree,

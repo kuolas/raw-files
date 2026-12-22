@@ -642,12 +642,18 @@ impl<R: Read + Seek> CameraFile<R> {
     /// costs nothing else: the previews and the metadata were read when the
     /// file was opened.
     ///
-    /// This version decodes one layout, uncompressed samples of 14 bits,
-    /// each in a 16-bit word. Many Nikon DSLRs and Sony bodies write it, and
-    /// the DSC-R1 in its SR2 files. The image is a
-    /// [`Mosaic`](crate::Mosaic) with its pattern, and with the place of the
-    /// picture when the file records one. Its levels and its gains are
-    /// `None`: they are not read yet.
+    /// This version decodes two layouts:
+    ///
+    /// - Nikon's compressed raw data, lossless and lossy, of 12 and 14 bits.
+    ///   Nikon's DSLRs, Nikon 1 and Z bodies and the Coolpix A write it, some
+    ///   of them as medium and small raws too. High Efficiency is another
+    ///   layout, which is not decoded.
+    /// - Uncompressed samples of 14 bits, each in a 16-bit word. Many Nikon
+    ///   DSLRs and Sony bodies write it, and the DSC-R1 in its SR2 files.
+    ///
+    /// The image is a [`Mosaic`](crate::Mosaic) with its pattern, and with
+    /// the place of the picture when the file records one. Its levels and
+    /// its gains are `None`: they are not read yet.
     ///
     /// The image holds every sample that decoded soundly. A damaged file may
     /// give one with samples that did not, which
@@ -663,14 +669,21 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   stored in a way this version does not decode. The error's text
     ///   names the way.
     /// - [`Malformed`](crate::ErrorKind::Malformed) if what the file says
-    ///   of its raw data is wrong: no width or height, a strip that runs
-    ///   past the end of the file, or a pattern that contradicts itself.
-    /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if the samples
-    ///   take more than [`Limits::max_raw_image_bytes`], before anything is
-    ///   allocated, or more memory than the platform can give. Also if the
-    ///   list of the raw data's strips is longer than
-    ///   [`Limits::max_value_bytes`], or if a cap on the directories left out
-    ///   the one that describes the raw data.
+    ///   of its raw data is wrong:
+    ///   - it has no width or height, or a pattern that contradicts itself;
+    ///   - a strip runs past the end of the file, as in a file cut short, or
+    ///     is too small for the picture;
+    ///   - what a Nikon MakerNote says of the compression is cut short or
+    ///     does not hold together.
+    /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if a cap is in
+    ///   the way:
+    ///   - the samples take more than [`Limits::max_raw_image_bytes`], which
+    ///     is checked before anything is allocated, or more memory than the
+    ///     platform can give;
+    ///   - the list of the strips, or what a Nikon MakerNote says of the
+    ///     compression, is longer than [`Limits::max_value_bytes`];
+    ///   - a cap on the directories left out the one that describes the raw
+    ///     data, or the MakerNote.
     /// - [`Io`](crate::ErrorKind::Io) if the reader fails.
     ///
     /// # Examples

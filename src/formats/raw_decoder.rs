@@ -14,10 +14,12 @@
 //!   [`arw::raw_layout`]. A table gives a [`Layout`], one for each row of
 //!   the format notes, whether or not the crate decodes it.
 //! - [`RawDirectories::read`] matches on the layout once. Each layout the
-//!   crate decodes has an arm of its own, which calls its decoder, such as
-//!   [`words`]. The others share the last arm, which refuses them by name.
+//!   crate decodes has an arm of its own, which calls its decoder:
+//!   [`words`] or [`nikon_huffman`]. The others share the last arm, which
+//!   refuses them by name.
 //! - [`strips`] reads where the data lies, for the tables and the decoders,
-//!   and [`pattern`] the color filter array's pattern. A decoder takes the
+//!   [`bits`] the bits of codes of any length, and [`pattern`] the color
+//!   filter array's pattern. A decoder takes the
 //!   memory for its samples from [`sample_buffer`], which holds it to the
 //!   cap, and counts what is not sound in a [`Damage`].
 //!
@@ -30,15 +32,20 @@
 //! The format notes give each layout and the files that show it
 //! (`docs/formats/nef/raw-data.md` and `docs/formats/arw/raw-data.md`).
 
+mod bits;
+mod nikon_huffman;
 mod pattern;
 pub(super) mod strips;
 mod words;
 
 use std::io::{Read, Seek};
 
+use super::makernote::nikon;
+use super::makernote::nikon::compression_block::CompressionBlock;
 use super::{arw, nef};
 use crate::containers::tiff::tags::SUB_IFDS;
 use crate::containers::tiff::{Held, Ifd, Link, Tree};
+use crate::entries::Lookup;
 use crate::error::{Error, ErrorKind, Result};
 use crate::geometry::{Rectangle, Size};
 use crate::io::{ByteOrder, Source};
@@ -93,13 +100,51 @@ impl RawDirectory {
     }
 }
 
-/// The maker of a raw file, whose table tells its layouts apart.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The maker of a raw file, whose table tells its layouts apart, with what
+/// the maker's decoders read outside the raw directory.
+#[derive(Debug)]
 pub(super) enum Maker {
-    /// Nikon ([`nef::raw_layout`]).
-    Nikon,
+    /// Nikon ([`nef::raw_layout`]), with the file's MakerNote as it was
+    /// looked up at open. It says how compressed data is to be read.
+    Nikon(Lookup<nikon::MakerNote>),
     /// Sony ([`arw::raw_layout`]).
     Sony,
+}
+
+impl Maker {
+    /// The block of the MakerNote that says how the raw data is compressed,
+    /// read from `src`. `None` when the file has none.
+    ///
+    /// # Errors
+    ///
+    /// - `Malformed` or `LimitExceeded`, as the MakerNote was left out for,
+    ///   when its directory could not be read, and as for
+    ///   [`nikon::MakerNote::compression_block`];
+    /// - `Io` when the reader fails.
+    fn compression_block<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+    ) -> Result<Option<CompressionBlock>> {
+        match self {
+            Self::Nikon(Lookup::Found(makernote)) => makernote.compression_block(src),
+            Self::Nikon(Lookup::Skipped(skipped)) => {
+                let offset = skipped.offset().unwrap_or_default();
+                Err(match skipped.kind() {
+                    ErrorKind::LimitExceeded => Error::limit(
+                        "a limit stopped the reading of the MakerNote, which says how \
+                         the raw data is compressed",
+                        offset,
+                    ),
+                    _ => Error::malformed(
+                        "the MakerNote, which says how the raw data is compressed, \
+                         cannot be read",
+                        offset,
+                    ),
+                })
+            }
+            Self::Nikon(Lookup::Absent) | Self::Sony => Ok(None),
+        }
+    }
 }
 
 /// Why a raw file gives no directory of raw data.
@@ -145,7 +190,7 @@ impl RawDirectories {
         model: Option<String>,
     ) -> Self {
         let raw = raw.ok_or_else(|| {
-            if maker == Maker::Sony && model.as_deref() == Some(DSLR_A100) {
+            if matches!(maker, Maker::Sony) && model.as_deref() == Some(DSLR_A100) {
                 return Missing::DslrA100;
             }
             // Raw data is described in a SubIFD, so the first one that
@@ -182,6 +227,8 @@ impl RawDirectories {
     ///   directory, when a list of strips is longer than the cap on one
     ///   value, or when the samples would take more bytes than the cap on
     ///   them;
+    /// - either of the two for a MakerNote that should say how the data is
+    ///   compressed and could not be read;
     /// - `Io` when the reader fails.
     pub(crate) fn read<R: Read + Seek>(
         &self,
@@ -189,13 +236,17 @@ impl RawDirectories {
         limits: &Limits,
     ) -> Result<RawImage> {
         let raw = self.raw.as_ref().map_err(|missing| missing.error())?;
-        let layout = match self.maker {
-            Maker::Nikon => nef::raw_layout::layout(src, raw)?,
+        let layout = match &self.maker {
+            Maker::Nikon(_) => nef::raw_layout::layout(src, raw)?,
             Maker::Sony => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
         };
         // An arm for each layout the crate decodes, before the last.
         let image = match layout {
             Layout::Words(order) => RawImage::Mosaic(words::decode(src, raw, order, limits)?),
+            Layout::NikonHuffman => {
+                let block = self.maker.compression_block(src)?;
+                RawImage::Mosaic(nikon_huffman::decode(src, raw, block.as_ref(), limits)?)
+            }
             refused => return Err(unsupported(refused.name())),
         };
         let Some(crop) = self.crop else {
@@ -273,6 +324,7 @@ fn sample_buffer(count: u64, limits: &Limits, offset: u64) -> Result<Vec<u16>> {
 #[derive(Debug, Default)]
 struct Damage {
     out_of_range: u64,
+    missing: u64,
     /// Where the first damage was met.
     offset: Option<u64>,
 }
@@ -285,9 +337,16 @@ impl Damage {
         self.offset.get_or_insert(offset);
     }
 
+    /// Counts the `count` samples left zero because the data ends, or cannot
+    /// be read on, at byte `offset` of the file.
+    fn missing(&mut self, count: u64, offset: u64) {
+        self.missing += count;
+        self.offset.get_or_insert(offset);
+    }
+
     /// What to say of it on the image; `None` when every sample was sound.
     fn report(self) -> Option<RawDamage> {
-        let damage = RawDamage::new(self.out_of_range, 0).ok()?;
+        let damage = RawDamage::new(self.out_of_range, self.missing).ok()?;
         Some(match self.offset {
             Some(offset) => damage.with_offset(offset),
             None => damage,

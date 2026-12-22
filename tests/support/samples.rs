@@ -317,7 +317,6 @@ pub struct SampleMosaic {
 /// of wording is one line here.
 pub mod refusals {
     pub const HIGH_EFFICIENCY: &str = "compressed as High Efficiency";
-    pub const NIKON_HUFFMAN: &str = "compressed with Nikon's Huffman codes";
     pub const NIKON_PACKED_12_PADDED: &str = "12-bit samples packed ten to 16 bytes";
     pub const PACKED_12: &str = "12-bit samples in 1.5 bytes each";
     pub const NIKON_SMALL: &str = "a small raw in YCbCr";

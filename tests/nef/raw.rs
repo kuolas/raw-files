@@ -4,7 +4,7 @@
 //! `every_nikon_samples_raw_data_reads_or_is_refused` checks them.
 
 use crate::support::samples::refusals::{
-    HIGH_EFFICIENCY, NIKON_HUFFMAN, NIKON_PACKED_12_PADDED, NIKON_SMALL, NIKON_WORDS, PACKED_12,
+    HIGH_EFFICIENCY, NIKON_PACKED_12_PADDED, NIKON_SMALL, NIKON_WORDS, PACKED_12,
 };
 use crate::support::samples::{Raw, SampleMosaic, SampleRaw};
 
@@ -16,7 +16,14 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 5146
     SampleRaw {
         file: "nikon-z9-lossless.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (8280, 5520),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([12, 8, 8256, 5504]),
+            hash: 0x7be1_80fd_f125_bc18,
+            damage: None,
+        }),
     },
     // raw.pixls.us 5147
     SampleRaw {
@@ -36,7 +43,14 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 1785
     SampleRaw {
         file: "nikon-d1x-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4028, 1324),
+            bit_depth: 12,
+            pattern: "BGGR",
+            default_crop: None,
+            hash: 0xb448_b2d2_84d3_f7ac,
+            damage: None,
+        }),
     },
     // raw.pixls.us 1786
     SampleRaw {
@@ -51,32 +65,74 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 2060
     SampleRaw {
         file: "nikon-d70-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (3040, 2014),
+            bit_depth: 12,
+            pattern: "BGGR",
+            default_crop: None,
+            hash: 0xb148_5e4c_0948_bcf7,
+            damage: None,
+        }),
     },
     // raw.pixls.us 8079
     SampleRaw {
         file: "nikon-d200-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (3904, 2616),
+            bit_depth: 12,
+            pattern: "GRBG",
+            default_crop: None,
+            hash: 0x83e3_cae6_efec_3d96,
+            damage: None,
+        }),
     },
     // raw.pixls.us 928
     SampleRaw {
         file: "nikon-d300-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4352, 2868),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            hash: 0x5a12_4850_7d5c_c3a1,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2255
     SampleRaw {
         file: "nikon-d700-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4288, 2844),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            hash: 0x4014_1916_5879_da9f,
+            damage: None,
+        }),
     },
     // raw.pixls.us 961
     SampleRaw {
         file: "nikon-d7000-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4992, 3280),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            hash: 0x5500_af73_e846_486e,
+            damage: None,
+        }),
     },
     // raw.pixls.us 895
     SampleRaw {
         file: "nikon-d750-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6032, 4032),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            hash: 0xc229_3104_e9c0_8a7f,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2036
     SampleRaw {
@@ -86,17 +142,38 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 1835
     SampleRaw {
         file: "nikon-d850-12bit-lossless-small.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6216, 4136),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: Some([12, 4, 6192, 4128]),
+            hash: 0x7735_4e78_daec_87f0,
+            damage: None,
+        }),
     },
     // raw.pixls.us 3827
     SampleRaw {
         file: "nikon-d780-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6064, 4040),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: Some([8, 8, 6048, 4024]),
+            hash: 0x6935_6abc_a140_10ec,
+            damage: None,
+        }),
     },
     // raw.pixls.us 3587
     SampleRaw {
         file: "nikon-z6-12bit-small.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4548, 3030),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: Some([10, 6, 4528, 3018]),
+            hash: 0x55c2_4787_f8f8_5bc1,
+            damage: None,
+        }),
     },
     // raw.pixls.us 6887
     SampleRaw {
@@ -121,7 +198,14 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 2238
     SampleRaw {
         file: "nikon-coolpix-a-14bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4992, 3280),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: None,
+            hash: 0x875a_ed86_a3ad_09c6,
+            damage: None,
+        }),
     },
     // raw.pixls.us 1425
     SampleRaw {
@@ -136,12 +220,26 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 2956
     SampleRaw {
         file: "nikon-1-j1-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (3904, 2606),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            hash: 0x7e73_4aad_c3f6_9e5b,
+            damage: Some((0, 3, 8_733_678)),
+        }),
     },
     // raw.pixls.us 1415
     SampleRaw {
         file: "nikon-d5600-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6016, 4016),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            hash: 0x2a20_0cfc_45f1_5db0,
+            damage: None,
+        }),
     },
     // raw.pixls.us 7735
     SampleRaw {
@@ -176,17 +274,38 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 2218
     SampleRaw {
         file: "nikon-d5-14bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (5584, 3728),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 8, 5568, 3712]),
+            hash: 0xdebd_007c_023c_7b63,
+            damage: None,
+        }),
     },
     // raw.pixls.us 5812
     SampleRaw {
         file: "nikon-z30-12bit-lossless.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (5600, 3728),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: Some([16, 8, 5568, 3712]),
+            hash: 0x949f_f3eb_d96e_2444,
+            damage: None,
+        }),
     },
     // raw.pixls.us 8559
     SampleRaw {
         file: "nikon-zfc-12bit-lossless.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (5600, 3728),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: Some([16, 8, 5568, 3712]),
+            hash: 0x1720_b0d8_1805_4ed2,
+            damage: None,
+        }),
     },
     // raw.pixls.us 1598
     SampleRaw {
@@ -215,11 +334,25 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 1342
     SampleRaw {
         file: "nikon-1-j5-12bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (5584, 3726),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            hash: 0x525e_c8ca_df29_13f1,
+            damage: None,
+        }),
     },
     // raw.pixls.us 4721
     SampleRaw {
         file: "nikon-d6-14bit-lossy.nef",
-        raw: Raw::Unsupported(NIKON_HUFFMAN),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (5584, 3728),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 8, 5568, 3712]),
+            hash: 0x2d6c_8af3_8e4a_0ed4,
+            damage: None,
+        }),
     },
 ];
