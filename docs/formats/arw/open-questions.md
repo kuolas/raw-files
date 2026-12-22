@@ -67,10 +67,6 @@ that would answer Part 2.
    behavior should be picked and tested for each
    ([raw-data.md](raw-data.md),
    [makernote-and-metadata.md](makernote-and-metadata.md)):
-   - **White level.** SR2SubIFD 0x787F says 15360 and the plain DNG tag
-     0xC61D says 16383 in the same file; rawspeed and rawler use the first,
-     libopenraw the second, LibRaw neither. Report both with provenance, or
-     pick one?
    - **cRAW output scale.** dcraw outputs the curve value divided by 4
      (12-bit scale). LibRaw, rawspeed and rawler output the curve value
      itself, rawspeed optionally and rawler always dithered. The pages
@@ -425,7 +421,11 @@ record or the code of raw-files has answered it; each names what did.
   build. The keystream reduces to a rule too. The record states what was
   checked of patents and of the makers' terms, and is not legal advice
   ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
-  The SR2SubIFD and the SRF chain wait with raw sensor data.
+  The SR2SubIFD is read with the raw data, and the SRF chain waits.
+- **The white level of a file that records two.** It is 0xC61D's, where the
+  samples clip. 0x787F's 15360 is not given
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md),
+  [raw-data.md](raw-data.md#white-level)).
 
 - **Tables of autofocus points**, which turn the point number that the
   A-mount, NEX and early ILCE bodies record into a position

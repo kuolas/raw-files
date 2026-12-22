@@ -33,6 +33,9 @@ pub(crate) struct RawTally {
     black_levels: BTreeMap<String, usize>,
     /// Mosaics with a recorded black level and none to develop with.
     unscaled: usize,
+    /// Mosaics with a white level, by the level recorded and the one to
+    /// develop with.
+    white_levels: BTreeMap<String, usize>,
     /// Mosaics with white balance gains.
     gains: usize,
 }
@@ -71,6 +74,11 @@ impl RawTally {
                 }
                 (Some(_), None) => self.unscaled += 1,
                 (None, None) => {}
+            }
+            let white = (mosaic.recorded_white_level(), mosaic.white_level());
+            if white != (None, None) {
+                let label = format!("{:?} recorded, {:?}", white.0, white.1);
+                *self.white_levels.entry(label).or_default() += 1;
             }
             self.gains += usize::from(mosaic.white_balance_gains().is_some());
         }
@@ -114,6 +122,7 @@ impl RawTally {
             ("raw data not decoded", &self.unsupported),
             ("raw data not read, by kind of error", &self.failed),
             ("mosaics with a black level", &self.black_levels),
+            ("mosaics with a white level", &self.white_levels),
         ] {
             writeln!(out, "{what}: {}", outcomes.values().sum::<usize>())?;
             for (label, count) in outcomes {
@@ -157,9 +166,13 @@ fn each_file_counts_under_one_outcome() {
         })
     };
     let whole = sound.build();
+    let white = sound.build_with(|builder, raw| {
+        builder.short(raw, 0xC61D, &[16383]);
+    });
     let mut tally = RawTally::default();
     for bytes in [
         &whole[..],
+        &white,
         &words(high).build(),
         &packed.build(),
         &leveled(600, true),
@@ -177,13 +190,14 @@ fn each_file_counts_under_one_outcome() {
         output,
         format!(
             "files with no raw data: 1\n\
-             raw data decoded: 3\n  3: {label}\n\
+             raw data decoded: 4\n  4: {label}\n\
              raw data decoded with damage: 1\n  1: {label}\n\
              raw data not decoded: 1\n  1: the raw data is 12-bit samples \
              in 1.5 bytes each, which this version does not decode\n\
              raw data not read, by kind of error: 1\n  1: malformed file\n\
              mosaics with a black level: 1\n  1: Some([600.0, 600.0, 600.0, 600.0]) \
              recorded, [600.0, 600.0, 600.0, 600.0]\n\
+             mosaics with a white level: 1\n  1: Some(16383.0) recorded, Some(16383.0)\n\
              mosaics whose recorded black level gives none to develop with: 1\n\
              mosaics with white balance gains: 1\n\
              raw images whose size or crop is not the metadata's: 0\n"

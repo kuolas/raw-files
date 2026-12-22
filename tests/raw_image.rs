@@ -396,7 +396,8 @@ fn a_sony_files_words_are_little_endian_but_an_sr2s() {
 #[test]
 fn an_sr2_whose_makernote_is_left_out_keeps_its_byte_order() {
     // The cap leaves out the sample's MakerNote, of 31 entries, and no
-    // directory that the raw data needs.
+    // directory that the samples need. It leaves out the encrypted one that
+    // holds the levels too.
     let Some(path) = support::samples::path("sony-dsc-r1.sr2") else {
         return;
     };
@@ -404,10 +405,11 @@ fn an_sr2_whose_makernote_is_left_out_keeps_its_byte_order() {
     let capped = Options::new().with_limits(limits).open(&path).unwrap();
     assert_eq!(capped.entries().skipped_directories().len(), 1);
     let whole = CameraFile::open(&path).unwrap();
-    assert_eq!(
-        capped.read_raw_image().unwrap(),
-        whole.read_raw_image().unwrap()
-    );
+    let samples = |file: &CameraFile<_>| match file.read_raw_image() {
+        Ok(Some(RawImage::Mosaic(mosaic))) => mosaic.into_samples(),
+        other => panic!("no mosaic: {other:?}"),
+    };
+    assert_eq!(samples(&capped), samples(&whole));
 }
 
 #[test]

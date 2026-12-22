@@ -24,6 +24,7 @@
 //!   cap, and counts what is not sound in a [`Damage`].
 //! - [`Maker::with_levels`] adds the levels and the gains to a mosaic,
 //!   whichever decoder gave it, and then `read` adds the picture's place.
+//!   [`gains`] turns the levels a file records into gains, for every maker.
 //!
 //! Every number read from the file is checked before it is used. A wrong
 //! structure is `Malformed`, and gives no image. Damage inside the data does
@@ -35,6 +36,7 @@
 //! (`docs/formats/nef/raw-data.md` and `docs/formats/arw/raw-data.md`).
 
 mod bits;
+pub(super) mod gains;
 mod nikon_huffman;
 mod pattern;
 pub(super) mod strips;
@@ -42,9 +44,10 @@ mod words;
 
 use std::io::{Read, Seek};
 
+use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
 use super::makernote::nikon::compression_block::CompressionBlock;
-use super::makernote::{Cipher, nikon};
+use super::makernote::{Cipher, nikon, sony};
 use super::{arw, nef};
 use crate::containers::tiff::tags::SUB_IFDS;
 use crate::containers::tiff::{Held, Ifd, Link, Tree};
@@ -118,13 +121,21 @@ pub(super) enum Maker {
         key: Option<Key>,
     },
     /// Sony ([`arw::raw_layout`]).
-    Sony,
+    Sony {
+        /// Where the encrypted directory of what develops the raw data is.
+        /// `None` when the file has none: an SRF file or a DSLR-A100's.
+        encrypted: Option<EncryptedIfd>,
+    },
 }
 
 impl Maker {
     /// The maker of a file whose Nikon MakerNote is `makernote`, with what
-    /// `cipher` holds to decrypt it.
-    pub(super) fn nikon(makernote: Lookup<nikon::MakerNote>, cipher: Cipher) -> Self {
+    /// `cipher` holds to decrypt it. A NEF has no private directory.
+    pub(super) fn nikon(
+        makernote: Lookup<nikon::MakerNote>,
+        cipher: Cipher,
+        _private: Lookup<Ifd>,
+    ) -> Self {
         let key = match cipher {
             Cipher::Nikon(key) => key,
             Cipher::None | Cipher::Sony => None,
@@ -132,9 +143,22 @@ impl Maker {
         Self::Nikon { makernote, key }
     }
 
-    /// `mosaic` with the levels and the gains the maker records outside the
-    /// raw directory, read from `src`. `model` is the camera's Model. A
-    /// MakerNote that was left out costs the values, not the image.
+    /// The maker of a file whose private directory, Sony's SR2Private, is
+    /// `private`. Sony's MakerNote says nothing the raw data needs.
+    pub(super) fn sony(
+        _makernote: Lookup<sony::MakerNote>,
+        _cipher: Cipher,
+        private: Lookup<Ifd>,
+    ) -> Self {
+        Self::Sony {
+            encrypted: private.found().as_ref().and_then(EncryptedIfd::locate),
+        }
+    }
+
+    /// `mosaic`, the raw data `raw` describes, with the levels and the gains
+    /// its file records, read from `src` within `limits`. `model` is the
+    /// camera's Model. A MakerNote or an encrypted directory that cannot be
+    /// read costs the values, not the image.
     ///
     /// # Errors
     ///
@@ -142,7 +166,9 @@ impl Maker {
     fn with_levels<R: Read + Seek>(
         &self,
         src: &mut Source<R>,
+        raw: &RawDirectory,
         model: Option<&str>,
+        limits: &Limits,
         mosaic: Mosaic,
     ) -> Result<Mosaic> {
         match self {
@@ -150,7 +176,10 @@ impl Maker {
                 makernote: Lookup::Found(makernote),
                 key,
             } => makernote.with_levels(src, *key, model, mosaic),
-            Self::Nikon { .. } | Self::Sony => Ok(mosaic),
+            Self::Nikon { .. } => Ok(mosaic),
+            Self::Sony { encrypted } => {
+                arw::raw_levels::with_levels(src, &raw.ifd, *encrypted, limits, mosaic)
+            }
         }
     }
 
@@ -236,7 +265,7 @@ impl RawDirectories {
         model: Option<String>,
     ) -> Self {
         let raw = raw.ok_or_else(|| {
-            if matches!(maker, Maker::Sony) && model.as_deref() == Some(DSLR_A100) {
+            if matches!(maker, Maker::Sony { .. }) && model.as_deref() == Some(DSLR_A100) {
                 return Missing::DslrA100;
             }
             // Raw data is described in a SubIFD, so the first one that
@@ -284,7 +313,7 @@ impl RawDirectories {
         let raw = self.raw.as_ref().map_err(|missing| missing.error())?;
         let layout = match &self.maker {
             Maker::Nikon { .. } => nef::raw_layout::layout(src, raw)?,
-            Maker::Sony => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
+            Maker::Sony { .. } => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
         };
         // An arm for each layout the crate decodes, before the last.
         let image = match layout {
@@ -298,7 +327,7 @@ impl RawDirectories {
         let image = match image {
             RawImage::Mosaic(mosaic) => {
                 let model = self.model.as_deref();
-                RawImage::Mosaic(self.maker.with_levels(src, model, mosaic)?)
+                RawImage::Mosaic(self.maker.with_levels(src, raw, model, limits, mosaic)?)
             }
             image @ RawImage::YCbCr(_) => image,
         };

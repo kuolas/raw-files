@@ -14,10 +14,13 @@
 //! - The Exif IFD holds a MakerNote, a bare IFD: Nikon's headerless layout,
 //!   and Sony's without a header. Nikon's holds the CropArea a test asks
 //!   for, and what says how compressed raw data is to be read.
+//! - A Sony file can have a private directory, which IFD0 points at, and the
+//!   encrypted directory that one locates ([`EncryptedBlock`]).
 //!
 //! The strips lie in the file last row first, with a gap between them, so
 //! that a reader that ignores a strip's own offset gives wrong samples.
 
+use super::sony_private::EncryptedBlock;
 use super::tiff_builder::{IfdId, Order, TiffBuilder};
 
 /// Where the first of the strips' places in the file is, past every IFD.
@@ -75,6 +78,8 @@ pub struct RawFile {
     /// UNDEFINED values of the MakerNote, each by its tag. With one or more,
     /// Compression is Nikon's own.
     pub blocks: Vec<(u16, Vec<u8>)>,
+    /// Sony's encrypted directory, in a little-endian file.
+    pub encrypted: Option<EncryptedBlock>,
 }
 
 impl RawFile {
@@ -89,6 +94,7 @@ impl RawFile {
             reduced_copy: None,
             bits: 14,
             blocks: Vec::new(),
+            encrypted: None,
         }
     }
 
@@ -119,6 +125,7 @@ impl RawFile {
             reduced_copy: None,
             bits: 14,
             blocks: Vec::new(),
+            encrypted: None,
         }
     }
 
@@ -218,6 +225,10 @@ impl RawFile {
             .byte(raw, CFA_PATTERN, &[0, 1, 1, 2]);
         change(&mut builder, raw);
         change_makernote(&mut builder, makernote);
+        // Last, since its pointer holds an offset that any change would move.
+        if let Some(encrypted) = &self.encrypted {
+            encrypted.add_to(&mut builder, ifd0);
+        }
         builder.build().bytes
     }
 }

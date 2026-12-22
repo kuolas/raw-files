@@ -7,6 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
+- Revision: 2, 2026-12-22
 - Issue: #364
 
 ## Context
@@ -134,7 +135,14 @@ them**: their size, pattern, levels, crop and white balance.
   method. No level is copied from another project's table
   ([ADR017](adr017-per-body-tables-measured-by-the-project.md)). A body
   with no tag and no measured level gives `None`.
-- **Sony's encrypted directory**, which holds the levels, is read with
+- **Sony's white level is the DNG standard's WhiteLevel**, where a file
+  records it. The samples of every uncompressed file that has it and shows
+  clipped highlights clip at that value. Sony's own WhiteLevel, in the encrypted
+  directory, is 15360 on every file. No file's samples clip there, and those
+  above it still measure light. So it is no level of this pair, and
+  raw-files does not give it
+  ([ARW notes](../formats/arw/raw-data.md#white-level)).
+- **Sony's encrypted directory**, which holds the black level, is read with
   the raw data and never when the file is opened.
   `CameraFile::entries` does not list it
   ([ADR025](adr025-enciphered-and-encrypted-blocks.md)).
@@ -209,6 +217,12 @@ Rejected:
   would be lost.
 - **Only the levels the file records.** A D600 file would give no black
   level.
+- **Sony's own WhiteLevel as the recorded one**, beside the DNG tag's as the
+  one to develop with. The pair would hold two levels, where it is one level
+  in two units.
+- **The top of the 14-bit scale** for a Sony file with no DNG WhiteLevel.
+  Files of such bodies clip at 16383, 16380, 16376 and 16368. A level above
+  where the samples clip would make clipped ones pass for measured.
 - **`white_balance` for the gains**, or `white_balance_multipliers`. The
   first is one word for a setting and for numbers. The second is long.
 - **`FilterPattern` or `ColorFilterPattern`** for the pattern. "Filter"
@@ -256,8 +270,8 @@ Rejected:
   signature.
 - **How a level is measured.** The format notes give the method beside
   each value.
-- **Which of Sony's two white levels is given.** It waits for files with
-  clipped highlights, which show where the samples clip.
+- **Sony's own WhiteLevel.** A getter of its own can give it when a program
+  needs it.
 - **Whether some stored samples outside the picture belong to the grid.**
   They are the padding of Sony's lossless tiles, and the eight rows a
   DSLR-A200 file stores past its recorded height. The answer waits for

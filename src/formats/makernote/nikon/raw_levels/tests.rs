@@ -9,7 +9,7 @@ use crate::containers::tiff::tags::MAKER_NOTE;
 use crate::containers::tiff::{self, walk};
 use crate::error::ErrorKind;
 use crate::limits::Limits;
-use crate::raw_image::cfa_pattern::CfaPattern;
+use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
 use crate::raw_image::samples::Samples;
 use crate::testing::{FAR, FailsFar};
 use crate::tiff_builder::{IfdId, Order, TiffBuilder, UNDEFINED};

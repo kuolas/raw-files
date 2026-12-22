@@ -1002,8 +1002,12 @@ what a raw decoder needs.
   [16] **[S]**, quoted for cross-checking only
 - **ARW 6.0 and M/S** have their own scales: LibRaw's 39002 and 32800 for
   ARW 6.0, and an estimated 17536 or 18091 for YCbCr. [5][9] **[S]**
-- Report the file's values with their provenance and derive practical
-  white levels from the project's own samples rather than copying a table.
+- raw-files gives 0xC61D as the white level, on 14-bit samples, and does not
+  give 0x787F
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+  A body whose files have no 0xC61D has none until its own is measured. The
+  level depends on the bit depth too, as the ILCE-7RM2's and my ILCE-7M2's
+  files show.
 
 ### CFA pattern
 
