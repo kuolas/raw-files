@@ -6,5 +6,7 @@
 //! Each file of this folder holds one value of it, checked when it is
 //! built, so that a program can build one without a file.
 
+pub(crate) mod cfa_pattern;
 pub(crate) mod plane;
 pub(crate) mod samples;
+mod tile;

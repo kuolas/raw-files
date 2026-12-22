@@ -20,6 +20,9 @@ does. An entry that can break a caller opens with **Breaking:**.
   floating-point samples can follow without a break.
 - `Plane` is one grid of samples with its size, such as an image's luma.
   It always holds one sample for each place.
+- `CfaPattern` is the pattern of a color filter array, and gives the
+  `CfaColor` of any place of the grid. It takes a tile of up to 6 × 6
+  colors, and prints as `RGGB`.
 
 ## [0.11.0] - 2026-12-21
 

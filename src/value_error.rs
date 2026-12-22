@@ -111,6 +111,11 @@ pub enum ValueError {
     /// The number of samples is not the width of the grid times its
     /// height.
     SampleCountMismatch,
+    /// A side of the tile, the few values that repeat over a grid, is not 1
+    /// to 6.
+    TileSideOutOfRange,
+    /// The number of colors is not the width of the tile times its height.
+    ColorCountMismatch,
 }
 
 impl fmt::Display for ValueError {
@@ -148,6 +153,10 @@ impl fmt::Display for ValueError {
             Self::ZeroGridSide => "a side of the grid is zero",
             Self::SampleCountMismatch => {
                 "the number of samples is not the grid's width times its height"
+            }
+            Self::TileSideOutOfRange => "a side of the tile is not 1 to 6",
+            Self::ColorCountMismatch => {
+                "the number of colors is not the tile's width times its height"
             }
         })
     }

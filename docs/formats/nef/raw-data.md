@@ -998,8 +998,8 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
   | 5, 3, 1, 4 | yellow, cyan / green, magenta | 1 | Coolpix E5700 (4456) |
 
   Exif gives the codes for its own CFAPattern tag: 0 red, 1 green, 2 blue,
-  3 cyan, 4 magenta, 5 yellow. [45] (Table 13, p. 68) **[P]** That
-  TIFF/EP's tag takes the same ones is **[I]**.
+  3 cyan, 4 magenta, 5 yellow, 6 white. [45] (Table 13, p. 68) **[P]** That
+  TIFF/EP's tag takes the same ones is **[I]**. No file holds 6. **[F]**
 - **rawspeed's camera list agrees** on every body that is not RGGB in the
   table, apart from the P6000, for which it was not read. It adds the
   Coolpix E5000, four colors like the E5700. [13] **[S]**
