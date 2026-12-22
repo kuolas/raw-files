@@ -283,7 +283,20 @@ sends RAW + JPEG frames of it to measure.
 
 ### Raw sensor data
 
-The sensor data of a raw file, decoded. Not started.
+The samples the sensor recorded, decoded and not demosaiced, with what
+a program needs to develop them. Under way for NEF and ARW files
+([#364](https://github.com/kuolas/raw-files/issues/364)). It will give:
+
+- **The samples as the file stores them**, the border around the picture
+  included, with their color filter pattern and the picture's rectangle.
+- **The black and white levels, and the white balance as shot.**
+- **A balanced mosaic**, for a program that demosaics for itself.
+- **Nikon's small raw and Sony's lossless medium and small raws as
+  YCbCr**, which the camera has already demosaiced.
+
+A file that stores its raw data in a way raw-files does not decode, such
+as Nikon's High Efficiency, still gives its previews and metadata
+([ADR026](architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 
 ### Developed image
 
