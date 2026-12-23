@@ -70,8 +70,9 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// - its IFD0's Make starts with `NIKON`, the Nikon reader's
 ///   [`MAKE`](Reader::MAKE) ([`make_starts_with`]).
 ///
-/// Nikon writes `NIKON` on the Coolpix E5700 and P7800, and `NIKON
-/// CORPORATION` on every other body checked: the prefix covers both
+/// Nikon writes `NIKON` on twelve Coolpix bodies, such as the E5700 and the
+/// P7800, and `NIKON CORPORATION` on every other body checked: the prefix
+/// covers both
 /// (`docs/formats/nef/makernote-and-metadata.md`, section 8.3). The
 /// MakerNote's `Nikon` signature does not decide, as no MakerNote's look
 /// does ([`Reader::MAKE`]). Neither does the file's name.

@@ -340,7 +340,7 @@ sensor data. [S][1]
 | 0x001B | CropHiSpeed | u16[7] | crop mode and geometry; field order in [section 8.4](#84-image-dimensions) | metadata, focus points, raw data |
 | 0x001C | ExposureTuning | undef[3] | the exposure fine-tuning: a signed count, then 1 and 6 **[F]** | full metadata |
 | 0x001D | SerialNumber | string | the body's serial number; decryption key input. Seven digits on every checked DSLR and mirrorless body from the D300 on (eight on the Nikon 1 J1) and on the Coolpix A; seven spaces on the D200 (file 8079); absent before it and on the Coolpix E5700 and P7800 **[F]** | metadata, full metadata, raw data |
-| 0x001E | ColorSpace | u16 | the color space setting: 1 sRGB, 2 Adobe RGB, 4 BT.2100; from the D200 on, but not on the Coolpix P7800, while no checked NEF has the Exif ColorSpace **[F]** | metadata |
+| 0x001E | ColorSpace | u16 | the color space setting: 1 sRGB, 2 Adobe RGB, 4 BT.2100; from the D200 on, but not on the Coolpix bodies other than the A, while no checked NEF has the Exif ColorSpace **[F]** | metadata |
 | 0x001F | VRInfo | undef[8 or 9] | vibration reduction: a four-digit version, 0100, 0101 or 0200, then whether it was on and its mode **[F]** | full metadata |
 | 0x0021 | FaceDetect | u16 | the size of a frame and up to twelve face rectangles in it; on none of the 30 checked files **[F]** | full metadata |
 | 0x0022 | ActiveD-Lighting | u16 | Active D-Lighting: 0 off, 1 low, 3 normal, 5 high, 7 and 8 to 11 the extra high steps, 65535 auto; [section 8.11](#811-picture-style-and-processing) **[F]** | full metadata |
@@ -1335,10 +1335,12 @@ An unset camera clock yields a blank or space-filled string (spaces where the di
 
 **OffsetTimeOriginal writers.** The D850, D780, Z 6, Z f, Z6III and Z 9
 write all three OffsetTime tags (files 1835, 3827, 3587, 6887, 7808 to 7810
-and 5146 to 5148); no older checked body writes any, the D810 (file 2036)
+and 5146 to 5148). So does the Coolpix P950 (3806), and the A1000 (4337) writes
+them blank. No older checked body writes any, the D810 (file 2036)
 included. **[F]** A Z 9 JPEG listing showed the same. [S][15] Treat 0x9011
 as optional. SubSecTimeOriginal is in every checked file except the
-Coolpix E5700's and P7800's (files 4456 and 1425). **[F]**
+Coolpix E5700's, E8400's, P7800's, P950's and A1000's (files 4456, 2082, 1425,
+3806 and 4337). **[F]**
 
 **WorldTime layout (0x0024).** The data is an array of bytes with this
 layout, per ExifTool's definition: [S][3][1]
@@ -1391,8 +1393,10 @@ Compare model strings after trimming, because a comparison such as the
 The samples agree: every checked file has NUL-terminated Make and Model
 with no padding, the Z 9's 18 and 10 bytes long like the D40's, except the
 D100, whose Model is `NIKON D100 ` with one trailing space (file 2996).
-Make is `NIKON` on the Coolpix E5700 and P7800 and `NIKON CORPORATION`
-on every other body, the Coolpix A included. **[F]**
+Make is `NIKON` on 12 of the 289 public files and `NIKON CORPORATION` on 275, of
+every other body. The 12 are the Coolpix E5400, E5700, E8400, E8800, B700, P330,
+P340, P6000, P7000, P7100, P7700 and P7800. The A, A1000, P950, P1000 and P1100
+write the long one. The two scanners write `Nikon`. **[F]**
 
 ### 8.4 Image dimensions
 

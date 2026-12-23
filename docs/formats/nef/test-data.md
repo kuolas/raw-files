@@ -59,7 +59,7 @@ set are on the [ARW test-data page](../arw/test-data.md#21-the-ci-set),
 and the camera JPEGs on the
 [JPEG test-data page](../jpeg/test-data.md#2-the-sample-files);
 the NEF files are the three Z 9 files of raw.pixls.us, one per
-compression mode, and 44 files of 33 other bodies, listed after them:
+compression mode, and 47 files of 36 other bodies, listed after them:
 
 | Id | Body | Compression | SHA-256 | License |
 |---|---|---|---|---|
@@ -80,14 +80,14 @@ The container and preview facts tagged **[F]** on the other NEF pages were
 measured on these three files on 2026-10-13, so this section is where the
 **[F]** tag points.
 
-The other 44 NEF files were downloaded from raw.pixls.us: 20 on
+The other 47 files were downloaded from raw.pixls.us: 20 on
 2026-10-15, the next seven on 2026-10-19, for the focus point
 ([section 2.3](#23-files-checked-for-the-focus-point)), the next three
 of the table on 2026-10-20, for coverage cells of the focus point that no
 file filled, and the two D1X files (1785 and 1786) on 2026-10-23, to
 check the headerless MakerNote on a second body, one raw compressed
 (lossy type 1) and one uncompressed. The next seven were taken on
-2026-12-22 and the last five on 2026-12-23. All twelve come from my copy of
+2026-12-22 and the last eight on 2026-12-23. All fifteen come from my copy of
 the collection of 2026-11-03, for the raw data:
 
 - the D5100's and the D4S's (1598 and 2224), 16-bit words in many strips
@@ -99,7 +99,9 @@ the collection of 2026-11-03, for the raw data:
 - another of the D4S (2222) and two of the D6 (4724 and 4717), uncompressed:
   12-bit samples in rows with no padding and with it, and 14-bit ones;
 - the D2H's (5632), whose white balance gains are in ColorBalance 0102;
-- the D4S's small raw (2227), the one public YCbCr file beside the D810's.
+- the D4S's small raw (2227), the one public YCbCr file beside the D810's;
+- the Coolpix P950's, A1000's and E8400's (3806, 4337 and 2082), three layouts
+  that only compact cameras write.
 
 A count of this set dated before 2026-12-22 is of the other 35 files.
 
@@ -109,7 +111,7 @@ embedded MakerNote, four small raws (D4S, D810, D850, Z 6), two DSLRs in live vi
 (D5600, D5), the Z6III's three aspect ratios, two of them again in HE\*
 (files 7812 and 7813), the 1:1 and 16:9 crops of the Z5II and the
 Z50II, a rotated shot (Z 30), a Z body in manual focus (Z fc), and
-three compacts, one of them an NRW file (Coolpix P7800). Each is CC0 in
+six compacts, three of them NRW files (Coolpix P7800, P950 and A1000). Each is CC0 in
 the site's catalog, and its SHA-256 matched the catalog's before it
 was read. "Mode" is the catalog's label; on the D1X files the
 "(3.0422960725076)" is the stored aspect ratio, 4028/1324. **[I]** On the
@@ -178,6 +180,9 @@ and none is all zeros
 | 4717 | D6 | 14bit 14bit compressed ((10)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 147,228), 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5584x3728 raw. `II` | `8c8cf431f5807e2d216318f8a42e30a4d4f8561e325eb6495d9aa0e466ef53fe` | CC0 |
 | 5632 | D2H | 12bit 12bit uncompressed (3:2) | Two: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 122,574), and the MakerNote's 570x375, its only JPEG. The MakerNote's version is `02 00`. `MM` | `27927b15a7145ceae6236b30472b533875d42e7bb2d8bf6f38e3a1babd80cd5b` | CC0 |
 | 2227 | D4S | 12bit 12bit compressed ((8)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 184,268), 640x424, 1620x1080 in SubIFD2 and 2464x1640, the size of its small raw. `II` | `c8256566c01eed83b8f9c4eeec6276a94031d19f607afc511a90cb0c2fa76f9c` | CC0 |
+| 3806 | Coolpix P950 | 12bit 12bit uncompressed (4:3) | Three: 160x120 in IFD0, 1440x1080 in SubIFD2, with 42,527 bytes after its end, and 4608x3456, inside its 4624x3470 raw. No PreviewIFD. `II` | `fc6136b9e5a7e133d7dc30fe65baa04c09ff8c18ca3c7ad82b4ffdbb71ce5bef` | CC0 |
+| 4337 | Coolpix A1000 | 12bit 12bit uncompressed (4:3) | Four: 160x120 in IFD0, 640x480 in the MakerNote, 1440x1080 in SubIFD2 and 4608x3456, the size of its raw. `II` | `9b4edd03bbb17d66eacc2a72b30f044969e67666446f3f1ed25e88bb947d4f8a` | CC0 |
+| 2082 | E8400 | 12bit 12bit uncompressed (4:3) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 56,560), 640x480 in the MakerNote and 1600x1200 in SubIFD0, beside a 3280x2454 raw. `II` | `84ca3fd7f6e684f1469bd02f1d715b4ccb0716ce0bd42200aeda32ef5b9c8562` | CC0 |
 
 ### 2.2 Files checked for metadata
 
@@ -194,7 +199,7 @@ ExifTool's output for comparison
 ([section 2.4](#24-files-checked-for-the-camera-settings)).
 
 The tests in `tests/nef/` check every metadata value the reader gives,
-the focus point among them, for each of the 47 NEF files of section 2.1
+the focus point among them, for each of the 50 files of section 2.1
 against a table generated from such a walk, by the reader's rules, with
 serial numbers recorded by their shape alone; that table, in
 `tests/nef/metadata.rs`, is the record of the values, so this page does

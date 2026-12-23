@@ -426,8 +426,8 @@ impl Camera {
 #[non_exhaustive]
 pub enum Make {
     /// Nikon: the Make text `NIKON CORPORATION`, which every Nikon body
-    /// checked writes but two Coolpix compacts, the E5700 and the P7800,
-    /// which write `NIKON`.
+    /// checked writes but twelve Coolpix compacts, such as the E5700 and the
+    /// P7800, which write `NIKON`.
     Nikon,
     /// Sony: the Make text `SONY`, which every Sony body checked writes.
     Sony,

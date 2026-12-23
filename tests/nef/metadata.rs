@@ -19,35 +19,34 @@ use crate::support::samples::{
     packet, scene_mode, steps, vignette_control,
 };
 
-/// The metadata each NEF sample must give, in the order of
-/// `tests/samples.tsv`, its serial numbers by their shape alone (see
-/// [`SampleMetadata`]). The table was generated from a walk of each file's
-/// IFDs, Exif IFD and MakerNote, by the reader's rules, which read the
-/// standard tags first and the MakerNote only for what they lack
-/// (ADR011): on the bodies before the D780 and the Z 6, the serial number,
-/// the lens's range, the ISO or the offset from UTC can come from the
-/// MakerNote, and the ISO and lens range of the D1H and the D1X come from
-/// one of the headerless layout. The focus point is the one the rules of
-/// ADR012 give from each file's AFInfo2, FocusMode, CropHiSpeed and
-/// CropArea, on the cropped picture on a crop mode, and in the stored
-/// orientation on the Z 30's rotated shot; where there is none, a comment
-/// says why. The software and the focal length in 35 mm terms were
-/// generated from each file's IFD0 and Exif IFD by the reader's rules too:
-/// every file records its firmware in Software, and all but the D1H's, the
-/// D1X's and the E5700's a FocalLengthIn35mmFilm. So were the camera
-/// settings, from each file's Exif IFD and MakerNote, by the rules of
-/// ADR011. The white balance mode is the MakerNote's text on every file,
-/// the D1H's, the D1X's and the E5700's among them, which record no Exif
-/// WhiteBalance. No file records an Exif ColorSpace, so the color space
-/// is the MakerNote's, which the bodies before the D200 and the Coolpix
-/// E5700 and P7800 do not record. The fine-tuning is 0x003F's, else that
-/// of a 0x000B of two values, so the bodies whose 0x000B holds one value,
-/// and the E5700, which writes neither, give none. The D850 and the Z fc
-/// record a color temperature of 0 under daylight, which gives none. The
-/// D1H and the D1X record no Flash; the D7100, the Z5II and the Z6III
-/// record the ExposureProgram 0, "not defined", which gives no exposure
-/// program; and the D850 records the MeteringMode 255, "other". No Nikon file gives the
-/// electronic front curtain setting, which only Sony records.
+/// The metadata each NEF sample must give, in the order of `tests/samples.tsv`,
+/// its serial numbers by their shape alone (see [`SampleMetadata`]). The table
+/// was generated from a walk of each file's IFDs, Exif IFD and MakerNote, by
+/// the reader's rules, which read the standard tags first and the MakerNote
+/// only for what they lack (ADR011): on the bodies before the D780 and the Z 6,
+/// the serial number, the lens's range, the ISO or the offset from UTC can come
+/// from the MakerNote, and the ISO and lens range of the D1H and the D1X come
+/// from one of the headerless layout. The focus point is the one the rules of
+/// ADR012 give from each file's AFInfo2, FocusMode, CropHiSpeed and CropArea,
+/// on the cropped picture on a crop mode, and in the stored orientation on the
+/// Z 30's rotated shot; where there is none, a comment says why. The software
+/// and the focal length in 35 mm terms were generated from each file's IFD0 and
+/// Exif IFD by the reader's rules too: every file records its firmware in
+/// Software, and all but the D1H's, the D1X's, the E5700's and the E8400's a
+/// FocalLengthIn35mmFilm. So were the camera settings, from each file's Exif
+/// IFD and MakerNote, by the rules of ADR011. The white balance mode is the
+/// MakerNote's text on every file, the D1H's, the D1X's, the E5700's and the
+/// E8400's among them, which record no Exif WhiteBalance. No file records an
+/// Exif ColorSpace, so the color space is the MakerNote's, which the bodies
+/// before the D200 and the Coolpix bodies but the Coolpix A do not record. The
+/// fine-tuning is 0x003F's, else that of a 0x000B of two values, so the bodies
+/// whose 0x000B holds one value, and the E5700 and the E8400, which write
+/// neither, give none. The D850 and the Z fc record a color temperature of 0
+/// under daylight, which gives none. The D1H and the D1X record no Flash; the
+/// D7100, the Z5II and the Z6III record the ExposureProgram 0, "not defined",
+/// which gives no exposure program; and the D850 records the MeteringMode 255,
+/// "other". No Nikon file gives the electronic front curtain setting, which
+/// only Sony records.
 ///
 /// The lens's identifier and firmware are LensData's, decrypted where its
 /// version is encrypted. The samples hold the versions 0100, 0101, 0201,
@@ -2892,6 +2891,310 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             focus_mode: Some(FocusMode::Single),
             stabilization: None,
             auto_iso: Some(true),
+            exposure_fine_tune: None,
+            release_mode: None,
+            bracketing: None,
+            daylight_saving_time: None,
+            raw_bit_depth: Some(12),
+            raw_compression: Some(RawCompression::Uncompressed),
+            jpeg_quality: None,
+            jpeg_compression: None,
+            contrast: None,
+            saturation: None,
+            sharpness: None,
+            scene_capture_type: None,
+            custom_rendered: None,
+            gain_control: None,
+            picture_style: None,
+            dynamic_range_optimization: None,
+            high_dynamic_range: None,
+            high_iso_noise_reduction: None,
+            long_exposure_noise_reduction: None,
+            multi_frame_noise_reduction: None,
+            vignetting_correction: None,
+            distortion_correction: None,
+            chromatic_aberration_compensation: None,
+            diffraction_compensation: None,
+            scene: None,
+        },
+    },
+    // Coolpix P950, 12-bit, an NRW file (raw.pixls.us 3806)
+    SampleMetadata {
+        file: "nikon-coolpix-p950-12bit.nrw",
+        make: Some(Make::Nikon),
+        model: None,
+        recorded_make: Some("NIKON CORPORATION"),
+        recorded_model: Some("COOLPIX P950"),
+        software: Some("COOLPIX P950   V1.0"),
+        serial_number: Some(SerialShape {
+            len: 8,
+            digits: true,
+        }),
+        texts: &[],
+        location: None,
+        xmp: None,
+        iim: None,
+        capture_time: Some("2020-03-15T12:02:14+00:00"),
+        digitized_time: Some("2020-03-15T12:02:14+00:00"),
+        orientation: Orientation::NoTransforms,
+        iso: Some(100),
+        exposure_time: Some((10, 2000)),
+        f_number: Some((40, 10)),
+        focal_length: Some((187, 10)),
+        focal_length_in_35mm_film: Some(105),
+        exposure_bias: Some((0, 10)),
+        lens: None,
+        raw_size: Some((4624, 3470)),
+        image_size: Some((4624, 3470)),
+        focus: None, // no AFInfo2: AFInfo holds a point number only
+        focus_layout: None,
+        placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
+        menu_settings: None,
+        settings: SampleSettings {
+            white_balance_mode: Some(WhiteBalanceMode::Auto),
+            color_temperature: None,
+            fine_tune: Some(SampleFineTune {
+                amber_blue: (0, 1),
+                green_magenta: (0, 1),
+            }),
+            preset_slot: None,
+            fluorescent_lamp: None,
+            exposure_program: Some(ExposureProgram::Program),
+            metering_mode: Some(MeteringMode::MultiSegment),
+            flash: Some(SampleFlash {
+                fired: false,
+                mode: Some(FlashMode::Off),
+                red_eye_reduction: false,
+                return_light: None,
+                source: None,
+                control: None,
+                sync: None,
+                compensation: None,
+            }),
+            shutter: None,
+            electronic_front_curtain_setting: None,
+            image_area: None,
+            aps_c_capture_setting: None,
+            raw_image_size: None,
+            color_space: None,
+            focus_area_mode: Some(FocusAreaMode::Single), // AFInfo 0
+            af_fine_tune: None,
+            focus_mode: Some(FocusMode::Manual),
+            stabilization: None,
+            auto_iso: Some(true),
+            exposure_fine_tune: None,
+            release_mode: None,
+            bracketing: None,
+            daylight_saving_time: None,
+            raw_bit_depth: Some(12),
+            raw_compression: Some(RawCompression::Uncompressed),
+            jpeg_quality: None,
+            jpeg_compression: None,
+            contrast: Some(Contrast::Normal),
+            saturation: Some(Saturation::Normal),
+            sharpness: Some(Sharpness::Normal),
+            scene_capture_type: Some(SceneCaptureType::Standard),
+            custom_rendered: Some(false),
+            gain_control: Some(GainControl::NoAdjustment),
+            picture_style: Some(SamplePictureStyle::PictureControl {
+                version: "0100",
+                name: Some("STANDARD"),
+                sharpening: None,
+                contrast: None,
+                saturation: None,
+            }),
+            dynamic_range_optimization: active_d_lighting(ActiveDLighting::Auto),
+            high_dynamic_range: HDR_OFF,
+            high_iso_noise_reduction: Some(HighIsoNoiseReduction::Normal),
+            long_exposure_noise_reduction: None,
+            multi_frame_noise_reduction: None,
+            vignetting_correction: None,
+            distortion_correction: auto_distortion_control(AutoDistortionControl::On),
+            chromatic_aberration_compensation: None,
+            diffraction_compensation: None,
+            scene: scene_mode("AUTO"),
+        },
+    },
+    // Coolpix A1000, 12-bit, an NRW file (raw.pixls.us 4337)
+    SampleMetadata {
+        file: "nikon-coolpix-a1000-12bit.nrw",
+        make: Some(Make::Nikon),
+        model: None,
+        recorded_make: Some("NIKON CORPORATION"),
+        recorded_model: Some("COOLPIX A1000"),
+        software: Some("COOLPIX A1000V1.2"),
+        serial_number: Some(SerialShape {
+            len: 8,
+            digits: true,
+        }),
+        texts: &[],
+        location: None,
+        xmp: None,
+        iim: None,
+        capture_time: Some("2021-02-03T13:40:35"),
+        digitized_time: Some("2021-02-03T13:40:35"),
+        orientation: Orientation::NoTransforms,
+        iso: Some(280),
+        exposure_time: Some((10, 300)),
+        f_number: Some((34, 10)),
+        focal_length: Some((43, 10)),
+        focal_length_in_35mm_film: Some(24),
+        exposure_bias: Some((0, 10)),
+        lens: None,
+        raw_size: Some((4608, 3456)),
+        image_size: Some((4608, 3456)),
+        focus: None, // no AFInfo2: AFInfo holds a point number only
+        focus_layout: None,
+        placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
+        menu_settings: None,
+        settings: SampleSettings {
+            white_balance_mode: Some(WhiteBalanceMode::Auto),
+            color_temperature: None,
+            fine_tune: Some(SampleFineTune {
+                amber_blue: (0, 1),
+                green_magenta: (0, 1),
+            }),
+            preset_slot: None,
+            fluorescent_lamp: None,
+            exposure_program: Some(ExposureProgram::Program),
+            metering_mode: Some(MeteringMode::MultiSegment),
+            flash: Some(SampleFlash {
+                fired: false,
+                mode: Some(FlashMode::Off),
+                red_eye_reduction: false,
+                return_light: None,
+                source: None,
+                control: None,
+                sync: None,
+                compensation: None,
+            }),
+            shutter: None,
+            electronic_front_curtain_setting: None,
+            image_area: None,
+            aps_c_capture_setting: None,
+            raw_image_size: None,
+            color_space: None,
+            focus_area_mode: Some(FocusAreaMode::Dynamic), // AFInfo 1
+            af_fine_tune: None,
+            focus_mode: Some(FocusMode::FullTime),
+            stabilization: None,
+            auto_iso: Some(true),
+            exposure_fine_tune: None,
+            release_mode: None,
+            bracketing: None,
+            daylight_saving_time: None,
+            raw_bit_depth: Some(12),
+            // Its Compression is a LONG (#389).
+            raw_compression: None,
+            jpeg_quality: None,
+            jpeg_compression: None,
+            contrast: Some(Contrast::Normal),
+            saturation: Some(Saturation::Normal),
+            sharpness: Some(Sharpness::Normal),
+            scene_capture_type: Some(SceneCaptureType::Standard),
+            custom_rendered: Some(false),
+            gain_control: Some(GainControl::LowGainUp),
+            picture_style: Some(SamplePictureStyle::PictureControl {
+                version: "0100",
+                name: Some("STANDARD"),
+                sharpening: None,
+                contrast: None,
+                saturation: None,
+            }),
+            dynamic_range_optimization: active_d_lighting(ActiveDLighting::Off),
+            high_dynamic_range: HDR_OFF,
+            high_iso_noise_reduction: Some(HighIsoNoiseReduction::Off),
+            long_exposure_noise_reduction: None,
+            multi_frame_noise_reduction: None,
+            vignetting_correction: None,
+            distortion_correction: auto_distortion_control(AutoDistortionControl::On),
+            chromatic_aberration_compensation: None,
+            diffraction_compensation: None,
+            scene: scene_mode("AUTO"),
+        },
+    },
+    // E8400, 12-bit uncompressed (raw.pixls.us 2082)
+    SampleMetadata {
+        file: "nikon-e8400-12bit-uncompressed.nef",
+        make: Some(Make::Nikon),
+        model: None,
+        recorded_make: Some("NIKON"),
+        recorded_model: Some("E8400"),
+        software: Some("E8400v1.5"),
+        serial_number: None,
+        texts: &[],
+        location: None,
+        xmp: None,
+        iim: None,
+        capture_time: Some("2017-12-14T13:41:53"),
+        digitized_time: Some("2017-12-14T13:41:53"),
+        orientation: Orientation::NoTransforms,
+        iso: Some(100),
+        exposure_time: Some((10, 2500)),
+        f_number: Some((49, 10)),
+        focal_length: Some((216, 10)),
+        focal_length_in_35mm_film: None,
+        exposure_bias: Some((0, 10)),
+        lens: None,
+        raw_size: Some((3280, 2454)),
+        image_size: Some((3280, 2454)),
+        focus: None, // no AFInfo2: AFInfo holds a point number only
+        focus_layout: None,
+        placed_focus_layout: None,
+        shutter_count: false,
+        mechanical_shutter_count: false,
+        ambient_temperature: None,
+        camera_temperature: None,
+        battery_level: None,
+        angles: None,
+        sequence_number: None,
+        shots_since_power_up: None,
+        menu_settings: None,
+        settings: SampleSettings {
+            white_balance_mode: Some(WhiteBalanceMode::Auto),
+            color_temperature: None,
+            fine_tune: None,
+            preset_slot: None,
+            fluorescent_lamp: None,
+            exposure_program: Some(ExposureProgram::Manual),
+            metering_mode: Some(MeteringMode::MultiSegment),
+            flash: Some(SampleFlash {
+                fired: false,
+                mode: Some(FlashMode::Off),
+                red_eye_reduction: false,
+                return_light: None,
+                source: None,
+                control: None,
+                sync: None,
+                compensation: None,
+            }),
+            shutter: None,
+            electronic_front_curtain_setting: None,
+            image_area: None,
+            aps_c_capture_setting: None,
+            raw_image_size: None,
+            color_space: None,
+            focus_area_mode: Some(FocusAreaMode::Single), // AFInfo 0
+            af_fine_tune: None,
+            focus_mode: Some(FocusMode::Single),
+            stabilization: None,
+            auto_iso: Some(false),
             exposure_fine_tune: None,
             release_mode: None,
             bracketing: None,
