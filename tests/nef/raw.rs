@@ -3,7 +3,7 @@
 //! What reading the raw data of each downloaded NEF sample must give.
 //! `every_nikon_samples_raw_data_reads_or_is_refused` checks them.
 
-use crate::support::samples::refusals::{HIGH_EFFICIENCY, NIKON_WORDS, PACKED_12};
+use crate::support::samples::refusals::{HIGH_EFFICIENCY, PACKED_12};
 use crate::support::samples::{Measured, Raw, SampleMosaic, SampleRaw, SampleYCbCr};
 
 /// The raw data of every Nikon sample, in the order of `tests/samples.tsv`:
@@ -313,7 +313,18 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 1425
     SampleRaw {
         file: "nikon-coolpix-p7800-12bit.nrw",
-        raw: Raw::Unsupported(NIKON_WORDS),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4032, 3024),
+            bit_depth: 16,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: Some([2.28125, 1.0, 1.3398438]),
+            hash: 0x781d_b8df_9df4_2a3b,
+            damage: None,
+        }),
     },
     // raw.pixls.us 4456
     SampleRaw {
@@ -323,12 +334,34 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 3806
     SampleRaw {
         file: "nikon-coolpix-p950-12bit.nrw",
-        raw: Raw::Unsupported(PACKED_12),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4624, 3470),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: Some([1.5585938, 1.0, 1.8203125]),
+            hash: 0xdc59_8f4d_a414_edfb,
+            damage: None,
+        }),
     },
     // raw.pixls.us 4337
     SampleRaw {
         file: "nikon-coolpix-a1000-12bit.nrw",
-        raw: Raw::Unsupported(NIKON_WORDS),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4608, 3456),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: Some([1.7773438, 1.0, 1.8828125]),
+            hash: 0x2ab8_7617_000c_0a7d,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2082
     SampleRaw {

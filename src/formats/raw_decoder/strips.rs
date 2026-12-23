@@ -156,6 +156,20 @@ impl Strips {
         Ok(())
     }
 
+    /// The strips without what the last one holds past their first `len` bytes
+    /// together. They are as they were when they hold no more than that, and when
+    /// more than the last one lies past it.
+    pub(in crate::formats) fn without_tail(mut self, len: u64) -> Self {
+        let tail = self.len.saturating_sub(len);
+        if let Some(last) = self.strips.last_mut()
+            && tail < last.len
+        {
+            last.len -= tail;
+            self.len -= tail;
+        }
+        self
+    }
+
     /// The strips, in the order of their rows, or the tiles, in rows from the
     /// top.
     pub(in crate::formats) fn iter(&self) -> impl Iterator<Item = Strip> {

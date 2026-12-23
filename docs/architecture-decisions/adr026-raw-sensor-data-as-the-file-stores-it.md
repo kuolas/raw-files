@@ -112,7 +112,10 @@ them**: their size, pattern, levels, crop and white balance.
   of sample kinds, with unsigned 16-bit samples as its one kind. They
   lie in rows from the top, with no padding, and are not scaled to 16
   bits. A curve the file stores for its samples is applied as part of
-  decoding. The image gives its buffer up without a copy.
+  decoding. The image gives its buffer up without a copy. Three Coolpix bodies
+  store samples of 12 bits in the upper bits of 16-bit words, and a half below
+  them where the camera filled in a sample. The words are given as stored, with
+  a depth of 16 bits.
 - **The whole stored grid.** An image of either kind holds the stored
   grid, the border included, and its size is `Metadata::raw_size`. That is
   the size the file records for its raw data. Sony's lossless tiles hold
@@ -266,6 +269,8 @@ Rejected:
   to another place. But the file records 2608 rows, the other half of the row
   is sound, and the row lies outside the picture.
 - **Counting those samples as missing.** A sound file would report damage.
+- **Those three bodies' samples shifted to 12 bits.** The halves would be lost,
+  and the samples no longer be what the file stores.
 - **Only the picture, with the pattern shifted to match.** The border is
   lost, and a file that records no rectangle comes whole anyway.
 - **One getter whose value names its source**, for the levels. It would
