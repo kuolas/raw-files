@@ -89,6 +89,36 @@ impl Strips {
         Ok(Self { strips, len: total })
     }
 
+    /// Checks that each strip holds whole rows of `row` bytes, which is not
+    /// zero, and that the strips of `raw` together take no more bytes than
+    /// the file in `src` has.
+    ///
+    /// # Errors
+    ///
+    /// `Malformed` when a strip does not hold whole rows, at the strip's
+    /// offset, or when the strips take more bytes than the file has, which
+    /// only strips that overlap can, at the directory's.
+    pub(in crate::formats) fn check_rows<R: Read + Seek>(
+        &self,
+        src: &Source<R>,
+        raw: &RawDirectory,
+        row: u64,
+    ) -> Result<()> {
+        if let Some(strip) = self.iter().find(|strip| strip.len % row != 0) {
+            return Err(Error::malformed(
+                "a strip of the raw data does not hold whole rows",
+                strip.offset,
+            ));
+        }
+        if self.len > src.len() {
+            return Err(Error::malformed(
+                "the strips of the raw data take more bytes than the file has",
+                raw.ifd.offset(),
+            ));
+        }
+        Ok(())
+    }
+
     /// The strips, in the order of their rows.
     pub(in crate::formats) fn iter(&self) -> impl Iterator<Item = Strip> {
         self.strips.iter().copied()
