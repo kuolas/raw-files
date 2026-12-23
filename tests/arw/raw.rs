@@ -484,4 +484,20 @@ pub(crate) const RAW: &[SampleRaw] = &[
         file: "sony-ilce-7m5-compressed-apsc.arw",
         raw: Raw::Unsupported(ARW_6),
     },
+    // raw.pixls.us 8021
+    SampleRaw {
+        file: "sony-zv-e10m2-lossless.arw",
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6244, 4168),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([26, 20, 6192, 4128]),
+            black_levels: Some(([512.0, 512.0, 512.0, 512.0], [512.0, 512.0, 512.0, 512.0])),
+            white_level: Some((16380.0, 16380.0)),
+            measured: None,
+            gains: Some([2.0097656, 1.0, 2.7246094]),
+            hash: 0xa8ef_cc0d_392a_6f1c,
+            damage: None,
+        }),
+    },
 ];

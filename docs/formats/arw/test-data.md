@@ -77,7 +77,7 @@ The files CI downloads are listed in
 [`tests/samples.tsv`](../../../tests/samples.tsv), the source of truth for
 their names, hashes, licenses and URLs; `scripts/fetch-samples.sh`
 downloads them and checks each hash, and the tests in `tests/arw/` read
-them. The set is every file of [Files checked](#files-checked): 36 in the
+them. The set is every file of [Files checked](#files-checked): 37 in the
 normal tier, and the ARQ (file 3255) in the large tier, which the script
 fetches only with `RAW_FILES_LARGE=1`.
 
@@ -148,6 +148,7 @@ compared only where that tag exists):
 | 7361 | ILCE-9M3 | FocusLocation `[6000, 4000, 3000, 2000]`; FocusFrameSize `[0, 0, 0]`; FocusMode 0 | none: manual focus |
 | 7364 | ILCE-9M3 | FocusLocation `[3008, 2000, 1504, 1000]`; FocusFrameSize `[0, 0, 0]`; FocusMode 0 | none: manual focus |
 | 7835 | ILCE-1M2 | FocusLocation `[5616, 3744, 2808, 1872]`; FocusFrameSize `[1386, 998, 0]`; FocusMode 3 | frame 5616 × 3744, center (2808, 1872), area 1386 × 998 |
+| 8021 | ZV-E10M2 | FocusLocation `[6192, 4128, 3096, 2064]`; FocusFrameSize `[135, 138, 257]`; FocusMode 2 | frame 6192 × 4128, center (3096, 2064), area 135 × 138 |
 | 8846 | ILCE-7M5 | FocusLocation `[7008, 4672, 3504, 2336]`; FocusFrameSize `[745, 594, 257]`; FocusMode 2 | frame 7008 × 4672, center (3504, 2336), area 745 × 594 |
 | 8847 | ILCE-7M5 | FocusLocation `[7008, 4672, 3504, 2336]`; FocusFrameSize `[745, 594, 257]`; FocusMode 2 | frame 7008 × 4672, center (3504, 2336), area 745 × 594 |
 | 8848 | ILCE-7M5 | FocusLocation `[4608, 3072, 2304, 1536]`; FocusFrameSize `[490, 390, 257]`; FocusMode 2 | frame 4608 × 3072, center (2304, 1536), area 490 × 390 |
@@ -163,7 +164,8 @@ block only, or nothing.
 
 File 968 joined the set on 8 December 2026. The same script read it
 that day, and exiv2 0.28.9, run as a reader to compare with, also
-reported manual focus.
+reported manual focus. File 8021 joined it on 23 December 2026. ExifTool
+13.55, run as a reader, gives it the values of file 6736, with FocusMode 2.
 
 ### 2.3 The camera settings of each file
 
@@ -573,8 +575,8 @@ the file id, its hash and what was measured.
 
 ## Files checked
 
-These 37 files were downloaded from raw.pixls.us, 36 in October 2026 and
-file 968 in December 2026, and used for the sample checks behind the [F]
+These 38 files were downloaded from raw.pixls.us, 36 in October 2026,
+file 968 in December 2026 and file 8021 in November 2026, and used for the sample checks behind the [F]
 tags in the ARW pages. All are CC0 in the catalog. Each file's SHA-256
 matched the catalog before any parsing, and its size matched the
 catalog's MiB figure. All are little-endian TIFF with IFD0 at offset 8.
@@ -593,7 +595,8 @@ and the camera settings
 ([section 2.3](#23-the-camera-settings-of-each-file)). The ARQ (3255)
 was deleted after measurement and downloaded again for those checks.
 File 968 was read with the same kinds of script, and exiv2 was run on
-it as a reader to compare with.
+it as a reader to compare with. So was file 8021, with ExifTool as the
+reader.
 
 "Mode" is the catalog's label, with its remark where that adds the crop
 or size; "Bytes" is the file size.
@@ -632,6 +635,7 @@ or size; "Bytes" is the file size.
 | 7361 | ILCE-9M3 | 14-bit compressed | 29,077,504 | FileFormat `5 0 0 0`; IFD2 JPEG 6000×4000; 0x9050 layout unclear |
 | 7364 | ILCE-9M3 | lossless S | 16,367,616 | YCbCr 4:2:2 raw, 24 tiles; IFD2 JPEG 3008×2000 |
 | 7835 | ILCE-1M2 | 14-bit lossy, APS-C | 22,757,376 | FileFormat `5 0 1 0`; IFD2 JPEG 5616×3744; 0x9050 block mostly `FF` (219 of 256 bytes) |
+| 8021 | ZV-E10M2 | 12-bit, lossless | 32,579,584 | FileFormat `5 0 1 0`; 117 lossless tiles of 14-bit frames under BitsPerSample 12; 0xC61D 16380, where its highlights clip; an XMP packet with two ids beside the Rating |
 | 8846 | ILCE-7M5 | 14-bit, full frame, compressed HQ | 23,232,512 | Compression 32766; one 7040×4688 tile; stream tag `A000`; Quality 5; 0xC61D 16383 |
 | 8847 | ILCE-7M5 | 14-bit, full frame, compressed | 23,314,432 | Quality 4; RAWFileType 3 as on the HQ file |
 | 8848 | ILCE-7M5 | 14-bit, APS-C, lossless | 22,233,088 | Lossless Compression 7 tiles in an ARW 6.0 file; 70 tiles |
@@ -704,6 +708,8 @@ The full hashes and download URLs:
   https://raw.pixls.us/getfile.php/7364/nice/Sony%20-%20ILCE-9M3%20-%203:2.ARW
 - 7835 `050c924e5f78afd8479aa442f17b8650e0a5ebfa5757e57368cb0dc865ca2417`
   https://raw.pixls.us/getfile.php/7835/nice/Sony%20-%20ILCE-1M2%20-%2014bit%20Lossy%20(3:2).ARW
+- 8021 `49db06da969cf3894cf070d9171fe0ed4d0f125e16a87b5eba7eaec27cd75595`
+  https://raw.pixls.us/getfile.php/8021/nice/Sony%20-%20ZV-E10M2%20-%2012bit%20(4:3).ARW
 - 8846 `4e3a99cbcf2a348decaf3ca68c5de22b7a05eaa590f4e9184735c1f9c45213a7`
   https://raw.pixls.us/getfile.php/8846/nice/Sony%20-%20ILCE-7M5%20-%2014bit%20(3:2).ARW
 - 8847 `46d73475dfd8f96fd7e2f4d4a721a36cbbaba3d6ea95a4851809cd9d252b2a80`
@@ -747,6 +753,6 @@ The full hashes and download URLs:
 [10] Imaging Resource usage policy — https://imaging-resource.com/USAGE.HTM ;
     DxO sample raws —
     https://support.dxo.com/hc/en-us/articles/7618135612957 **[S]**
-[11] The 37 sample files listed under [Files checked](#files-checked), by
+[11] The 38 sample files listed under [Files checked](#files-checked), by
     id, SHA-256 and URL
     **[F]**

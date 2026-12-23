@@ -511,4 +511,18 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         ],
         deciphered: (11, 0),
     },
+    SampleEntries {
+        file: "sony-zv-e10m2-lossless.arw",
+        directories: &[
+            ("IFD0", 19, 0),
+            ("SubIFD0", 44, 0),
+            ("Exif", 45, 0),
+            ("IFD1", 14, 0),
+            ("IFD2", 16, 0),
+            ("Interop", 2, 0),
+            ("MakerNote", 115, 0),
+            ("Private", 9, 0),
+        ],
+        deciphered: (11, 0),
+    },
 ];

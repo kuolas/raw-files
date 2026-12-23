@@ -9,7 +9,7 @@ use raw_files::Orientation;
 
 use crate::support::samples::{Jpeg, Sample};
 
-// Real files. The 36 CC0 Sony-family files of raw.pixls.us that the ARW
+// Real files. The 37 CC0 Sony-family files of raw.pixls.us that the ARW
 // notes were checked against are listed with their hashes in
 // `tests/samples.tsv`; `scripts/fetch-samples.sh` downloads them. They are
 // too large to commit, so a test whose file is absent says so and passes:
@@ -875,6 +875,34 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 height: 3072,
                 offset: 655_360,
                 len: 2_555_667,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // ZV-E10M2 (raw.pixls.us 8021)
+    Sample {
+        file: "sony-zv-e10m2-lossless.arw",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 43_962,
+                len: 4_358,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1616,
+                height: 1080,
+                offset: 196_770,
+                len: 85_740,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 6192,
+                height: 4128,
+                offset: 282_624,
+                len: 1_960_223,
                 after_eoi: 0,
             },
         ],
