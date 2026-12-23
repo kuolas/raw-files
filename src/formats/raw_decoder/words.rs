@@ -11,7 +11,7 @@ use std::io::{Read, Seek};
 
 use super::strips::Strips;
 use super::{Damage, RawDirectory, contradiction, pattern, sample_buffer};
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::raw_image::mosaic::Mosaic;
@@ -38,11 +38,9 @@ const PIECE: u64 = 1024 * 1024;
 ///
 /// # Errors
 ///
-/// - `Malformed` when a strip does not hold whole rows, or when the strips
-///   take more bytes than the file has, which only strips that overlap can;
 /// - `LimitExceeded`, before anything is allocated, when the samples would
 ///   take more than [`Limits::max_raw_image_bytes`];
-/// - as for [`Strips::read`] and [`pattern::read`];
+/// - as for [`Strips::read`], [`Strips::check_rows`] and [`pattern::read`];
 /// - `Io` when the reader fails.
 pub(super) fn decode<R: Read + Seek>(
     src: &mut Source<R>,
@@ -54,20 +52,9 @@ pub(super) fn decode<R: Read + Seek>(
     // Read again after the layout's table: two short lists.
     let strips = Strips::read(src, raw)?;
     let row = u64::from(raw.size.width) * 2;
-    if let Some(strip) = strips.iter().find(|strip| strip.len % row != 0) {
-        return Err(Error::malformed(
-            "a strip of the raw data does not hold whole rows",
-            strip.offset,
-        ));
-    }
     // So the samples take no more memory than the file is long, whatever
     // the directory declares.
-    if strips.byte_len() > src.len() {
-        return Err(Error::malformed(
-            "the strips of the raw data take more bytes than the file has",
-            raw.ifd.offset(),
-        ));
-    }
+    strips.check_rows(src, raw, row)?;
     let mut samples = sample_buffer(raw.size.area(), limits, strips.first().offset)?;
     let mut damage = Damage::default();
     let mut piece = Vec::new();
