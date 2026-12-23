@@ -127,6 +127,19 @@ fn the_crop_is_held_to_the_grid_of_the_luma() {
 }
 
 #[test]
+fn the_chromas_zero_is_any_finite_number_from_zero_up() {
+    assert_eq!(image().chroma_zero(), None);
+    for zero in [0.0, 0.5, 2048.0, 1e9] {
+        let image = image().with_chroma_zero(zero).unwrap();
+        assert_eq!(image.chroma_zero(), Some(zero));
+    }
+    for zero in [-1.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let refused = image().with_chroma_zero(zero).err();
+        assert_eq!(refused, Some(ValueError::ChromaZeroOutOfRange), "{zero}");
+    }
+}
+
+#[test]
 fn the_damage_counts_the_samples_of_the_three_planes() {
     // 8 of luma and 4 of each chroma.
     let all = RawDamage::new(6, 10).unwrap();

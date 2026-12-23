@@ -142,6 +142,8 @@ pub enum ValueError {
     /// A chroma plane does not have the size that the subsampling gives it
     /// from the luma plane's.
     ChromaSizeMismatch,
+    /// The chroma's zero is below zero, infinite or not a number.
+    ChromaZeroOutOfRange,
     /// The mosaic has no black levels to develop with.
     NoBlackLevels,
     /// The mosaic has no white level to develop with.
@@ -215,6 +217,7 @@ impl fmt::Display for ValueError {
             Self::ChromaSizeMismatch => {
                 "a chroma plane's size is not the one the subsampling gives it"
             }
+            Self::ChromaZeroOutOfRange => "the chroma's zero is below zero or not a finite number",
             Self::NoBlackLevels => "the mosaic has no black levels",
             Self::NoWhiteLevel => "the mosaic has no white level",
             Self::WhiteLevelNotAboveBlack => "the white level is not above every black level",
