@@ -80,6 +80,7 @@ use support::nef::{
 };
 use support::nikon_codes::{AFTER_SPLIT_12, LOSSLESS_14, LOSSY_12, block, encode, lossless_block};
 use support::nikon_tiff::nikon_tiff;
+use support::packed::Packed;
 use support::sony_blocks::{USUAL_KNOTS, encode as encode_blocks};
 use support::sony_private::{EncryptedBlock, KEY};
 use support::tiff_builder::{ORDERS, Order, SHORT, SSHORT, TiffBuilder};
@@ -257,7 +258,8 @@ fn photoshop_seeds() -> Vec<(String, Vec<u8>)> {
 /// Tiny raw files as starting inputs for the `raw_image` target: each file
 /// name with the bytes of the file. They hold 14-bit samples in 16-bit
 /// words, in each byte order and from one strip or several, with a crop of
-/// each maker's, and one has words out of range. Three record what develops
+/// each maker's, and one has words out of range. Six hold packed samples, one
+/// for each form that a camera writes. Three record what develops
 /// the samples: a Nikon black level with gains from ColorBalance, Nikon gains
 /// from WB_RBLevels, and Sony's levels and gains from its encrypted
 /// directory.
@@ -354,7 +356,40 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
     damaged_blocks[64..80].fill(0xFF);
     // Its two positions differ, so that its codes are read: above the curve.
     damaged_blocks[67] = 0xC3;
+    // Packed: 102 samples a row, which fill no last group of 4 or 10 and
+    // whose bytes tell each form from the others. The big-endian DSLR's are
+    // in strips of two rows.
+    let packed = |form: Packed, rows| {
+        let most = u16::MAX >> (16 - form.bits());
+        let samples: Vec<u16> = (0..102 * 6)
+            .map(|i: u16| i.wrapping_mul(641) & most)
+            .collect();
+        let file = form.file(&samples, 102, rows);
+        match file.made_by {
+            MadeBy::Nikon { .. } => RawFile {
+                made_by: MadeBy::Nikon {
+                    crop_area: Some([1, 1, 100, 4]),
+                },
+                ..file
+            }
+            .build(),
+            MadeBy::Sony => file.build_with(|builder, raw| {
+                builder
+                    .long(raw, 0xC61F, &[1, 1])
+                    .long(raw, 0xC620, &[100, 4]);
+            }),
+        }
+    };
     [
+        ("nikon-packed-dslr.nef", packed(Packed::BigEndianDslr, 2)),
+        ("nikon-packed-d100.nef", packed(Packed::D100, 6)),
+        ("nikon-packed-12.nef", packed(Packed::Uncompressed12, 6)),
+        (
+            "nikon-packed-12-padded.nef",
+            packed(Packed::Uncompressed12Padded, 6),
+        ),
+        ("nikon-packed-14.nef", packed(Packed::Uncompressed14, 6)),
+        ("sony-packed-12.arw", packed(Packed::Sony12, 6)),
         ("sony-blocks.arw", in_blocks(blocks)),
         ("sony-blocks-damaged.arw", in_blocks(damaged_blocks)),
         ("sony-levels.arw", sony_levels),
