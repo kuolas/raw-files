@@ -640,7 +640,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// costs nothing else: the previews and the metadata were read when the
     /// file was opened.
     ///
-    /// This version decodes three layouts:
+    /// This version decodes these layouts:
     ///
     /// - Nikon's compressed raw data, lossless and lossy, of 12 and 14 bits.
     ///   Nikon's DSLRs, Nikon 1 and Z bodies and the Coolpix A write it, some
@@ -652,6 +652,9 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   another layout, which is not decoded.
     /// - Uncompressed samples of 14 bits, each in a 16-bit word. Many Nikon
     ///   DSLRs and Sony bodies write it, and the DSC-R1 in its SR2 files.
+    /// - Uncompressed samples of 12 or 14 bits, packed with no bits between
+    ///   them. Many Nikon DSLRs and Z bodies write it, and the DSLR-A850 and
+    ///   DSLR-A900. The Coolpix cameras' uncompressed raw data is not decoded.
     ///
     /// The image is a [`Mosaic`](crate::Mosaic) with its pattern, and with
     /// what else the file records of it:
@@ -676,7 +679,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - **The gains of the white balance as shot**, of nearly every body.
     ///   Nikon's come from the MakerNote's WB_RBLevels (tag 0x000C), or from
     ///   its ColorBalance (0x0097) on the D2H, D50, D70 and D70s, which write
-    ///   no WB_RBLevels. Sony's come from the encrypted directory.
+    ///   no WB_RBLevels. Sony's come from the encrypted directory. The D1
+    ///   gives none: its picture was not made with the numbers it records.
     ///
     /// A value that is damaged or out of range is `None`, and costs nothing
     /// else.

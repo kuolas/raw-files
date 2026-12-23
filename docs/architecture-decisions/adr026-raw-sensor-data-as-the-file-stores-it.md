@@ -317,7 +317,8 @@ Rejected:
   needs it.
 - **Whether some stored samples outside the picture belong to the grid.**
   They are the padding of Sony's lossless tiles, and the eight rows a
-  DSLR-A200 file stores past its recorded height. The answer waits for
+  DSLR-A200 file stores past its recorded height. A D100 file stores six
+  columns past its recorded width too, three of them picture. The answer waits for
   what the files show they hold. `Metadata::raw_size` follows it, so it
   always agrees with the image's size.
 - **A crop for a body whose files record none.** One measured on sample

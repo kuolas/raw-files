@@ -37,10 +37,10 @@ means "the data decode consistently with the description" (all bytes
 consumed, values in range, neighboring same-color pixels close), not
 "bit-exact".
 
-**What was decoded.** raw-files decodes two layouts: the
+**What was decoded.** raw-files decodes three layouts: the
 [uncompressed data](#uncompressed-data) in 16-bit words of 39 files, the
-SR2 among them, and the [cRAW](#craw-compression-32767-one-byte-per-pixel)
-of 115. I compared every sample with what LibRaw 0.22.3's
+SR2 among them, the [cRAW](#craw-compression-32767-one-byte-per-pixel)
+of 115 and the [12-bit packed](#12-bit-packed) samples of two. I compared every sample with what LibRaw 0.22.3's
 `unprocessed_raw` writes for the same file, run by hand as a program, on
 22 and 23 December 2026. All are equal. No other layout's output was
 compared with another decoder's.
@@ -555,7 +555,7 @@ data should return the plain lookup.
   the same Compression 32767 container: B = 1.5·W·H, two pixels in three
   bytes, little-endian:
   `p0 = b0 | (b1 & 15) << 8`, `p1 = b1 >> 4 | b2 << 4`. [1][12][18] **[S]**
-  (formula inferred from how the decoders read the data **[I]**)
+  Read so, every sample of the two files below equals LibRaw's. **[F]**
 - **Bodies.** A700, A850 and A900 per the decoders [12][18] **[S]**; the
   A900 and A850 files are both 6080×4048 at exactly 1.5000 bytes per pixel
   (files 5858 and 356). **[F]** The A700's one file is cRAW (2521). **[F]**
@@ -565,7 +565,9 @@ data should return the plain lookup.
   **[F]**
 - **Levels.** The data are at 12-bit scale, so the 14-bit-scale black and
   white levels must be divided by 4: file 5858's black 0x7310 is 512, and
-  its data minimum is 123, about 512/4. **[F]** rawspeed and rawler shift
+  its data minimum is 123, about 512/4. **[F]** raw-files gives 128 to
+  develop with, and 512 as recorded. No white level is given, since neither
+  file records one in 0xC61D. **[F]** rawspeed and rawler shift
   the levels right by 2 for this mode; LibRaw divides black by 4 when it
   exceeds 256 on packed Sony data. [5][12][18] **[S]**
 
@@ -1314,7 +1316,7 @@ For raw sensor data: **[I]**
 - **Second:** lossless M/S as YCbCr in three planes, as stored, with no
   RGB conversion
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md));
-  12-bit packed (A700, A850, A900); ARW1 of the A200, now that its decoding
+  12-bit packed (A850, A900); ARW1 of the A200, now that its decoding
   and its "+8" are checked on samples, and of the A100 once files settle
   its pattern and where the picture lies in its data.
 - **Later:** SRF (two bodies from 2003–2004, encrypted, RGBE, offsets not

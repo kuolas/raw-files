@@ -3,10 +3,7 @@
 //! What reading the raw data of each downloaded NEF sample must give.
 //! `every_nikon_samples_raw_data_reads_or_is_refused` checks them.
 
-use crate::support::samples::refusals::{
-    HIGH_EFFICIENCY, NIKON_PACKED_12_PADDED, NIKON_PACKED_12_ROWS, NIKON_PACKED_14, NIKON_SMALL,
-    NIKON_WORDS, PACKED_12,
-};
+use crate::support::samples::refusals::{HIGH_EFFICIENCY, NIKON_SMALL, NIKON_WORDS, PACKED_12};
 use crate::support::samples::{Measured, Raw, SampleMosaic, SampleRaw};
 
 /// The raw data of every Nikon sample, in the order of `tests/samples.tsv`:
@@ -52,7 +49,18 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 5364
     SampleRaw {
         file: "nikon-d1h-12bit-uncompressed.nef",
-        raw: Raw::Unsupported(PACKED_12),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (2012, 1324),
+            bit_depth: 12,
+            pattern: "BGGR",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: Some([2.1484375, 1.0, 1.2460938]),
+            hash: 0x27ce_4372_4d64_8bc5,
+            damage: None,
+        }),
     },
     // raw.pixls.us 1785
     SampleRaw {
@@ -73,12 +81,34 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 1786
     SampleRaw {
         file: "nikon-d1x-12bit-uncompressed.nef",
-        raw: Raw::Unsupported(PACKED_12),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4028, 1324),
+            bit_depth: 12,
+            pattern: "BGGR",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: Some([2.3476562, 1.0, 1.140625]),
+            hash: 0xb6dc_e933_d2f2_59f1,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2996
     SampleRaw {
         file: "nikon-d100-12bit-uncompressed.nef",
-        raw: Raw::Unsupported(NIKON_PACKED_12_PADDED),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (3034, 2024),
+            bit_depth: 12,
+            pattern: "GRBG",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: None,
+            hash: 0xde21_bb64_c23a_9a3f,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2060
     SampleRaw {
@@ -524,21 +554,71 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 2222
     SampleRaw {
         file: "nikon-d4s-12bit-uncompressed.nef",
-        raw: Raw::Unsupported(PACKED_12),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4936, 3288),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: Some(([192.0, 192.0, 192.0, 192.0], [768.0, 768.0, 768.0, 768.0])),
+            white_level: None,
+            measured: None,
+            gains: Some([2.2578125, 1.0, 1.2539063]),
+            hash: 0x840c_3a76_7907_d0c3,
+            damage: None,
+        }),
     },
     // raw.pixls.us 4724
     SampleRaw {
         file: "nikon-d6-12bit-uncompressed.nef",
-        raw: Raw::Unsupported(NIKON_PACKED_12_ROWS),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (5584, 3728),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: Some([8, 8, 5568, 3712]),
+            black_levels: Some((
+                [252.0, 252.0, 252.0, 252.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([2.1679688, 1.0, 1.5761719]),
+            hash: 0xdd9f_097b_558d_345d,
+            damage: None,
+        }),
     },
     // raw.pixls.us 4717
     SampleRaw {
         file: "nikon-d6-14bit-uncompressed.nef",
-        raw: Raw::Unsupported(NIKON_PACKED_14),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (5584, 3728),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 8, 5568, 3712]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([2.1679688, 1.0, 1.5761719]),
+            hash: 0xc392_0630_3679_fdd4,
+            damage: None,
+        }),
     },
     // raw.pixls.us 5632
     SampleRaw {
         file: "nikon-d2h-12bit-uncompressed.nef",
-        raw: Raw::Unsupported(PACKED_12),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (2496, 1648),
+            bit_depth: 12,
+            pattern: "GBRG",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: Some([1.8203125, 1.0, 1.8085938]),
+            hash: 0xdf57_9062_e630_ebee,
+            damage: None,
+        }),
     },
 ];

@@ -15,8 +15,8 @@
 //!   the format notes, whether or not the crate decodes it.
 //! - [`RawDirectories::read`] matches on the layout once. Each layout the
 //!   crate decodes has an arm of its own, which calls its decoder:
-//!   [`words`], [`nikon_huffman`] or [`sony_blocks`]. The others share the
-//!   last arm, which refuses them by name.
+//!   [`words`], [`packed`], [`nikon_huffman`] or [`sony_blocks`]. The others
+//!   share the last arm, which refuses them by name.
 //! - [`strips`] reads where the data lies, for the tables and the decoders,
 //!   [`bits`] the bits of codes of any length, and [`pattern`] the color
 //!   filter array's pattern. A decoder takes the
@@ -41,6 +41,7 @@ mod bits;
 pub(super) mod gains;
 mod measured_levels;
 mod nikon_huffman;
+pub(super) mod packed;
 mod pattern;
 pub(super) mod sony_blocks;
 pub(super) mod strips;
@@ -49,6 +50,7 @@ mod words;
 use std::io::{Read, Seek};
 
 use self::measured_levels::MeasuredLevels;
+use self::packed::Packing;
 use self::sony_blocks::curve::Curve;
 use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
@@ -252,8 +254,9 @@ enum Missing {
 pub(crate) struct RawDirectories {
     maker: Maker,
     /// The camera's Model, as the metadata records it: two of Sony's bodies
-    /// store their raw data in a way no tag of the raw directory says, and
-    /// one of Nikon's records gains that are not its raw data's.
+    /// and Nikon's compact cameras store their raw data in a way no tag of
+    /// the raw directory says, and one of Nikon's records gains that are not
+    /// its raw data's.
     model: Option<String>,
     /// The levels measured on files such as this one, if any were.
     measured: Option<&'static MeasuredLevels>,
@@ -325,13 +328,14 @@ impl RawDirectories {
     ) -> Result<RawImage> {
         let raw = self.raw.as_ref().map_err(|missing| missing.error())?;
         let layout = match &self.maker {
-            Maker::Nikon { .. } => nef::raw_layout::layout(src, raw)?,
+            Maker::Nikon { .. } => nef::raw_layout::layout(src, raw, self.model.as_deref())?,
             Maker::Sony { .. } => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
         };
         let mut curve = None;
         // An arm for each layout the crate decodes, before the last.
         let image = match layout {
             Layout::Words(order) => RawImage::Mosaic(words::decode(src, raw, order, limits)?),
+            Layout::Packed(packing) => RawImage::Mosaic(packed::decode(src, raw, packing, limits)?),
             Layout::NikonHuffman => {
                 let block = self.maker.compression_block(src)?;
                 RawImage::Mosaic(nikon_huffman::decode(src, raw, block.as_ref(), limits)?)
@@ -462,25 +466,31 @@ impl Damage {
 }
 
 /// How a file lays its raw samples out: one for each row of the tables in
-/// the format notes, and two for data that fits none of them, or more than
-/// one.
+/// the format notes, one for all the packed data that is decoded, and two for
+/// data that fits none of them, or more than one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Layout {
     /// One 14-bit sample to each 16-bit word, in words of this byte order.
     Words(ByteOrder),
+    /// Samples of 12 or 14 bits with no bits between them, of either maker.
+    Packed(Packing),
     /// Nikon's High Efficiency and High Efficiency\*, a form of JPEG XS.
     HighEfficiency,
     /// The red, green and blue of a film scanner's pixels.
     ScannerRgb,
     /// Nikon's Huffman-coded differences.
     NikonHuffman,
-    /// 12-bit samples, ten to 16 bytes, the last a pad byte: the D100's.
+    /// The size of the D100's 12-bit samples, ten to 16 bytes, in a file
+    /// that is not known to pack them so.
     NikonPacked12Padded,
-    /// 12-bit samples at 1.5 bytes each, in rows with no padding.
+    /// The size of 12-bit samples at 1.5 bytes each, in rows with no padding,
+    /// in a file that is not known to pack them as [`Layout::Packed`] does.
+    /// The compact cameras' files are such.
     NikonPacked12,
     /// The same in rows padded to 16 bytes.
     NikonPacked12Rows,
-    /// 14-bit samples packed in rows padded to 16 bytes.
+    /// The size of 14-bit samples in rows padded to 16 bytes, in a file that
+    /// is not known to pack them so.
     NikonPacked14,
     /// Three such frames, one after the other.
     NikonPacked14Frames,
@@ -502,8 +512,6 @@ pub(super) enum Layout {
     SonyEncrypted,
     /// Sony's blocks of 16 samples in 16 bytes.
     SonyBlocks,
-    /// 12-bit samples at 1.5 bytes each.
-    SonyPacked12,
     /// The coded differences of the earliest ARW files, by columns.
     SonyArw1,
     /// Data whose size fits more than one row of the table.
@@ -517,6 +525,7 @@ impl Layout {
     fn name(self) -> &'static str {
         match self {
             Self::Words(_) => "14-bit samples in 16-bit words",
+            Self::Packed(_) => "packed samples",
             Self::HighEfficiency => "compressed as High Efficiency",
             Self::ScannerRgb => "a film scanner's RGB pixels",
             Self::NikonHuffman => "compressed with Nikon's Huffman codes",
@@ -533,7 +542,6 @@ impl Layout {
             Self::SonyFourSamples => "four samples a pixel, merged from several shots",
             Self::SonyEncrypted => "encrypted, as in SRF files",
             Self::SonyBlocks => "compressed in Sony's blocks of 16 samples",
-            Self::SonyPacked12 => "12-bit samples in 1.5 bytes each",
             Self::SonyArw1 => "compressed as in the first ARW files",
             Self::Several => "of a size that fits more than one known layout",
             Self::Unknown => "in a layout raw-files does not know",
