@@ -25,17 +25,37 @@ pub enum Packed {
     Uncompressed14,
     /// 12 bits, the least significant bit first: the DSLR-A900.
     Sony12,
+    /// 12 bits, the most significant bit first, in a little-endian file: the
+    /// Coolpix P340.
+    P340,
+    /// 12 bits in little-endian words of 32 bits, the most significant bit of
+    /// each word first: the Coolpix B700.
+    Words32,
 }
 
 impl Packed {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::BigEndianDslr,
         Self::D100,
         Self::Uncompressed12,
         Self::Uncompressed12Padded,
         Self::Uncompressed14,
         Self::Sony12,
+        Self::P340,
+        Self::Words32,
     ];
+
+    /// Whether a row of `width` samples ends where a group of them does, or the
+    /// row is padded past the group.
+    pub fn takes_a_row_of(self, width: usize) -> bool {
+        match self {
+            Self::BigEndianDslr | Self::Uncompressed12 | Self::Sony12 | Self::P340 => {
+                width.is_multiple_of(2)
+            }
+            Self::Words32 => width.is_multiple_of(8),
+            Self::D100 | Self::Uncompressed12Padded | Self::Uncompressed14 => true,
+        }
+    }
 
     /// How many bits a sample has.
     pub fn bits(self) -> u16 {
@@ -55,7 +75,10 @@ impl Packed {
 
     /// The bytes of one row.
     fn pack_row(self, row: &[u16]) -> Vec<u8> {
-        let most_significant_first = matches!(self, Self::BigEndianDslr | Self::D100);
+        let most_significant_first = matches!(
+            self,
+            Self::BigEndianDslr | Self::D100 | Self::P340 | Self::Words32
+        );
         let bits = row.iter().flat_map(|&sample| {
             let bits = self.bits();
             (0..bits).map(move |at| {
@@ -85,7 +108,11 @@ impl Packed {
             })
             .collect();
         match self {
-            Self::BigEndianDslr | Self::Uncompressed12 | Self::Sony12 => bytes,
+            Self::BigEndianDslr | Self::Uncompressed12 | Self::Sony12 | Self::P340 => bytes,
+            Self::Words32 => bytes
+                .chunks(4)
+                .flat_map(|word| word.iter().rev().copied())
+                .collect(),
             Self::D100 => bytes
                 .chunks(15)
                 .flat_map(|group| {
@@ -122,6 +149,8 @@ impl Packed {
             Self::Uncompressed12Padded | Self::Uncompressed14 => {
                 nikon(Order::Little, "NIKON Z 6", 34713)
             }
+            Self::P340 => nikon(Order::Little, "COOLPIX P340", 34713),
+            Self::Words32 => nikon(Order::Little, "COOLPIX B700", 1),
             Self::Sony12 => RawFile {
                 model: "DSLR-A900",
                 bits: 12,

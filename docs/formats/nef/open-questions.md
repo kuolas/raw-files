@@ -138,8 +138,9 @@ checked.
   - Huffman data, on 192 ([raw-data.md](raw-data.md#how-it-was-checked)).
 
   The two sNEF files are consistent with their own JPEGs
-  ([raw-data.md](raw-data.md#small-nef-snef)). Most Coolpix layouts are open
-  ([raw-data.md](raw-data.md#uncompressed-and-packed-layouts)).
+  ([raw-data.md](raw-data.md#small-nef-snef)). The samples of the 12 NRW
+  files equal LibRaw's ([raw-data.md](raw-data.md#the-compact-cameras-layouts)).
+  Those of the four E-series NEF files are open.
 - **Ten Huffman codes.** No file of 192 public ones and 63 of mine uses
   them, so what they mean is dcraw's word alone. A file whose raw data
   raw-files reports as cut off at one of them would settle that code

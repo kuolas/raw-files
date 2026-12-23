@@ -78,19 +78,13 @@ fn assert_samples(mosaic: &Mosaic, samples: &[u16], what: &str) {
     assert_eq!(mosaic.damage(), None, "{what}");
 }
 
-/// Whether the rows of `packed` end where their samples do.
-fn has_no_padding(packed: Packed) -> bool {
-    use Packed::{BigEndianDslr, Sony12, Uncompressed12};
-    matches!(packed, BigEndianDslr | Uncompressed12 | Sony12)
-}
-
 #[test]
 fn every_form_gives_back_its_samples_from_one_strip_or_several() {
     for packed in Packed::ALL {
         // No group of 4 or of 10 samples is filled at the end of a row of 102
         // or 103, and of 2 samples at the end of one of 103.
         for width in [104, 102, 103] {
-            if width % 2 == 1 && has_no_padding(packed) {
+            if !packed.takes_a_row_of(width) {
                 continue;
             }
             let samples = noise(width * 7, packed.bits());
@@ -109,8 +103,12 @@ fn every_form_gives_back_its_samples_from_one_strip_or_several() {
 fn a_row_longer_than_one_read_is_whole() {
     // Over 1 MiB a row in every form, and in those whose groups have 4 or 10
     // samples, a last group that is not filled.
-    let width = 700_002;
     for packed in Packed::ALL {
+        let width = if packed == Packed::Words32 {
+            700_000
+        } else {
+            700_002
+        };
         let samples = noise(width * 2, packed.bits());
         let mosaic = mosaic(&packed.file(&samples, width, 2).build());
         assert_samples(&mosaic, &samples, &format!("{packed:?}"));
@@ -194,10 +192,9 @@ fn a_nikon_file_unlike_the_measured_ones_is_refused_by_its_size() {
 }
 
 #[test]
-fn a_compact_cameras_file_is_refused_whatever_its_tags_say() {
-    // The P340's file has the tags of the D850's and packs its samples in the
-    // other order. The scanners' Make and Model start alike in lower case.
-    for model in ["COOLPIX P340", "E5000", "Nikon COOLSCAN", "NIKON", ""] {
+fn a_file_of_no_known_body_is_refused_whatever_its_tags_say() {
+    // The scanners' Make and Model start alike in lower case.
+    for model in ["COOLPIX", "E5000", "Nikon COOLSCAN", "NIKON", ""] {
         for (packed, name) in [
             (Packed::BigEndianDslr, PACKED_12),
             (Packed::Uncompressed12, PACKED_12),
@@ -215,6 +212,86 @@ fn a_compact_cameras_file_is_refused_whatever_its_tags_say() {
 }
 
 #[test]
+fn a_compact_camera_and_a_dslr_with_the_same_tags_pack_in_two_orders() {
+    // As the P340's file and the D850's do.
+    let bytes = [0x12, 0x34, 0x56, 0x12, 0x34, 0x56];
+    let file = |model| RawFile {
+        model,
+        bits: 12,
+        compression: Some(34713),
+        ..RawFile::nikon(Order::Little, (4, 1), vec![bytes.to_vec()])
+    };
+    let samples = |model| mosaic(&file(model).build()).into_samples();
+    let compact = samples("COOLPIX P340");
+    assert_eq!(compact.as_u16(), Some(&[0x123, 0x456, 0x123, 0x456][..]));
+    let dslr = samples("NIKON D850");
+    assert_eq!(dslr.as_u16(), Some(&[0x412, 0x563, 0x412, 0x563][..]));
+}
+
+#[test]
+fn a_compact_cameras_file_unlike_the_measured_ones_is_refused_by_its_size() {
+    use Order::{Big, Little};
+    use Packed::{D100, P340, Uncompressed12Padded, Uncompressed14, Words32};
+    for (packed, order, compression, bits, name) in [
+        (Words32, Big, 1, 12, PACKED_12),
+        (P340, Big, 34713, 12, PACKED_12),
+        // Their files say 12 bits.
+        (Words32, Little, 1, 14, PACKED_12),
+        (P340, Little, 34713, 14, PACKED_12),
+        // The other sizes of a DSLR's.
+        (
+            Uncompressed12Padded,
+            Little,
+            34713,
+            12,
+            NIKON_PACKED_12_ROWS,
+        ),
+        (Uncompressed14, Little, 34713, 12, NIKON_PACKED_14),
+        (D100, Big, 34713, 12, NIKON_PACKED_12_PADDED),
+    ] {
+        let file = RawFile {
+            model: "COOLPIX P340",
+            order,
+            compression: Some(compression),
+            bits,
+            ..packed.file(&noise(104 * 2, packed.bits()), 104, 2)
+        };
+        assert_unsupported(&file.build(), name);
+    }
+}
+
+#[test]
+fn what_follows_the_last_row_of_a_compact_cameras_strip_is_not_looked_at() {
+    // 1.5 bytes a sample, and then up to a multiple of 4096 bytes: 5 rows of 480
+    // leave less than a row of 720 bytes, and 3 leave more than two.
+    for (height, tail) in [(5, 496), (3, 1936)] {
+        let samples = noise(480 * height, 12);
+        let mut file = Packed::Words32.file(&samples, 480, height);
+        let rows = file.strips[0].len();
+        file.strips[0].resize(rows + tail, 0xA5);
+        assert_eq!(file.strips[0].len(), 4096);
+        assert_samples(&mosaic(&file.build()), &samples, &format!("{tail} bytes"));
+
+        // One byte more or less, another multiple, and another body.
+        for len in [4095, 4097, 8192] {
+            let mut other = file.clone();
+            other.strips[0].resize(len, 0xA5);
+            assert_unsupported(&other.build(), "in a layout raw-files does not know");
+        }
+        let dslr = RawFile {
+            model: "NIKON D700",
+            ..file.clone()
+        };
+        assert_unsupported(&dslr.build(), "in a layout raw-files does not know");
+        // No measured file has several strips and a tail.
+        let mut two = file.clone();
+        let second = two.strips[0].split_off(720);
+        two.strips.push(second);
+        assert_unsupported(&two.build(), "in a layout raw-files does not know");
+    }
+}
+
+#[test]
 fn rows_that_end_inside_a_group_are_unsupported() {
     // Two rows of 101 samples take 303 bytes at 1.5 each. 137 samples of 14
     // bits take 239.75 bytes, padded to 240, and 35 groups of 7 take 245.
@@ -223,11 +300,16 @@ fn rows_that_end_inside_a_group_are_unsupported() {
         (Packed::Uncompressed12, 101, 303),
         (Packed::Sony12, 101, 303),
         (Packed::Uncompressed14, 137, 480),
+        (Packed::P340, 101, 303),
+        // Eight samples take 12 bytes. 12 columns end inside the second group,
+        // and one column has no whole byte for its row.
+        (Packed::Words32, 12, 36),
+        (Packed::Words32, 1, 3),
     ] {
         let file = RawFile {
             size: (width, 2),
             strips: vec![vec![0; row_pair]],
-            ..packed.file(&[0; 4], 2, 2)
+            ..packed.file(&[0; 16], 8, 2)
         };
         let name = "packed samples in rows that end inside a group of them";
         assert_unsupported(&file.build(), name);

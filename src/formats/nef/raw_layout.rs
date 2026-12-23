@@ -29,9 +29,17 @@ const NIKON_COMPRESSED: u32 = 34713;
 /// JPEG XS stream.
 const HIGH_EFFICIENCY: [u8; 4] = [0xFF, 0x10, 0xFF, 0x50];
 
-/// How the Model of a DSLR, a Z or a Nikon 1 body starts. A compact camera's
-/// starts with `COOLPIX` or `E`, and a film scanner's with `Nikon`.
+/// How the Model of a DSLR, a Z or a Nikon 1 body starts. A film scanner's
+/// starts with `Nikon`.
 const NIKON: &str = "NIKON ";
+
+/// How the Model of a compact camera starts, but that of the first ones, such
+/// as `E5700`.
+const COOLPIX: &str = "COOLPIX ";
+
+/// What the length of the data of three compact cameras is a multiple of
+/// ([`has_tail`]).
+const TAIL_BLOCK: u128 = 4096;
 
 /// The Model of the one body that writes a small copy of its raw data without
 /// saying that it is reduced (sample 4456).
@@ -73,7 +81,7 @@ pub(super) fn raw_size<R: Read + Seek>(
 ///   scanner's; one that is no color filter array is of no known layout;
 /// - else the size of the data decides ([`by_size`]). A size of packed
 ///   samples does not say in which order their bits are, and [`of_a_body`]
-///   does.
+///   does, or [`of_a_compact`].
 ///
 /// # Errors
 ///
@@ -97,8 +105,8 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
     }
     let compression = number(rules::COMPRESSION);
     Ok(match by_size(raw.size, strips.byte_len()) {
-        // The compact cameras' words hold samples of 12 bits, and theirs
-        // are the only files that say so (samples 912, 1425, 4337, 5495).
+        // Only compact cameras' files of words say 12 (samples 912, 1425, 4337
+        // and 5495).
         Layout::NikonWords
             if compression == Some(UNCOMPRESSED) && number(rules::BITS_PER_SAMPLE) == Some(14) =>
         {
@@ -106,10 +114,21 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         }
         // Codes have no size of their own.
         Layout::Unknown if compression == Some(NIKON_COMPRESSED) => Layout::NikonHuffman,
-        layout if model.is_some_and(|model| model.starts_with(NIKON)) => {
-            of_a_body(layout, raw.ifd.order(), compression).unwrap_or(layout)
+        layout => {
+            let is = |start| model.is_some_and(|model| model.starts_with(start));
+            let decoded = if is(NIKON) {
+                of_a_body(layout, raw.ifd.order(), compression)
+            } else if is(COOLPIX) && number(rules::BITS_PER_SAMPLE) == Some(12) {
+                let layout = match layout {
+                    Layout::Unknown if has_tail(raw.size, &strips) => Layout::NikonPacked12,
+                    layout => layout,
+                };
+                of_a_compact(layout, raw.ifd.order(), compression)
+            } else {
+                None
+            };
+            decoded.unwrap_or(layout)
         }
-        layout => layout,
     })
 }
 
@@ -117,9 +136,9 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
 /// is in byte order `order`, and its raw directory has `compression`. `None` for
 /// a combination that no measured file has, and for any other size.
 ///
-/// It holds for the bodies whose Model starts with [`NIKON`] alone. The
-/// Coolpix P340's file has the tags of the D850's, and its size by the same
-/// rule, and packs its samples in the other order (sample 619).
+/// It holds for the bodies whose Model starts with [`NIKON`] alone. A compact
+/// camera's file can have the same tags and pack its samples in another way
+/// ([`of_a_compact`]).
 fn of_a_body(layout: Layout, order: ByteOrder, compression: Option<u32>) -> Option<Layout> {
     use ByteOrder::{Big, Little};
     let packing = match (layout, order, compression?) {
@@ -133,6 +152,55 @@ fn of_a_body(layout: Layout, order: ByteOrder, compression: Option<u32>) -> Opti
         _ => return None,
     };
     Some(Layout::Packed(packing))
+}
+
+/// What `layout`, the size of 12-bit samples at 1.5 or at 2 bytes each, holds in
+/// the file of a compact camera whose Model starts with [`COOLPIX`]. The file is
+/// in byte order `order`, says that its samples take 12 bits, and its raw
+/// directory has `compression`. `None` for a combination that no measured file
+/// has, and for any other size.
+///
+/// Every measured file is little-endian. Compression tells apart the two ways to
+/// lay out each size:
+///
+/// - at 1.5 bytes, 32-bit words when uncompressed (samples 1621 and 3806 among
+///   seven), and else packed samples in the order of a big-endian DSLR's, as
+///   the P340's are (619);
+/// - at 2 bytes, words that hold the sample as it is when uncompressed, as the
+///   A1000's do (4337). Else, on the P330, P7700 and P7800 (912, 5495 and
+///   1425), the words are big-endian and hold the sample in their upper 12 bits.
+///   The lower four are not always zero. Where the camera filled in a sample with
+///   the mean of its two neighbors, they hold the half. So the depth is 16.
+fn of_a_compact(layout: Layout, order: ByteOrder, compression: Option<u32>) -> Option<Layout> {
+    use ByteOrder::{Big, Little};
+    Some(match (layout, order, compression?) {
+        (Layout::NikonPacked12, Little, UNCOMPRESSED) => Layout::Packed(Packing::TwelveBitsInWords),
+        (Layout::NikonPacked12, Little, NIKON_COMPRESSED) => {
+            Layout::Packed(Packing::TwelveBits(Big))
+        }
+        (Layout::NikonWords, Little, UNCOMPRESSED) => Layout::Words(Words {
+            order: Little,
+            bit_depth: 12,
+        }),
+        (Layout::NikonWords, Little, NIKON_COMPRESSED) => Layout::Words(Words {
+            order: Big,
+            bit_depth: 16,
+        }),
+        _ => return None,
+    })
+}
+
+/// Whether `strips` hold samples of 12 bits at 1.5 bytes each for a grid of
+/// `size`, and then a tail that fills them up to a multiple of [`TAIL_BLOCK`]
+/// bytes. The one strip of the P6000, the P7000 and the P7100 does (samples 651,
+/// 598 and 585). Their rows have no padding, and the tail holds no sample.
+///
+/// It is asked after the sizes of every other layout, and where no other fits.
+fn has_tail(size: Size, strips: &Strips) -> bool {
+    let samples = u128::from(size.width) * 3 * u128::from(size.height);
+    samples.is_multiple_of(2)
+        && strips.iter().count() == 1
+        && u128::from(strips.byte_len()) == (samples / 2).next_multiple_of(TAIL_BLOCK)
 }
 
 /// The layout whose size is `len` bytes for a grid of `size`.

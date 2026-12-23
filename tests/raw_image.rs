@@ -106,8 +106,7 @@ fn a_nikon_layout_that_is_not_decoded_is_refused_by_its_name() {
 }
 
 #[test]
-fn a_nikon_files_words_are_decoded_only_where_it_says_14_bits() {
-    // The Coolpix A1000's file says 12, uncompressed as a DSLR's.
+fn a_nikon_bodys_words_are_decoded_only_where_it_says_14_bits() {
     for bits in [None, Some(12)] {
         let bytes = sized(NIKON, 20 * 4 * 2).build_with(|builder, raw| {
             builder.remove(raw, BITS_PER_SAMPLE);
@@ -119,6 +118,68 @@ fn a_nikon_files_words_are_decoded_only_where_it_says_14_bits() {
             &bytes,
             "16-bit words other than uncompressed 14-bit samples",
         );
+    }
+}
+
+#[test]
+fn a_compact_cameras_words_hold_12_bits_low_or_high() {
+    use Order::{Big, Little};
+    let file = |compression, order, samples: &[u16]| RawFile {
+        model: "COOLPIX P7800",
+        bits: 12,
+        compression: Some(compression),
+        ..RawFile::nikon(Little, (4, 2), vec![words(order, samples)])
+    };
+    // The A1000's hold the sample as it is. One above 12 bits is damage.
+    let low = [0, 1, 0x123, 0xFFF, 5, 6, 7, 8];
+    let mosaic_of = |file: RawFile| mosaic(&file.build());
+    let uncompressed = mosaic_of(file(1, Little, &low));
+    assert_eq!(uncompressed.bit_depth(), 12);
+    assert_eq!(uncompressed.samples().as_u16(), Some(&low[..]));
+    assert_eq!(uncompressed.damage(), None);
+    let high = mosaic_of(file(1, Little, &[0, 1, 0x1000, 0xFFF, 5, 6, 7, 0xFFFF]));
+    let cut = [0, 1, 0xFFF, 0xFFF, 5, 6, 7, 0xFFF];
+    assert_eq!(high.samples().as_u16(), Some(&cut[..]));
+    let damage = RawDamage::new(2, 0).unwrap().with_offset(2048 + 4);
+    assert_eq!(high.damage(), Some(&damage));
+
+    // The P7800's are big-endian and hold it in the upper bits, some with a half
+    // below. No number of 16 bits is out of range.
+    let halves = [0, 0x10, 0x1238, 0xFFE0, 0xFFFF, 6, 7, 8];
+    let compressed = mosaic_of(file(34713, Big, &halves));
+    assert_eq!(compressed.bit_depth(), 16);
+    assert_eq!(compressed.samples().as_u16(), Some(&halves[..]));
+    assert_eq!(compressed.damage(), None);
+
+    let name = "16-bit words other than uncompressed 14-bit samples";
+    for unlike in [
+        RawFile {
+            order: Big,
+            ..file(1, Big, &low)
+        },
+        RawFile {
+            order: Big,
+            ..file(34713, Big, &low)
+        },
+        RawFile {
+            bits: 16,
+            ..file(1, Little, &low)
+        },
+        RawFile {
+            bits: 14,
+            ..file(34713, Big, &low)
+        },
+        RawFile {
+            model: "NIKON D850",
+            ..file(34713, Big, &low)
+        },
+        RawFile {
+            model: "E5700",
+            small_copy_first: Some((2, 2)),
+            ..file(1, Little, &low)
+        },
+    ] {
+        assert_unsupported(&unlike.build(), name);
     }
 }
 

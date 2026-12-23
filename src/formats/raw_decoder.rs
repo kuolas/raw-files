@@ -589,7 +589,6 @@ pub(super) enum Layout {
     NikonPacked12Padded,
     /// The size of 12-bit samples at 1.5 bytes each, in rows with no padding,
     /// in a file that is not known to pack them as [`Layout::Packed`] does.
-    /// The compact cameras' files are such.
     NikonPacked12,
     /// The same in rows padded to 16 bytes.
     NikonPacked12Rows,
@@ -602,9 +601,8 @@ pub(super) enum Layout {
     NikonYCbCr,
     /// The size of that, in a file that is not known to hold it.
     NikonSmall,
-    /// One sample to each 16-bit word, compressed by the directory's word or
-    /// not of 14 bits by its BitsPerSample, as Nikon's compact cameras
-    /// store samples of 12 bits.
+    /// The size of one sample to each 16-bit word, in a file that is not known to
+    /// hold them as [`Layout::Words`] does.
     NikonWords,
     /// The wavelet codec of ARW 6.0.
     SonyArw6,

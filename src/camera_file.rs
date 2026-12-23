@@ -661,7 +661,10 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   DSLRs and Sony bodies write it, and the DSC-R1 in its SR2 files.
     /// - Uncompressed samples of 12 or 14 bits, packed with no bits between
     ///   them. Many Nikon DSLRs and Z bodies write it, and the DSLR-A850 and
-    ///   DSLR-A900. The Coolpix cameras' uncompressed raw data is not decoded.
+    ///   DSLR-A900.
+    /// - The raw data of the NRW files of Nikon's compact cameras. Its samples
+    ///   take 12 bits. The Coolpix P330, P7700 and P7800 store them in the upper
+    ///   bits of 16, and the image gives the 16.
     ///
     /// For the raws the camera has demosaiced, the image is a
     /// [`YCbCr`](crate::YCbCr): three planes, the place of the picture and the

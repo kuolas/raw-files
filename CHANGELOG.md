@@ -84,8 +84,13 @@ does. An entry that can break a caller opens with **Breaking:**.
   uncompressed raw data of many Nikon DSLRs and Z bodies. The DSLR-A850 and
   the DSLR-A900 write them too. The D100's white balance gains come from its
   ColorBalance. The D1's mosaic has none: its picture was not made with the
-  numbers it records. The Coolpix cameras' uncompressed raw data stays
-  `Unsupported`.
+  numbers it records.
+- `CameraFile::read_raw_image` decodes the raw data of the NRW files that
+  Nikon's compact cameras write: the Coolpix A1000, B700, P330, P340, P950,
+  P1000, P1100, P6000, P7000, P7100, P7700 and P7800. The samples take 12 bits.
+  The P330, P7700 and P7800 store them in the upper bits of 16, and are given
+  so. The P6000's tag gives a pattern that is one row off. `Mosaic::pattern`
+  gives that of the samples.
 - `CameraFile::read_raw_image` decodes Sony's lossless compressed raw data at
   its full size, which 13 of Sony's bodies are known to write, the ILCE-1 the
   first. The image

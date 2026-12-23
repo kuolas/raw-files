@@ -151,8 +151,9 @@ impl Mosaic {
     /// It is the depth of the samples as decoded. The depth the file
     /// records,
     /// [`CameraSettings::raw_bit_depth`](crate::CameraSettings::raw_bit_depth),
-    /// can differ: a curve in the file can turn stored numbers of few bits
-    /// into samples of more.
+    /// can differ. A curve in the file can turn stored numbers of few bits
+    /// into samples of more. A Coolpix P7800 records 12 bits and stores them in
+    /// the upper ones of 16, and where it filled in a sample, a half below them.
     #[must_use]
     pub fn bit_depth(&self) -> u32 {
         self.bit_depth

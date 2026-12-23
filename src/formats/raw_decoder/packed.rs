@@ -2,7 +2,8 @@
 
 //! The decoder of raw data stored as packed samples: samples of 12 or 14
 //! bits, one after the other with no bits between them. It is the
-//! uncompressed raw of many Nikon bodies and of Sony's DSLR-A850 and A900
+//! uncompressed raw of many Nikon bodies, compact cameras among them, and of
+//! Sony's DSLR-A850 and A900
 //! ([`decode`]), and the small raw of two Nikon bodies, whose samples are
 //! luma and chroma ([`decode_ycbcr`]).
 //!
@@ -36,7 +37,7 @@ use crate::raw_image::ycbcr::{ChromaSubsampling, YCbCr};
 ///
 /// The order of the bits is not always the byte order of the file: the
 /// Coolpix P340's little-endian file packs its samples as a big-endian DSLR
-/// does (sample 619).
+/// does (sample 619), and most compact cameras store 32-bit words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::formats) enum Packing {
     /// Two samples of 12 bits in 3 bytes. Read from the most significant bit
@@ -46,8 +47,30 @@ pub(in crate::formats) enum Packing {
     /// Ten samples of 12 bits in 15 bytes, big-endian, and then a pad byte:
     /// the D100's.
     TwelveBitsWithPadByte,
+    /// Eight samples of 12 bits in three little-endian words of 32 bits, read
+    /// from the most significant bit of each word down: most of Nikon's compact
+    /// cameras'.
+    TwelveBitsInWords,
     /// Four samples of 14 bits in 7 bytes, little-endian.
     FourteenBits,
+}
+
+impl Packing {
+    /// How many bytes a row takes of the `len` that the data has for a grid of
+    /// `size`, whose height is not zero.
+    ///
+    /// It is the length over the height, so that it counts the padding of the
+    /// rows. Of 32-bit words it is that of the samples alone. Their rows have no
+    /// padding, but the data can have a tail after the last one, which is no
+    /// row's.
+    fn row(self, size: Size, len: u64) -> u64 {
+        match self {
+            Self::TwelveBitsInWords => u64::from(size.width) * 3 / 2,
+            Self::TwelveBits(_) | Self::TwelveBitsWithPadByte | Self::FourteenBits => {
+                len / u64::from(size.height)
+            }
+        }
+    }
 }
 
 /// About how many bytes are read at a time, at the most: whole groups of
@@ -57,9 +80,10 @@ const PIECE: usize = 1024 * 1024;
 /// The mosaic of the raw data `raw` describes, read from `src` as `packing`
 /// says.
 ///
-/// The length of a row is that of the data over the height. A width that
-/// does not fill a row's last group leaves samples in it, which are not
-/// given. The D100's 3,034 columns are such.
+/// [`Packing::row`] gives the length of a row. A width that does not fill a
+/// row's last group leaves samples in it, which are not given. The D100's 3,034
+/// columns are such. A tail after the last row is not looked at, as the padding
+/// is not.
 ///
 /// # Errors
 ///
@@ -75,32 +99,49 @@ pub(super) fn decode<R: Read + Seek>(
     packing: Packing,
     limits: &Limits,
 ) -> Result<Mosaic> {
+    // Read again after the layout's table: two short lists.
+    let strips = Strips::read(src, raw)?;
+    let row = packing.row(raw.size, strips.byte_len());
+    let rows = Rows { strips, row };
     match packing {
-        Packing::TwelveBits(ByteOrder::Big) => decode_groups(src, raw, 12, big_endian_12, limits),
-        Packing::TwelveBits(ByteOrder::Little) => {
-            decode_groups(src, raw, 12, little_endian_12, limits)
+        Packing::TwelveBits(ByteOrder::Big) => {
+            decode_groups(src, raw, rows, 12, big_endian_12, limits)
         }
-        Packing::TwelveBitsWithPadByte => decode_groups(src, raw, 12, padded_12, limits),
-        Packing::FourteenBits => decode_groups(src, raw, 14, little_endian_14, limits),
+        Packing::TwelveBits(ByteOrder::Little) => {
+            decode_groups(src, raw, rows, 12, little_endian_12, limits)
+        }
+        Packing::TwelveBitsWithPadByte => decode_groups(src, raw, rows, 12, padded_12, limits),
+        Packing::TwelveBitsInWords => {
+            let strips = rows.strips.without_tail(row * u64::from(raw.size.height));
+            let rows = Rows { strips, row };
+            decode_groups(src, raw, rows, 12, words_12, limits)
+        }
+        Packing::FourteenBits => decode_groups(src, raw, rows, 14, little_endian_14, limits),
     }
 }
 
-/// [`decode`] for groups of `BYTES` bytes, from which `unpack` takes
+/// Where the rows of packed samples lie.
+struct Rows {
+    /// The strips, which hold whole rows once [`decode_groups`] has checked them.
+    strips: Strips,
+    /// How many bytes a row takes, its padding counted.
+    row: u64,
+}
+
+/// [`decode`] of `rows`, for groups of `BYTES` bytes, from which `unpack` takes
 /// `SAMPLES` samples of `bit_depth` bits.
 fn decode_groups<R: Read + Seek, const BYTES: usize, const SAMPLES: usize>(
     src: &mut Source<R>,
     raw: &RawDirectory,
+    rows: Rows,
     bit_depth: u32,
     unpack: impl Fn([u8; BYTES]) -> [u16; SAMPLES],
     limits: &Limits,
 ) -> Result<Mosaic> {
     let pattern = pattern::read(src, raw)?;
-    // Read again after the layout's table: two short lists.
-    let strips = Strips::read(src, raw)?;
-    // The height is not zero. The size rules let through data of no whole
-    // number of rows only at an odd width with no padding, and its rows are
-    // too short here.
-    let row = strips.byte_len() / u64::from(raw.size.height);
+    let Rows { strips, row } = rows;
+    // The size rules let through data of no whole number of rows only at an odd
+    // width with no padding, and its rows are too short here.
     let groups = u64::from(raw.size.width).div_ceil(SAMPLES as u64);
     if row < groups * BYTES as u64 {
         return Err(unsupported(
@@ -281,6 +322,22 @@ fn padded_12(bytes: [u8; 16]) -> [u16; 10] {
     let mut samples = [0; 10];
     let (pairs, _) = samples.as_chunks_mut::<2>();
     let (groups, _) = bytes.as_chunks::<3>();
+    for (pair, group) in pairs.iter_mut().zip(groups) {
+        *pair = big_endian_12(*group);
+    }
+    samples
+}
+
+/// The eight samples of `bytes`, three little-endian words of 32 bits, the most
+/// significant bit of each word first.
+#[inline]
+fn words_12(bytes: [u8; 12]) -> [u16; 8] {
+    let [a, b, c, d, e, f, g, h, i, j, k, l] = bytes;
+    // Each word turned around, they are samples in big-endian order.
+    let turned = [d, c, b, a, h, g, f, e, l, k, j, i];
+    let mut samples = [0; 8];
+    let (pairs, _) = samples.as_chunks_mut::<2>();
+    let (groups, _) = turned.as_chunks::<3>();
     for (pair, group) in pairs.iter_mut().zip(groups) {
         *pair = big_endian_12(*group);
     }

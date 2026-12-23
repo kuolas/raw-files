@@ -304,6 +304,8 @@ layouts so far:
   DSLRs and Sony bodies, and the DSC-R1's SR2;
 - packed samples of 12 and 14 bits: the other uncompressed raw of Nikon's
   DSLRs and Z bodies, and that of the DSLR-A850 and A900;
+- samples of 12 bits as Nikon's compact cameras store them in NRW files, in
+  three ways of their own;
 - Sony's lossless medium and small raws, and the small raw of the D4S and the
   D810. The camera has already demosaiced them, so they come as a plane of luma
   and two of chroma.
@@ -313,7 +315,8 @@ itself: the black level removed, scaled to white, and the colors balanced.
 
 It will also give:
 
-- **The other layouts**: the Coolpix cameras'.
+- **The raw of the first compact cameras**, the NEF files of the Coolpix
+  E-series.
 - **The levels of more bodies whose files record none**, Nikon's and
   Sony's.
 
