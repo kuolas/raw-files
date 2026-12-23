@@ -68,7 +68,10 @@ fn check_every_runs_the_checks_after_a_failing_one() {
         )
     }));
     assert!(failure.is_some());
-    assert_eq!(*checked.lock().unwrap(), ["a.nef", "b.nef", "c.nef"]);
+    // Several threads check the items, and reach them in any order.
+    let mut checked = checked.into_inner().unwrap();
+    checked.sort_unstable();
+    assert_eq!(checked, ["a.nef", "b.nef", "c.nef"]);
 }
 
 #[test]
