@@ -115,15 +115,23 @@ me, Alvaro Kuolas, who maintains raw-files, as
 
 - `raw_image/` seeds the `raw_image` target with tiny raw files built in
   code by
-  [`tests/support/built_raw.rs`](../../tests/support/built_raw.rs), eight
-  in all, of 24 samples each:
+  [`tests/support/built_raw.rs`](../../tests/support/built_raw.rs):
   - five of 14-bit samples in 16-bit words: a Nikon file in each byte order,
     one whose last two words are out of range, a Sony file, and one with
     the big-endian words of an SR2;
   - three of Nikon's compressed data: a lossless one, a lossy one with a
     split row, and the same cut short. The encoder of
     [`tests/support/nikon_codes.rs`](../../tests/support/nikon_codes.rs)
-    writes them.
+    writes them;
+  - two of Sony's lossy compressed data: one with a block of each step, and
+    the same with a block that contradicts itself and one whose codes lie
+    past the curve. The encoder of
+    [`tests/support/sony_blocks.rs`](../../tests/support/sony_blocks.rs)
+    writes them;
+  - three of 14-bit words with what develops them, so that the readers of
+    the levels and the gains are reached: a Nikon file with a black level
+    and an encrypted ColorBalance, one with WB_RBLevels, and a Sony file
+    with its encrypted directory and a white level.
 
 The files are generated from the fixtures in
 `src/containers/tiff/tests.rs`, the stubs in
