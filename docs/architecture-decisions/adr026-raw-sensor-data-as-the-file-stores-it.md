@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 4, 2026-12-22
+- Revision: 5, 2026-12-23
 - Issue: #364
 
 ## Context
@@ -148,6 +148,11 @@ them**: their size, pattern, levels, crop and white balance.
   above it still measure light. So it is no level of this pair, and
   raw-files does not give it
   ([ARW notes](../formats/arw/raw-data.md#white-level)).
+- **Where a curve gives the samples, they clip at its step under the
+  recorded white level.** Sony's lossy compression stores 16383 and 16380 as
+  one code, whose sample is 16372. So that is the level to develop with. The
+  coding is lossy: a clipped sample beside dark ones can come out above that
+  level, and likely also below it, by up to 256.
 - **Sony's encrypted directory**, which holds the black level, is read with
   the raw data and never when the file is opened.
   `CameraFile::entries` does not list it
@@ -237,6 +242,11 @@ Rejected:
 - **The top of the 14-bit scale** for a Sony file with no DNG WhiteLevel.
   Files of such bodies clip at 16383, 16380, 16376 and 16368. A level above
   where the samples clip would make clipped ones pass for measured.
+- **The recorded white level as it is**, for samples that a curve gives.
+  Clipped samples lie below it and would pass for measured.
+- **The lowest number a clipped sample decodes to**, for such samples. It
+  puts the coding's error into the level of every file, and gives up light
+  that most blocks measure exactly.
 - **The value at which most of a body's files clip**, as its measured white
   level. Samples that others clip lower would pass for measured. My D600's
   blue clips at 15406 in some files and at 16383 in others.

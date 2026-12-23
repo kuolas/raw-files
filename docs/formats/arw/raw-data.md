@@ -31,18 +31,19 @@ files, done in October 2026. Where a sample contradicted the desk research,
 the page follows the sample and says so. Several algorithms were *checked*
 on samples with throwaway scripts written from the prose descriptions: the
 cRAW block layout, ARW1 decoding, the lossless tile headers, the
-SR2SubIFD keystream and the SRF key chain. They are not implemented in
-raw-files, and the check scripts are not in the repository. Such a check
+SR2SubIFD keystream and the SRF key chain. The check scripts are not in the
+repository. Such a check
 means "the data decode consistently with the description" (all bytes
 consumed, values in range, neighboring same-color pixels close), not
 "bit-exact".
 
-**What was decoded.** raw-files decodes one layout, the
+**What was decoded.** raw-files decodes two layouts: the
 [uncompressed data](#uncompressed-data) in 16-bit words of 39 files, the
-SR2 among them. I compared every sample with what LibRaw 0.22.3's
+SR2 among them, and the [cRAW](#craw-compression-32767-one-byte-per-pixel)
+of 115. I compared every sample with what LibRaw 0.22.3's
 `unprocessed_raw` writes for the same file, run by hand as a program, on
-22 December 2026. All are equal. No other layout's output was compared
-with another decoder's.
+22 and 23 December 2026. All are equal. No other layout's output was
+compared with another decoder's.
 
 **What was counted.** On 22 December 2026 I read every file of the
 raw.pixls.us collection in Sony's formats: 206 ARW files, one SR2, one SRF
@@ -51,8 +52,9 @@ each raw IFD's tags, the size and the first four bytes of the raw data, and
 the SR2SubIFD's key and levels. On the lossless files it also read the frame
 header of every tile. "The 209 files" below are
 these. On the same day I read every sample of the 39 files of 16-bit words
-and of the two 12-bit packed ones, to see where they clip. For the 115 cRAW
-files I read what LibRaw's `unprocessed_raw` writes, run by hand.
+and of the two 12-bit packed ones, to see where they clip. On 23 December I
+read every block of the 115 cRAW files, 179 million of them, with a script
+written from this page and kept outside the repository.
 
 **Offsets, formulas and constants taken from implementation source code must
 be checked against that source and against sample files before they are
@@ -394,7 +396,8 @@ A7 V, "Compressed" is the ARW 6.0 codec instead. [28] **[S]**, files
 
 ### Block format
 
-[1][14][18][24][25] **[S]**
+[1][14][18][24][25] **[S]**, and confirmed on all 115 files, whose every
+sample equals LibRaw's **[F]**
 
 - **Rows.** A row of W pixels is exactly W bytes; rows are not padded, and
   each row decodes independently.
@@ -451,21 +454,25 @@ A7 V, "Compressed" is the ARW 6.0 codec instead. [28] **[S]**, files
 - **The curve exceeds 14 bits.** With the common knots (2000, 2600, 3225,
   3525 after the shift), the top code maps to
   curve[4094] = 2000 + 2·600 + 4·625 + 8·300 + 16·569 = 17204, above 16383.
-  **[I]**, checked with a curve builder on the samples **[F]** With the NEX-3
-  and NEX-5 knots the top value is 16360. **[I]** rawspeed's white levels for
+  With the NEX-3 and NEX-5 knots the top value is 16360. **[I]** So the
+  samples take 15 bits, or 14 on those two bodies. rawspeed's white levels for
   cRAW-era bodies range from 16000 to 16628 (16300 is the most common
   value, 16596 the next); the entries of 16500 and above sit above 14-bit
   full scale too.
-  [16] **[S]** No sample reached code 2047: decoded codes span 260 to 2020
-  in the blocks checked. **[F]**
+  [16] **[S]** No sample reaches code 2047: the codes of the 115 files go
+  from 0 to 2029, whose sample is 16628. **[F]**
 - **Worst case.** With all four knots 0 the top entry is 16 · 4095 =
-  65520, which still fits in 16 bits. **[I]**
+  65520, which still fits in 16 bits. The last entry a code reaches is
+  65504. **[I]**
 - **Non-monotonic knots.** No surveyed reader checks that the knots
   increase. A decreasing knot leaves the entries of a segment undefined;
   dcraw gives them the identity. [1][12] **[S]**, consequence **[I]**
+  raw-files calls such a file malformed, and one with a knot past entry
+  4095 too. No file has either. **[F]**
 - **Tag absent.** dcraw and LibRaw use the identity; rawspeed and rawler
   refuse the file, because they require the tag. There is no documented
-  Sony default. [1][2][12][18] **[S]**
+  Sony default. [1][2][12][18] **[S]** Every cRAW file has the tag. **[F]**
+  raw-files refuses one without it.
 
 ### Output scale and dithering
 
@@ -477,24 +484,28 @@ A7 V, "Compressed" is the ARW 6.0 codec instead. [28] **[S]**, files
 | rawspeed | `curve[2·code]`, optionally dithered |
 | rawler | `curve[2·code]`, always dithered |
 
-[1][2][14][18][20] **[S]** The black and white levels in the file are on
-the scale of the undithered `curve[2·code]` (see
-[Black level](#black-level)). **[I]**
+[1][2][14][18][20] **[S]** raw-files gives `curve[2·code]`, with no dither,
+as LibRaw does. The black level in the file is on that scale (see
+[Black level](#black-level)). **[F]** The white level needs the curve (see
+[White level](#white-level)).
 
 ### Checks on the samples
 
-All 15 cRAW files of the October checks were read, over 500,000 blocks in
-total (a sample of about 100 rows from each file). **[F]**
+Every block of the 115 files was read, 179,210,976 in all. **[F]**
 
 - No block has its maximum below its minimum, and no block gives the
-  same position for both.
-- Same-color jumps across block boundaries average 8 to 57 code units,
-  which is what a correct field layout gives (measured on 13 of the 15
-  files).
-- 0.02 to 0.13 % of the reconstructed pixels exceed their block's maximum
-  (for example 314 of 381,276 in file 2521; measured on 13 of the 15
-  files). So the limit is 2047 only; limiting a pixel to the block's
+  same position for both. The positions differ also in the 818,332 blocks
+  whose maximum and minimum are equal.
+- No code had to be limited to 2047.
+- The step is 1 in 68 % of the blocks, 2 in 14 %, 4 in 11 %, 8 in 7 % and 16
+  in 1 %.
+- 114 of the files have pixels above their block's maximum, 2.2 million in
+  all. So the limit is 2047 only; limiting a pixel to the block's
   maximum would change real data.
+- Each file holds its data in one strip.
+- Same-color jumps across block boundaries average 8 to 57 code units,
+  which is what a correct field layout gives (measured in October on 13
+  files).
 - Every cRAW width is a multiple of 32, on all 115 public files: 2816, 3968,
   4288, 4608, 4736, 4832, 4928, 5504, 5664, 6048, 6272, 6304, 7040, 7392,
   8000, 8672 and 9600.
@@ -505,13 +516,14 @@ total (a sample of about 100 rows from each file). **[F]**
   cannot cover 15 pixels. dcraw and LibRaw give that pixel the maximum and
   read a 15th delta at bit 128, past the block; on the row's last block
   that reads past the row's data. [1][14] **[S]**, overrun **[I]** No
-  sample block has it **[F]**, so rejecting it costs nothing on real
-  files.
+  block has it. **[F]** raw-files leaves the block's 16 samples zero, counts
+  them as missing and goes on with the next block.
 - **Maximum below minimum.** dcraw reads such a block with a step of 1.
-  [1] **[S]** No sample block has it. **[F]**
+  [1] **[S]** No block has it. **[F]** raw-files treats it as the block
+  above.
 - **Widths not a multiple of 32.** dcraw and LibRaw leave the last
   columns undecoded; rawspeed rejects the file; rawler ignores the
-  remainder. [1][14][18] **[S]**
+  remainder. [1][14][18] **[S]** raw-files refuses the file.
 - **Output scale and dithering**, as in the table above.
 - **Step rule.** Decoders use "smallest power with span < 128·2^k";
   RawDigger's description rounds. [1][14][24] **[S]**
@@ -926,7 +938,13 @@ what a raw decoder needs.
   (A200: 4, about 1 at 12-bit, and its data minimum is 0). Do not divide for 12-bit
   uncompressed data, which are at 14-bit scale, or for cRAW, whose curve
   output is at 14-bit scale. Files 5858, 356, 2271, 1311, 2044, 3478, 4830
-  **[F]**, cRAW **[I]**
+  **[F]**
+- **cRAW's scale, measured.** I took the mean of the darkest block of 32 × 32
+  samples of each color place, on the 115 files. No mean is below the level
+  its file records. The lowest is 512.8 where that is 512 (file 4820), and
+  805.1 where it is 800 (3013). Both files say 12 bits. The lowest of the
+  files that say 14 is 513.6 (4822). So the level is on the samples' scale,
+  whatever BitsPerSample says. **[F]**
 - **ARW 6.0.** 512 in the file; LibRaw uses 1024. See
   [ARW 6.0](#arw-60-compression-32766).
 - **Channel order: the decoders disagree.** LibRaw reads 0x7310 as fixed
@@ -988,11 +1006,20 @@ what a raw decoder needs.
   and its blue on seven of them. Green goes on rising with the other two up
   to 16300. **[F]** So 15360 is a level Sony chose to develop with, below
   where the sensor's numbers end. **[I]**
-- **cRAW clips at the same place.** On 75 of the 115 cRAW files the samples
-  reach 16372, the value of the curve nearest 16383. On 47 of them, of 41
-  bodies, that is where most of the brightest samples are. 22 of those bodies
-  write no 0xC61D. **[F]** The coding spreads some samples above it: 63 files
-  hold values over 16383, the highest 16628. **[F]**
+- **cRAW clips at the curve's step under it**, 16372, which is code 2021. The
+  curve has no other value from there to 16383, so both recorded levels,
+  16383 and 16380, give it. **[F]**
+  - No block of the 113 files with the usual knots stores a maximum above
+    code 2021, and 75 files have blocks that store it.
+  - On 47 of the 75, of 41 bodies, that is where most of the brightest
+    samples are. 22 of those bodies write no 0xC61D.
+  - The coding spreads some samples above it, by at most half a step of
+    their block. In blocks whose maximum is code 2021, the highest code is
+    2021 where the step is 1, and 2029 where it is 16. 63 files hold values
+    over 16383, the highest 16628.
+  - In those blocks with a step of 16, each of the seven codes under 2021 has
+    about as many samples as the code as far above it. So a clipped sample
+    can also come out below, down to 16116, 8 codes under. **[I]**
 - **12-bit packed** samples reach 4095 in file 356, three of them. Those of
   file 5858 stay below 3030. **[F]**
 - **cRAW's curve can exceed both levels**: it reaches 17204 with the common knots
@@ -1002,8 +1029,8 @@ what a raw decoder needs.
   [16] **[S]**, quoted for cross-checking only
 - **ARW 6.0 and M/S** have their own scales: LibRaw's 39002 and 32800 for
   ARW 6.0, and an estimated 17536 or 18091 for YCbCr. [5][9] **[S]**
-- raw-files gives 0xC61D as the white level, on 14-bit samples, and does not
-  give 0x787F
+- raw-files gives 0xC61D as the white level, on 14-bit samples, and 16372 for
+  it on those of cRAW. It does not give 0x787F
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
   A body whose files have no 0xC61D has none until its own is measured. The
   level depends on the bit depth too, as the ILCE-7RM2's and my ILCE-7M2's
@@ -1110,8 +1137,9 @@ long-exposure noise reduction on the A7R III, A7 III and A7R IV class,
 whose uncompressed silent mode stays at 14 bits. [26] **[S]** (Sony's
 support article, read through search extracts only)
 
-- **cRAW**: the stream format is the same; only the precision behind the
-  curve changes. **[I]**
+- **cRAW**: the stream format, the scale of the samples and the black level
+  are the same (see [Black level](#black-level)). **[F]** Only the precision
+  behind the curve changes. **[I]**
 - **Uncompressed**: the four files that say 12 bits (1311, 2044, 3478, 4830)
   store them at 14-bit scale. Every sample is a multiple of 4, which holds
   on none of the 35 files that say 14. So nothing in the layout or the
@@ -1324,10 +1352,6 @@ These are also tracked in [open-questions.md](open-questions.md).
   and A390 samples as ARW1 (with H + 8) and check that all bytes are
   consumed. Only their size says so yet. Also what the 8 extra rows of the
   A200 hold.
-- **cRAW at full scale.** Whether code 2047 ever occurs. The highest value
-  of the 115 files is 16628, and that code gives 17204.
-- **The scale of 12-bit cRAW.** Whether the cRAW files that say 12 bits hold
-  their samples at 14-bit scale, as the uncompressed ones do.
 - **R1 0x7300 channel order** against its GRBG CFA. The masked columns of
   file 3221 do not settle it.
 - **M/S YCbCr.** The luma and chroma scale (precision 16, chroma
@@ -1342,9 +1366,7 @@ These are also tracked in [open-questions.md](open-questions.md).
   dimensions, Photometric and crop.
 - **A100 levels.** Where the A100's black and white levels are, if
   anywhere in the MRW block.
-- **Implementation conflicts** to settle with samples: the cRAW output scale
-  and the policy for a block whose two positions are equal (no sample has
-  it), the A100 crop and CFA pattern (GRBG or RGGB), the black-level
+- **Implementation conflicts** to settle with samples: the A100 crop and CFA pattern (GRBG or RGGB), the black-level
   channel order, and the M/S RGB conversion.
 - **ARW 6.0 and decryption** as legal questions (the curve's provenance,
   a possible LLVC or JPEG XS patent link, and decryption under

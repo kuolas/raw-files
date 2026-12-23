@@ -374,10 +374,10 @@ A9. **cRAW geometry (when relevant).** Require a width that is positive and
     a multiple of 32, and a strip of exactly W·H bytes. Every measured cRAW
     width is a multiple of 32 **[F]**, so rejecting others costs nothing on
     real files. Never compute `width - 30` in unsigned arithmetic. Read
-    each 16-byte block as a whole and nothing beyond it. Reject a block
-    whose maximum and minimum indices are equal (14 deltas cannot fill 15
-    pixels) and flag one whose maximum is below its minimum: neither
-    occurred in more than 500,000 blocks over 15 files. **[F]** Keep the
+    each 16-byte block as a whole and nothing beyond it. Count as damage a
+    block whose maximum and minimum indices are equal, since 14 deltas cannot
+    fill 15 pixels, and one whose maximum is below its minimum. Neither
+    occurs in the 179 million blocks of 115 files. **[F]** Keep the
     shift at most 4 and clamp each value to 2047 before the curve lookup.
     Evidence: rawspeed a3a8b581, a74c1a57, b9f5b8b1; LibRaw cc54bb6.
 
@@ -528,7 +528,8 @@ Report a security problem in raw-files privately, as described in
    offset at which LibRaw or ExifTool reports a field (for example 0x188C
    in the last 0x2010 layout). Only matters if A16 is ever implemented.
 5. **cRAW highlights.** Answered: outputs above 16383 occur (A10). 63 public
-   files hold them, the highest 16628. No sample reaches code 2047
+   files hold them, the highest 16628. No sample of 115 files reaches code
+   2047
    ([raw-data.md](raw-data.md#white-level)). **[F]**
 6. **ARW1 and non-multiple-of-32 widths.** Raw width 4600 (A290, A350,
    A380, A390) is not a multiple of 32. Answered in part: the strips of

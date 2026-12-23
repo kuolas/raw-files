@@ -312,9 +312,9 @@ pub struct SampleMosaic {
     /// The four black levels to develop with, then as the file records them.
     /// `None` when it records none.
     pub black_levels: Option<([f32; 4], [f32; 4])>,
-    /// The white level, the same to develop with as the file records it.
-    /// `None` when it records none.
-    pub white_level: Option<f32>,
+    /// The white level to develop with, then as the file records it. `None`
+    /// when it records none.
+    pub white_level: Option<(f32, f32)>,
     /// The levels raw-files measured, where the file records none.
     pub measured: Option<Measured>,
     /// The gains of red, green and blue.
@@ -345,7 +345,6 @@ pub mod refusals {
     pub const SONY_LOSSLESS_YCBCR: &str = "a YCbCr raw in lossless JPEG tiles";
     pub const FOUR_SAMPLES: &str = "four samples a pixel, merged from several shots";
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";
-    pub const SONY_BLOCKS: &str = "compressed in Sony's blocks of 16 samples";
     pub const ARW_1: &str = "compressed as in the first ARW files";
     pub const DSLR_A100: &str = "stored as only the DSLR-A100 stores it";
 }
@@ -486,10 +485,8 @@ fn check_levels(mosaic: &Mosaic, expected: &SampleMosaic, label: &str) {
     });
     assert_eq!(gains, expected.gains, "{label}: the gains");
     let white = (mosaic.white_level(), mosaic.recorded_white_level());
-    let expected = (
-        expected.white_level.or(measured_white),
-        expected.white_level,
-    );
+    let (level, recorded) = expected.white_level.unzip();
+    let expected = (level.or(measured_white), recorded);
     assert_eq!(white, expected, "{label}: the white level");
 }
 

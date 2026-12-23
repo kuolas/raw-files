@@ -206,8 +206,10 @@ impl Mosaic {
     /// of an image do not all clip at one value, so a sample above it can
     /// still have measured light.
     ///
-    /// It is the one the file records, or else one measured on files of its
-    /// body, as [the type](Self) says. `None` when it is not known.
+    /// It is the one the file records, brought to the samples' scale, or else
+    /// one measured on files of its body, as [the type](Self) says. A
+    /// compressed Sony file that records 16383 gives 16372, the sample its
+    /// curve has for that number. `None` when it is not known.
     #[must_use]
     pub fn white_level(&self) -> Option<f32> {
         self.white_level

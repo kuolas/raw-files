@@ -50,6 +50,8 @@ pub const IMAGE_WIDTH: u16 = 0x0100;
 pub const IMAGE_LENGTH: u16 = 0x0101;
 pub const CFA_REPEAT_PATTERN_DIM: u16 = 0x828D;
 pub const CFA_PATTERN: u16 = 0x828E;
+/// SonyToneCurve.
+pub const TONE_CURVE: u16 = 0x7010;
 
 /// Who made a [`RawFile`], and what its MakerNote then holds.
 #[derive(Clone, Copy)]
@@ -80,6 +82,9 @@ pub struct RawFile {
     pub blocks: Vec<(u16, Vec<u8>)>,
     /// Sony's encrypted directory, in a little-endian file.
     pub encrypted: Option<EncryptedBlock>,
+    /// The knots of Sony's compressed raw data, in the raw directory. With
+    /// them, Compression is Sony's own.
+    pub knots: Option<[u16; 4]>,
     /// The ISO, in the Exif IFD.
     pub iso: Option<u16>,
 }
@@ -97,6 +102,7 @@ impl RawFile {
             bits: 14,
             blocks: Vec::new(),
             encrypted: None,
+            knots: None,
             iso: None,
         }
     }
@@ -129,7 +135,17 @@ impl RawFile {
             bits: 14,
             blocks: Vec::new(),
             encrypted: None,
+            knots: None,
             iso: None,
+        }
+    }
+
+    /// A Sony file of compressed raw data in one strip, whose curve goes
+    /// through `knots`.
+    pub fn sony_compressed(size: (u32, u32), strip: Vec<u8>, knots: [u16; 4]) -> Self {
+        Self {
+            knots: Some(knots),
+            ..Self::sony(size, vec![strip])
         }
     }
 
@@ -203,10 +219,12 @@ impl RawFile {
 
         // The last strip first in the file.
         let mut offsets = vec![0; self.strips.len()];
-        let (mut at, compression) = if self.blocks.is_empty() {
-            (STRIPS_AT, 1)
-        } else {
+        let (mut at, compression) = if !self.blocks.is_empty() {
             (COMPRESSED_AT, 34713)
+        } else if self.knots.is_some() {
+            (STRIPS_AT, 32767)
+        } else {
+            (STRIPS_AT, 1)
         };
         for (offset, strip) in offsets.iter_mut().zip(&self.strips).rev() {
             builder.blob_at(at, strip);
@@ -230,6 +248,9 @@ impl RawFile {
             .long(raw, STRIP_BYTE_COUNTS, &lengths)
             .short(raw, CFA_REPEAT_PATTERN_DIM, &[2, 2])
             .byte(raw, CFA_PATTERN, &[0, 1, 1, 2]);
+        if let Some(knots) = &self.knots {
+            builder.short(raw, TONE_CURVE, knots);
+        }
         change(&mut builder, raw);
         change_makernote(&mut builder, makernote);
         // Last, since its pointer holds an offset that any change would move.

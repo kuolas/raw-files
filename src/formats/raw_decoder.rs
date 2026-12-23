@@ -15,8 +15,8 @@
 //!   the format notes, whether or not the crate decodes it.
 //! - [`RawDirectories::read`] matches on the layout once. Each layout the
 //!   crate decodes has an arm of its own, which calls its decoder:
-//!   [`words`] or [`nikon_huffman`]. The others share the last arm, which
-//!   refuses them by name.
+//!   [`words`], [`nikon_huffman`] or [`sony_blocks`]. The others share the
+//!   last arm, which refuses them by name.
 //! - [`strips`] reads where the data lies, for the tables and the decoders,
 //!   [`bits`] the bits of codes of any length, and [`pattern`] the color
 //!   filter array's pattern. A decoder takes the
@@ -42,12 +42,14 @@ pub(super) mod gains;
 mod measured_levels;
 mod nikon_huffman;
 mod pattern;
+pub(super) mod sony_blocks;
 pub(super) mod strips;
 mod words;
 
 use std::io::{Read, Seek};
 
 use self::measured_levels::MeasuredLevels;
+use self::sony_blocks::curve::Curve;
 use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
 use super::makernote::nikon::compression_block::CompressionBlock;
@@ -162,7 +164,8 @@ impl Maker {
 
     /// `mosaic`, the raw data `raw` describes, with the levels and the gains
     /// its file records, read from `src` within `limits`. `model` is the
-    /// camera's Model. A MakerNote or an encrypted directory that cannot be
+    /// camera's Model, and `curve` the one that gave the samples of Sony's
+    /// compressed data. A MakerNote or an encrypted directory that cannot be
     /// read costs the values, not the image.
     ///
     /// # Errors
@@ -173,6 +176,7 @@ impl Maker {
         src: &mut Source<R>,
         raw: &RawDirectory,
         model: Option<&str>,
+        curve: Option<&Curve>,
         limits: &Limits,
         mosaic: Mosaic,
     ) -> Result<Mosaic> {
@@ -183,7 +187,7 @@ impl Maker {
             } => makernote.with_levels(src, *key, model, mosaic),
             Self::Nikon { .. } => Ok(mosaic),
             Self::Sony { encrypted } => {
-                arw::raw_levels::with_levels(src, &raw.ifd, *encrypted, limits, mosaic)
+                arw::raw_levels::with_levels(src, &raw.ifd, *encrypted, curve, limits, mosaic)
             }
         }
     }
@@ -324,6 +328,7 @@ impl RawDirectories {
             Maker::Nikon { .. } => nef::raw_layout::layout(src, raw)?,
             Maker::Sony { .. } => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
         };
+        let mut curve = None;
         // An arm for each layout the crate decodes, before the last.
         let image = match layout {
             Layout::Words(order) => RawImage::Mosaic(words::decode(src, raw, order, limits)?),
@@ -331,12 +336,19 @@ impl RawDirectories {
                 let block = self.maker.compression_block(src)?;
                 RawImage::Mosaic(nikon_huffman::decode(src, raw, block.as_ref(), limits)?)
             }
+            Layout::SonyBlocks => {
+                let curve = curve.insert(Curve::read(src, raw)?);
+                RawImage::Mosaic(sony_blocks::decode(src, raw, curve, limits)?)
+            }
             refused => return Err(unsupported(refused.name())),
         };
         let image = match image {
             RawImage::Mosaic(mosaic) => {
                 let model = self.model.as_deref();
-                let mosaic = self.maker.with_levels(src, raw, model, limits, mosaic)?;
+                let curve = curve.as_ref();
+                let mosaic = self
+                    .maker
+                    .with_levels(src, raw, model, curve, limits, mosaic)?;
                 RawImage::Mosaic(match self.measured {
                     Some(measured) => measured.complete(mosaic).map_err(contradiction(raw))?,
                     None => mosaic,
