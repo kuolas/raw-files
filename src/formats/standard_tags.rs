@@ -281,9 +281,9 @@ pub(crate) struct Standard {
 }
 
 /// How a file's raw data is stored, as the IFD that holds it records it
-/// in its standard tags. The MakerNote readers read a raw compression from
-/// it: a code beyond TIFF 6.0's 1, uncompressed, is a maker's own, and
-/// Sony's 32767 holds three layouts that no standard tag tells apart
+/// it. The MakerNote readers read a raw compression from it: a code beyond
+/// TIFF 6.0's 1, uncompressed, is a maker's own. Sony's 32767 holds three
+/// layouts, which the size of the data and a tag of Sony's own tell apart
 /// (`docs/formats/arw/raw-data.md`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct RawStorage {
@@ -295,6 +295,9 @@ pub(crate) struct RawStorage {
     /// several strips or in tiles, whose counts may lie outside what
     /// opening a file reads: no maker's code needs them.
     pub(crate) strip_bytes: Option<u32>,
+    /// The IFD's SonyRawFileType, when it is one SHORT. Only Sony's files have
+    /// it, and only Sony's reader asks for it.
+    pub(crate) sony_raw_file_type: Option<u32>,
 }
 
 /// Reads the metadata that `tree` records, the IFDs of a TIFF-based file

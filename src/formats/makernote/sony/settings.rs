@@ -16,6 +16,7 @@ use super::{CREATIVE_LOOK_VALUES, rules};
 use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::makernote::{Picture, checked_color_temperature};
+use crate::formats::raw_decoder::SONY_ARW_1;
 use crate::formats::standard_tags::{self, RawStorage};
 use crate::geometry::Size;
 use crate::io::{ByteOrder, Source};
@@ -576,20 +577,24 @@ fn jpeg_quality_step(code: u32) -> Option<JpegQuality> {
 /// (ARW notes, section 9.10):
 ///
 /// - 7, lossless compressed, [`Lossless`](RawCompression::Lossless);
-/// - 32767, Sony's compressed raw, [`Lossy`](RawCompression::Lossy), only
-///   where the data is one strip of one byte a pixel: the strip's bytes are
-///   as many as the raw size's pixels. The code also holds two layouts that
-///   are not compressed so, the 12-bit packed data of the DSLR-A850 and
-///   A900 and the stream of the DSLR-A200 to A390, which the data's size
-///   tells apart and which give none (`docs/formats/arw/raw-data.md`);
+/// - 32767, one of three layouts, told apart in the order in which the
+///   decoder of the raw data tells them (`docs/formats/arw/raw-data.md`):
+///   1. where SonyRawFileType is 3, the coded differences of the DSLR-A200 to
+///      A390, of any size, [`Lossless`](RawCompression::Lossless);
+///   2. where the data is one strip of one byte a pixel of the raw size,
+///      Sony's compressed raw, [`Lossy`](RawCompression::Lossy);
+///   3. where it is one strip of three bytes for two pixels, the packed 12-bit
+///      samples of the DSLR-A850 and A900,
+///      [`Uncompressed`](RawCompression::Uncompressed);
 /// - 32766, the ILCE-7M5's compressed and compressed HQ raws,
 ///   [`Lossy`](RawCompression::Lossy): the body writes its lossless raws
 ///   under 7, so these two lose data, an inference the notes mark.
 ///
-/// `None` for every other code, 1 among them, which the standard tags
-/// already give as uncompressed, and for 32767 without a raw size or the
-/// byte count of one strip. 0x2029, RAWFileType, repeats the Compression on
-/// every file that has both, and is not read.
+/// `None` for every other code. 1 is among them, since the standard tags
+/// already give it as uncompressed. Without a SonyRawFileType of 3, 32767 gives
+/// `None` too at any other size, without a raw size and without the byte count
+/// of one strip. 0x2029, RAWFileType, repeats the Compression on every file
+/// that has both, and is not read.
 pub(super) fn raw_compression(
     storage: RawStorage,
     raw_size: Option<Size>,
@@ -597,10 +602,20 @@ pub(super) fn raw_compression(
     match storage.compression? {
         LOSSLESS => Some(RawCompression::Lossless),
         COMPRESSED_7M5 => Some(RawCompression::Lossy),
+        COMPRESSED if storage.sony_raw_file_type == Some(SONY_ARW_1) => {
+            Some(RawCompression::Lossless)
+        }
         COMPRESSED => {
-            let raw_size = raw_size?;
-            let pixels = u64::from(raw_size.width) * u64::from(raw_size.height);
-            (u64::from(storage.strip_bytes?) == pixels).then_some(RawCompression::Lossy)
+            // Twice the bytes, so that 1.5 a pixel is a whole number too.
+            let twice = u128::from(storage.strip_bytes?) * 2;
+            let pixels = u128::from(raw_size?.area());
+            if twice == pixels * 2 {
+                Some(RawCompression::Lossy)
+            } else if twice == pixels * 3 {
+                Some(RawCompression::Uncompressed)
+            } else {
+                None
+            }
         }
         _ => None,
     }
@@ -609,8 +624,8 @@ pub(super) fn raw_compression(
 /// The Compression of Sony's lossless compressed raw data.
 const LOSSLESS: u32 = 7;
 
-/// The Compression of Sony's compressed raw data, cRAW, and of two older
-/// layouts that are not compressed so ([`raw_compression`]).
+/// The Compression of Sony's compressed raw data, cRAW, and of the raw data of
+/// ten older bodies, which loses nothing ([`raw_compression`]).
 const COMPRESSED: u32 = 32767;
 
 /// The Compression of the ILCE-7M5's compressed and compressed HQ raw data.

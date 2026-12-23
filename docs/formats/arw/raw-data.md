@@ -214,7 +214,8 @@ How readers differ: [1][3][12][18][20] **[S]**
 
 ### SonyRawFileType and RAWFileType
 
-Two tags name the mode. raw-files reads the first for one layout, ARW1.
+Two tags name the mode. raw-files reads the first for one layout, ARW1, to
+decode it and to name its compression.
 
 - **SonyRawFileType (raw IFD 0x7000).** ExifTool lists 0 uncompressed
   14-bit, 1 uncompressed 12-bit, 2 compressed, 3 lossless, 4 lossless

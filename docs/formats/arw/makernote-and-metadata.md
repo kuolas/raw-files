@@ -1132,7 +1132,7 @@ column is as in [section 2](#2-key-tags).
 
 | Tag | Name | Type | Meaning and measured values | Used for |
 |---|---|---|---|---|
-| 0x7000 | SonyRawFileType | u16 | ExifTool: 0 uncompressed 14-bit, 1 uncompressed 12-bit, 2 compressed, 3 lossless, 4 lossless 2, 6 compressed 2. **The samples do not match** (below) | full metadata |
+| 0x7000 | SonyRawFileType | u16 | ExifTool: 0 uncompressed 14-bit, 1 uncompressed 12-bit, 2 compressed, 3 lossless, 4 lossless 2, 6 compressed 2. **The samples do not match** (below) | metadata, raw data |
 | 0x7010 | SonyToneCurve | u16[4] | four knots of the cRAW decompression curve | raw data |
 | 0x7031 to 0x7037 | lens corrections | i16; the parameters i16[17], i16[33] and i16[17] | three codes, each followed by its parameters: 0x7031 vignetting (256 off, 257 auto, 272 auto on the later bodies, 511 no parameters), 0x7034 chromatic aberration (0 off, 1 auto, 255 no parameters), 0x7036 distortion (0 off, 1 auto, 17 auto fixed by the lens, 255 no parameters) [S][28]; on 171 public raw files of 71 bodies [F]; they say what a raw developer may apply, not the menu's settings, and wait with raw sensor data ([section 9.11](#911-picture-style-and-processing)) | raw data |
 | 0x7038 | SonyRawImageSize | u32[2] | width, height of the usable area of a tile-padded raw | metadata, raw data |
@@ -2335,30 +2335,41 @@ that have both, and is not read **[F]**:
 |---|---|---|---|---|
 | 1 | 1 | `Uncompressed` | 39 | TIFF 6.0 [P] |
 | 7 | 2 | `Lossless` | 38 | observed; lossless JPEG in the data ([raw-data.md](raw-data.md#tiff-compression-values)) |
-| 32767 | 0 | `Lossy`, for cRAW alone (below) | 125 | observed |
+| 32767 | 0 on the files that have it, all cRAW | one of three, by the layout (below) | 125 | observed |
 | 32766 | 3 | `Lossy` | 4 (8846, 8847, 8849, 8850) | observed |
 
 - **32767 holds three layouts**, which the strip's size and SonyRawFileType
   tell apart
-  ([raw-data.md](raw-data.md#telling-the-layouts-apart)). cRAW, with
-  one byte per pixel, is on 115 files.
-- The 12-bit packed data of the DSLR-A850 and A900 (356, 5858) is not
-  compressed. The ARW1 stream of eight A-mount DSLRs, from the A200
-  to the A390, loses nothing, and gives `None` too
-  ([raw-data.md](raw-data.md#arw1-dslr-a100-and-dslr-a200-to-a390)).
-- So raw-files gives `Lossy` for 32767 only where the strip holds one
-  byte per pixel, and `None` for the other two layouts.
+  ([raw-data.md](raw-data.md#telling-the-layouts-apart)). raw-files asks in
+  the order in which it decodes them **[F]**:
+
+  | Asked | Layout | `RawCompression` | Public files |
+  |---|---|---|---|
+  | first: SonyRawFileType is 3 | ARW1, any size | `Lossless` | 8, of the DSLR-A200 to A390 |
+  | then: one strip, one byte a pixel | cRAW | `Lossy` | 115 |
+  | then: one strip, 1.5 bytes a pixel | 12-bit packed | `Uncompressed` | 2, the DSLR-A850 and A900 (356, 5858) |
+
+  Data of any other size gives `None`. No public file has such data.
+- **SonyRawFileType comes first** because an ARW1 stream can have any length,
+  cRAW's too. ExifTool documents its 3 as lossless [S][4], and the coding of
+  the eight files loses nothing
+  ([raw-data.md](raw-data.md#arw1-dslr-a100-and-dslr-a200-to-a390)). Its 1 and 2
+  repeat what the size says, and are not read here.
+- **The DSLR-A100** (2346) records no Compression for its raw data. raw-files
+  gives `Lossless` where it finds the data, since the layout is that of the
+  DSLR-A200 and has one coding. **[I]**
 - 32766 is the ILCE-7M5's "compressed" and "compressed HQ", which
   0x202E tells apart (4 and 5). The body writes lossless data under 7,
   so these two are lossy [I].
 - A camera JPEG of a RAW + JPEG pair also carries 0x2029; it holds no
   raw, so it gives no raw compression.
 - **Bit depth.** BitsPerSample is 14 on 100 files, 12 on 87 and 8 on
-  the DSLR-A700 (2521). The other 21 files give `None`:
+  the DSLR-A700 (2521). The DSLR-A100 (2346) has none for its raw data, and
+  its Minolta block says 12
+  ([raw-data.md](raw-data.md#the-dslr-a100)). The other 20 files give `None`:
   - the 19 YCbCr medium and small raws hold `15 15 15`, three values;
   - the DSC-F828's SRF (1351) holds `14 14 14`, three values too, in
-    IFD0;
-  - the DSLR-A100 (2346) records no BitsPerSample for its raw data.
+    IFD0.
 - The bit depth is what the file records. It is not always the depth
   of the stored samples ([raw-data.md](raw-data.md#bitspersample-is-not-reliable)).
 - My ILCE-7M2 raws are all Compression 1, and hold BitsPerSample 14
@@ -2984,10 +2995,11 @@ the shutter used, the APS-C capture setting and auto ISO [I]:
   Exif's ExposureMode 2 where 0xB049 names none;
 - a picture's place in its burst or bracket from 0xB04A, a picture
   taken alone giving none;
-- the raw compression from the raw IFD's Compression, 32767 only for
-  cRAW; never from 0x2029, which repeats it;
+- the raw compression from the raw IFD's Compression, 32767 by the layout
+  of its data; never from 0x2029, which repeats it. The DSLR-A100's comes
+  from its layout alone;
 - the raw bit depth from the raw IFD's BitsPerSample when it holds one
-  value;
+  value, and from the DSLR-A100's Minolta block;
 - the JPEG quality from 0x202E's second value, else 0x0102 in a JPEG,
   else 0xB047 where 0x0102 does not say RAW alone.
 

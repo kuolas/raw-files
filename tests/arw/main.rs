@@ -379,8 +379,8 @@ fn every_layout_gives_the_metadata_its_fixture_records() {
     // Each layout's name, model, software, capture time, whether it
     // records an exposure, a lens and a focus point, its raw size and
     // image size, and the raw bit depth and compression its raw IFD
-    // records. The ARW 2 layout's Compression, 32767, is cRAW only when
-    // its data takes a byte a pixel, which the built strip does not.
+    // records. The ARW 2 layout's Compression, 32767, names one only when
+    // its data has the size of a layout, which the built strip does not.
     // The medium file's MakerNote is the lossless file's, so its focus
     // point is too, in the full-size frame.
     let expected = [

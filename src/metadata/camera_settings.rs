@@ -48,7 +48,8 @@
 //! space and exposure bracketing, the directions of contrast, saturation and
 //! sharpness, the scene capture type, custom rendering and gain control. Raw
 //! files give the raw data's bit depth from its own standard tags, and its
-//! compression where those tags say it is uncompressed. The others are
+//! compression where those tags say it is uncompressed. The DSLR-A100's file
+//! has no such tags, and gives both from its own block and layout. The others are
 //! recorded only in a maker's own tags, its MakerNote, or in a maker's own
 //! codes:
 //!
@@ -1056,7 +1057,8 @@ impl CameraSettings {
     /// [`Metadata::raw_size`](crate::Metadata::raw_size), when it is one
     /// SHORT above zero. It is the depth the file records, which is not
     /// always the depth of the stored samples: a lossy curve may store
-    /// fewer bits.
+    /// fewer bits. The DSLR-A100's file has no such IFD, and records the
+    /// depth in a block of its own.
     ///
     /// `None` when:
     ///
@@ -1095,9 +1097,17 @@ impl CameraSettings {
     /// - on a Nikon file, 34713, Nikon's compressed form, refined by its
     ///   MakerNote's NEFCompression or, on the Z bodies that record none,
     ///   by the code at byte 10 of its tag 0x0051;
-    /// - on a Sony file, 7, lossless; 32767, lossy where the data is one
-    ///   strip of one byte a pixel, Sony's compressed raw; and 32766, lossy,
-    ///   the ILCE-7M5's compressed raws.
+    /// - on a Sony file, 7, lossless; 32766, lossy, the ILCE-7M5's compressed
+    ///   raws; and 32767, which three layouts share:
+    ///   - lossless where SonyRawFileType is 3, as on the DSLR-A200 to A390;
+    ///   - lossy where the data is one strip of one byte a pixel, Sony's
+    ///     compressed raw;
+    ///   - uncompressed where it is one strip of 1.5 bytes a pixel, the packed
+    ///     12-bit samples of the DSLR-A850 and A900.
+    ///
+    /// The DSLR-A100's file has no such IFD, and no tag that names a
+    /// compression. It gives lossless where the file's block describes the raw
+    /// data, since that data has one coding, which loses nothing.
     ///
     /// `None` when:
     ///
@@ -1107,10 +1117,8 @@ impl CameraSettings {
     ///   34713 comes without a code to refine it, as when a Z body's tag
     ///   0x0051 is not UNDEFINED or does not hold the 24 bytes every
     ///   measured file holds;
-    /// - Sony's 32767 holds one of its two other layouts, the 12-bit
-    ///   packed data of the DSLR-A850 and A900 and the stream of the
-    ///   DSLR-A200 to A390;
-    /// - the file is a DSLR-A100's, which has no such IFD;
+    /// - Sony's 32767 comes without a SonyRawFileType of 3, and with data of
+    ///   any other size or in more than one strip;
     /// - the Compression is another code, or another type or count, or the
     ///   maker's MakerNote cannot be read.
     ///

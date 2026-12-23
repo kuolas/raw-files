@@ -391,8 +391,8 @@ mod rules {
 ///   `picture`: tag 0x0102 names a quality step only in a picture file;
 /// - **the raw compression**, for a raw file's picture, from Sony's
 ///   codes in the raw data's Compression, which `standard.raw_storage`
-///   gives with the bytes the data takes ([`raw_compression`]). Under
-///   TIFF's 1 it stays uncompressed, as the standard tags gave it;
+///   gives with the bytes the data takes and SonyRawFileType
+///   ([`raw_compression`]). Under TIFF's 1 it stays uncompressed, as the standard tags gave it;
 /// - **the focus point**, as recorded ([`focus`]), always read, since
 ///   the standard tags never give one. It is a list of one point, the
 ///   primary. A shot whose focus mode, read with the settings, is

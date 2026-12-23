@@ -2,14 +2,14 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 23, 2026-12-23
+- Revision: 24, 2026-12-23
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
   #247; the lens's identifier and its text to show #263; the place
   each menu setting comes from #282; the raw size of a file whose raw
   directory is damaged #370 and #372; the raw size of Sony's lossless
-  tiles #364
+  tiles #364; the raw compression of Sony's older DSLRs #386
 
 ## Context
 
@@ -362,10 +362,15 @@ block records is read where the files check it, as
   - **The raw compression**, from the raw IFD's Compression: TIFF's
     uncompressed code whatever the maker, Nikon's compressed form
     refined by its NEFCompression or its record 0x0051, and Sony's own
-    codes, whose cRAW code is told from two older layouts by the size of
-    the data's one strip.
+    codes. One of Sony's codes is shared by three layouts. They are told
+    apart as the decoder tells them, by SonyRawFileType and the size of the
+    data's one strip. So for data in one strip the value names what is decoded
+    ([ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)).
+    The DSLR-A100 records no code. Its value comes from the layout of its
+    data, which has one coding.
   - **The raw bit depth**, from the raw IFD's BitsPerSample when it
-    holds one value above zero.
+    holds one value above zero, and from the DSLR-A100's own block, as that
+    file has no such IFD.
   - **The JPEG quality**, from Nikon's Quality text in a JPEG and
     Sony's quality tags, and Nikon's choice between size priority and
     optimal quality. A JPEG whose Quality says `RAW`, which a program

@@ -14,13 +14,13 @@ use std::io::{Read, Seek};
 
 use super::minolta_block;
 use crate::containers::tiff::tags::{STRIP_OFFSETS, TILE_OFFSETS};
-use crate::containers::tiff::{FieldType, Held, Ifd, Link, Rule};
+use crate::containers::tiff::{FieldType, Ifd, Link, Rule};
 use crate::error::Result;
 use crate::formats::preview_finder::{CFA, YCBCR};
 use crate::formats::raw_decoder::packed::Packing;
 use crate::formats::raw_decoder::strips::Strips;
 use crate::formats::raw_decoder::words::Words;
-use crate::formats::raw_decoder::{Layout, RawDirectory, UNCOMPRESSED, rules};
+use crate::formats::raw_decoder::{Layout, RawDirectory, SONY_ARW_1, UNCOMPRESSED, rules};
 use crate::formats::standard_tags::Candidate;
 use crate::geometry::Size;
 use crate::io::{ByteOrder, Source};
@@ -34,13 +34,6 @@ const ARW_6: u32 = 32766;
 /// The Compression of three of Sony's layouts, which SonyRawFileType and the
 /// size tell apart.
 const SONY_COMPRESSED: u32 = 32767;
-
-/// SonyRawFileType, which names the layout.
-const RAW_FILE_TYPE: Held<[u32; 1]> = Held::new(0x7000, &[FieldType::Short]);
-
-/// The SonyRawFileType of the layout of the first ARW files, on every measured
-/// file that has a raw directory, and on no other.
-const ARW_1: u32 = 3;
 
 /// How many rows more than its raw directory says such a file stores.
 const ROWS_MORE: u32 = 8;
@@ -119,7 +112,7 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
 /// Whether the raw data `ifd` describes is laid out as in the first ARW files.
 fn is_arw1(ifd: &Ifd) -> bool {
     ifd.held(rules::COMPRESSION) == Some([SONY_COMPRESSED])
-        && ifd.held(RAW_FILE_TYPE) == Some([ARW_1])
+        && ifd.held(rules::SONY_RAW_FILE_TYPE) == Some([SONY_ARW_1])
 }
 
 /// How many samples a pixel of the image `ifd` describes has.

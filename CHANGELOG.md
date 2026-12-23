@@ -131,6 +131,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   DSLR-A200, A230, A290, A300, A330, A350, A380 and A390 store. The files record
   8 more than their raw directory says, such as 2608 on the DSLR-A200, where
   both were 2600.
+- `CameraSettings::raw_compression` names how Sony's first DSLRs store their raw
+  data, where it was `None`: `Lossless` on the DSLR-A100, A200, A230, A290,
+  A300, A330, A350, A380 and A390, and `Uncompressed` on the DSLR-A850 and A900.
+  `raw_bit_depth` is 12 on the DSLR-A100
+  ([#386](https://github.com/kuolas/raw-files/issues/386)).
 
 ### Fixed
 

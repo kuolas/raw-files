@@ -14,7 +14,7 @@ use super::{RawStorage, rules};
 use crate::containers::tiff::{Ifd, Link, Rule, Tree};
 use crate::error::{Result, skip_damage};
 use crate::formats::preview_finder;
-use crate::formats::raw_decoder::RawDirectory;
+use crate::formats::raw_decoder::{self, RawDirectory};
 use crate::geometry::{Point, Rectangle, Size};
 use crate::io::Source;
 use crate::rational::Rational;
@@ -76,7 +76,7 @@ pub(super) struct RawData {
 /// a 656 by 484 raw image before its 2576 by 1924 one, both full-resolution
 /// (sample 4456). The crop is then that IFD's [`default_crop`], `None` when
 /// it has none, the bit depth its BitsPerSample and the storage its
-/// Compression and byte counts ([`raw_storage`]).
+/// Compression, byte counts and SonyRawFileType ([`raw_storage`]).
 ///
 /// `own_size`, the format's own rule if it has one, then gives the raw size of
 /// that IFD, for `private`, the format's private directory. The crop is checked
@@ -144,13 +144,17 @@ pub(super) fn raw_data<R: Read + Seek>(
 }
 
 /// How the raw data `ifd` describes is stored ([`RawStorage`]): its
-/// Compression, and the byte count of its one strip. Both are held in
-/// their entries, so nothing more is read from the file: the counts of an
-/// uncompressed raw stored a row to a strip lie far into the file.
+/// Compression, the byte count of its one strip, and Sony's own tag for the
+/// layout. All are held in their entries, so nothing more is read from the
+/// file: the counts of an uncompressed raw stored a row to a strip lie far
+/// into the file.
 fn raw_storage(ifd: &Ifd) -> RawStorage {
     RawStorage {
         compression: ifd.held(rules::COMPRESSION).map(|[code]| code),
         strip_bytes: ifd.held(rules::STRIP_BYTE_COUNTS).map(|[bytes]| bytes),
+        sony_raw_file_type: ifd
+            .held(raw_decoder::rules::SONY_RAW_FILE_TYPE)
+            .map(|[number]| number),
     }
 }
 
