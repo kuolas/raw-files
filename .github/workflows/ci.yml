@@ -1,6 +1,7 @@
 # CI — the checks from CONTRIBUTING.md §Code style and checks, run on every
 # pull request. `hygiene` checks commits once; `build` runs the cargo checks on
-# macOS, Linux and Windows (ADR007); `msrv` builds and tests with the oldest
+# Linux and Windows, and those on macOS are run by hand before a release
+# (CONTRIBUTING.md §Preparing a release); `msrv` builds and tests with the oldest
 # Rust the crate supports; `semver` compares the public API with the newest
 # version on crates.io.
 #
@@ -130,7 +131,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -149,7 +150,7 @@ jobs:
       # files). The files of the normal tier are about 2 GB; the large
       # tier is left out, since RAW_FILES_LARGE is not set here, and its
       # tests skip. The code that reads them is the same on every OS, so
-      # only Linux downloads them; on macOS and Windows the directory does
+      # only Linux downloads them; on Windows the directory does
       # not exist and those tests skip. It is under the runner's temp
       # directory rather than target/, which rust-cache manages. The cache
       # is keyed on the list, so a changed list starts from an empty
@@ -170,7 +171,7 @@ jobs:
       # On Linux, RAW_FILES_REQUIRE_SAMPLES=1 makes a missing file of the
       # normal tier fail its test rather than skip. A wrong path or a cache
       # restored to another folder would otherwise pass the sample tests
-      # without reading a file. macOS and Windows have no samples on
+      # without reading a file. Windows has no samples on
       # purpose, so it is empty there, which is off, and they skip.
       - run: cargo test --workspace
         env:
