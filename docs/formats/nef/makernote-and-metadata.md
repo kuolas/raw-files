@@ -321,7 +321,7 @@ declared type (see [section 9](#9-robustness-pitfalls)). "Used for" names
 the [roadmap](../../ROADMAP.md)'s capabilities that use the tag:
 "metadata" is what a viewer or a file renamer needs next to the
 preview, read from the plain tags, and "full metadata" the rest of
-what the file records, the open part of metadata; "raw data" is raw
+what the file records; "raw data" is raw
 sensor data. [S][1]
 
 | ID | Name | Type | Meaning | Used for |

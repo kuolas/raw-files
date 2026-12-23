@@ -1168,8 +1168,8 @@ JPEG XS has a royalty-bearing patent pool (Fraunhofer IIS and intoPIX,
 administered by Vectis, announced 1 March 2022); rates are not public.
 [37] **[S]** intoPIX describes TicoRAW as patented. [33] **[P]** An MIT or
 Apache-2.0 crate with a JPEG XS decoder might still need a patent license
-in some jurisdictions; copyright is a separate matter. **[I]** Whether
-raw-files may ever decode HE is a legal question, not an engineering one; see
+in some jurisdictions; copyright is a separate matter. **[I]** That is a
+legal question, not an engineering one, and it comes before any decoder; see
 [open-questions.md](open-questions.md) and
 [licenses-and-references.md](licenses-and-references.md).
 
@@ -1412,17 +1412,17 @@ For the raw sensor data capability: **[I]**
 
 - **Scope.** Decode the Huffman path (lossless, lossy type 1 and type 2,
   including split files), the uncompressed and packed layouts of DSLRs and
-  Z bodies, and the compact cameras' layouts. Return sNEF as YCbCr
-  with a documented flag. Refuse HE/HE\* with a typed error. Leave Coolpix
+  Z bodies, and the compact cameras' layouts. Return sNEF as three planes
+  of YCbCr. Refuse HE/HE\* with a typed error. Leave Coolpix
   diagnostic raws out.
 - **Output.** The undemosaiced samples at raw dimensions, plus the crop,
   the CFA pattern stated relative to a named origin, and black and white
   levels. No dithering. Development to a linear image builds on this
   output ([ADR010](../../architecture-decisions/adr010-decoding-ends-at-a-linear-image.md)).
 - **Dispatch.** Look for the HE markers first; then compute every size
-  candidate; resolve ties with NEFCompression; use the Huffman path only
-  for Compression 34713 when no size candidate matches. At 1.5 bytes per
-  pixel under Compression 1, only the body tells the layouts apart.
+  candidate; resolve ties with the byte order, the Compression and the
+  Model ([above](#telling-the-layouts-apart)); use the Huffman path only
+  for Compression 34713 when no size candidate matches.
 - **Corrupt data.** Decode what can be decoded and report a count of range
   violations, as LibRaw does with its data-error flag, rather than
   returning different pixels silently.
@@ -1446,7 +1446,7 @@ These are also tracked in [open-questions.md](open-questions.md).
   D3 and D300.
 - **An implementation conflict** to settle with samples: the sNEF
   conversion.
-- **HE/HE\***: whether any work on it is ever in scope (a legal question).
+- **HE/HE\***: the patent question that a decoder raises (a legal question).
 
 ## Sources
 

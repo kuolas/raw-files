@@ -69,7 +69,7 @@ What a viewer or a file renamer needs next to the preview, as
   [NEF metadata section](formats/nef/makernote-and-metadata.md#8-viewer-metadata).
 
 **Full metadata** is every metadata value a file records, so that a
-program needs no second reader beside raw-files. It comes before raw
+program needs no second reader beside raw-files. It came before raw
 sensor data
 ([ADR016](architecture-decisions/adr016-full-metadata-before-raw-data.md)),
 and raw-files reads the groups its issue lists
@@ -284,16 +284,16 @@ sends RAW + JPEG frames of it to measure.
 ### Raw sensor data
 
 The samples the sensor recorded, decoded and not demosaiced, with what
-a program needs to develop them. Under way for NEF and ARW files
+a program needs to develop them, for NEF, NRW and ARW files
 ([#364](https://github.com/kuolas/raw-files/issues/364)).
 
 `CameraFile::read_raw_image` gives the samples as the file stores them,
 the border around the picture included, with their color filter pattern
 and the picture's rectangle. The image also has the black level, the white
 level and the white balance gains the file records. Where a file records no
-level, raw-files gives the one it measured on files of the body, for seven
-bodies so far ([the levels](formats/measured-levels.md)). It decodes these
-layouts so far:
+level, raw-files gives the one it measured on files of the body, for the
+bodies [the levels' page](formats/measured-levels.md) lists. More join as
+their files are measured. It decodes these layouts:
 
 - Nikon's compressed raw, lossless and lossy;
 - Sony's lossy compressed raw;
@@ -313,13 +313,15 @@ layouts so far:
 `Mosaic::balanced` makes the samples ready for a program that demosaics for
 itself: the black level removed, scaled to white, and the colors balanced.
 
-It will also give:
+It does not decode these:
 
-- **The levels of more bodies whose files record none**, Nikon's and
-  Sony's.
+- Nikon's High Efficiency;
+- Sony's ARW 6.0;
+- the encrypted raw of SRF files, and the four samples a pixel of ARQ files;
+- the RGB pixels of a film scanner's NEF.
 
-A file that stores its raw data in a way raw-files does not decode, such
-as Nikon's High Efficiency, still gives its previews and metadata
+Such a file still gives its previews and metadata, and its raw data is
+refused with an error that names the layout
 ([ADR026](architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 
 ### Developed image

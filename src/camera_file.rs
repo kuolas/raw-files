@@ -763,7 +763,11 @@ impl<R: Read + Seek> CameraFile<R> {
     ///         Ok(Some(RawImage::Mosaic(mosaic))) => {
     ///             println!("{} samples, {}", mosaic.size(), mosaic.pattern());
     ///             if let Some(damage) = mosaic.damage() {
-    ///                 println!("{} are damaged", damage.out_of_range_samples());
+    ///                 println!(
+    ///                     "{} out of range, {} missing",
+    ///                     damage.out_of_range_samples(),
+    ///                     damage.missing_samples(),
+    ///                 );
     ///             }
     ///         }
     ///         Ok(Some(image)) => println!("{}, no mosaic", image.size()),

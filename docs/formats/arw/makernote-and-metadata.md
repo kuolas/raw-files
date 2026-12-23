@@ -216,7 +216,7 @@ capabilities of the [roadmap](../../ROADMAP.md) that use the tag:
 preview, read from the plain tags
 ([section 12](#12-recommendation-for-raw-files) says which of them
 raw-files reads), and "full metadata" the rest of what the file
-records, the open part of metadata; "raw data" is raw sensor data;
+records; "raw data" is raw sensor data;
 "none" marks a tag that holds nothing for a caller of an ARW file, an
 offset to data nothing reads or a tag no ARW holds. [S][1][2]
 

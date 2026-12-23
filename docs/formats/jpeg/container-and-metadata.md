@@ -924,7 +924,7 @@ same shot **[F]**:
   that hold the tag hold 2 as well. A raw file's 0 gives none
   (ADR011).
 - **A JPEG has none of the raw SubIFD's lens correction codes.** Sony's
-  three lens compensations will be read from the MakerNote, which both
+  three lens compensations are read from the MakerNote, which both
   files hold.
 - **A JPEG that a program wrote can differ.** A program wrote 15 of my
   Z 9's JPEGs from the NEF [I]. Six hold none of these tags, and five

@@ -233,7 +233,7 @@ them**: their size, pattern, levels, crop and white balance.
   still read. These are refused:
   - Nikon's High Efficiency and High Efficiency\*, and ARW 6.0, whose
     decoding raises legal questions
-    ([NEF](../formats/nef/licenses-and-references.md#43-out-of-scope-he-and-he),
+    ([NEF](../formats/nef/licenses-and-references.md#43-he-and-he),
     [ARW](../formats/arw/open-questions.md#1-decisions-for-the-maintainers));
   - ARQ and a film scanner's NEF, until they have a kind of image of
     their own, and SRF, until its layout is confirmed on a file;
