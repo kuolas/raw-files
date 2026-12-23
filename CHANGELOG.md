@@ -10,10 +10,34 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
+The twelfth release decodes the raw sensor data of NEF, NRW and ARW files
+([#364](https://github.com/kuolas/raw-files/issues/364)).
+`CameraFile::read_raw_image` gives the samples as the file stores them, not
+demosaiced. With them come the color filter pattern, the place of the
+picture, the levels and the white balance gains as shot, where the file
+records them. It reads Nikon's and Sony's compressed raws, lossless and
+lossy, their uncompressed ones, and those of Nikon's compact cameras.
+`Mosaic::balanced` prepares the samples for a program that demosaics for
+itself. raw-files has no demosaic algorithm, and develops no picture. A few
+layouts stay refused, High Efficiency NEF and ARW 6.0 among them.
+
+Two entries under Changed are marked **Breaking**. Both change a size, and no
+signature. A program that stored these sizes reads them again:
+
+- `Metadata::raw_size` of a Sony file in lossless compression is smaller, by
+  the padding of its tiles.
+- `Metadata::raw_size` and `image_size` of the DSLR-A200, A230, A290, A300,
+  A330, A350, A380 and A390 are 8 rows taller.
+
+The [API docs of 0.12.0](https://docs.rs/raw-files/0.12.0/raw_files/)
+hold the rules of each item named below.
+
 ### Added
 
-- `Rectangle` is a corner and a size on an image, in pixels as stored. It
-  will give the place of the picture in a file's raw data
+- `Rectangle` is a corner and a size on an image, in pixels as stored.
+  `RawImage::default_crop` gives the place of the picture as one
   ([#364](https://github.com/kuolas/raw-files/issues/364)).
 - `Samples` holds the samples of a raw image in a vector of their kind,
   unsigned 16-bit numbers. It is `#[non_exhaustive]`, so that
@@ -49,8 +73,9 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `CameraFile::read_raw_image` reads a file's raw data into a `RawImage`,
   and gives `None` for a picture. It decodes uncompressed 14-bit samples in
   16-bit words, of NEF, ARW and SR2 files, with their pattern and the place
-  of the picture. Any other layout is `Unsupported`, and the error's text
-  names it. The previews and the metadata of such a file still read.
+  of the picture. The entries below name the other layouts it decodes. Any
+  that none names is `Unsupported`, and the error's text names it. The
+  previews and the metadata of such a file still read.
 - `CameraFile::read_raw_image` decodes Nikon's compressed raw data, lossless
   and lossy, at 12 and 14 bits. Nikon's DSLRs, Nikon 1 and Z bodies and the
   Coolpix A write it, some of them as medium and small raws too. High
@@ -2628,7 +2653,8 @@ the rules of each item named below.
 - A DNG is of no known format, whatever camera maker its Make names.
   Converters and the phones that write DNG keep the maker's name.
 
-[Unreleased]: https://github.com/kuolas/raw-files/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/kuolas/raw-files/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/kuolas/raw-files/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/kuolas/raw-files/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/kuolas/raw-files/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/kuolas/raw-files/compare/v0.8.0...v0.9.0

@@ -411,8 +411,13 @@ release's changes.
   named `CameraFile`, the layout of a body's points placed on the
   picture, and four things a viewer wrote for itself
   ([#354](https://github.com/kuolas/raw-files/issues/354)).
-- **Next**: the raw sensor data of NEF and ARW files, decoded, the next
-  capability in the order above. It is a plan, not a promise.
+- **0.12.0**: the raw sensor data of NEF, NRW and ARW files, decoded, and a
+  mosaic balanced for a program's own demosaic algorithm
+  ([#364](https://github.com/kuolas/raw-files/issues/364)).
+- **Next**: the raw data of Nikon's High Efficiency files, decoded behind a
+  Cargo feature, so that a build can leave it out. After it comes the
+  developed image, the next capability in the order above. It is a plan, not
+  a promise.
 
 ## Open questions
 
