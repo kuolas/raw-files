@@ -29,8 +29,8 @@
 //! and, on frame 4, its point 38 in the layout, and the layout it gives
 //! with its MakerNote missing or unreadable; and the NEF of a frame I shot
 //! with my D600 later, RAW + JPEG at the Medium size, whose point is placed
-//! in the table's frame whatever its JPEG's size. Then 42 real files too
-//! large to commit, three of the Z 9 and 39 of 32 other bodies, when they
+//! in the table's frame whatever its JPEG's size. Then 46 real files too
+//! large to commit, three of the Z 9 and 43 of 33 other bodies, when they
 //! have been downloaded (see [`support::samples::path`]): the previews each
 //! gives, and its metadata, every value of it, the focus point and the
 //! camera settings among them.

@@ -351,7 +351,7 @@ raw-files has answered it; each names what did.
 - **Test data strategy.** The proposal was to download large samples in
   CI, pinned by SHA-256, and commit only tiny fixtures
   ([test-data.md](test-data.md)). The sample list
-  ([tests/samples.tsv](../../../tests/samples.tsv)) does so with 42 Nikon
+  ([tests/samples.tsv](../../../tests/samples.tsv)) does so with 46 Nikon
   raw files, and CI keeps the files in a cache that a workflow on
   `master` fills, so a pull request downloads nothing unless it changes
   the list ([CONTRIBUTING.md](../../../CONTRIBUTING.md)).

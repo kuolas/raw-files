@@ -9,8 +9,8 @@ use raw_files::Orientation;
 
 use crate::support::samples::{Jpeg, Rgb8, Sample};
 
-// Real files, downloaded: 42 NEF files of raw.pixls.us, all CC0, the
-// three of the Z 9, one per compression mode, and 39 files of 32 other
+// Real files, downloaded: 46 NEF files of raw.pixls.us, all CC0, the
+// three of the Z 9, one per compression mode, and 43 files of 33 other
 // Nikon bodies. They are listed with their hashes in `tests/samples.tsv`;
 // `scripts/fetch-samples.sh` downloads them. They are too large to commit,
 // so a test whose file is absent says so and passes: the suite runs
@@ -127,10 +127,10 @@ pub(crate) const SAMPLES: &[Sample] = &[
     },
 ];
 
-/// The samples of 32 other bodies, from the D1H of 2001 to the Z5II of
+/// The samples of 33 other bodies, from the D1H of 2001 to the Z5II of
 /// 2025, each with the previews the reader finds in it, smallest first.
 /// They are the MakerNote's JPEG; the largest JPEG, in SubIFD0, on every
-/// file but the D1H's, the D1X's, the D100's and the E5700's; a JPEG 1080
+/// file but the D1H's, the D1X's, the D2H's, the D100's and the E5700's; a JPEG 1080
 /// pixels high in SubIFD2 on the D750, D810, D850, D780, D5600, Z 6, Z f,
 /// Z6III, Z5II, Z50II, D5, D6, D4S, Z 30, Z fc, D600, D7100 and D3200; and a 160 by 120 JPEG in IFD0 on
 /// the Z f, the Z6III, the Z5II, the Z50II and the P7800. The tables were
@@ -1301,6 +1301,124 @@ pub(crate) const OTHER_SAMPLES: &[Sample] = &[
                 height: 4000,
                 offset: 905_216,
                 len: 2_338_541,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // D4S, 12-bit uncompressed (raw.pixls.us 2222)
+    Sample {
+        file: "nikon-d4s-12bit-uncompressed.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 172_280,
+            },
+            Jpeg {
+                width: 640,
+                height: 424,
+                offset: 44_136,
+                len: 128_124,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1620,
+                height: 1080,
+                offset: 230_400,
+                len: 828_267,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 4928,
+                height: 3280,
+                offset: 1_058_816,
+                len: 989_412,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // D6, 12-bit uncompressed (raw.pixls.us 4724)
+    Sample {
+        file: "nikon-d6-12bit-uncompressed.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 146_100,
+            },
+            Jpeg {
+                width: 640,
+                height: 424,
+                offset: 94_108,
+                len: 51_974,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1620,
+                height: 1080,
+                offset: 204_800,
+                len: 323_815,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 5568,
+                height: 3712,
+                offset: 528_896,
+                len: 500_020,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // D6, 14-bit uncompressed (raw.pixls.us 4717)
+    Sample {
+        file: "nikon-d6-14bit-uncompressed.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 147_228,
+            },
+            Jpeg {
+                width: 640,
+                height: 424,
+                offset: 94_908,
+                len: 52_299,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1620,
+                height: 1080,
+                offset: 205_824,
+                len: 327_425,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 5568,
+                height: 3712,
+                offset: 533_504,
+                len: 502_488,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // D2H, 12-bit uncompressed (raw.pixls.us 5632)
+    Sample {
+        file: "nikon-d2h-12bit-uncompressed.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 122_574,
+            },
+            Jpeg {
+                width: 570,
+                height: 375,
+                offset: 6_820,
+                len: 115_753,
                 after_eoi: 0,
             },
         ],
