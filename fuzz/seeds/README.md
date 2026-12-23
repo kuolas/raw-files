@@ -119,9 +119,14 @@ me, Alvaro Kuolas, who maintains raw-files, as
   - five of 14-bit samples in 16-bit words: a Nikon file in each byte order,
     one whose last two words are out of range, a Sony file, and one with
     the big-endian words of an SR2;
-  - six of packed samples, one for each form that a camera writes: five of
-    Nikon's, one of them in three strips, and one of Sony's. The packer of
+  - seven of packed samples, one for each form that a DSLR, a Z body or the
+    Coolpix P340 writes: six of Nikon's, one of them in three strips, and one of
+    Sony's. The packer of
     [`tests/support/packed.rs`](../../tests/support/packed.rs) writes them;
+  - six of the other layouts of Nikon's compact cameras: 32-bit words with a
+    record of the levels, and with a tail after the last row; 16-bit words with
+    the sample in the upper bits, and in the lower ones with one out of range;
+    and two fields, once with four colors;
   - three of Nikon's compressed data: a lossless one, a lossy one with a
     split row, and the same cut short. The encoder of
     [`tests/support/nikon_codes.rs`](../../tests/support/nikon_codes.rs)
@@ -138,6 +143,7 @@ me, Alvaro Kuolas, who maintains raw-files, as
   - three of YCbCr: a medium raw of Sony's of two tiles, a small one with a
     sample above 15 bits and a tile cut short, and a small raw of Nikon's. The
     same writer makes the tiles;
+  - two of the raw data of Sony's first ARW files, whole and damaged;
   - three of 14-bit words with what develops them, so that the readers of
     the levels and the gains are reached: a Nikon file with a black level
     and an encrypted ColorBalance, one with WB_RBLevels, and a Sony file
