@@ -131,6 +131,10 @@ me, Alvaro Kuolas, who maintains raw-files, as
     past the curve. The encoder of
     [`tests/support/sony_blocks.rs`](../../tests/support/sony_blocks.rs)
     writes them;
+  - two of Sony's lossless tiles: a picture of two tiles, and the same with a
+    sample above 14 bits and a tile cut short. The writer of
+    [`tests/support/lossless_jpeg.rs`](../../tests/support/lossless_jpeg.rs)
+    makes them;
   - three of 14-bit words with what develops them, so that the readers of
     the levels and the gains are reached: a Nikon file with a black level
     and an encrypted ColorBalance, one with WB_RBLevels, and a Sony file
