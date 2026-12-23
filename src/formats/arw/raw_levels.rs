@@ -11,9 +11,9 @@
 //!   measured. So only the directory is read.
 //! - **The white level** is the DNG standard's WhiteLevel, which the same
 //!   later files hold in the directory of the raw data. The samples clip at
-//!   it: on every uncompressed file with clipped highlights, many samples
-//!   have that value and none is above it. Those of compressed files clip
-//!   where their curve puts it.
+//!   it: on every uncompressed or lossless file with clipped highlights, many
+//!   samples have that value and none is above it. Those of lossy compressed
+//!   files clip where their curve puts it.
 //! - **Sony's own WhiteLevel**, 0x787F in the encrypted directory, is not
 //!   read. It is 15360 on every file, and no file's samples clip there:
 //!   those above it still measure light.

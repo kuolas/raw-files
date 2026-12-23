@@ -243,8 +243,8 @@ listed under the pages above.
 ### Test data
 
 - **Pixel output.** Whether decoded pixels match a reference decoder, for
-  the layouts raw-files does not decode yet. Those of 16-bit words and of
-  cRAW do ([raw-data.md](raw-data.md#how-to-read-this-page)).
+  the layouts raw-files does not decode yet. Those it decodes do
+  ([raw-data.md](raw-data.md#how-to-read-this-page)).
 - **The catalog's license field.** Whether it can change after upload;
   compare the `set=noncc0` view at intervals ([test-data.md](test-data.md)).
 - **Stable ids and URLs.** Whether raw.pixls.us ids and download URLs stay

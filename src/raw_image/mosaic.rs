@@ -207,7 +207,7 @@ impl Mosaic {
     /// still have measured light.
     ///
     /// It is the one the file records, brought to the samples' scale, or else
-    /// one measured on files of its body, as [the type](Self) says. A
+    /// one measured on files of its body, as [the type](Self) says. A lossy
     /// compressed Sony file that records 16383 gives 16372, the sample its
     /// curve has for that number. `None` when it is not known.
     #[must_use]

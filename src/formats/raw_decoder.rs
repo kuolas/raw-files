@@ -15,11 +15,12 @@
 //!   the format notes, whether or not the crate decodes it.
 //! - [`RawDirectories::read`] matches on the layout once. Each layout the
 //!   crate decodes has an arm of its own, which calls its decoder:
-//!   [`words`], [`packed`], [`nikon_huffman`] or [`sony_blocks`]. The others
-//!   share the last arm, which refuses them by name.
+//!   [`words`], [`packed`], [`nikon_huffman`], [`sony_blocks`] or
+//!   [`sony_tiles`]. The others share the last arm, which refuses them by
+//!   name.
 //! - [`strips`] reads where the data lies, for the tables and the decoders,
-//!   [`bits`] the bits of codes of any length, and [`pattern`] the color
-//!   filter array's pattern. A decoder takes the
+//!   [`bits`] the bits of codes of any length, [`lossless_jpeg`] a lossless
+//!   JPEG, and [`pattern`] the color filter array's pattern. A decoder takes the
 //!   memory for its samples from [`sample_buffer`], which holds it to the
 //!   cap, and counts what is not sound in a [`Damage`].
 //! - [`Maker::with_levels`] adds the levels and the gains a file records to
@@ -39,11 +40,13 @@
 
 mod bits;
 pub(super) mod gains;
+mod lossless_jpeg;
 mod measured_levels;
 mod nikon_huffman;
 pub(super) mod packed;
 mod pattern;
 pub(super) mod sony_blocks;
+pub(super) mod sony_tiles;
 pub(super) mod strips;
 mod words;
 
@@ -87,6 +90,8 @@ pub(super) mod rules {
         Held::new(tags::SAMPLES_PER_PIXEL, NUMBER);
     pub(in crate::formats) const BITS_PER_SAMPLE: Held<[u32; 1]> =
         Held::new(tags::BITS_PER_SAMPLE, NUMBER);
+    pub(in crate::formats) const TILE_WIDTH: Held<[u32; 1]> = Held::new(tags::TILE_WIDTH, NUMBER);
+    pub(in crate::formats) const TILE_LENGTH: Held<[u32; 1]> = Held::new(tags::TILE_LENGTH, NUMBER);
 }
 
 /// The Compression of samples stored uncompressed, whatever the maker.
@@ -315,7 +320,7 @@ impl RawDirectories {
     /// - `Malformed` when the file has no raw directory, or when the
     ///   directory contradicts itself or the file;
     /// - `LimitExceeded` when a cap stopped the walk before the raw
-    ///   directory, when a list of strips is longer than the cap on one
+    ///   directory, when a list of strips or tiles is longer than the cap on one
     ///   value, or when the samples would take more bytes than the cap on
     ///   them;
     /// - either of the two for a MakerNote that should say how the data is
@@ -344,6 +349,7 @@ impl RawDirectories {
                 let curve = curve.insert(Curve::read(src, raw)?);
                 RawImage::Mosaic(sony_blocks::decode(src, raw, curve, limits)?)
             }
+            Layout::SonyLossless => RawImage::Mosaic(sony_tiles::decode(src, raw, limits)?),
             refused => return Err(unsupported(refused.name())),
         };
         let image = match image {

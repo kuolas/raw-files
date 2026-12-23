@@ -343,7 +343,6 @@ pub mod refusals {
     pub const NIKON_SMALL: &str = "a small raw in YCbCr";
     pub const NIKON_WORDS: &str = "16-bit words other than uncompressed 14-bit samples";
     pub const ARW_6: &str = "compressed as ARW 6.0";
-    pub const SONY_LOSSLESS: &str = "compressed as lossless JPEG tiles";
     pub const SONY_LOSSLESS_YCBCR: &str = "a YCbCr raw in lossless JPEG tiles";
     pub const FOUR_SAMPLES: &str = "four samples a pixel, merged from several shots";
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";

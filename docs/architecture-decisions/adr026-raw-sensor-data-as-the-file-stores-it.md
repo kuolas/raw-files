@@ -146,8 +146,8 @@ them**: their size, pattern, levels, crop and white balance.
   body. So a measured white level is the lowest value at which any color of
   any measured file clips.
 - **Sony's white level is the DNG standard's WhiteLevel**, where a file
-  records it. The samples of every uncompressed file that has it and shows
-  clipped highlights clip at that value. Sony's own WhiteLevel, in the encrypted
+  records it. The samples of every uncompressed or lossless file that has it
+  and shows clipped highlights clip at that value. Sony's own WhiteLevel, in the encrypted
   directory, is 15360 on every file. No file's samples clip there, and those
   above it still measure light. So it is no level of this pair, and
   raw-files does not give it

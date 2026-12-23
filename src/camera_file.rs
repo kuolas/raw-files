@@ -650,6 +650,10 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   Compressed. Most Sony bodies from the DSLR-A700 on write it. Its
     ///   samples take 15 bits, or 14 on the NEX-3 and NEX-5. ARW 6.0 is
     ///   another layout, which is not decoded.
+    /// - Sony's lossless compressed raw data at its full size, which the menus
+    ///   call Lossless Compressed, or its L size. Many Sony bodies write it, the
+    ///   ILCE-1 the first. Its samples take 14 bits. The M and S sizes are another
+    ///   layout, which is not decoded.
     /// - Uncompressed samples of 14 bits, each in a 16-bit word. Many Nikon
     ///   DSLRs and Sony bodies write it, and the DSC-R1 in its SR2 files.
     /// - Uncompressed samples of 12 or 14 bits, packed with no bits between
@@ -670,9 +674,9 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   [`entries`](Self::entries) does not list that directory.
     /// - **The white level** of a Sony file that records the DNG standard's
     ///   WhiteLevel (tag 0xC61D), as version 2.3.3 of Sony's format and later
-    ///   ones do. The ILCE-9 was the first. In compressed files the samples
-    ///   clip a little below the recorded number, at 16372, so that is the
-    ///   level to develop with. The encrypted directory holds another number
+    ///   ones do. The ILCE-9 was the first. In lossy compressed files the
+    ///   samples clip a little below the recorded number, at 16372, so that is
+    ///   the level to develop with. The encrypted directory holds another number
     ///   under that name, 15360 in every file. It is not given, since samples
     ///   above it are not clipped. No NEF file is known to record a white
     ///   level.
@@ -711,17 +715,17 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - [`Malformed`](crate::ErrorKind::Malformed) if what the file says
     ///   of its raw data is wrong:
     ///   - it has no width or height, or a pattern that contradicts itself;
-    ///   - a strip runs past the end of the file, as in a file cut short, or
-    ///     is too small for the picture;
+    ///   - a strip or a tile runs past the end of the file, as in a file cut
+    ///     short, or they are too small or too few for the picture;
     ///   - what a Nikon MakerNote says of the compression is cut short or
-    ///     does not hold together, or the curve of a compressed Sony file does
-    ///     not.
+    ///     does not hold together, or the curve of a lossy compressed Sony file
+    ///     does not.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if a cap is in
     ///   the way:
     ///   - the samples take more than [`Limits::max_raw_image_bytes`], which
     ///     is checked before anything is allocated, or more memory than the
     ///     platform can give;
-    ///   - the list of the strips, or what a Nikon MakerNote says of the
+    ///   - the list of the strips or tiles, or what a Nikon MakerNote says of the
     ///     compression, is longer than [`Limits::max_value_bytes`];
     ///   - a cap on the directories left out the one that describes the raw
     ///     data, or the MakerNote.
