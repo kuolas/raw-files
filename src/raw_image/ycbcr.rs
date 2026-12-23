@@ -83,15 +83,16 @@ impl fmt::Display for ChromaSubsampling {
 /// pattern, no levels and no gains. The planes hold what the file stores.
 /// No chroma sample is filled in, and nothing is converted to RGB.
 ///
-/// Chroma is stored with an offset, so that it can be below none: a place
-/// without color has a number near the middle of the range, and not zero.
-/// This type does not give the offset.
+/// Chroma goes both ways from none, so a place without color has a number near
+/// the middle of the range, and not zero. [`chroma_zero`](Self::chroma_zero)
+/// gives it, where the file records it. No level of the luma is given: the
+/// one tag of Sony's files that records any contradicts their samples.
 ///
 /// The three planes, their subsampling and their depth are given to
-/// [`new`](Self::new), which checks them against each other. The crop and
-/// the damage are optional, and set by a `with_…` method each. Those methods
-/// take the image by value, so a refused value costs the whole image. A
-/// caller that goes on without the value checks it first. There is no
+/// [`new`](Self::new), which checks them against each other. The crop, the
+/// chroma's zero and the damage are optional, and set by a `with_…` method
+/// each. Those methods take the image by value, so a refused value costs the
+/// whole image. A caller that goes on without the value checks it first. There is no
 /// `Default`: an image of no size is none. There is no `Eq` and no `Hash`,
 /// since [`Samples`](crate::Samples) has neither. [`Debug`](fmt::Debug)
 /// prints no sample.
@@ -133,6 +134,7 @@ pub struct YCbCr {
     subsampling: ChromaSubsampling,
     bit_depth: u32,
     default_crop: Option<Rectangle>,
+    chroma_zero: Option<f32>,
     damage: Option<RawDamage>,
 }
 
@@ -173,6 +175,7 @@ impl YCbCr {
             subsampling,
             bit_depth,
             default_crop: None,
+            chroma_zero: None,
             damage: None,
         })
     }
@@ -189,8 +192,10 @@ impl YCbCr {
     /// 2 to this power. It is 1 to 16.
     ///
     /// Of an image read from a file, it is the smallest depth that holds
-    /// every value the file's layout can give. [`new`](Self::new) accepts
-    /// any depth that holds the samples.
+    /// every value the file's layout can give. Sony's medium and small raws are
+    /// the exception. Their layout has room for 16 bits, and the cameras' samples
+    /// take 15. A sample above that is damage. [`new`](Self::new) accepts any
+    /// depth that holds the samples.
     #[must_use]
     pub fn bit_depth(&self) -> u32 {
         self.bit_depth
@@ -209,7 +214,8 @@ impl YCbCr {
     }
 
     /// The first chroma plane, how blue each place is for its brightness,
-    /// known as Cb. It is stored with an offset, as the type's docs say.
+    /// known as Cb. A place without color has [`chroma_zero`](Self::chroma_zero),
+    /// not 0.
     #[doc(alias = "Cb")]
     #[must_use]
     pub fn chroma_blue(&self) -> &Plane {
@@ -217,7 +223,8 @@ impl YCbCr {
     }
 
     /// The second chroma plane, how red each place is for its brightness,
-    /// known as Cr. It is stored with an offset, as the type's docs say.
+    /// known as Cr. A place without color has [`chroma_zero`](Self::chroma_zero),
+    /// not 0.
     #[doc(alias = "Cr")]
     #[must_use]
     pub fn chroma_red(&self) -> &Plane {
@@ -240,6 +247,43 @@ impl YCbCr {
         self.default_crop
     }
 
+    /// The number that a sample of either chroma plane has at a place without
+    /// color. A sample above it adds blue or red, and one below takes it
+    /// away.
+    ///
+    /// Sony's files record it as 16384, in ReferenceBlackWhite. `None` when the
+    /// file records none, as Nikon's small raws do not. A gray place of the one
+    /// such file measured has a number near 2048, the middle of its 12 bits.
+    ///
+    /// # Examples
+    ///
+    /// How far a sample is from no color, once the zero is known:
+    ///
+    /// ```
+    /// # use raw_files::{ChromaSubsampling, Plane, Samples, Size, ValueError, YCbCr};
+    /// # fn main() -> Result<(), ValueError> {
+    /// # let plane = |width, samples| {
+    /// #     Plane::new(Size { width, height: 1 }, Samples::U16(samples))
+    /// # };
+    /// # let (luma, blue, red) = (
+    /// #     plane(2, vec![3000, 3010])?,
+    /// #     plane(1, vec![16400])?,
+    /// #     plane(1, vec![16380])?,
+    /// # );
+    /// let image = YCbCr::new(luma, blue, red, ChromaSubsampling::HalfWidth, 15)?
+    ///     .with_chroma_zero(16384.0)?;
+    ///
+    /// let sample = image.chroma_blue().samples().as_u16().unwrap_or_default()[0];
+    /// let blue = image.chroma_zero().map(|zero| f32::from(sample) - zero);
+    /// assert_eq!(blue, Some(16.0));
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn chroma_zero(&self) -> Option<f32> {
+        self.chroma_zero
+    }
+
     /// What did not decode soundly in the three planes, or `None` when every
     /// sample did.
     #[must_use]
@@ -259,6 +303,21 @@ impl YCbCr {
     pub fn with_default_crop(mut self, crop: Rectangle) -> Result<Self, ValueError> {
         check_crop(crop, self.size())?;
         self.default_crop = Some(crop);
+        Ok(self)
+    }
+
+    /// The image with `zero` as what a chroma sample is at a place without
+    /// color.
+    ///
+    /// # Errors
+    ///
+    /// [`ValueError::ChromaZeroOutOfRange`]: `zero` is below zero, infinite or
+    /// not a number.
+    pub fn with_chroma_zero(mut self, zero: f32) -> Result<Self, ValueError> {
+        if !zero.is_finite() || zero < 0.0 {
+            return Err(ValueError::ChromaZeroOutOfRange);
+        }
+        self.chroma_zero = Some(zero);
         Ok(self)
     }
 

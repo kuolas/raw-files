@@ -40,7 +40,7 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `RawImage` is the raw data of a file, decoded and not developed: a
   `Mosaic` or a `YCbCr` image. These types can be built and tested without
   a file.
-- `ValueError` has sixteen new variants, one for each rule the types of a
+- `ValueError` has seventeen new variants, one for each rule the types of a
   raw image hold their arguments to.
 - `CameraFile::read_raw_image` reads a file's raw data into a `RawImage`,
   and gives `None` for a picture. It decodes uncompressed 14-bit samples in

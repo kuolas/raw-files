@@ -285,6 +285,13 @@ impl Numbers<'_> {
         if let Some(damage) = self.damage() {
             image = image.clone().with_damage(damage).unwrap_or(image);
         }
+        let zero = self.float();
+        image = image.clone().with_chroma_zero(zero).unwrap_or(image);
+        assert!(
+            image
+                .chroma_zero()
+                .is_none_or(|zero| zero.is_finite() && zero >= 0.0)
+        );
         assert_eq!(image.subsampling(), subsampling);
         let planes = [image.luma(), image.chroma_blue(), image.chroma_red()];
         for plane in planes {
