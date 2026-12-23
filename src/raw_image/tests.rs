@@ -20,7 +20,8 @@ fn an_image_gives_what_its_kind_gives() {
     let mut mosaic = Mosaic::new(size(3, 1), samples, 12, pattern).unwrap();
     mosaic.set_default_crop(crop(1)).unwrap();
     mosaic.set_damage(damage(1)).unwrap();
-    let image = RawImage::Mosaic(mosaic);
+    let image = RawImage::from(mosaic.clone());
+    assert_eq!(image, RawImage::Mosaic(mosaic));
     assert_eq!(image.size(), size(3, 1));
     assert_eq!(image.default_crop(), Some(crop(1)));
     assert_eq!(image.damage(), Some(&damage(1)));
@@ -33,7 +34,8 @@ fn an_image_gives_what_its_kind_gives() {
     let mut ycbcr = YCbCr::new(plane(4), plane(2), plane(2), subsampling, 12).unwrap();
     ycbcr.set_default_crop(crop(2)).unwrap();
     ycbcr.set_damage(damage(5)).unwrap();
-    let image = RawImage::YCbCr(ycbcr);
+    let image = RawImage::from(ycbcr.clone());
+    assert_eq!(image, RawImage::YCbCr(ycbcr));
     assert_eq!(image.size(), size(4, 1));
     assert_eq!(image.default_crop(), Some(crop(2)));
     assert_eq!(image.damage(), Some(&damage(5)));

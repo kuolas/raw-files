@@ -30,8 +30,10 @@ pub(crate) mod ycbcr;
 ///   demosaiced.
 ///
 /// `RawImage` is `#[non_exhaustive]`, so match on it with a wildcard arm.
-/// What both kinds have is also a method here: the size, the place of the
-/// picture and the damage.
+/// What a caller needs before it reads a sample is also a method here: the
+/// size, the place of the picture and the damage. What says how to read the
+/// samples, such as the bit depth, is on each kind. Each kind converts into a
+/// `RawImage` with `From`.
 ///
 /// There is no `Eq` and no `Hash`, since a mosaic's levels are
 /// floating-point numbers. [`Debug`](std::fmt::Debug) prints no sample.
@@ -62,7 +64,7 @@ pub(crate) mod ycbcr;
 /// let pattern = CfaPattern::new(size, &[Red, Green, Green, Blue])?;
 /// let mosaic = Mosaic::new(size, Samples::U16(vec![512; 4]), 14, pattern)?;
 /// assert_eq!(
-///     describe(&RawImage::Mosaic(mosaic)),
+///     describe(&mosaic.into()),
 ///     "2x2 samples behind RGGB, 14 bits"
 /// );
 /// # Ok(())
@@ -110,6 +112,20 @@ impl RawImage {
             Self::Mosaic(mosaic) => mosaic.damage(),
             Self::YCbCr(image) => image.damage(),
         }
+    }
+}
+
+impl From<Mosaic> for RawImage {
+    /// The mosaic as a raw image, its [`Mosaic`](RawImage::Mosaic) variant.
+    fn from(mosaic: Mosaic) -> Self {
+        Self::Mosaic(mosaic)
+    }
+}
+
+impl From<YCbCr> for RawImage {
+    /// The image as a raw image, its [`YCbCr`](RawImage::YCbCr) variant.
+    fn from(image: YCbCr) -> Self {
+        Self::YCbCr(image)
     }
 }
 

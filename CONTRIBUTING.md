@@ -280,6 +280,11 @@ Before a release, go through four things.
        the standard library's `path::Display` has only `Debug` and
        `Display`. It is made to be printed, and a caller compares the
        value it was made from;
+   - an enum whose variants hold records of raw-files' own, such as
+     `PictureStyle` or `RawImage`, has a `From` for each record. A variant that
+     holds a number, a text or a vector, such as those of `Samples` and
+     `Value`, has none, since its name says what the value is
+     (C-CONV-TRAITS);
    - `Entries` has no `FromIterator` or `Extend`: an `Entry` comes only
      from a file, as the crate docs say (C-COLLECT);
    - `Xmp`, `Iim` and `MenuSettings` have no `FromIterator` or `Extend`

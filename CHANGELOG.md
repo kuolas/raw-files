@@ -41,8 +41,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   two smaller planes of chroma, as the file stores them.
   `ChromaSubsampling` says how much smaller, 4:2:2 or 4:2:0.
 - `RawImage` is the raw data of a file, decoded and not developed: a
-  `Mosaic` or a `YCbCr` image. These types can be built and tested without
-  a file.
+  `Mosaic` or a `YCbCr` image, and each of them converts into it with
+  `From`. These types can be built and tested without a file.
 - `ValueError` has seventeen new variants, one for each rule the types of a
   raw image hold their arguments to.
 - `CameraFile::read_raw_image` reads a file's raw data into a `RawImage`,
