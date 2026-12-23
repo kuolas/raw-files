@@ -184,6 +184,25 @@ and none is all zeros
 | 4337 | Coolpix A1000 | 12bit 12bit uncompressed (4:3) | Four: 160x120 in IFD0, 640x480 in the MakerNote, 1440x1080 in SubIFD2 and 4608x3456, the size of its raw. `II` | `9b4edd03bbb17d66eacc2a72b30f044969e67666446f3f1ed25e88bb947d4f8a` | CC0 |
 | 2082 | E8400 | 12bit 12bit uncompressed (4:3) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 56,560), 640x480 in the MakerNote and 1600x1200 in SubIFD0, beside a 3280x2454 raw. `II` | `84ca3fd7f6e684f1469bd02f1d715b4ccb0716ce0bd42200aeda32ef5b9c8562` | CC0 |
 
+**Two files carry a notice of their own that is not CC0.** The list goes by
+the mark that raw.pixls.us gives each file, which is CC0 for both. The site's
+upload form asks whoever uploads a file to release it so. [1] **[P]**
+
+| Id | Body | What the file's Copyright tag says |
+|---|---|---|
+| 961 | D7000 | "2016 All rights reserved." |
+| 3587 | Z 6 | "(CC-BY-SA 4.0)", and a name |
+
+- The notice may be a camera setting left on: a camera writes the same text
+  into every file. All eight public Z 6 files carry the same one. That is
+  likely, and not known. **[I]**
+- On 23 December 2026 I read the Copyright and Artist tags of all 100 sample
+  files, the ARW files and the JPEGs among them. 24 hold a text in one of them:
+  most a name or an address, and two "CC0". No other file states terms that are
+  not CC0. **[F]**
+- The repository holds no byte of either file. The tests download both from
+  raw.pixls.us.
+
 ### 2.2 Files checked for metadata
 
 The MakerNote and metadata facts tagged **[F]** in
