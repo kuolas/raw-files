@@ -549,7 +549,7 @@ bytes. **[I]** unless marked.
 | The ARW 6.0 header fields beyond width and half-height; the four-tile layout | 8846 to 8850; ILCE-7RM6 files from dnglab's RawDB after a license check | Open: the A7 V full-frame files have one tile, so the four-tile layout is probably the A7R VI's |
 | CameraOrientation in deciphered 0x9400 | 3751 | Settled for the 9400a layout: byte 0x28 says 8, as IFD0 does **[F]**; the 9400b and 9400c offsets are unchecked on a rotated file |
 | The 0x9050 layout on ILCE-9M3 and ILCE-1M2 | 7361, 7364, 7835 and the other files of those bodies | Open: no layout's exposure time and f-number agree with Exif's; the ILCE-6700's files pass layout d ([makernote-and-metadata.md](makernote-and-metadata.md#what-the-deciphered-blocks-hold)) |
-| Which other A-mount DSLRs write ARW1 streams under Compression 32767 | DSLR-A230, A290, A350, A380, A390 (CC0); A300 and A330 are not CC0 | Partly answered: the A200 does (2271), and the other seven have strips of no other layout's size **[F]**; decoding them is open |
+| Which other A-mount DSLRs write ARW1 streams under Compression 32767 | DSLR-A230, A290, A350, A380, A390 (CC0); A300 and A330 are not CC0 | Settled: all seven do, as the A200 (2271) does **[F]** |
 | 12-bit fallback in silent or continuous shooting | ILCE-6500 12-bit and 14-bit files (1990, 1989); the ILCE-6300 pair (783, 979) | Partly answered: only BitsPerSample differs between the two of a pair **[F]**; the scale of the samples is open |
 | The ILCE-7's bit depth and codec | The ILCE-7 file (1536) | Settled: cRAW, BitsPerSample 14, as its label says **[F]** |
 | Lossless M and S on other bodies | M and S files of ILCE-1M2, ILCE-7RM5, ILCE-7CR, DSC-RX1RM3, ILME-FX2 | Settled: M is 4:2:0 and S is 4:2:2 on all seven bodies **[F]** ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)); the levels of the luma are open |
@@ -558,7 +558,7 @@ bytes. **[I]** unless marked.
 | How files edited by Sony's software differ (tag 0x7240) | None on the site; needs a CC0 file edited in Imaging Edge | Open |
 | The A100 firmware 1.00 thumbnail offset | An A100 file on firmware 1.00 | Open: 2346 is firmware 1.04 |
 | Whether cRAW values exceed 16383 after the curve | A cRAW file of a clipped highlight | Settled: 63 of 115 files hold such values, the highest 16628. None reaches code 2047 **[F]** |
-| Whether decoded pixels match a reference decoder | Any of the files checked | Settled for the 39 files of 16-bit words, the 115 of cRAW, the two of packed samples and the 19 of lossless Bayer tiles: every sample equals LibRaw's **[F]**. Open for the other layouts |
+| Whether decoded pixels match a reference decoder | Any of the files checked | Settled for the 39 files of 16-bit words, the 115 of cRAW, the two of packed samples, the nine of ARW1 and the 19 of lossless Bayer tiles: every sample equals LibRaw's, but for five rows of ARW1 that it leaves at zero **[F]**. LibRaw does not write the 19 files of YCbCr tiles as stored. They equal the output of a decoder of my own **[F]**. Open for the layouts raw-files refuses |
 
 Findings from these checks should be written back into the ARW pages with
 the file id, its hash and what was measured.

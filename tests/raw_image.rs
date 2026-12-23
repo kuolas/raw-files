@@ -156,7 +156,7 @@ fn a_film_scanners_pixels_are_no_small_raw() {
 fn a_sony_layout_that_is_not_decoded_is_refused_by_its_name() {
     for (compression, len, name) in [
         (32766, 50, "compressed as ARW 6.0"),
-        (32767, 101, "compressed as in the first ARW files"),
+        (32767, 101, "in a layout raw-files does not know"),
         (32767, 20 * 4 * 2, "in a layout raw-files does not know"),
         (1, 20 * 4, "in a layout raw-files does not know"),
         (7, 20 * 4, "in a layout raw-files does not know"),

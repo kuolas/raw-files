@@ -20,7 +20,8 @@
 //! The strips lie in the file last row first, with a gap between them, so
 //! that a reader that ignores a strip's own offset gives wrong samples.
 
-use super::sony_private::EncryptedBlock;
+use super::sony_arw1::MinoltaBlock;
+use super::sony_private::{EncryptedBlock, add_private};
 use super::tiff_builder::{IfdId, Order, TiffBuilder};
 
 /// Where the first of the strips' places in the file is, past every IFD.
@@ -57,6 +58,8 @@ pub const CFA_REPEAT_PATTERN_DIM: u16 = 0x828D;
 pub const CFA_PATTERN: u16 = 0x828E;
 /// SonyRawImageSize.
 pub const RAW_IMAGE_SIZE: u16 = 0x7038;
+/// SonyRawFileType.
+pub const SONY_RAW_FILE_TYPE: u16 = 0x7000;
 /// SonyToneCurve.
 pub const TONE_CURVE: u16 = 0x7010;
 
@@ -89,9 +92,13 @@ pub struct RawFile {
     pub blocks: Vec<(u16, Vec<u8>)>,
     /// Sony's encrypted directory, in a little-endian file.
     pub encrypted: Option<EncryptedBlock>,
+    /// The block in Minolta's form of Sony's private directory, in such a file.
+    pub minolta: Option<Vec<u8>>,
     /// The knots of Sony's compressed raw data, in the raw directory. With
     /// them, Compression is Sony's own.
     pub knots: Option<[u16; 4]>,
+    /// SonyRawFileType, which names the layout.
+    pub file_type: Option<u16>,
     /// The ISO, in the Exif IFD.
     pub iso: Option<u16>,
     /// Compression, where the fields above do not say it.
@@ -118,7 +125,9 @@ impl RawFile {
             bits: 14,
             blocks: Vec::new(),
             encrypted: None,
+            minolta: None,
             knots: None,
+            file_type: None,
             iso: None,
             compression: None,
             in_tiles: None,
@@ -154,7 +163,9 @@ impl RawFile {
             bits: 14,
             blocks: Vec::new(),
             encrypted: None,
+            minolta: None,
             knots: None,
+            file_type: None,
             iso: None,
             compression: None,
             in_tiles: None,
@@ -168,6 +179,19 @@ impl RawFile {
         Self {
             knots: Some(knots),
             ..Self::sony(size, vec![strip])
+        }
+    }
+
+    /// A Sony file whose raw data, of `size`, is in `strip` as in the first ARW
+    /// files. Its raw directory says 8 rows less.
+    pub fn sony_arw1(size: (u32, u32), strip: Vec<u8>) -> Self {
+        Self {
+            minolta: Some(MinoltaBlock::of_directory(size).bytes()),
+            model: "DSLR-A200",
+            bits: 12,
+            compression: Some(32767),
+            file_type: Some(3),
+            ..Self::sony((size.0, size.1 - 8), vec![strip])
         }
     }
 
@@ -319,11 +343,21 @@ impl RawFile {
         if let Some(knots) = &self.knots {
             builder.short(raw, TONE_CURVE, knots);
         }
+        if let Some(number) = self.file_type {
+            builder.short(raw, SONY_RAW_FILE_TYPE, &[number]);
+        }
         change(&mut builder, raw);
         change_makernote(&mut builder, makernote);
         // Last, since its pointer holds an offset that any change would move.
-        if let Some(encrypted) = &self.encrypted {
-            encrypted.add_to(&mut builder, ifd0);
+        if self.encrypted.is_some() || self.minolta.is_some() {
+            let minolta: Option<Vec<u16>> = self.minolta.as_ref().map(|block| {
+                let (pairs, []) = block.as_chunks::<2>() else {
+                    panic!("a block of an odd length");
+                };
+                pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect()
+            });
+            let encrypted = self.encrypted.as_ref();
+            add_private(&mut builder, ifd0, encrypted, minolta.as_deref());
         }
         builder.build().bytes
     }

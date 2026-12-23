@@ -23,7 +23,11 @@
 //!   carry Sony's MakerNote shares, and Sony's private directory
 //!   ([`private_ifd`]).
 //! - [`raw_layout`] tells how a file lays its raw samples out, when a
-//!   caller asks for them, and at opening the size of raw data in tiles.
+//!   caller asks for them, and at opening the size of the raw data where
+//!   Sony records it apart from the raw directory.
+//! - [`dslr_a100`] finds the raw data of the one body whose file has no
+//!   directory for it. [`minolta_block`] reads the block that gives its size,
+//!   which the bodies after it write too.
 //! - [`raw_levels`] then reads what develops the samples, most of it from
 //!   the encrypted directory that Sony's private one points at
 //!   ([`encrypted_ifd`], [`keystream`]).
@@ -65,8 +69,10 @@
 //! (`docs/formats/arw/container-and-previews.md`, section 1.3). A sample
 //! cited here by number is the file of that number on raw.pixls.us.
 
+mod dslr_a100;
 pub(super) mod encrypted_ifd;
 mod keystream;
+mod minolta_block;
 pub(super) mod raw_layout;
 pub(super) mod raw_levels;
 
@@ -229,21 +235,36 @@ fn private_ifd<R: Read + Seek>(
 /// Reads the previews, the metadata and the entries of a file that
 /// [`claims`] accepted, as every TIFF-based format reads them
 /// ([`parse_tiff`]), with the Sony MakerNote reader and Sony's private
-/// directory ([`private_ifd`]), and with the raw size Sony's lossless tiles
-/// give ([`raw_layout::raw_size`]). Sony's MakerNote adds no preview.
+/// directory ([`private_ifd`]), and with the raw size Sony records apart from
+/// the raw directory's ([`raw_layout::raw_size`]). Sony's MakerNote adds no
+/// preview. What describes a DSLR-A100's raw data is no directory, and is read
+/// apart ([`dslr_a100`]).
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
-    parse_tiff::<sony::MakerNote, R>(
+    let mut parsed = parse_tiff::<sony::MakerNote, R>(
         src,
         tree,
         limits,
         Some(private_ifd),
         Some(raw_layout::raw_size),
         Maker::sony,
-    )
+    )?;
+    let lacking = parsed
+        .raw
+        .as_mut()
+        .filter(|raw| raw.is_dslr_a100_without_directory());
+    if let Some(raw) = lacking
+        && let Some(stream) = dslr_a100::raw_data(src, tree)?
+    {
+        // It records no place of the picture.
+        parsed.metadata.raw_size = Some(stream.size);
+        parsed.metadata.image_size = Some(stream.size);
+        raw.set_stream(stream);
+    }
+    Ok(parsed)
 }
 
 #[cfg(test)]

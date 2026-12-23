@@ -1154,8 +1154,9 @@ file (4466, 6929, 6930, 6931, 6736, 7364, 8848; large, medium and small)
 says 4, never 3; the A200 file (2271), whose data is an ARW1-coded stream,
 says 3; the ILCE-7M5 compressed files (8846 to 8850 except the lossless
 8848) say 6. [F] ExifTool's own note limits the tag to ARW 2.0 and later.
-[S][4] Never choose a decoder from it; [raw-data.md](raw-data.md) gives the
-rules that work.
+[S][4] It follows the layout, not the bit depth. raw-files asks it for one layout
+alone, ARW1, which can have any size; [raw-data.md](raw-data.md) gives the
+rules.
 
 **0x7010 SonyToneCurve.** It defines the curve from cRAW codes to output
 values, which can exceed 16383; see [raw-data.md](raw-data.md). Measured:
@@ -2337,12 +2338,14 @@ that have both, and is not read **[F]**:
 | 32767 | 0 | `Lossy`, for cRAW alone (below) | 125 | observed |
 | 32766 | 3 | `Lossy` | 4 (8846, 8847, 8849, 8850) | observed |
 
-- **32767 holds three layouts**, which the strip's size tells apart
+- **32767 holds three layouts**, which the strip's size and SonyRawFileType
+  tell apart
   ([raw-data.md](raw-data.md#telling-the-layouts-apart)). cRAW, with
   one byte per pixel, is on 115 files.
 - The 12-bit packed data of the DSLR-A850 and A900 (356, 5858) is not
   compressed. The ARW1 stream of eight A-mount DSLRs, from the A200
-  to the A390, is not described here.
+  to the A390, loses nothing, and gives `None` too
+  ([raw-data.md](raw-data.md#arw1-dslr-a100-and-dslr-a200-to-a390)).
 - So raw-files gives `Lossy` for 32767 only where the strip holds one
   byte per pixel, and `None` for the other two layouts.
 - 32766 is the ILCE-7M5's "compressed" and "compressed HQ", which
@@ -2755,7 +2758,7 @@ are in the raw file alone.
   [S][5][F]
 - IFD0 0xC634 does not lead to a TIFF IFD: in file 2346 it points at offset
   72606, where a Minolta MRW block starts `00 4D 52 49` (`\0MRI`). The block
-  is 144 bytes and **little-endian**, unlike Minolta's own MRW files
+  is 8 bytes and 144 of records, and **little-endian**, unlike Minolta's own MRW files
   (the block's fourth byte gives its byte order: `I` here, `M` in MRW
   files); its PRD record gives a sensor of 3880 × 2608 and
   an image of 3872 × 2592, and its `WBG` record (after 4 bytes) 401, 256,
@@ -3034,8 +3037,9 @@ enciphered 0x9401, where the record checks
    what the enciphered tags hold, where the files check it
    ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
    [I]
-4. Treat the A100's MRW block and the SRF key chain as optional, behind
-   typed "unsupported" errors until there is demand. [I]
+4. Treat the SRF key chain as optional, behind a typed "unsupported" error
+   until there is demand. [I] The A100's MRW block is read, for its raw data
+   ([raw-data.md](raw-data.md#the-dslr-a100)).
 
 ## 13. Open questions
 
@@ -3320,7 +3324,9 @@ changed. **[F]**
 - **The DSLR-A100's Minolta blocks**: the MRW block 0xC634 points to and
   the Minolta-format IFD of MakerNote tag 0xB028 are not TIFF
   directories the view walks: the 0xB028 entry's bytes only, and of the
-  MRW block, which no entry holds, nothing.
+  MRW block, which no entry holds, nothing. Its size, its gains and the
+  length of the data are read with the raw data
+  ([raw-data.md](raw-data.md#the-dslr-a100)).
 - **The XMP packet** (IFD0 0x02BC, on 152 public files, the clone's 130
   and 22 fixtures, and none of mine) and **an IPTC entry** (0x83BB, one public file): their bytes
   only. raw-files reads the packet apart from the view, into

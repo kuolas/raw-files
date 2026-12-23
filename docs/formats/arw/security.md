@@ -364,9 +364,9 @@ A8. **Dispatch by agreeing facts, never by one tag or a model name (when
     SamplesPerPixel and the strip size compared with W·H (cRAW), 1.5·W·H
     (12-bit packed), 2·W·H (16-bit) and 8·W·H (ARQ), each product computed
     with checked arithmetic. Do not trust BitsPerSample (8, 12 and 14 all
-    occur with exactly W·H cRAW bytes) or SonyRawFileType (an A7R II
-    12-bit uncompressed file says 0, every lossless file says 4, an A200
-    ARW1 stream says 3). **[F]** Anything that matches no scheme returns a
+    occur with exactly W·H cRAW bytes). **[F]** ARW1 has no size of its own,
+    so ask for its SonyRawFileType, 3, beside Compression 32767. No file of
+    another layout has it. **[F]** Anything that matches no scheme returns a
     typed unsupported error. Evidence: CVE-2017-6887 (keyed on model and
     width), CVE-2021-34335 (keyed on a model string, then divided by a tag).
 
@@ -395,14 +395,15 @@ A10. **Tone-curve bounds and values above 14 bits (when relevant).** Require
      legitimate, not a sign of corruption. Evidence: CVE-2018-25017 (the
      rawspeed lookup that carries this curve).
 
-A11. **ARW1 range (when relevant).** The A100, and at least the DSLR-A200,
-     store a column-major running-sum stream (files 2346 and 2271 decode
-     with no range violation). **[F]** Keep the running sum in 0 to 4095 at
-     every step. A value outside takes the nearest value inside and is
-     counted
+A11. **ARW1 range.** The A100 and eight bodies from the DSLR-A200 to the A390
+     store a column-major running-sum stream. All nine public files decode
+     with no range violation. **[F]** A sum outside 0 to 4095 gives the nearest
+     sample inside and is counted
      ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
-     Cap the code category at 12; write only rows below the image height, because the stream
-     covers more rows than the image. Evidence: rawspeed fa488def.
+     Cap the code category at 12, and check that the data has the 3 bits that
+     each sample takes at least. The stream covers more rows than the raw
+     directory says. So take their number from the file, and refuse a file that
+     does not give it. Evidence: rawspeed fa488def.
 
 A12. **Lossless tiles: count, geometry and order (when relevant).** Require
      as many TileOffsets as TileByteCounts and a tile count equal to
@@ -538,8 +539,8 @@ Report a security problem in raw-files privately, as described in
    A380, A390) is not a multiple of 32. Answered in part: the strips of
    those bodies are not one byte per pixel, so they are not cRAW. Every
    cRAW file has a width that is a multiple of 32
-   ([raw-data.md](raw-data.md#arw1-under-compression-32767)). **[F]** That
-   they are ARW1 waits for a decoded file.
+   ([raw-data.md](raw-data.md#arw1-dslr-a100-and-dslr-a200-to-a390)). **[F]**
+   They are ARW1: all four decode.
 7. **12-bit fallback modes.** Answered: files that say 12 bits have the
    strip size, the 0x7010 knots and the black level of those that say 14
    ([raw-data.md](raw-data.md#bitspersample-is-not-reliable)). **[F]**
