@@ -74,6 +74,7 @@ use support::jpeg_files::{
     d1h_jpeg, d70_jpeg, d5300_jpeg, exif_jpeg, ilce7m3_jpeg, ilce7m4_jpeg, padded_jpeg, plain_jpeg,
     z9_jpeg,
 };
+use support::lossless_jpeg::{LosslessJpeg, places_of_tiles};
 use support::nef::{
     IN_TABLE, TABLE_KEY, d1h_file, d1h_file_with, d300_file, nikon_apply, z6iii_file, z9_file,
     z9_menu_block_file, z9_menu_block_file_with,
@@ -262,7 +263,7 @@ fn photoshop_seeds() -> Vec<(String, Vec<u8>)> {
 /// for each form that a camera writes. Three record what develops
 /// the samples: a Nikon black level with gains from ColorBalance, Nikon gains
 /// from WB_RBLevels, and Sony's levels and gains from its encrypted
-/// directory.
+/// directory. Two hold Sony's lossless tiles, one of them damaged.
 fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
     let samples: Vec<u16> = (0..24).map(|i| i * 641 + 5).collect();
     let mut damaged = samples.clone();
@@ -380,7 +381,31 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
             }),
         }
     };
+    // Lossless: a picture two tiles wide, whole, and with a sample above 14
+    // bits in the first tile and the second one cut short. Each tile has the
+    // one row of places that the picture reaches.
+    let mut picture: Vec<u16> = (0..514 * 2).map(|i: u16| 512 + i * 13 % 4096).collect();
+    let in_tiles = |picture: &[u16], cut| {
+        let jpeg = LosslessJpeg::sony_tile();
+        let mut tiles: Vec<Vec<u8>> = places_of_tiles(picture, 514, |_, _| 0)
+            .iter()
+            .map(|places| jpeg.encode(places))
+            .collect();
+        if cut {
+            tiles[1].truncate(jpeg.headers().len() + 3);
+        }
+        RawFile::sony_lossless((514, 2), tiles).build_with(|builder, raw| {
+            builder
+                .long(raw, 0xC61F, &[1, 1])
+                .long(raw, 0xC620, &[512, 1]);
+        })
+    };
+    let lossless_tiles = in_tiles(&picture, false);
+    picture[7] = 20_000;
+    let damaged_tiles = in_tiles(&picture, true);
     [
+        ("sony-lossless.arw", lossless_tiles),
+        ("sony-lossless-damaged.arw", damaged_tiles),
         ("nikon-packed-dslr.nef", packed(Packed::BigEndianDslr, 2)),
         ("nikon-packed-d100.nef", packed(Packed::D100, 6)),
         ("nikon-packed-12.nef", packed(Packed::Uncompressed12, 6)),
