@@ -354,7 +354,7 @@ sensor data. [S][1]
 | 0x0035 | HDRInfo | undef[6 or 8] | HDR: a four-digit version, 0100, 0101 or 0200, then on or off and its parts; in JPEGs, and in the raw files of Coolpix and Nikon 1 bodies; [section 8.11](#811-picture-style-and-processing) **[F]** | full metadata |
 | 0x0037 | MechanicalShutterCount | u32 | how many times the mechanical shutter has been released: one LONG, on 111 public files of 22 bodies, every Z body, the D6, D780 and D850, and the Nikon 1 J3, S1, V1, V2 and V3; not on the D5 or the other Nikon 1 bodies. Never above 0x00A7 on a file holding both: below it on 66 public files and on 32 of mine, equal to it on 45 public files. 0 on the Z 8 and Z 9, which have no mechanical shutter (6 public files, 32 of mine) **[F]** | full metadata |
 | 0x003D | BlackLevel | u16[4] | per-channel black level, recorded at 14-bit scale | raw data |
-| 0x003E | ImageSizeRAW | u16 | the raw size setting: 1 large, 2 medium, 3 small; from the D750, D810 and D5600 on **[F]** | metadata, raw data |
+| 0x003E | ImageSizeRAW | u16 | the raw size setting: 1 large, 2 medium, 3 small; on the DSLRs from the D4S on, the Nikon 1 J5 and every Z body **[F]** | metadata, raw data |
 | 0x003F | WhiteBalanceFineTune | srational[2] | the white balance fine-tuning as two fractions; from the D810 on **[F]** | metadata |
 | 0x0044 | JPGCompression | u16 | the JPEG compression: 1 size priority, 3 optimal quality, in my Z 9's JPEGs; 0 in every NEF that has it; [section 8.10](#810-more-capture-settings) **[F]** | full metadata |
 | 0x0045 | CropArea | u16[4] | left, top, width, height of the output rectangle | metadata, focus points, raw data |
@@ -2057,7 +2057,7 @@ ExifTool decodes from a block the script does not read, it is tagged
 | White balance fine-tuning | none | 0x003F, else 0x000B, both WhiteBalanceFineTune | 0x000B on 21 NEF files and both JPEGs, 0x003F on 22 files from the D810 on; neither on the E5700 |
 | Shutter | none | 0x0034 ShutterMode | the Nikon 1 J1, D850, D780 and every Z body (19 files) |
 | Image area | none | 0x001B CropHiSpeed, its first value | the D200 and every later body but the Coolpix P7800 (28 NEF files and the D5300 JPEG) |
-| Raw image size | none | 0x003E ImageSizeRAW | the D750, D810, D5600 and every later body (22 files) |
+| Raw image size | none | 0x003E ImageSizeRAW | the DSLRs from the D4S on, the Nikon 1 J5 and every Z body (153 public files) |
 | Color space | Exif 0xA001 ColorSpace | 0x001E ColorSpace | Exif on no NEF file and on both JPEGs; 0x001E on the D200 and every later body but the Coolpix P7800 (28 NEF files and the D5300 JPEG) |
 | Focal length in 35 mm terms | Exif 0xA405 FocalLengthIn35mmFilm | none | Exif on every file but the D1H's, the D1X's and the E5700's |
 | Subject distance | Exif 0x9206 SubjectDistance | none read: LensData's focus distance has no documented scale ([section 12.5](#125-what-the-view-leaves-out)) | on no file |
@@ -2222,10 +2222,18 @@ on the Z 30, a DX body (file 5812).
 
 **Raw image size.** Whether the camera was set to its large, medium or
 small raw size. 0x003E ImageSizeRAW is one SHORT [F] with ExifTool's
-codes 1 large, 2 medium, 3 small [S][1]. It is 3 on the three small-raw
-samples, the D850, D810 and Z 6 (files 1835, 2036, 3587), and 1 on the
-19 other files that have it, from the D810 on **[F]**. No checked file
-is a medium raw, and the Z 9 makes none: on firmware 5.30 its menu
+codes 1 large, 2 medium, 3 small [S][1]. On 23 December 2026 I read it on
+every public Nikon raw file. 153 files, of 29 bodies, have it **[F]**:
+
+| 0x003E | `RawImageSize` | Files |
+|---|---|---|
+| 1 | `Large` | 141 |
+| 2 | `Medium` | 5: the D500 (2516), D6 (4722), D850 (1836), Z 6 (3586) and Z 7 (2794) |
+| 3 | `Small` | 7: the same bodies (2518, 4723, 1835, 3587, 2795), and the D4S and D810 (2227, 2036) |
+
+Each body's medium raw lies between its large and its small one in stored
+size ([raw-data.md](raw-data.md#reduced-size-raws-on-later-bodies)). The Z 9 makes
+no medium or small raw: on firmware 5.30 its menu
 offers the large, medium and small sizes for the JPEG only, when it
 shoots a raw file and a JPEG together. The five bodies of raw-files'
 table of bodies ([camera-names.md](../camera-names.md), section 5),
@@ -3855,9 +3863,9 @@ MakerNote out of the critical path:
     for movies, is a 16:9 still on the Z50II (file 7770) and on one of
     my D7100 NEF files and one JPEG, so on a DX body it marks a 16:9
     still too.
-26. **A medium raw.** 0x003E is 1 or 3 on the checked files; no medium
-    raw was checked. The Z 9 makes none: its medium and small sizes are
-    for the JPEG only.
+26. **A medium raw.** Answered: five public files hold 2, one each of the
+    D500, D6, D850, Z 6 and Z 7
+    ([section 8.7](#87-camera-settings)).
 27. **The D810's firmware.** Its Software says 1.12 and its encrypted
     ShotInfo, as ExifTool decodes it, 1.11d (file 2036). Which one a
     firmware update changes is open.
