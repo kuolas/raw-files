@@ -2,13 +2,14 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 22, 2026-12-23
+- Revision: 23, 2026-12-23
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
   #247; the lens's identifier and its text to show #263; the place
   each menu setting comes from #282; the raw size of a file whose raw
-  directory is damaged #370; the raw size of Sony's lossless tiles #364
+  directory is damaged #370 and #372; the raw size of Sony's lossless
+  tiles #364
 
 ## Context
 
@@ -198,7 +199,9 @@ block records is read where the files check it, as
   sample does. An IFD marked as a reduced copy (NewSubfileType) is
   passed over. The Z 6, Z 7 and Z 50 keep a small copy of the raw data
   in one, which would give its own size when the real IFD is damaged.
-  Such a file has no raw size. Sony's lossless tiles hold more than the
+  Such a file has no raw size. Nor has an E5700's: its small image is a
+  copy too, though not marked as one. So in a file of that Model only the
+  second SubIFD, where the real image is, counts. Sony's lossless tiles hold more than the
   raw data, and SonyRawImageSize (0x7038) gives its size without that
   ([ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)). The image
   size is the default crop

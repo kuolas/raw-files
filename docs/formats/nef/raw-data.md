@@ -144,12 +144,13 @@ with a CFAPattern: **[F]**
 
 - **On the Z bodies** the other IFD says NewSubfileType 1, so that tag
   tells the two apart. **[F]**
-- **On the E5700** both say NewSubfileType 0. Only the size tells them
-  apart. **[F]**
+- **On the E5700** both say NewSubfileType 0. Their sizes and their places
+  tell them apart. **[F]** The small one is a copy of the same scene. **[F]**
 - On all 287 files with a CFA IFD, the raw image is the largest of those
   that say NewSubfileType 0. **[F]**
 - raw-files passes over an IFD that says 1, so that the small copy never
-  stands in for raw data whose own IFD is damaged.
+  stands in for raw data whose own IFD is damaged. In an E5700's file it takes
+  raw data from SubIFD1 alone, for the same reason.
 
 ## NEFCompression
 

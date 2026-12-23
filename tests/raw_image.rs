@@ -429,6 +429,59 @@ fn a_reduced_copy_does_not_stand_in_for_raw_data_that_cannot_be_read() {
 }
 
 #[test]
+fn an_e5700s_small_copy_does_not_stand_in_for_its_raw_data() {
+    type Damage = fn(&mut TiffBuilder, IfdId);
+    // Each leaves the small copy as the only raw data that can be read. The
+    // first leaves the whole directory out, and the others keep it.
+    let damages: [(&str, Damage); 3] = [
+        ("an entry of no known type", |builder, raw| {
+            builder.raw(raw, 0x9999, 0xEEEE, 1, RawValue::Offset(0));
+        }),
+        ("no width", |builder, raw| {
+            builder.remove(raw, IMAGE_WIDTH);
+        }),
+        ("nothing that says it is raw data", |builder, raw| {
+            builder
+                .remove(raw, PHOTOMETRIC_INTERPRETATION)
+                .remove(raw, BITS_PER_SAMPLE)
+                .short(raw, BITS_PER_SAMPLE, &[14; 5]);
+        }),
+    ];
+    let small = Size {
+        width: 2,
+        height: 2,
+    };
+    for model in ["E5700", "E5400"] {
+        let file = RawFile {
+            model,
+            small_copy_first: Some((small.width, small.height)),
+            ..RawFile::nikon(Order::Little, (4, 2), vec![vec![0; 16]])
+        };
+        let raw_size = |bytes: &[u8]| {
+            let file = CameraFile::from_bytes(bytes).unwrap();
+            file.metadata().raw_size()
+        };
+        let whole = Size {
+            width: 4,
+            height: 2,
+        };
+        assert_eq!(raw_size(&file.build()), Some(whole), "{model}");
+        for (what, damage) in damages {
+            let bytes = file.build_with(damage);
+            // No other body is known to write such a copy.
+            if model != "E5700" {
+                assert_eq!(raw_size(&bytes), Some(small), "{model}, {what}");
+                continue;
+            }
+            assert_eq!(raw_size(&bytes), None, "{what}");
+            let (kind, text, offset) = refused(&bytes);
+            assert_eq!(kind, ErrorKind::Malformed, "{what}: {text}");
+            assert!(offset.is_some(), "{what}");
+        }
+    }
+}
+
+#[test]
 fn a_list_of_strips_over_the_cap_on_one_value_is_a_limit() {
     // Ten offsets take 40 bytes, more than any other value of the file.
     let file = RawFile::nikon(Order::Little, (4, 10), vec![vec![0; 8]; 10]);

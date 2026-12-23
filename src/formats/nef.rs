@@ -102,13 +102,21 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// [`claims`] accepted, as every TIFF-based format reads them
 /// ([`parse_tiff`]), with the Nikon MakerNote reader. The MakerNote adds
 /// the JPEG of its PreviewIFD to the previews, and its PreviewIFD to the
-/// entries. A NEF has no private directory.
+/// entries. A NEF has no private directory. The raw size is never that of the
+/// E5700's small copy ([`raw_layout::raw_size`]).
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
-    parse_tiff::<nikon::MakerNote, R>(src, tree, limits, None, None, Maker::nikon)
+    parse_tiff::<nikon::MakerNote, R>(
+        src,
+        tree,
+        limits,
+        None,
+        Some(raw_layout::raw_size),
+        Maker::nikon,
+    )
 }
 
 #[cfg(test)]
