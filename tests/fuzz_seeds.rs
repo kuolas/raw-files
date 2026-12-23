@@ -80,6 +80,7 @@ use support::nef::{
 };
 use support::nikon_codes::{AFTER_SPLIT_12, LOSSLESS_14, LOSSY_12, block, encode, lossless_block};
 use support::nikon_tiff::nikon_tiff;
+use support::sony_blocks::{USUAL_KNOTS, encode as encode_blocks};
 use support::sony_private::{EncryptedBlock, KEY};
 use support::tiff_builder::{ORDERS, Order, SHORT, SSHORT, TiffBuilder};
 use support::{iim_blocks, xmp_packets};
@@ -335,7 +336,27 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
             .long(raw, 0xC61F, &[1, 1])
             .long(raw, 0xC620, &[2, 4]);
     });
+    // Compressed: a block at each of the five steps, on the curve of nearly
+    // every file, and the same with a block of zeros and one of ones.
+    let codes: Vec<u16> = (0..192)
+        .map(|at| 300 + (at / 2 % 16) * [1, 16, 32, 64, 96, 1][usize::from(at / 32)])
+        .collect();
+    let blocks = encode_blocks(&codes);
+    let in_blocks = |strip| {
+        RawFile::sony_compressed((32, 6), strip, USUAL_KNOTS).build_with(|builder, raw| {
+            builder
+                .long(raw, 0xC61F, &[1, 1])
+                .long(raw, 0xC620, &[30, 4]);
+        })
+    };
+    let mut damaged_blocks = blocks.clone();
+    damaged_blocks[32..48].fill(0);
+    damaged_blocks[64..80].fill(0xFF);
+    // Its two positions differ, so that its codes are read: above the curve.
+    damaged_blocks[67] = 0xC3;
     [
+        ("sony-blocks.arw", in_blocks(blocks)),
+        ("sony-blocks-damaged.arw", in_blocks(damaged_blocks)),
         ("sony-levels.arw", sony_levels),
         ("nikon-levels-color-balance.nef", levels),
         ("nikon-levels-wb-rb.nef", wb_rb_levels),
