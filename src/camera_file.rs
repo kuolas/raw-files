@@ -652,16 +652,22 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   another layout, which is not decoded.
     /// - Sony's lossless compressed raw data at its full size, which the menus
     ///   call Lossless Compressed, or its L size. Many Sony bodies write it, the
-    ///   ILCE-1 the first. Its samples take 14 bits. The M and S sizes are another
-    ///   layout, which is not decoded.
+    ///   ILCE-1 the first. Its samples take 14 bits.
+    /// - Sony's lossless compressed M and S sizes, which the camera has already
+    ///   demosaiced.
     /// - Uncompressed samples of 14 bits, each in a 16-bit word. Many Nikon
     ///   DSLRs and Sony bodies write it, and the DSC-R1 in its SR2 files.
     /// - Uncompressed samples of 12 or 14 bits, packed with no bits between
     ///   them. Many Nikon DSLRs and Z bodies write it, and the DSLR-A850 and
     ///   DSLR-A900. The Coolpix cameras' uncompressed raw data is not decoded.
     ///
-    /// The image is a [`Mosaic`](crate::Mosaic) with its pattern, and with
-    /// what else the file records of it:
+    /// For the raws the camera has demosaiced, the image is a
+    /// [`YCbCr`](crate::YCbCr): three planes, the place of the picture and the
+    /// chroma's zero, the last two when the file records them. It has no levels
+    /// and no gains.
+    ///
+    /// For every other one, the image is a [`Mosaic`](crate::Mosaic) with its
+    /// pattern, and with what else the file records of it:
     ///
     /// - **The place of the picture**, when the file records one.
     /// - **The black level** of a Nikon body that writes BlackLevel in its
@@ -717,6 +723,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   - it has no width or height, or a pattern that contradicts itself;
     ///   - a strip or a tile runs past the end of the file, as in a file cut
     ///     short, or they are too small or too few for the picture;
+    ///   - a tile reduces its chroma in another way than the file says;
     ///   - what a Nikon MakerNote says of the compression is cut short or
     ///     does not hold together, or the curve of a lossy compressed Sony file
     ///     does not.

@@ -11,11 +11,12 @@
 //! The tiles at the right and at the bottom reach past the raw data. What
 //! they hold there is no part of the image.
 //!
-//! [`mosaic`] decodes the raw data at its full size. Here is what does not
-//! depend on what the samples are: the list of the tiles, and the headers of
-//! one.
+//! [`mosaic`] decodes the raw data at its full size, and [`ycbcr`] the medium
+//! and small raws. Here is what does not depend on what the samples are: the
+//! list of the tiles, and the headers of one.
 
 pub(super) mod mosaic;
+pub(super) mod ycbcr;
 
 use std::io::{Read, Seek};
 

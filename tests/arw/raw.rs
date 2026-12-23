@@ -3,15 +3,15 @@
 //! What reading the raw data of each downloaded Sony sample must give.
 //! `every_sony_samples_raw_data_reads_or_is_refused` checks them.
 
-use crate::support::samples::refusals::{
-    ARW_1, ARW_6, DSLR_A100, ENCRYPTED, FOUR_SAMPLES, SONY_LOSSLESS_YCBCR,
-};
-use crate::support::samples::{Raw, SampleMosaic, SampleRaw};
+use crate::support::samples::refusals::{ARW_1, ARW_6, DSLR_A100, ENCRYPTED, FOUR_SAMPLES};
+use crate::support::samples::{Raw, SampleMosaic, SampleRaw, SampleYCbCr};
 
 /// The raw data of every Sony sample, in the order of `tests/samples.tsv`, the ARQ of the large tier among them:
 /// the image it decodes to, or the layout it is refused as. The hash of
 /// each image was taken once every sample had been compared, by hand, with
-/// what LibRaw 0.22.3's `unprocessed_raw` writes for the file.
+/// what LibRaw 0.22.3's `unprocessed_raw` writes for the file. LibRaw does not
+/// write YCbCr as stored, so those were compared with a decoder of my own, written
+/// from T.81 and the format notes apart from raw-files.
 pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 964
     SampleRaw {
@@ -372,12 +372,26 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 6930
     SampleRaw {
         file: "sony-ilce-7m4-lossless-m.arw",
-        raw: Raw::Unsupported(SONY_LOSSLESS_YCBCR),
+        raw: Raw::YCbCr(SampleYCbCr {
+            size: (4624, 3080),
+            bit_depth: 15,
+            subsampling: "4:2:0",
+            default_crop: Some([8, 4, 4608, 3072]),
+            chroma_zero: Some(16384.0),
+            hash: 0x6563_844c_9755_da27,
+        }),
     },
     // raw.pixls.us 6931
     SampleRaw {
         file: "sony-ilce-7m4-lossless-s.arw",
-        raw: Raw::Unsupported(SONY_LOSSLESS_YCBCR),
+        raw: Raw::YCbCr(SampleYCbCr {
+            size: (3516, 2344),
+            bit_depth: 15,
+            subsampling: "4:2:2",
+            default_crop: Some([6, 4, 3504, 2336]),
+            chroma_zero: Some(16384.0),
+            hash: 0xcaa7_2968_7aaf_09bc,
+        }),
     },
     // raw.pixls.us 6933
     SampleRaw {
@@ -430,7 +444,14 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 7364
     SampleRaw {
         file: "sony-ilce-9m3-lossless-s.arw",
-        raw: Raw::Unsupported(SONY_LOSSLESS_YCBCR),
+        raw: Raw::YCbCr(SampleYCbCr {
+            size: (3016, 2008),
+            bit_depth: 15,
+            subsampling: "4:2:2",
+            default_crop: Some([4, 4, 3008, 2000]),
+            chroma_zero: Some(16384.0),
+            hash: 0xf34b_a129_fd39_72fc,
+        }),
     },
     // raw.pixls.us 7835
     SampleRaw {

@@ -550,7 +550,7 @@ bytes. **[I]** unless marked.
 | Which other A-mount DSLRs write ARW1 streams under Compression 32767 | DSLR-A230, A290, A350, A380, A390 (CC0); A300 and A330 are not CC0 | Partly answered: the A200 does (2271), and the other seven have strips of no other layout's size **[F]**; decoding them is open |
 | 12-bit fallback in silent or continuous shooting | ILCE-6500 12-bit and 14-bit files (1990, 1989); the ILCE-6300 pair (783, 979) | Partly answered: only BitsPerSample differs between the two of a pair **[F]**; the scale of the samples is open |
 | The ILCE-7's bit depth and codec | The ILCE-7 file (1536) | Settled: cRAW, BitsPerSample 14, as its label says **[F]** |
-| Lossless M and S on other bodies | M and S files of ILCE-1M2, ILCE-7RM5, ILCE-7CR, DSC-RX1RM3, ILME-FX2 | Settled: M is 4:2:0 and S is 4:2:2 on all seven bodies **[F]** ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)); the scale of the samples is open |
+| Lossless M and S on other bodies | M and S files of ILCE-1M2, ILCE-7RM5, ILCE-7CR, DSC-RX1RM3, ILME-FX2 | Settled: M is 4:2:0 and S is 4:2:2 on all seven bodies **[F]** ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)); the levels of the luma are open |
 | The A7 V full-frame lossless file | 8845 | Settled: lossless Bayer tiles, as in the APS-C file 8848 **[F]** |
 | Which bodies and firmware write OffsetTime\* | One file per body at FileFormat `3 3 2 0` to `3 3 5 0` (for example DSC-RX10M3, ILCE-6500, ILCE-7M3, ILCE-9M2), read from the bytes because the dumps under-report it | Open: absent on ILCE-7S firmware 3.20 (1582), present on ILCE-9 firmware 1.00 (1541) **[F]** |
 | How files edited by Sony's software differ (tag 0x7240) | None on the site; needs a CC0 file edited in Imaging Edge | Open |

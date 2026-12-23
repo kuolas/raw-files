@@ -97,9 +97,10 @@ impl RawTally {
             }
             RawImage::YCbCr(image) => {
                 format!(
-                    "YCbCr {} at {} bits",
+                    "YCbCr {} at {} bits, whose zero is {:?}",
                     image.subsampling(),
-                    image.bit_depth()
+                    image.bit_depth(),
+                    image.chroma_zero()
                 )
             }
             _ => "another kind".to_owned(),

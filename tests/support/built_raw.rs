@@ -51,6 +51,8 @@ pub const TILE_BYTE_COUNTS: u16 = 0x0145;
 pub const BITS_PER_SAMPLE: u16 = 0x0102;
 pub const IMAGE_WIDTH: u16 = 0x0100;
 pub const IMAGE_LENGTH: u16 = 0x0101;
+pub const Y_CB_CR_SUB_SAMPLING: u16 = 0x0212;
+pub const REFERENCE_BLACK_WHITE: u16 = 0x0214;
 pub const CFA_REPEAT_PATTERN_DIM: u16 = 0x828D;
 pub const CFA_PATTERN: u16 = 0x828E;
 /// SonyRawImageSize.
@@ -98,6 +100,9 @@ pub struct RawFile {
     /// it, the strips are the tiles, in rows from the top, and `size` is that
     /// of whole ones.
     pub in_tiles: Option<(u32, u32)>,
+    /// YCbCrSubSampling. With it, the raw directory is that of a Sony YCbCr raw:
+    /// it says so, has three samples a pixel and no pattern.
+    pub subsampling: Option<[u16; 2]>,
 }
 
 impl RawFile {
@@ -117,6 +122,7 @@ impl RawFile {
             iso: None,
             compression: None,
             in_tiles: None,
+            subsampling: None,
         }
     }
 
@@ -152,6 +158,7 @@ impl RawFile {
             iso: None,
             compression: None,
             in_tiles: None,
+            subsampling: None,
         }
     }
 
@@ -171,6 +178,15 @@ impl RawFile {
             in_tiles: Some(size),
             compression: Some(7),
             ..Self::sony((whole(size.0), whole(size.1)), tiles)
+        }
+    }
+
+    /// A Sony file of a YCbCr raw of `size` in `tiles` of lossless JPEG, whose
+    /// chroma has a sample for `subsampling` places of luma, across and down.
+    pub fn sony_ycbcr(size: (u32, u32), subsampling: [u16; 2], tiles: Vec<Vec<u8>>) -> Self {
+        Self {
+            subsampling: Some(subsampling),
+            ..Self::sony_lossless(size, tiles)
         }
     }
 
@@ -266,12 +282,24 @@ impl RawFile {
             .long(raw, 0x00FE, &[0])
             .long(raw, IMAGE_WIDTH, &[self.size.0])
             .long(raw, IMAGE_LENGTH, &[self.size.1])
-            .short(raw, BITS_PER_SAMPLE, &[self.bits])
-            .short(raw, COMPRESSION, &[compression])
-            .short(raw, PHOTOMETRIC_INTERPRETATION, &[32803])
-            .short(raw, SAMPLES_PER_PIXEL, &[1])
-            .short(raw, CFA_REPEAT_PATTERN_DIM, &[2, 2])
-            .byte(raw, CFA_PATTERN, &[0, 1, 1, 2]);
+            .short(raw, COMPRESSION, &[compression]);
+        if let Some(subsampling) = &self.subsampling {
+            let reference = [0, 16383, 16384, 16384, 16384, 16384].map(|number| (number, 1));
+            builder
+                .short(raw, BITS_PER_SAMPLE, &[15; 3])
+                .short(raw, PHOTOMETRIC_INTERPRETATION, &[6])
+                .short(raw, SAMPLES_PER_PIXEL, &[3])
+                .byte(raw, CFA_PATTERN, &[0xFF; 4])
+                .short(raw, Y_CB_CR_SUB_SAMPLING, subsampling)
+                .rational(raw, REFERENCE_BLACK_WHITE, &reference);
+        } else {
+            builder
+                .short(raw, BITS_PER_SAMPLE, &[self.bits])
+                .short(raw, PHOTOMETRIC_INTERPRETATION, &[32803])
+                .short(raw, SAMPLES_PER_PIXEL, &[1])
+                .byte(raw, CFA_PATTERN, &[0, 1, 1, 2]);
+        }
+        builder.short(raw, CFA_REPEAT_PATTERN_DIM, &[2, 2]);
         if let Some((width, height)) = self.in_tiles {
             // Beside the tiles, one strip that is all of them, as in Sony's
             // files.

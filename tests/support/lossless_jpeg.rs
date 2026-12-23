@@ -3,7 +3,7 @@
 //! Writes lossless JPEG streams, and Sony's tiles of them, for the tests of
 //! Sony's lossless raw data and for the seeds of the fuzz target of raw data.
 //!
-//! It is written from ITU-T Recommendation T.81, Annexes B, C, F and H, one
+//! It is written from ITU-T Recommendation T.81, Annexes A, B, C, F and H, one
 //! bit at a time, and shares no formula with the decoder. A test changes one
 //! field to get a stream the decoder does not read, or bytes of the result
 //! to get a damaged one.
@@ -38,6 +38,20 @@ pub struct LosslessJpeg {
 }
 
 impl LosslessJpeg {
+    /// The JPEG of one of Sony's tiles of YCbCr: 512 by 512 places of luma,
+    /// `sampling` of them, across and down, to a unit with one sample of each
+    /// chroma. The luma has a table of codes, and the two chromas another.
+    pub fn sony_ycbcr_tile(sampling: (u8, u8)) -> Self {
+        Self {
+            precision: 16,
+            width: 512,
+            height: 512,
+            sampling: vec![sampling.0 << 4 | sampling.1, 0x11, 0x11],
+            codes: vec![uneven_codes(), even_codes()],
+            ..Self::sony_tile()
+        }
+    }
+
     /// The JPEG of one of Sony's tiles: 256 by 256 places of four components
     /// of 14 bits, told from the place to the left.
     pub fn sony_tile() -> Self {
@@ -54,8 +68,10 @@ impl LosslessJpeg {
         }
     }
 
-    /// The stream whose samples are `samples`: whole rows of places from the
-    /// top, and the components of each place together.
+    /// The stream whose samples are `samples`: whole rows of units from the
+    /// top, and the samples of each unit together, one component after the
+    /// other, each in rows (T.81 A.2.3). Where every component has one sample a
+    /// unit, a unit is a place.
     pub fn encode(&self, samples: &[u16]) -> Vec<u8> {
         let mut stream = self.headers();
         stream.extend(self.scan(samples));
@@ -121,9 +137,34 @@ impl LosslessJpeg {
             .collect()
     }
 
+    /// How many samples of each component a unit has, across and down.
+    fn factors(&self) -> impl Iterator<Item = (usize, usize)> {
+        let factors = |&sampling: &u8| (usize::from(sampling >> 4), usize::from(sampling & 0xF));
+        self.sampling.iter().map(factors)
+    }
+
+    /// How many samples a unit has, and how many a row of units.
+    fn unit_and_row(&self) -> (usize, usize) {
+        let unit = self.factors().map(|(across, down)| across * down).sum();
+        let across = self.factors().map(|(across, _)| across).max().unwrap();
+        (unit, usize::from(self.width) / across * unit)
+    }
+
+    /// The component of the sample at `at` in a unit, its column and its row
+    /// there, and how many columns the component has.
+    fn in_unit(&self, mut at: usize) -> (usize, usize, usize, usize) {
+        for (component, (across, down)) in self.factors().enumerate() {
+            if at < across * down {
+                return (component, at % across, at / across, across);
+            }
+            at -= across * down;
+        }
+        panic!("no component of the unit holds the sample");
+    }
+
     /// The coded samples, with a zero byte after each `FF` (T.81 B.1.1.5).
     pub fn scan(&self, samples: &[u16]) -> Vec<u8> {
-        let row = usize::from(self.width) * self.sampling.len();
+        let (_, row) = self.unit_and_row();
         assert_eq!(samples.len() % row, 0, "whole rows");
         let mut bits = Vec::new();
         for at in 0..samples.len() {
@@ -148,21 +189,33 @@ impl LosslessJpeg {
     /// counts modulo 2^16, to `bits`: the code of its category, then as many
     /// bits as the category says (T.81 Table H.2).
     fn push_sample(&self, bits: &mut Vec<bool>, samples: &[u16], at: usize) {
-        let components = self.sampling.len();
-        let row = usize::from(self.width) * components;
-        // T.81 H.1.2.1: half the range at the very first place, the place
-        // above at the start of a row, the place to the left in the first
-        // row, and the predictor everywhere else.
-        let prediction = match (at / row, at % row / components) {
-            (0, 0) => 1 << (self.precision - 1),
-            (_, 0) => samples[at - row],
-            (1.., _) if self.predictor == 2 => samples[at - row],
-            _ => samples[at - components],
+        let (unit, row) = self.unit_and_row();
+        let (component, column, line, across) = self.in_unit(at % unit);
+        let (first_row, first_unit) = (at < row, at % row < unit);
+        // T.81 H.1.2.1: half the range at the very first place, and the place to
+        // the left elsewhere in a line. A line starts from the one above it
+        // inside a unit, and from the first line of the unit above, where T.81
+        // has the last one. Sony's files are so. The two are the same where a
+        // unit has one line.
+        let prediction = if first_unit && column == 0 {
+            match line {
+                0 if first_row => 1 << (self.precision - 1),
+                0 => samples[at - row],
+                _ => samples[at - across],
+            }
+        } else if self.predictor == 2 && !first_row {
+            assert_eq!(unit, self.sampling.len(), "units of one place");
+            samples[at - row]
+        } else if column == 0 {
+            // The last column of the unit to the left.
+            samples[at - unit + across - 1]
+        } else {
+            samples[at - 1]
         };
         let difference = i32::from(samples[at].wrapping_sub(prediction).cast_signed());
         // -32768 and 32768 are the same, and have no bits after their code.
         let category = 32 - difference.unsigned_abs().leading_zeros();
-        let table = self.table_of(at % components);
+        let table = self.table_of(component);
         let (length, code) = code(&self.codes[table], u8::try_from(category).unwrap());
         push(bits, code, length);
         if category == 16 {
@@ -257,6 +310,48 @@ pub fn places_of_tiles(
                 }
             }
             tiles.push(places);
+        }
+    }
+    tiles
+}
+
+/// What `jpeg` codes for each of the tiles of the image of the planes `luma`,
+/// in rows of `width`, and `chroma`, blue and red, of which each sample goes
+/// with `sampling` places of the luma, across and down. As
+/// [`places_of_tiles`], in units: the luma in rows, then the blue and the red
+/// chroma. Past the image, `padding` gives the sample at a column and a row of
+/// a plane. A tile has only the rows of units that the image reaches.
+pub fn units_of_tiles(
+    luma: &[u16],
+    chroma: [&[u16]; 2],
+    width: usize,
+    sampling: (usize, usize),
+    padding: impl Fn(usize, usize) -> u16,
+) -> Vec<Vec<u16>> {
+    let height = luma.len() / width;
+    let (across, down) = sampling;
+    let sample = |plane: &[u16], width: usize, x: usize, y: usize| {
+        if x < width && y < plane.len() / width {
+            plane[y * width + x]
+        } else {
+            padding(x, y)
+        }
+    };
+    let mut tiles = Vec::new();
+    for top in (0..height).step_by(TILE) {
+        for left in (0..width).step_by(TILE) {
+            let mut units = Vec::new();
+            for y in (top..height.min(top + TILE)).step_by(down) {
+                for x in (left..left + TILE).step_by(across) {
+                    for at in 0..across * down {
+                        units.push(sample(luma, width, x + at % across, y + at / across));
+                    }
+                    for plane in chroma {
+                        units.push(sample(plane, width / across, x / across, y / down));
+                    }
+                }
+            }
+            tiles.push(units);
         }
     }
     tiles
