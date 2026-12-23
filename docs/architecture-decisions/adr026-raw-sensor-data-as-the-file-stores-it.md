@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 3, 2026-12-22
+- Revision: 4, 2026-12-22
 - Issue: #364
 
 ## Context
@@ -132,9 +132,15 @@ them**: their size, pattern, levels, crop and white balance.
 
   Where no tag records a level, raw-files gives the one it measured on
   sample files of the body. The format notes give the files and the
-  method. No level is copied from another project's table
+  method ([measured levels](../formats/measured-levels.md)). It covers the
+  bit depth, the compression and the ISO settings of those files, and no
+  other file. No level is copied from another project's table
   ([ADR017](adr017-per-body-tables-measured-by-the-project.md)). A body
   with no tag and no measured level gives `None`.
+- **What a white level means.** From it on, a sample may be clipped. The
+  colors of an image do not all clip at one value, nor do all files of a
+  body. So a measured white level is the lowest value at which any color of
+  any measured file clips.
 - **Sony's white level is the DNG standard's WhiteLevel**, where a file
   records it. The samples of every uncompressed file that has it and shows
   clipped highlights clip at that value. Sony's own WhiteLevel, in the encrypted
@@ -231,6 +237,17 @@ Rejected:
 - **The top of the 14-bit scale** for a Sony file with no DNG WhiteLevel.
   Files of such bodies clip at 16383, 16380, 16376 and 16368. A level above
   where the samples clip would make clipped ones pass for measured.
+- **The value at which most of a body's files clip**, as its measured white
+  level. Samples that others clip lower would pass for measured. My D600's
+  blue clips at 15406 in some files and at 16383 in others.
+- **The white level found in each file.** A file with no clipped sample shows
+  none, and two shots of one body would be scaled differently.
+- **A white level for each color.** It would keep the light that some colors
+  measure above the lowest one. But which value a color clips at varies by
+  file, and no tag that raw-files knows of says it.
+- **A measured level for every file of its body.** The level depends on the
+  bit depth, the compression and the ISO setting. A level can be added later
+  without a break, where one taken back is a loss.
 - **`white_balance` for the gains**, or `white_balance_multipliers`. The
   first is one word for a setting and for numbers. The second is long.
 - **`FilterPattern` or `ColorFilterPattern`** for the pattern. "Filter"

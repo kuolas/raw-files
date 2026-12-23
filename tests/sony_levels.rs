@@ -8,6 +8,9 @@
 //! white level from the directory of the raw data. A value or a block that is
 //! missing, damaged or out of range costs only what it holds, and never the
 //! image.
+//!
+//! A file of a body that raw-files measured gives the measured white level
+//! where it records none.
 
 mod support;
 
@@ -268,5 +271,40 @@ fn a_value_that_breaks_its_rule_costs_itself_alone() {
         let mosaic = with_entries(&[black_level, (WB_RGGB_LEVELS, typ, levels)]);
         assert_eq!(mosaic.white_balance_gains(), None, "{what}");
         assert!(mosaic.black_levels().is_some(), "{what}");
+    }
+}
+
+#[test]
+fn a_measured_white_level_stands_in_for_one_the_file_does_not_record() {
+    // The ILCE-7M2 records a black level and no white one. The level is that
+    // of `docs/formats/measured-levels.md`.
+    let file = RawFile {
+        model: "ILCE-7M2",
+        iso: Some(100),
+        ..file(EncryptedBlock::new(AT, KEY, &ENTRIES))
+    };
+    let measured = mosaic(&file.build());
+    assert_eq!(measured.white_level(), Some(16383.0));
+    assert_eq!(measured.recorded_white_level(), None);
+    let levels = black([512.0, 513.0, 514.0, 515.0]);
+    assert_eq!(measured.black_levels(), levels);
+    assert_eq!(measured.recorded_black_levels(), levels);
+
+    // A recorded one comes first.
+    let recorded = mosaic(&file.build_with(|builder, raw| {
+        builder.short(raw, WHITE_LEVEL, &[16000]);
+    }));
+    assert_eq!(recorded.white_level(), Some(16000.0));
+    assert_eq!(recorded.recorded_white_level(), Some(16000.0));
+
+    // A file that no measured row covers has none: another body's, and one
+    // that records no ISO.
+    for (model, iso) in [("ILCE-7RM2", Some(100)), ("ILCE-7M2", None)] {
+        let other = RawFile {
+            model,
+            iso,
+            ..file.clone()
+        };
+        assert_eq!(mosaic(&other.build()).white_level(), None, "{model}");
     }
 }

@@ -1126,6 +1126,9 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
   to D3, D300, D700 and D7000 (the camera clipped or subtracted it). For
   bodies that do write the tag it lists 400 (14-bit) and 100 (12-bit) for
   the D850, and 1008 and 251–252 for Z bodies. [13] **[S]**
+- **What raw-files gives for them.** For the D300S, D3200, D600 and D7100 it
+  gives the 0 it measured on their files
+  ([measured-levels.md](../measured-levels.md)), and for the others none.
 - **Masked pixels.** NEFs are not known to carry usable optical-black
   margins; the per-body width trims in dcraw cut unusable columns, not
   calibrated black. **[I]**
@@ -1144,8 +1147,9 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
   nothing better. [5] **[S]**
 - In lossy files the curve's last value bounds the output.
   **[I]**
-- Derive per-body white levels from the project's own samples rather than
-  copying a table (see [open-questions.md](open-questions.md)).
+- **What raw-files gives.** No tag of a NEF file that it knows of records a
+  white level. So it gives the level it measured, for the bodies it measured
+  ([measured-levels.md](../measured-levels.md)).
 
 ### CFA pattern
 

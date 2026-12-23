@@ -8,6 +8,9 @@
 //! and at 14 bits. The gains come from WB_RBLevels, or from ColorBalance in
 //! a file that has none, encrypted or not. A tag that is missing, damaged
 //! or out of range costs its own value and nothing else of the image.
+//!
+//! A file that records no level gives the one raw-files measured on files of
+//! its body, and one of a body it did not measure gives none.
 
 mod support;
 
@@ -16,32 +19,65 @@ use raw_files::{
 };
 use support::built_raw::{CFA_PATTERN, MadeBy, RawFile, words};
 use support::nef::{IN_TABLE, TABLE_KEY, nikon_apply};
-use support::nikon_codes::{LOSSLESS_12, encode, lossless_block};
+use support::nikon_codes::{LOSSLESS_12, LOSSLESS_14, encode, lossless_block};
 use support::tiff_builder::{IfdId, ORDERS, Order, TiffBuilder};
 
 /// The MakerNote's tags the tests write.
+const ISO: u16 = 0x0002;
 const WB_RB_LEVELS: u16 = 0x000C;
 const SERIAL_NUMBER: u16 = 0x001D;
 const BLACK_LEVEL: u16 = 0x003D;
+const NEF_COMPRESSION: u16 = 0x0093;
 const COLOR_BALANCE: u16 = 0x0097;
 const SHUTTER_COUNT: u16 = 0x00A7;
+
+/// The D600's white level, as `docs/formats/measured-levels.md` lists it.
+const WHITE_OF_THE_D600: f32 = 15406.0;
 
 /// The gains 2.5 and 1.25 as WB_RBLevels records them: red, blue and two
 /// greens, in 1/256 steps.
 const LEVELS: [(u32, u32); 4] = [(640, 256), (320, 256), (256, 256), (256, 256)];
 
-/// The mosaic of the file `bytes`, which holds no white level.
-fn mosaic(bytes: &[u8]) -> Mosaic {
+/// The mosaic of the file `bytes`.
+fn any_mosaic(bytes: &[u8]) -> Mosaic {
     let image = CameraFile::from_bytes(bytes).unwrap().read_raw_image();
     match image {
         Ok(Some(RawImage::Mosaic(mosaic))) => {
-            let white = (mosaic.white_level(), mosaic.recorded_white_level());
-            assert_eq!(white, (None, None));
             assert_eq!(mosaic.damage(), None);
             mosaic
         }
         other => panic!("no mosaic: {other:?}"),
     }
+}
+
+/// The mosaic of the file `bytes`, which gives no white level.
+fn mosaic(bytes: &[u8]) -> Mosaic {
+    let mosaic = any_mosaic(bytes);
+    let white = (mosaic.white_level(), mosaic.recorded_white_level());
+    assert_eq!(white, (None, None));
+    mosaic
+}
+
+/// The mosaic of a file of `model`: 14-bit samples, compressed without loss,
+/// taken at `iso`, whose MakerNote `change` changes.
+fn lossless_mosaic(
+    model: &'static str,
+    iso: u16,
+    change: impl FnOnce(&mut TiffBuilder, IfdId),
+) -> Mosaic {
+    let order = Order::Big;
+    let strip = encode(&[300; 8], 4, LOSSLESS_14, None).bytes();
+    let file = RawFile {
+        model,
+        ..RawFile::nikon_compressed(order, (4, 2), 14, strip, lossless_block(order))
+    };
+    let bytes = file.build_with_makernote(|builder, makernote| {
+        builder
+            .short(makernote, ISO, &[0, iso])
+            .short(makernote, NEF_COMPRESSION, &[3]);
+        change(builder, makernote);
+    });
+    any_mosaic(&bytes)
 }
 
 /// A file of eight 14-bit samples in 16-bit words.
@@ -371,4 +407,57 @@ fn a_makernote_left_out_costs_the_levels_and_not_the_image() {
     assert_eq!(without.samples(), mosaic(&bytes).samples());
     assert_eq!(without.black_levels(), None);
     assert_eq!(without.white_balance_gains(), None);
+}
+
+#[test]
+fn a_file_that_records_no_levels_gives_those_measured_for_its_body() {
+    let d600 = lossless_mosaic("NIKON D600", 400, |_, _| {});
+    let black = d600.black_levels().expect("a measured black level");
+    for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+        assert_eq!(black.level_at(x, y), 0.0);
+    }
+    assert_eq!(d600.white_level(), Some(WHITE_OF_THE_D600));
+    // Neither is a level the file records.
+    assert_eq!(d600.recorded_black_levels(), None);
+    assert_eq!(d600.recorded_white_level(), None);
+}
+
+#[test]
+fn a_file_no_measured_row_covers_gives_no_level() {
+    for (model, iso) in [
+        ("NIKON D610", 400),
+        ("NIKON D600", 99),
+        ("NIKON D600", 6401),
+    ] {
+        let mosaic = lossless_mosaic(model, iso, |_, _| {});
+        assert_eq!(mosaic.black_levels(), None, "{model}, ISO {iso}");
+        assert_eq!(mosaic.white_level(), None, "{model}, ISO {iso}");
+    }
+    // The D600's other form, of samples in 16-bit words.
+    let file = RawFile {
+        model: "NIKON D600",
+        ..words_file(Order::Big)
+    };
+    let words = any_mosaic(&file.build_with_makernote(|builder, makernote| {
+        builder.short(makernote, ISO, &[0, 400]);
+    }));
+    assert_eq!(words.black_levels(), None);
+    assert_eq!(words.white_level(), None);
+}
+
+#[test]
+fn a_recorded_black_level_comes_before_a_measured_one() {
+    let record = |level: u16| {
+        lossless_mosaic("NIKON D600", 400, move |builder, makernote| {
+            builder.short(makernote, BLACK_LEVEL, &[level; 4]);
+        })
+    };
+    let mosaic = record(600);
+    assert_eq!(mosaic.black_levels(), black([600.0; 4]));
+    assert_eq!(mosaic.recorded_black_levels(), black([600.0; 4]));
+    assert_eq!(mosaic.white_level(), Some(WHITE_OF_THE_D600));
+    // One above every sample gives none, and no measured one in its place.
+    let above = record(16384);
+    assert_eq!(above.black_levels(), None);
+    assert_eq!(above.recorded_black_levels(), black([16384.0; 4]));
 }

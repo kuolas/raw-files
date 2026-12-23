@@ -310,7 +310,8 @@ raw-files has answered it; each names what did.
   records nowhere or where highlights clip below the white level a tag
   records, counts as a fact the file holds, a fact of the format. It is
   derived from sample files of the body and recorded in the format notes
-  with the file and the method, tagged **[F]**. Until a crop is measured, a
+  with the file and the method, tagged **[F]**. The levels measured so far
+  are in [measured-levels.md](../measured-levels.md). Until a crop is measured, a
   body that records none gives none
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
   Such a fact is never transcribed

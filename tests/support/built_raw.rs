@@ -80,6 +80,8 @@ pub struct RawFile {
     pub blocks: Vec<(u16, Vec<u8>)>,
     /// Sony's encrypted directory, in a little-endian file.
     pub encrypted: Option<EncryptedBlock>,
+    /// The ISO, in the Exif IFD.
+    pub iso: Option<u16>,
 }
 
 impl RawFile {
@@ -95,6 +97,7 @@ impl RawFile {
             bits: 14,
             blocks: Vec::new(),
             encrypted: None,
+            iso: None,
         }
     }
 
@@ -126,6 +129,7 @@ impl RawFile {
             bits: 14,
             blocks: Vec::new(),
             encrypted: None,
+            iso: None,
         }
     }
 
@@ -168,6 +172,9 @@ impl RawFile {
             .ascii(ifd0, 0x0110, self.model)
             .exif(ifd0, exif)
             .undefined_ifd(exif, 0x927C, makernote);
+        if let Some(iso) = self.iso {
+            builder.short(exif, 0x8827, &[iso]);
+        }
         let mut children = vec![raw];
         if let Some((width, height)) = self.reduced_copy {
             let copy = builder.ifd();

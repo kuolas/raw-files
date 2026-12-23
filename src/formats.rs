@@ -391,7 +391,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
         raw_directory,
         raw_crop,
         tree,
-        metadata.camera.recorded_model.clone(),
+        &metadata,
     );
     Ok(Parsed {
         previews,

@@ -1007,7 +1007,8 @@ what a raw decoder needs.
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
   A body whose files have no 0xC61D has none until its own is measured. The
   level depends on the bit depth too, as the ILCE-7RM2's and my ILCE-7M2's
-  files show.
+  files show. The ILCE-7M2's is measured, for its uncompressed files of 14
+  bits ([measured-levels.md](../measured-levels.md)).
 
 ### CFA pattern
 
