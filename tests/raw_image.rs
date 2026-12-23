@@ -708,6 +708,49 @@ fn the_pattern_is_rows_by_columns_of_exifs_colors() {
 }
 
 #[test]
+fn a_pattern_that_a_body_records_one_row_off_is_the_samples() {
+    // The P6000's and the E5700's tags, and one that a program put right.
+    for (model, tag, expected) in [
+        ("COOLPIX P6000", [1, 2, 0, 1], "RGGB"),
+        ("COOLPIX P6000", [0, 1, 1, 2], "RGGB"),
+        ("COOLPIX P6000", [2, 1, 1, 0], "BGGR"),
+        ("E5700", [5, 3, 1, 4], "GMYC"),
+        ("E5700", [1, 4, 5, 3], "GMYC"),
+        // No other body's tag is touched.
+        ("COOLPIX P7000", [1, 2, 0, 1], "GBRG"),
+        ("NIKON D80", [1, 2, 0, 1], "GBRG"),
+        ("E5400", [5, 3, 1, 4], "YCGM"),
+    ] {
+        let file = RawFile {
+            model,
+            small_copy_first: Some((2, 2)),
+            ..RawFile::nikon(Order::Little, (4, 2), vec![vec![0; 16]])
+        };
+        let bytes = file.build_with(|builder, raw| {
+            builder
+                .remove(raw, CFA_PATTERN)
+                .byte(raw, CFA_PATTERN, &tag);
+        });
+        let pattern = mosaic(&bytes).pattern();
+        assert_eq!(pattern.to_string(), expected, "{model}, {tag:?}");
+    }
+    // As wide a tag of another shape is none of theirs.
+    let file = RawFile {
+        model: "COOLPIX P6000",
+        ..RawFile::nikon(Order::Little, (4, 2), vec![vec![0; 16]])
+    };
+    let bytes = file.build_with(|builder, raw| {
+        builder
+            .remove(raw, CFA_REPEAT_PATTERN_DIM)
+            .remove(raw, CFA_PATTERN)
+            .short(raw, CFA_REPEAT_PATTERN_DIM, &[1, 4])
+            .byte(raw, CFA_PATTERN, &[1, 2, 0, 1]);
+    });
+    let size = mosaic(&bytes).pattern().size();
+    assert_eq!((size.width, size.height), (4, 1));
+}
+
+#[test]
 fn a_pattern_that_contradicts_itself_is_malformed() {
     for (tile, colors) in [
         ([2, 2], &[0, 1, 1][..]),

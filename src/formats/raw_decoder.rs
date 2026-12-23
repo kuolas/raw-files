@@ -23,6 +23,8 @@
 //!   JPEG, and [`pattern`] the color filter array's pattern. A decoder takes the
 //!   memory for its samples from [`sample_buffer`], or for three planes from
 //!   [`sample_buffers`], which hold it to the cap, and counts what is not sound in a [`Damage`].
+//! - [`nef::raw_pattern`] puts right the pattern of the two bodies whose tag is
+//!   wrong.
 //! - [`Maker::with_levels`] adds the levels and the gains a file records to
 //!   its mosaic, whichever decoder gave it. [`gains`] turns recorded numbers
 //!   into gains, for every maker. Then [`MeasuredLevels`] adds the levels
@@ -432,6 +434,13 @@ impl RawDirectories {
         match image {
             RawImage::Mosaic(mosaic) => {
                 let (model, curve) = (self.model.as_deref(), curve.as_ref());
+                let mosaic = match &self.maker {
+                    Maker::Nikon { .. } => {
+                        let pattern = nef::raw_pattern::of_samples(model, mosaic.pattern());
+                        mosaic.with_pattern(pattern)
+                    }
+                    Maker::Sony { .. } => mosaic,
+                };
                 self.maker
                     .with_levels(src, raw, model, curve, limits, mosaic)
                     .map(RawImage::Mosaic)
