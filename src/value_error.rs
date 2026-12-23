@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The error of a value built by hand: which rule refused it.
+//! The error of a function that refuses its arguments: the rule they broke.
 
 use std::fmt;
 
@@ -12,6 +12,10 @@ use std::fmt;
 /// a `ValueError` when they break one of its rules. Each variant names
 /// one rule, and each function's `# Errors` section lists the variants it
 /// returns.
+///
+/// So does a method that changes a decoded raw image or balances one, such as
+/// [`Mosaic::set_white_level`](crate::Mosaic::set_white_level) and
+/// [`Mosaic::balanced`](crate::Mosaic::balanced).
 ///
 /// A function checks its rules in the order its `# Errors` section lists
 /// them. When several rules are broken, the first in that order is

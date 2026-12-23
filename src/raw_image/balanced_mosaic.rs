@@ -45,9 +45,10 @@ const PERIOD: usize = 60;
 /// [`pattern`](Self::pattern) and the [`default_crop`](Self::default_crop)
 /// are the mosaic's too, and count from the same top-left sample.
 ///
-/// There is no constructor: a program's test builds a [`Mosaic`] and
-/// balances it. There is no `Eq` and no `Hash`, since the samples are
-/// floating-point numbers. [`Debug`](fmt::Debug) prints no sample.
+/// There is no constructor and no `Default`: a program's test builds a
+/// [`Mosaic`] and balances it. There is no `Eq` and no `Hash`, since the
+/// samples are floating-point numbers. [`Debug`](fmt::Debug) prints no
+/// sample.
 ///
 /// # Examples
 ///
@@ -210,8 +211,8 @@ impl BalancedMosaic {
         self.clip_points.gain(color)
     }
 
-    /// What did not decode soundly in the mosaic, or `None` when every
-    /// sample did.
+    /// The damage that decoding the mosaic met, or `None` when it met none.
+    /// [`RawDamage`] says what damage cannot be told.
     ///
     /// A missing sample is zero in the mosaic. It was balanced as any other,
     /// so it is below zero here when its black level is above zero.

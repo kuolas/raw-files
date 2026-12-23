@@ -15,7 +15,7 @@ use raw_files::{CameraFile, ErrorKind, RawImage};
 pub(crate) struct RawTally {
     /// Files that hold no raw data.
     none: usize,
-    /// Images whose every sample decoded soundly, by the compression and
+    /// Images that report no damage, by the compression and
     /// the depth the metadata gives, and the depth and pattern of the image.
     decoded: BTreeMap<String, usize>,
     /// Images that report damage, by the same.

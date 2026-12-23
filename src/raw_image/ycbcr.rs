@@ -95,7 +95,7 @@ impl fmt::Display for ChromaSubsampling {
 /// was.
 ///
 /// There is no `Default`: an image of no size is none. There is no `Eq` and
-/// no `Hash`, since [`Samples`](crate::Samples) has neither.
+/// no `Hash`, since the chroma's zero is a floating-point number.
 /// [`Debug`](fmt::Debug) prints no sample.
 ///
 /// # Examples
@@ -274,8 +274,9 @@ impl YCbCr {
     /// let mut image = YCbCr::new(luma, blue, red, ChromaSubsampling::HalfWidth, 15)?;
     /// image.set_chroma_zero(16384.0)?;
     ///
-    /// let sample = image.chroma_blue().samples().as_u16().unwrap_or_default()[0];
-    /// let blue = image.chroma_zero().map(|zero| f32::from(sample) - zero);
+    /// let blue = image.chroma_blue().samples().as_u16();
+    /// let first = blue.and_then(|samples| samples.first());
+    /// let blue = first.zip(image.chroma_zero()).map(|(&sample, zero)| f32::from(sample) - zero);
     /// assert_eq!(blue, Some(16.0));
     /// # Ok(())
     /// # }
@@ -285,8 +286,8 @@ impl YCbCr {
         self.chroma_zero
     }
 
-    /// What did not decode soundly in the three planes, or `None` when every
-    /// sample did.
+    /// The damage that decoding the three planes met, or `None` when it met
+    /// none. [`RawDamage`] says what damage cannot be told.
     #[must_use]
     pub fn damage(&self) -> Option<&RawDamage> {
         self.damage.as_ref()
@@ -321,7 +322,7 @@ impl YCbCr {
         Ok(())
     }
 
-    /// Sets what did not decode soundly.
+    /// Sets the damage that decoding met.
     ///
     /// # Errors
     ///

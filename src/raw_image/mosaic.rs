@@ -245,7 +245,8 @@ impl Mosaic {
         self.white_balance_gains
     }
 
-    /// What did not decode soundly, or `None` when every sample did.
+    /// The damage that decoding met, or `None` when it met none.
+    /// [`RawDamage`] says what damage cannot be told.
     #[must_use]
     pub fn damage(&self) -> Option<&RawDamage> {
         self.damage.as_ref()
@@ -408,7 +409,7 @@ impl Mosaic {
         Ok(())
     }
 
-    /// Sets what did not decode soundly.
+    /// Sets the damage that decoding met.
     ///
     /// # Errors
     ///

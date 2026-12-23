@@ -533,7 +533,7 @@ fn sample_buffers<const PLANES: usize>(
     Ok(planes)
 }
 
-/// What a decoder met that did not decode soundly, counted as it goes.
+/// The damage a decoder meets, counted as it goes.
 #[derive(Debug, Default)]
 struct Damage {
     out_of_range: u64,
@@ -557,7 +557,7 @@ impl Damage {
         self.offset.get_or_insert(offset);
     }
 
-    /// What to say of it on the image; `None` when every sample was sound.
+    /// What to say of it on the image; `None` when the decoder met none.
     fn report(self) -> Option<RawDamage> {
         let damage = RawDamage::new(self.out_of_range, self.missing).ok()?;
         Some(match self.offset {

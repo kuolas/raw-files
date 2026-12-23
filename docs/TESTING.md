@@ -116,7 +116,7 @@ a file:
 | Line | What it counts |
 |---|---|
 | `files with no raw data` | JPEG files and TIFF pictures |
-| `raw data decoded` | Images whose every sample was sound. Each kind says how the file says the data is stored, its depth, and the pattern and depth it decoded to |
+| `raw data decoded` | Images that report no damage. Each kind says how the file says the data is stored, its depth, and the pattern and depth it decoded to |
 | `raw data decoded with damage` | Images that report damage, by the same |
 | `raw data not decoded` | Files whose layout this version does not decode, by the error's text, which names the layout. |
 | `raw data not read, by kind of error` | Files whose raw data contradicts the file, or that crossed a limit |

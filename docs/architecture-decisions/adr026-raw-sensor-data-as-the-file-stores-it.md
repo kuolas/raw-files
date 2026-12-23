@@ -106,8 +106,8 @@ them**: their size, pattern, levels, crop and white balance.
   two records. `Mosaic` holds samples behind a color filter array.
   `YCbCr` holds a picture the camera already demosaiced: its white
   balance is applied, and it is not linear. Each has the getters that
-  are true of it. What both have, such as the size and the damage, is
-  also a method of `RawImage`.
+  are true of it. What a caller needs before it reads a sample, the size,
+  the crop and the damage, is also a method of `RawImage`.
 - **Samples through an enum.** `Samples` is a `#[non_exhaustive]` enum
   of sample kinds, with unsigned 16-bit samples as its one kind. They
   lie in rows from the top, with no padding, and are not scaled to 16
@@ -230,7 +230,10 @@ them**: their size, pattern, levels, crop and white balance.
     range takes the nearest value inside it and is counted. A sample
     that cannot be decoded is left at zero and counted.
   - `damage` gives both counts and where the damage starts. It is
-    `None` for a sound image.
+    `None` when decoding met none.
+  - A wrong value inside the range is not counted, since nothing tells it
+    from a sound one. We know of no checksum in this data. The docs of
+    `RawDamage` say so.
 - **Memory is bounded.** `Limits::max_raw_image_bytes` bounds the bytes
   of the decoded samples, 512 MiB by default. A larger image is refused
   with `LimitExceeded`. Compressed data is read in pieces, so it needs no
@@ -428,8 +431,9 @@ Rejected:
 - Two files of one Sony body can differ in width. An uncompressed one is as
   wide as its ImageWidth says, 8 to 40 columns wider than a lossless one.
   Those columns are close to copies of the last two before them.
-- A program checks `damage` to know that an image is whole. One that
-  does not may show a picture with missing rows.
+- A program checks `damage` for the damage that decoding met. An image
+  without it is not proven whole. A program that does not check may show a
+  picture with missing rows.
 - A body whose files record no level gives none until sample files of it
   are measured. Until then its mosaic is balanced only with levels from
   the caller.
