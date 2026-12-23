@@ -2328,12 +2328,12 @@ recorded, beside Exif's Flash bits ([section 9.7](#97-camera-settings)):
 
 **Raw compression and bit depth.** raw-files reads both from the raw
 IFD ([section 7](#7-raw-relevant-tags)): Compression and
-BitsPerSample. 0x2029 RAWFileType repeats Compression on all 139 files
+BitsPerSample. 0x2029 RAWFileType repeats Compression on all 143 files
 that have both, and is not read **[F]**:
 
 | Compression | 0x2029 | `RawCompression` | Public files | Mark |
 |---|---|---|---|---|
-| 1 | 1 | `Uncompressed` | 39 | TIFF 6.0 [P] |
+| 1 | 1 | `Uncompressed` | 41: 38 ARW files, the ARQ, the SR2 and the SRF | TIFF 6.0 [P] |
 | 7 | 2 | `Lossless` | 38 | observed; lossless JPEG in the data ([raw-data.md](raw-data.md#tiff-compression-values)) |
 | 32767 | 0 on the files that have it, all cRAW | one of three, by the layout (below) | 125 | observed |
 | 32766 | 3 | `Lossy` | 4 (8846, 8847, 8849, 8850) | observed |

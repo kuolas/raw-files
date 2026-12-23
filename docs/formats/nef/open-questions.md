@@ -156,7 +156,6 @@ checked.
 - **Lossless debut.** Whether lossless compression first appeared on the
   D3 and D300. Their files hold it. No public file of the D1, D2, D40 to
   D80, D100 or D200 bodies does **[F]**, which does not prove that none can.
-- **Medium and small raws.** Whether the Z 9 writes them.
 - **sNEF.** The levels of its luma, and a reference conversion (D810, D4S),
   where implementations disagree.
 

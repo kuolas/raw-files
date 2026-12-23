@@ -1091,9 +1091,10 @@ edge rule because averaging looks one pair ahead. [11] **[S]**, policy
 
 - **Z 7II and Z 6II** offer M and S NEF, recorded at 12 bits with lossless
   compression. [26] **[P]**
-- **Z 8, Z 6III and Z f** record NEF at Large size only. [27] **[P]** The
-  Z 9 was not checked; its specification lists M and S only for JPEG and
-  HEIF [44] **[S]**, so it is probably Large only **[I]**.
+- **Z 8, Z 6III and Z f** record NEF at Large size only. [27] **[P]** So
+  does the Z 9, whose specification lists M and S only for JPEG and HEIF. [44]
+  **[S]** The menu of mine, on firmware 5.30, offers them for the JPEG only
+  ([makernote-and-metadata.md](makernote-and-metadata.md#87-camera-settings)).
 - **Detecting the size.** ExifTool documents MakerNote 0x003E ImageSizeRAW:
   1 Large, 2 Medium, 3 Small. [15] **[S]** It is 2 on the five medium files
   above and 3 on the five small ones. It is 3 on the two
@@ -1441,7 +1442,6 @@ These are also tracked in [open-questions.md](open-questions.md).
   and the 0x008C blocks that start with 0x49 hold.
 - **NEFCompression 5**: which bodies write it, and how their samples lie.
 - **The byte order of 0x0051** on a big-endian MakerNote, which no file has.
-- **Medium and small raws**: whether the Z 9 writes them.
 - **Lossless debut**: whether lossless compression first appeared on the
   D3 and D300.
 - **An implementation conflict** to settle with samples: the sNEF
