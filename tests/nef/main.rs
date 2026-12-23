@@ -1412,7 +1412,7 @@ fn every_nikon_samples_raw_data_reads_or_is_refused() {
 
 #[test]
 fn a_file_is_balanced_with_its_measured_white_level_or_the_callers() {
-    let Some(mosaic) = mosaic("nikon-z9-lossless.nef") else {
+    let Some(mut mosaic) = mosaic("nikon-z9-lossless.nef") else {
         return;
     };
     let white = mosaic.white_balance_gains().unwrap();
@@ -1422,7 +1422,7 @@ fn a_file_is_balanced_with_its_measured_white_level_or_the_callers() {
     let hash = hash_balanced(balanced.samples());
     assert_eq!(hash, 0xa51b_2e92_fe83_27fa, "{hash:#018x}");
     // The caller's own wins: here the top of 14 bits.
-    let mosaic = mosaic.with_white_level(16383.0).unwrap();
+    mosaic.set_white_level(16383.0).unwrap();
     let balanced = mosaic.balanced(&white, &Limits::default()).unwrap();
     let hash = hash_balanced(balanced.samples());
     assert_eq!(hash, 0xba7c_ec1f_b021_ff41, "{hash:#018x}");

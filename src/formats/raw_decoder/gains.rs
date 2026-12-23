@@ -3,43 +3,20 @@
 //! The gains of the white balance as shot, from the levels a file records:
 //! one rule for every maker.
 
-use crate::error::{Error, Result};
 use crate::raw_image::cfa_pattern::CfaColor;
 use crate::raw_image::mosaic::Mosaic;
 use crate::raw_image::white_balance_gains::WhiteBalanceGains;
 
-/// `mosaic` with the gains whose ratios are those of the three levels `red`,
-/// `green` and `blue`, green's 1. `offset` is that of the directory that
-/// describes them, for the error.
+/// Sets the gains of `mosaic` whose ratios are those of the three levels
+/// `red`, `green` and `blue`, green's 1.
 ///
 /// The mosaic goes without gains when a level is not above zero or not
 /// finite, and when its pattern has a color other than the three.
-///
-/// # Errors
-///
-/// `Malformed` when the mosaic refuses the gains, which no file is known to
-/// reach.
-pub(in crate::formats) fn with_gains_over_green(
-    mosaic: Mosaic,
-    levels: [f64; 3],
-    offset: u64,
-) -> Result<Mosaic> {
-    let Some(gains) = over_green(levels) else {
-        return Ok(mosaic);
-    };
-    // The mosaic refuses gains that lack a color of its pattern, and is lost
-    // with them. So it is asked for its colors first.
-    let pattern = mosaic.pattern();
-    if pattern
-        .colors()
-        .iter()
-        .any(|&color| gains.gain(color).is_none())
-    {
-        return Ok(mosaic);
+pub(in crate::formats) fn set_gains_over_green(mosaic: &mut Mosaic, levels: [f64; 3]) {
+    if let Some(gains) = over_green(levels) {
+        // The one refusal is of gains that lack a color of the pattern.
+        let _ = mosaic.set_white_balance_gains(gains);
     }
-    mosaic
-        .with_white_balance_gains(gains)
-        .map_err(|refused| Error::malformed(refused.to_string(), offset))
 }
 
 /// The gains whose ratios are those of the three levels, green's 1. `None`

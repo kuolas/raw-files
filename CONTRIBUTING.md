@@ -573,7 +573,7 @@ A few conventions:
   [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html)**,
   checked before each release as
   [Preparing a release](#preparing-a-release-maintainers) says.
-- **Every setter is a `with_…` method.**
+- **Every setter is a `with_…` method**, but those of a decoded raw image.
   - A value a caller reads, such as `Metadata`, `Exposure` or `Lens`,
     starts from `default()`. Each of its values is set by a `with_…`
     method named after the getter that reads it back: `with_iso` sets
@@ -590,6 +590,10 @@ A few conventions:
     file may not record such a value, the getter that gives it returns
     an `Option`, as `Metadata::focus_points` and `CameraSettings::flash`
     do.
+  - `Mosaic` and `YCbCr` hold the samples of a whole image. Their setters are
+    `set_…` methods that take `&mut self`, so that a refused value does not
+    cost the samples
+    ([ADR026](docs/architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
   - `Options`, which opens files, starts from `new()`. Its setters
     follow the same rule: `with_limits` sets what `limits()` returns.
     The methods that read under those limits are named after the

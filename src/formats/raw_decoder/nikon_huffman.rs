@@ -118,17 +118,17 @@ pub(super) fn decode<R: Read + Seek>(
     if decoded < count {
         damage.missing(count - decoded, reader.offset(0));
     }
-    let mosaic = Mosaic::new(
+    let mut mosaic = Mosaic::new(
         raw.size,
         Samples::U16(samples),
         parameters.bit_depth,
         pattern,
     )
     .map_err(contradiction(raw))?;
-    match damage.report() {
-        Some(damage) => mosaic.with_damage(damage).map_err(contradiction(raw)),
-        None => Ok(mosaic),
+    if let Some(damage) = damage.report() {
+        mosaic.set_damage(damage).map_err(contradiction(raw))?;
     }
+    Ok(mosaic)
 }
 
 /// Decodes `samples`, rows of `width` samples, from the bits of `reader`,

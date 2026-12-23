@@ -115,14 +115,14 @@ impl MeasuredLevels {
         })
     }
 
-    /// `mosaic`, with each level of this row that its file does not record.
+    /// Sets each level of this row that the file of `mosaic` does not record.
     /// A level the file records stays as it is, also where it gave none to
     /// develop with.
     ///
     /// # Errors
     ///
     /// None is known: each level of the table is one a mosaic takes.
-    pub(super) fn complete(&self, mut mosaic: Mosaic) -> Result<Mosaic, ValueError> {
+    pub(super) fn complete(&self, mosaic: &mut Mosaic) -> Result<(), ValueError> {
         if let Some(level) = self.black_level
             && mosaic.recorded_black_levels().is_none()
         {
@@ -130,12 +130,12 @@ impl MeasuredLevels {
                 width: 1,
                 height: 1,
             };
-            mosaic = mosaic.with_black_levels(BlackLevels::new(everywhere, &[level])?);
+            mosaic.set_black_levels(BlackLevels::new(everywhere, &[level])?);
         }
         if mosaic.recorded_white_level().is_none() {
-            mosaic = mosaic.with_white_level(self.white_level)?;
+            mosaic.set_white_level(self.white_level)?;
         }
-        Ok(mosaic)
+        Ok(())
     }
 }
 

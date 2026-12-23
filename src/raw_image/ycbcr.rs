@@ -90,12 +90,13 @@ impl fmt::Display for ChromaSubsampling {
 ///
 /// The three planes, their subsampling and their depth are given to
 /// [`new`](Self::new), which checks them against each other. The crop, the
-/// chroma's zero and the damage are optional, and set by a `with_…` method
-/// each. Those methods take the image by value, so a refused value costs the
-/// whole image. A caller that goes on without the value checks it first. There is no
-/// `Default`: an image of no size is none. There is no `Eq` and no `Hash`,
-/// since [`Samples`](crate::Samples) has neither. [`Debug`](fmt::Debug)
-/// prints no sample.
+/// chroma's zero and the damage are optional, and set by a `set_…` method
+/// each, which changes the image in place. A refused value leaves it as it
+/// was.
+///
+/// There is no `Default`: an image of no size is none. There is no `Eq` and
+/// no `Hash`, since [`Samples`](crate::Samples) has neither.
+/// [`Debug`](fmt::Debug) prints no sample.
 ///
 /// # Examples
 ///
@@ -270,8 +271,8 @@ impl YCbCr {
     /// #     plane(1, vec![16400])?,
     /// #     plane(1, vec![16380])?,
     /// # );
-    /// let image = YCbCr::new(luma, blue, red, ChromaSubsampling::HalfWidth, 15)?
-    ///     .with_chroma_zero(16384.0)?;
+    /// let mut image = YCbCr::new(luma, blue, red, ChromaSubsampling::HalfWidth, 15)?;
+    /// image.set_chroma_zero(16384.0)?;
     ///
     /// let sample = image.chroma_blue().samples().as_u16().unwrap_or_default()[0];
     /// let blue = image.chroma_zero().map(|zero| f32::from(sample) - zero);
@@ -291,7 +292,7 @@ impl YCbCr {
         self.damage.as_ref()
     }
 
-    /// The image with the picture at `crop`, in the luma's grid.
+    /// Sets where the picture lies in the luma's grid.
     ///
     /// # Errors
     ///
@@ -300,39 +301,38 @@ impl YCbCr {
     /// - [`ValueError::ZeroCropSide`]: a side of `crop` is zero.
     /// - [`ValueError::CropOffGrid`]: `crop` does not lie inside the luma's
     ///   grid.
-    pub fn with_default_crop(mut self, crop: Rectangle) -> Result<Self, ValueError> {
+    pub fn set_default_crop(&mut self, crop: Rectangle) -> Result<(), ValueError> {
         check_crop(crop, self.size())?;
         self.default_crop = Some(crop);
-        Ok(self)
+        Ok(())
     }
 
-    /// The image with `zero` as what a chroma sample is at a place without
-    /// color.
+    /// Sets the number that a chroma sample has at a place without color.
     ///
     /// # Errors
     ///
     /// [`ValueError::ChromaZeroOutOfRange`]: `zero` is below zero, infinite or
     /// not a number.
-    pub fn with_chroma_zero(mut self, zero: f32) -> Result<Self, ValueError> {
+    pub fn set_chroma_zero(&mut self, zero: f32) -> Result<(), ValueError> {
         if !zero.is_finite() || zero < 0.0 {
             return Err(ValueError::ChromaZeroOutOfRange);
         }
         self.chroma_zero = Some(zero);
-        Ok(self)
+        Ok(())
     }
 
-    /// The image with `damage` as what did not decode soundly.
+    /// Sets what did not decode soundly.
     ///
     /// # Errors
     ///
     /// [`ValueError::DamagedSamplesOutOfRange`]: `damage` counts more
     /// samples, of both kinds together, than the three planes hold.
-    pub fn with_damage(mut self, damage: RawDamage) -> Result<Self, ValueError> {
+    pub fn set_damage(&mut self, damage: RawDamage) -> Result<(), ValueError> {
         // The planes are in memory, so their counts cannot overflow a sum.
         let planes = [&self.luma, &self.chroma_blue, &self.chroma_red];
         damage.check_samples(planes.iter().map(|plane| plane.size().area()).sum())?;
         self.damage = Some(damage);
-        Ok(self)
+        Ok(())
     }
 }
 

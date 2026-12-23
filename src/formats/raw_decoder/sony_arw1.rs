@@ -155,12 +155,12 @@ pub(super) fn decode_stream<R: Read + Seek>(
     let samples = Samples::U16(samples);
     let mut mosaic = Mosaic::new(size, samples, BIT_DEPTH, stream.pattern).map_err(&refused)?;
     if let Some(damage) = damage.report() {
-        mosaic = mosaic.with_damage(damage).map_err(&refused)?;
+        mosaic.set_damage(damage).map_err(&refused)?;
     }
-    match stream.white_balance {
-        Some(levels) => gains::with_gains_over_green(mosaic, levels, stream.described_at),
-        None => Ok(mosaic),
+    if let Some(levels) = stream.white_balance {
+        gains::set_gains_over_green(&mut mosaic, levels);
     }
+    Ok(mosaic)
 }
 
 /// Decodes `samples`, the rows of an image of `size` from the top, from the

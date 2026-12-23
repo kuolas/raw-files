@@ -50,8 +50,11 @@ fn a_reader_failure_while_reading_the_levels_is_an_error() {
         });
         // The value is read by a reader that does not fail.
         let (mut src, makernote, _) = read_file(bytes.clone());
-        let read = makernote.with_levels(&mut src, None, None, mosaic());
-        assert_ne!(read.unwrap(), mosaic(), "{len}");
+        let mut read = mosaic();
+        makernote
+            .set_levels(&mut src, None, None, &mut read)
+            .unwrap();
+        assert_ne!(read, mosaic(), "{len}");
 
         let limits = Limits::default();
         let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
@@ -60,7 +63,7 @@ fn a_reader_failure_while_reading_the_levels_is_an_error() {
         let makernote = super::super::read(&mut src, &tree, &limits)
             .unwrap()
             .expect("a MakerNote");
-        let failed = makernote.with_levels(&mut src, None, None, mosaic());
+        let failed = makernote.set_levels(&mut src, None, None, &mut mosaic());
         assert_eq!(failed.unwrap_err().kind(), ErrorKind::Io, "{len}");
     }
 }

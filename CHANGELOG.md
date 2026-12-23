@@ -33,7 +33,9 @@ does. An entry that can break a caller opens with **Breaking:**.
   test what it does with a damaged picture.
 - `Mosaic` is a raw image behind a color filter array: its samples, their
   depth and pattern, and what develops them. The levels come in pairs, one
-  to develop with and one as the file records it.
+  to develop with and one as the file records it. Its `set_…` methods, and
+  those of `YCbCr`, change the image in place, so that a refused value never
+  costs the samples.
 - `YCbCr` is a raw image the camera already demosaiced: a plane of luma and
   two smaller planes of chroma, as the file stores them.
   `ChromaSubsampling` says how much smaller, 4:2:2 or 4:2:0.

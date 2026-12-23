@@ -43,11 +43,10 @@ fn bare(sides: Size, samples: Vec<u16>) -> Mosaic {
 }
 
 /// `mosaic` with one black level for the whole grid, and a white one.
-fn with_levels(mosaic: Mosaic, black: f32, white: f32) -> Mosaic {
+fn with_levels(mut mosaic: Mosaic, black: f32, white: f32) -> Mosaic {
+    mosaic.set_black_levels(BlackLevels::new(size(1, 1), &[black]).unwrap());
+    mosaic.set_white_level(white).unwrap();
     mosaic
-        .with_black_levels(BlackLevels::new(size(1, 1), &[black]).unwrap())
-        .with_white_level(white)
-        .unwrap()
 }
 
 /// The samples of the tests by place. The black level is 256, 512, 128 and
@@ -116,13 +115,10 @@ fn every_sample_goes_by_the_black_of_its_place_and_the_gain_of_its_color() {
     let black = BlackLevels::new(size(2, 2), &[256.0, 512.0, 128.0, 384.0]).unwrap();
     for (colors, expected) in BALANCED {
         let samples = Samples::U16(SAMPLES.to_vec());
-        let balanced = Mosaic::new(size(4, 4), samples, 16, pattern(colors))
-            .unwrap()
-            .with_black_levels(black)
-            .with_white_level(1536.0)
-            .unwrap()
-            .balanced(&white(), &limits())
-            .unwrap();
+        let mut mosaic = Mosaic::new(size(4, 4), samples, 16, pattern(colors)).unwrap();
+        mosaic.set_black_levels(black);
+        mosaic.set_white_level(1536.0).unwrap();
+        let balanced = mosaic.balanced(&white(), &limits()).unwrap();
         assert_eq!(balanced.samples(), expected, "{colors:?}");
     }
 }
@@ -169,13 +165,10 @@ fn tiles_of_any_sides_repeat_over_the_whole_grid() {
     let black = BlackLevels::new(size(6, 4), &levels).unwrap();
     let sides = size(151, 130);
     let samples: Vec<u16> = (0..151 * 130).collect();
-    let balanced = Mosaic::new(sides, Samples::U16(samples.clone()), 16, pattern)
-        .unwrap()
-        .with_black_levels(black)
-        .with_white_level(1047.0)
-        .unwrap()
-        .balanced(&white(), &limits())
-        .unwrap();
+    let mut mosaic = Mosaic::new(sides, Samples::U16(samples.clone()), 16, pattern).unwrap();
+    mosaic.set_black_levels(black);
+    mosaic.set_white_level(1047.0).unwrap();
+    let balanced = mosaic.balanced(&white(), &limits()).unwrap();
     assert_eq!(balanced.samples().len(), samples.len());
     let mut index = 0;
     for y in 0..130 {
@@ -201,10 +194,9 @@ fn what_describes_the_samples_is_the_mosaics() {
     assert_eq!(plain.default_crop(), None);
     assert_eq!(plain.damage(), None);
 
-    let mosaic = bare
-        .with_default_crop(crop)
-        .and_then(|mosaic| mosaic.with_damage(damage.clone()))
-        .unwrap();
+    let mut mosaic = bare;
+    mosaic.set_default_crop(crop).unwrap();
+    mosaic.set_damage(damage.clone()).unwrap();
     let balanced = mosaic.balanced(&white(), &limits()).unwrap();
     assert_eq!(balanced.size(), size(4, 2));
     assert_eq!(balanced.pattern(), mosaic.pattern());
@@ -228,17 +220,15 @@ fn a_clip_point_is_the_gain_of_a_color_the_pattern_has() {
 #[test]
 fn a_recorded_level_or_gain_is_never_taken_for_one_to_balance_with() {
     let level = BlackLevels::new(size(1, 1), &[1.0]).unwrap();
-    let mosaic = bare(size(2, 2), vec![9; 4])
-        .with_recorded_black_levels(level)
-        .with_recorded_white_level(17.0)
-        .unwrap()
-        .with_white_balance_gains(white())
-        .unwrap();
+    let mut mosaic = bare(size(2, 2), vec![9; 4]);
+    mosaic.set_recorded_black_levels(level);
+    mosaic.set_recorded_white_level(17.0).unwrap();
+    mosaic.set_white_balance_gains(white()).unwrap();
     let refused = |mosaic: &Mosaic, gains| mosaic.balanced(&gains, &limits()).err();
     assert_eq!(refused(&mosaic, white()), Some(ValueError::NoBlackLevels));
-    let mosaic = mosaic.with_black_levels(level);
+    mosaic.set_black_levels(level);
     assert_eq!(refused(&mosaic, white()), Some(ValueError::NoWhiteLevel));
-    let mosaic = mosaic.with_white_level(17.0).unwrap();
+    mosaic.set_white_level(17.0).unwrap();
     let none = WhiteBalanceGains::default();
     assert_eq!(refused(&mosaic, none), Some(ValueError::NoGainForColor));
 }
@@ -253,21 +243,17 @@ fn a_mosaic_is_refused_by_its_first_broken_rule() {
         .and_then(|gains| gains.with_gain(Green, 1.0))
         .unwrap();
     let tight = limits().with_max_raw_image_bytes(15);
+    let mut only_black = bare.clone();
+    only_black.set_black_levels(black);
+    let mut white_too_low = only_black.clone();
+    white_too_low.set_white_level(8.0).unwrap();
     // Each row breaks its own rule and every one after it that it can.
     for (mosaic, white, limits, error) in [
         (bare.clone(), gains, tight, ValueError::NoBlackLevels),
-        (
-            bare.clone().with_black_levels(black),
-            gains,
-            tight,
-            ValueError::NoWhiteLevel,
-        ),
+        (only_black, gains, tight, ValueError::NoWhiteLevel),
         (
             // Above the first black level, and not above the largest.
-            bare.clone()
-                .with_black_levels(black)
-                .with_white_level(8.0)
-                .unwrap(),
+            white_too_low,
             gains,
             tight,
             ValueError::WhiteLevelNotAboveBlack,
