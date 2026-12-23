@@ -145,7 +145,9 @@ Make gates every layout, the embedded one included
   big-endian NEF carrying a little-endian MakerNote. Always use the inner
   header's order for the IFD itself. [S][3]
 - Some sub-blocks have a fixed byte order regardless of the MakerNote's: [S][3]
-  - 0x0014 (ColorBalanceA, Coolpix) and 0x0025 (ISOInfo) are big-endian;
+  - 0x0014 (ColorBalanceA, Coolpix) and 0x0025 (ISOInfo) are big-endian. The
+    NRW forms of 0x0014 are little-endian
+    ([section 6](#the-compact-cameras-0x0014)) **[F]**;
   - LensData versions 08xx and ShotInfo on newer bodies (D780, D7500 and
     later, and the Z bodies) are little-endian, while older D-series
     ShotInfo is big-endian;
@@ -390,7 +392,8 @@ Notes:
   rawler as a little-endian u16. [S][7][9] The two agree on a
   little-endian MakerNote, as on the three Z 9 files. [I]
 - 0x0014 holds Coolpix color data (2560-byte or 1280-byte variants, or an
-  "NRW" block on P-series cameras) and is irrelevant to NEF DSLRs. [S][1]
+  "NRW" block on P-series cameras) and is irrelevant to NEF DSLRs. [S][1] What
+  it holds is in [section 6](#the-compact-cameras-0x0014).
 - Capture NX data (0x0E01) is a sequence of records that can carry a white
   balance adjustment, a custom white balance and a flip. Only full
   metadata has a use for it. [S][7]
@@ -698,7 +701,8 @@ digits is read by its own key
 
 ## 6. White balance
 
-Sources, in the order raw-files should try them: [S][7][8][9][16]
+Sources. raw-files tries the first, and then the one of the other two that the
+file has: [S][7][8][9][16]
 
 1. **MakerNote 0x000C** (WB_RBLevels), unencrypted: four rationals. The
    reading "R, B, then two greens" for the last two values is LibRaw's.
@@ -711,7 +715,9 @@ Sources, in the order raw-files should try them: [S][7][8][9][16]
    most NEFs, including the Z bodies.
 2. **MakerNote 0x0097** (ColorBalance), used when 0x000C is absent, with a
    per-version layout. Decryption is required from version 0200 on.
-3. A Coolpix-only 0x0014 block as a last resort, not relevant for DSLRs.
+3. **MakerNote 0x0014**, which only compact cameras write
+   ([below](#the-compact-cameras-0x0014)). No file has both it and 0x0097.
+   **[F]**
 
 The 0x0097 versions the public files hold, and where the white balance
 values sit. A place counts bytes from the record's start, the version
@@ -780,6 +786,41 @@ B700 (1621) and P950 (3806) the first is 256/256 and the second 257/256.
 I ran LibRaw 0.22.3's `raw-identify` on the 274 files, as a program. It
 reports the red and blue of 0x000C over its green on 273 of them. The
 other is the D1's. **[F]**
+
+### The compact cameras' 0x0014
+
+12 public files hold tag 0x0014, all of compact cameras. ExifTool's documentation
+gives the places of the numbers, under ColorBalanceA, B and C. [3] **[P]** I read
+them on 23 December 2026: **[F]**
+
+| Record | Files | Red, greens and blue | Black level |
+|---|---|---|---|
+| 2560 bytes, no mark | E5400 (212), E8400 (2082), E8800 (2769) | red and blue, 16-bit big-endian, at byte 1248, over a green of 256 | none known |
+| `NRW 0100`, 66,596 bytes | P6000 (651) | four 32-bit little-endian numbers from byte 5096: R, G, G, B | none known |
+| `NRW 0101` and `0102`, 384 and 404 bytes | P7000 (598), P7100 (585) | the same from byte 56 | 16-bit little-endian, at byte 32: 0 |
+| `NRW 0104`, 332 to 452 bytes | B700 (1621), P950 (3806), P1000 (3381), P1100 (7689), A1000 (4337) | the same from byte 56 | the same: 0 on the A1000, 200 on the other four |
+| 1280 bytes, no mark | E5700 (4456) | not known | not known |
+
+- **The scale of the NRW forms.** The greens are 510 to 513, and red and blue are
+  over 256. So red's gain is twice the number over the first green's. The five
+  files of version 0104 also hold 0x000C, and it gives the same gains exactly.
+  **[F]**
+- **The pictures confirm the gains** of the six files without 0x000C, by
+  [the fit](#pictures-that-are-seldom-gray) below: **[F]**
+
+  | File | Blocks | Recorded red, blue | Off by |
+  |---|---|---|---|
+  | E5400, 212 | 728 | 2.184, 1.477 | −2%, −2% |
+  | E8400, 2082 | 2,065 | 2.211, 1.578 | −3%, −2% |
+  | E8800, 2769 | 609 | 2.555, 1.469 | −4%, −4% |
+  | P6000, 651 | 1,333 | 1.750, 1.719 | 0%, −2% |
+  | P7000, 598 | 4,145 | 1.680, 2.215 | 0%, +2% |
+  | P7100, 585 | 296 | 1.086, 3.391 | −1%, +2% |
+
+- **raw-files gives** the gains of the forms those six files have. A file of
+  version 0104 gets them from 0x000C.
+- **The E5700's gains are not known.** Its pattern has no red and no blue, and
+  nothing documents its record. raw-files gives none.
 
 ### The gains the cameras applied
 

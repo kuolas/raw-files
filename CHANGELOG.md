@@ -91,7 +91,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   The P330, P7700 and P7800 store them in the upper bits of 16, and are given
   so. It decodes the NEF files of the Coolpix E5400, E5700, E8400 and E8800
   too. The tags of the P6000 and the E5700 give a pattern that is one row off.
-  `Mosaic::pattern` gives that of the samples.
+  `Mosaic::pattern` gives that of the samples. Seven of the bodies record a
+  black level, on the scale of the samples, and all but the E5700 their gains.
 - `CameraFile::read_raw_image` decodes Sony's lossless compressed raw data at
   its full size, which 13 of Sony's bodies are known to write, the ILCE-1 the
   first. The image

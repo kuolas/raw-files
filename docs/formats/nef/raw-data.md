@@ -1239,8 +1239,25 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
 - **Masked pixels.** NEFs are not known to carry usable optical-black
   margins; the per-body width trims in dcraw cut unusable columns, not
   calibrated black. **[I]**
-- **Coolpix.** See [Per-body quirks](#per-body-quirks) for the P7000-class
-  black of 255.
+- **Compact cameras.** None writes 0x003D. Seven files record one number in tag 0x0014
+  ([its places](makernote-and-metadata.md#the-compact-cameras-0x0014)): **[F]**
+
+  | Body | Recorded | Lowest sample in a thousand, darkest and brightest place |
+  |---|---|---|
+  | B700 (1621) | 200 | 198, 200 |
+  | P950 (3806) | 200 | 213, 225 |
+  | P1000 (3381) | 200 | 214, 225 |
+  | P1100 (7689) | 200 | 248, 289 |
+  | P7000 (598) | 0 | 0, 0 |
+  | P7100 (585) | 0 | 1, 5 |
+  | A1000 (4337) | 0 | 1, 1 |
+
+  - **Its unit is that of the 12-bit samples**, where 0x003D's is that of 14 bits.
+    A quarter of 200 would lie far below every sample of the first four. **[F]**
+  - The P330's, P340's, P7700's and P7800's samples start near 200 too, at 214,
+    206, 217 and 201 of 12 bits. I found no tag that records a level. The
+    E-series and the P6000 record none that is known. raw-files gives none for
+    these bodies.
 
 ### White level
 
@@ -1332,7 +1349,7 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
 ### White balance
 
 White balance is in MakerNote 0x000C, in the encrypted 0x0097 and, on
-Coolpix bodies, in the 0x0014 block; see
+the compact cameras, in 0x0014; see
 [makernote-and-metadata.md](makernote-and-metadata.md#6-white-balance). In
 sNEF it is already applied to the data. [21] **[S]** The D1 needs the
 scaling described under [Per-body quirks](#per-body-quirks).

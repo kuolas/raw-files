@@ -680,7 +680,9 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   MakerNote (tag 0x003D). The D750, D7200 and D850 and the Z bodies
     ///   do, and the D600, D800 and D7100 do not. The recorded number is on
     ///   the scale of 14-bit samples, whatever the file's depth. So in a file
-    ///   of 12 bits, the level to develop with is a quarter of it.
+    ///   of 12 bits, the level to develop with is a quarter of it. Seven compact
+    ///   cameras, such as the Coolpix P950, record one number for the whole grid
+    ///   (tag 0x0014), on the samples' own scale.
     /// - **The black level of a Sony file**, from Sony's encrypted directory,
     ///   which is read here and never when a file is opened.
     ///   [`entries`](Self::entries) does not list that directory. The DSLR-A100
@@ -696,9 +698,11 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - **The gains of the white balance as shot**, of nearly every body.
     ///   Nikon's come from the MakerNote's WB_RBLevels (tag 0x000C), or from
     ///   its ColorBalance (0x0097) on the D100, D2H, D50, D70 and D70s, which
-    ///   write no WB_RBLevels. Sony's come from the encrypted directory, and the
-    ///   DSLR-A100's from a block that IFD0 points at. The D1 gives none: its
-    ///   picture was not made with the numbers it records.
+    ///   write no WB_RBLevels. Those of six compact cameras, such as the
+    ///   Coolpix P7000, come from tag 0x0014. The E5700 gives none. Sony's
+    ///   come from the encrypted directory, and the DSLR-A100's from a block
+    ///   that IFD0 points at. The D1 gives none: its picture was not made with
+    ///   the numbers it records.
     ///
     /// A value that is damaged or out of range is `None`, and costs nothing
     /// else.
