@@ -14,6 +14,7 @@ use crate::containers::tiff::Link;
 use crate::containers::tiff::tags::{STRIP_OFFSETS, TILE_OFFSETS};
 use crate::error::Result;
 use crate::formats::preview_finder::{CFA, YCBCR};
+use crate::formats::raw_decoder::packed::Packing;
 use crate::formats::raw_decoder::strips::Strips;
 use crate::formats::raw_decoder::{Layout, RawDirectory, UNCOMPRESSED, rules};
 use crate::io::{ByteOrder, Source};
@@ -89,7 +90,7 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
     } else if twice == area * 2 {
         Layout::SonyBlocks
     } else if twice == area * 3 {
-        Layout::SonyPacked12
+        Layout::Packed(Packing::TwelveBits(ByteOrder::Little))
     } else if twice == area * 4 {
         // The size of 16-bit words, which no file has under this
         // Compression.

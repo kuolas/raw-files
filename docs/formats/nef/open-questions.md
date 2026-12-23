@@ -132,12 +132,16 @@ checked.
 
 ### Raw data
 
-- **The samples inside each layout.** Two layouts are answered, by decoded
-  files that equal LibRaw's output: 14 bits in 16-bit words, on 16 files
-  ([raw-data.md](raw-data.md#14-bit-samples-in-16-bit-words)), and Huffman
-  data, on 192 ([raw-data.md](raw-data.md#how-it-was-checked)) **[F]**. For
-  the packed layouts, a decoded strip must confirm the nibble and word
-  order ([raw-data.md](raw-data.md#telling-the-layouts-apart)).
+- **The samples inside each layout.** Decoded files that equal LibRaw's
+  output answer three kinds: **[F]**
+  - 14 bits in 16-bit words, on 16 files
+    ([raw-data.md](raw-data.md#14-bit-samples-in-16-bit-words));
+  - packed samples of 12 and 14 bits, on the 33 of DSLRs and Z bodies
+    ([raw-data.md](raw-data.md#packed-samples));
+  - Huffman data, on 192 ([raw-data.md](raw-data.md#how-it-was-checked)).
+
+  The sNEF and most Coolpix layouts are open
+  ([raw-data.md](raw-data.md#uncompressed-and-packed-layouts)).
 - **Ten Huffman codes.** No file of 192 public ones and 63 of mine uses
   them, so what they mean is dcraw's word alone. A file whose raw data
   raw-files reports as cut off at one of them would settle that code
@@ -146,8 +150,8 @@ checked.
 - **What the 2110 bytes hold** before the seeds of the compressed D1X file
   1785, and what the 0x008C blocks that start with 0x49 hold
   ([raw-data.md](raw-data.md#the-0x008c-block)).
-- **NEFCompression 5.** Which bodies write it, and whether it is the
-  striped 12-bit layout. None of the 289 public files holds it.
+- **NEFCompression 5.** Which bodies write it, and how their samples lie.
+  None of the 289 public files holds it.
 - **The byte order of 0x0051.** Which order the sources mean for its value
   on a big-endian MakerNote. All 59 public files that hold it are
   little-endian.

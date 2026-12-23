@@ -4,7 +4,7 @@
 //! `every_sony_samples_raw_data_reads_or_is_refused` checks them.
 
 use crate::support::samples::refusals::{
-    ARW_1, ARW_6, DSLR_A100, ENCRYPTED, FOUR_SAMPLES, PACKED_12, SONY_LOSSLESS, SONY_LOSSLESS_YCBCR,
+    ARW_1, ARW_6, DSLR_A100, ENCRYPTED, FOUR_SAMPLES, SONY_LOSSLESS, SONY_LOSSLESS_YCBCR,
 };
 use crate::support::samples::{Raw, SampleMosaic, SampleRaw};
 
@@ -313,7 +313,18 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 5858
     SampleRaw {
         file: "sony-dslr-a900.arw",
-        raw: Raw::Unsupported(PACKED_12),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6080, 4048),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: Some(([128.0, 128.0, 128.0, 128.0], [512.0, 512.0, 512.0, 512.0])),
+            white_level: None,
+            measured: None,
+            gains: Some([2.625, 1.0, 1.4804688]),
+            hash: 0x2dc2_490e_60c6_f3b6,
+            damage: None,
+        }),
     },
     // raw.pixls.us 6736
     SampleRaw {

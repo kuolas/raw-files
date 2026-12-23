@@ -76,9 +76,8 @@ fn a_picture_holds_no_raw_data() {
 fn a_nikon_layout_that_is_not_decoded_is_refused_by_its_name() {
     // The compression, the size of the strip and the name.
     for (compression, len, name) in [
-        (34713, 20 * 4 * 3 / 2, "12-bit samples in 1.5 bytes each"),
         (1, 20 * 4 * 3 / 2, "12-bit samples in 1.5 bytes each"),
-        (34713, 48 * 4, "14-bit samples in rows padded to 16 bytes"),
+        (1, 48 * 4, "14-bit samples in rows padded to 16 bytes"),
         (34713, 48 * 4 * 3, "three frames of packed 14-bit samples"),
         (34713, 20 * 4 * 3, "a small raw in YCbCr"),
         (
@@ -152,7 +151,6 @@ fn a_film_scanners_pixels_are_no_small_raw() {
 fn a_sony_layout_that_is_not_decoded_is_refused_by_its_name() {
     for (compression, len, name) in [
         (32766, 50, "compressed as ARW 6.0"),
-        (32767, 20 * 4 * 3 / 2, "12-bit samples in 1.5 bytes each"),
         (32767, 101, "compressed as in the first ARW files"),
         (32767, 20 * 4 * 2, "in a layout raw-files does not know"),
         (1, 20 * 4, "in a layout raw-files does not know"),

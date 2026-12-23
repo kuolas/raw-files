@@ -34,15 +34,18 @@ the repository. It read each file's raw IFD, the first four bytes
 of its raw data, and the MakerNote's compression, size and black level
 tags. "The 289 files" below are these. A count of my own files says so.
 
-**What was decoded.** Two layouts were, of 208 of the 289 files:
+**What was decoded.** Three kinds of layout were, of 241 of the 289 files:
 
 - the [14-bit samples in 16-bit words](#14-bit-samples-in-16-bit-words)
   of 16 files;
+- the [packed samples](#packed-samples) of 12 and 14 bits of 33;
 - the [Huffman scheme](#the-huffman-scheme) of 192.
 
 I compared every sample with what LibRaw 0.22.3's `unprocessed_raw` writes
-for the same file, run by hand as a program. For every other layout, a
-fact about the samples themselves still rests on the sources.
+for the same file, run by hand as a program. A script of mine read two
+Coolpix files too, the P340's (619) and the P1100's (7689), and compared
+them so. For every other layout, a fact about the samples themselves still
+rests on the sources.
 
 **License hygiene.** The decoders read for this page are under dcraw's own
 license, LGPL-2.1 or CDDL-1.0 (LibRaw), and LGPL-2.1 (rawspeed, rawler,
@@ -173,12 +176,12 @@ each value, and in which tag, is in
 | 2 | Uncompressed | 12-bit packed with pad bytes | D100, whose Compression says 34713 | **[F]** |
 | 3 | Lossless | Huffman, lossless tables, identity curve | 38 bodies, the D3, the D300 and all 14 Z bodies among them | **[S]** layout, **[F]** bodies |
 | 4 | Lossy (type 2) | Huffman, sparse curve, optional split | 51 bodies: DSLRs from the D3 and D300 on, the Coolpix A, the Nikon 1 bodies, and the Z 5, Z 6, Z 6II, Z 7 and Z 7II | **[S]** layout, **[F]** bodies |
-| 5 | Striped packed 12 bits | several strips of 12-bit packed data | none | **[S]** label, **[I]** layout |
-| 6 | Uncompressed (reduced to 12 bit) | 12-bit packed in one strip | D4S, D6, D500, D810, D850, Z 6, Z 6II, Z 7, Z 7II, Z fc | **[F]** size and bodies |
+| 5 | Striped packed 12 bits | not known | none | **[S]** label |
+| 6 | Uncompressed (reduced to 12 bit) | 12-bit packed in one strip | D4S, D6, D500, D810, D850, Z 6, Z 6II, Z 7, Z 7II, Z fc | **[F]** |
 | 7 | Unpacked 12 bits (padded to 16) | 16-bit words | Coolpix P330, P7700, P7800 | **[F]** size and bodies |
 | 8 | Small | sNEF YCbCr, 3 bytes per pixel | D4S, D810 | **[F]** size and bodies |
 | 9 | Packed 12 bits (2 pixels in 3 bytes) | 12-bit packed | Coolpix P340 | **[F]** size and body |
-| 10 | Packed 14 bits (4 pixels in 7 bytes) | 14-bit packed, rows padded | D6, Z 6, Z 6II, Z 7, Z 7II, Z fc | **[F]** size and bodies |
+| 10 | Packed 14 bits (4 pixels in 7 bytes) | 14-bit packed, rows padded | D6, Z 6, Z 6II, Z 7, Z 7II, Z fc | **[F]** |
 | 13 | High Efficiency | JPEG XS based | Z 8, Z 9, Z f, Z50II, Z5II, Z6III | **[S]** codec, **[F]** bodies |
 | 14 | High Efficiency\* | JPEG XS based | the same six | **[S]** codec, **[F]** bodies |
 
@@ -216,13 +219,12 @@ bytes and its size tell the layouts apart: [1][3][4][5][11] **[S]**
 |---|---|---|
 | starts with `FF 10 FF 50` | HE/HE\* (JPEG XS); see [HE and HE\*](#he-and-he) | 28, of six bodies |
 | B = ⌈W/10⌉ · 16 · H | 12-bit packed with a pad byte after every 10 pixels | 1: D100 (2996) |
-| 2B = 3 · W · H | 12-bit data at 1.5 bytes per pixel, of three layouts (below) | 32: 16 in one strip, 16 in many |
+| 2B = 3 · W · H | 12-bit data at 1.5 bytes per pixel, of more than one layout (below) | 32: 16 in one strip, 16 in many |
 | B = ceil16(⌈3W/2⌉) · H, where ⌈3W/2⌉ is not a multiple of 16 | 12-bit packed, rows padded to 16 bytes | 3: D6 (4724), Z 6 (3583), Z 6II (4165) |
 | B = 3 · W · H | sNEF, 3 bytes per pixel | 2: D4S (2227), D810 (2036); also a [scanner file](#scanner-files) |
 | B = 2 · W · H | one sample per 16-bit word | 20: 9 in one strip, 11 in many |
 | B = ceil16(⌈14W/8⌉) · H | 14-bit packed, rows padded to 16 bytes | 6: D6 (4717), Z 6 (3580), Z 6II (4162), Z 7 (2788), Z 7II (4217), Z fc (8566) |
 | B = 3 · ceil16(⌈14W/8⌉) · H | three 14-bit packed frames of a pixel-shift merge (Z bodies and the D6) | none |
-| several strips, each full strip with 2 · B_strip = 3 · rows · W | striped 12-bit packed | the 16 in many strips of the third row |
 | none of these sizes, Compression 34713 | Huffman | 192, of 75 bodies |
 
 where ceil16(x) rounds x up to a multiple of 16. For a file in many
@@ -236,26 +238,35 @@ Four files of Compression 1 fit no row: **[F]**
 
 Notes on the rows:
 
-- **1.5 bytes per pixel is not one layout.** Plain packed data, 32-bit
-  words and interlaced fields all have that size (see
+- **1.5 bytes per pixel is not one layout.** Packed data in two orders,
+  32-bit words and interlaced fields all have that size (see
   [Uncompressed and packed layouts](#uncompressed-and-packed-layouts)).
-  Eight Coolpix files of Compression 1 have it, with no NEFCompression to
-  help: **[F]**
+  Eight little-endian Coolpix files of Compression 1 have it, with no
+  NEFCompression to help: **[F]**
   - the sources give interlaced fields for the E5400 (212), E5700 (4456),
     E8400 (2082) and E8800 (2769);
   - they give 32-bit words for the B700 (1621), P950 (3806) and P1000
     (3381);
-  - none was read for the P1100 (7689), so its layout is not known.
+  - the P1100 (7689) has 32-bit words too. Read so, all its samples equal
+    LibRaw's. Read as packed samples in either order, they are noise.
 - **The D100's padded layout is tagged as compressed**: TIFF Compression
   34713 over packed data. [1][11] **[S]** See
   [Per-body quirks](#per-body-quirks).
 - **Uncompressed rows may carry padding** of up to 15 bytes, so that a
   row's bytes exceed W · BitsPerSample / 8 by less than 16. [11] **[S]**
-- **The nibble order of 12-bit packed data** depends on the body: under
-  Compression 34713 it is little-endian on bodies whose Model starts
-  "NIKON" (DSLRs, Z bodies and Nikon 1), and big-endian on "COOLPIX" and
-  "E" models; under Compression 1 it is big-endian. [1] **[S]** See
-  [Uncompressed and packed layouts](#uncompressed-and-packed-layouts).
+- **The order of the bits in packed data** follows from no tag alone. It is
+  little-endian on the 16 files of DSLRs and Z bodies that are
+  little-endian and say Compression 34713. It is big-endian on the 16 that
+  are big-endian and say 1, and on the D100's, which is big-endian and says
+  34713. **[F]** The files do not show which of the two it follows, so
+  raw-files asks for both.
+- **The Model tells the P340 apart.** Its file (619) has the byte order,
+  the Compression, the BitsPerSample and the size rule of the D850's, and
+  packs its samples big-endian. **[F]** So raw-files reads packed samples
+  only where the Model starts with "NIKON ", in capitals and with its
+  blank. Those of all 270 files of DSLRs, Z bodies and Nikon 1 bodies do.
+  **[F]** NEFCompression tells them apart too, 9 against 6. But it is in
+  the MakerNote, and a damaged MakerNote would then cost the samples.
 - **One sample per 16-bit word**, under Compression 34713, is read
   big-endian by dcraw. [1] **[S]**
 - **The pixel-shift row** is LibRaw's reading alone: it reads a strip
@@ -266,7 +277,9 @@ Notes on the rows:
 NEFCompression is 13 or 14, and on no other. All 28 carry TIFF
 Compression 34713, as the Huffman files do. The sizes of the other rows
 are the files' own, where the table names files. **[F]** How the samples
-lie inside a layout is confirmed for 16-bit words and for Huffman data.
+lie inside a layout is confirmed for 16-bit words, for the packed samples
+of DSLRs and Z bodies, and for Huffman data. So it is on two Coolpix files,
+the P340's and the P1100's.
 For the others it comes from other programs' source, and waits for a
 decoded sample before it is coded (see
 [open-questions.md](open-questions.md#2-facts-to-establish-from-sample-files)).
@@ -275,9 +288,8 @@ decoded sample before it is coded (see
 
 - **Sizes that fit two layouts.** The formulas can coincide for some W
   and H. **[I]** On such a file dcraw and LibRaw read the D100 pad
-  layout, and rawspeed reads uncompressed data. [1][4][11] **[S]** Only
-  the 16 12-bit files in many strips fit two rows of the table: 1.5 bytes
-  per pixel and striped. **[F]**
+  layout, and rawspeed reads uncompressed data. [1][4][11] **[S]** No file
+  fits two rows of the table. **[F]**
 - **HE files.** LibRaw looks for the JPEG XS markers only on four models
   and only in a raw IFD of one strip, and reads other HE files as Huffman
   data. [4][31] **[S]** See [HE and HE\*](#he-and-he).
@@ -748,19 +760,18 @@ image: [2][20]
 
 ## Uncompressed and packed layouts
 
-Bit formulas below use bytes `b0, b1, …` in file order. Two 12-bit nibble
-orders exist; never assume one without evidence. [1][3][11][14]
+Bit formulas below use bytes `b0, b1, …` in file order. Two orders of
+12-bit samples exist; never assume one without evidence. **[F]**
 
 | Layout | Pixel formula | Row stride | Bodies | Conf. |
 |---|---|---|---|---|
-| 12-bit packed, big-endian | `p0 = b0<<4 \| b1>>4`, `p1 = (b1&15)<<8 \| b2` | 1.5 W | the 16 big-endian DSLRs of [Many strips](#many-strips) | **[S]**; stride and bodies **[F]** |
-| 12-bit packed, little-endian | `p0 = b0 \| (b1&15)<<8`, `p1 = b1>>4 \| b2<<4` | 1.5 W on the D4S, D500, D810, D850, Z 7, Z 7II and Z fc; ceil16(1.5 W) on the D6, Z 6 and Z 6II | the ten bodies of NEFCompression 6 | **[S]**; stride and bodies **[F]** |
-| 12-bit with pad byte | big-endian as above; a zero pad byte after every 15 data bytes (10 pixels) | 16 per 10 pixels | D100 **[S]**; TIFF Compression 32769 (generic in dcraw) | **[S]** for the layout |
+| 12-bit packed, big-endian | `p0 = b0<<4 \| b1>>4`, `p1 = (b1&15)<<8 \| b2` | 1.5 W | the 16 big-endian DSLRs of [Many strips](#many-strips); Coolpix P340 (619) | **[F]** |
+| 12-bit packed, little-endian | `p0 = b0 \| (b1&15)<<8`, `p1 = b1>>4 \| b2<<4` | 1.5 W on the D4S, D500, D810, D850, Z 7, Z 7II and Z fc; ceil16(1.5 W) on the D6, Z 6 and Z 6II | the ten bodies of NEFCompression 6 | **[F]** |
+| 12-bit with pad byte | big-endian as above; a zero pad byte after every 15 data bytes (10 pixels) | 16 per 10 pixels | D100 (2996) **[F]**; TIFF Compression 32769 (generic in dcraw) **[S]** | **[F]** for the D100 |
 | 14-bit in 16-bit words | one u16 per pixel in the TIFF byte order | 2 W | big-endian, in many strips: D3, D3S, D3X, D4, D300, D300S, D700, D800, D800E, D5100, Df; little-endian, in one: D4S, D5, D500, D810, D850 | **[F]** |
-| 14-bit packed | 7 bytes as a 56-bit little-endian integer G; pixel n = `(G >> 14n) & 0x3FFF`, n = 0..3 | ceil16(⌈14W/8⌉) | D6, Z 6, Z 6II, Z 7, Z 7II, Z fc (NEFCompression 10) | **[S]**; stride and bodies **[F]** |
-| 12-bit in 32-bit words | 32-bit little-endian words, 12-bit fields taken from the most significant end | from W | Coolpix NRW: P6000, P7000, P7100, B700, P950, P1000 | **[S]** |
+| 14-bit packed | 7 bytes as a 56-bit little-endian integer G; pixel n = `(G >> 14n) & 0x3FFF`, n = 0..3 | ceil16(⌈14W/8⌉) | D6, Z 6, Z 6II, Z 7, Z 7II, Z fc (NEFCompression 10) | **[F]** |
+| 12-bit in 32-bit words | 32-bit little-endian words, 12-bit fields taken from the most significant end | from W | Coolpix NRW: P6000, P7000, P7100, B700, P950, P1000 **[S]**; P1100 (7689) **[F]** | **[F]** on the P1100 |
 | 12-bit in 16-bit words | one u16 per pixel, 12 significant bits | 2 W | Coolpix P330, P7700, P7800, A1000 | **[S]**; stride and bodies **[F]** |
-| 12-bit packed, nibble order not settled | see [Telling the layouts apart](#telling-the-layouts-apart) | 1.5 W | Coolpix P340 (619) | stride and body **[F]** |
 | interlaced fields | 12-bit big-endian packed; all even rows, then all odd rows | 1.5 W | Coolpix E5000, E5400, E5700, E8400, E8800 | **[S]** |
 | sNEF | see [Small NEF](#small-nef-snef) | 3 W | D4S, D810 RAW S | **[S]** |
 
@@ -771,17 +782,11 @@ Notes:
   [11][14] **[S]**
 - **Little-endian 12-bit.** LibRaw reads rows padded to a multiple of 16
   bytes, ceil16(⌈3W/2⌉), and refuses rows under 2000 or over 64000 bytes.
-  [3] **[S]** Not every file pads them. The D810's file 2035 has rows of
-  11,070 bytes, and the D4S's file 2222 of 7,404, neither a multiple of 16.
-  The strip's size tells which it is. **[F]** dcraw reads the same nibble
-  order from unpadded rows of "NIKON …" bodies (see [Telling the layouts
-  apart](#telling-the-layouts-apart)). [1] **[S]**, equivalence **[I]**
-  RawTherapee added the Z 7 12-bit case in 2018. [28] **[S]** rawler reads
-  this layout in a little-endian file with under 16 bytes of padding per
-  row. [14] **[S]** LibRaw's out-of-bounds read CVE-2026-5342 was in its
-  reading of this layout, fixed in 0.22.1. [32] **[P]**
-- **Pad byte.** Each pad byte is zero; dcraw reports an error otherwise.
-  [1] **[S]**
+  [3] **[S]** rawler reads this layout in a little-endian file with under
+  16 bytes of padding per row. [14] **[S]** LibRaw's out-of-bounds read
+  CVE-2026-5342 was in its reading of this layout, fixed in 0.22.1. [32]
+  **[P]**
+- **Pad byte.** dcraw reports an error when one is not zero. [1] **[S]**
 - **14-bit in 16-bit words.** See
   [below](#14-bit-samples-in-16-bit-words). A Z 7II uncompressed file is about 84 MB against 97 MB for
   a D850, because the D850 does not pack. [29] **[S]**
@@ -794,10 +799,35 @@ Notes:
 - **Z 9 and later.** rawspeed lists only 14-bit compressed modes for the
   Z 9, Z 8, Z f and Z 6III; they have no uncompressed layout. [13] **[S]**
 - **The Z 6 and Z 7 TIFF byte order** is little-endian, on all eight files
-  of each body. **[F]** The 12-bit packing is little-endian whatever the
-  header says. [3][1] **[I]**
+  of each body, and so is their packed data. **[F]**
 - **P7800.** rawler notes the file is little-endian while the data is
   big-endian. [14] **[S]**
+
+### Packed samples
+
+33 NEF files of DSLRs and Z bodies hold packed samples of 12 or 14 bits.
+I read each on 23 December 2026 with a script of my own, once in each
+order the sources name: **[F]**
+
+| Files | Bodies | Bits, first | Rows |
+|---|---|---|---|
+| 16 | the 12-bit ones of [Many strips](#many-strips) | 12, the most significant | 1.5 W |
+| 1 | D100 (2996) | 12, the most significant | 16 bytes for 10 samples |
+| 7 | D4S (2222), D500 (2508), D810 (2035), D850 (1838), Z 7 (2791), Z 7II (4218), Z fc (8563) | 12, the least significant | 1.5 W |
+| 3 | D6 (4724), Z 6 (3583), Z 6II (4165) | 12, the least significant | 1.5 W, padded to 16 bytes |
+| 6 | D6 (4717), Z 6 (3580), Z 6II (4162), Z 7 (2788), Z 7II (4217), Z fc (8566) | 14, the least significant | 1.75 W, padded to 16 bytes |
+
+- **The order is certain.** Read so, every sample of the 33 files equals
+  LibRaw's. In any other order, over 96% of the samples differ from it. Two
+  neighbors of one color then differ by 2.7 to 343 times as much on average.
+  raw-files decodes them all, with the same result. **[F]**
+- **The padding is zero.** It is 8 bytes a row on the three padded files of
+  12 bits, and 4, 8 or 12 on the six of 14. So are the 615,296 pad bytes of
+  the D100's file. **[F]** raw-files does not look at them, since they hold
+  no sample.
+- **Every width is even**, and a multiple of 4 on the files of 14 bits.
+  **[F]** So no file shows how a row with no padding would end at an odd
+  width.
 
 ### 14-bit samples in 16-bit words
 
@@ -828,7 +858,8 @@ data takes 2 · W · H bytes. **[F]**
 strips, each under TIFF Compression 1 and with no NEFCompression. Every
 strip but the last holds RowsPerStrip rows, 4 to 20, with no padding. The
 last holds the rows that are left. The strips follow one another in the
-file with no gap. **[F]**
+file with no gap. **[F]** They need not in a hostile file, so honor each
+strip's offset. **[I]**
 
 | Strips | 12-bit packed, 1.5 bytes per pixel | 14 bits in 16-bit words |
 |---|---|---|
@@ -840,17 +871,12 @@ file with no gap. **[F]**
 
 ### Striped 12-bit packed
 
-NEFCompression 5 is probably this layout **[I]**, but no file holds that
-value **[F]**. The 16 12-bit files above have its size too, under
-Compression 1 **[F]**; how their bytes are to be read waits for a decoded
-sample. The sources describe several strips
-(RowsPerStrip < H), each full strip holding exactly `rows · W · 3 / 2`
-bytes. The data are 32-bit little-endian words read from their most
-significant bit, and each row ends in padding bits. [3][4] **[S]** LibRaw
-tells the layout by its size alone and reads each strip from its own
-offset; rawler reads the strips as one block and says this is safe for
-every known model. [3][4][14] **[S]** Strips need not be contiguous in a
-hostile file, so honor each offset. **[I]**
+No file shows this layout. The sources describe 12-bit data in several
+strips as 32-bit little-endian words, read from their most significant
+bit. [3][4] **[S]** The 16 12-bit files above have its size, and read so
+they are noise. **[F]** LibRaw gives their samples as packed, too. **[F]**
+NEFCompression 5 may name the layout **[I]**, and no file holds that
+value. **[F]**
 
 ## Per-body quirks
 
@@ -866,6 +892,18 @@ hostile file, so honor each offset. **[I]**
   [17] **[S]** The one public file, 2996, is packed: Compression 34713,
   NEFCompression 2, 3034 × 2024 and rows of 4,864 bytes, room for 3,040
   pixels. **[F]**
+  - **The six columns past the width.** 3034 to 3036 hold picture. The
+    samples of one color correlate at 0.79 to 0.91 with those two columns to
+    the left, as they do on 3030 to 3033. From 3037 on it is 0.2 at the most.
+    3037 is near zero, and 3038 and 3039 near 190. **[F]** So 3,037 columns are picture,
+    as dcraw's 3 more give.
+  - **raw-files gives the 3,034 of the tag.** They equal the first 3,034 of
+    the 3,040 that LibRaw's `unprocessed_raw` writes. **[F]**
+  - **The size tells it from a compressed one.** The packed data takes 1.60
+    bytes per pixel. The largest of the 108 Huffman files of 12 bits takes
+    1.08, and the largest of the 13 of the D100's kind, lossy type 1, 0.88.
+    **[F]** So raw-files does not look at the pad bytes. No public file is a
+    compressed D100 one.
 - **D1.** Uncompressed. dcraw scales the red and blue white balance
   multipliers (red by 256/527, blue by 256/317); rawspeed carries a
   matching setting, and LibRaw moves them to its analog balance instead.
@@ -888,8 +926,8 @@ hostile file, so honor each offset. **[I]**
 - **Coolpix NRW** (P6000, P7000, P7100, B700, P950, P1000). 12-bit in 32-bit
   words. dcraw and LibRaw set black to 255 on P7000-class bodies at
   ISO 400 and above. [7][13] **[S]**
-- **Coolpix P340.** Its file 619 has 1.5 bytes per pixel, so it is 12-bit
-  packed. **[F]**
+- **Coolpix P340.** Its file 619 is 12-bit packed, big-endian in a
+  little-endian file. Read so, every sample equals LibRaw's. **[F]**
 - **Coolpix P330, P7700, P7800, A1000.** 12 bits in 16-bit words; LibRaw
   sets the maximum to 65504 for the P7700 and P7800. [7][13] **[S]** The
   P7800 has a little-endian file with big-endian data. [14] **[S]**
@@ -1073,8 +1111,9 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
   bodies other than Coolpix. [5][6] **[S]** The value does not follow the
   bit depth: the 20 bodies with files of both depths write the same one at
   12 and at 14 bits. **[F]**
-- **The unit is confirmed on the samples.** I decoded the 113 files whose
-  layout raw-files reads and that hold the tag, 56 of 12 bits and 57 of 14.
+- **The unit is confirmed on the samples.** I decoded the 113 files of
+  16-bit words and of Huffman data that hold the tag, 56 of 12 bits and 57
+  of 14.
   In each picture I took the level that one sample in a thousand lies at or
   below, for the darkest place of the 2 × 2 tile. **[F]**
   - It lies within 10% below and 25% above the scaled level on 53 of the
@@ -1289,14 +1328,13 @@ For the raw sensor data capability: **[I]**
 
 These are also tracked in [open-questions.md](open-questions.md).
 
-- **The samples inside each layout** but 16-bit words and Huffman data,
-  which no file has confirmed yet.
+- **The samples of the sNEF and of the Coolpix layouts** but the P340's
+  and the P1100's, which no file has confirmed yet.
 - **Ten Huffman codes** that no file uses
   ([above](#what-each-code-means)).
 - **The D1H's version bytes**, and what the 2110 bytes of the D1X's block
   and the 0x008C blocks that start with 0x49 hold.
-- **NEFCompression 5**: which bodies write it, and whether it is the
-  striped layout LibRaw decodes.
+- **NEFCompression 5**: which bodies write it, and how their samples lie.
 - **The byte order of 0x0051** on a big-endian MakerNote, which no file has.
 - **Medium and small raws**: whether the Z 9 writes them.
 - **Lossless debut**: whether lossless compression first appeared on the

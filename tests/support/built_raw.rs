@@ -87,6 +87,8 @@ pub struct RawFile {
     pub knots: Option<[u16; 4]>,
     /// The ISO, in the Exif IFD.
     pub iso: Option<u16>,
+    /// Compression, where the fields above do not say it.
+    pub compression: Option<u16>,
 }
 
 impl RawFile {
@@ -104,6 +106,7 @@ impl RawFile {
             encrypted: None,
             knots: None,
             iso: None,
+            compression: None,
         }
     }
 
@@ -137,6 +140,7 @@ impl RawFile {
             encrypted: None,
             knots: None,
             iso: None,
+            compression: None,
         }
     }
 
@@ -219,13 +223,14 @@ impl RawFile {
 
         // The last strip first in the file.
         let mut offsets = vec![0; self.strips.len()];
-        let (mut at, compression) = if !self.blocks.is_empty() {
+        let (mut at, mut compression) = if !self.blocks.is_empty() {
             (COMPRESSED_AT, 34713)
         } else if self.knots.is_some() {
             (STRIPS_AT, 32767)
         } else {
             (STRIPS_AT, 1)
         };
+        compression = self.compression.unwrap_or(compression);
         for (offset, strip) in offsets.iter_mut().zip(&self.strips).rev() {
             builder.blob_at(at, strip);
             *offset = u32::try_from(at).unwrap();

@@ -794,8 +794,8 @@ changes that, since both keep gray gray. I measured it on 22 December 2026:
   to 8 at most.
 - The raw means of the same blocks have the black level removed. The gain
   is the median over the gray blocks.
-- raw-files decoded the raw data where it reads the layout. For eight files
-  it does not, LibRaw's `unprocessed_raw` did, run as a program: the D1's
+- raw-files decoded the raw data where it read the layout that day. For
+  eight files LibRaw's `unprocessed_raw` did, run as a program: the D1's
   (201), D1H's (5364), D1X's 1786, D2H's 5632, D2Hs's (2852) and D100's
   (2996), and the Z fc's 8563 and 8566.
 - The D1's file holds no JPEG. Its small RGB picture stands in, without its

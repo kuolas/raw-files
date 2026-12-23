@@ -152,8 +152,11 @@ fn each_file_counts_under_one_outcome() {
     let sound = words([1; 16]);
     let mut high = [1; 16];
     high[15] = 0xFF;
-    // 1.5 bytes a sample, a layout that is not decoded.
-    let packed = RawFile::nikon(Order::Big, (4, 2), vec![vec![0; 12]]);
+    // 1.5 bytes a sample in a compact camera's file, which is not decoded.
+    let compact = RawFile {
+        model: "E5700",
+        ..RawFile::nikon(Order::Little, (4, 2), vec![vec![0; 12]])
+    };
     // Two black levels, the second above every sample, and one of the files
     // with gains.
     let leveled = |level, gains: bool| {
@@ -174,7 +177,7 @@ fn each_file_counts_under_one_outcome() {
         &whole[..],
         &white,
         &words(high).build(),
-        &packed.build(),
+        &compact.build(),
         &leveled(600, true),
         &leveled(20000, false),
         // Its strip runs past the end of the file.
