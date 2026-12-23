@@ -2878,8 +2878,11 @@ those come from the Exif tags alone (items 2 and 5): LensSpec adds a
 range the Exif tags lack on two public files only, and is the 35 mm
 equivalent on the RX100 family ([section 9.5](#95-lens)), and ModelID
 waits for a caller who needs it. And the
-image size is the DefaultCrop when it lies inside the stored size, else
-the stored size, without SonyCrop or 0x7038 (item 3). Text is also
+image size is the DefaultCrop when it lies inside the raw size, else the raw
+size, without SonyCrop (item 3). The raw size is the stored one, but for
+lossless tiles, where it is 0x7038's
+([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+Text is also
 trimmed of spaces at both ends, not only trailing ones as in
 [section 9.3](#93-make-model-and-modelid), and a value over 255 bytes is taken
 for damage.

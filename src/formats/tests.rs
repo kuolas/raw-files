@@ -1026,6 +1026,7 @@ fn a_tiff_based_file_is_read_in_the_order_of_its_steps() {
         &tree,
         &limits,
         Some(private_in_the_fifth_block),
+        None,
         raw_decoder::Maker::sony,
     )
     .unwrap();

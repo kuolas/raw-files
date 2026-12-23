@@ -6,7 +6,8 @@
 //!
 //! 16-bit words are decoded in either byte order, from one strip or from
 //! several, with the pattern and the place of the picture. A word out of
-//! range is limited and counted. A file with no raw data gives none. Raw
+//! range is limited and counted. Sony's lossless tiles have the size Sony
+//! records. A file with no raw data gives none. Raw
 //! data in a layout that is not decoded is refused by the layout's name, and
 //! raw data that contradicts the file is malformed. Neither costs the file
 //! anything else.
@@ -19,8 +20,8 @@ use raw_files::{
 };
 use support::built_raw::{
     BITS_PER_SAMPLE, CFA_PATTERN, CFA_REPEAT_PATTERN_DIM, COMPRESSION, IMAGE_LENGTH, IMAGE_WIDTH,
-    MadeBy, PHOTOMETRIC_INTERPRETATION, RawFile, SAMPLES_PER_PIXEL, STRIP_BYTE_COUNTS,
-    STRIP_OFFSETS, TILE_OFFSETS, words,
+    MadeBy, PHOTOMETRIC_INTERPRETATION, RAW_IMAGE_SIZE, RawFile, SAMPLES_PER_PIXEL,
+    STRIP_BYTE_COUNTS, STRIP_OFFSETS, TILE_OFFSETS, words,
 };
 use support::tiff_builder::{IfdId, ORDERS, Order, RawValue, TiffBuilder};
 
@@ -269,6 +270,123 @@ fn a_limit_that_hides_the_raw_directory_is_named_as_one() {
     let error = file.unwrap().read_raw_image().expect_err("no image");
     assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{error}");
     assert!(error.offset().is_some());
+}
+
+/// The raw size and the image size of a file of `made_by` whose ImageWidth and
+/// ImageLength are 1024 and 512, in tiles of lossless JPEG with a color filter
+/// array, once `change` has changed its raw directory.
+fn sizes_in_tiles(
+    made_by: MadeBy,
+    change: impl FnOnce(&mut TiffBuilder, IfdId),
+) -> (Option<Size>, Option<Size>) {
+    let file = RawFile {
+        size: (1024, 512),
+        compression: Some(7),
+        ..sized(made_by, 16)
+    };
+    let bytes = file.build_with(|builder, raw| {
+        builder.long(raw, TILE_OFFSETS, &[2048, 2048]);
+        change(builder, raw);
+    });
+    let file = CameraFile::from_bytes(&bytes).unwrap();
+    (file.metadata().raw_size(), file.metadata().image_size())
+}
+
+#[test]
+fn lossless_tiles_have_the_size_sony_records_without_their_padding() {
+    let size = |width, height| Some(Size { width, height });
+    let raw_size = |recorded: [u32; 2]| {
+        sizes_in_tiles(SONY, |builder, raw| {
+            builder.long(raw, RAW_IMAGE_SIZE, &recorded);
+        })
+        .0
+    };
+    assert_eq!(raw_size([520, 510]), size(520, 510));
+    assert_eq!(raw_size([513, 1]), size(513, 1));
+    assert_eq!(raw_size([1024, 512]), size(1024, 512));
+    // Not the size that the tiles are for: a tile fewer, more than they hold,
+    // none and one that no number of tiles holds.
+    for recorded in [
+        [512, 510],
+        [1025, 510],
+        [520, 513],
+        [0, 510],
+        [520, 0],
+        [u32::MAX, 510],
+        [520, u32::MAX],
+    ] {
+        assert_eq!(raw_size(recorded), size(1024, 512), "{recorded:?}");
+    }
+
+    // The medium and small raws, of three samples a pixel.
+    let (ycbcr, _) = sizes_in_tiles(SONY, |builder, raw| {
+        builder
+            .remove(raw, PHOTOMETRIC_INTERPRETATION)
+            .remove(raw, SAMPLES_PER_PIXEL)
+            .short(raw, PHOTOMETRIC_INTERPRETATION, &[6])
+            .short(raw, SAMPLES_PER_PIXEL, &[3])
+            .long(raw, RAW_IMAGE_SIZE, &[520, 510]);
+    });
+    assert_eq!(ycbcr, size(520, 510));
+}
+
+#[test]
+fn a_picture_past_the_size_sony_records_is_not_trusted() {
+    let size = |width, height| Some(Size { width, height });
+    for (crop, image_size) in [([512, 500], size(512, 500)), ([513, 500], size(520, 510))] {
+        let sizes = sizes_in_tiles(SONY, |builder, raw| {
+            builder
+                .long(raw, RAW_IMAGE_SIZE, &[520, 510])
+                .long(raw, 0xC61F, &[8, 4])
+                .long(raw, 0xC620, &crop);
+        });
+        assert_eq!(sizes, (size(520, 510), image_size), "{crop:?}");
+    }
+}
+
+#[test]
+fn only_lossless_tiles_of_sony_have_a_size_of_their_own() {
+    type Change = fn(&mut TiffBuilder, IfdId);
+    let stored = Some(Size {
+        width: 1024,
+        height: 512,
+    });
+    let cases: [(&str, MadeBy, Change); 7] = [
+        ("no tag", SONY, |builder, raw| {
+            builder.remove(raw, RAW_IMAGE_SIZE);
+        }),
+        ("SHORTs", SONY, |builder, raw| {
+            builder
+                .remove(raw, RAW_IMAGE_SIZE)
+                .short(raw, RAW_IMAGE_SIZE, &[520, 510]);
+        }),
+        ("three numbers", SONY, |builder, raw| {
+            builder
+                .remove(raw, RAW_IMAGE_SIZE)
+                .long(raw, RAW_IMAGE_SIZE, &[520, 510, 1]);
+        }),
+        ("no tiles", SONY, |builder, raw| {
+            builder.remove(raw, TILE_OFFSETS);
+        }),
+        ("Sony's lossy compression", SONY, |builder, raw| {
+            builder
+                .remove(raw, COMPRESSION)
+                .short(raw, COMPRESSION, &[32767]);
+        }),
+        ("two samples a pixel", SONY, |builder, raw| {
+            builder
+                .remove(raw, SAMPLES_PER_PIXEL)
+                .short(raw, SAMPLES_PER_PIXEL, &[2]);
+        }),
+        ("a NEF", NIKON, |_, _| {}),
+    ];
+    for (what, made_by, change) in cases {
+        let (raw_size, _) = sizes_in_tiles(made_by, |builder, raw| {
+            builder.long(raw, RAW_IMAGE_SIZE, &[520, 510]);
+            change(builder, raw);
+        });
+        assert_eq!(raw_size, stored, "{what}");
+    }
 }
 
 #[test]

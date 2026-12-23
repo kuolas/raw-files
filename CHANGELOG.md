@@ -91,6 +91,14 @@ does. An entry that can break a caller opens with **Breaking:**.
   the cap back. `Mosaic::balanced` takes the limits as an argument, and holds
   its own samples to the same cap.
 
+### Changed
+
+- **Breaking:** `Metadata::raw_size` leaves out the padding of Sony's
+  lossless tiles. It is the size Sony records for the raw data in them, such
+  as 8664 × 5784 on the ILCE-1, where it was 8704 × 6144. `image_size` stays
+  the same where the default crop lies inside that size, as on every file
+  measured.
+
 ### Fixed
 
 - `Metadata::raw_size` is `None` when a Z 6, Z 7 or Z 50 file's raw

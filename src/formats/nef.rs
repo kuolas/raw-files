@@ -108,7 +108,7 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 ///
 /// `Io` when the reader fails.
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
-    parse_tiff::<nikon::MakerNote, R>(src, tree, limits, None, Maker::nikon)
+    parse_tiff::<nikon::MakerNote, R>(src, tree, limits, None, None, Maker::nikon)
 }
 
 #[cfg(test)]

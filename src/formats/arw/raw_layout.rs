@@ -10,13 +10,14 @@
 
 use std::io::{Read, Seek};
 
-use crate::containers::tiff::Link;
 use crate::containers::tiff::tags::{STRIP_OFFSETS, TILE_OFFSETS};
+use crate::containers::tiff::{FieldType, Ifd, Link, Rule};
 use crate::error::Result;
 use crate::formats::preview_finder::{CFA, YCBCR};
 use crate::formats::raw_decoder::packed::Packing;
 use crate::formats::raw_decoder::strips::Strips;
 use crate::formats::raw_decoder::{Layout, RawDirectory, UNCOMPRESSED, rules};
+use crate::geometry::Size;
 use crate::io::{ByteOrder, Source};
 
 /// The Compression of lossless JPEG.
@@ -30,6 +31,14 @@ const SONY_COMPRESSED: u32 = 32767;
 
 /// The Model of the one camera that wrote SR2 files.
 const DSC_R1: &str = "DSC-R1";
+
+/// The width and the height of a tile of lossless JPEG, on every measured
+/// file.
+pub(in crate::formats) const TILE_SIDE: u32 = 512;
+
+/// SonyRawImageSize: the width and the height of the raw data in lossless
+/// tiles, without what the tiles hold past it.
+const SONY_RAW_IMAGE_SIZE: Rule<[u32; 2]> = Rule::new(0x7038, &[FieldType::Long]);
 
 /// The layout of the raw data that `raw` describes, read from `src`, in a
 /// file whose Model is `model`.
@@ -49,24 +58,14 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
     model: Option<&str>,
 ) -> Result<Layout> {
     let photometric = raw.number(rules::PHOTOMETRIC_INTERPRETATION);
-    let samples = match raw.ifd.entry(rules::SAMPLES_PER_PIXEL.tag()) {
-        // TIFF 6.0's default.
-        None => Some(1),
-        Some(_) => raw.number(rules::SAMPLES_PER_PIXEL),
-    };
+    let samples = samples_per_pixel(&raw.ifd);
     // An SRF file describes its raw data in IFD0, but not where it is.
     if raw.link == Link::Ifd0 && raw.ifd.entry(STRIP_OFFSETS).is_none() {
         return Ok(Layout::SonyEncrypted);
     }
     let by_size = match raw.number(rules::COMPRESSION) {
         Some(ARW_6) => return Ok(Layout::SonyArw6),
-        Some(JPEG) if raw.ifd.entry(TILE_OFFSETS).is_some() => {
-            return Ok(match (photometric, samples) {
-                (Some(CFA), Some(1)) => Layout::SonyLossless,
-                (Some(YCBCR), Some(3)) => Layout::SonyLosslessYCbCr,
-                _ => Layout::Unknown,
-            });
-        }
+        Some(JPEG) => return Ok(lossless_tiles(&raw.ifd).unwrap_or(Layout::Unknown)),
         Some(UNCOMPRESSED) if samples == Some(4) => return Ok(Layout::SonyFourSamples),
         Some(compression @ (UNCOMPRESSED | SONY_COMPRESSED))
             if photometric == Some(CFA) && samples == Some(1) =>
@@ -97,5 +96,59 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         Layout::Unknown
     } else {
         Layout::SonyArw1
+    })
+}
+
+/// How many samples a pixel of the image `ifd` describes has.
+fn samples_per_pixel(ifd: &Ifd) -> Option<u32> {
+    match ifd.entry(rules::SAMPLES_PER_PIXEL.tag()) {
+        // TIFF 6.0's default.
+        None => Some(1),
+        Some(_) => ifd.held(rules::SAMPLES_PER_PIXEL).map(|[count]| count),
+    }
+}
+
+/// The layout of the raw data `ifd` describes, when it is one of the two in
+/// tiles of lossless JPEG.
+fn lossless_tiles(ifd: &Ifd) -> Option<Layout> {
+    let tiled = ifd.held(rules::COMPRESSION) == Some([JPEG]) && ifd.entry(TILE_OFFSETS).is_some();
+    let photometric = ifd.held(rules::PHOTOMETRIC_INTERPRETATION);
+    match (photometric, samples_per_pixel(ifd)) {
+        (Some([CFA]), Some(1)) if tiled => Some(Layout::SonyLossless),
+        (Some([YCBCR]), Some(3)) if tiled => Some(Layout::SonyLosslessYCbCr),
+        _ => None,
+    }
+}
+
+/// The size of the raw data `ifd` describes, whose ImageWidth and ImageLength
+/// are `stored`.
+///
+/// It is `stored`, but for raw data in tiles of lossless JPEG. Sony rounds
+/// the size of those up to whole tiles, and gives the raw data's own in
+/// SonyRawImageSize. What the tiles hold past it is no part of the raw data:
+/// a few columns close to copies of the last two, and then zeros. The tag
+/// counts only when `stored` is its size rounded up so, as on every measured
+/// file that has it.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn raw_size<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    stored: Size,
+) -> Result<Size> {
+    if lossless_tiles(ifd).is_none() {
+        return Ok(stored);
+    }
+    let Some([width, height]) = ifd.get(src, SONY_RAW_IMAGE_SIZE)? else {
+        return Ok(stored);
+    };
+    let in_tiles = |side: u32| side.checked_next_multiple_of(TILE_SIDE);
+    let rounded = in_tiles(width) == Some(stored.width) && in_tiles(height) == Some(stored.height);
+    Ok(if rounded {
+        Size { width, height }
+    } else {
+        stored
     })
 }

@@ -664,8 +664,10 @@ impl Metadata {
     /// The size of the raw data as stored, before any orientation is
     /// applied.
     ///
-    /// It can include masked border pixels and padding beyond the visible
-    /// image. On a camera's medium or small raw it is that smaller stored
+    /// It can include masked border pixels and columns beyond the visible
+    /// image. The padding of Sony's lossless tiles is not part of it: the
+    /// size is the one Sony records for the raw data in them
+    /// (SonyRawImageSize, tag 0x7038). On a camera's medium or small raw it is that smaller stored
     /// size, not the sensor's.
     ///
     /// `None` for a JPEG file or a TIFF picture, which holds no raw data,

@@ -2133,7 +2133,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             model: None,
             display_name: Some("FE 135mm F1.8 GM"),
         }),
-        raw_size: Some((8704, 6144)),
+        raw_size: Some((8664, 5784)),
         image_size: Some((8640, 5760)),
         focus: Some(SampleFocus {
             frame: (8640, 5760),
@@ -2602,7 +2602,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             model: None,
             display_name: Some("E 16-55mm F2.8 G"),
         }),
-        raw_size: Some((6656, 4608)),
+        raw_size: Some((6244, 4168)),
         image_size: Some((6192, 4128)),
         focus: Some(SampleFocus {
             frame: (6192, 4128),
@@ -2724,7 +2724,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             model: None,
             display_name: Some("FE 50mm F2.5 G"),
         }),
-        raw_size: Some((7168, 5120)),
+        raw_size: Some((7032, 4688)),
         image_size: Some((7008, 4672)),
         focus: Some(SampleFocus {
             frame: (7008, 4672),
@@ -2846,7 +2846,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             model: None,
             display_name: Some("FE 50mm F2.5 G"),
         }),
-        raw_size: Some((5120, 3584)),
+        raw_size: Some((4624, 3080)),
         image_size: Some((4608, 3072)),
         focus: Some(SampleFocus {
             frame: (7008, 4672),
@@ -2968,7 +2968,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             model: None,
             display_name: Some("FE 50mm F2.5 G"),
         }),
-        raw_size: Some((3584, 2560)),
+        raw_size: Some((3516, 2344)),
         image_size: Some((3504, 2336)),
         focus: Some(SampleFocus {
             frame: (7008, 4672),
@@ -3448,7 +3448,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             model: None,
             display_name: Some("FE 55mm F1.8 ZA"),
         }),
-        raw_size: Some((3072, 2048)),
+        raw_size: Some((3016, 2008)),
         image_size: Some((3008, 2000)),
         focus: None, // manual focus
         focus_layout: None,
@@ -3937,7 +3937,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             model: None,
             display_name: Some("24-70mm F2.8 DG DN II | Art 024"),
         }),
-        raw_size: Some((5120, 3584)),
+        raw_size: Some((4632, 3088)),
         image_size: Some((4608, 3072)),
         focus: Some(SampleFocus {
             frame: (4608, 3072),
