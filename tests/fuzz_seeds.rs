@@ -81,7 +81,7 @@ use support::nef::{
 };
 use support::nikon_codes::{AFTER_SPLIT_12, LOSSLESS_14, LOSSY_12, block, encode, lossless_block};
 use support::nikon_tiff::nikon_tiff;
-use support::packed::Packed;
+use support::packed::{Packed, in_two_fields};
 use support::sony_arw1::Bits;
 use support::sony_blocks::{USUAL_KNOTS, encode as encode_blocks};
 use support::sony_private::{EncryptedBlock, KEY};
@@ -260,8 +260,10 @@ fn photoshop_seeds() -> Vec<(String, Vec<u8>)> {
 /// Tiny raw files as starting inputs for the `raw_image` target: each file
 /// name with the bytes of the file. They hold 14-bit samples in 16-bit
 /// words, in each byte order and from one strip or several, with a crop of
-/// each maker's, and one has words out of range. Six hold packed samples, one
-/// for each form that a camera writes. Three record what develops
+/// each maker's, and one has words out of range. Seven hold packed samples, one
+/// for each form that a DSLR, a Z body or the Coolpix P340 writes. Six are of the
+/// other layouts of Nikon's compact cameras. One of those has the record of the
+/// levels, and two a pattern that is one row off. Three record what develops
 /// the samples: a Nikon black level with gains from ColorBalance, Nikon gains
 /// from WB_RBLevels, and Sony's levels and gains from its encrypted
 /// directory. Two hold Sony's lossless tiles, one of them damaged.
@@ -436,6 +438,47 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
         damaged_first.difference(difference);
     }
     let first_arw = |strip| RawFile::sony_arw1((5, 11), strip).build();
+    // The compact cameras': 32-bit words with a tail and without, 16-bit words
+    // with the sample in the upper bits, and in the lower ones with one out of
+    // range, and two fields. At 64 columns no other layout has their sizes.
+    let of_12_bits: Vec<u16> = (0..64 * 6)
+        .map(|i: u16| i.wrapping_mul(641) & 0xFFF)
+        .collect();
+    let mut nrw_record = b"NRW 0102".to_vec();
+    nrw_record.resize(72, 0);
+    nrw_record[32] = 200;
+    for (field, level) in nrw_record[56..].chunks_mut(4).zip([278_u32, 512, 510, 868]) {
+        field.copy_from_slice(&level.to_le_bytes());
+    }
+    let in_words = Packed::Words32.file(&of_12_bits, 64, 6);
+    let mut with_tail = RawFile {
+        model: "COOLPIX P6000",
+        ..in_words.clone()
+    };
+    with_tail.strips[0].resize(4096, 0xFF);
+    let one_row_off = |file: &RawFile, tag: [u8; 4]| {
+        file.build_with(|builder, raw| {
+            builder.remove(raw, 0x828E).undefined(raw, 0x828E, &tag);
+        })
+    };
+    let compact_words = |model, compression, order, samples: &[u16]| {
+        RawFile {
+            model,
+            bits: 12,
+            compression: Some(compression),
+            ..RawFile::nikon(Order::Little, (64, 6), vec![words(order, samples)])
+        }
+        .build()
+    };
+    let upper: Vec<u16> = of_12_bits.iter().map(|sample| sample << 4 | 8).collect();
+    let mut lower = of_12_bits.clone();
+    lower[7] = 0x1000;
+    let in_fields = in_two_fields(&of_12_bits, 64, 6);
+    let four_colors = RawFile {
+        model: "E5700",
+        small_copy_first: Some((2, 2)),
+        ..in_fields.clone()
+    };
     let small = RawFile {
         bits: 12,
         compression: Some(34713),
@@ -457,6 +500,30 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
         ("sony-ycbcr-420.arw", in_units((2, 2), false)),
         ("sony-ycbcr-422-damaged.arw", in_units((2, 1), true)),
         ("nikon-small.nef", small.build()),
+        (
+            "nikon-compact-32-bit-words-levels.nrw",
+            in_words.build_with_makernote(|builder, makernote| {
+                builder.undefined(makernote, 0x0014, &nrw_record);
+            }),
+        ),
+        (
+            "nikon-compact-tail.nrw",
+            one_row_off(&with_tail, [1, 2, 0, 1]),
+        ),
+        (
+            "nikon-compact-upper-bits.nrw",
+            compact_words("COOLPIX P7800", 34713, Order::Big, &upper),
+        ),
+        (
+            "nikon-compact-lower-bits-damaged.nrw",
+            compact_words("COOLPIX A1000", 1, Order::Little, &lower),
+        ),
+        ("nikon-compact-fields.nef", in_fields.build()),
+        (
+            "nikon-compact-four-colors.nef",
+            one_row_off(&four_colors, [5, 3, 1, 4]),
+        ),
+        ("nikon-packed-p340.nrw", packed(Packed::P340, 6)),
         ("sony-lossless.arw", lossless_tiles),
         ("sony-lossless-damaged.arw", damaged_tiles),
         ("nikon-packed-dslr.nef", packed(Packed::BigEndianDslr, 2)),
@@ -703,7 +770,7 @@ fn every_raw_image_seed_decodes() {
         let damaged = name.contains("damaged");
         assert_eq!(image.damage().is_some(), damaged, "{name}");
         // Those of the files that record no place of the picture.
-        let no_crop = ["sony-first-arw", "nikon-small.nef"];
+        let no_crop = ["sony-first-arw", "nikon-small.nef", "nikon-compact"];
         let no_crop = no_crop.iter().any(|start| name.starts_with(start)) || name.ends_with("sr2");
         assert_eq!(image.default_crop().is_none(), no_crop, "{name}");
         let mosaic = match image {
