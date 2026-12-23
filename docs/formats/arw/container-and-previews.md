@@ -547,7 +547,7 @@ Further observations:
   preview; only BitsPerSample (15,15,15), the tile tags and NewSubfileType 0
   tell them apart (files 6930, 6931, 7364) **[F]**.
 - **ARW 6.0 (ILCE-7M5).** A new raw compression, 32766, whose decoding
-  raw-files will refuse for now (see [raw-data.md](raw-data.md)). The
+  raw-files refuses (see [raw-data.md](raw-data.md)). The
   preview layout is unchanged: IFD0, IFD1 and IFD2 as in 4.0 (files 8846
   to 8850) **[F]**, so previews from ARW 6.0 files are supported. Sony's
   firmware 1.01 for the ILCE-7M5 fixes a case where "noise may appear in

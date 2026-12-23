@@ -10,8 +10,7 @@ maintains raw-files, writing about my own cameras and shots: they stay
 private, and are cited by counts or by frame numbers.
 
 These pages support the [roadmap](../../ROADMAP.md)'s capabilities for NEF
-files: previews; metadata, both what raw-files reads and full metadata,
-which is still open; focus points; and raw sensor data.
+files: previews, metadata, focus points and raw sensor data.
 
 ## Status
 

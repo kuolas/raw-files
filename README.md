@@ -16,9 +16,11 @@
 Read Nikon and Sony raw files, and camera JPEGs and TIFFs, in pure Rust.
 
 raw-files opens Nikon and Sony raw files, and the JPEG and TIFF
-pictures cameras write. It gives their previews, what the camera recorded about each
-picture, and where it focused. It is made for programs that show, sort
-or rename photos, such as viewers, catalogs and file renamers.
+pictures cameras write. It gives their previews, what the camera recorded
+about each picture, where it focused, and the raw sensor data, decoded. It
+is made for programs that show, sort or rename photos, such as viewers,
+catalogs and file renamers. It also serves programs that develop raw files
+with a demosaic algorithm of their own.
 
 Pure Rust means no C or C++ library to build, link or ship, on macOS,
 Linux and Windows alike.
@@ -28,10 +30,10 @@ previews, where the camera focused, and the exposure. They come from
 its NEF and from a JPEG developed from it.
 [docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
-**Status: early.** Of the raw sensor data, raw-files decodes Nikon's
-compressed NEF and Sony's compressed ARW, lossless and lossy, and the
-uncompressed samples of Nikon's DSLRs and Z bodies and of Sony's cameras.
-It decodes no other layout yet, High Efficiency and ARW 6.0 among them.
+**Status: early.** raw-files decodes raw sensor data, and does not develop it
+into a picture. A few layouts are not decoded, Nikon's High Efficiency and
+Sony's ARW 6.0 among them. A file that holds one still gives its previews and
+its metadata.
 The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
 
 ## What it does
@@ -40,14 +42,13 @@ The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) s
   raw data, with the orientation to show them upright: JPEG streams, and
   pixels where the file stores them as they are, such as a TIFF
   picture's own picture or the small thumbnail of most NEF files.
-- **Raw data.** The sensor's samples, decoded and not developed. It reads
-  NEF files in Nikon's lossless and lossy compression, and ARW files in
-  Sony's. It also reads the uncompressed samples of Nikon's
-  DSLRs and Z bodies and of Sony's cameras, in 16-bit words or packed. A
-  program that demosaics for itself can get them balanced: black removed,
-  scaled to white, and each color multiplied by its gain. The small raws that a
-  camera has already demosaiced come as luma and chroma, as the file stores
-  them.
+- **Raw data.** The sensor's samples, decoded and not developed: Nikon's and
+  Sony's compressed raws, lossless and lossy, their uncompressed ones, and
+  those of Nikon's compact cameras. With them come the color filter pattern,
+  and the levels and white balance gains the file records. A program that
+  demosaics for itself can get the samples balanced: black removed, scaled to
+  white, and each color multiplied by its gain. The small raws that a camera
+  has already demosaiced come as luma and chroma, as the file stores them.
 - **Metadata.** When and where the picture was taken, the camera and
   the lens, the exposure, and how the camera was set. Each maker's
   settings keep its own names, such as Nikon's Picture Control or

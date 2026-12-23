@@ -12,9 +12,10 @@ affects, and test-data.md describes the sample set that would answer Part 2.
 1. **Decoding HE / HE\*.** raw-files refuses these files with an
    "unsupported" error
    ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
-   Whether it may ever decode them is open: a decoder
-   would touch the JPEG XS patent pool. That is a legal question, not an
-   engineering one.
+   The [roadmap](../../ROADMAP.md#releases) names decoding them as next,
+   behind a Cargo feature, so that a build can leave it out. The patent
+   question is open, and comes first: a decoder would touch the JPEG XS
+   patent pool. That is a legal question, not an engineering one.
 
 ## 2. Facts to establish from sample files
 

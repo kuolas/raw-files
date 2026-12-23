@@ -4,7 +4,7 @@ How Sony's ARW files, and their relatives SR2, SRF and ARQ, store the
 sensor data: where the raw image is, the four TIFF Compression values and
 how the layouts are told apart, the lossless ARW1 and the lossy cRAW, the
 packed and uncompressed layouts, the lossless tiles and their YCbCr M/S
-variant, the ARW 6.0 codec that raw-files will refuse, the encrypted SRF
+variant, the ARW 6.0 codec that raw-files refuses, the encrypted SRF
 data and the four-sample ARQ. It ends with the levels, the checks a decoder
 of untrusted input needs and a recommendation for raw sensor data.
 
@@ -1448,25 +1448,15 @@ checklist ([../nef/raw-data.md](../nef/raw-data.md)) applies as well.
 
 For raw sensor data: **[I]**
 
-- **First:**
-  - uncompressed 16-bit words (Compression 1, B = 2·W·H), including the
-    12-bit-at-14-bit-scale case and the R1's big-endian SR2 data;
-  - cRAW (32767, B = W·H) with the 0x7010 curve, no dither, returning
-    `curve[2·code]` as LibRaw does;
-  - lossless L (Compression 7, Bayer tiles), which needs a small T.81
-    lossless decoder (predictor 1, up to 4 components) reusable for other
-    formats;
-  - SR2SubIFD decryption, because the black and white levels and the
-    white balance of every ARW live there (the plain copies exist only from
-    ARW 2.3.3, and 0x787F never has one).
-- **Second:** lossless M/S as YCbCr in three planes, as stored, with no
-  RGB conversion
-  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md));
-  12-bit packed (A850, A900); ARW1 of the A100 and of the A200 to A390.
-- **Later:** SRF (two bodies from 2003–2004, encrypted, RGBE, offsets not
-  yet read from SRF2) and ARQ (simple layout, but a desktop-software
-  product of hundreds of megabytes).
-- **Refuse** ARW 6.0 (Compression 32766) with a typed unsupported error.
+- **Scope.** Decode the uncompressed 16-bit words, the 12-bit packed data,
+  cRAW through the 0x7010 curve with no dither, ARW1, and the lossless tiles:
+  L as a mosaic, M and S as three planes of YCbCr, with no RGB conversion
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+  Decrypt the SR2SubIFD, where the black level and the white balance of
+  nearly every ARW are.
+- **Refuse** ARW 6.0 (Compression 32766), SRF and ARQ with a typed
+  unsupported error. SRF is the encrypted raw of two bodies from 2003 and
+  2004. ARQ is a desktop program's product, of hundreds of megabytes.
 - **Dispatch** on Compression, then Photometric and SamplesPerPixel, then
   exact byte counts; never on BitsPerSample; record SonyRawFileType,
   RAWFileType and Quality as cross-checks.

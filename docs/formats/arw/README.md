@@ -13,8 +13,7 @@ private, and are cited by counts or by frame numbers.
 
 These pages support four of the capabilities of the
 [roadmap](../../ROADMAP.md) for ARW files: previews, metadata, focus
-points and raw sensor data. Full metadata, every metadata value a file
-records, is the open part of metadata.
+points and raw sensor data.
 
 ## Status
 

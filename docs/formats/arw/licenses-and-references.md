@@ -330,8 +330,8 @@ checked. **[F]**
 
 ### 4.3 Out of scope for now: ARW 6.0
 
-When raw-files decodes raw data, it is to detect Compression 32766 and
-return a typed unsupported error for it, as for Nikon HE and HE\* (see the
+raw-files detects Compression 32766 and returns a typed unsupported error
+for it, as for Nikon HE and HE\* (see the
 [NEF page](../nef/licenses-and-references.md)). Previews and metadata from
 these files are fine: every ARW 6.0 file checked has a full-size JPEG in
 IFD2 (raw.pixls.us files 8846 to 8850). **[F]** Two questions have to be
@@ -439,7 +439,7 @@ was confirmed on samples. These points were not [33]:
 - Whether PRONOM's DROID tool identifies ARW 4.0 and later files at all; a
   run on raw.pixls.us files 4466, 7361 and 8846 would show it.
 - The provenance policy for color matrices (section 4.2), to be recorded
-  in an ADR before raw-files decodes raw sensor data. Per-body values are
+  in an ADR before work on the developed image starts. Per-body values are
   settled
   ([open-questions.md](open-questions.md#5-questions-settled-by-a-decision-or-by-the-code)).
 

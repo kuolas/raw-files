@@ -220,15 +220,17 @@ for what each code means, and wrote it into these notes by category
 independent check. The code is written from the notes. Raw sensor data needs
 the lists; previews and metadata do not.
 
-### 4.3 Out of scope: HE and HE*
+### 4.3 HE and HE*
 
 HE and HE* are built on a licensed third-party codec (intoPIX TicoRAW, a
 JPEG XS variant) and JPEG XS has a royalty-bearing patent pool. [28][29]
 **[S]** Implementing a decoder may need a patent license even though the
 copyright position is clean. That LibRaw's 202611 snapshot decodes these
-files does not settle that question. When raw-files decodes raw data, it is to detect
-these files and return a clear unsupported error; see
-[security.md](security.md). Any future work on them needs legal advice first.
+files does not settle that question. raw-files detects these files and
+returns a clear unsupported error; see [security.md](security.md). The
+[roadmap](../../ROADMAP.md#releases) names decoding them as next, behind a
+Cargo feature, so that a build can leave it out. The patent question comes
+first.
 
 ## 5. Community references
 
