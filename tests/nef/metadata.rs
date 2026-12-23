@@ -3100,8 +3100,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             bracketing: None,
             daylight_saving_time: None,
             raw_bit_depth: Some(12),
-            // Its Compression is a LONG (#389).
-            raw_compression: None,
+            raw_compression: Some(RawCompression::Uncompressed), // a LONG
             jpeg_quality: None,
             jpeg_compression: None,
             contrast: Some(Contrast::Normal),

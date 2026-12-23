@@ -230,7 +230,7 @@ mod rules {
     pub(super) const DEFAULT_CROP_SIZE_FRACTIONS: Rule<[Rational; 2]> =
         Rule::new(tags::DEFAULT_CROP_SIZE, RATIONAL);
     pub(super) const BITS_PER_SAMPLE: Held<[u32; 1]> = Held::new(tags::BITS_PER_SAMPLE, SHORT);
-    pub(super) const COMPRESSION: Held<[u32; 1]> = Held::new(tags::COMPRESSION, SHORT);
+    pub(super) const COMPRESSION: Held<[u32; 1]> = Held::new(tags::COMPRESSION, SHORT_OR_LONG);
     pub(super) const STRIP_BYTE_COUNTS: Held<[u32; 1]> =
         Held::new(tags::STRIP_BYTE_COUNTS, SHORT_OR_LONG);
 }
@@ -287,7 +287,8 @@ pub(crate) struct Standard {
 /// (`docs/formats/arw/raw-data.md`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct RawStorage {
-    /// The IFD's Compression, when it is one SHORT.
+    /// The IFD's Compression, when it is one SHORT or LONG. TIFF 6.0 gives
+    /// it the type SHORT, and the Coolpix A1000 writes a LONG.
     pub(crate) compression: Option<u32>,
     /// How many bytes the raw data takes when it is one strip: the IFD's
     /// StripByteCounts, when it is one SHORT or LONG. `None` for data in

@@ -1089,7 +1089,8 @@ impl CameraSettings {
     /// which of a maker's codes gives each.
     ///
     /// Read from the Compression of the raw data, in the IFD that gives
-    /// [`Metadata::raw_size`](crate::Metadata::raw_size), one SHORT:
+    /// [`Metadata::raw_size`](crate::Metadata::raw_size). It is one SHORT, or
+    /// one LONG as the Coolpix A1000 writes it:
     ///
     /// - 1, uncompressed by TIFF 6.0, whatever the maker;
     /// - on a Nikon file, 34713, Nikon's compressed form, refined by its
