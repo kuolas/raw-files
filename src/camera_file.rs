@@ -678,8 +678,8 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   level.
     /// - **The gains of the white balance as shot**, of nearly every body.
     ///   Nikon's come from the MakerNote's WB_RBLevels (tag 0x000C), or from
-    ///   its ColorBalance (0x0097) on the D2H, D50, D70 and D70s, which write
-    ///   no WB_RBLevels. Sony's come from the encrypted directory. The D1
+    ///   its ColorBalance (0x0097) on the D100, D2H, D50, D70 and D70s, which
+    ///   write no WB_RBLevels. Sony's come from the encrypted directory. The D1
     ///   gives none: its picture was not made with the numbers it records.
     ///
     /// A value that is damaged or out of range is `None`, and costs nothing

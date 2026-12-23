@@ -265,15 +265,17 @@ fn with_color_balance(order: Order, record: &[u8]) -> Mosaic {
 #[test]
 fn a_file_with_no_wb_rb_levels_gives_color_balances_gains() {
     for order in ORDERS {
-        // The D2H's, and the D70's.
-        let d2h = color_balance(b"0102", 10, [640, 256, 256, 320]);
-        let d70 = color_balance(b"0103", 20, [640, 256, 320, 256]);
-        for record in [&d2h, &d70] {
+        // The D100's, the D2H's and the D70's. The two greens differ, as in no
+        // file measured, to show that the first is taken.
+        let d100 = color_balance(b"0100", 72, [640, 320, 256, 250]);
+        let d2h = color_balance(b"0102", 10, [640, 256, 250, 320]);
+        let d70 = color_balance(b"0103", 20, [640, 256, 320, 250]);
+        for record in [&d100, &d2h, &d70] {
             let mosaic = with_color_balance(order, record);
             assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25), "{order:?}");
         }
         // The D50's, whose greens are not 256.
-        let mut d50 = color_balance(b"0205", 18, [660, 264, 264, 330]);
+        let mut d50 = color_balance(b"0205", 18, [660, 264, 260, 330]);
         nikon_apply(TABLE_KEY, &mut d50, 4);
         let mosaic = with_color_balance(order, &d50);
         assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25), "{order:?}");
@@ -283,7 +285,6 @@ fn a_file_with_no_wb_rb_levels_gives_color_balances_gains() {
 #[test]
 fn color_balance_gives_no_gains_where_they_cannot_be_told() {
     let order = Order::Big;
-    // The D100's, whose places no file confirms.
     let d100 = color_balance(b"0100", 72, [640, 320, 256, 256]);
     // One of a body that writes WB_RBLevels too.
     let mut d200 = color_balance(b"0207", 290, [640, 256, 256, 320]);
@@ -292,8 +293,8 @@ fn color_balance_gives_no_gains_where_they_cannot_be_told() {
     let whole = color_balance(b"0103", 20, [640, 256, 320, 256]);
     let no_red = color_balance(b"0103", 20, [0, 256, 320, 256]);
     for (what, record) in [
-        ("the D100's version", &d100[..]),
-        ("a version beside WB_RBLevels", &d200),
+        ("a version beside WB_RBLevels", &d200[..]),
+        ("the D100's, cut before green ends", &d100[..77]),
         ("cut before blue ends", &whole[..25]),
         ("no red", &no_red),
         ("no version", &[0; 140]),
