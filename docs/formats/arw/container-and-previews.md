@@ -48,7 +48,7 @@ byte-order mark, the number 42, and the offset of IFD0.
 
 | Evidence | Finding | Conf. |
 |---|---|---|
-| All 37 checked files (SRF, SR2, ARW 1.0 to 6.0, ARQ, Lunar) | start `49 49 2A 00` (`II`, 42) with IFD0 at offset 8 | **[F]** (all files) |
+| All 38 checked files (SRF, SR2, ARW 1.0 to 6.0, ARQ, Lunar) | start `49 49 2A 00` (`II`, 42) with IFD0 at offset 8 | **[F]** (all files) |
 | exiv2 dumps of the 209 Sony-family files on raw.pixls.us | every Sony-body file that reports a byte order reports `II` | **[S]** [21] |
 | Clévy's Sony notes | all four formats are TIFF "with Intel (little) endianess" | **[S]** [17] |
 | PRONOM signatures for ARW 1.x, ARW 2.x and SR2 | all begin `49 49 2A 00` | **[S]** [19] |
@@ -364,7 +364,7 @@ cross-check PreviewImageSize. The layouts, named by their bytes:
 |---|---|---|---|---|---|---|
 | Headerless | a bare IFD (entry count) | MakerNote start | outer TIFF header | 4 zero bytes, then values, on the A200, A700, A900, NEX-5, SLT-A55V and the R1; values immediately, with **no next-IFD pointer**, on the RX100, A99V, Lunar and every ILCE and RX from 2012 on | every ARW from the A200 on, the R1's SR2, ARQ, the Lunar | **[F]** (2271, 2521, 5858, 1457, 964, 3221; 5811, 3751, 4051, 4466 and later) |
 | `SONY DSC \0\0\0` | 12-byte header | MakerNote start + 12 | outer TIFF header | 4 zero bytes | the A100's ARW; JPEGs from DSC compacts | **[F]** (2346); [3] [9] **[S]** |
-| Other 12-byte headers: `SONY CAM \0\0\0`, `SONY MOBILE`, `\0\0SONY PIC\0`, `VHAB     \0` | 12-byte header | MakerNote start + 12 | outer TIFF header | – | JPEG files from other Sony devices, and Hasselblad rebadges according to ExifTool; no raw sample carries one | [3] **[S]**; **[F]** (none in 37 files) |
+| Other 12-byte headers: `SONY CAM \0\0\0`, `SONY MOBILE`, `\0\0SONY PIC\0`, `VHAB     \0` | 12-byte header | MakerNote start + 12 | outer TIFF header | – | JPEG files from other Sony devices, and Hasselblad rebadges according to ExifTool; no raw sample carries one | [3] **[S]**; **[F]** (none in 38 files) |
 | SRF chain | a bare IFD (SRF0, one entry) | MakerNote start | file start | – | SRF | **[F]** (1351); [1] **[S]** |
 
 Compacts' JPEGs also carry MakerNotes that start `SONY PI\0` or `PREMI\0`,
@@ -392,7 +392,7 @@ reports to this page.
 | PreviewImage | `Exif.Image` | IFD0 0x0201/0x0202 | ARW, SR2, ARQ (not SRF) | 1616x1080 from the A200 on; A100 640x480; R1 640x424 | names [2] [8] **[S]**; sizes **[F]** |
 | ThumbnailImage | `Exif.Thumbnail` | IFD1 0x0201/0x0202 | all, including SRF | 160x120; in the SRF 640x480, "actually a preview" [2] | names **[S]**; sizes **[F]** |
 | JpgFromRaw | `Exif.Image2` | IFD2 0x0201/0x0202 | ARW with FileFormat 4.0 and later | the image's full size, up to 9504x6336 seen (section 4) | ExifTool names any IFD2 0x0201 JpgFromRaw [2] **[S]**; Exiv2 lists the IFD2 JPEG as a preview [8] **[S]**; sizes **[F]**, [21] **[S]** |
-| JpgFromRaw | `Exif.SubImage1` | 0x0201 in a SubIFD | none | – | **[F]** (none in 37 files); [21] **[S]** (none in the dumps of 209 Sony-family files) |
+| JpgFromRaw | `Exif.SubImage1` | 0x0201 in a SubIFD | none | – | **[F]** (none in 38 files); [21] **[S]** (none in the dumps of 209 Sony-family files) |
 | PreviewImage (Minolta) | `Exif.SonyMinolta` | A100 MakerNote 0xB028, Minolta tags 0x0088/0x0089 | A100 | the same bytes as IFD0's JPEG | [6] [8] **[S]**; **[F]** (2346) |
 | PreviewImage (MakerNote) | not loaded by Exiv2 | MakerNote 0x2001: a 32-byte Sony header, then a JPEG whose first byte is 0x00 instead of 0xFF; tag 0x2002 is Rating, not a preview | Sony **JPEG** files | – | [1] **[S]**; absent from every checked ARW, SR2 and ARQ file **[F]** |
 | IDCPreviewImage, IDCPreviewImage1 and up | – | IFDs that Sony's Image Data Converter writes into SR2Private (0x7240, 0x7241, version IFDs 0xD001) | edited files only | – | [5] **[S]**; none in the samples (0x7241 = 0 in every file) **[F]** |
@@ -487,7 +487,8 @@ at run time (section 7).
 | ILCE-7RM5, ILCE-7CR, DSC-RX1RM3 | – | – | 9504x6336, 6240x4160, 4752x3168 | [21] **[S]** |
 | ILCE-7CM2, ILME-FX2 | – | – | 7008x4672, 4608x3072 (and 3504x2336 on the FX2) | [21] **[S]** |
 | ILME-FX3, ZV-E1 | – | – | 4240x2832 | [21] **[S]** |
-| ILME-FX30, ZV-E10M2 | – | – | 6192x4128 | [21] **[S]** |
+| ZV-E10M2 (5.0.1) | 1616x1080 | 160x120 | 6192x4128 | file 8021 **[F]** |
+| ILME-FX30 | – | – | 6192x4128 | [21] **[S]** |
 | ILCE-9M3 and ILCE-1M2, other modes | – | – | 3936x2632 (ILCE-9M3); 8640x5760 and 4320x2880 (ILCE-1M2) | [21] **[S]** |
 | ZV-1M2 (4.0) | 1,190,329 bytes | 9,105 bytes | **none** | [22] **[S]** |
 
@@ -714,7 +715,7 @@ Applied as written, the procedure returns these (all **[F]**):
 | 2271, 2521, 5858, 1457, 964, 5811, 3751, 4051, 1582, 968, 1310, 1311, 1541, 1542, 3251 | ARW 2.0 to 2.3.5, Lunar | IFD0 | 1616x1080 |
 | 3012, 3015 | ARW 2.3.3 at 1:1 and 16:9 | IFD0 | 1088x1080, 1920x1080 |
 | 3255 | ARQ | IFD0 | 1616x1080 |
-| 5418, 4466, 6929 to 6936, 6736, 7361, 7364, 7835, 8846 to 8850 | ARW 4.0 to 6.0 | IFD2 | the image's full size (section 4) |
+| 5418, 4466, 6929 to 6936, 6736, 7361, 7364, 7835, 8021, 8846 to 8850 | ARW 4.0 to 6.0 | IFD2 | the image's full size (section 4) |
 
 Every raw IFD in the checked files meets at least one skip rule of step 3
 (CFA or ARQ photometric, or BitsPerSample above 8, or tiles), and no IFD
@@ -976,6 +977,7 @@ parsing. Mode is the catalog's label.
 | 7361 | ILCE-9M3 | 14-bit compressed | `81b0b140f34356964fdb4adf5e202eb01d5e5e5a1b61b861954a183fc30d4bf0` | https://raw.pixls.us/getfile.php/7361/nice/Sony%20-%20ILCE-9M3%20-%2014bit%20(3:2).ARW |
 | 7364 | ILCE-9M3 | lossless, small | `3d9da593a027bdbf31589eb950b04be7ce3f3dc6105ca339c5b7702ffa7fefdd` | https://raw.pixls.us/getfile.php/7364/nice/Sony%20-%20ILCE-9M3%20-%203:2.ARW |
 | 7835 | ILCE-1M2 | 14-bit lossy, APS-C | `050c924e5f78afd8479aa442f17b8650e0a5ebfa5757e57368cb0dc865ca2417` | https://raw.pixls.us/getfile.php/7835/nice/Sony%20-%20ILCE-1M2%20-%2014bit%20Lossy%20(3:2).ARW |
+| 8021 | ZV-E10M2 | 12-bit lossless | `49db06da969cf3894cf070d9171fe0ed4d0f125e16a87b5eba7eaec27cd75595` | https://raw.pixls.us/getfile.php/8021/nice/Sony%20-%20ZV-E10M2%20-%2012bit%20(4:3).ARW |
 | 8846 | ILCE-7M5 | 14-bit compressed HQ | `4e3a99cbcf2a348decaf3ca68c5de22b7a05eaa590f4e9184735c1f9c45213a7` | https://raw.pixls.us/getfile.php/8846/nice/Sony%20-%20ILCE-7M5%20-%2014bit%20(3:2).ARW |
 | 8847 | ILCE-7M5 | 14-bit compressed | `46d73475dfd8f96fd7e2f4d4a721a36cbbaba3d6ea95a4851809cd9d252b2a80` | https://raw.pixls.us/getfile.php/8847/nice/Sony%20-%20ILCE-7M5%20-%2014bit%20(3:2).ARW |
 | 8848 | ILCE-7M5 | 14-bit lossless, APS-C | `51ad709cba01a5f05e3c723b779f6b5fda8fa7b378494dbb40b4d3d3aa5494a4` | https://raw.pixls.us/getfile.php/8848/nice/Sony%20-%20ILCE-7M5%20-%2014bit%20(4:3).ARW |
