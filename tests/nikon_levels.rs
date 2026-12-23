@@ -6,7 +6,8 @@
 //!
 //! The black level is given as recorded and on the samples' scale, at 12
 //! and at 14 bits. The gains come from WB_RBLevels, or from ColorBalance in
-//! a file that has none, encrypted or not. A tag that is missing, damaged
+//! a file that has none, encrypted or not, or from a compact camera's own record,
+//! which can hold a black level too. A tag that is missing, damaged
 //! or out of range costs its own value and nothing else of the image.
 //!
 //! A file that records no level gives the one raw-files measured on files of
@@ -25,6 +26,8 @@ use support::tiff_builder::{IfdId, ORDERS, Order, TiffBuilder};
 /// The MakerNote's tags the tests write.
 const ISO: u16 = 0x0002;
 const WB_RB_LEVELS: u16 = 0x000C;
+/// The record of a compact camera.
+const COMPACT_COLOR: u16 = 0x0014;
 const SERIAL_NUMBER: u16 = 0x001D;
 const BLACK_LEVEL: u16 = 0x003D;
 const NEF_COMPRESSION: u16 = 0x0093;
@@ -313,6 +316,133 @@ fn color_balance_gives_no_gains_where_they_cannot_be_told() {
         builder.undefined(makernote, COLOR_BALANCE, &d50);
     });
     assert_eq!(no_key.white_balance_gains(), None);
+}
+
+/// A record of `len` bytes that starts with `mark` and holds `fields`, each some
+/// bytes and where they are. The rest is not zero, so that a field read from
+/// another place shows.
+fn compact_record(len: usize, mark: &[u8], fields: &[(usize, Vec<u8>)]) -> Vec<u8> {
+    let mut record = vec![0x11; len];
+    record[..mark.len()].copy_from_slice(mark);
+    for (at, field) in fields {
+        record[*at..at + field.len()].copy_from_slice(field);
+    }
+    record
+}
+
+/// Red, two greens and blue as the NRW forms hold them.
+fn nrw_levels(levels: [u32; 4]) -> Vec<u8> {
+    levels
+        .iter()
+        .flat_map(|level| level.to_le_bytes())
+        .collect()
+}
+
+/// The mosaic of a file of 12-bit samples whose MakerNote holds `record` in
+/// [`COMPACT_COLOR`], once `change` has changed it.
+fn with_compact_record(record: &[u8], change: impl FnOnce(&mut TiffBuilder, IfdId)) -> Mosaic {
+    let file = file_of_12_bits(Order::Little);
+    mosaic(&file.build_with_makernote(|builder, makernote| {
+        builder.undefined(makernote, COMPACT_COLOR, record);
+        change(builder, makernote);
+    }))
+}
+
+/// A black level of one number for the whole grid.
+fn one_black(level: f32) -> Option<BlackLevels> {
+    let one = Size {
+        width: 1,
+        height: 1,
+    };
+    Some(BlackLevels::new(one, &[level]).unwrap())
+}
+
+#[test]
+fn a_compact_cameras_record_gives_its_gains() {
+    // Red and blue are over 256, and the greens over 512. The two greens differ
+    // a little, as in the files.
+    let levels = nrw_levels([640, 512, 513, 320]);
+    // Big-endian in a little-endian file.
+    let unmarked = [640_u16, 320].map(u16::to_be_bytes).concat();
+    for (what, record) in [
+        ("E8400", compact_record(2560, &[], &[(1248, unmarked)])),
+        (
+            "P6000",
+            compact_record(5_200, b"NRW 0100", &[(5096, levels.clone())]),
+        ),
+        (
+            "P7000",
+            compact_record(384, b"NRW 0101", &[(56, levels.clone())]),
+        ),
+        ("P7100", compact_record(404, b"NRW 0102", &[(56, levels)])),
+    ] {
+        let mosaic = with_compact_record(&record, |_, _| {});
+        assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25), "{what}");
+        // WB_RBLevels come first.
+        let mosaic = with_compact_record(&record, |builder, makernote| {
+            let levels = [(512, 256), (768, 256), (256, 256), (256, 256)];
+            builder.rational(makernote, WB_RB_LEVELS, &levels);
+        });
+        assert_eq!(mosaic.white_balance_gains(), gains(2.0, 3.0), "{what}");
+    }
+}
+
+#[test]
+fn a_compact_cameras_record_of_another_form_gives_no_gains() {
+    let levels = nrw_levels([640, 512, 512, 320]);
+    let cut = |len: usize, version: &[u8], at: usize| {
+        let mut record = compact_record(at + 16, version, &[(at, levels.clone())]);
+        record.truncate(len);
+        record
+    };
+    for (what, record) in [
+        ("the E5700's, of 1280 bytes", vec![0x11; 1280]),
+        ("one byte more than the E8400's", vec![0x11; 2561]),
+        ("another version", cut(72, b"NRW 0103", 56)),
+        ("another mark", cut(72, b"NRX 0101", 56)),
+        ("a version cut short", b"NRW 010".to_vec()),
+        ("cut before blue ends", cut(71, b"NRW 0101", 56)),
+        ("the P6000's, cut", cut(5111, b"NRW 0100", 5096)),
+        (
+            "no green",
+            compact_record(384, b"NRW 0101", &[(56, nrw_levels([640, 0, 512, 320]))]),
+        ),
+    ] {
+        let mosaic = with_compact_record(&record, |_, _| {});
+        assert_eq!(mosaic.white_balance_gains(), None, "{what}");
+    }
+}
+
+#[test]
+fn a_compact_cameras_record_gives_its_black_level_in_units_of_12_bits() {
+    let record = |version: &[u8], level: u16| {
+        compact_record(404, version, &[(32, level.to_le_bytes().to_vec())])
+    };
+    // The P7000's, the P7100's and the P950's.
+    for version in [b"NRW 0101", b"NRW 0102", b"NRW 0104"] {
+        for level in [0, 200, 4095] {
+            let mosaic = with_compact_record(&record(version, level), |_, _| {});
+            let expected = one_black(f32::from(level));
+            assert_eq!(mosaic.recorded_black_levels(), expected);
+            assert_eq!(mosaic.black_levels(), expected);
+        }
+    }
+    let above = with_compact_record(&record(b"NRW 0104", 4096), |_, _| {});
+    assert_eq!(above.recorded_black_levels(), one_black(4096.0));
+    assert_eq!(above.black_levels(), None);
+    // The P6000's version is not known to hold one, nor are other forms.
+    let cut = record(b"NRW 0104", 200)[..33].to_vec();
+    for other in [record(b"NRW 0100", 200), vec![0x11; 2560], cut] {
+        let mosaic = with_compact_record(&other, |_, _| {});
+        assert_eq!(mosaic.recorded_black_levels(), None);
+        assert_eq!(mosaic.black_levels(), None);
+    }
+    // In samples of another depth its unit is not known.
+    let of_14_bits = with_makernote(Order::Little, |builder, makernote| {
+        builder.undefined(makernote, COMPACT_COLOR, &record(b"NRW 0104", 200));
+    });
+    assert_eq!(of_14_bits.recorded_black_levels(), one_black(200.0));
+    assert_eq!(of_14_bits.black_levels(), None);
 }
 
 #[test]

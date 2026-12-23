@@ -27,8 +27,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use raw_files::{
-    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, BlackLevels,
-    Bracketing, Camera, CameraFile, CfaColor, ColorSpace, Contrast, DRangeOptimizer, Directory,
+    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, Bracketing,
+    Camera, CameraFile, CfaColor, ColorSpace, Contrast, DRangeOptimizer, Directory,
     DistortionCorrection, DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType,
     FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync, FluorescentLamp,
     FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
@@ -503,12 +503,12 @@ fn check_levels(mosaic: &Mosaic, expected: &SampleMosaic, label: &str) {
         ("black levels", read, levels),
         ("recorded ones", mosaic.recorded_black_levels(), recorded),
     ] {
-        let found = found.as_ref().map(BlackLevels::levels);
-        assert_eq!(
-            found,
-            expected.as_ref().map(<[f32; 4]>::as_slice),
-            "{label}: the {what}"
-        );
+        // A file records four levels, or one for the whole grid.
+        let found = found.as_ref().map(|found| match found.levels() {
+            &[level] => [level; 4],
+            levels => <[f32; 4]>::try_from(levels).expect(label),
+        });
+        assert_eq!(found, expected, "{label}: the {what}");
     }
     let gains = mosaic.white_balance_gains().map(|gains| {
         [CfaColor::Red, CfaColor::Green, CfaColor::Blue].map(|color| gains.gain(color).unwrap())

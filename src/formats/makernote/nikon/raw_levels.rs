@@ -6,11 +6,14 @@
 //!
 //! - **The black level** is BlackLevel, four numbers in the units of 14-bit
 //!   samples whatever the samples' depth. 34 of the measured bodies write
-//!   it, every Z body among them.
+//!   it, every Z body among them. Later compact cameras record one number
+//!   instead, in units of 12 bits ([`compact_color`]).
 //! - **The gains** are 0x000C's, WB_RBLevels, which nearly every body
 //!   writes in the clear. A few of the first DSLRs write none, and their
-//!   gains are in ColorBalance. Where a file's two records disagree, its
-//!   own picture was made with 0x000C's.
+//!   gains are in ColorBalance. Seven compact cameras write none either, and
+//!   six of them record the gains in a tag of their own ([`compact_color`]).
+//!   Where a file's two records disagree, its own picture was made with
+//!   0x000C's.
 //! - **No tag** that raw-files knows of records a white level.
 //!
 //! Nothing here is an error but a failure of the reader. A tag that is
@@ -25,7 +28,7 @@ use std::io::{Read, Seek};
 
 use super::block::MakerNote;
 use super::cipher::{Key, version};
-use super::{COLOR_BALANCE, rules};
+use super::{COLOR_BALANCE, compact_color, rules};
 use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::makernote::Cipher;
@@ -46,6 +49,15 @@ const TILE: Size = Size {
     width: 2,
     height: 2,
 };
+
+/// The tile of a black level that is one number for the whole grid.
+const ONE_LEVEL: Size = Size {
+    width: 1,
+    height: 1,
+};
+
+/// The highest sample of 12 bits.
+const HIGHEST_OF_12_BITS: u16 = 4095;
 
 /// How much of ColorBalance holds the levels, at the versions read here.
 const COLOR_BALANCE_HEAD: u32 = 80;
@@ -78,6 +90,15 @@ impl MakerNote {
                 mosaic = mosaic.with_black_levels(levels);
             }
         }
+        if let Some(recorded) = compact_color::black_level(src, ifd)?
+            && let Ok(levels) = BlackLevels::new(ONE_LEVEL, &[f32::from(recorded)])
+        {
+            mosaic = mosaic.with_recorded_black_levels(levels);
+            // No file that records one has samples of another depth.
+            if mosaic.bit_depth() == 12 && recorded <= HIGHEST_OF_12_BITS {
+                mosaic = mosaic.with_black_levels(levels);
+            }
+        }
         if model == Some(D1) {
             return Ok(mosaic);
         }
@@ -106,7 +127,8 @@ fn on_the_samples_scale(recorded: [f32; 4], bit_depth: u32) -> Option<BlackLevel
 }
 
 /// The levels of the white balance as shot, red, green and blue: those of
-/// 0x000C, else ColorBalance's.
+/// 0x000C, else those of the record that holds them. No measured file has both a
+/// compact camera's and ColorBalance.
 ///
 /// # Errors
 ///
@@ -121,6 +143,9 @@ fn white_balance<R: Read + Seek>(
         // and equal to it on every other file. The first is always 1.
         let [red, blue, green, _] = levels.map(|level| level.to_f64());
         return Ok(Some([red, green, blue]));
+    }
+    if let Some(levels) = compact_color::white_balance(src, ifd)? {
+        return Ok(Some(levels));
     }
     let Some(mut record) = ifd.head(src, COLOR_BALANCE, COLOR_BALANCE_HEAD)? else {
         return Ok(None);

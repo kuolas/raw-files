@@ -51,6 +51,7 @@
 mod af_info2;
 mod block;
 pub(in crate::formats) mod cipher;
+mod compact_color;
 pub(in crate::formats) mod compression_block;
 mod crop;
 mod lens_data;
@@ -336,6 +337,11 @@ const CONTRAST_CURVE: u16 = 0x008C;
 /// the Z bodies write it, and the Z fc and the Z 30; the other Z bodies
 /// write the same code in [`COMPRESSION_RECORD`].
 const NEF_COMPRESSION: u16 = 0x0093;
+
+/// The Nikon MakerNote tag in which compact cameras record the white balance's
+/// levels and more of the color (ExifTool's ColorBalanceA, B and C): an
+/// UNDEFINED record of one of several forms ([`compact_color`]).
+const COMPACT_COLOR: u16 = 0x0014;
 
 /// The Nikon MakerNote tag that says whether the long exposure noise
 /// reduction ran on the picture (NoiseReduction): ASCII text, `FPNR`
