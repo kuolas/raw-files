@@ -15,7 +15,9 @@
 
 mod support;
 
-use raw_files::{CameraFile, CfaColor, ErrorKind, Limits, Mosaic, Options, RawDamage, RawImage};
+use raw_files::{
+    CameraFile, CfaColor, ErrorKind, Limits, Mosaic, Options, RawCompression, RawDamage, RawImage,
+};
 use support::built_raw::{RawFile, SONY_RAW_FILE_TYPE, STRIPS_AT};
 use support::sony_arw1::{A100_DATA_AT, Bits, CODES, MinoltaBlock, a100_raw_file, order};
 use support::tiff_builder::SUB_IFDS;
@@ -248,8 +250,13 @@ fn data_in_more_than_one_strip_is_unsupported() {
 
 #[test]
 fn data_of_another_size_is_read_only_where_the_file_says_what_it_is() {
+    let compression = |bytes: &[u8]| {
+        let file = CameraFile::from_bytes(bytes).unwrap();
+        file.metadata().camera_settings().raw_compression()
+    };
     let sound = file(4, 11, Bits::of(&noise(44), 4).bytes_with_end());
     assert_eq!(samples(&mosaic(&sound.build())).len(), 44);
+    assert_eq!(compression(&sound.build()), Some(RawCompression::Lossless));
     // SonyRawFileType, 3 in every such file. 2 is that of compressed data, whose
     // length a damaged file could give wrong.
     for file_type in [None, Some(2)] {
@@ -265,6 +272,7 @@ fn data_of_another_size_is_read_only_where_the_file_says_what_it_is() {
             text.contains("in a layout raw-files does not know"),
             "{text}"
         );
+        assert_eq!(compression(&bytes), None, "{file_type:?}");
     }
 }
 
@@ -347,6 +355,9 @@ fn a_dslr_a100s_first_columns_are_its_image() {
     assert_eq!((size.width, size.height), (3880, 2608));
     assert_eq!(file.metadata().raw_size(), Some(size));
     assert_eq!(file.metadata().image_size(), Some(size));
+    let settings = file.metadata().camera_settings();
+    assert_eq!(settings.raw_bit_depth(), Some(12));
+    assert_eq!(settings.raw_compression(), Some(RawCompression::Lossless));
     assert_eq!(mosaic.bit_depth(), 12);
     assert_eq!(mosaic.pattern().to_string(), "RGGB");
     let gains = mosaic.white_balance_gains().unwrap();
@@ -413,5 +424,8 @@ fn a_dslr_a100s_data_is_read_only_as_the_measured_file_has_it() {
         assert!(text.contains("as only the DSLR-A100 stores it"), "{text}");
         let file = CameraFile::from_bytes(bytes).unwrap();
         assert_eq!(file.metadata().raw_size(), None, "case {case}");
+        let settings = file.metadata().camera_settings();
+        assert_eq!(settings.raw_bit_depth(), None, "case {case}");
+        assert_eq!(settings.raw_compression(), None, "case {case}");
     }
 }

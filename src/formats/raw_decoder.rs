@@ -97,10 +97,17 @@ pub(super) mod rules {
         Held::new(tags::BITS_PER_SAMPLE, NUMBER);
     pub(in crate::formats) const TILE_WIDTH: Held<[u32; 1]> = Held::new(tags::TILE_WIDTH, NUMBER);
     pub(in crate::formats) const TILE_LENGTH: Held<[u32; 1]> = Held::new(tags::TILE_LENGTH, NUMBER);
+    /// SonyRawFileType, which names the layout of Sony's raw data.
+    pub(in crate::formats) const SONY_RAW_FILE_TYPE: Held<[u32; 1]> =
+        Held::new(0x7000, &[FieldType::Short]);
 }
 
 /// The Compression of samples stored uncompressed, whatever the maker.
 pub(super) const UNCOMPRESSED: u32 = 1;
+
+/// The SonyRawFileType of the layout of the first ARW files, whose coding is
+/// lossless, on every measured file that has a raw directory, and on no other.
+pub(super) const SONY_ARW_1: u32 = 3;
 
 /// The Model of the one camera whose raw files have no raw directory: its
 /// IFD0 points at the samples themselves

@@ -87,9 +87,10 @@ use crate::error::ErrorKind;
 use crate::error::Result;
 use crate::format::Format;
 use crate::formats::makernote::{Reader, sony};
-use crate::formats::raw_decoder::Maker;
+use crate::formats::raw_decoder::{Maker, sony_arw1};
 use crate::io::Source;
 use crate::limits::Limits;
+use crate::metadata::camera_settings::image_quality::RawCompression;
 
 /// The manufacturer's name that a Hasselblad camera's Make starts with,
 /// compared without regard to case.
@@ -262,6 +263,11 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         // It records no place of the picture.
         parsed.metadata.raw_size = Some(stream.size);
         parsed.metadata.image_size = Some(stream.size);
+        // Its block says this depth, or there would be no stream.
+        let settings = &mut parsed.metadata.camera_settings;
+        settings.raw_bit_depth = Some(sony_arw1::BIT_DEPTH);
+        // No tag names the compression. The layout has one coding.
+        settings.raw_compression = Some(RawCompression::Lossless);
         raw.set_stream(stream);
     }
     Ok(parsed)

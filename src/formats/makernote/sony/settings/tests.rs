@@ -966,11 +966,12 @@ fn a_fine_tuning_whose_value_runs_past_the_block_gives_none() {
 }
 
 /// The storage of raw data compressed under `compression`, in one
-/// strip of `bytes` bytes.
+/// strip of `bytes` bytes, with no SonyRawFileType.
 fn stored(compression: u32, bytes: u32) -> RawStorage {
     RawStorage {
         compression: Some(compression),
         strip_bytes: Some(bytes),
+        sony_raw_file_type: None,
     }
 }
 
@@ -978,8 +979,8 @@ fn stored(compression: u32, bytes: u32) -> RawStorage {
 fn each_sony_compression_code_gives_its_compression() {
     // The ILCE-7M4's 7008 by 4672 crop, as a raw size, and the bytes of
     // each layout the ARW notes measure: one a pixel for cRAW, one and a
-    // half for the 12-bit packed data, 2 for 16-bit words and a stream
-    // of H + 8 rows of another length for the A200's.
+    // half for the 12-bit packed data and 2 for 16-bit words, which no
+    // file holds under 32767.
     let size = Size {
         width: 7008,
         height: 4672,
@@ -989,7 +990,11 @@ fn each_sony_compression_code_gives_its_compression() {
         (stored(7, 2 * pixels), Some(RawCompression::Lossless)),
         (stored(32766, pixels / 2), Some(RawCompression::Lossy)),
         (stored(32767, pixels), Some(RawCompression::Lossy)),
-        (stored(32767, pixels * 3 / 2), None),
+        (
+            stored(32767, pixels * 3 / 2),
+            Some(RawCompression::Uncompressed),
+        ),
+        (stored(32767, pixels * 3 / 2 + 1), None),
         (stored(32767, 2 * pixels), None),
         (stored(32767, pixels + 7008), None),
         // TIFF's 1 is the standard tags' to give, and the others no
@@ -1006,8 +1011,8 @@ fn each_sony_compression_code_gives_its_compression() {
             "{storage:?}"
         );
     }
-    // cRAW is told by its size: without the raw size or the bytes, the
-    // layout is unknown. The other codes need neither.
+    // cRAW and the packed data are told by their size: without the raw size
+    // or the bytes, the layout is unknown. The other codes need neither.
     let unknown = [
         (stored(32767, pixels), None),
         (
@@ -1029,6 +1034,44 @@ fn each_sony_compression_code_gives_its_compression() {
         raw_compression(stored(7, 0), None),
         Some(RawCompression::Lossless)
     );
+}
+
+#[test]
+fn the_raw_file_type_of_the_first_arw_files_says_lossless_at_any_size() {
+    let size = Size {
+        width: 3880,
+        height: 2608,
+    };
+    let pixels = 3880 * 2608;
+    let typed = |compression, bytes, file_type| RawStorage {
+        sony_raw_file_type: Some(file_type),
+        ..stored(compression, bytes)
+    };
+    // The DSLR-A200's own length, then the sizes that name cRAW and the packed
+    // data, which such a stream can have too.
+    for bytes in [10_697_704, pixels, pixels * 3 / 2] {
+        assert_eq!(
+            raw_compression(typed(32767, bytes, 3), Some(size)),
+            Some(RawCompression::Lossless),
+            "{bytes}"
+        );
+    }
+    // The type counts under 32767 alone, and no other type is read.
+    for (storage, expected) in [
+        (typed(1, 2 * pixels, 3), None),
+        (typed(32767, pixels, 2), Some(RawCompression::Lossy)),
+        (typed(32767, 10_697_704, 2), None),
+        (
+            typed(32767, pixels * 3 / 2, 1),
+            Some(RawCompression::Uncompressed),
+        ),
+    ] {
+        assert_eq!(
+            raw_compression(storage, Some(size)),
+            expected,
+            "{storage:?}"
+        );
+    }
 }
 
 /// The JPEG quality of a Sony file in byte order `order`, read for
