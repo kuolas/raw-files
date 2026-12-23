@@ -287,12 +287,12 @@ CI runs three workflows, in
   hook, no merge commits in the pull request, `scripts/test-hooks.sh`,
   `shellcheck` over the scripts and the hooks, and every hook and
   script committed executable.
-- **cargo**, on macOS, Linux and Windows: the seven commands of
+- **cargo**, on Linux and Windows: the seven commands of
   [CONTRIBUTING.md](../CONTRIBUTING.md#code-style-and-checks), in the
   same order. On Linux, it fetches the sample files before the tests,
   but not the large tier. There it runs the tests with
   `RAW_FILES_REQUIRE_SAMPLES=1`: a wrong path or a misplaced cache
-  cannot pass the sample tests without reading a file. On macOS and
+  cannot pass the sample tests without reading a file. On
   Windows the sample tests skip. No other build compiles the fuzz code, so on Linux the
   job also checks that both parts of it compile, on stable Rust:
   - the library's entry points, with
@@ -304,6 +304,10 @@ CI runs three workflows, in
   runs the unit tests and doctests from the packaged crate, the files
   that crates.io publishes. They fail there when the package leaves out
   a file they need.
+
+  No job runs on macOS. The same commands are run there by hand before
+  each release
+  ([CONTRIBUTING.md](../CONTRIBUTING.md#preparing-a-release-maintainers)).
 - **cargo (msrv)**: builds and tests the crate with Rust 1.95, the
   oldest version it supports.
 - **cargo (semver)**: [the check for breaking

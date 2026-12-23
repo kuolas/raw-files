@@ -227,7 +227,7 @@ upstream/master`. If `master` moves before the merge, rebase and run it again.
 
 ### Preparing a release (maintainers)
 
-Before a release, go through three things.
+Before a release, go through four things.
 
 1. **The Rust API Guidelines.** Go through their
    [checklist](https://rust-lang.github.io/api-guidelines/checklist.html)
@@ -335,6 +335,10 @@ Before a release, go through three things.
    [Code style and checks](#code-style-and-checks) say. It says what the
    release changes and how many entries are marked `**Breaking:**`, and
    links to the API docs of that version.
+4. **The checks on macOS.** CI has no macOS job. On a Mac, run the seven
+   commands of [Code style and checks](#code-style-and-checks) on the commit
+   to be released, with the sample files
+   ([The sample files](docs/TESTING.md#the-sample-files)).
 
 ## Writing
 

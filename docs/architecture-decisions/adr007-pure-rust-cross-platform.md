@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-10
+- Revision: 2, 2026-12-23
 
 ## Context
 
@@ -33,7 +34,8 @@ linking a native library, and no build script that compiles native code.
 
 ## Consequences
 
-- CI builds and tests on all three systems on every pull request.
+- CI builds and tests on Linux and Windows on every pull request. On macOS the
+  same checks are run by hand before each release.
 - Camera support is built format by format. Knowledge of a format comes from
   public documentation and sample files; code taken from another project
   needs a license compatible with GPL-3.0-or-later
