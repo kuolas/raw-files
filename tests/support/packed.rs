@@ -10,6 +10,23 @@
 use super::built_raw::RawFile;
 use super::tiff_builder::Order;
 
+/// The file of a Coolpix E8400 with `samples` in rows of `width`: packed, the most
+/// significant bit first, all the even rows and then all the odd ones, in strips
+/// of `rows` rows each, the last one those that are left.
+pub fn in_two_fields(samples: &[u16], width: usize, rows: usize) -> RawFile {
+    let every_other = |from| samples.chunks(width).skip(from).step_by(2);
+    let stored: Vec<u16> = every_other(0)
+        .chain(every_other(1))
+        .flatten()
+        .copied()
+        .collect();
+    RawFile {
+        order: Order::Little,
+        model: "E8400",
+        ..Packed::BigEndianDslr.file(&stored, width, rows)
+    }
+}
+
 /// A layout of packed samples, by the first kind of file that has it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Packed {

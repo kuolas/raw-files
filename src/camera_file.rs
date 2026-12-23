@@ -662,8 +662,9 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - Uncompressed samples of 12 or 14 bits, packed with no bits between
     ///   them. Many Nikon DSLRs and Z bodies write it, and the DSLR-A850 and
     ///   DSLR-A900.
-    /// - The raw data of the NRW files of Nikon's compact cameras. Its samples
-    ///   take 12 bits. The Coolpix P330, P7700 and P7800 store them in the upper
+    /// - The raw data of Nikon's compact cameras: that of the NRW files, and of
+    ///   the NEF files of the E5400, E5700, E8400 and E8800. Its samples take 12
+    ///   bits. The Coolpix P330, P7700 and P7800 store them in the upper
     ///   bits of 16, and the image gives the 16.
     ///
     /// For the raws the camera has demosaiced, the image is a

@@ -17,7 +17,7 @@ use std::io::{Cursor, Read, Seek, SeekFrom};
 
 use raw_files::{CameraFile, ErrorKind, Limits, Mosaic, Options, RawImage};
 use support::built_raw::{RawFile, STRIP_BYTE_COUNTS, STRIP_OFFSETS, STRIPS_AT};
-use support::packed::Packed;
+use support::packed::{Packed, in_two_fields};
 use support::samples::refusals::{
     NIKON_PACKED_12_PADDED, NIKON_PACKED_12_ROWS, NIKON_PACKED_14, PACKED_12,
 };
@@ -289,6 +289,60 @@ fn what_follows_the_last_row_of_a_compact_cameras_strip_is_not_looked_at() {
         two.strips.push(second);
         assert_unsupported(&two.build(), "in a layout raw-files does not know");
     }
+}
+
+#[test]
+fn two_fields_are_woven_back_into_rows() {
+    // Each row differs from every other, so one out of its place shows.
+    for (width, height) in [(104, 6), (102, 2)] {
+        let samples = noise(width * height, 12);
+        for rows in [height, 4, 1] {
+            let bytes = in_two_fields(&samples, width, rows).build();
+            let what = format!("{width} by {height}, {rows} rows a strip");
+            let mosaic = mosaic(&bytes);
+            assert_samples(&mosaic, &samples, &what);
+            assert_eq!(mosaic.bit_depth(), 12, "{what}");
+        }
+    }
+    // Rows of over 1 MiB, each read in pieces.
+    let samples = noise(700_002 * 4, 12);
+    let bytes = in_two_fields(&samples, 700_002, 4).build();
+    assert_samples(&mosaic(&bytes), &samples, "long rows");
+}
+
+#[test]
+fn only_the_measured_compact_cameras_have_two_fields() {
+    let samples = noise(104 * 4, 12);
+    let file = in_two_fields(&samples, 104, 4);
+    for model in ["E5400", "E5700", "E8400", "E8800"] {
+        let file = RawFile {
+            model,
+            small_copy_first: Some((2, 2)),
+            ..file.clone()
+        };
+        assert_samples(&mosaic(&file.build()), &samples, model);
+    }
+    // A body the sources name and no file shows, and tags no file has.
+    let unlike = [
+        RawFile {
+            model: "E5000",
+            ..file.clone()
+        },
+        RawFile {
+            order: Order::Big,
+            ..file.clone()
+        },
+        RawFile {
+            compression: Some(34713),
+            ..file.clone()
+        },
+        RawFile { bits: 14, ..file },
+    ];
+    for file in unlike {
+        assert_unsupported(&file.build(), PACKED_12);
+    }
+    let odd = in_two_fields(&noise(104 * 5, 12), 104, 5);
+    assert_unsupported(&odd.build(), "two fields of rows for an odd height");
 }
 
 #[test]

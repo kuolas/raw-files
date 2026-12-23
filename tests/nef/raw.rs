@@ -3,7 +3,7 @@
 //! What reading the raw data of each downloaded NEF sample must give.
 //! `every_nikon_samples_raw_data_reads_or_is_refused` checks them.
 
-use crate::support::samples::refusals::{HIGH_EFFICIENCY, PACKED_12};
+use crate::support::samples::refusals::HIGH_EFFICIENCY;
 use crate::support::samples::{Measured, Raw, SampleMosaic, SampleRaw, SampleYCbCr};
 
 /// The raw data of every Nikon sample, in the order of `tests/samples.tsv`:
@@ -329,7 +329,18 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 4456
     SampleRaw {
         file: "nikon-e5700-12bit-uncompressed.nef",
-        raw: Raw::Unsupported(PACKED_12),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (2576, 1924),
+            bit_depth: 12,
+            pattern: "GMYC",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: None,
+            hash: 0xb487_4804_5e91_fbb6,
+            damage: None,
+        }),
     },
     // raw.pixls.us 3806
     SampleRaw {
@@ -366,7 +377,18 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 2082
     SampleRaw {
         file: "nikon-e8400-12bit-uncompressed.nef",
-        raw: Raw::Unsupported(PACKED_12),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (3280, 2454),
+            bit_depth: 12,
+            pattern: "BGGR",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: None,
+            hash: 0x5caa_4771_c4ef_43c5,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2956
     SampleRaw {
