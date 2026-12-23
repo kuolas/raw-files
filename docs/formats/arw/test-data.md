@@ -553,8 +553,8 @@ bytes. **[I]** unless marked.
 | Which bodies and firmware write OffsetTime\* | One file per body at FileFormat `3 3 2 0` to `3 3 5 0` (for example DSC-RX10M3, ILCE-6500, ILCE-7M3, ILCE-9M2), read from the bytes because the dumps under-report it | Open: absent on ILCE-7S firmware 3.20 (1582), present on ILCE-9 firmware 1.00 (1541) **[F]** |
 | How files edited by Sony's software differ (tag 0x7240) | None on the site; needs a CC0 file edited in Imaging Edge | Open |
 | The A100 firmware 1.00 thumbnail offset | An A100 file on firmware 1.00 | Open: 2346 is firmware 1.04 |
-| Whether cRAW values exceed 16383 after the curve | A cRAW file of a clipped highlight | Open: no file checked reaches code 2047 |
-| Whether decoded pixels match a reference decoder | Any of the files checked | Open: no pixel output was compared |
+| Whether cRAW values exceed 16383 after the curve | A cRAW file of a clipped highlight | Settled: 63 of 115 files hold such values, the highest 16628. None reaches code 2047 **[F]** |
+| Whether decoded pixels match a reference decoder | Any of the files checked | Settled for the 39 files of 16-bit words and the 115 of cRAW: every sample equals LibRaw's **[F]**. Open for the other layouts |
 
 Findings from these checks should be written back into the ARW pages with
 the file id, its hash and what was measured.

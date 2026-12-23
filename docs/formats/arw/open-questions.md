@@ -66,17 +66,8 @@ that would answer Part 2.
 3. **Strictness and output where implementations disagree.** One
    behavior should be picked and tested for each
    ([raw-data.md](raw-data.md),
-   [makernote-and-metadata.md](makernote-and-metadata.md)):
-   - **cRAW output scale.** dcraw outputs the curve value divided by 4
-     (12-bit scale). LibRaw, rawspeed and rawler output the curve value
-     itself, rawspeed optionally and rawler always dithered. The pages
-     recommend the undithered curve value, which can exceed 16383.
-   - **A cRAW block whose two positions are equal.** rawspeed rejects the
-     block; dcraw and LibRaw take one pixel from the bits after it. No
-     sample block has it, so rejecting costs nothing on real files.
-   - **cRAW widths not a multiple of 32.** dcraw and LibRaw leave the last
-     columns undecoded, rawspeed rejects the file, rawler ignores the
-     remainder. Every checked cRAW width is a multiple of 32.
+   [makernote-and-metadata.md](makernote-and-metadata.md)). cRAW's are
+   settled (Part 5). What remains:
    - **Black-level channel order** on non-RGGB bodies: fixed color order
      (LibRaw) or CFA position (rawspeed, rawler). They differ only on the
      R1.
@@ -203,13 +194,6 @@ checked.
 
 ### Raw data
 
-- **cRAW at full scale.** Whether code 2047 ever occurs. 63 public files
-  hold values above 16383, the highest 16628, and that code gives 17204
-  ([raw-data.md](raw-data.md#white-level), [security.md](security.md)).
-- **The scale of 12-bit cRAW.** Whether the cRAW files that say 12 bits hold
-  their samples at 14-bit scale, as the four uncompressed ones do
-  ([raw-data.md](raw-data.md#12-bit-fallback-modes),
-  [security.md](security.md)).
 - **ARW1 on other A-mount bodies.** Decode the DSLR-A230, A290, A350, A380
   and A390 files (CC0; the A300 and A330 are not) as ARW1 with H + 8, and
   check that all bytes are consumed. Only their size suggests ARW1 so far.
@@ -253,13 +237,14 @@ checked.
   only to a field not read yet ([security.md](security.md)).
 
 Other questions that bear on security (edited and re-saved files, SRF,
-cRAW highlights, ARW1 widths, 12-bit fallback, A100 firmware 1.00) are
+ARW1 widths, 12-bit fallback, A100 firmware 1.00) are
 listed under the pages above.
 
 ### Test data
 
-- **Pixel output.** Whether decoded pixels match a reference decoder; no
-  comparison was made on any checked file ([test-data.md](test-data.md)).
+- **Pixel output.** Whether decoded pixels match a reference decoder, for
+  the layouts raw-files does not decode yet. Those of 16-bit words and of
+  cRAW do ([raw-data.md](raw-data.md#how-to-read-this-page)).
 - **The catalog's license field.** Whether it can change after upload;
   compare the `set=noncc0` view at intervals ([test-data.md](test-data.md)).
 - **Stable ids and URLs.** Whether raw.pixls.us ids and download URLs stay
@@ -371,6 +356,15 @@ SHA-256 are in [test-data.md](test-data.md#files-checked).
   ([raw-data.md](raw-data.md),
   [container-and-previews.md](container-and-previews.md)).
 
+Two were settled by every sample of the 115 cRAW files:
+
+- **cRAW at full scale**: code 2047 does not occur. The highest code is
+  2029, whose sample is 16628. Highlights clip at code 2021, 16372
+  ([raw-data.md](raw-data.md#white-level)).
+- **The scale of 12-bit cRAW**: the files that say 12 bits hold their samples
+  at 14-bit scale, as the uncompressed ones do
+  ([raw-data.md](raw-data.md#black-level)).
+
 These were settled by the 209 files of raw.pixls.us in Sony's formats. Their
 tags, data sizes and tile headers were read without decoding a sample
 ([raw-data.md](raw-data.md#how-to-read-this-page)):
@@ -411,6 +405,12 @@ record or the code of raw-files has answered it; each names what did.
 - **The form of the M and S sizes** ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)):
   a YCbCr image of three planes as stored, with no RGB conversion
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+- **cRAW where the readers disagree**
+  ([raw-data.md](raw-data.md#disagreements-1)). The samples are the curve's
+  values, with no dither and no division. A block whose two positions are
+  equal, or whose maximum is below its minimum, leaves its 16 samples zero
+  and counted as missing. A file whose width is no multiple of 32 is
+  refused. No file has any of the three.
 - **Corrupt raw data.** What can be decoded is decoded. A value out of
   range, such as a sum of ARW1's, takes the nearest value in range. The
   image counts such samples and the missing ones
@@ -422,8 +422,9 @@ record or the code of raw-files has answered it; each names what did.
   checked of patents and of the makers' terms, and is not legal advice
   ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)).
   The SR2SubIFD is read with the raw data, and the SRF chain waits.
-- **The white level of a file that records two.** It is 0xC61D's, where the
-  samples clip. 0x787F's 15360 is not given
+- **The white level of a file that records two.** It is 0xC61D's, where
+  uncompressed samples clip. Those of cRAW clip at the curve's step under
+  it. 0x787F's 15360 is not given
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md),
   [raw-data.md](raw-data.md#white-level)).
 

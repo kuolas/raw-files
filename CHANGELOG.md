@@ -75,6 +75,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   settings of the files measured. The
   [notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/measured-levels.md)
   list them. `recorded_black_levels` and `recorded_white_level` stay `None`.
+- `CameraFile::read_raw_image` decodes Sony's lossy compressed raw data,
+  which most Sony bodies from the DSLR-A700 on write. Its samples are the
+  values of the curve the file stores, and take 15 bits on nearly every
+  body. The white level to develop with is the curve's value for the
+  recorded one, 16372, where the samples clip. ARW 6.0 stays `Unsupported`.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back. `Mosaic::balanced` takes the limits as an argument, and holds

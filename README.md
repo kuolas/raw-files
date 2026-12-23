@@ -29,8 +29,9 @@ its NEF and from a JPEG developed from it.
 [docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
 **Status: early.** Of the raw sensor data, raw-files decodes Nikon's
-compressed NEF, lossless and lossy, and uncompressed 14-bit samples in
-16-bit words. It decodes no other layout yet, High Efficiency among them.
+compressed NEF, lossless and lossy, Sony's lossy compressed ARW, and
+uncompressed 14-bit samples in 16-bit words. It decodes no other layout
+yet, High Efficiency among them.
 The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
 
 ## What it does
@@ -40,8 +41,9 @@ The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) s
   pixels where the file stores them as they are, such as a TIFF
   picture's own picture or the small thumbnail of most NEF files.
 - **Raw data.** The sensor's samples, decoded and not developed. It reads
-  NEF files in Nikon's lossless and lossy compression. It also reads NEF,
-  ARW and SR2 files of uncompressed 14-bit samples in 16-bit words. A
+  NEF files in Nikon's lossless and lossy compression, and ARW files in
+  Sony's lossy one. It also reads NEF, ARW and SR2 files of uncompressed
+  14-bit samples in 16-bit words. A
   program that demosaics for itself can get them balanced: black removed,
   scaled to white, and each color multiplied by its gain.
 - **Metadata.** When and where the picture was taken, the camera and

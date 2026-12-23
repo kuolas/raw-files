@@ -12,7 +12,8 @@
 //! - **The white level** is the DNG standard's WhiteLevel, which the same
 //!   later files hold in the directory of the raw data. The samples clip at
 //!   it: on every uncompressed file with clipped highlights, many samples
-//!   have that value and none is above it.
+//!   have that value and none is above it. Those of compressed files clip
+//!   where their curve puts it.
 //! - **Sony's own WhiteLevel**, 0x787F in the encrypted directory, is not
 //!   read. It is 15360 on every file, and no file's samples clip there:
 //!   those above it still measure light.
@@ -31,6 +32,7 @@ use super::encrypted_ifd::{DecryptedIfd, EncryptedIfd};
 use crate::containers::tiff::Ifd;
 use crate::error::{Error, Result};
 use crate::formats::raw_decoder::gains;
+use crate::formats::raw_decoder::sony_blocks::curve::Curve;
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::limits::Limits;
@@ -66,7 +68,8 @@ const TILE: Size = Size {
 
 /// `mosaic`, the raw data that `raw` describes, with the levels and the gains
 /// its file records. `encrypted` is where the file's encrypted directory is,
-/// if it has one, which is read from `src` within `limits`.
+/// if it has one, which is read from `src` within `limits`. `curve` is the one
+/// that gave the samples of compressed data.
 ///
 /// # Errors
 ///
@@ -75,6 +78,7 @@ pub(in crate::formats) fn with_levels<R: Read + Seek>(
     src: &mut Source<R>,
     raw: &Ifd,
     encrypted: Option<EncryptedIfd>,
+    curve: Option<&Curve>,
     limits: &Limits,
     mut mosaic: Mosaic,
 ) -> Result<Mosaic> {
@@ -86,7 +90,7 @@ pub(in crate::formats) fn with_levels<R: Read + Seek>(
         mosaic = mosaic
             .with_recorded_white_level(recorded)
             .map_err(refused)?;
-        if let Some(level) = white_level(recorded, mosaic.bit_depth()) {
+        if let Some(level) = white_level(recorded, mosaic.bit_depth(), curve) {
             mosaic = mosaic.with_white_level(level).map_err(refused)?;
         }
     }
@@ -101,7 +105,7 @@ pub(in crate::formats) fn with_levels<R: Read + Seek>(
         if let Ok(levels) = BlackLevels::new(TILE, &recorded) {
             mosaic = mosaic.with_recorded_black_levels(levels);
         }
-        if let Some(levels) = on_the_samples_scale(recorded, mosaic.bit_depth()) {
+        if let Some(levels) = on_the_samples_scale(recorded, mosaic.bit_depth(), curve) {
             mosaic = mosaic.with_black_levels(levels);
         }
     }
@@ -115,9 +119,19 @@ pub(in crate::formats) fn with_levels<R: Read + Seek>(
 /// records `recorded`: that number, for samples of 14 bits. `None` when it is
 /// above every such sample.
 ///
-/// `None` at any other depth too: every file whose samples were seen to clip
-/// at the recorded level has 14-bit ones.
-fn white_level(recorded: f32, bit_depth: u32) -> Option<f32> {
+/// Samples that `curve` gave clip at its sample for that level: 16372 for
+/// both levels that files record, 16383 and 16380. The coding spreads some
+/// clipped samples around it, by up to half a step of their block. `None`
+/// when the level is above the whole curve, and when the curve puts it at
+/// zero.
+///
+/// `None` at any other depth too: every other file whose samples were seen to
+/// clip at the recorded level has 14-bit ones.
+fn white_level(recorded: f32, bit_depth: u32, curve: Option<&Curve>) -> Option<f32> {
+    if let Some(curve) = curve {
+        let level = curve.at_or_below(recorded).filter(|&level| level > 0);
+        return level.map(f32::from);
+    }
     (bit_depth == 14 && recorded <= 16383.0).then_some(recorded)
 }
 
@@ -126,14 +140,23 @@ fn white_level(recorded: f32, bit_depth: u32) -> Option<f32> {
 /// samples scale them. `None` when one is above every such sample, and at a
 /// depth that no layout measured decodes to.
 ///
+/// Samples that `curve` gave are in 14-bit units too, whatever their depth.
+/// A black level is not moved to one of the curve's values, as a white level
+/// is: no sample stops at it, and noise spreads them around it.
+///
 /// The depth is that of the samples as decoded, which can differ from the
 /// file's BitsPerSample: uncompressed samples of 12 bits are stored on the
 /// scale of 14, and packed ones on their own.
-fn on_the_samples_scale(recorded: [f32; 4], bit_depth: u32) -> Option<BlackLevels> {
-    let (scale, highest) = match bit_depth {
-        14 => (1.0, 16383.0),
-        12 => (0.25, 4095.0),
-        _ => return None,
+fn on_the_samples_scale(
+    recorded: [f32; 4],
+    bit_depth: u32,
+    curve: Option<&Curve>,
+) -> Option<BlackLevels> {
+    let (scale, highest) = match (curve, bit_depth) {
+        (Some(curve), _) => (1.0, f32::from(curve.largest())),
+        (None, 14) => (1.0, 16383.0),
+        (None, 12) => (0.25, 4095.0),
+        (None, _) => return None,
     };
     let levels = recorded.map(|level| level * scale);
     if levels.iter().any(|&level| level > highest) {

@@ -3036,8 +3036,9 @@ enciphered 0x9401, where the record checks
 
 ## 13. Open questions
 
-1. **Which white level is right.** Answered: the samples clip at 0xC61D's
-   value, and never at 0x787F's 15360
+1. **Which white level is right.** Answered: uncompressed samples clip at
+   0xC61D's value, and those of cRAW at the curve's step under it, 16372.
+   None clips at 0x787F's 15360
    ([raw-data.md](raw-data.md#white-level)). [F]
 2. **First body with OffsetTime\* and plain 0x7310/0x7313.** Both appear
    between ARW 2.3.1 (ILCE-7RM2) and 2.3.3 (ILCE-9). Answered for the plain

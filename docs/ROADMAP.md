@@ -292,10 +292,11 @@ the border around the picture included, with their color filter pattern
 and the picture's rectangle. The image also has the black level, the white
 level and the white balance gains the file records. Where a file records no
 level, raw-files gives the one it measured on files of the body, for seven
-bodies so far ([the levels](formats/measured-levels.md)). It decodes two
+bodies so far ([the levels](formats/measured-levels.md)). It decodes three
 layouts so far:
 
 - Nikon's compressed raw, lossless and lossy;
+- Sony's lossy compressed raw;
 - samples of 14 bits in 16-bit words: the uncompressed raw of many Nikon
   DSLRs and Sony bodies, and the DSC-R1's SR2.
 
@@ -304,8 +305,7 @@ itself: the black level removed, scaled to white, and the colors balanced.
 
 It will also give:
 
-- **The other layouts**: Sony's compressed raw and lossless tiles, and
-  packed samples.
+- **The other layouts**: Sony's lossless tiles, and packed samples.
 - **The levels of more bodies whose files record none**, Nikon's and
   Sony's.
 - **Nikon's small raw and Sony's lossless medium and small raws as

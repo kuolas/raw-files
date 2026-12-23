@@ -152,7 +152,6 @@ fn a_film_scanners_pixels_are_no_small_raw() {
 fn a_sony_layout_that_is_not_decoded_is_refused_by_its_name() {
     for (compression, len, name) in [
         (32766, 50, "compressed as ARW 6.0"),
-        (32767, 20 * 4, "compressed in Sony's blocks of 16 samples"),
         (32767, 20 * 4 * 3 / 2, "12-bit samples in 1.5 bytes each"),
         (32767, 101, "compressed as in the first ARW files"),
         (32767, 20 * 4 * 2, "in a layout raw-files does not know"),

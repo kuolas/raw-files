@@ -135,7 +135,7 @@ nor does the D3200's one file.
 ## 4. Bodies without a level here
 
 - **Bodies of which there are only public files.** Of the public files that
-  raw-files decodes, there are one to seven of a body, at one to three ISO
+  raw-files decodes, there are one to eight of a body, at one to four ISO
   settings. That is too few to show the lowest value at which a body clips.
   None shows a black level of zero by the test of section 1. Such a body gives `None` for
   each level its files do not record.
@@ -144,7 +144,8 @@ nor does the D3200's one file.
   files I took of the ILCE-7M2 are of 12 bits, too few for a row. By the test
   of section 1 they clip at 16360 and at 16372. **[F]** The
   [ARW notes](arw/raw-data.md#white-level) look for the highest value that
-  many samples have, so they give others, 16376 and 16380.
+  many samples have, so they give others, 16376 and 16380. The ILCE-7M2's
+  compressed files are two public ones. None of mine is compressed.
 - **ISO settings outside the range**, and files that record no ISO, such as
   those Nikon's DSLRs shoot at "Lo 1". The D800's public files at that
   setting clip lower in green, at 15758 to 15779, than in red and blue. **[F]**

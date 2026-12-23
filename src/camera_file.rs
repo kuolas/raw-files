@@ -640,12 +640,16 @@ impl<R: Read + Seek> CameraFile<R> {
     /// costs nothing else: the previews and the metadata were read when the
     /// file was opened.
     ///
-    /// This version decodes two layouts:
+    /// This version decodes three layouts:
     ///
     /// - Nikon's compressed raw data, lossless and lossy, of 12 and 14 bits.
     ///   Nikon's DSLRs, Nikon 1 and Z bodies and the Coolpix A write it, some
     ///   of them as medium and small raws too. High Efficiency is another
     ///   layout, which is not decoded.
+    /// - Sony's lossy compressed raw data, which the cameras' menus call
+    ///   Compressed. Most Sony bodies from the DSLR-A700 on write it. Its
+    ///   samples take 15 bits, or 14 on the NEX-3 and NEX-5. ARW 6.0 is
+    ///   another layout, which is not decoded.
     /// - Uncompressed samples of 14 bits, each in a 16-bit word. Many Nikon
     ///   DSLRs and Sony bodies write it, and the DSC-R1 in its SR2 files.
     ///
@@ -663,10 +667,12 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   [`entries`](Self::entries) does not list that directory.
     /// - **The white level** of a Sony file that records the DNG standard's
     ///   WhiteLevel (tag 0xC61D), as version 2.3.3 of Sony's format and later
-    ///   ones do. The ILCE-9 was the first. The encrypted directory holds
-    ///   another number under that name, 15360 in every file. It is not
-    ///   given, since samples above it are not clipped. No NEF file is known
-    ///   to record a white level.
+    ///   ones do. The ILCE-9 was the first. In compressed files the samples
+    ///   clip a little below the recorded number, at 16372, so that is the
+    ///   level to develop with. The encrypted directory holds another number
+    ///   under that name, 15360 in every file. It is not given, since samples
+    ///   above it are not clipped. No NEF file is known to record a white
+    ///   level.
     /// - **The gains of the white balance as shot**, of nearly every body.
     ///   Nikon's come from the MakerNote's WB_RBLevels (tag 0x000C), or from
     ///   its ColorBalance (0x0097) on the D2H, D50, D70 and D70s, which write
@@ -704,7 +710,8 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   - a strip runs past the end of the file, as in a file cut short, or
     ///     is too small for the picture;
     ///   - what a Nikon MakerNote says of the compression is cut short or
-    ///     does not hold together.
+    ///     does not hold together, or the curve of a compressed Sony file does
+    ///     not.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if a cap is in
     ///   the way:
     ///   - the samples take more than [`Limits::max_raw_image_bytes`], which
