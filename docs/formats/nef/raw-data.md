@@ -1229,6 +1229,23 @@ raw-files may ever decode HE is a legal question, not an engineering one; see
   Exif gives the codes for its own CFAPattern tag: 0 red, 1 green, 2 blue,
   3 cyan, 4 magenta, 5 yellow, 6 white. [45] (Table 13, p. 68) **[P]** That
   TIFF/EP's tag takes the same ones is **[I]**. No file holds 6. **[F]**
+- **The tag is one row off on two bodies**, the P6000 and the E5700, each with
+  one file: **[F]**
+
+  | Body | The tag says | The samples have |
+  |---|---|---|
+  | Coolpix P6000 (651) | GBRG | RGGB |
+  | Coolpix E5700 (4456) | yellow, cyan / green, magenta | green, magenta / yellow, cyan |
+
+  - On the P6000 the two places the tag calls red and blue are alike, as two
+    greens are. Over blocks of the picture their ratio spreads by 1%, and that
+    of the other two by 24%.
+  - On both, how each place's share of the light goes with the red, green and
+    blue of the file's own JPEG gives the colors above.
+  - LibRaw reports the same two patterns, and the tag's for each of the other
+    283 mosaics. I ran it as a program.
+  - raw-files gives the samples' pattern for these two, by the Model and the
+    tag's value together.
 - **rawspeed's camera list agrees** on every body that is not RGGB in the
   table, apart from the P6000, for which it was not read. It adds the
   Coolpix E5000, four colors like the E5700. [13] **[S]**

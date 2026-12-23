@@ -172,9 +172,22 @@ impl Mosaic {
     }
 
     /// Which color each sample measured.
+    ///
+    /// Of an image read from a file, it is the pattern the samples have. On two
+    /// bodies, the Coolpix P6000 and E5700, that is not what the file's
+    /// CFAPattern tag says. The tag is one row off, as the samples and the file's
+    /// own picture show.
     #[must_use]
     pub fn pattern(&self) -> CfaPattern {
         self.pattern
+    }
+
+    /// The mosaic behind `pattern` in place of its own.
+    ///
+    /// Set it before the gains, which must have one for each of its colors.
+    pub(crate) fn with_pattern(mut self, pattern: CfaPattern) -> Self {
+        self.pattern = pattern;
+        self
     }
 
     /// Where the picture lies in the grid, without the border, before any

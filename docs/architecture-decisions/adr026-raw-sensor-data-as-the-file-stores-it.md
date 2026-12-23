@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 8, 2026-12-23
+- Revision: 9, 2026-12-23
 - Issue: #364
 
 ## Context
@@ -134,7 +134,8 @@ them**: their size, pattern, levels, crop and white balance.
   sample, the rectangle's and the pattern's. A crop therefore never
   shifts the pattern.
 - **The pattern.** `CfaPattern` gives the `CfaColor` at any position of
-  the grid.
+  the grid. It is the pattern the samples have. Two Coolpix bodies record one
+  that is a row off, as their samples and pictures show, and get the right one.
 - **The levels are a pair**, as
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md)
   has it:
@@ -296,6 +297,8 @@ Rejected:
   without a break, where one taken back is a loss.
 - **`white_balance` for the gains**, or `white_balance_multipliers`. The
   first is one word for a setting and for numbers. The second is long.
+- **The pattern as those two bodies record it.** Every color would come out
+  wrong, with nothing to show it. `CameraFile::entries` lists the tag.
 - **`FilterPattern` or `ColorFilterPattern`** for the pattern. "Filter"
   alone also means a lens filter, and the second is long. The standards'
   own name is CFAPattern.

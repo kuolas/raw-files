@@ -15,7 +15,8 @@
 //!   ([`parse_tiff`]), with [`nikon`], the reader every format whose files
 //!   carry Nikon's MakerNote shares.
 //! - [`raw_layout`] tells how a file lays its raw samples out, when a
-//!   caller asks for them.
+//!   caller asks for them, and [`raw_pattern`] which color each measured,
+//!   where the file says it wrong.
 //!
 //! A Nikon camera writes several JPEG previews beside the raw data: in the
 //! SubIFDs, in IFD0 on some recent bodies, and in the MakerNote's
@@ -37,6 +38,7 @@
 //! `docs/formats/nef/makernote-and-metadata.md`).
 
 pub(super) mod raw_layout;
+pub(super) mod raw_pattern;
 
 use std::io::{Read, Seek};
 
