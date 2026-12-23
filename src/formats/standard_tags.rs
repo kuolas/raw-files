@@ -283,7 +283,7 @@ pub(crate) struct Standard {
 /// How a file's raw data is stored, as the IFD that holds it records it
 /// in its standard tags. The MakerNote readers read a raw compression from
 /// it: a code beyond TIFF 6.0's 1, uncompressed, is a maker's own, and
-/// Sony's 32767 holds three layouts that only the data's size tells apart
+/// Sony's 32767 holds three layouts that no standard tag tells apart
 /// (`docs/formats/arw/raw-data.md`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct RawStorage {
@@ -316,11 +316,11 @@ pub(crate) struct RawStorage {
 ///
 /// [`raw_data`]: raw_data::raw_data
 pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<Standard> {
-    read_raw(src, tree, None)
+    read_raw(src, tree, None, None)
 }
 
 /// [`read`] of a raw file whose format has a rule of its own for the size of
-/// its raw data, `raw_size`, or none.
+/// its raw data, `raw_size`, or none, and whose private directory is `private`.
 ///
 /// # Errors
 ///
@@ -329,6 +329,7 @@ pub(crate) fn read_raw<R: Read + Seek>(
     src: &mut Source<R>,
     tree: &Tree,
     raw_size: Option<RawSize<R>>,
+    private: Option<&Ifd>,
 ) -> Result<Standard> {
     let ifd0 = tree.ifd0();
     let (serial_number, owner_name, capture_time, digitized_time) = match tree.exif() {
@@ -352,7 +353,7 @@ pub(crate) fn read_raw<R: Read + Seek>(
             Lens::default(),
         ),
     };
-    let raw = raw_data(src, tree, raw_size)?;
+    let raw = raw_data(src, tree, raw_size, private)?;
     let raw_size = raw.as_ref().map(|raw| raw.directory.size);
     let default_crop = raw.as_ref().and_then(|raw| raw.default_crop);
     camera_settings.raw_bit_depth = raw.as_ref().and_then(|raw| raw.bit_depth);

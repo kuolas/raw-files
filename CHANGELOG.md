@@ -97,6 +97,14 @@ does. An entry that can break a caller opens with **Breaking:**.
   the file stores, and nothing is converted to RGB. `YCbCr::chroma_zero` gives
   the number of a place without color, which Sony's files record as 16384. It
   is `None` for Nikon's, which record none.
+- `CameraFile::read_raw_image` decodes the lossless raw data of Sony's first
+  DSLRs: the DSLR-A100, A200, A230, A290, A300, A330, A350, A380 and A390. Their
+  samples take 12 bits. Data that ends early costs the columns on the left, and
+  the image's damage counts them. The DSLR-A100's file records its gains and no
+  level.
+- `Metadata::raw_size` and `image_size` give the size of a DSLR-A100's raw data,
+  3880 × 2608. They were `None`, since its file has no directory for the raw
+  data.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back. `Mosaic::balanced` takes the limits as an argument, and holds
@@ -109,6 +117,10 @@ does. An entry that can break a caller opens with **Breaking:**.
   as 8664 × 5784 on the ILCE-1, where it was 8704 × 6144. `image_size` stays
   the same where the default crop lies inside that size, as on every file
   measured.
+- **Breaking:** `Metadata::raw_size` and `image_size` count all the rows that the
+  DSLR-A200, A230, A290, A300, A330, A350, A380 and A390 store. The files record
+  8 more than their raw directory says, such as 2608 on the DSLR-A200, where
+  both were 2600.
 
 ### Fixed
 

@@ -655,6 +655,8 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   ILCE-1 the first. Its samples take 14 bits.
     /// - Sony's lossless compressed M and S sizes, and the small raw of the D4S
     ///   and the D810. The camera has already demosaiced them.
+    /// - The lossless raw data of Sony's first DSLRs: the DSLR-A100, A200, A230,
+    ///   A290, A300, A330, A350, A380 and A390. Its samples take 12 bits.
     /// - Uncompressed samples of 14 bits, each in a 16-bit word. Many Nikon
     ///   DSLRs and Sony bodies write it, and the DSC-R1 in its SR2 files.
     /// - Uncompressed samples of 12 or 14 bits, packed with no bits between
@@ -677,7 +679,8 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   of 12 bits, the level to develop with is a quarter of it.
     /// - **The black level of a Sony file**, from Sony's encrypted directory,
     ///   which is read here and never when a file is opened.
-    ///   [`entries`](Self::entries) does not list that directory.
+    ///   [`entries`](Self::entries) does not list that directory. The DSLR-A100
+    ///   has none, and records no level.
     /// - **The white level** of a Sony file that records the DNG standard's
     ///   WhiteLevel (tag 0xC61D), as version 2.3.3 of Sony's format and later
     ///   ones do. The ILCE-9 was the first. In lossy compressed files the
@@ -689,8 +692,9 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - **The gains of the white balance as shot**, of nearly every body.
     ///   Nikon's come from the MakerNote's WB_RBLevels (tag 0x000C), or from
     ///   its ColorBalance (0x0097) on the D100, D2H, D50, D70 and D70s, which
-    ///   write no WB_RBLevels. Sony's come from the encrypted directory. The D1
-    ///   gives none: its picture was not made with the numbers it records.
+    ///   write no WB_RBLevels. Sony's come from the encrypted directory, and the
+    ///   DSLR-A100's from a block that IFD0 points at. The D1 gives none: its
+    ///   picture was not made with the numbers it records.
     ///
     /// A value that is damaged or out of range is `None`, and costs nothing
     /// else.

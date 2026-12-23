@@ -4,14 +4,17 @@
 //! the table of the ARW notes (`docs/formats/arw/raw-data.md`, "Telling the
 //! layouts apart").
 //!
-//! The directory's Compression comes first, and then the size of the data.
+//! The directory's Compression comes first, and then the size of the data. The
+//! layout of the first ARW files has no size of its own, so SonyRawFileType
+//! tells it.
 //! BitsPerSample decides nothing: a file of 14-bit samples can say 12, as
 //! the notes measured.
 
 use std::io::{Read, Seek};
 
+use super::minolta_block;
 use crate::containers::tiff::tags::{STRIP_OFFSETS, TILE_OFFSETS};
-use crate::containers::tiff::{FieldType, Ifd, Link, Rule};
+use crate::containers::tiff::{FieldType, Held, Ifd, Link, Rule};
 use crate::error::Result;
 use crate::formats::preview_finder::{CFA, YCBCR};
 use crate::formats::raw_decoder::packed::Packing;
@@ -26,8 +29,19 @@ const JPEG: u32 = 7;
 /// The Compression of ARW 6.0.
 const ARW_6: u32 = 32766;
 
-/// The Compression of Sony's older layouts, which the size tells apart.
+/// The Compression of three of Sony's layouts, which SonyRawFileType and the
+/// size tell apart.
 const SONY_COMPRESSED: u32 = 32767;
+
+/// SonyRawFileType, which names the layout.
+const RAW_FILE_TYPE: Held<[u32; 1]> = Held::new(0x7000, &[FieldType::Short]);
+
+/// The SonyRawFileType of the layout of the first ARW files, on every measured
+/// file that has a raw directory, and on no other.
+const ARW_1: u32 = 3;
+
+/// How many rows more than its raw directory says such a file stores.
+const ROWS_MORE: u32 = 8;
 
 /// The Model of the one camera that wrote SR2 files.
 const DSC_R1: &str = "DSC-R1";
@@ -74,6 +88,11 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         }
         _ => return Ok(Layout::Unknown),
     };
+    // Data of this layout can have any size, that of another layout too. And
+    // compressed data whose length is wrong must not be read as it.
+    if is_arw1(&raw.ifd) {
+        return Ok(Layout::SonyArw1);
+    }
     // Twice the bytes, so that 1.5 a sample is a whole number too. No sum
     // of a file's strips comes near half of a `u64`'s range.
     let twice = u128::from(Strips::read(src, raw)?.byte_len()) * 2;
@@ -90,13 +109,15 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         Layout::SonyBlocks
     } else if twice == area * 3 {
         Layout::Packed(Packing::TwelveBits(ByteOrder::Little))
-    } else if twice == area * 4 {
-        // The size of 16-bit words, which no file has under this
-        // Compression.
-        Layout::Unknown
     } else {
-        Layout::SonyArw1
+        Layout::Unknown
     })
+}
+
+/// Whether the raw data `ifd` describes is laid out as in the first ARW files.
+fn is_arw1(ifd: &Ifd) -> bool {
+    ifd.held(rules::COMPRESSION) == Some([SONY_COMPRESSED])
+        && ifd.held(RAW_FILE_TYPE) == Some([ARW_1])
 }
 
 /// How many samples a pixel of the image `ifd` describes has.
@@ -121,14 +142,21 @@ fn lossless_tiles(ifd: &Ifd) -> Option<Layout> {
 }
 
 /// The size of the raw data `ifd` describes, whose ImageWidth and ImageLength
-/// are `stored`.
+/// are `stored`, in a file whose private directory is `private`.
 ///
-/// It is `stored`, but for raw data in tiles of lossless JPEG. Sony rounds
-/// the size of those up to whole tiles, and gives the raw data's own in
-/// SonyRawImageSize. What the tiles hold past it is no part of the raw data:
-/// a few columns close to copies of the last two, and then zeros. The tag
-/// counts only when `stored` is its size rounded up so, as on every measured
-/// file that has it.
+/// It is `stored`, but for two layouts:
+///
+/// - **Tiles of lossless JPEG.** Sony rounds the size of those up to whole
+///   tiles, and gives the raw data's own in SonyRawImageSize. What the tiles
+///   hold past it is no part of the raw data: a few columns close to copies of
+///   the last two, and then zeros. The tag counts only when `stored` is its
+///   size rounded up so, as on every measured file that has it.
+/// - **That of the first ARW files.** Their data holds [`ROWS_MORE`] rows more
+///   than ImageLength says, ordinary samples. The size of the sensor in
+///   the block of the private directory ([`minolta_block`]) counts them. It
+///   counts only when it is that much larger, as on every measured file.
+///
+/// [`minolta_block`]: super::minolta_block
 ///
 /// # Errors
 ///
@@ -136,8 +164,21 @@ fn lossless_tiles(ifd: &Ifd) -> Option<Layout> {
 pub(super) fn raw_size<R: Read + Seek>(
     src: &mut Source<R>,
     ifd: &Ifd,
+    private: Option<&Ifd>,
     stored: Size,
 ) -> Result<Size> {
+    if is_arw1(ifd) {
+        let block = match private {
+            Some(private) => minolta_block::of_private(src, private)?,
+            None => None,
+        };
+        let whole = stored.height.checked_add(ROWS_MORE).map(|height| Size {
+            width: stored.width,
+            height,
+        });
+        let sensor = block.map(|block| block.sensor);
+        return Ok(sensor.filter(|_| sensor == whole).unwrap_or(stored));
+    }
     if lossless_tiles(ifd).is_none() {
         return Ok(stored);
     }

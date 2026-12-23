@@ -20,8 +20,9 @@ use crate::io::Source;
 use crate::rational::Rational;
 
 /// A format's own rule for the size of its raw data: the size, for the IFD
-/// that describes the data and its ImageWidth and ImageLength.
-pub(crate) type RawSize<R> = fn(&mut Source<R>, &Ifd, Size) -> Result<Size>;
+/// that describes the data, the format's private directory, if the file has
+/// one, and the IFD's ImageWidth and ImageLength.
+pub(crate) type RawSize<R> = fn(&mut Source<R>, &Ifd, Option<&Ifd>, Size) -> Result<Size>;
 
 /// What the IFD of the raw data records, as [`raw_data`] reads it.
 #[derive(Debug)]
@@ -61,8 +62,9 @@ pub(super) struct RawData {
 /// Compression and byte counts ([`raw_storage`]).
 ///
 /// `own_size`, the format's own rule if it has one, then gives the raw size of
-/// that IFD, which the crop is checked against. Which IFD is the largest goes
-/// by ImageWidth and ImageLength alone.
+/// that IFD, for `private`, the format's private directory. The crop is checked
+/// against it. Which IFD is the largest goes by ImageWidth and ImageLength
+/// alone.
 ///
 /// # Errors
 ///
@@ -71,6 +73,7 @@ pub(super) fn raw_data<R: Read + Seek>(
     src: &mut Source<R>,
     tree: &Tree,
     own_size: Option<RawSize<R>>,
+    private: Option<&Ifd>,
 ) -> Result<Option<RawData>> {
     let mut largest: Option<(Link, &Ifd, Size)> = None;
     for (link, ifd) in tree.iter() {
@@ -90,12 +93,12 @@ pub(super) fn raw_data<R: Read + Seek>(
             largest = Some((link, ifd, raw));
         }
     }
-    let Some((link, ifd, size)) = largest else {
+    let Some((link, ifd, stored)) = largest else {
         return Ok(None);
     };
     let size = match own_size {
-        Some(own_size) => own_size(src, ifd, size)?,
-        None => size,
+        Some(own_size) => own_size(src, ifd, private, stored)?,
+        None => stored,
     };
     Ok(Some(RawData {
         default_crop: default_crop(src, ifd, size)?,
@@ -106,6 +109,7 @@ pub(super) fn raw_data<R: Read + Seek>(
         directory: RawDirectory {
             link,
             ifd: ifd.clone(),
+            stored,
             size,
         },
     }))

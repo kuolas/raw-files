@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 7, 2026-12-23
+- Revision: 8, 2026-12-23
 - Issue: #364
 
 ## Context
@@ -118,9 +118,18 @@ them**: their size, pattern, levels, crop and white balance.
   the size the file records for its raw data. Sony's lossless tiles hold
   more: they are whole, whatever the size of the raw data in them. Sony's
   SonyRawImageSize gives that size, and what the tiles hold past it is not
-  given.
+  given. The DSLR-A200 and seven bodies after it store 8 rows more than their raw
+  directory says, and they are ordinary samples. A block in Sony's private
+  directory records the size of the sensor, which counts them. So that is the
+  size.
   `default_crop` gives the picture's `Rectangle` in it. It is `None` when
   the file records no rectangle inside the grid.
+- **The DSLR-A100** has no raw directory. The same kind of block gives its size,
+  the length of its data and its gains, and its public file is the evidence for
+  the rest. Its samples and its JPEG show the pattern, RGGB. The data holds one
+  column more than the block says, and it is the last one stored. It is not
+  given. A file whose block differs in anything but the gains and the length is
+  refused.
 - **One origin.** Every coordinate counts from the grid's top-left
   sample, the rectangle's and the pattern's. A crop therefore never
   shifts the pattern.
@@ -224,9 +233,6 @@ them**: their size, pattern, levels, crop and white balance.
     [ARW](../formats/arw/open-questions.md#1-decisions-for-the-maintainers));
   - ARQ and a film scanner's NEF, until they have a kind of image of
     their own, and SRF, until its layout is confirmed on a file;
-  - the DSLR-A100's ARW, which has no directory for its raw data and
-    records no pattern, until files settle its pattern and where the
-    picture lies in its data;
   - a layout that only another program's source describes, until a file
     shows it ([ADR013](adr013-clean-room-and-third-party-code.md)).
 
@@ -250,6 +256,15 @@ Rejected:
   samples of a file. A zero in an image means a sample that is missing.
 - **The tiles up to their last column that is not zero.** It is as wide as
   the body's uncompressed files are. But no tag says where it ends.
+- **The size the raw directory says for the DSLR-A200's raw data**, 2600 rows.
+  Samples that are as sound as the others would be thrown away. The DSLR-A100,
+  whose block says the same as the DSLR-A200's, would come out larger.
+- **All 3881 columns of the DSLR-A100**, with the pattern GRBG, as LibRaw gives
+  them. No tag records that width.
+- **2607 rows for the DSLR-A100.** Every second sample of its last row belongs
+  to another place. But the file records 2608 rows, the other half of the row
+  is sound, and the row lies outside the picture.
+- **Counting those samples as missing.** A sound file would report damage.
 - **Only the picture, with the pattern shifted to match.** The border is
   lost, and a file that records no rectangle comes whole anyway.
 - **One getter whose value names its source**, for the levels. It would
@@ -358,11 +373,13 @@ Rejected:
   each value.
 - **Sony's own WhiteLevel.** A getter of its own can give it when a program
   needs it.
-- **Whether some stored samples outside the picture belong to the grid.**
-  They are the eight rows a DSLR-A200 file stores past its recorded height,
-  and the six columns a D100 file stores past its recorded width, three of
-  them picture. The answer waits for what more files show they hold. `Metadata::raw_size` follows it, so it
-  always agrees with the image's size.
+- **Whether the six columns a D100 file stores past its recorded width belong
+  to the grid.** Three of them are picture, and no tag counts them. The answer
+  waits for what more files show they hold. `Metadata::raw_size` follows it, so
+  it always agrees with the image's size.
+- **The half of the DSLR-A100's last row that is out of place.** The image gives
+  it as it is stored, and reports no damage. A second file would show whether
+  it always is so.
 - **A crop for a body whose files record none.** One measured on sample
   files of the body, as a level is, can be added without a break: a
   `None` becomes a rectangle.

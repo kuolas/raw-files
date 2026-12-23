@@ -22,6 +22,7 @@ pub mod nikon_codes;
 pub mod nikon_tiff;
 pub mod packed;
 pub mod samples;
+pub mod sony_arw1;
 pub mod sony_blocks;
 pub mod sony_private;
 pub mod tiff_builder;

@@ -358,8 +358,6 @@ pub mod refusals {
     pub const ARW_6: &str = "compressed as ARW 6.0";
     pub const FOUR_SAMPLES: &str = "four samples a pixel, merged from several shots";
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";
-    pub const ARW_1: &str = "compressed as in the first ARW files";
-    pub const DSLR_A100: &str = "stored as only the DSLR-A100 stores it";
 }
 
 /// The 64-bit FNV-1a hash of `samples`, each as two bytes, the low one

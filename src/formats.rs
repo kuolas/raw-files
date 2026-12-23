@@ -359,7 +359,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     };
     let candidate = makernote.as_ref().found().and_then(M::preview_candidate);
     let previews = preview_finder::find(src, tree, candidate.as_slice(), limits)?;
-    let mut standard = standard_tags::read_raw(src, tree, raw_size)?;
+    let mut standard = standard_tags::read_raw(src, tree, raw_size, private.as_ref().found())?;
     let raw_directory = standard.raw_directory.take();
     let raw_crop = match &makernote {
         Lookup::Found(makernote) => makernote.raw_crop(src, &standard)?,

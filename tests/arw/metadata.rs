@@ -26,9 +26,8 @@ use crate::support::samples::{
 /// point and the camera settings that only it records (ADR011, ADR012).
 /// So only the ILCE-1 and the
 /// ILCE-7M5 give a serial number, the only bodies of the set that write
-/// the Exif one; the DSLR-A100 gives no raw size and no image
-/// size, since its SubIFDs tag holds the offset of its raw data rather
-/// than that of an IFD; the ILCE-7S, with a manual lens whose model is
+/// the Exif one; the DSLR-A100, A200 and A390 give the size of the sensor that
+/// a block in Minolta's form records as their raw size; the ILCE-7S, with a manual lens whose model is
 /// `----`, whose f-number and focal length are 0/10 and whose focal length
 /// in 35 mm terms is 0, gives no lens, no f-number and no focal length of
 /// either kind; and the RX100 and the RX100M6 give a lens with a range and
@@ -1115,8 +1114,8 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             model: None,
             display_name: None,
         }),
-        raw_size: Some((3880, 2600)),
-        image_size: Some((3880, 2600)),
+        raw_size: Some((3880, 2608)),
+        image_size: Some((3880, 2608)),
         focus: None, // no FocusLocation: a point number in CameraInfo only
         focus_layout: None,
         placed_focus_layout: None,
@@ -1221,8 +1220,8 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             model: None,
             display_name: None,
         }),
-        raw_size: Some((4600, 3064)),
-        image_size: Some((4600, 3064)),
+        raw_size: Some((4600, 3072)),
+        image_size: Some((4600, 3072)),
         focus: None, // no FocusLocation: a point number in CameraInfo only
         focus_layout: None,
         placed_focus_layout: None,
@@ -1332,8 +1331,8 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             model: None,
             display_name: None,
         }),
-        raw_size: None,
-        image_size: None,
+        raw_size: Some((3880, 2608)),
+        image_size: Some((3880, 2608)),
         focus: None, // no FocusLocation: only the A100's Minolta block, which is not read
         focus_layout: None,
         placed_focus_layout: None,

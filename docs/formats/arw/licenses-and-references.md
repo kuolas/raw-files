@@ -277,7 +277,7 @@ between implementations, which is the reason to prefer samples:
 - the element order of tag 0x74C7, which is (left, top) as LibRaw reads it,
   not (top, left) as libopenraw does (file 3012) **[F]**;
 - the ARW1 data under Compression 32767, which every decoder reads but no
-  source tied to a body: the DSLR-A200 writes it (file 2271) **[F]**.
+  source tied to a body: the DSLR-A200 and seven later bodies write it **[F]**.
 
 ### 4.2 Tables that need a decision
 
@@ -287,7 +287,7 @@ formula, so no table needs to be copied.
 
 | Data | In the file? | Where it is published | Position for raw-files |
 |---|---|---|---|
-| ARW1 prefix code (A100, and the ARW1 streams of the A200 class) | No | As an 18-entry table in dcraw, LibRaw and rawkit; as a rule in rawspeed and rawler | Reduces to a short rule, described in [raw-data.md](raw-data.md); checked on files 2346 and 2271 **[F]**. No table needed |
+| ARW1 prefix code (A100, and the ARW1 streams of the A200 class) | No | As an 18-entry table in dcraw, LibRaw and rawkit; as a rule in rawspeed and rawler | Reduces to a short rule, described in [raw-data.md](raw-data.md); checked on nine files **[F]**. No table needed |
 | Inverse of the MakerNote cipher (blocks 0x2010, 0x9050, 0x94xx) | No | As a table in LibRaw, ExifTool and metadata-extractor; as the formula in exiv2 and rawler | Computable from the formula b³ mod 249 (see [makernote-and-metadata.md](makernote-and-metadata.md)); checked on every enciphered block of the public samples and of my own files, against plain tags of the same file **[F]**. No table needed ([ADR025](../../architecture-decisions/adr025-enciphered-and-encrypted-blocks.md)) |
 | SR2 and SRF keystream | The key is; the algorithm is not | dcraw, LibRaw, rawspeed, ExifTool | A formula with two constants, described in full in [makernote-and-metadata.md](makernote-and-metadata.md); it decrypts the SR2SubIFD of every public file that has one, 207, into a sound directory **[F]**. No table needed |
 | cRAW tone curve | Yes, four knots in tag 0x7010 | Nowhere as a table: a rule gives it | No table |

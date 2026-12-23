@@ -15,8 +15,8 @@
 //!   the format notes, whether or not the crate decodes it.
 //! - [`RawDirectories::read`] matches on the layout once. Each layout the
 //!   crate decodes has an arm of its own, which calls its decoder:
-//!   [`words`], [`packed`], [`nikon_huffman`], [`sony_blocks`] or
-//!   [`sony_tiles`]. The others share the last arm, which refuses them by
+//!   [`words`], [`packed`], [`nikon_huffman`], [`sony_arw1`], [`sony_blocks`]
+//!   or [`sony_tiles`]. The others share the last arm, which refuses them by
 //!   name.
 //! - [`strips`] reads where the data lies, for the tables and the decoders,
 //!   [`bits`] the bits of codes of any length, [`lossless_jpeg`] a lossless
@@ -45,6 +45,7 @@ mod measured_levels;
 mod nikon_huffman;
 pub(super) mod packed;
 mod pattern;
+pub(super) mod sony_arw1;
 pub(super) mod sony_blocks;
 pub(super) mod sony_tiles;
 pub(super) mod strips;
@@ -54,6 +55,7 @@ use std::io::{Read, Seek};
 
 use self::measured_levels::MeasuredLevels;
 use self::packed::Packing;
+use self::sony_arw1::Stream;
 use self::sony_blocks::curve::Curve;
 use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
@@ -110,7 +112,10 @@ pub(super) struct RawDirectory {
     pub(super) link: Link,
     /// The directory, whose entries say how the data is stored.
     pub(super) ifd: Ifd,
-    /// The raw size: neither side is zero.
+    /// Its ImageWidth and ImageLength.
+    pub(super) stored: Size,
+    /// The raw size: neither side is zero. It is `stored`, unless the maker
+    /// records the size of the raw data apart.
     pub(super) size: Size,
 }
 
@@ -237,10 +242,30 @@ impl Maker {
     }
 }
 
+/// What describes a file's raw data.
+#[derive(Debug)]
+enum RawData {
+    /// A directory, as in every file but a DSLR-A100's.
+    Directory(RawDirectory),
+    /// A DSLR-A100's tags and block, already read into what its decoder needs.
+    DslrA100(Stream),
+}
+
+impl RawData {
+    /// Where the directory is that describes the data, for an error.
+    fn offset(&self) -> u64 {
+        match self {
+            Self::Directory(raw) => raw.ifd.offset(),
+            Self::DslrA100(stream) => stream.described_at,
+        }
+    }
+}
+
 /// Why a raw file gives no directory of raw data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Missing {
-    /// It is a DSLR-A100's, which writes none.
+    /// It is a DSLR-A100's, which writes none, and what stands in for one is
+    /// missing or is not that of the measured file.
     DslrA100,
     /// No directory of the file describes raw data with a width and a
     /// height, or the one that would could not be read.
@@ -265,7 +290,7 @@ pub(crate) struct RawDirectories {
     model: Option<String>,
     /// The levels measured on files such as this one, if any were.
     measured: Option<&'static MeasuredLevels>,
-    raw: std::result::Result<RawDirectory, Missing>,
+    raw: std::result::Result<RawData, Missing>,
     /// Where the picture lies in the raw data, checked against its size:
     /// the rectangle whose size
     /// [`Metadata::image_size`](crate::Metadata::image_size) gives.
@@ -284,7 +309,7 @@ impl RawDirectories {
         metadata: &Metadata,
     ) -> Self {
         let model = metadata.camera.recorded_model.clone();
-        let raw = raw.ok_or_else(|| {
+        let raw = raw.map(RawData::Directory).ok_or_else(|| {
             if matches!(maker, Maker::Sony { .. }) && model.as_deref() == Some(DSLR_A100) {
                 return Missing::DslrA100;
             }
@@ -310,6 +335,16 @@ impl RawDirectories {
         }
     }
 
+    /// Whether the file is a DSLR-A100's and has no directory of raw data.
+    pub(super) fn is_dslr_a100_without_directory(&self) -> bool {
+        matches!(self.raw, Err(Missing::DslrA100))
+    }
+
+    /// Takes `stream` for the raw data of a DSLR-A100's file.
+    pub(super) fn set_stream(&mut self, stream: Stream) {
+        self.raw = Ok(RawData::DslrA100(stream));
+    }
+
     /// Decodes the raw data from `src`, the file these directories came
     /// from, within `limits`.
     ///
@@ -332,6 +367,42 @@ impl RawDirectories {
         limits: &Limits,
     ) -> Result<RawImage> {
         let raw = self.raw.as_ref().map_err(|missing| missing.error())?;
+        let image = match raw {
+            RawData::Directory(raw) => self.read_directory(src, raw, limits)?,
+            RawData::DslrA100(stream) => {
+                RawImage::Mosaic(sony_arw1::decode_stream(src, stream, limits)?)
+            }
+        };
+        let refused = contradiction_at(raw.offset());
+        let image = match image {
+            RawImage::Mosaic(mosaic) => RawImage::Mosaic(match self.measured {
+                Some(measured) => measured.complete(mosaic).map_err(&refused)?,
+                None => mosaic,
+            }),
+            image @ RawImage::YCbCr(_) => image,
+        };
+        let Some(crop) = self.crop else {
+            return Ok(image);
+        };
+        match image {
+            RawImage::Mosaic(mosaic) => mosaic.with_default_crop(crop).map(RawImage::Mosaic),
+            RawImage::YCbCr(image) => image.with_default_crop(crop).map(RawImage::YCbCr),
+        }
+        .map_err(refused)
+    }
+
+    /// Decodes the raw data that the directory `raw` describes from `src`,
+    /// within `limits`, with the levels and the gains the file records.
+    ///
+    /// # Errors
+    ///
+    /// As for [`read`](Self::read).
+    fn read_directory<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        raw: &RawDirectory,
+        limits: &Limits,
+    ) -> Result<RawImage> {
         let layout = match &self.maker {
             Maker::Nikon { .. } => nef::raw_layout::layout(src, raw, self.model.as_deref())?,
             Maker::Sony { .. } => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
@@ -346,6 +417,7 @@ impl RawDirectories {
                 let block = self.maker.compression_block(src)?;
                 RawImage::Mosaic(nikon_huffman::decode(src, raw, block.as_ref(), limits)?)
             }
+            Layout::SonyArw1 => RawImage::Mosaic(sony_arw1::decode(src, raw, limits)?),
             Layout::SonyBlocks => {
                 let curve = curve.insert(Curve::read(src, raw)?);
                 RawImage::Mosaic(sony_blocks::decode(src, raw, curve, limits)?)
@@ -356,28 +428,15 @@ impl RawDirectories {
             Layout::SonyLossless => RawImage::Mosaic(sony_tiles::mosaic::decode(src, raw, limits)?),
             refused => return Err(unsupported(refused.name())),
         };
-        let image = match image {
-            RawImage::Mosaic(mosaic) => {
-                let model = self.model.as_deref();
-                let curve = curve.as_ref();
-                let mosaic = self
-                    .maker
-                    .with_levels(src, raw, model, curve, limits, mosaic)?;
-                RawImage::Mosaic(match self.measured {
-                    Some(measured) => measured.complete(mosaic).map_err(contradiction(raw))?,
-                    None => mosaic,
-                })
-            }
-            image @ RawImage::YCbCr(_) => image,
-        };
-        let Some(crop) = self.crop else {
-            return Ok(image);
-        };
         match image {
-            RawImage::Mosaic(mosaic) => mosaic.with_default_crop(crop).map(RawImage::Mosaic),
-            RawImage::YCbCr(image) => image.with_default_crop(crop).map(RawImage::YCbCr),
+            RawImage::Mosaic(mosaic) => {
+                let (model, curve) = (self.model.as_deref(), curve.as_ref());
+                self.maker
+                    .with_levels(src, raw, model, curve, limits, mosaic)
+                    .map(RawImage::Mosaic)
+            }
+            image @ RawImage::YCbCr(_) => Ok(image),
         }
-        .map_err(contradiction(raw))
     }
 }
 
@@ -413,7 +472,12 @@ fn unsupported(name: &str) -> Error {
 /// file whose raw data `raw` describes. The decoders check what they read
 /// before they build an image from it, so no file is known to reach this.
 fn contradiction(raw: &RawDirectory) -> impl Fn(ValueError) -> Error {
-    let offset = raw.ifd.offset();
+    contradiction_at(raw.ifd.offset())
+}
+
+/// [`contradiction`] for raw data that something at byte `offset` of the file
+/// describes.
+fn contradiction_at(offset: u64) -> impl Fn(ValueError) -> Error {
     move |refused| Error::malformed(refused.to_string(), offset)
 }
 
@@ -544,7 +608,7 @@ pub(super) enum Layout {
     SonyEncrypted,
     /// Sony's blocks of 16 samples in 16 bytes.
     SonyBlocks,
-    /// The coded differences of the earliest ARW files, by columns.
+    /// The coded differences of the first ARW files, by columns.
     SonyArw1,
     /// Data whose size fits more than one row of the table.
     Several,

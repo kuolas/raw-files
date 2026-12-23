@@ -1110,6 +1110,7 @@ impl CameraSettings {
     /// - Sony's 32767 holds one of its two other layouts, the 12-bit
     ///   packed data of the DSLR-A850 and A900 and the stream of the
     ///   DSLR-A200 to A390;
+    /// - the file is a DSLR-A100's, which has no such IFD;
     /// - the Compression is another code, or another type or count, or the
     ///   maker's MakerNote cannot be read.
     ///

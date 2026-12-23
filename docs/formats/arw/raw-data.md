@@ -2,7 +2,7 @@
 
 How Sony's ARW files, and their relatives SR2, SRF and ARQ, store the
 sensor data: where the raw image is, the four TIFF Compression values and
-how the layouts are told apart, the ARW1 and cRAW lossy schemes, the
+how the layouts are told apart, the lossless ARW1 and the lossy cRAW, the
 packed and uncompressed layouts, the lossless tiles and their YCbCr M/S
 variant, the ARW 6.0 codec that raw-files will refuse, the encrypted SRF
 data and the four-sample ARQ. It ends with the levels, the checks a decoder
@@ -37,21 +37,25 @@ means "the data decode consistently with the description" (all bytes
 consumed, values in range, neighboring same-color pixels close), not
 "bit-exact".
 
-**What was decoded.** raw-files decodes five layouts:
+**What was decoded.** raw-files decodes six layouts:
 
 - the [uncompressed data](#uncompressed-data) in 16-bit words of 39 files,
   the SR2 among them;
 - the [cRAW](#craw-compression-32767-one-byte-per-pixel) of 115;
 - the [12-bit packed](#12-bit-packed) samples of two;
 - the [lossless Bayer tiles](#bayer-tiles) of 19;
+- [ARW1](#arw1-dslr-a100-and-dslr-a200-to-a390), of nine;
 - the [YCbCr tiles](#m-and-s-sizes-ycbcr-tiles) of 19.
 
-I compared every sample of the first four with what LibRaw 0.22.3's
+I compared every sample of the first five with what LibRaw 0.22.3's
 `unprocessed_raw` writes for the same file, run by hand as a program, on 22 and
 23 December 2026. All are equal. LibRaw's output for the Bayer tiles is larger
-than the image ([Real image size](#real-image-size)). LibRaw does not write
-YCbCr as stored. So I compared the fifth layout with the output of a decoder of
-my own, described below. All its samples are equal too. No other layout's output
+than the image ([Real image size](#real-image-size)). In two files of ARW1, it
+has five rows of zeros. Those rows of raw-files, and all the rest of the nine
+files, equal the output of a decoder of my own
+([Compared with LibRaw](#compared-with-libraw)). LibRaw does not write
+YCbCr as stored. So I compared the sixth layout with the output of another
+decoder of my own, described below. All its samples are equal too. No other layout's output
 was compared with another decoder's.
 
 **What was counted.** On 22 December 2026 I read every file of the
@@ -154,7 +158,7 @@ SR2 and ARQ files: [3][12][18][21] **[S]**
 | 1 | Uncompressed | one sample per 16-bit word; big-endian words in SR2; four samples per pixel in ARQ | R1 (SR2); A7R II (2015) and later; ARQ | **[S]**, **[F]** |
 | 7 | JPEG | lossless JPEG (ITU-T T.81, SOF3) in 512×512 tiles; Bayer, or YCbCr for the M and S sizes | ILCE-1 (2021) and later | **[P]**, **[F]** |
 | 32766 | Sony ARW Compressed 2 (the value is shared with a NeXT scheme) | ARW 6.0 wavelet codec | ILCE-7M5 (A7 V), ILCE-7RM6 (A7R VI) | **[S]**, **[F]** for the A7 V |
-| 32767 | Sony ARW Compressed | three different layouts, told apart by size: cRAW, 12-bit packed, ARW1 | DSLR-A700 (2007) and later, still on the ILCE-1M2, DSC-RX1RM3, ILME-FX2 and ZV-E10M2 | **[S]**, **[F]** |
+| 32767 | Sony ARW Compressed | three different layouts, told apart by SonyRawFileType and by size: cRAW, 12-bit packed, ARW1 | DSLR-A700 (2007) and later, still on the ILCE-1M2, DSC-RX1RM3, ILME-FX2 and ZV-E10M2 | **[S]**, **[F]** |
 
 The A100 carries no raw IFD at all; dcraw and LibRaw recognize it by its
 model and its IFD0 width, 3872. [1][3] **[S]**
@@ -170,7 +174,7 @@ Counted by layout on the 209 files: **[F]**
 | cRAW | 12 | 72, of 69 bodies |
 | cRAW | 14 | 42, of 34 bodies |
 | 12-bit packed | 12 | 2: DSLR-A850 (356), DSLR-A900 (5858) |
-| Compression 32767, no other layout's size: ARW1 on the A200, probably on the others | 12 | 8 |
+| ARW1 | 12 | 8, of eight bodies |
 | 16-bit words | 12 | 4: ILCE-7RM2 (1311), ILCE-7RM3 (2044), ILCE-7RM4 (3478), ILCE-7RM4A (4830) |
 | 16-bit words | 14 | 35, the SR2 among them |
 | lossless Bayer tiles | 12 | 1: ZV-E10M2 (8021) |
@@ -210,7 +214,7 @@ How readers differ: [1][3][12][18][20] **[S]**
 
 ### SonyRawFileType and RAWFileType
 
-Two tags name the mode, and neither should select the decoder.
+Two tags name the mode. raw-files reads the first for one layout, ARW1.
 
 - **SonyRawFileType (raw IFD 0x7000).** ExifTool lists 0 uncompressed
   14-bit, 1 uncompressed 12-bit, 2 compressed, 3 lossless, 4 lossless
@@ -222,7 +226,7 @@ Two tags name the mode, and neither should select the decoder.
   | 0 | 16-bit words, the four files that say 12 bits and the R1's SR2 among them; the ARQ |
   | 1 | 12-bit packed (A850, A900) |
   | 2 | cRAW |
-  | 3 | the eight files of no other layout's size under Compression 32767: ARW1 on the A200, probably on the others |
+  | 3 | ARW1, on the eight files that have a raw directory |
   | 4 | lossless tiles, L, M and S alike |
   | 6 | ARW 6.0 |
 
@@ -235,18 +239,19 @@ Two tags name the mode, and neither should select the decoder.
   writes 3 for both "Compressed" and "Compressed (HQ)"; MakerNote 0x202E
   Quality (4 and 5) tells them apart. **[F]**
 - **No surveyed decoder dispatches on either tag.** LibRaw stores 0x7000
-  and ignores it. [3][12][18] **[S]** Record both as cross-checks only.
+  and ignores it. [3][12][18] **[S]** The size of the data tells every other
+  layout, so only ARW1, which can have any size, needs the first.
 
 ### Telling the layouts apart
 
 Let W and H be the raw IFD's width and height and B the strip byte count
 (for tiles, the sum of the tile byte counts). Compression, Photometric,
-SamplesPerPixel and the strip's size tell the layouts apart:
-[1][3][12][18] **[S]**
+SamplesPerPixel and the strip's size tell the layouts apart,
+[1][3][12][18] **[S]** and SonyRawFileType tells ARW1:
 
 | Tags and strip | Layout | Files, of the 209 **[F]** |
 |---|---|---|
-| no raw IFD; Model DSLR-A100 | ARW1 from the IFD0 0x014A offset, 3881×2608 | 1 (2346) |
+| no raw IFD; Model DSLR-A100 | ARW1 from the IFD0 0x014A offset, 3881×2608 stored | 1 (2346) |
 | no StripOffsets in IFD0; SRF file | SRF, encrypted (see [SRF](#srf-dsc-f828-dsc-v3)) | 1 (1351) |
 | Compression 32766 | ARW 6.0: refuse | 4, of the ILCE-7M5 (8846, 8847, 8849, 8850) |
 | Compression 7, tiled, Photometric 32803, 1 sample | lossless Bayer tiles | 19, of 13 bodies |
@@ -256,7 +261,7 @@ SamplesPerPixel and the strip's size tell the layouts apart:
 | Compression 32767, B = W·H | cRAW | 115, of 94 bodies |
 | Compression 32767, 2B = 3·W·H | 12-bit packed | 2: A850 (356), A900 (5858) |
 | Compression 32767, B = 2·W·H | 16-bit words (LibRaw only; no body known) | none |
-| Compression 32767, any other size | ARW1 with H + 8 rows, checked on the A200 (2271) alone | 8, of eight bodies |
+| Compression 32767, SonyRawFileType 3, any size | ARW1 with H + 8 rows | 8, of eight bodies |
 
 Every file fits one row. The bytes per pixel are 2.0000 for Compression 1
 (8.0000 for the ARQ), 1.0000 for cRAW and 1.5000 for the 12-bit packed
@@ -274,7 +279,9 @@ to 0.62 for ARW 6.0. **[F]**
   No sample or source names a body that writes it. [3][12][18] **[S]**
 - **Sizes.** With checked arithmetic, W·H, 1.5·W·H and 2·W·H cannot
   coincide for W·H > 0, so only ARW1, which has no fixed size, can be
-  taken for another layout. **[I]**
+  taken for another layout. **[I]** So raw-files asks for its
+  SonyRawFileType, 3, before it looks at the size. A file of another layout
+  whose length is damaged is then refused, not read as ARW1.
 - **Coverage.** rawspeed refuses the YCbCr M/S tiles and ARW 6.0.
   [12] **[S]** rawloader reads Compression 1 and 32767 only: no lossless
   tiles, ARW 6.0 or ARQ. [19] **[S]** Graphite's rawkit reads only the
@@ -284,28 +291,51 @@ to 0.62 for ARW 6.0. **[F]**
   [Data a decoder must bring itself](#data-a-decoder-must-bring-itself).
 
 Recommendation: decide by Compression first, then by exact byte count,
-never by BitsPerSample, and treat "32767 with no size match" as ARW1 only
-when the data and FileFormat are consistent with it (see
-[ARW1](#arw1-dslr-a100-and-dslr-a200)). **[I]**
+never by BitsPerSample, and take 32767 for ARW1 only where
+SonyRawFileType is 3. **[I]**
 
-## ARW1 (DSLR-A100 and DSLR-A200)
+## ARW1 (DSLR-A100 and DSLR-A200 to A390)
+
+Nine bodies write it. I decoded one public file of each on 23 December 2026,
+with a decoder written from this section, apart from raw-files: **[F]**
+
+| Body | File | Raw directory | Stored, columns × rows | Data, bytes | A pixel |
+|---|---|---|---|---|---|
+| DSLR-A100 | 2346 | none | 3881 × 2608 | 10,039,268 | 0.9919 |
+| DSLR-A200 | 2271 | 3880 × 2600 | 3880 × 2608 | 10,697,704 | 1.0572 |
+| DSLR-A230 | 2448 | 3880 × 2600 | 3880 × 2608 | 12,428,376 | 1.2282 |
+| DSLR-A290 | 2730 | 4600 × 3064 | 4600 × 3072 | 13,663,448 | 0.9669 |
+| DSLR-A300 | 339 | 3880 × 2600 | 3880 × 2608 | 9,929,328 | 0.9813 |
+| DSLR-A330 | 355 | 3880 × 2600 | 3880 × 2608 | 8,883,620 | 0.8779 |
+| DSLR-A350 | 2053 | 4600 × 3064 | 4600 × 3072 | 14,666,352 | 1.0379 |
+| DSLR-A380 | 5346 | 4600 × 3064 | 4600 × 3072 | 18,626,540 | 1.3181 |
+| DSLR-A390 | 2497 | 4600 × 3064 | 4600 × 3072 | 13,087,392 | 0.9261 |
+
+No file has a category above 12 or a sum outside its range.
 
 ### Layout and predictor
 
 - **One bitstream**, read most-significant bit first from the data offset,
-  with no byte stuffing. [1][13] **[S]**
+  with no byte stuffing. [1][13] **[S]**, all nine files **[F]**
 - **Visiting order.** Column by column from the rightmost column to the
   leftmost; within a column, rows 0, 2, 4, … first, then rows 1, 3, 5, ….
-  [1][13][18] **[S]**
+  [1][13][18] **[S]**, all nine files **[F]**
 - **Predictor.** One running sum for the whole image, never reset: each
   decoded difference is added to the sum and the sum is the sample. So a
   sample is predicted from the same-color sample two rows above it, or, at
   the start of a column or of the odd-row pass, from the last sample
-  visited. [1][13] **[S]**, interpretation **[I]**
+  visited. [1][13] **[S]**, all nine files **[F]**
+- **The first sample visited**, at the top right, is 0 on every file, though
+  its neighbors are up to 4095. So it is no measured light. **[F]**
 - **Range.** The sum must stay within 0 to 4095. dcraw and LibRaw flag a
   data error and continue; rawspeed refuses the file (and since 2018 also
   checks for negative sums); rawler does not check, and the sum wraps
   modulo 2^16. [1][2][13][18] **[S]**
+- **The end.** After the last sample come 23 zero bits, a one, and zeros up
+  to a whole number of 4 bytes. All nine files end so, which leaves 3 to 6
+  bytes unread. **[F]** So the mark shows how many samples a file holds. It
+  stands at that place only when the columns and rows are counted as in the
+  table.
 
 ### The category code
 
@@ -324,39 +354,84 @@ a simple rule: [13][18] **[S]**
 
 That gives 18 codes of 2 to 15 bits whose code lengths fill the code space
 exactly. [1] **[S]**, arithmetic **[I]** The rule is a restatement of the
-code's structure; **ARW1 needs no copied table.**
+code's structure; **ARW1 needs no copied table.** The files confirm the codes
+of categories 0 to 12. **[F]**
 
 ### Difference decoding
 
 After the category come c raw bits, read as an unsigned value v, and
 then the JPEG sign convention: if c > 0 and the top bit of v is 0, the
 difference is v − (2^c − 1), otherwise it is v. A category of 0 means a
-difference of 0 with no extra bits. [1][13] **[S]**
+difference of 0 with no extra bits. [1][13] **[S]**, all nine files **[F]**
 
 - Categories 13 to 17 cannot occur in valid data, since a difference
-  between two 12-bit values needs at most 12 bits. **[I]** The A100 sample
-  uses categories 0 to 12 only. File 2346 **[F]**
+  between two 12-bit values needs at most 12 bits. **[I]** The nine files use
+  categories 0 to 12 only. **[F]**
 - dcraw reads category 16 as −32768 with no extra bits, which then fails
   the range check. [1] **[S]** rawkit gives a negative difference as
   v − (2^c + 1), and category 0 as −2 instead of 0. [20] **[S]** Its
   effect on real data was not tested. **[I]**
 - Handle category 0 without computing a shift by −1.
 
-### Dimensions
+### The eight rows more
 
-- **A100.** The PRD segment of the MRW block that 0xC634 points at (the
-  A100 has no SR2Private IFD) gives a sensor of 3880×2608 and an image of
-  3872×2592. [22] **[S]**, file 2346 **[F]** dcraw and LibRaw widen 3880
-  to 3881 columns and reduce the height by one row; rawspeed, rawloader and
-  rawkit decode 3881×2608; rawler decodes 3880×2608. [1][4][12][18][19][20]
-  **[S]**
-- **3881 is right.** Decoding file 2346 from offset 98304 as 3881 columns
-  by 2608 rows consumes 10,039,263 of 10,039,268 bytes with no range
-  violation, and the mean same-color differences between neighbors are
-  small (about 18 vertically, 21 horizontally). With 3880 columns, 2485
-  bytes are left unread. File 2346
-  **[F]** Why the encoder writes one extra column is unexplained. **[I]**
-- **Crops.** rawspeed then crops 1 column and 2 rows; rawler crops 4 rows
+The eight files under Compression 32767 store 8 rows more than their raw
+directory says. **[F]** Every surveyed reader has the rule. [1][3][12][18]
+**[S]**
+
+- **The camera records the larger height too.** Tag 0x7250 of SR2Private
+  holds a Minolta MRW block, whose PRD record gives the height and the width of
+  the sensor: 2608 and 3880, or 3072 and 4600. It gives 2592 and 3872, or 3056
+  and 4592, for the image. The names are ExifTool's. [22] **[S]**, all eight
+  files **[F]** On the A700, the A850 and the A900, which write other layouts,
+  the sensor's size there is the raw directory's. Files 2521, 356 and 5858
+  **[F]**
+- **The rows are ordinary light.** They go on from those above them, with steps
+  of the same size. **[F]**
+- **They lie below the picture.** I matched the JPEG in each file with its raw
+  data. It covers rows 20 to 2580 and columns 24 to 3856 of the smaller
+  sensor, and rows 23 to 3042 and columns 40 to 4558 of the larger, to within
+  2. So it lies in the middle of the 2600 or 3064 rows that the directory
+  says. **[F]**
+- **Exif** gives the directory's size as that of the image, on all eight. **[F]**
+
+### The DSLR-A100
+
+It has one public file, 2346, and no raw directory. What describes its data is
+in two other places: **[F]**
+
+- IFD0's tag 0x014A is the offset of the data, and IFD0's ImageWidth and
+  ImageLength, 3872 × 2592, are the size of the picture.
+- IFD0's tag 0xC634 is the offset of a Minolta MRW block of 152 bytes. Its PRD
+  record is the A200's, byte for byte: a sensor of 3880 × 2608, 12 bits, and an
+  image of 3872 × 2592. Its WBG record holds the gains, and the last number of
+  its RIF record is the length of the data in bytes. ExifTool names that one
+  RawDataLength. [22] **[S]** The data ends with the file.
+
+What its samples show: **[F]**
+
+- **3881 columns, one more than the sensor's width.** With 3880, 2485 bytes are
+  left unread, and there is no mark where the data would end.
+- **The pattern is RGGB in the 3880 columns on the right.** The greens lie on
+  one diagonal of each square, which the steps between neighbors tell from the
+  other (39 against 768). The JPEG in the file tells red from blue: where it is
+  redder, one of the two other places is brighter, and where it is bluer, the
+  other is (correlations of 0.71 and 0.89, and −0.65 and −0.62 the other way
+  round).
+- **So the readers do not disagree on the pattern.** dcraw, LibRaw and rawspeed
+  give GRBG for 3881 columns, and rawler RGGB for 3880. [1][4][12][16][18]
+  **[S]** Both are the same colors at the same samples. **[I]**
+- **The column more is the leftmost one**, the last that is stored. Without it
+  the pattern is the A200's, whose PRD record is the same. The JPEG ends 24
+  columns from the right edge, as the A200's does. **[I]**
+- **Half of the last row is out of place.** In row 2607, the greens, every second
+  sample, do not follow those of row 2605. They are close to the top of the
+  column stored next: 17 apart on average from row 0 there, and 749 from row
+  2605. The blues of the row do follow, and so does every other row.
+- **The picture.** The JPEG, 640 × 432 without its black bars, covers rows 11
+  to 2583.
+
+- **Crops.** rawspeed crops 1 column and 2 rows; rawler crops 4 rows
   from the top and 4 from the bottom, and no columns. [16][18] **[S]**
 - **IDC-edited files.** dcraw and LibRaw read an A100 file whose width is
   not 3880 as big-endian 12-bit packed data holding all even rows first,
@@ -364,37 +439,23 @@ difference of 0 with no extra bits. [1][13] **[S]**
   files are probably the ones Sony's Image Data Converter rewrote, which
   turns 0x014A into a SubIFD. [22] **[S]**, link **[I]**
 
-### ARW1 under Compression 32767
+### What raw-files gives
 
-Every surveyed reader reads a 32767 strip whose size is not
-W·H·BitsPerSample/8 as ARW1 with 8 rows more than H. [1][3][12][18]
-**[S]** No source named a body that needs it, and Clévy lists ARW 1.0 for
-the A100 only [23] **[S]**, but
-the DSLR-A200 (FileFormat 3.0.0.0) writes exactly this:
+- **All the rows, at the size of the sensor.** For a file with a raw directory,
+  the raw size is the one the MRW block gives, when that is the directory's
+  with 8 rows more. A file without it is not decoded.
+- **3880 × 2608 for the DSLR-A100**, the first 3880 columns that are stored,
+  with the pattern RGGB. The last row is given as it is stored. The file is
+  decoded only when its block says what that of file 2346 does, but for the
+  gains and the length.
+- **No rectangle of the picture.** The MRW block gives its size, and no file
+  records its place.
 
-- Raw IFD 3880×2600, BitsPerSample 12, Compression 32767, strip of
-  10,697,704 bytes (1.0604 bytes per pixel). File 2271 **[F]**
-- Decoding it as ARW1 with W = 3880 and H = 2600 + 8 = 2608 consumes all
-  but 5 bytes with no range violation; with H = 2600, 32,738 bytes are left
-  over. File 2271 **[F]** This explains the "+8".
-- What the 8 extra rows hold, and whether the visible image is the first
-  2600 rows, was not checked. **[I]**
-- Seven other A-mount bodies have strips that fit neither cRAW nor 12-bit
-  packing, and are probably ARW1 too. That rests on their size alone: no
-  data of theirs was decoded. **[I]** The exiv2 dumps that raw.pixls.us
-  publishes give the same sizes. [39] **[S]** Neither width is a multiple of
-  32, as every cRAW width is.
+### Compared with LibRaw
 
-  | Body | File | Raw IFD | Strip, bytes | Bytes per pixel **[F]** |
-  |---|---|---|---|---|
-  | A200 | 2271 | 3880 × 2600 | 10,697,704 | 1.0604 |
-  | A230 | 2448 | 3880 × 2600 | 12,428,376 | 1.2320 |
-  | A290 | 2730 | 4600 × 3064 | 13,663,448 | 0.9694 |
-  | A300 | 339 | 3880 × 2600 | 9,929,328 | 0.9843 |
-  | A330 | 355 | 3880 × 2600 | 8,883,620 | 0.8806 |
-  | A350 | 2053 | 4600 × 3064 | 14,666,352 | 1.0406 |
-  | A380 | 5346 | 4600 × 3064 | 18,626,540 | 1.3216 |
-  | A390 | 2497 | 4600 × 3064 | 13,087,392 | 0.9286 |
+I ran LibRaw 0.22.3's `unprocessed_raw` on the nine files, as a reader. Every
+sample it gives is equal. **[F]** It leaves two places at zero, which is its own
+cropping: the A100's last row, and the last 4 rows of the A350's file.
 
 ## cRAW (Compression 32767, one byte per pixel)
 
@@ -1003,10 +1064,10 @@ what a raw decoder needs.
 
 | Source | Bodies | Values in the samples |
 |---|---|---|
-| SR2SubIFD 0x7310, int16u[4], R G G B | ARW 2.0 and later | on 206 files, the four values equal in each: 512 on 176, ARW 6.0 included; 800 on 22, of 19 bodies; 4 on the A200 (2271); 0 on the seven other bodies of ARW1's size **[F]** |
+| SR2SubIFD 0x7310, int16u[4], R G G B | ARW 2.0 and later | on 206 files, the four values equal in each: 512 on 176, ARW 6.0 included; 800 on 22, of 19 bodies; 4 on the A200 (2271); 0 on the seven other bodies that write ARW1 **[F]** |
 | raw IFD 0x7310 (plain copy) | ARW 2.3.3 and later | 512 on 114 files, 800 on 13; identical to the SR2SubIFD on all **[F]** |
 | SR2SubIFD 0x7300, int16u[4] | DSC-R1 | 514, 511, 512, 513 (3221) **[F]** |
-| MRW block | DSLR-A100 | not established |
+| none | DSLR-A100 | its MRW block records no level **[F]** |
 
 - **Scale.** The values are at 14-bit scale; ExifTool annotates 0x7310
   with "divide by 4". [22] **[S]** Divide by 4 for 12-bit packed data
@@ -1027,8 +1088,7 @@ what a raw decoder needs.
   colors R, G1, G2, B and reads 0x7300 without reordering; rawspeed and
   rawler store the four values by CFA position. [3][6][12][18] **[S]** The
   readings agree on RGGB bodies, which is every sampled CFA body except
-  the R1 **[F]** (the A100 is GRBG per dcraw, LibRaw and rawspeed, but
-  RGGB in rawler's camera file; not measured), so on
+  the R1 **[F]**, so on
   the samples they diverge only on the R1, where 0x7300's order is
   unknown. **[I]**
 - **The R1's masked columns.** Columns 3930 to 3965 of file 3221 were never
@@ -1127,8 +1187,8 @@ what a raw decoder needs.
 - rawspeed ignores the tag and uses its camera list: RGGB for every Sony
   except the A100 and R1 (GRBG) and the F828 (four colors). [12][16]
   **[S]** dcraw and LibRaw also give the A100 GRBG, while rawler's camera
-  file says RGGB. [1][4][18] **[S]** The A100's pattern is therefore a
-  disagreement between decoders, not measured.
+  file says RGGB. [1][4][18] **[S]** Both are right, each for its own first
+  column ([The DSLR-A100](#the-dslr-a100)). **[F]**
 - As for NEF, state the pattern relative to a named origin and re-phase it
   when a crop starts on an odd row or column. **[I]**
 
@@ -1175,7 +1235,9 @@ what a raw decoder needs.
 As-shot white balance is SR2SubIFD 0x7313 (R, G, G, B, greens normalized
 to 1024, for example 2516, 1024, 1024, 1600 in file 1542) on ARW, 0x7303
 (G, R, B, G, normalized to 256) on the R1, and the MRW `WBG` record on the
-A100 (401, 256, 256, 574 in file 2346, little-endian). **[F]** rawspeed and
+A100 (401, 256, 256, 574 in file 2346, little-endian). **[F]** A fit over
+the least colored blocks of that file gives red 1.50 and blue 2.17, where the
+record says 1.57 and 2.24. **[F]** rawspeed and
 rawler prefer 0x7303 when both exist; dcraw guesses the 0x7313 order from
 the greens. [1][12][18] **[S]** The details are in
 [makernote-and-metadata.md](makernote-and-metadata.md).
@@ -1237,11 +1299,12 @@ support article, read through search extracts only)
 
 ## Per-body quirks
 
-- **DSLR-A100.** ARW1 from the IFD0 0x014A offset, 3881 columns, MRW
-  metadata, a headered MakerNote (`SONY DSC`). [1][12][22] **[S]**, file
-  2346 **[F]**
-- **DSLR-A200** (and, by the size of their data, the A230 to A390). ARW1
-  under Compression 32767 with H + 8; black 4 at 14-bit scale. File 2271 **[F]**
+- **DSLR-A100.** ARW1 from the IFD0 0x014A offset, 3881 columns stored for
+  an image of 3880, MRW metadata, a headered MakerNote (`SONY DSC`).
+  [1][12][22] **[S]**, file 2346 **[F]**
+- **DSLR-A200, A230, A290, A300, A330, A350, A380 and A390.** ARW1 under
+  Compression 32767 with H + 8; black 4 at 14-bit scale on the A200, and 0 on
+  the others. Eight files **[F]**
 - **DSLR-A700.** cRAW with BitsPerSample 8. File 2521 **[F]**
 - **DSLR-A850 and A900.** 12-bit packed uncompressed mode. [12][18]
   **[S]**, file 5858 **[F]**
@@ -1280,7 +1343,7 @@ an input to the license decision in
 
 | Item | In the file? | Needed for | Notes |
 |---|---|---|---|
-| ARW1 prefix code | no | A100, A200 (and probably A230–A390) | Reduces to the rule in [The category code](#the-category-code); no table is needed. **[I]** |
+| ARW1 prefix code | no | A100, A200 to A390 | Reduces to the rule in [The category code](#the-category-code); no table is needed. **[I]** |
 | Keystream constants | no | SR2SubIFD (levels and white balance of every ARW), SRF image | A formula with two constants (5^11 and the lags 127 and 63); fully described in [makernote-and-metadata.md](makernote-and-metadata.md#6-the-sr2-keystream). **[I]** |
 | SRF key position 0x8DDC | no | F828, V3 | One constant; the data offset and length should be in SRF2 but were not located. [22] **[S]**, **[F]** |
 | MakerNote substitution cipher | no | metadata only (0x2010, 0x9050, 0x94xx), not raw data | The inverse is computable from the formula b³ mod 249; see [makernote-and-metadata.md](makernote-and-metadata.md). |
@@ -1320,9 +1383,12 @@ checklist ([../nef/raw-data.md](../nef/raw-data.md)) applies as well.
    for tiles) are policy, and Sony widths already reach 9728. [12] **[S]**
 4. **Strips.** Offset plus count inside the file; report a truncated strip
    rather than silently clamping it as rawspeed does. [12] **[S]**
-5. **ARW1.** Reject categories above 12; keep the running sum in 0 to 4095
-   and count violations (rawspeed added the negative check in 2018); handle
-   category 0 without a shift; define what happens when the bits run out.
+5. **ARW1.** Stop at a category above 12; hold each sample in 0 to 4095
+   and count those outside (rawspeed added the negative check in 2018), while
+   the sum itself goes on as it is, so that a sound difference after a wrong one
+   stays right; handle category 0 without a shift; count what is missing when
+   the bits run out; read the data only where the file gives the number of its
+   rows; bound the image by the 3 bits that a sample takes at least.
    [37] **[S]**
 6. **cRAW.** Require W ≥ 32 and W a multiple of 32 (or say what happens to
    a partial span); require exactly W·H bytes; reject or flag a block whose
@@ -1395,9 +1461,7 @@ For raw sensor data: **[I]**
 - **Second:** lossless M/S as YCbCr in three planes, as stored, with no
   RGB conversion
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md));
-  12-bit packed (A850, A900); ARW1 of the A200, now that its decoding
-  and its "+8" are checked on samples, and of the A100 once files settle
-  its pattern and where the picture lies in its data.
+  12-bit packed (A850, A900); ARW1 of the A100 and of the A200 to A390.
 - **Later:** SRF (two bodies from 2003–2004, encrypted, RGBE, offsets not
   yet read from SRF2) and ARQ (simple layout, but a desktop-software
   product of hundreds of megabytes).
@@ -1427,10 +1491,8 @@ These are also tracked in [open-questions.md](open-questions.md).
 - **F828 CFA.** Decrypt and decode file 1351 and check for four distinct
   channel means in the RGBE (or Y R / B G) arrangement; the DSC-V3's
   pattern and data offset (no sample on raw.pixls.us).
-- **ARW1 on other bodies.** Decode the A230, A290, A300, A330, A350, A380
-  and A390 samples as ARW1 (with H + 8) and check that all bytes are
-  consumed. Only their size says so yet. Also what the 8 extra rows of the
-  A200 hold.
+- **The A100's last row.** Why half of row 2607 is out of place, and why one
+  column more is stored. A second file would show whether they always are.
 - **R1 0x7300 channel order** against its GRBG CFA. The masked columns of
   file 3221 do not settle it.
 - **M/S YCbCr.** The luma's black and white levels, and whether rawler's
@@ -1443,9 +1505,10 @@ These are also tracked in [open-questions.md](open-questions.md).
   the ILCE-9.
 - **ARQ variants.** A 16-shot ARQ and ARQs from the A7R V, A7CR and A1 II:
   dimensions, Photometric and crop.
-- **A100 levels.** Where the A100's black and white levels are, if
-  anywhere in the MRW block.
-- **Implementation conflicts** to settle with samples: the A100 crop and CFA pattern (GRBG or RGGB), the black-level
+- **A100 levels.** Its MRW block holds none. The lowest sample of each
+  color of file 2346 is 5 to 12, and its highlights clip at 4075. One file is too few to give
+  either as a level ([measured levels](../measured-levels.md)).
+- **Implementation conflicts** to settle with samples: the black-level
   channel order, and the M/S RGB conversion.
 - **ARW 6.0 and decryption** as legal questions (the curve's provenance,
   a possible LLVC or JPEG XS patent link, and decryption under

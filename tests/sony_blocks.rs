@@ -290,7 +290,10 @@ fn a_strip_one_byte_short_is_not_sonys_blocks() {
     let file = RawFile::sony_compressed((32, 1), strip, USUAL_KNOTS);
     let (kind, text, _) = refused(&file.build());
     assert_eq!(kind, ErrorKind::Unsupported);
-    assert!(text.contains("as in the first ARW files"), "{text}");
+    assert!(
+        text.contains("in a layout raw-files does not know"),
+        "{text}"
+    );
 }
 
 #[test]

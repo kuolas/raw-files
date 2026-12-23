@@ -21,7 +21,7 @@ that would answer Part 2.
    still described as informal. That is an input to the decision, not legal
    advice. Unlike NEF, most items reduce to a rule or a formula:
    - the ARW1 prefix code, published as an 18-entry table in dcraw, LibRaw
-     and rawkit, reduces to a short rule, checked on files 2346 and 2271;
+     and rawkit, reduces to a short rule, checked on nine files;
    - the inverse of the MakerNote cipher is computable from b³ mod 249,
      and the SR2 keystream is a formula with two constants. Both are
      settled (Part 5).
@@ -194,12 +194,10 @@ checked.
 
 ### Raw data
 
-- **ARW1 on other A-mount bodies.** Decode the DSLR-A230, A290, A350, A380
-  and A390 files (CC0; the A300 and A330 are not) as ARW1 with H + 8, and
-  check that all bytes are consumed. Only their size suggests ARW1 so far.
-  Also what the A200's eight extra rows hold
-  ([raw-data.md](raw-data.md#arw1-under-compression-32767),
-  [security.md](security.md)).
+- **The A100's last row.** Every second sample of row 2607 of file 2346 is
+  out of place, and the data holds one column more than the sensor has. A
+  second file would show whether it always is so
+  ([raw-data.md](raw-data.md#the-dslr-a100)).
 - **SRF2 to SRF6.** Where SRF2 starts in file 1351 and with which key (the
   byte order of SRF2Key, and whether the keystream continues from SRF1);
   whether SRF3 to SRF5 are plain; then read RawDataOffset and
@@ -215,8 +213,9 @@ checked.
 - **R1 black-level order.** 0x7300's channel order against the R1's GRBG
   CFA. The masked columns of file 3221 fit no order of the four numbers
   ([raw-data.md](raw-data.md#black-level)).
-- **A100 levels.** Where the A100's black and white levels are, if anywhere
-  in the MRW block of file 2346 ([raw-data.md](raw-data.md)).
+- **A100 levels.** The MRW block of file 2346 holds no black or white level.
+  Measuring them takes more files than that one
+  ([raw-data.md](raw-data.md#black-level)).
 - **M/S YCbCr.** The luma's black and white levels. No sample of the 19
   public files is below 1024, which is rawler's doubled black level, but no
   tag says that it is black. The collection has no M or S file of the ILCE-1
@@ -238,7 +237,7 @@ checked.
   only to a field not read yet ([security.md](security.md)).
 
 Other questions that bear on security (edited and re-saved files, SRF,
-ARW1 widths, 12-bit fallback, A100 firmware 1.00) are
+12-bit fallback, A100 firmware 1.00) are
 listed under the pages above.
 
 ### Test data
@@ -334,11 +333,13 @@ SHA-256 are in [test-data.md](test-data.md#files-checked).
 - **The SR2SubIFD key**: the bytes `11 22 33 44` on every checked ARW, from
   file 2271 to file 8846, with another key only on the R1 (file 3221)
   ([makernote-and-metadata.md](makernote-and-metadata.md)).
-- **The A100 raw width**: 3881 columns, not 3880 (file 2346)
-  ([raw-data.md](raw-data.md)).
-- **ARW1 under Compression 32767**: written by the DSLR-A200, whose
-  stream holds eight rows more than the image (file 2271)
-  ([raw-data.md](raw-data.md)).
+- **The A100 raw width**: 3881 columns are stored, and the image is the 3880
+  on the right, whose pattern is RGGB (file 2346)
+  ([raw-data.md](raw-data.md#the-dslr-a100)).
+- **ARW1 under Compression 32767**: written by eight bodies, from the DSLR-A200
+  to the A390. The data holds eight rows more than the raw directory says.
+  Sony's private directory records the larger height
+  ([raw-data.md](raw-data.md#the-eight-rows-more)).
 - **Level scaling**: 12-bit uncompressed data are stored at 14-bit scale
   (file 1311), while 12-bit packed data need the levels divided by 4 (file
   5858) ([raw-data.md](raw-data.md)).
@@ -402,13 +403,14 @@ Each of these was a decision for the maintainers in Part 1. A decision
 record or the code of raw-files has answered it; each names what did.
 
 - **What raw-files does with SRF, ARQ and the A100's raw data**
-  ([raw-data.md](raw-data.md)). It refuses all three with a typed
+  ([raw-data.md](raw-data.md)). It refuses the first two with a typed
   unsupported error, and still reads their previews and metadata
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)):
   - SRF until a file confirms its layout;
-  - ARQ until there is a kind of image for four samples a pixel;
-  - the A100's ARW until files settle its pattern and where the picture
-    lies in its data.
+  - ARQ until there is a kind of image for four samples a pixel.
+
+  It decodes the A100's. File 2346 shows its pattern, and which of the columns
+  it stores are the image.
 - **The form of the M and S sizes** ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)):
   a YCbCr image of three planes as stored, with no RGB conversion
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).

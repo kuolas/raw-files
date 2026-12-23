@@ -665,14 +665,22 @@ impl Metadata {
     /// applied.
     ///
     /// It can include masked border pixels and columns beyond the visible
-    /// image. The padding of Sony's lossless tiles is not part of it: the
-    /// size is the one Sony records for the raw data in them
-    /// (SonyRawImageSize, tag 0x7038). On a camera's medium or small raw it is that smaller stored
+    /// image. On a camera's medium or small raw it is that smaller stored
     /// size, not the sensor's.
     ///
+    /// It is the width and height of the directory that describes the raw
+    /// data, but for three kinds of Sony file, which record the size of what is
+    /// stored apart from it:
+    ///
+    /// - **Lossless tiles.** Their padding is not part of the size
+    ///   (SonyRawImageSize, tag 0x7038).
+    /// - **The DSLR-A200, A230, A290, A300, A330, A350, A380 and A390.** They
+    ///   store 8 rows more than the directory says, which the size counts.
+    /// - **The DSLR-A100**, whose file has no such directory.
+    ///
     /// `None` for a JPEG file or a TIFF picture, which holds no raw data,
-    /// and for a raw file none of whose directories describes raw data and
-    /// gives its width and height. A directory marked as a reduced copy
+    /// and for any other raw file none of whose directories describes raw data
+    /// and gives its width and height. A directory marked as a reduced copy
     /// of another does not count.
     #[must_use]
     pub fn raw_size(&self) -> Option<Size> {

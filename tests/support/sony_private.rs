@@ -8,7 +8,7 @@
 //! (`docs/formats/arw/makernote-and-metadata.md`, section 6), as the growing
 //! sequence they state, apart from the reader's own.
 
-use super::tiff_builder::{BYTE, IfdId, Order, RawValue, TiffBuilder};
+use super::tiff_builder::{BYTE, Built, IfdId, Order, RawValue, TiffBuilder};
 
 /// The key of every ARW file measured.
 pub const KEY: [u8; 4] = [0x11, 0x22, 0x33, 0x44];
@@ -63,29 +63,49 @@ impl EncryptedBlock {
         }
     }
 
-    /// Adds to `builder`, a little-endian file, the block, the private
-    /// directory that locates it, and the pointer of `ifd0` to that
-    /// directory.
-    pub fn add_to(&self, builder: &mut TiffBuilder, ifd0: IfdId) {
-        let private = builder.ifd();
+    /// Adds to `builder` the block, and to `private` what locates it.
+    fn add_to(&self, builder: &mut TiffBuilder, private: IfdId) {
         builder
             .long(private, 0x7200, &[self.offset])
             .long(private, 0x7201, &[self.len])
             .undefined(private, 0x7221, &self.key)
             .blob_at(u64::from(self.at), &self.bytes);
-        // Four bytes in the entry move nothing, so a copy of the file with a
-        // stand-in says where the private directory lies.
-        let mut probe = builder.clone();
-        probe.byte(ifd0, DNG_PRIVATE_DATA, &[0; 4]);
-        let at = u32::try_from(probe.build().ifd_offset(private)).unwrap();
-        builder.raw(
-            ifd0,
-            DNG_PRIVATE_DATA,
-            BYTE,
-            4,
-            RawValue::Inline(Order::Little.u32(at)),
-        );
     }
+}
+
+/// Adds to `builder`, a little-endian file, a private directory with the block
+/// `encrypted` and with `minolta`, the SHORTs of a block in Minolta's form, and
+/// the pointer of `ifd0` to that directory.
+pub fn add_private(
+    builder: &mut TiffBuilder,
+    ifd0: IfdId,
+    encrypted: Option<&EncryptedBlock>,
+    minolta: Option<&[u16]>,
+) {
+    let private = builder.ifd();
+    if let Some(encrypted) = encrypted {
+        encrypted.add_to(builder, private);
+    }
+    if let Some(minolta) = minolta {
+        builder.short(private, 0x7250, minolta);
+    }
+    point_at(builder, ifd0, |built| built.ifd_offset(private));
+}
+
+/// Adds to `ifd0` the pointer to the place in the file that `place` finds.
+pub fn point_at(builder: &mut TiffBuilder, ifd0: IfdId, place: impl FnOnce(&Built) -> u64) {
+    // Four bytes in the entry move nothing, so a copy of the file with a
+    // stand-in says where everything lies.
+    let mut probe = builder.clone();
+    probe.byte(ifd0, DNG_PRIVATE_DATA, &[0; 4]);
+    let at = u32::try_from(place(&probe.build())).unwrap();
+    builder.raw(
+        ifd0,
+        DNG_PRIVATE_DATA,
+        BYTE,
+        4,
+        RawValue::Inline(Order::Little.u32(at)),
+    );
 }
 
 /// The directory of `entries` as it lies at byte `at` of a file, not yet

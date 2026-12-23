@@ -3,7 +3,7 @@
 //! What reading the raw data of each downloaded Sony sample must give.
 //! `every_sony_samples_raw_data_reads_or_is_refused` checks them.
 
-use crate::support::samples::refusals::{ARW_1, ARW_6, DSLR_A100, ENCRYPTED, FOUR_SAMPLES};
+use crate::support::samples::refusals::{ARW_6, ENCRYPTED, FOUR_SAMPLES};
 use crate::support::samples::{Raw, SampleMosaic, SampleRaw, SampleYCbCr};
 
 /// The raw data of every Sony sample, in the order of `tests/samples.tsv`, the ARQ of the large tier among them:
@@ -11,7 +11,8 @@ use crate::support::samples::{Raw, SampleMosaic, SampleRaw, SampleYCbCr};
 /// each image was taken once every sample had been compared, by hand, with
 /// what LibRaw 0.22.3's `unprocessed_raw` writes for the file. LibRaw does not
 /// write YCbCr as stored, so those were compared with a decoder of my own, written
-/// from T.81 and the format notes apart from raw-files.
+/// from T.81 and the format notes apart from raw-files. So was the last row of the
+/// DSLR-A100's, which LibRaw leaves at zero.
 pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 964
     SampleRaw {
@@ -149,17 +150,50 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 2271
     SampleRaw {
         file: "sony-dslr-a200.arw",
-        raw: Raw::Unsupported(ARW_1),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (3880, 2608),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: Some(([1.0, 1.0, 1.0, 1.0], [4.0, 4.0, 4.0, 4.0])),
+            white_level: None,
+            measured: None,
+            gains: Some([1.3476562, 1.0, 3.125]),
+            hash: 0xcb34_8a65_7387_8086,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2497
     SampleRaw {
         file: "sony-dslr-a390.arw",
-        raw: Raw::Unsupported(ARW_1),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4600, 3072),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: Some(([0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0])),
+            white_level: None,
+            measured: None,
+            gains: Some([2.5742188, 1.0, 1.578125]),
+            hash: 0x391a_0837_3bea_275e,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2346
     SampleRaw {
         file: "sony-dslr-a100.arw",
-        raw: Raw::Unsupported(DSLR_A100),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (3880, 2608),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: Some([1.5664062, 1.0, 2.2421875]),
+            hash: 0x2e78_857d_76fc_e504,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2521
     SampleRaw {
