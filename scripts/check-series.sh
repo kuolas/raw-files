@@ -91,12 +91,15 @@ trap cleanup EXIT
 git worktree add --detach --quiet "$wt" "$base"
 
 # True when every path commit $1 changes is one no build, test or doctest
-# reads. Two files that the patterns below would skip are read by tests, so
+# reads. Three files that the patterns below would skip are read by tests, so
 # they are build inputs and come first:
 #
 #   README.md                     its code samples are doc-tests (src/lib.rs)
 #   docs/formats/camera-names.md  a unit test checks the table of names
 #                                 against it (src/metadata/camera.rs)
+#   docs/formats/measured-levels.md  a unit test checks the table of levels
+#                                 against it
+#                                 (src/formats/raw_decoder/measured_levels.rs)
 #
 # A file that a test starts to read must be added there, never skipped.
 # --no-renames: otherwise a source file moved into docs/ would show only its
@@ -108,7 +111,7 @@ no_build_inputs() {
 	paths=$(git diff --no-renames --name-only "$1^" "$1" 2>/dev/null) || return 1
 	while IFS= read -r path; do
 		case "$path" in
-			README.md | docs/formats/camera-names.md) return 1 ;;
+			README.md | docs/formats/camera-names.md | docs/formats/measured-levels.md) return 1 ;;
 			'' | *.md | docs/* | .claude/* | .github/*) ;;
 			LICENSE*) case "$path" in */*) return 1 ;; esac ;;
 			*) return 1 ;;

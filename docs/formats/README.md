@@ -25,6 +25,9 @@ Each folder's README lists its pages and says where to start.
   texts are read into its maker's and its model's names.
 - [lens-names.md](lens-names.md): which lens an identifier names, the
   name its maker sells it under, and how to send a lens.
+- [measured-levels.md](measured-levels.md): the black and white levels
+  raw-files measured on sample files, for bodies whose files record none,
+  and the procedure.
 - [xmp-and-iptc.md](xmp-and-iptc.md): where files hold an XMP packet
   and an IPTC block, what cameras and editors write there, and XMP
   sidecars.

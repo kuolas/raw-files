@@ -22,9 +22,11 @@
 //!   filter array's pattern. A decoder takes the
 //!   memory for its samples from [`sample_buffer`], which holds it to the
 //!   cap, and counts what is not sound in a [`Damage`].
-//! - [`Maker::with_levels`] adds the levels and the gains to a mosaic,
-//!   whichever decoder gave it, and then `read` adds the picture's place.
-//!   [`gains`] turns the levels a file records into gains, for every maker.
+//! - [`Maker::with_levels`] adds the levels and the gains a file records to
+//!   its mosaic, whichever decoder gave it. [`gains`] turns recorded numbers
+//!   into gains, for every maker. Then [`MeasuredLevels`] adds the levels
+//!   raw-files measured, where the file records none, and `read` adds the
+//!   picture's place.
 //!
 //! Every number read from the file is checked before it is used. A wrong
 //! structure is `Malformed`, and gives no image. Damage inside the data does
@@ -37,6 +39,7 @@
 
 mod bits;
 pub(super) mod gains;
+mod measured_levels;
 mod nikon_huffman;
 mod pattern;
 pub(super) mod strips;
@@ -44,6 +47,7 @@ mod words;
 
 use std::io::{Read, Seek};
 
+use self::measured_levels::MeasuredLevels;
 use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
 use super::makernote::nikon::compression_block::CompressionBlock;
@@ -56,6 +60,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::geometry::{Rectangle, Size};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
+use crate::metadata::Metadata;
 use crate::raw_image::RawImage;
 use crate::raw_image::mosaic::Mosaic;
 use crate::raw_image::raw_damage::RawDamage;
@@ -246,6 +251,8 @@ pub(crate) struct RawDirectories {
     /// store their raw data in a way no tag of the raw directory says, and
     /// one of Nikon's records gains that are not its raw data's.
     model: Option<String>,
+    /// The levels measured on files such as this one, if any were.
+    measured: Option<&'static MeasuredLevels>,
     raw: std::result::Result<RawDirectory, Missing>,
     /// Where the picture lies in the raw data, checked against its size:
     /// the rectangle whose size
@@ -256,14 +263,15 @@ pub(crate) struct RawDirectories {
 impl RawDirectories {
     /// What to keep of a file of `maker` whose IFDs are `tree`, whose raw
     /// data `raw` describes, if a directory does, with the picture at
-    /// `crop`, and whose Model is `model`.
+    /// `crop`, and whose metadata is `metadata`.
     pub(super) fn new(
         maker: Maker,
         raw: Option<RawDirectory>,
         crop: Option<Rectangle>,
         tree: &Tree,
-        model: Option<String>,
+        metadata: &Metadata,
     ) -> Self {
+        let model = metadata.camera.recorded_model.clone();
         let raw = raw.ok_or_else(|| {
             if matches!(maker, Maker::Sony { .. }) && model.as_deref() == Some(DSLR_A100) {
                 return Missing::DslrA100;
@@ -284,6 +292,7 @@ impl RawDirectories {
         Self {
             maker,
             model,
+            measured: MeasuredLevels::of(metadata),
             raw,
             crop,
         }
@@ -327,7 +336,11 @@ impl RawDirectories {
         let image = match image {
             RawImage::Mosaic(mosaic) => {
                 let model = self.model.as_deref();
-                RawImage::Mosaic(self.maker.with_levels(src, raw, model, limits, mosaic)?)
+                let mosaic = self.maker.with_levels(src, raw, model, limits, mosaic)?;
+                RawImage::Mosaic(match self.measured {
+                    Some(measured) => measured.complete(mosaic).map_err(contradiction(raw))?,
+                    None => mosaic,
+                })
             }
             image @ RawImage::YCbCr(_) => image,
         };

@@ -30,6 +30,11 @@ use crate::{
 /// numbers the file records, which can be on another scale. Setting one of a
 /// pair does not set the other.
 ///
+/// Where a file records no level, the one to develop with can be a level that
+/// raw-files measured on files of the same body. The
+/// [notes on measured levels](https://github.com/kuolas/raw-files/blob/master/docs/formats/measured-levels.md)
+/// list them. The recorded one is then `None`.
+///
 /// Its size, samples, depth and pattern are given to [`new`](Self::new),
 /// which checks them against each other. The rest is optional, and set by a
 /// `with_…` method each. Those methods take the mosaic by value, so a
@@ -180,8 +185,10 @@ impl Mosaic {
         self.default_crop
     }
 
-    /// The black level to develop with, on the samples' scale. `None` when
-    /// it is not known, as when the recorded one is above every sample.
+    /// The black level to develop with, on the samples' scale: the one the
+    /// file records, or else one measured on files of its body, as
+    /// [the type](Self) says. `None` when it is not known, as when the
+    /// recorded one is above every sample.
     #[must_use]
     pub fn black_levels(&self) -> Option<BlackLevels> {
         self.black_levels.as_deref().copied()
@@ -195,8 +202,12 @@ impl Mosaic {
     }
 
     /// The white level to develop with, on the samples' scale: the value
-    /// from which a sample is clipped, too bright to measure. `None` when it
-    /// is not known.
+    /// from which a sample may be clipped, too bright to measure. The colors
+    /// of an image do not all clip at one value, so a sample above it can
+    /// still have measured light.
+    ///
+    /// It is the one the file records, or else one measured on files of its
+    /// body, as [the type](Self) says. `None` when it is not known.
     #[must_use]
     pub fn white_level(&self) -> Option<f32> {
         self.white_level
@@ -238,8 +249,9 @@ impl Mosaic {
     /// the pattern does not have is not used.
     ///
     /// The levels are [`black_levels`](Self::black_levels) and
-    /// [`white_level`](Self::white_level). Many files record no white level,
-    /// and some no black one. A program that knows them sets them first, with
+    /// [`white_level`](Self::white_level). raw-files knows no white level for
+    /// many files, and no black one for some. A program that does sets them
+    /// first, with
     /// [`with_black_levels`](Self::with_black_levels) and
     /// [`with_white_level`](Self::with_white_level).
     ///

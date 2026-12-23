@@ -389,8 +389,8 @@
 //! Read the raw data for a demosaic algorithm of your own. raw-files has
 //! none. [`Mosaic::balanced`] removes the black level, scales the samples to
 //! the white level and balances the colors, here with the camera's white. A
-//! file that records no white level needs one from the program, set with
-//! [`Mosaic::with_white_level`]:
+//! file whose white level raw-files does not know needs one from the program,
+//! set with [`Mosaic::with_white_level`]:
 //!
 //! ```no_run
 //! use raw_files::{BalancedMosaic, Limits, Options, RawImage};

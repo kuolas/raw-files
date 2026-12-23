@@ -310,14 +310,26 @@ pub struct SampleMosaic {
     /// Left, top, width and height.
     pub default_crop: Option<[u32; 4]>,
     /// The four black levels to develop with, then as the file records them.
+    /// `None` when it records none.
     pub black_levels: Option<([f32; 4], [f32; 4])>,
     /// The white level, the same to develop with as the file records it.
+    /// `None` when it records none.
     pub white_level: Option<f32>,
+    /// The levels raw-files measured, where the file records none.
+    pub measured: Option<Measured>,
     /// The gains of red, green and blue.
     pub gains: Option<[f32; 3]>,
     pub hash: u64,
     /// The samples out of range, those missing, and where the first is.
     pub damage: Option<(u64, u64, u64)>,
+}
+
+/// The levels of a sample's body that raw-files measured on sample files
+/// (`docs/formats/measured-levels.md`).
+pub struct Measured {
+    /// The black level of every place. `None` when the file records one.
+    pub black_level: Option<f32>,
+    pub white_level: f32,
 }
 
 /// What a refusal says the raw data is, one text a layout, so that a change
@@ -443,8 +455,23 @@ pub fn check_raw(expected: &SampleRaw) {
 /// `label`.
 fn check_levels(mosaic: &Mosaic, expected: &SampleMosaic, label: &str) {
     let (levels, recorded) = expected.black_levels.unzip();
+    let (measured_black, measured_white) = match &expected.measured {
+        Some(measured) => (measured.black_level, Some(measured.white_level)),
+        None => (None, None),
+    };
+    // A measured level is never beside a recorded one.
+    assert!(levels.is_none() || measured_black.is_none(), "{label}");
+    assert!(expected.white_level.is_none() || measured_white.is_none());
+    if let Some(level) = measured_black {
+        let black = mosaic.black_levels().expect(label);
+        for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let found = black.level_at(x, y);
+            assert_eq!(found, level, "{label}: the measured black level");
+        }
+    }
+    let read = mosaic.black_levels().filter(|_| measured_black.is_none());
     for (what, found, expected) in [
-        ("black levels", mosaic.black_levels(), levels),
+        ("black levels", read, levels),
         ("recorded ones", mosaic.recorded_black_levels(), recorded),
     ] {
         let found = found.as_ref().map(BlackLevels::levels);
@@ -459,7 +486,10 @@ fn check_levels(mosaic: &Mosaic, expected: &SampleMosaic, label: &str) {
     });
     assert_eq!(gains, expected.gains, "{label}: the gains");
     let white = (mosaic.white_level(), mosaic.recorded_white_level());
-    let expected = (expected.white_level, expected.white_level);
+    let expected = (
+        expected.white_level.or(measured_white),
+        expected.white_level,
+    );
     assert_eq!(white, expected, "{label}: the white level");
 }
 

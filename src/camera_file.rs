@@ -675,6 +675,16 @@ impl<R: Read + Seek> CameraFile<R> {
     /// A value that is damaged or out of range is `None`, and costs nothing
     /// else.
     ///
+    /// **Measured levels.** Where a file records no black or white level, the
+    /// one to develop with can be a level raw-files measured on other files
+    /// of its body, such as the D600 or the Z 9. The
+    /// [notes on measured levels](https://github.com/kuolas/raw-files/blob/master/docs/formats/measured-levels.md)
+    /// list the bodies, with the bit depth, the compression and the ISO
+    /// settings each level is given for.
+    /// [`recorded_black_levels`](crate::Mosaic::recorded_black_levels) and
+    /// [`recorded_white_level`](crate::Mosaic::recorded_white_level) tell a
+    /// recorded level from a measured one: they are `None` for the latter.
+    ///
     /// The image holds every sample that decoded soundly. A damaged file may
     /// give one with samples that did not, which
     /// [`RawImage::damage`] counts. A program that wants only whole images

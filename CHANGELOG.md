@@ -69,6 +69,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   `clip_point` gives the number that every clipped sample of a color reaches.
   A mosaic with no black or white level is refused with a `ValueError`, which
   has five new variants.
+- `CameraFile::read_raw_image` gives a mosaic the levels raw-files measured,
+  where the file records none. They cover the D300S, D3200, D600, D7100,
+  D7200, Z 9 and ILCE-7M2, each at the bit depth, the compression and the ISO
+  settings of the files measured. The
+  [notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/measured-levels.md)
+  list them. `recorded_black_levels` and `recorded_white_level` stay `None`.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back. `Mosaic::balanced` takes the limits as an argument, and holds

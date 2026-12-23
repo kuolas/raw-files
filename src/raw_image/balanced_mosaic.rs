@@ -27,9 +27,9 @@ const PERIOD: usize = 60;
 /// - 0.0 is no light. What lies below the black level is noise, and is kept
 ///   as a negative number, so that averaging dark samples stays true.
 /// - A color's [`clip_point`](Self::clip_point) is its gain. Every sample
-///   that was at the white level or above, too bright to measure, is at the
-///   clip point or above. Nothing is clipped: a program decides what to do
-///   with such samples.
+///   that was at the white level or above is at the clip point or above. It
+///   may have been too bright to measure. Nothing is clipped: a program
+///   decides what to do with such samples.
 ///
 /// The first two steps are the DNG standard's black subtraction and
 /// rescaling. Its last one, clipping, is not done. One scale serves the
@@ -199,8 +199,9 @@ impl BalancedMosaic {
     }
 
     /// The number that every sample of `color` reaches which was at the white
-    /// level or above, too bright to measure. It is the gain `color` was
-    /// balanced with. `None` for a color the pattern does not have.
+    /// level or above, and so may have been too bright to measure. It is the
+    /// gain `color` was balanced with. `None` for a color the pattern does not
+    /// have.
     ///
     /// Samples just below the white level can reach it too, where the black
     /// levels differ by place, as [the type](Self) says.

@@ -6,14 +6,15 @@
 use crate::support::samples::refusals::{
     HIGH_EFFICIENCY, NIKON_PACKED_12_PADDED, NIKON_SMALL, NIKON_WORDS, PACKED_12,
 };
-use crate::support::samples::{Raw, SampleMosaic, SampleRaw};
+use crate::support::samples::{Measured, Raw, SampleMosaic, SampleRaw};
 
 /// The raw data of every Nikon sample, in the order of `tests/samples.tsv`:
 /// the image it decodes to, or the layout it is refused as. The hash of
 /// each image was taken once every sample had been compared, by hand, with
 /// what LibRaw 0.22.3's `unprocessed_raw` writes for the file. The levels and
 /// the gains were worked out by a script, apart from raw-files, from the
-/// numbers in each file's MakerNote.
+/// numbers in each file's MakerNote. The measured levels are those of
+/// `docs/formats/measured-levels.md`.
 pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 5146
     SampleRaw {
@@ -28,6 +29,10 @@ pub(crate) const RAW: &[SampleRaw] = &[
                 [1008.0, 1008.0, 1008.0, 1008.0],
             )),
             white_level: None,
+            measured: Some(Measured {
+                black_level: None,
+                white_level: 16277.0,
+            }),
             gains: Some([1.7109375, 1.0, 1.5429688]),
             hash: 0x7be1_80fd_f125_bc18,
             damage: None,
@@ -58,6 +63,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: None,
             gains: Some([2.1601562, 1.0, 1.2226562]),
             hash: 0xb448_b2d2_84d3_f7ac,
             damage: None,
@@ -83,6 +89,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: None,
             gains: Some([2.1679688, 1.0, 1.515625]),
             hash: 0xb148_5e4c_0948_bcf7,
             damage: None,
@@ -98,6 +105,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: None,
             gains: Some([1.9179688, 1.0, 1.2617188]),
             hash: 0x83e3_cae6_efec_3d96,
             damage: None,
@@ -113,6 +121,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: None,
             gains: Some([1.6601562, 1.0, 1.3476562]),
             hash: 0x5a12_4850_7d5c_c3a1,
             damage: None,
@@ -128,6 +137,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: None,
             gains: Some([1.8007812, 1.0, 1.3203125]),
             hash: 0x4014_1916_5879_da9f,
             damage: None,
@@ -143,6 +153,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: None,
             gains: Some([1.9609375, 1.0, 1.5117188]),
             hash: 0x5500_af73_e846_486e,
             damage: None,
@@ -158,6 +169,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: Some(([150.0, 150.0, 150.0, 150.0], [600.0, 600.0, 600.0, 600.0])),
             white_level: None,
+            measured: None,
             gains: Some([2.0703125, 1.0, 1.2148438]),
             hash: 0xc229_3104_e9c0_8a7f,
             damage: None,
@@ -178,6 +190,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: Some([12, 4, 6192, 4128]),
             black_levels: Some(([100.0, 100.0, 100.0, 100.0], [400.0, 400.0, 400.0, 400.0])),
             white_level: None,
+            measured: None,
             gains: Some([1.9003906, 1.0, 1.3754883]),
             hash: 0x7735_4e78_daec_87f0,
             damage: None,
@@ -196,6 +209,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
                 [1008.0, 1008.0, 1008.0, 1008.0],
             )),
             white_level: None,
+            measured: None,
             gains: Some([1.6210938, 1.0, 1.5644531]),
             hash: 0x6935_6abc_a140_10ec,
             damage: None,
@@ -214,6 +228,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
                 [1008.0, 1008.0, 1008.0, 1008.0],
             )),
             white_level: None,
+            measured: None,
             gains: Some([1.1914062, 1.0, 2.1191406]),
             hash: 0x55c2_4787_f8f8_5bc1,
             damage: None,
@@ -249,6 +264,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: None,
             gains: Some([1.96875, 1.0, 1.4375]),
             hash: 0x875a_ed86_a3ad_09c6,
             damage: None,
@@ -274,6 +290,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: None,
             gains: Some([1.65625, 1.0, 1.7070312]),
             hash: 0x7e73_4aad_c3f6_9e5b,
             damage: Some((0, 3, 8_733_678)),
@@ -289,6 +306,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: Some(([150.0, 150.0, 150.0, 150.0], [600.0, 600.0, 600.0, 600.0])),
             white_level: None,
+            measured: None,
             gains: Some([2.1328125, 1.0, 1.3867188]),
             hash: 0x2a20_0cfc_45f1_5db0,
             damage: None,
@@ -334,6 +352,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: Some([8, 8, 5568, 3712]),
             black_levels: Some(([400.0, 400.0, 400.0, 400.0], [400.0, 400.0, 400.0, 400.0])),
             white_level: None,
+            measured: None,
             gains: Some([2.4594727, 1.0, 1.4169922]),
             hash: 0xdebd_007c_023c_7b63,
             damage: None,
@@ -352,6 +371,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
                 [1008.0, 1008.0, 1008.0, 1008.0],
             )),
             white_level: None,
+            measured: None,
             gains: Some([1.9296875, 1.0, 1.4589844]),
             hash: 0x949f_f3eb_d96e_2444,
             damage: None,
@@ -370,6 +390,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
                 [1008.0, 1008.0, 1008.0, 1008.0],
             )),
             white_level: None,
+            measured: None,
             gains: Some([1.8828125, 1.0, 1.4355469]),
             hash: 0x1720_b0d8_1805_4ed2,
             damage: None,
@@ -385,6 +406,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: None,
             gains: Some([1.5976562, 1.0, 1.8359375]),
             hash: 0x3b70_e9bd_6ad3_232e,
             damage: Some((1248, 0, 34_243_360)),
@@ -400,6 +422,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: Some(([768.0, 768.0, 768.0, 768.0], [768.0, 768.0, 768.0, 768.0])),
             white_level: None,
+            measured: None,
             gains: Some([2.2578125, 1.0, 1.2578125]),
             hash: 0x44bc_8fac_2cde_93e1,
             damage: None,
@@ -415,6 +438,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: Some(([200.0, 200.0, 200.0, 200.0], [800.0, 800.0, 800.0, 800.0])),
             white_level: None,
+            measured: None,
             gains: Some([2.0820312, 1.0, 1.6484375]),
             hash: 0x525e_c8ca_df29_13f1,
             damage: None,
@@ -433,6 +457,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
                 [1008.0, 1008.0, 1008.0, 1008.0],
             )),
             white_level: None,
+            measured: None,
             gains: Some([2.1679688, 1.0, 1.5761719]),
             hash: 0x2d6c_8af3_8e4a_0ed4,
             damage: None,
@@ -448,6 +473,10 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: Some(Measured {
+                black_level: Some(0.0),
+                white_level: 15406.0,
+            }),
             gains: Some([1.3046875, 1.0, 2.46875]),
             hash: 0x9936_16eb_56f3_7729,
             damage: None,
@@ -463,6 +492,10 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: Some(Measured {
+                black_level: Some(0.0),
+                white_level: 16383.0,
+            }),
             gains: Some([2.2929688, 1.0, 1.6914063]),
             hash: 0x0cbd_07b1_c8d0_5524,
             damage: None,
@@ -478,6 +511,10 @@ pub(crate) const RAW: &[SampleRaw] = &[
             default_crop: None,
             black_levels: None,
             white_level: None,
+            measured: Some(Measured {
+                black_level: Some(0.0),
+                white_level: 3785.0,
+            }),
             gains: Some([2.171875, 1.0, 1.1640625]),
             hash: 0xd267_603b_2d71_6fe0,
             damage: None,

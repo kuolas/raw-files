@@ -1411,20 +1411,31 @@ fn every_nikon_samples_raw_data_reads_or_is_refused() {
 }
 
 #[test]
-fn a_file_with_no_white_level_is_balanced_with_the_callers() {
+fn a_file_is_balanced_with_its_measured_white_level_or_the_callers() {
     let Some(mosaic) = mosaic("nikon-z9-lossless.nef") else {
+        return;
+    };
+    let white = mosaic.white_balance_gains().unwrap();
+    // Each hash was worked out apart from raw-files, from the samples that
+    // LibRaw 0.22.3's `unprocessed_raw` writes for the file.
+    let balanced = mosaic.balanced(&white, &Limits::default()).unwrap();
+    let hash = hash_balanced(balanced.samples());
+    assert_eq!(hash, 0xa51b_2e92_fe83_27fa, "{hash:#018x}");
+    // The caller's own wins: here the top of 14 bits.
+    let mosaic = mosaic.with_white_level(16383.0).unwrap();
+    let balanced = mosaic.balanced(&white, &Limits::default()).unwrap();
+    let hash = hash_balanced(balanced.samples());
+    assert_eq!(hash, 0xba7c_ec1f_b021_ff41, "{hash:#018x}");
+}
+
+#[test]
+fn a_file_no_level_is_known_for_is_not_balanced() {
+    let Some(mosaic) = mosaic("nikon-d750-12bit-lossy.nef") else {
         return;
     };
     let white = mosaic.white_balance_gains().unwrap();
     let refused = mosaic.balanced(&white, &Limits::default()).err();
     assert_eq!(refused, Some(ValueError::NoWhiteLevel));
-    // The top of 14 bits, a number for this test and not a measured level.
-    let mosaic = mosaic.with_white_level(16383.0).unwrap();
-    let balanced = mosaic.balanced(&white, &Limits::default()).unwrap();
-    // Worked out apart from raw-files, from the samples that LibRaw 0.22.3's
-    // `unprocessed_raw` writes for the file.
-    let hash = hash_balanced(balanced.samples());
-    assert_eq!(hash, 0xba7c_ec1f_b021_ff41, "{hash:#018x}");
 }
 
 #[test]
