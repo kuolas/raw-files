@@ -144,6 +144,19 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         deciphered: (0, 0),
     },
     SampleEntries {
+        file: "sony-dslr-a390.arw",
+        directories: &[
+            ("IFD0", 16, 0),
+            ("SubIFD0", 21, 0),
+            ("Exif", 33, 0),
+            ("IFD1", 11, 0),
+            ("Interop", 2, 0),
+            ("MakerNote", 27, 5),
+            ("Private", 9, 0),
+        ],
+        deciphered: (0, 0),
+    },
+    SampleEntries {
         file: "sony-dslr-a100.arw",
         directories: &[
             ("IFD0", 22, 0),

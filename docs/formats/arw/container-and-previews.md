@@ -48,7 +48,7 @@ byte-order mark, the number 42, and the offset of IFD0.
 
 | Evidence | Finding | Conf. |
 |---|---|---|
-| All 38 checked files (SRF, SR2, ARW 1.0 to 6.0, ARQ, Lunar) | start `49 49 2A 00` (`II`, 42) with IFD0 at offset 8 | **[F]** (all files) |
+| All 39 checked files (SRF, SR2, ARW 1.0 to 6.0, ARQ, Lunar) | start `49 49 2A 00` (`II`, 42) with IFD0 at offset 8 | **[F]** (all files) |
 | exiv2 dumps of the 209 Sony-family files on raw.pixls.us | every Sony-body file that reports a byte order reports `II` | **[S]** [21] |
 | Clévy's Sony notes | all four formats are TIFF "with Intel (little) endianess" | **[S]** [17] |
 | PRONOM signatures for ARW 1.x, ARW 2.x and SR2 | all begin `49 49 2A 00` | **[S]** [19] |
@@ -364,7 +364,7 @@ cross-check PreviewImageSize. The layouts, named by their bytes:
 |---|---|---|---|---|---|---|
 | Headerless | a bare IFD (entry count) | MakerNote start | outer TIFF header | 4 zero bytes, then values, on the A200, A700, A900, NEX-5, SLT-A55V and the R1; values immediately, with **no next-IFD pointer**, on the RX100, A99V, Lunar and every ILCE and RX from 2012 on | every ARW from the A200 on, the R1's SR2, ARQ, the Lunar | **[F]** (2271, 2521, 5858, 1457, 964, 3221; 5811, 3751, 4051, 4466 and later) |
 | `SONY DSC \0\0\0` | 12-byte header | MakerNote start + 12 | outer TIFF header | 4 zero bytes | the A100's ARW; JPEGs from DSC compacts | **[F]** (2346); [3] [9] **[S]** |
-| Other 12-byte headers: `SONY CAM \0\0\0`, `SONY MOBILE`, `\0\0SONY PIC\0`, `VHAB     \0` | 12-byte header | MakerNote start + 12 | outer TIFF header | – | JPEG files from other Sony devices, and Hasselblad rebadges according to ExifTool; no raw sample carries one | [3] **[S]**; **[F]** (none in 38 files) |
+| Other 12-byte headers: `SONY CAM \0\0\0`, `SONY MOBILE`, `\0\0SONY PIC\0`, `VHAB     \0` | 12-byte header | MakerNote start + 12 | outer TIFF header | – | JPEG files from other Sony devices, and Hasselblad rebadges according to ExifTool; no raw sample carries one | [3] **[S]**; **[F]** (none in 39 files) |
 | SRF chain | a bare IFD (SRF0, one entry) | MakerNote start | file start | – | SRF | **[F]** (1351); [1] **[S]** |
 
 Compacts' JPEGs also carry MakerNotes that start `SONY PI\0` or `PREMI\0`,
@@ -392,7 +392,7 @@ reports to this page.
 | PreviewImage | `Exif.Image` | IFD0 0x0201/0x0202 | ARW, SR2, ARQ (not SRF) | 1616x1080 from the A200 on; A100 640x480; R1 640x424 | names [2] [8] **[S]**; sizes **[F]** |
 | ThumbnailImage | `Exif.Thumbnail` | IFD1 0x0201/0x0202 | all, including SRF | 160x120; in the SRF 640x480, "actually a preview" [2] | names **[S]**; sizes **[F]** |
 | JpgFromRaw | `Exif.Image2` | IFD2 0x0201/0x0202 | ARW with FileFormat 4.0 and later | the image's full size, up to 9504x6336 seen (section 4) | ExifTool names any IFD2 0x0201 JpgFromRaw [2] **[S]**; Exiv2 lists the IFD2 JPEG as a preview [8] **[S]**; sizes **[F]**, [21] **[S]** |
-| JpgFromRaw | `Exif.SubImage1` | 0x0201 in a SubIFD | none | – | **[F]** (none in 38 files); [21] **[S]** (none in the dumps of 209 Sony-family files) |
+| JpgFromRaw | `Exif.SubImage1` | 0x0201 in a SubIFD | none | – | **[F]** (none in 39 files); [21] **[S]** (none in the dumps of 209 Sony-family files) |
 | PreviewImage (Minolta) | `Exif.SonyMinolta` | A100 MakerNote 0xB028, Minolta tags 0x0088/0x0089 | A100 | the same bytes as IFD0's JPEG | [6] [8] **[S]**; **[F]** (2346) |
 | PreviewImage (MakerNote) | not loaded by Exiv2 | MakerNote 0x2001: a 32-byte Sony header, then a JPEG whose first byte is 0x00 instead of 0xFF; tag 0x2002 is Rating, not a preview | Sony **JPEG** files | – | [1] **[S]**; absent from every checked ARW, SR2 and ARQ file **[F]** |
 | IDCPreviewImage, IDCPreviewImage1 and up | – | IFDs that Sony's Image Data Converter writes into SR2Private (0x7240, 0x7241, version IFDs 0xD001) | edited files only | – | [5] **[S]**; none in the samples (0x7241 = 0 in every file) **[F]** |
@@ -712,7 +712,7 @@ Applied as written, the procedure returns these (all **[F]**):
 | 1351 | SRF | IFD1 | 640x480 |
 | 3221 | SR2 | IFD0 | 640x424 |
 | 2346 | ARW 1.0 | IFD0 (the Minolta pointer is the same JPEG) | 640x480 |
-| 2271, 2521, 5858, 1457, 964, 5811, 3751, 4051, 1582, 968, 1310, 1311, 1541, 1542, 3251 | ARW 2.0 to 2.3.5, Lunar | IFD0 | 1616x1080 |
+| 2271, 2497, 2521, 5858, 1457, 964, 5811, 3751, 4051, 1582, 968, 1310, 1311, 1541, 1542, 3251 | ARW 2.0 to 2.3.5, Lunar | IFD0 | 1616x1080 |
 | 3012, 3015 | ARW 2.3.3 at 1:1 and 16:9 | IFD0 | 1088x1080, 1920x1080 |
 | 3255 | ARQ | IFD0 | 1616x1080 |
 | 5418, 4466, 6929 to 6936, 6736, 7361, 7364, 7835, 8021, 8846 to 8850 | ARW 4.0 to 6.0 | IFD2 | the image's full size (section 4) |
@@ -956,6 +956,7 @@ parsing. Mode is the catalog's label.
 | 1582 | ILCE-7S | 14-bit compressed, APS-C crop | `a35ebb2fbec929daa5beb20d1ce5c15a8aac7b1a7a231455387f3df8a7442e07` | https://raw.pixls.us/getfile.php/1582/nice/Sony%20-%20ILCE-7S%20-%2014bit%2014bit%20compressed%20(3:2).ARW |
 | 2271 | DSLR-A200 | 12-bit compressed | `04eacd403d92e0c90da9d91b87615af8eda1afc963350d3ab774557c36763eef` | https://raw.pixls.us/getfile.php/2271/nice/Sony%20-%20DSLR-A200%20-%2012bit%2012bit%20compressed%20(3:2).ARW |
 | 2346 | DSLR-A100 | compressed | `4df7981ac4baec9648b4f106751ea4b09a6e27bc70a15f8ef09bec051fec362d` | https://raw.pixls.us/getfile.php/2346/nice/Sony%20-%20DSLR-A100%20-%20compressed%20(3:2).ARW |
+| 2497 | DSLR-A390 | 12-bit compressed | `6a4b2d1eea77993d3a37d8aeb4b6a14523f372354b1aaa00e3d0bd4e2da695a6` | https://raw.pixls.us/getfile.php/2497/nice/Sony%20-%20DSLR-A390%20-%2012bit%2012bit%20compressed%20(3:2).ARW |
 | 2521 | DSLR-A700 | 8-bit compressed | `3159e28892bf0771d01525cd4b6190f9c15bbb19fa2fab6d2515ced0594e8f40` | https://raw.pixls.us/getfile.php/2521/nice/Sony%20-%20DSLR-A700%20-%208bit%208bit%20compressed%20(3:2).ARW |
 | 3012 | DSC-RX100M6 | 12-bit compressed, 1:1 | `53c5abad853f17d2c46d9f96f8ff4e0af0ea095193fecf61222a8bf9d8beb00b` | https://raw.pixls.us/getfile.php/3012/nice/Sony%20-%20DSC-RX100M6%20-%2012bit%2012bit%20compressed%20(1:1).arw |
 | 3015 | DSC-RX100M6 | 12-bit compressed, 16:9 | `fe9e4df604fefbcc0ed78fb4a1d9a58dbaa1f4011e3d119b3ee32fc583d43907` | https://raw.pixls.us/getfile.php/3015/nice/Sony%20-%20DSC-RX100M6%20-%2012bit%2012bit%20compressed%20(16:9).arw |

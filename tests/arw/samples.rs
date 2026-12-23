@@ -9,7 +9,7 @@ use raw_files::Orientation;
 
 use crate::support::samples::{Jpeg, Sample};
 
-// Real files. The 37 CC0 Sony-family files of raw.pixls.us that the ARW
+// Real files. The 38 CC0 Sony-family files of raw.pixls.us that the ARW
 // notes were checked against are listed with their hashes in
 // `tests/samples.tsv`; `scripts/fetch-samples.sh` downloads them. They are
 // too large to commit, so a test whose file is absent says so and passes:
@@ -217,6 +217,27 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 height: 1080,
                 offset: 155_683,
                 len: 552_749,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // DSLR-A390 (raw.pixls.us 2497)
+    Sample {
+        file: "sony-dslr-a390.arw",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 32_770,
+                len: 3_934,
+                after_eoi: 15,
+            },
+            Jpeg {
+                width: 1616,
+                height: 1080,
+                offset: 155_683,
+                len: 581_317,
                 after_eoi: 0,
             },
         ],
