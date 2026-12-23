@@ -41,6 +41,11 @@ const COOLPIX: &str = "COOLPIX ";
 /// ([`has_tail`]).
 const TAIL_BLOCK: u128 = 4096;
 
+/// The Models of the first compact cameras, whose raw data is in two fields:
+/// those that a file shows (samples 212, 4456, 2082 and 2769). No tag says so, and
+/// a file of another such body would come out with its rows out of place.
+const IN_FIELDS: [&str; 4] = ["E5400", E5700, "E8400", "E8800"];
+
 /// The Model of the one body that writes a small copy of its raw data without
 /// saying that it is reduced (sample 4456).
 const E5700: &str = "E5700";
@@ -124,6 +129,8 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
                     layout => layout,
                 };
                 of_a_compact(layout, raw.ifd.order(), compression)
+            } else if model.is_some_and(|model| IN_FIELDS.contains(&model)) {
+                of_an_early_compact(raw, layout, compression)
             } else {
                 None
             };
@@ -188,6 +195,21 @@ fn of_a_compact(layout: Layout, order: ByteOrder, compression: Option<u32>) -> O
         }),
         _ => return None,
     })
+}
+
+/// What `layout`, the size of 12-bit samples at 1.5 bytes each, holds in the file
+/// of a compact camera of [`IN_FIELDS`], whose raw directory is `raw` and has
+/// `compression`: packed samples in two fields. `None` for a combination that
+/// none of the four measured files has, and for any other size.
+fn of_an_early_compact(
+    raw: &RawDirectory,
+    layout: Layout,
+    compression: Option<u32>,
+) -> Option<Layout> {
+    let is_measured = raw.ifd.order() == ByteOrder::Little
+        && compression == Some(UNCOMPRESSED)
+        && raw.number(rules::BITS_PER_SAMPLE) == Some(12);
+    (layout == Layout::NikonPacked12 && is_measured).then_some(Layout::NikonFields)
 }
 
 /// Whether `strips` hold samples of 12 bits at 1.5 bytes each for a grid of

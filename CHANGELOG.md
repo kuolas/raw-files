@@ -89,8 +89,9 @@ does. An entry that can break a caller opens with **Breaking:**.
   Nikon's compact cameras write: the Coolpix A1000, B700, P330, P340, P950,
   P1000, P1100, P6000, P7000, P7100, P7700 and P7800. The samples take 12 bits.
   The P330, P7700 and P7800 store them in the upper bits of 16, and are given
-  so. The P6000's tag gives a pattern that is one row off. `Mosaic::pattern`
-  gives that of the samples.
+  so. It decodes the NEF files of the Coolpix E5400, E5700, E8400 and E8800
+  too. The tags of the P6000 and the E5700 give a pattern that is one row off.
+  `Mosaic::pattern` gives that of the samples.
 - `CameraFile::read_raw_image` decodes Sony's lossless compressed raw data at
   its full size, which 13 of Sony's bodies are known to write, the ILCE-1 the
   first. The image

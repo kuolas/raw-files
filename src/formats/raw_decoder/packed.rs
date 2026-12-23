@@ -102,7 +102,11 @@ pub(super) fn decode<R: Read + Seek>(
     // Read again after the layout's table: two short lists.
     let strips = Strips::read(src, raw)?;
     let row = packing.row(raw.size, strips.byte_len());
-    let rows = Rows { strips, row };
+    let mut rows = Rows {
+        strips,
+        row,
+        in_fields: false,
+    };
     match packing {
         Packing::TwelveBits(ByteOrder::Big) => {
             decode_groups(src, raw, rows, 12, big_endian_12, limits)
@@ -112,12 +116,40 @@ pub(super) fn decode<R: Read + Seek>(
         }
         Packing::TwelveBitsWithPadByte => decode_groups(src, raw, rows, 12, padded_12, limits),
         Packing::TwelveBitsInWords => {
-            let strips = rows.strips.without_tail(row * u64::from(raw.size.height));
-            let rows = Rows { strips, row };
+            let samples = row * u64::from(raw.size.height);
+            rows.strips = rows.strips.without_tail(samples);
             decode_groups(src, raw, rows, 12, words_12, limits)
         }
         Packing::FourteenBits => decode_groups(src, raw, rows, 14, little_endian_14, limits),
     }
+}
+
+/// The mosaic of the raw data `raw` describes, read from `src`: samples of 12
+/// bits, packed as [`Packing::TwelveBits`] of a big-endian file, in two fields.
+/// All the even rows come first, from the top one, and then all the odd ones.
+/// Nikon's first compact cameras store their raw data so.
+///
+/// # Errors
+///
+/// - `Unsupported` when the height is odd. No measured file shows how its
+///   fields would divide the rows;
+/// - as for [`decode`].
+pub(super) fn decode_fields<R: Read + Seek>(
+    src: &mut Source<R>,
+    raw: &RawDirectory,
+    limits: &Limits,
+) -> Result<Mosaic> {
+    if !raw.size.height.is_multiple_of(2) {
+        return Err(unsupported("two fields of rows for an odd height"));
+    }
+    let strips = Strips::read(src, raw)?;
+    let packing = Packing::TwelveBits(ByteOrder::Big);
+    let rows = Rows {
+        row: packing.row(raw.size, strips.byte_len()),
+        strips,
+        in_fields: true,
+    };
+    decode_groups(src, raw, rows, 12, big_endian_12, limits)
 }
 
 /// Where the rows of packed samples lie.
@@ -126,6 +158,24 @@ struct Rows {
     strips: Strips,
     /// How many bytes a row takes, its padding counted.
     row: u64,
+    /// Whether the even rows come first and then the odd ones, of an even
+    /// height, and not the rows from the top.
+    in_fields: bool,
+}
+
+impl Rows {
+    /// Which row of a grid of `height` rows is stored in place `at`, both counted
+    /// from 0.
+    fn place(&self, at: usize, height: usize) -> usize {
+        let field = height / 2;
+        if !self.in_fields {
+            at
+        } else if at < field {
+            at * 2
+        } else {
+            (at - field) * 2 + 1
+        }
+    }
 }
 
 /// [`decode`] of `rows`, for groups of `BYTES` bytes, from which `unpack` takes
@@ -139,7 +189,8 @@ fn decode_groups<R: Read + Seek, const BYTES: usize, const SAMPLES: usize>(
     limits: &Limits,
 ) -> Result<Mosaic> {
     let pattern = pattern::read(src, raw)?;
-    let Rows { strips, row } = rows;
+    let Rows { strips, row, .. } = &rows;
+    let row = *row;
     // The size rules let through data of no whole number of rows only at an odd
     // width with no padding, and its rows are too short here.
     let groups = u64::from(raw.size.width).div_ceil(SAMPLES as u64);
@@ -155,10 +206,11 @@ fn decode_groups<R: Read + Seek, const BYTES: usize, const SAMPLES: usize>(
     let mut samples = sample_buffer(count, limits, strips.first().offset)?;
     // The buffer has room for them all, so also for a row.
     samples.resize(count as usize, 0);
-    let width = raw.size.width as usize;
+    let [width, height] = [raw.size.width, raw.size.height].map(|side| side as usize);
 
     // Whole rows in every strip, and as many as the height together.
-    read_rows(src, &strips, row, groups as usize, |y, first, bytes| {
+    read_rows(src, strips, row, groups as usize, |at, first, bytes| {
+        let y = rows.place(at, height);
         if let Some(samples) = samples.chunks_exact_mut(width).nth(y) {
             unpack_groups(bytes, &unpack, &mut samples[first * SAMPLES..]);
         }
@@ -240,9 +292,9 @@ pub(super) fn decode_ycbcr<R: Read + Seek>(
 }
 
 /// Reads the rows of `strips`, each of `row` bytes, and gives `take` the first
-/// `groups` groups of `BYTES` bytes of each. It gives the row's number from the
-/// top, the first group's number in the row, and the groups. What a row holds
-/// past them is passed over.
+/// `groups` groups of `BYTES` bytes of each. It gives the row's number in the
+/// order they are stored, the first group's number in the row, and the groups.
+/// What a row holds past them is passed over.
 ///
 /// As many rows are read at once as a piece holds. A longer one is read, and
 /// given, in several pieces.

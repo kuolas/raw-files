@@ -415,6 +415,7 @@ impl RawDirectories {
         let image = match layout {
             Layout::Words(words) => RawImage::Mosaic(words::decode(src, raw, words, limits)?),
             Layout::Packed(packing) => RawImage::Mosaic(packed::decode(src, raw, packing, limits)?),
+            Layout::NikonFields => RawImage::Mosaic(packed::decode_fields(src, raw, limits)?),
             Layout::NikonYCbCr => RawImage::YCbCr(packed::decode_ycbcr(src, raw, limits)?),
             Layout::NikonHuffman => {
                 let block = self.maker.compression_block(src)?;
@@ -568,16 +569,19 @@ impl Damage {
     }
 }
 
-/// How a file lays its raw samples out: one for each row of the tables in
-/// the format notes, and four more. One is for all the packed data that is
-/// decoded, one for Nikon's small raw where it is, and two for data that fits
-/// no row, or more than one.
+/// How a file lays its raw samples out: one for each row of the tables in the
+/// format notes, and five more. One is for all the packed data that is
+/// decoded, one for such data in two fields, one for Nikon's small raw where
+/// it is, and two for data that fits no row, or more than one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Layout {
     /// One sample to each 16-bit word.
     Words(Words),
     /// Samples of 12 or 14 bits with no bits between them, of either maker.
     Packed(Packing),
+    /// Packed samples of 12 bits, the even rows first and then the odd ones: the
+    /// NEF files of Nikon's first compact cameras.
+    NikonFields,
     /// Nikon's High Efficiency and High Efficiency\*, a form of JPEG XS.
     HighEfficiency,
     /// The red, green and blue of a film scanner's pixels.
@@ -630,6 +634,7 @@ impl Layout {
         match self {
             Self::Words(_) => "samples in 16-bit words",
             Self::Packed(_) => "packed samples",
+            Self::NikonFields => "packed samples in two fields",
             Self::HighEfficiency => "compressed as High Efficiency",
             Self::ScannerRgb => "a film scanner's RGB pixels",
             Self::NikonHuffman => "compressed with Nikon's Huffman codes",

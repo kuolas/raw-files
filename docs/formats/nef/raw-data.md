@@ -34,13 +34,14 @@ the repository. It read each file's raw IFD, the first four bytes
 of its raw data, and the MakerNote's compression, size and black level
 tags. "The 289 files" below are these. A count of my own files says so.
 
-**What was decoded.** Five kinds of layout were, of 255 of the 289 files:
+**What was decoded.** Six kinds of layout were, of 259 of the 289 files:
 
 - the [14-bit samples in 16-bit words](#14-bit-samples-in-16-bit-words)
   of 16 files;
 - the [packed samples](#packed-samples) of 12 and 14 bits of 33;
 - the [Huffman scheme](#the-huffman-scheme) of 192;
 - the [compact cameras' layouts](#the-compact-cameras-layouts) of 12;
+- the [two fields](#two-fields) of the first compact cameras' four;
 - the [small raw](#small-nef-snef) of two.
 
 I compared every sample of all but the last with what LibRaw 0.22.3's
@@ -248,8 +249,8 @@ Notes on the rows:
   [Uncompressed and packed layouts](#uncompressed-and-packed-layouts)).
   Eight little-endian Coolpix files of Compression 1 have it, with no
   NEFCompression to help: **[F]**
-  - the sources give interlaced fields for the E5400 (212), E5700 (4456),
-    E8400 (2082) and E8800 (2769);
+  - the E5400 (212), E5700 (4456), E8400 (2082) and E8800 (2769) have
+    [two fields](#two-fields);
   - the B700 (1621), P950 (3806), P1000 (3381) and P1100 (7689) have 32-bit
     words.
 - **The D100's padded layout is tagged as compressed**: TIFF Compression
@@ -284,8 +285,8 @@ NEFCompression is 13 or 14, and on no other. All 28 carry TIFF
 Compression 34713, as the Huffman files do. The sizes of the other rows
 are the files' own, where the table names files. **[F]** How the samples
 lie inside a layout is confirmed for 16-bit words, for the packed samples
-of DSLRs and Z bodies, for Huffman data, for the small raw and for the 12 NRW
-files.
+of DSLRs and Z bodies, for Huffman data, for the small raw and for the 16
+files of compact cameras.
 For the others it comes from other programs' source, and waits for a
 decoded sample before it is coded (see
 [open-questions.md](open-questions.md#2-facts-to-establish-from-sample-files)).
@@ -778,7 +779,7 @@ Bit formulas below use bytes `b0, b1, …` in file order. Two orders of
 | 14-bit packed | 7 bytes as a 56-bit little-endian integer G; pixel n = `(G >> 14n) & 0x3FFF`, n = 0..3 | ceil16(⌈14W/8⌉) | D6, Z 6, Z 6II, Z 7, Z 7II, Z fc (NEFCompression 10) | **[F]** |
 | 12-bit in 32-bit words | 32-bit little-endian words, 12-bit fields taken from the most significant end | 1.5 W | Coolpix NRW: P6000, P7000, P7100, B700, P950, P1000, P1100 | **[F]** |
 | 12-bit in 16-bit words | one u16 per pixel: big-endian, in the upper 12 bits, on the first three bodies; little-endian, in the lower 12, on the A1000 | 2 W | Coolpix P330, P7700, P7800; A1000 | **[F]** |
-| interlaced fields | 12-bit big-endian packed; all even rows, then all odd rows | 1.5 W | Coolpix E5000, E5400, E5700, E8400, E8800 | **[S]** |
+| interlaced fields | 12-bit big-endian packed; all even rows, then all odd rows | 1.5 W | Coolpix E5400, E5700, E8400, E8800 **[F]**; E5000 **[S]** | **[F]** but on the E5000 |
 | sNEF | see [Small NEF](#small-nef-snef) | 3 W | D4S, D810 RAW S | **[F]** |
 
 Notes:
@@ -907,6 +908,24 @@ on 23 December 2026 with a script of my own, once in each order the sources name
 - **The Model** tells these files from a DSLR's with the same tags
   ([above](#telling-the-layouts-apart)). A file unlike all of these stays refused.
 
+### Two fields
+
+The NEF files of the Coolpix E5400 (212), E5700 (4456), E8400 (2082) and E8800
+(2769) are little-endian, say Compression 1 and 12 bits, and hold 1.5 · W · H
+bytes in one strip. **[F]** I read them as the NRW files above: **[F]**
+
+- **The samples** are packed, the most significant bit first.
+- **The rows** are in two fields: rows 0, 2, 4 and so on, and then rows 1, 3, 5
+  and so on. Read so, every sample equals LibRaw's.
+- **The first field is on top.** Put so, each row of the second lies between its
+  two neighbors in brightness. Put the other way, the difference is 1.3 to 2.3
+  times as much.
+- **Every height is even**, so no file shows how an odd one would divide.
+- **No tag says any of this.** A file of an NRW body has the same tags over 32-bit
+  words. So raw-files goes by the four Models. The E5000, which the sources name,
+  stays refused until a file shows it.
+- **The E5700's small copy**, 656 × 484, is stored in the same way.
+
 ### Striped 12-bit packed
 
 No file shows this layout. The sources describe 12-bit data in several
@@ -959,8 +978,9 @@ value. **[F]**
   the E5700 era, identified by file size alone, some with four-color CMYG
   filters, and told apart from other brands' files by byte histograms.
   [1][7] **[S]** They are not NEF; out of scope.
-- **Coolpix E5000, E5400, E5700, E8400, E8800 NEF.** Interlaced fields (see
-  the table above); the E5000 and E5700 use a CMYG CFA. [1][13] **[S]**
+- **Coolpix E5000, E5400, E5700, E8400, E8800 NEF.** Their samples are in
+  [two fields](#two-fields). The E5000 and E5700 use a CMYG CFA. [1][13] **[S]**
+  The E5700 does. **[F]**
 - **Coolpix NRW.** The layouts are [above](#the-compact-cameras-layouts).
   - dcraw and LibRaw set black to 255 on P7000-class bodies at ISO 400 and
     above. [7][13] **[S]** The P7000's file, of ISO 800, does not agree: its
@@ -1371,7 +1391,7 @@ For the raw sensor data capability: **[I]**
 
 - **Scope.** Decode the Huffman path (lossless, lossy type 1 and type 2,
   including split files), the uncompressed and packed layouts of DSLRs and
-  Z bodies, and the Coolpix NRW layouts. Return sNEF as YCbCr
+  Z bodies, and the compact cameras' layouts. Return sNEF as YCbCr
   with a documented flag. Refuse HE/HE\* with a typed error. Leave Coolpix
   diagnostic raws out.
 - **Output.** The undemosaiced samples at raw dimensions, plus the crop,
@@ -1394,8 +1414,6 @@ For the raw sensor data capability: **[I]**
 
 These are also tracked in [open-questions.md](open-questions.md).
 
-- **The interlaced fields** of the Coolpix E-series, which no file has
-  confirmed yet.
 - **The levels of the sNEF's luma**, which no tag that I know of records.
 - **Ten Huffman codes** that no file uses
   ([above](#what-each-code-means)).
