@@ -105,7 +105,7 @@ pub(crate) const RAW: &[SampleRaw] = &[
             black_levels: None,
             white_level: None,
             measured: None,
-            gains: None,
+            gains: Some([2.90625, 1.0, 1.4375]),
             hash: 0xde21_bb64_c23a_9a3f,
             damage: None,
         }),

@@ -48,7 +48,7 @@ const TILE: Size = Size {
 };
 
 /// How much of ColorBalance holds the levels, at the versions read here.
-const COLOR_BALANCE_HEAD: u32 = 26;
+const COLOR_BALANCE_HEAD: u32 = 80;
 
 impl MakerNote {
     /// `mosaic`, the raw data of this MakerNote's file, with the black level
@@ -151,12 +151,12 @@ fn white_balance<R: Read + Seek>(
 /// as it was. No file measured is such (NEF notes, section 1, "Layout
 /// details").
 ///
-/// `None` for every version but the three of the bodies that write no 0x000C
-/// and whose pictures confirm the places: the D2H's, the D70's and D70s's,
-/// and the D50's. The D100 writes none either, at version 0100. Its one file
-/// does not confirm where the levels are.
+/// `None` for every version but the four of the bodies that write no 0x000C.
+/// Their pictures confirm the places: the D100's, the D2H's, the D70's and
+/// D70s's, and the D50's.
 fn color_balance_places(version: u16) -> Option<[usize; 3]> {
     match version {
+        100 => Some([72, 76, 74]),
         102 => Some([10, 12, 16]),
         103 => Some([20, 22, 24]),
         205 => Some([18, 20, 24]),

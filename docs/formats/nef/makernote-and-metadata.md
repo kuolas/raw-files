@@ -722,7 +722,7 @@ on 8 December 2026 from the bytes raw-files decrypts. **[F]**
 
 | Version | Bodies | Encrypted | Where the values are | Channel order |
 |---|---|---|---|---|
-| 0100 | D100 | no | four 16-bit big-endian numbers from byte 72 [S]; its one public file records no 0x000C, and its picture is [too seldom gray](#the-gains-the-cameras-applied) to tell | R, B, G, G [S] |
+| 0100 | D100 | no | four 16-bit big-endian numbers from byte 72: 1 file, [by its picture](#the-gains-the-cameras-applied) | R, B, G, G |
 | 0102 | D2H | no | four 16-bit big-endian numbers from byte 10: 1 file, [by its picture](#the-gains-the-cameras-applied) | R, G, G, B |
 | 0103 | D70, D70s | no | four 16-bit big-endian numbers from byte 20: 2 files, [by their pictures](#the-gains-the-cameras-applied) | R, G, B, G |
 | 0204, 0206 to 0208, 0210 | D2X, D2Xs, D2Hs, D200, D40, D40X, D80, D60 | from 284 | four 16-bit big-endian numbers from byte 290: 11 files | R, G, G, B |
@@ -755,7 +755,7 @@ start instead. [S] What the sources say, against the files: **[F]**
   group. [S][3] The files agree where they can be compared, at 0209
   to 0217, and hold RGGB at 0210 and 0213, which the group leaves out.
   At 0100, 0102, 0103 and 0205 no public file records 0x000C. The files'
-  own pictures confirm the order at all but 0100, as
+  own pictures confirm the order at each, as
   [below](#the-gains-the-cameras-applied).
 - The notes, from the sources, once gave 0204 and 0206 three values,
   R, G, B. Their files hold four, R, G, G, B, like 0207, 0208 and 0210.
@@ -820,7 +820,9 @@ It settles three questions: **[F]**
 
   The D50's rests on 15 gray blocks, fewer than the check asks for. The
   others have 23 to 96. So the D50's record is encrypted from byte 4, as the sources say. The
-  pictures of the D100 and of the D2H's other file are too seldom gray.
+  pictures of the D100 and of the D2H's other file are too seldom gray for
+  this check. A [second one](#pictures-that-are-seldom-gray) reaches the
+  D100's.
 - **Which record to follow where two disagree.** On two Z fc files at
   firmware 1.70 (8563, 8566), 0x000C gives 1.883 and 1.436, and 0x0097
   gives 2.023 and 1.543. The pictures give 1.853 and 1.424 on one, 1.893
@@ -829,6 +831,39 @@ It settles three questions: **[F]**
   records 1.977 and 1.289. Its picture gives 0.981 and 1.013. The D1H's
   file (5364), a D1X's (1785) and the D2Hs's (2852) agree with their
   0x000C within 6%, on 16 to 24 gray blocks.
+
+#### Pictures that are seldom gray
+
+No block of the D100's picture (2996) is gray. So on 23 December 2026 I used
+the blocks of low color, and worked out what a gray one would give:
+
+- The blocks are the same 96 × 64. A block counts when its red, green and
+  blue in the JPEG lie within 25 steps of 255 of each other.
+- Over those blocks, the logarithms of green over red and of green over blue
+  in the raw data are fitted with straight lines. What they are fitted
+  against are the JPEG's own ratios of its colors and its brightness. The
+  value of the fit where the JPEG would be gray is the gain.
+- LibRaw's `unprocessed_raw`, run as a program, gave the samples.
+
+I ran it first on ten files whose gains are known: **[F]**
+
+| File | Blocks | Recorded red, blue | Off by |
+|---|---|---|---|
+| D1H, 5364 | 677 | 2.148, 1.246 | +1%, −3% |
+| D1X, 1786 | 284 | 2.348, 1.141 | +8%, +6% |
+| D2Hs, 2852 | 1,728 | 2.387, 1.270 | 0%, +1% |
+| D200, 824 | 250 | 1.727, 1.434 | +2%, −3% |
+| D70, 2060 | 1,067 | 2.168, 1.516 | +1%, +3% |
+| D70s, 1117 | 934 | 2.301, 1.430 | +2%, −2% |
+| D2H, 5227 | 2,216 | 2.199, 1.457 | −1%, +1% |
+| D3, 3517 | 2,977 | 1.688, 1.477 | 0%, +2% |
+| D300, 929 | 3,728 | 1.660, 1.348 | +1%, +1% |
+| D2H, 5632 | 48, within 40 steps | 1.820, 1.809 | −10%, −10% |
+
+The D100's record says 2.906 and 1.438. The fit gives 2.931 and 1.496 over
+876 blocks, and 2.843 and 1.493 over 4,972, within 40 steps. So both are
+within 5% of the record. **[F]** That confirms where its numbers lie and
+their order, and raw-files gives them as recorded.
 
 ### The Z-series answer
 
@@ -846,9 +881,8 @@ setting ([section 8.7](#87-camera-settings)), not these multipliers. The raw
 image has them, as its gains:
 
 - 0x000C's, on every file that holds it but the D1's;
-- else 0x0097's, at versions 0102, 0103 and 0205. A file at any other
-  version holds 0x000C, but the D100's (0100), whose picture does not
-  confirm where its numbers lie.
+- else 0x0097's, at versions 0100, 0102, 0103 and 0205. A file at any other
+  version holds 0x000C.
 
 ## 7. LensData and ShotInfo
 

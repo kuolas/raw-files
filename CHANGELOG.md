@@ -82,9 +82,10 @@ does. An entry that can break a caller opens with **Breaking:**.
   recorded one, 16372, where the samples clip. ARW 6.0 stays `Unsupported`.
 - `CameraFile::read_raw_image` decodes packed samples of 12 and 14 bits, the
   uncompressed raw data of many Nikon DSLRs and Z bodies. The DSLR-A850 and
-  the DSLR-A900 write them too. The D1's mosaic has no white balance gains:
-  its picture was not made with the numbers it records. The Coolpix cameras'
-  uncompressed raw data stays `Unsupported`.
+  the DSLR-A900 write them too. The D100's white balance gains come from its
+  ColorBalance. The D1's mosaic has none: its picture was not made with the
+  numbers it records. The Coolpix cameras' uncompressed raw data stays
+  `Unsupported`.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back. `Mosaic::balanced` takes the limits as an argument, and holds
