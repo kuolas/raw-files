@@ -16,6 +16,7 @@ use crate::error::Result;
 use crate::formats::preview_finder::{CFA, RGB};
 use crate::formats::raw_decoder::packed::Packing;
 use crate::formats::raw_decoder::strips::Strips;
+use crate::formats::raw_decoder::words::Words;
 use crate::formats::raw_decoder::{Layout, RawDirectory, UNCOMPRESSED, rules};
 use crate::formats::standard_tags::{Candidate, recorded_model};
 use crate::geometry::Size;
@@ -101,7 +102,7 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         Layout::NikonWords
             if compression == Some(UNCOMPRESSED) && number(rules::BITS_PER_SAMPLE) == Some(14) =>
         {
-            Layout::Words(raw.ifd.order())
+            Layout::Words(Words::of_14_bits(raw.ifd.order()))
         }
         // Codes have no size of their own.
         Layout::Unknown if compression == Some(NIKON_COMPRESSED) => Layout::NikonHuffman,

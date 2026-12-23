@@ -49,7 +49,7 @@ pub(super) mod sony_arw1;
 pub(super) mod sony_blocks;
 pub(super) mod sony_tiles;
 pub(super) mod strips;
-mod words;
+pub(super) mod words;
 
 use std::io::{Read, Seek};
 
@@ -57,6 +57,7 @@ use self::measured_levels::MeasuredLevels;
 use self::packed::Packing;
 use self::sony_arw1::Stream;
 use self::sony_blocks::curve::Curve;
+use self::words::Words;
 use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
 use super::makernote::nikon::compression_block::CompressionBlock;
@@ -67,7 +68,7 @@ use crate::containers::tiff::{Held, Ifd, Link, Tree};
 use crate::entries::Lookup;
 use crate::error::{Error, ErrorKind, Result};
 use crate::geometry::{Rectangle, Size};
-use crate::io::{ByteOrder, Source};
+use crate::io::Source;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::raw_image::RawImage;
@@ -410,7 +411,7 @@ impl RawDirectories {
         let mut curve = None;
         // An arm for each layout the crate decodes, before the last.
         let image = match layout {
-            Layout::Words(order) => RawImage::Mosaic(words::decode(src, raw, order, limits)?),
+            Layout::Words(words) => RawImage::Mosaic(words::decode(src, raw, words, limits)?),
             Layout::Packed(packing) => RawImage::Mosaic(packed::decode(src, raw, packing, limits)?),
             Layout::NikonYCbCr => RawImage::YCbCr(packed::decode_ycbcr(src, raw, limits)?),
             Layout::NikonHuffman => {
@@ -564,8 +565,8 @@ impl Damage {
 /// no row, or more than one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Layout {
-    /// One 14-bit sample to each 16-bit word, in words of this byte order.
-    Words(ByteOrder),
+    /// One sample to each 16-bit word.
+    Words(Words),
     /// Samples of 12 or 14 bits with no bits between them, of either maker.
     Packed(Packing),
     /// Nikon's High Efficiency and High Efficiency\*, a form of JPEG XS.
@@ -620,7 +621,7 @@ impl Layout {
     /// What a refusal says the raw data is, after "the raw data is".
     fn name(self) -> &'static str {
         match self {
-            Self::Words(_) => "14-bit samples in 16-bit words",
+            Self::Words(_) => "samples in 16-bit words",
             Self::Packed(_) => "packed samples",
             Self::HighEfficiency => "compressed as High Efficiency",
             Self::ScannerRgb => "a film scanner's RGB pixels",

@@ -19,6 +19,7 @@ use crate::error::Result;
 use crate::formats::preview_finder::{CFA, YCBCR};
 use crate::formats::raw_decoder::packed::Packing;
 use crate::formats::raw_decoder::strips::Strips;
+use crate::formats::raw_decoder::words::Words;
 use crate::formats::raw_decoder::{Layout, RawDirectory, UNCOMPRESSED, rules};
 use crate::formats::standard_tags::Candidate;
 use crate::geometry::Size;
@@ -102,9 +103,9 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         if twice != area * 4 {
             Layout::Unknown
         } else if model == Some(DSC_R1) {
-            Layout::Words(ByteOrder::Big)
+            Layout::Words(Words::of_14_bits(ByteOrder::Big))
         } else {
-            Layout::Words(ByteOrder::Little)
+            Layout::Words(Words::of_14_bits(ByteOrder::Little))
         }
     } else if twice == area * 2 {
         Layout::SonyBlocks
