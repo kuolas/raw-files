@@ -34,15 +34,18 @@ the repository. It read each file's raw IFD, the first four bytes
 of its raw data, and the MakerNote's compression, size and black level
 tags. "The 289 files" below are these. A count of my own files says so.
 
-**What was decoded.** Three kinds of layout were, of 241 of the 289 files:
+**What was decoded.** Four kinds of layout were, of 243 of the 289 files:
 
 - the [14-bit samples in 16-bit words](#14-bit-samples-in-16-bit-words)
   of 16 files;
 - the [packed samples](#packed-samples) of 12 and 14 bits of 33;
-- the [Huffman scheme](#the-huffman-scheme) of 192.
+- the [Huffman scheme](#the-huffman-scheme) of 192;
+- the [small raw](#small-nef-snef) of two.
 
-I compared every sample with what LibRaw 0.22.3's `unprocessed_raw` writes
-for the same file, run by hand as a program. A script of mine read two
+I compared every sample of the first three with what LibRaw 0.22.3's
+`unprocessed_raw` writes for the same file, run by hand as a program. LibRaw does
+not write YCbCr as stored, so I compared the small raws with a script of my own,
+written from this page apart from raw-files. All are equal. A script of mine read two
 Coolpix files too, the P340's (619) and the P1100's (7689), and compared
 them so. For every other layout, a fact about the samples themselves still
 rests on the sources.
@@ -267,6 +270,8 @@ Notes on the rows:
   blank. Those of all 270 files of DSLRs, Z bodies and Nikon 1 bodies do.
   **[F]** NEFCompression tells them apart too, 9 against 6. But it is in
   the MakerNote, and a damaged MakerNote would then cost the samples.
+- **A small raw is asked for the same facts**: little-endian, Compression
+  34713, and such a Model. Both files have them. **[F]**
 - **One sample per 16-bit word**, under Compression 34713, is read
   big-endian by dcraw. [1] **[S]**
 - **The pixel-shift row** is LibRaw's reading alone: it reads a strip
@@ -278,8 +283,8 @@ NEFCompression is 13 or 14, and on no other. All 28 carry TIFF
 Compression 34713, as the Huffman files do. The sizes of the other rows
 are the files' own, where the table names files. **[F]** How the samples
 lie inside a layout is confirmed for 16-bit words, for the packed samples
-of DSLRs and Z bodies, and for Huffman data. So it is on two Coolpix files,
-the P340's and the P1100's.
+of DSLRs and Z bodies, for Huffman data and for the small raw. So it is on two
+Coolpix files, the P340's and the P1100's.
 For the others it comes from other programs' source, and waits for a
 decoded sample before it is coded (see
 [open-questions.md](open-questions.md#2-facts-to-establish-from-sample-files)).
@@ -773,7 +778,7 @@ Bit formulas below use bytes `b0, b1, …` in file order. Two orders of
 | 12-bit in 32-bit words | 32-bit little-endian words, 12-bit fields taken from the most significant end | from W | Coolpix NRW: P6000, P7000, P7100, B700, P950, P1000 **[S]**; P1100 (7689) **[F]** | **[F]** on the P1100 |
 | 12-bit in 16-bit words | one u16 per pixel, 12 significant bits | 2 W | Coolpix P330, P7700, P7800, A1000 | **[S]**; stride and bodies **[F]** |
 | interlaced fields | 12-bit big-endian packed; all even rows, then all odd rows | 1.5 W | Coolpix E5000, E5400, E5700, E8400, E8800 | **[S]** |
-| sNEF | see [Small NEF](#small-nef-snef) | 3 W | D4S, D810 RAW S | **[S]** |
+| sNEF | see [Small NEF](#small-nef-snef) | 3 W | D4S, D810 RAW S | **[F]** |
 
 Notes:
 
@@ -962,11 +967,22 @@ The D4S and D810 "RAW S" files store YCbCr, not CFA data. [21] **[S]**
   the data are not CFA data. **[F]**
 - **Packing.** Every 6 bytes, read as a 48-bit little-endian integer, hold
   four 12-bit samples: sample k is bits 12k to 12k + 11, in the order Y0,
-  Y1, Cb, Cr. [2] **[S]**, [21] **[S]**
-- **Format.** 4:2:2: one chroma pair per two horizontal pixels; chroma is
-  offset by 2048; luma uses about 11 bits (maximum roughly 2392 to 2549,
-  depending on white balance). [21] **[S]** The D4S file is 2464 × 1640
-  and the D810 file 3680 × 2456. **[F]**
+  Y1, Cb, Cr. [2] **[S]**, [21] **[S]** Both files confirm it. **[F]** I read
+  them on 23 December 2026 with a script written from this page:
+  - each plane follows the same plane of the file's own JPEG of that size,
+    with a correlation of 0.97 or more, taken over blocks of 16 × 16 places;
+  - neighbors in the luma differ by 7 and 10 on average, and by 10 and 17
+    with the two of each group swapped;
+  - the last group of a row is like the others.
+- **Format.** 4:2:2: one chroma pair per two horizontal pixels. [21] **[S]**,
+  **[F]** The D4S file is 2464 × 1640 and the D810 file 3680 × 2456. **[F]**
+- **Range.** Luma uses about 11 bits, with a maximum of roughly 2392 to 2549
+  that depends on the white balance. [21] **[S]** The two files are darker than
+  that: the largest luma is 873 on the D4S's and 1004 on the D810's. **[F]**
+- **The chroma of a place without color is 2048**, the middle of 12 bits. [21]
+  **[S]** Where the D4S file's own JPEG is gray, the medians of its Cb and Cr
+  are between 2046 and 2050. The D810's has too little gray to tell. No tag that I
+  know of records the value. **[F]**
 - **Not scene-linear.** The camera has already applied white balance and a
   gamma-like tone curve. [21] **[S]**
 
@@ -1291,7 +1307,8 @@ full history is in [security.md](security.md).
    violations instead of failing; clamp the curve index to the curve's
    length.
 9. **Split.** Ignore a split row of H or more; switch tables at most once.
-10. **sNEF.** Require an even W; define the edge pair.
+10. **sNEF.** Require an even W. No edge rule is needed for the samples as
+    stored: the last pair has its own chroma.
 11. **Byte order.** Read the TIFF structures and the MakerNote each with
     its own byte order.
 12. **Test and fuzz.** No lint enforces "never panic" (see
@@ -1328,8 +1345,9 @@ For the raw sensor data capability: **[I]**
 
 These are also tracked in [open-questions.md](open-questions.md).
 
-- **The samples of the sNEF and of the Coolpix layouts** but the P340's
-  and the P1100's, which no file has confirmed yet.
+- **The samples of the Coolpix layouts** but the P340's and the P1100's,
+  which no file has confirmed yet.
+- **The levels of the sNEF's luma**, which no tag that I know of records.
 - **Ten Huffman codes** that no file uses
   ([above](#what-each-code-means)).
 - **The D1H's version bytes**, and what the 2110 bytes of the D1X's block

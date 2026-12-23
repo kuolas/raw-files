@@ -3,13 +3,15 @@
 //! What reading the raw data of each downloaded NEF sample must give.
 //! `every_nikon_samples_raw_data_reads_or_is_refused` checks them.
 
-use crate::support::samples::refusals::{HIGH_EFFICIENCY, NIKON_SMALL, NIKON_WORDS, PACKED_12};
-use crate::support::samples::{Measured, Raw, SampleMosaic, SampleRaw};
+use crate::support::samples::refusals::{HIGH_EFFICIENCY, NIKON_WORDS, PACKED_12};
+use crate::support::samples::{Measured, Raw, SampleMosaic, SampleRaw, SampleYCbCr};
 
 /// The raw data of every Nikon sample, in the order of `tests/samples.tsv`:
 /// the image it decodes to, or the layout it is refused as. The hash of
 /// each image was taken once every sample had been compared, by hand, with
-/// what LibRaw 0.22.3's `unprocessed_raw` writes for the file. The levels and
+/// what LibRaw 0.22.3's `unprocessed_raw` writes for the file. LibRaw does not
+/// write YCbCr as stored, so the two small raws were compared with a script of my
+/// own, written from the format notes apart from raw-files. The levels and
 /// the gains were worked out by a script, apart from raw-files, from the
 /// numbers in each file's MakerNote. The measured levels are those of
 /// `docs/formats/measured-levels.md`.
@@ -209,7 +211,14 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 2036
     SampleRaw {
         file: "nikon-d810-12bit-small.nef",
-        raw: Raw::Unsupported(NIKON_SMALL),
+        raw: Raw::YCbCr(SampleYCbCr {
+            size: (3680, 2456),
+            bit_depth: 12,
+            subsampling: "4:2:2",
+            default_crop: None,
+            chroma_zero: None,
+            hash: 0x1a06_ea9c_f86d_57b1,
+        }),
     },
     // raw.pixls.us 1835
     SampleRaw {
@@ -570,7 +579,14 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 2227
     SampleRaw {
         file: "nikon-d4s-12bit-small.nef",
-        raw: Raw::Unsupported(NIKON_SMALL),
+        raw: Raw::YCbCr(SampleYCbCr {
+            size: (2464, 1640),
+            bit_depth: 12,
+            subsampling: "4:2:2",
+            default_crop: None,
+            chroma_zero: None,
+            hash: 0x20fc_24be_4de8_970b,
+        }),
     },
     // raw.pixls.us 4724
     SampleRaw {

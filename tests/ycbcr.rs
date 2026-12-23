@@ -3,7 +3,8 @@
 //! Raw data that the camera already demosaiced, read by
 //! `CameraFile::read_raw_image` as three planes, from tiny files built in code
 //! ([`support::built_raw`]): Sony's medium and small raws, whose tiles the
-//! tests' own writer of lossless JPEG makes ([`support::lossless_jpeg`]).
+//! tests' own writer of lossless JPEG makes ([`support::lossless_jpeg`]), and
+//! Nikon's small raw, which is packed here a bit at a time.
 //!
 //! Every form gives back the planes that went in, and nothing of what Sony's
 //! tiles hold past them. Damage costs only the samples it touches, at every
@@ -18,7 +19,7 @@ use support::built_raw::{
     REFERENCE_BLACK_WHITE, RawFile, STRIPS_AT, TILE_BYTE_COUNTS, TILE_OFFSETS, Y_CB_CR_SUB_SAMPLING,
 };
 use support::lossless_jpeg::{LosslessJpeg, TILE, units_of_tiles};
-use support::tiff_builder::{IfdId, TiffBuilder};
+use support::tiff_builder::{IfdId, Order, TiffBuilder};
 
 /// Where the picture lies in the raw data, as the DNG standard records it.
 const DEFAULT_CROP_ORIGIN: u16 = 0xC61F;
@@ -101,6 +102,32 @@ impl Planes {
 
     fn sony(&self) -> RawFile {
         self.sony_with(&self.jpeg(), &self.units())
+    }
+
+    /// Nikon's file of these planes, in strips of `rows` rows: every two places
+    /// of luma, then their blue and red chroma, as 12 bits each of a 48-bit
+    /// little-endian number.
+    fn nikon(&self, rows: usize) -> RawFile {
+        let [blue, red] = &self.chroma;
+        let groups = self.luma.chunks(2).zip(blue.iter().zip(red));
+        let bytes: Vec<u8> = groups
+            .flat_map(|(luma, (&blue, &red))| {
+                let samples = [luma[0], luma[1], blue, red];
+                let number = (0..).zip(samples).fold(0, |number, (at, sample)| {
+                    number | u64::from(sample) << (12 * at)
+                });
+                number.to_le_bytes().into_iter().take(6)
+            })
+            .collect();
+        let strips = bytes
+            .chunks(self.width * 3 * rows)
+            .map(<[u8]>::to_vec)
+            .collect();
+        RawFile {
+            bits: 12,
+            compression: Some(34713),
+            ..RawFile::nikon(Order::Little, self.size(), strips)
+        }
     }
 
     /// Checks that `image` holds these planes, without printing them all.
@@ -548,4 +575,63 @@ fn the_cap_on_a_raw_image_counts_the_three_planes() {
         let planes = Planes::noise((514, 2), sampling, 15);
         assert_capped_at(bytes, &planes.sony().build());
     }
+    let planes = Planes::noise((104, 2), (2, 1), 12);
+    assert_capped_at(104 * 2 * 4, &planes.nikon(2).build());
+}
+
+#[test]
+fn nikons_small_raw_gives_back_its_planes_from_one_strip_or_several() {
+    for size in [(2, 7), (104, 7), (102, 1)] {
+        let planes = Planes::noise(size, (2, 1), 12);
+        for rows in [7, 3, 1] {
+            let image = ycbcr(&planes.nikon(rows).build());
+            let what = format!("{size:?}, {rows} rows a strip");
+            planes.assert_in(&image, &what);
+            assert_eq!(image.bit_depth(), 12, "{what}");
+            assert_eq!(image.chroma_zero(), None, "{what}");
+            assert_eq!(image.damage(), None, "{what}");
+        }
+    }
+    // Over 2 MiB a row, which is read in pieces.
+    let planes = Planes::noise((700_002, 2), (2, 1), 12);
+    planes.assert_in(&ycbcr(&planes.nikon(2).build()), "long rows");
+}
+
+#[test]
+fn nikons_small_raw_in_a_file_unlike_the_measured_ones_is_refused_by_its_size() {
+    let whole = Planes::noise((104, 2), (2, 1), 12).nikon(2);
+    let changes: [fn(&mut RawFile); 5] = [
+        |file| file.order = Order::Big,
+        |file| file.compression = Some(1),
+        |file| file.model = "COOLPIX P340",
+        |file| file.model = "Nikon COOLSCAN",
+        |file| file.model = "",
+    ];
+    for change in changes {
+        let mut file = whole.clone();
+        change(&mut file);
+        let name = "3 bytes a pixel, the size of a small raw in YCbCr";
+        assert_unsupported(&file.build(), name);
+    }
+}
+
+#[test]
+fn a_small_raw_of_an_odd_width_is_unsupported() {
+    let file = RawFile {
+        size: (103, 2),
+        strips: vec![vec![0; 103 * 2 * 3]],
+        ..Planes::noise((2, 2), (2, 1), 12).nikon(2)
+    };
+    assert_unsupported(&file.build(), "a small raw in YCbCr of an odd width");
+}
+
+#[test]
+fn a_strip_of_a_small_raw_that_does_not_hold_whole_rows_is_malformed() {
+    let mut file = Planes::noise((104, 4), (2, 1), 12).nikon(2);
+    // As many bytes as before, one of them in the wrong strip.
+    let byte = file.strips[0].pop().unwrap();
+    file.strips[1].insert(0, byte);
+    let (kind, text, offset) = refused(&file.build());
+    assert_eq!(kind, ErrorKind::Malformed, "{text}");
+    assert_eq!(offset, Some(offset_of(&file, 0)));
 }

@@ -653,8 +653,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - Sony's lossless compressed raw data at its full size, which the menus
     ///   call Lossless Compressed, or its L size. Many Sony bodies write it, the
     ///   ILCE-1 the first. Its samples take 14 bits.
-    /// - Sony's lossless compressed M and S sizes, which the camera has already
-    ///   demosaiced.
+    /// - Sony's lossless compressed M and S sizes, and the small raw of the D4S
+    ///   and the D810. The camera has already demosaiced them.
     /// - Uncompressed samples of 14 bits, each in a 16-bit word. Many Nikon
     ///   DSLRs and Sony bodies write it, and the DSC-R1 in its SR2 files.
     /// - Uncompressed samples of 12 or 14 bits, packed with no bits between

@@ -91,11 +91,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   first. The image
   leaves out what the tiles hold past the raw data. A damaged tile costs its
   own samples, and the image's damage counts them.
-- `CameraFile::read_raw_image` gives Sony's lossless medium and small raws,
-  which the camera has already demosaiced, as a `YCbCr` image, 4:2:0 or 4:2:2.
-  The planes hold what the file stores, and nothing is converted to RGB.
-  `YCbCr::chroma_zero` gives the number of a place without color, which these
-  files record as 16384.
+- `CameraFile::read_raw_image` gives the raws that a camera has already
+  demosaiced as a `YCbCr` image: Sony's lossless medium and small sizes, 4:2:0
+  and 4:2:2, and the small raw of the D4S and the D810. The planes hold what
+  the file stores, and nothing is converted to RGB. `YCbCr::chroma_zero` gives
+  the number of a place without color, which Sony's files record as 16384. It
+  is `None` for Nikon's, which record none.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back. `Mosaic::balanced` takes the limits as an argument, and holds

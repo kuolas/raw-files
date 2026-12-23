@@ -80,7 +80,11 @@ fn a_nikon_layout_that_is_not_decoded_is_refused_by_its_name() {
         (1, 20 * 4 * 3 / 2, "12-bit samples in 1.5 bytes each"),
         (1, 48 * 4, "14-bit samples in rows padded to 16 bytes"),
         (34713, 48 * 4 * 3, "three frames of packed 14-bit samples"),
-        (34713, 20 * 4 * 3, "a small raw in YCbCr"),
+        (
+            1,
+            20 * 4 * 3,
+            "3 bytes a pixel, the size of a small raw in YCbCr",
+        ),
         (
             34713,
             20 * 4 * 2,

@@ -354,7 +354,6 @@ pub mod refusals {
     pub const PACKED_12: &str = "12-bit samples in 1.5 bytes each";
     pub const NIKON_PACKED_12_ROWS: &str = "12-bit samples in rows padded to 16 bytes";
     pub const NIKON_PACKED_14: &str = "14-bit samples in rows padded to 16 bytes";
-    pub const NIKON_SMALL: &str = "a small raw in YCbCr";
     pub const NIKON_WORDS: &str = "16-bit words other than uncompressed 14-bit samples";
     pub const ARW_6: &str = "compressed as ARW 6.0";
     pub const FOUR_SAMPLES: &str = "four samples a pixel, merged from several shots";
