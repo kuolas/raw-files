@@ -1157,7 +1157,11 @@ fn a_d600_jpeg_gives_the_sensor_format_too() {
 #[test]
 fn each_raw_size_code_named_gives_its_size_in_a_raw_file() {
     for order in ORDERS {
-        for (code, size) in [(1, RawImageSize::Large), (3, RawImageSize::Small)] {
+        for (code, size) in [
+            (1, RawImageSize::Large),
+            (2, RawImageSize::Medium),
+            (3, RawImageSize::Small),
+        ] {
             let read = settings_of(order, |inner, ifd| {
                 inner.short(ifd, IMAGE_SIZE_RAW, &[code]);
             });
@@ -1168,10 +1172,9 @@ fn each_raw_size_code_named_gives_its_size_in_a_raw_file() {
 
 #[test]
 fn a_raw_size_code_not_named_is_none() {
-    // 2, the medium size, which no checked raw file holds; 0, which
-    // the D7200 writes in JPEGs and no table names; and others.
+    // 0, which the D7200 writes in JPEGs and no table names; and others.
     for order in ORDERS {
-        for code in [0, 2, 4, u16::MAX] {
+        for code in [0, 4, u16::MAX] {
             let read = settings_of(order, |inner, ifd| {
                 inner.short(ifd, IMAGE_SIZE_RAW, &[code]);
             });
@@ -1198,21 +1201,14 @@ fn a_raw_file_of_a_body_that_offers_no_raw_sizes_is_large() {
 
 #[test]
 fn a_recorded_raw_size_comes_before_the_table() {
-    // A code read gives its size; 2, the medium size, which no checked
-    // raw file holds and so is not read, 0, which nothing names, and a
-    // tag that breaks its rule give none: the file said something.
-    let cases: [(Tags, Option<RawImageSize>); 4] = [
+    // A code read gives its size; 0, which nothing names, and a tag that
+    // breaks its rule give none: the file said something.
+    let cases: [(Tags, Option<RawImageSize>); 3] = [
         (
             |inner, ifd| {
                 inner.short(ifd, IMAGE_SIZE_RAW, &[3]);
             },
             Some(RawImageSize::Small),
-        ),
-        (
-            |inner, ifd| {
-                inner.short(ifd, IMAGE_SIZE_RAW, &[2]);
-            },
-            None,
         ),
         (
             |inner, ifd| {

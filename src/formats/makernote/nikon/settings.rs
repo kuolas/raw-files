@@ -177,7 +177,7 @@ const NIKON_COMPRESSED: u32 = 34713;
 ///   (`standard.holds_raw_data`): a TIFF image holds none, whatever its
 ///   body. An ImageSizeRAW that breaks its rule, that the IFD skipped as
 ///   damaged ([`holds_no`]), or whose code [`raw_image_size`] does not
-///   read, such as 2, the medium size, gives none. In a picture file, a
+///   read, such as 0, which no table names, gives none. In a picture file, a
 ///   JPEG or a TIFF picture, whose `picture` is [`Picture::Rendered`], it
 ///   gives none: in a JPEG the tag follows the JPEG's own size, and a
 ///   picture file holds no raw data (ADR014).
@@ -1042,12 +1042,13 @@ pub(super) fn image_area(mode: u32) -> Option<ImageArea> {
 }
 
 /// The raw size an ImageSizeRAW `code` names: 1
-/// [`Large`](RawImageSize::Large) and 3 [`Small`](RawImageSize::Small).
-/// `None` for 2, the medium size, which no checked raw file holds, for 0,
-/// which no table names, and for every other code.
+/// [`Large`](RawImageSize::Large), 2 [`Medium`](RawImageSize::Medium) and 3
+/// [`Small`](RawImageSize::Small). `None` for 0, which no table names, and
+/// for every other code.
 fn raw_image_size(code: u32) -> Option<RawImageSize> {
     Some(match code {
         1 => RawImageSize::Large,
+        2 => RawImageSize::Medium,
         3 => RawImageSize::Small,
         _ => return None,
     })

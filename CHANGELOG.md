@@ -116,6 +116,9 @@ does. An entry that can break a caller opens with **Breaking:**.
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back. `Mosaic::balanced` takes the limits as an argument, and holds
   its own samples to the same cap.
+- `CameraSettings::raw_image_size` gives `Medium` for a Nikon medium raw, such
+  as those of the D500, D6, D850, Z 6 and Z 7
+  ([#368](https://github.com/kuolas/raw-files/issues/368)).
 
 ### Changed
 

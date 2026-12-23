@@ -43,7 +43,7 @@ more facts give them: the format of its sensor, and whether it offers
 raw sizes at all
 ([ADR011](adr011-metadata-from-standard-tags.md)). Of the 289 public
 Nikon files, 138 give no image area, with a crop code of "off" or
-none, and 141 record no raw size. Like a name, each fact is published by
+none, and 136 record no raw size. Like a name, each fact is published by
 the maker, in a specification or a manual. Only the text that
 identifies the body is in its files.
 

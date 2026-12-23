@@ -522,10 +522,9 @@ impl CameraSettings {
     /// The raw size the camera was set to: large, medium or small. The
     /// size in pixels is [`Metadata::raw_size`](crate::Metadata::raw_size).
     ///
-    /// Read from Nikon's MakerNote, its ImageSizeRAW, which the D750, the
-    /// D810, the D5600 and every later body checked record in their raw
-    /// files. No raw file checked is a medium one, so no file gives
-    /// [`Medium`](RawImageSize::Medium) yet.
+    /// Read from Nikon's MakerNote, its ImageSizeRAW. Of the bodies checked,
+    /// the DSLRs from the D4S on, the Nikon 1 J5 and every Z body record it in
+    /// their raw files. No Coolpix does.
     ///
     /// A raw file whose MakerNote holds no ImageSizeRAW, and which holds
     /// raw data, is [`Large`](RawImageSize::Large) when raw-files' table of
@@ -544,8 +543,8 @@ impl CameraSettings {
     ///   data, as a TIFF image a Nikon body writes;
     /// - the MakerNote holds no ImageSizeRAW but has an entry too damaged
     ///   to read, which may be it;
-    /// - ImageSizeRAW holds a code other than 1, large, and 3, small. The
-    ///   medium size's 2 is among them, until a raw file shows it;
+    /// - ImageSizeRAW holds a code other than 1, large, 2, medium, and 3,
+    ///   small;
     /// - ImageSizeRAW has another type or count than Nikon writes;
     /// - the file is a JPEG, whatever its MakerNote records, since it
     ///   holds no raw data: the Z 9 writes the JPEG's own size there;
