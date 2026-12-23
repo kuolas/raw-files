@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use crate::testing::format_notes;
 
 /// A made-up serial number whose low byte, 2, names the first table's
 /// entry 109, and one whose low byte, 6, names an empty entry.
@@ -378,11 +379,7 @@ fn the_version_says_whether_and_where_a_record_is_encrypted() {
 /// is at hand: the repository has it, a packaged crate does not.
 #[test]
 fn the_tables_are_the_key_tables_page() {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/docs/formats/nef/key-tables.md"
-    );
-    let Ok(page) = std::fs::read_to_string(path) else {
+    let Some(page) = format_notes("nef/key-tables.md") else {
         return;
     };
     let (_, rest) = page.split_once("### 4.1").unwrap();
