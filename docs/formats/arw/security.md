@@ -214,9 +214,9 @@ others came from RW2, DNG, generic TIFF and, for #797, a CR2 seed.
 | #582 | DNG | Subtraction overflow | Open |
 | #797 | CR2 seed | An IFD `count` drove a 6.6 GB allocation from an input of at most 2 MB (2026-07) | Closed |
 
-rawler refuses Compression 32766 as unsupported. A panic during its
-decoding comes back to the caller as an error. An earlier report (#514)
-showed ILCE-7CR M/S-size lossless files panicking it. rawloader issue #54
+rawler, as of 2026-08-30, refuses Compression 32766 as unsupported. A panic
+during its decoding comes back to the caller as an error. An earlier report
+(#514) showed ILCE-7CR M/S-size lossless files panicking it. rawloader issue #54
 (2026-04) reports three more fuzzing panics from unchecked indexing, in
 RAF, X3F and TIFF code. [16][17] **[S]**
 

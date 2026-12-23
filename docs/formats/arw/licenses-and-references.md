@@ -108,9 +108,9 @@ source.
 | Project | Language | License (SPDX) | ARW coverage | Reuse status |
 |---|---|---|---|---|
 | dcraw 9.28 | C | Custom, no SPDX; the header frees all code outside the Foveon functions "for all uses" (see the NEF page) [14] | SRF, SR2 decryption, ARW1, cRAW, the 0x7010 tone curve; no lossless, no ARW 6.0 | Read only, no copying |
-| LibRaw | C++ | LGPL-2.1-only OR CDDL-1.0 per the README; the GitHub API reports NOASSERTION [15] | SRF, SR2, ARW1, cRAW, lossless, M and S YCbCr, ARQ; ARW 6.0 on master only (section 3.4) | Read only, no copying |
+| LibRaw | C++ | LGPL-2.1-only OR CDDL-1.0 per the README; the GitHub API reports NOASSERTION [15] | SRF, SR2, ARW1, cRAW, lossless, M and S YCbCr, ARQ; ARW 6.0 in the 202611 snapshot, in no release (section 3.4) | Read only, no copying |
 | rawspeed | C++ | LGPL-2.1 per GitHub; source headers say 2.1 or any later version [16] | Compression 1, 7 (CFA only) and 32767; SRF and SR2 recognized; no 32766 | Read only, no copying |
-| rawler / dnglab | Rust | LGPL-2.1 [17] | SRF, A100, Compression 1, 7 and 32767; Compression 32766 refused as unsupported | Read only, no copying |
+| rawler / dnglab | Rust | LGPL-2.1 [17] | SRF, A100, Compression 1, 7 and 32767; Compression 32766 since 2026-10-26, in no release (section 3.4) | Read only, no copying |
 | rawloader | Rust | LGPL-2.1 [18] | SRF, A100, Compression 1 and 32767; no lossless | Read only, no copying |
 | imagepipe, quickraw | Rust | LGPL-3.0-only, LGPL-2.1 [19] | Pipelines over the above | Read only, no copying |
 | libopenraw (Rust since 0.4) | Rust | LGPL-3.0-or-later per crates.io and the source headers; LGPL-3.0 per the GitHub mirror [20] | ARW detection, thumbnails, raw data | Read only, no copying |
@@ -233,23 +233,31 @@ separates the two modes, and Lossless Compressed stays Compression 7
 (raw.pixls.us files 8846, 8847, 8849 and 8850; lossless file 8848).
 **[F]**
 
-- **LibRaw** decodes it on master only. The decoder arrived through PR
-  #824, merged on 2026-07-18; the latest release, 0.22.2 (2026-07-16),
-  does not have it. The new file credits its contributor and states that
-  the code was generated with the help of a language model, and a
-  maintainer commented on the maintenance risk of such contributions. The
-  PR compared its output with Adobe DNG Converter 18.3.1. [15] **[P]**
-  (merge), **[S]** (file, comparison)
+- **LibRaw** has a decoder in its public snapshot 202611, of 2026-11-05, and in
+  no release.
+  - The decoder arrived through PR #824, merged on 2026-07-18. Its file is in
+    the snapshot's tree, and not in that of 0.22.3, of 2026-10-26, the latest
+    release on 23 December 2026. [15] **[P]**
+  - The snapshot's Changelog lists the ILCE-7M5 and the ILCE-7RM6 as supported
+    cameras. It does not name ARW 6.0, nor say whether the cameras' compressed
+    files are covered. [15] **[P]**
+  - The new file credits its contributor and states that the code was generated
+    with the help of a language model. A maintainer commented on the
+    maintenance risk of such contributions. The PR compared its output with
+    Adobe DNG Converter 18.3.1. [15] **[S]**
 - **rawspeed** PR #972, which describes itself as clean-room work from the
   decoder's observed input and output with substantial AI assistance, was
   closed unmerged on 2026-09-13. [16] **[P]**
-- **dnglab** PR #825 is open. It ports arw6_decode, which has no license,
-  with AI assistance. rawler's main branch refuses Compression 32766 as
-  unsupported. [17][31] **[S]**
+- **dnglab** PR #825 was merged on 2026-10-26. It ports arw6_decode, which has
+  no license, with AI assistance. The latest release on 23 December 2026,
+  0.8.0, is of 2026-08-30, before the merge. [17][31] **[P]** (dates), **[S]**
 - Adobe Lightroom and Camera Raw reportedly read A7 V Compressed and
   Compressed (HQ) from about April 2026. [39] **[S]**
 
-As of October 2026 no released open-source decoder handles ARW 6.0. **[P]**
+On 23 December 2026 no release of these projects had a decoder of ARW 6.0.
+LibRaw's snapshot is the one published version that has. LibRaw's README sets
+its snapshots apart from its releases: their API may change, and they are not
+for files of unknown origin. [15] **[P]**
 
 ## 4. Clean-room guidance for raw-files
 
@@ -484,7 +492,9 @@ was confirmed on samples. These points were not [33]:
     https://github.com/LibRaw/LibRaw ; `src/decoders/sony_arw6.cpp` on
     master (header, identifiers and the curve's shape only); PR #824
     https://github.com/LibRaw/LibRaw/pull/824 ; releases
-    https://api.github.com/repos/LibRaw/LibRaw/releases **[P]**
+    https://api.github.com/repos/LibRaw/LibRaw/releases ; snapshot 202611,
+    commit 4d9bd21a (its Changelog, README and list of files, read
+    2026-12-23) **[P]**
 [16] rawspeed — `src/librawspeed/decoders/ArwDecoder.cpp` (develop,
     c10cc5004c, 2026-10-10); PR #972
     https://github.com/darktable-org/rawspeed/pull/972 **[P]**
