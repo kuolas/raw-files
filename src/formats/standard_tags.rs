@@ -74,7 +74,7 @@ mod settings;
 mod testing;
 mod times;
 
-pub(crate) use raw_data::{RawSize, crop};
+pub(crate) use raw_data::{Candidate, RawSize, crop};
 
 use std::borrow::Cow;
 use std::io::{Read, Seek};
@@ -363,7 +363,7 @@ pub(crate) fn read_raw<R: Read + Seek>(
     let metadata = Metadata {
         camera: Camera {
             recorded_make: text(src, ifd0, rules::MAKE)?,
-            recorded_model: text(src, ifd0, rules::MODEL)?,
+            recorded_model: recorded_model(src, ifd0)?,
             serial_number,
             owner_name,
         },
@@ -405,6 +405,18 @@ pub(crate) fn read_raw<R: Read + Seek>(
         raw_storage,
         raw_directory: raw.map(|raw| raw.directory),
     })
+}
+
+/// The camera's Model, as `ifd0` records it.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(crate) fn recorded_model<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd0: &Ifd,
+) -> Result<Option<String>> {
+    text(src, ifd0, rules::MODEL)
 }
 
 /// The Compression of raw data stored uncompressed, by TIFF 6.0 (section 8,

@@ -197,7 +197,7 @@ fn a_nikon_file_unlike_the_measured_ones_is_refused_by_its_size() {
 fn a_compact_cameras_file_is_refused_whatever_its_tags_say() {
     // The P340's file has the tags of the D850's and packs its samples in the
     // other order. The scanners' Make and Model start alike in lower case.
-    for model in ["COOLPIX P340", "E5700", "Nikon COOLSCAN", "NIKON", ""] {
+    for model in ["COOLPIX P340", "E5000", "Nikon COOLSCAN", "NIKON", ""] {
         for (packed, name) in [
             (Packed::BigEndianDslr, PACKED_12),
             (Packed::Uncompressed12, PACKED_12),

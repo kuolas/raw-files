@@ -128,6 +128,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   directory cannot be read. It gave the size of a small copy of the raw
   data, which these files keep in another directory. `image_size` and the
   raw settings followed it ([#370](https://github.com/kuolas/raw-files/issues/370)).
+- The same holds for a Coolpix E5700 file, whose small copy does not say that
+  it is reduced ([#372](https://github.com/kuolas/raw-files/issues/372)).
 
 ## [0.11.0] - 2026-12-21
 

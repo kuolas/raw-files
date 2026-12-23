@@ -85,6 +85,9 @@ pub struct RawFile {
     /// The size of a second color filter array, in a SubIFD of its own and
     /// marked as a reduced copy, as the Z 6, Z 7 and Z 50 keep one.
     pub reduced_copy: Option<(u32, u32)>,
+    /// The size of a second color filter array, in the SubIFD before the raw
+    /// data's and not marked as a reduced copy, as the E5700 keeps one.
+    pub small_copy_first: Option<(u32, u32)>,
     /// BitsPerSample.
     pub bits: u16,
     /// UNDEFINED values of the MakerNote, each by its tag. With one or more,
@@ -122,6 +125,7 @@ impl RawFile {
             size,
             strips,
             reduced_copy: None,
+            small_copy_first: None,
             bits: 14,
             blocks: Vec::new(),
             encrypted: None,
@@ -160,6 +164,7 @@ impl RawFile {
             size,
             strips,
             reduced_copy: None,
+            small_copy_first: None,
             bits: 14,
             blocks: Vec::new(),
             encrypted: None,
@@ -256,7 +261,17 @@ impl RawFile {
         if let Some(iso) = self.iso {
             builder.short(exif, 0x8827, &[iso]);
         }
-        let mut children = vec![raw];
+        let mut children = Vec::new();
+        if let Some((width, height)) = self.small_copy_first {
+            let copy = builder.ifd();
+            builder
+                .long(copy, 0x00FE, &[0])
+                .long(copy, IMAGE_WIDTH, &[width])
+                .long(copy, IMAGE_LENGTH, &[height])
+                .short(copy, PHOTOMETRIC_INTERPRETATION, &[32803]);
+            children.push(copy);
+        }
+        children.push(raw);
         if let Some((width, height)) = self.reduced_copy {
             let copy = builder.ifd();
             builder

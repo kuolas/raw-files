@@ -19,10 +19,27 @@ use crate::geometry::{Point, Rectangle, Size};
 use crate::io::Source;
 use crate::rational::Rational;
 
-/// A format's own rule for the size of its raw data: the size, for the IFD
-/// that describes the data, the format's private directory, if the file has
-/// one, and the IFD's ImageWidth and ImageLength.
-pub(crate) type RawSize<R> = fn(&mut Source<R>, &Ifd, Option<&Ifd>, Size) -> Result<Size>;
+/// The IFD that would give a file's raw size, with what a format's own rule
+/// for that size ([`RawSize`]) goes by.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Candidate<'a> {
+    /// How the walk reached the IFD.
+    pub(crate) link: Link,
+    /// The IFD: of those that describe raw data and could be read, the one
+    /// with the most pixels.
+    pub(crate) ifd: &'a Ifd,
+    /// Its ImageWidth and ImageLength.
+    pub(crate) stored: Size,
+    /// The format's private directory, if the file has one.
+    pub(crate) private: Option<&'a Ifd>,
+    /// The file's IFD0, which holds the camera's Model.
+    pub(crate) ifd0: &'a Ifd,
+}
+
+/// A format's own rule for the size of its raw data. It gives `None` when the
+/// IFD does not describe the raw data after all, so that the file has no raw
+/// size.
+pub(crate) type RawSize<R> = fn(&mut Source<R>, Candidate<'_>) -> Result<Option<Size>>;
 
 /// What the IFD of the raw data records, as [`raw_data`] reads it.
 #[derive(Debug)]
@@ -63,8 +80,9 @@ pub(super) struct RawData {
 ///
 /// `own_size`, the format's own rule if it has one, then gives the raw size of
 /// that IFD, for `private`, the format's private directory. The crop is checked
-/// against it. Which IFD is the largest goes by ImageWidth and ImageLength
-/// alone.
+/// against it. The rule can also refuse the IFD. The result is then `None`, and
+/// no smaller IFD is asked. Which IFD is the largest goes by ImageWidth and
+/// ImageLength alone.
 ///
 /// # Errors
 ///
@@ -96,9 +114,19 @@ pub(super) fn raw_data<R: Read + Seek>(
     let Some((link, ifd, stored)) = largest else {
         return Ok(None);
     };
+    let candidate = Candidate {
+        link,
+        ifd,
+        stored,
+        private,
+        ifd0: tree.ifd0(),
+    };
     let size = match own_size {
-        Some(own_size) => own_size(src, ifd, private, stored)?,
-        None => stored,
+        Some(own_size) => own_size(src, candidate)?,
+        None => Some(stored),
+    };
+    let Some(size) = size else {
+        return Ok(None);
     };
     Ok(Some(RawData {
         default_crop: default_crop(src, ifd, size)?,

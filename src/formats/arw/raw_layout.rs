@@ -20,6 +20,7 @@ use crate::formats::preview_finder::{CFA, YCBCR};
 use crate::formats::raw_decoder::packed::Packing;
 use crate::formats::raw_decoder::strips::Strips;
 use crate::formats::raw_decoder::{Layout, RawDirectory, UNCOMPRESSED, rules};
+use crate::formats::standard_tags::Candidate;
 use crate::geometry::Size;
 use crate::io::{ByteOrder, Source};
 
@@ -141,10 +142,9 @@ fn lossless_tiles(ifd: &Ifd) -> Option<Layout> {
     }
 }
 
-/// The size of the raw data `ifd` describes, whose ImageWidth and ImageLength
-/// are `stored`, in a file whose private directory is `private`.
+/// The size of the raw data that `candidate` describes. There always is one.
 ///
-/// It is `stored`, but for two layouts:
+/// It is the IFD's ImageWidth and ImageLength, `stored`, but for two layouts:
 ///
 /// - **Tiles of lossless JPEG.** Sony rounds the size of those up to whole
 ///   tiles, and gives the raw data's own in SonyRawImageSize. What the tiles
@@ -163,10 +163,14 @@ fn lossless_tiles(ifd: &Ifd) -> Option<Layout> {
 /// `Io` when the reader fails.
 pub(super) fn raw_size<R: Read + Seek>(
     src: &mut Source<R>,
-    ifd: &Ifd,
-    private: Option<&Ifd>,
-    stored: Size,
-) -> Result<Size> {
+    candidate: Candidate<'_>,
+) -> Result<Option<Size>> {
+    let Candidate {
+        ifd,
+        stored,
+        private,
+        ..
+    } = candidate;
     if is_arw1(ifd) {
         let block = match private {
             Some(private) => minolta_block::of_private(src, private)?,
@@ -177,19 +181,19 @@ pub(super) fn raw_size<R: Read + Seek>(
             height,
         });
         let sensor = block.map(|block| block.sensor);
-        return Ok(sensor.filter(|_| sensor == whole).unwrap_or(stored));
+        return Ok(sensor.filter(|_| sensor == whole).or(Some(stored)));
     }
     if lossless_tiles(ifd).is_none() {
-        return Ok(stored);
+        return Ok(Some(stored));
     }
     let Some([width, height]) = ifd.get(src, SONY_RAW_IMAGE_SIZE)? else {
-        return Ok(stored);
+        return Ok(Some(stored));
     };
     let in_tiles = |side: u32| side.checked_next_multiple_of(TILE_SIDE);
     let rounded = in_tiles(width) == Some(stored.width) && in_tiles(height) == Some(stored.height);
-    Ok(if rounded {
+    Ok(Some(if rounded {
         Size { width, height }
     } else {
         stored
-    })
+    }))
 }

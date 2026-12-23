@@ -11,12 +11,13 @@
 
 use std::io::{Read, Seek};
 
-use crate::containers::tiff::Held;
+use crate::containers::tiff::{Held, Link};
 use crate::error::Result;
 use crate::formats::preview_finder::{CFA, RGB};
 use crate::formats::raw_decoder::packed::Packing;
 use crate::formats::raw_decoder::strips::Strips;
 use crate::formats::raw_decoder::{Layout, RawDirectory, UNCOMPRESSED, rules};
+use crate::formats::standard_tags::{Candidate, recorded_model};
 use crate::geometry::Size;
 use crate::io::{ByteOrder, Source};
 
@@ -30,6 +31,36 @@ const HIGH_EFFICIENCY: [u8; 4] = [0xFF, 0x10, 0xFF, 0x50];
 /// How the Model of a DSLR, a Z or a Nikon 1 body starts. A compact camera's
 /// starts with `COOLPIX` or `E`, and a film scanner's with `Nikon`.
 const NIKON: &str = "NIKON ";
+
+/// The Model of the one body that writes a small copy of its raw data without
+/// saying that it is reduced (sample 4456).
+const E5700: &str = "E5700";
+
+/// The size of the raw data that `candidate` describes: the IFD's ImageWidth
+/// and ImageLength.
+///
+/// `None` for an E5700's IFD that is not the second SubIFD, where that body
+/// describes its raw data. The first SubIFD is a small copy's. It is the
+/// largest left when the second cannot be read, and must not stand in for it.
+/// The Model is read only for an IFD in another place, which few files have.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn raw_size<R: Read + Seek>(
+    src: &mut Source<R>,
+    candidate: Candidate<'_>,
+) -> Result<Option<Size>> {
+    let is_second = matches!(
+        candidate.link,
+        Link::Sub {
+            parent: 0,
+            index: 1
+        }
+    );
+    let is_copy = !is_second && recorded_model(src, candidate.ifd0)?.as_deref() == Some(E5700);
+    Ok((!is_copy).then_some(candidate.stored))
+}
 
 /// The layout of the raw data that `raw` describes, read from `src`, in a
 /// file whose Model is `model`.

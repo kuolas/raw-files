@@ -155,7 +155,7 @@ fn each_file_counts_under_one_outcome() {
     high[15] = 0xFF;
     // 1.5 bytes a sample in a compact camera's file, which is not decoded.
     let compact = RawFile {
-        model: "E5700",
+        model: "E5000",
         ..RawFile::nikon(Order::Little, (4, 2), vec![vec![0; 12]])
     };
     // Two black levels, the second above every sample, and one of the files
