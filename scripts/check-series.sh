@@ -2,17 +2,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # check-series.sh — build and test every commit on this branch, so that every
 # commit landing on master is known to be green (CONTRIBUTING.md §Making a
-# change). Runs in a throwaway worktree; your checkout is untouched.
+# change). Runs in a throwaway worktree; your checkout is untouched. The
+# worktree is in $TMPDIR, or else in /var/tmp. /tmp is in memory on many systems,
+# or has a quota, and can be too small for a build. It must not be inside the
+# checkout: cargo would read the checkout's own Cargo.toml, looking for a
+# workspace in the folders above.
 #
 #   scripts/check-series.sh              # origin/master..HEAD (fetched first)
 #   scripts/check-series.sh <base>       # <base>..HEAD, e.g. upstream/master
 #   scripts/check-series.sh --quick      # build only, skip tests
-#   scripts/check-series.sh --all        # build docs-only commits too
 #
 # The branch must already be rebased onto the base, and hold no merge commits:
 # only then are the trees built here the trees GitHub's rebase-merge lands.
-# Commits that change no build input (see no_build_inputs) are not built; they
-# take the previous commit's verdict.
+# A commit that changes only docs is built and tested too: tests read some of
+# the pages, and a list of which ones would go out of date.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -20,12 +23,10 @@ cd "$(dirname "$0")/.."
 DEFAULT_BRANCH=master
 
 quick=0
-all=0
 base=""
 for arg in "$@"; do
 	case "$arg" in
 		--quick) quick=1 ;;
-		--all) all=1 ;;
 		-*) printf 'unknown flag: %s\n' "$arg" >&2; exit 2 ;;
 		*) base=$arg ;;
 	esac
@@ -80,7 +81,9 @@ if [ "$n" -eq 1 ]; then
 	exit 0
 fi
 
-wt=$(mktemp -d "${TMPDIR:-/tmp}/check-series.XXXXXX")
+tmp=${TMPDIR:-/var/tmp}
+[ -d "$tmp" ] || tmp=/tmp
+wt=$(mktemp -d "$tmp/check-series.XXXXXX")
 # shellcheck disable=SC2329 # the trap below runs it
 cleanup() {
 	git worktree remove --force "$wt" >/dev/null 2>&1 || true
@@ -89,36 +92,6 @@ cleanup() {
 trap cleanup EXIT
 
 git worktree add --detach --quiet "$wt" "$base"
-
-# True when every path commit $1 changes is one no build, test or doctest
-# reads. Three files that the patterns below would skip are read by tests, so
-# they are build inputs and come first:
-#
-#   README.md                     its code samples are doc-tests (src/lib.rs)
-#   docs/formats/camera-names.md  a unit test checks the table of names
-#                                 against it (src/metadata/camera.rs)
-#   docs/formats/measured-levels.md  a unit test checks the table of levels
-#                                 against it
-#                                 (src/formats/raw_decoder/measured_levels.rs)
-#
-# A file that a test starts to read must be added there, never skipped.
-# --no-renames: otherwise a source file moved into docs/ would show only its
-# destination and pass for docs-only.
-no_build_inputs() {
-	local paths path
-	# A commit with no parent (an orphan merged in) has no "$1^": the diff
-	# fails, and a failed diff must mean "build it", never "nothing changed".
-	paths=$(git diff --no-renames --name-only "$1^" "$1" 2>/dev/null) || return 1
-	while IFS= read -r path; do
-		case "$path" in
-			README.md | docs/formats/camera-names.md | docs/formats/measured-levels.md) return 1 ;;
-			'' | *.md | docs/* | .claude/* | .github/*) ;;
-			LICENSE*) case "$path" in */*) return 1 ;; esac ;;
-			*) return 1 ;;
-		esac
-	done <<<"$paths"
-	return 0
-}
 
 # The build and test commands from CONTRIBUTING.md §Code style and checks, run
 # in the worktree at $wt.
@@ -138,32 +111,21 @@ fi
 printf 'Checking %d commits for per-commit greenness (%s)\n\n' "$n" "$mode"
 
 failed=()
-built=0
-skipped=0
-prev_ok=1
 i=0
 for c in "${commits[@]}"; do
 	i=$((i + 1))
 	subject=$(git log -1 --format='%h %s' "$c")
 	printf '[%d/%d] %s\n' "$i" "$n" "$subject"
 
-	if [ "$all" = 0 ] && no_build_inputs "$c"; then
-		printf '      skipped — no build inputs, same tree as the previous commit for the toolchain\n'
-		skipped=$((skipped + 1))
-		ok=$prev_ok
-	else
-		built=$((built + 1))
-		# --force: a build that rewrites a tracked file (a lockfile, say) would
-		# otherwise stop the walk at the next checkout.
-		git -C "$wt" checkout --quiet --force --detach "$c"
+	# --force: a build that rewrites a tracked file (a lockfile, say) would
+	# otherwise stop the walk at the next checkout.
+	git -C "$wt" checkout --quiet --force --detach "$c"
 
-		ok=1
-		build_one || ok=0
-		if [ "$ok" = 1 ] && [ "$quick" = 0 ]; then
-			test_one || ok=0
-		fi
+	ok=1
+	build_one || ok=0
+	if [ "$ok" = 1 ] && [ "$quick" = 0 ]; then
+		test_one || ok=0
 	fi
-	prev_ok=$ok
 
 	if [ "$ok" = 1 ]; then
 		printf '      ok\n\n'
@@ -174,8 +136,7 @@ for c in "${commits[@]}"; do
 done
 
 if [ ${#failed[@]} -eq 0 ]; then
-	printf 'All %d commits green (%d built, %d docs-only) on top of %s — safe to\n' \
-		"$n" "$built" "$skipped" "$base"
+	printf 'All %d commits green on top of %s — safe to\n' "$n" "$base"
 	printf 'rebase-merge while %s does not move (gh pr merge --rebase --delete-branch).\n' "$base"
 	exit 0
 fi

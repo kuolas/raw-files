@@ -221,9 +221,9 @@ gh pr merge --rebase --delete-branch
 `scripts/check-series.sh` builds and tests each commit of the branch in a
 throwaway worktree, so your checkout is untouched. It refuses a branch that is
 not on top of the base or that contains a merge commit. `--quick` builds
-without testing; commits that touch only docs are skipped unless you pass
-`--all`. For a fork, pass the base explicitly: `scripts/check-series.sh
-upstream/master`. If `master` moves before the merge, rebase and run it again.
+without testing. For a fork, pass the base explicitly:
+`scripts/check-series.sh upstream/master`. If `master` moves before the merge,
+rebase and run it again.
 
 ### Preparing a release (maintainers)
 
