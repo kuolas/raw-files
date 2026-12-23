@@ -74,7 +74,7 @@ mod settings;
 mod testing;
 mod times;
 
-pub(crate) use raw_data::crop;
+pub(crate) use raw_data::{RawSize, crop};
 
 use std::borrow::Cow;
 use std::io::{Read, Seek};
@@ -316,6 +316,20 @@ pub(crate) struct RawStorage {
 ///
 /// [`raw_data`]: raw_data::raw_data
 pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<Standard> {
+    read_raw(src, tree, None)
+}
+
+/// [`read`] of a raw file whose format has a rule of its own for the size of
+/// its raw data, `raw_size`, or none.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(crate) fn read_raw<R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &Tree,
+    raw_size: Option<RawSize<R>>,
+) -> Result<Standard> {
     let ifd0 = tree.ifd0();
     let (serial_number, owner_name, capture_time, digitized_time) = match tree.exif() {
         Some(exif) => (
@@ -338,7 +352,7 @@ pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<S
             Lens::default(),
         ),
     };
-    let raw = raw_data(src, tree)?;
+    let raw = raw_data(src, tree, raw_size)?;
     let raw_size = raw.as_ref().map(|raw| raw.directory.size);
     let default_crop = raw.as_ref().and_then(|raw| raw.default_crop);
     camera_settings.raw_bit_depth = raw.as_ref().and_then(|raw| raw.bit_depth);

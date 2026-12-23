@@ -466,17 +466,17 @@ record or the code of raw-files has answered it; each names what did.
   framing from SonyCrop, or 0x7038's usable area. The decision to read
   the metadata from the standard tags settles the sizes
   ([ADR011](../../architecture-decisions/adr011-metadata-from-standard-tags.md)):
-  the raw size is the stored size of the raw data, and the image size is
-  the default crop (DefaultCropSize) when it lies inside the stored size,
-  else the stored size. Neither Sony's aspect-ratio crop (SonyCrop), nor
-  a per-body trim table, nor the Exif pixel dimensions gives the image
-  size, and it falls back to the stored size, not to 0x7038's usable
-  area. The recommendation of
+  the raw size is the stored size of the raw data, or 0x7038's in lossless
+  tiles, whose padding is no raw data
+  ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+  The image size is the default crop (DefaultCropSize) when it lies inside
+  the raw size, else the raw size. Neither Sony's aspect-ratio crop
+  (SonyCrop), nor a per-body trim table, nor the Exif pixel dimensions gives
+  the image size. The recommendation of
   [makernote-and-metadata.md](makernote-and-metadata.md#12-recommendation-for-raw-files)
-  also offered SonyCrop as the in-camera framing; that framing and
-  0x7038's usable area are values the file records, for full metadata,
-  every metadata value a file records, to read
-  ([the roadmap](../../ROADMAP.md)).
+  also offered SonyCrop as the in-camera framing; that framing is a value
+  the file records, for full metadata, every metadata value a file records,
+  to read ([the roadmap](../../ROADMAP.md)).
 - **Test-data strategy.** The proposal was to download CC0 samples from
   raw.pixls.us in CI, pinned by SHA-256, and commit only small fixtures
   ([test-data.md](test-data.md)), with a minimal set of 25 files and the

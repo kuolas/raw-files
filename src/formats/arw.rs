@@ -23,7 +23,7 @@
 //!   carry Sony's MakerNote shares, and Sony's private directory
 //!   ([`private_ifd`]).
 //! - [`raw_layout`] tells how a file lays its raw samples out, when a
-//!   caller asks for them.
+//!   caller asks for them, and at opening the size of raw data in tiles.
 //! - [`raw_levels`] then reads what develops the samples, most of it from
 //!   the encrypted directory that Sony's private one points at
 //!   ([`encrypted_ifd`], [`keystream`]).
@@ -229,13 +229,21 @@ fn private_ifd<R: Read + Seek>(
 /// Reads the previews, the metadata and the entries of a file that
 /// [`claims`] accepted, as every TIFF-based format reads them
 /// ([`parse_tiff`]), with the Sony MakerNote reader and Sony's private
-/// directory ([`private_ifd`]). Sony's MakerNote adds no preview.
+/// directory ([`private_ifd`]), and with the raw size Sony's lossless tiles
+/// give ([`raw_layout::raw_size`]). Sony's MakerNote adds no preview.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
-    parse_tiff::<sony::MakerNote, R>(src, tree, limits, Some(private_ifd), Maker::sony)
+    parse_tiff::<sony::MakerNote, R>(
+        src,
+        tree,
+        limits,
+        Some(private_ifd),
+        Some(raw_layout::raw_size),
+        Maker::sony,
+    )
 }
 
 #[cfg(test)]

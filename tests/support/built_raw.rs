@@ -50,6 +50,8 @@ pub const IMAGE_WIDTH: u16 = 0x0100;
 pub const IMAGE_LENGTH: u16 = 0x0101;
 pub const CFA_REPEAT_PATTERN_DIM: u16 = 0x828D;
 pub const CFA_PATTERN: u16 = 0x828E;
+/// SonyRawImageSize.
+pub const RAW_IMAGE_SIZE: u16 = 0x7038;
 /// SonyToneCurve.
 pub const TONE_CURVE: u16 = 0x7010;
 

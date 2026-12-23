@@ -250,8 +250,8 @@ impl Limits {
     ///
     /// The default, 512 MiB, holds an image of 268 million samples, or a
     /// balanced mosaic of 134 million. The largest color filter array
-    /// measured, from an ILCE-7RM5, is 9728 by 6656 samples. It takes
-    /// 123.5 MiB, and 247 MiB balanced.
+    /// measured, from an ILCE-7RM5, is 9600 by 6376 samples. It takes
+    /// 116.7 MiB, and 233.5 MiB balanced.
     #[must_use]
     pub fn max_raw_image_bytes(&self) -> u64 {
         self.max_raw_image_bytes

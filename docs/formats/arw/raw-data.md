@@ -631,19 +631,38 @@ data should return the plain lookup.
 
 ImageWidth and ImageLength are rounded up to whole tiles; the usable size
 is in raw IFD tag 0x7038 SonyRawImageSize, and the visible area in
-DefaultCropOrigin/Size. [21] **[S]** On each of the 38 lossless files the
-raw IFD's size is 0x7038's, each side rounded up to a multiple of 512. No
-other file has 0x7038. **[F]** Two examples:
+DefaultCropOrigin/Size. [21] **[S]** The tag is two LONGs, the width and then
+the height. On each of the 38 lossless files the raw IFD's size is 0x7038's,
+each side rounded up to a multiple of 512. No other file has 0x7038. **[F]**
+Two examples:
 
 | Body | Raw IFD | 0x7038 | DefaultCrop | File |
 |---|---|---|---|---|
 | ILCE-1 | 8704×6144 | 8664×5784 | (12, 12) 8640×5760 | 4466 **[F]** |
 | ILCE-7M4 | 7168×5120 | 7032×4688 | (12, 8) 7008×4672 | 6929 **[F]** |
 
+**What the tiles hold past 0x7038**, on the 19 Bayer files: **[F]**
+
+- **Below its height**, zeros.
+- **Right of its width**, 8 to 40 columns that are not zero, and then zeros.
+  The columns are close to copies of the last two before them. Each differs
+  from the one of its color before it by 0.3 to 9 on average, where columns of
+  the picture differ by 22 to 326.
+- **The camera's rows are that wide whatever the compression.** The columns
+  end where the uncompressed files of the same body and size do: at 7040 on
+  the ILCE-7M4, where 0x7038 says 7032. I checked 14 such files of nine
+  bodies. The same columns of theirs are such copies too, and no tag of
+  theirs says so.
+
+So the raw size raw-files gives is 0x7038's, and the image leaves out what
+lies past it. It is 4 to 22 of every 100 samples that the tiles hold
+([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+
 LibRaw's per-body table gives 8660×5784 for the A1 and 7028×4688 for the
 A7 IV, a few columns narrower than 0x7038. [4] **[S]** rawspeed crops to
 0x7038 after decoding, rawler uses it as the active area, and LibRaw
-ignores it in favor of its table. [4][12][18] **[S]**
+ignores it in favor of its table. [4][12][18] **[S]** LibRaw's
+`unprocessed_raw` writes the whole size of the tiles. **[F]**
 
 ### M and S sizes: YCbCr tiles
 
@@ -1326,13 +1345,11 @@ For raw sensor data: **[I]**
 - **Dispatch** on Compression, then Photometric and SamplesPerPixel, then
   exact byte counts; never on BitsPerSample; record SonyRawFileType,
   RAWFileType and Quality as cross-checks.
-- **Output:** samples at raw dimensions; whether tile padding, which
-  0x7038 leaves out, belongs to them is open
+- **Output:** samples at raw dimensions, 0x7038's in lossless tiles
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md));
   the CFA pattern relative to a named origin; black
   and white levels from the file with their provenance (raw IFD, SR2SubIFD
-  or fallback) and scale; DefaultCrop, SonyCrop and 0x7038 as separate
-  metadata. Development to a linear image builds on this output
+  or fallback) and scale; DefaultCrop and SonyCrop as separate metadata. Development to a linear image builds on this output
   ([ADR010](../../architecture-decisions/adr010-decoding-ends-at-a-linear-image.md)).
 - **Corrupt data:** decode what can be decoded and count range violations
   and bad blocks, rather than silently returning different pixels.

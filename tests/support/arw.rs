@@ -46,8 +46,9 @@
 //!   with Compression 7. Its ImageWidth and ImageLength, SHORTs, say 7168 by
 //!   5120 pixels, and its default crop, LONGs, starts at DefaultCropOrigin
 //!   12, 8 and is DefaultCropSize 7008 by 4672 pixels, the size of IFD2's
-//!   JPEG: the values of the sample 6929, whose raw size is a whole number
-//!   of its 512-pixel tiles. The fixture's raw data is two tiles of 512 by
+//!   JPEG: the values of the sample 6929, where ImageWidth and ImageLength
+//!   are a whole number of its 512-pixel tiles. SonyRawImageSize, LONGs, says
+//!   how much of them is raw data, 7032 by 4688 pixels. The fixture's raw data is two tiles of 512 by
 //!   512 pixels that stand for them all, each a lossless JPEG stream,
 //!   starting with the start-of-image marker and a lossless frame header.
 //!   Like the real files, it also lists one strip that starts at the first
@@ -60,8 +61,8 @@
 //!   (PhotometricInterpretation 6, the same as IFD2's) of 15 bits each,
 //!   three per pixel, in the same lossless tiles. Its
 //!   size, SHORTs, and default crop, LONGs, are those of the public
-//!   ILCE-7M4 medium raw sample 6930: 5120 by 3584 pixels, cropped from 8,
-//!   4 to 4608 by 3072.
+//!   ILCE-7M4 medium raw sample 6930: 5120 by 3584 pixels, of which 4624
+//!   by 3080 are raw data, cropped from 8, 4 to 4608 by 3072.
 //! - [`arw2_file`] is a file of an ARW 2 body, an SLT-A99V's: IFD0 and IFD1
 //!   as above, with that Model and IFD0's Software `SLT-A99V v1.02`, the
 //!   public SLT-A99V sample's, and no IFD2. The raw SubIFD is the
@@ -150,6 +151,9 @@ const TILE_LENGTH: u16 = 0x0143;
 const TILE_OFFSETS: u16 = 0x0144;
 /// How many bytes each tile takes (TileByteCounts).
 const TILE_BYTE_COUNTS: u16 = 0x0145;
+/// The width and the height of the raw data that a file's tiles hold more
+/// than (SonyRawImageSize).
+const SONY_RAW_IMAGE_SIZE: u16 = 0x7038;
 /// How much the chroma samples of a YCbCr image are subsampled,
 /// horizontally then vertically (YCbCrSubSampling).
 const YCBCR_SUB_SAMPLING: u16 = 0x0212;
@@ -258,6 +262,10 @@ pub const ARW4_FULL_SIZE_JPEG: (u16, u16) = (7008, 4672);
 /// 6929, a whole number of its 512-pixel tiles, so larger than the
 /// visible image.
 pub const ARW4_RAW_SIZE: (u16, u16) = (7168, 5120);
+/// The size of the ARW 4 file's raw data without what the tiles hold past
+/// it, as its raw SubIFD's SonyRawImageSize gives it, LONGs: that of the
+/// sample 6929.
+pub const ARW4_SONY_RAW_SIZE: [u32; 2] = [7032, 4688];
 /// The default crop of the ARW 4 file's raw SubIFD: where the visible
 /// image starts, the column then the row, and its width and height. The
 /// values of the public ILCE-7M4 sample 6929, which writes them as LONGs;
@@ -271,6 +279,8 @@ pub const MEDIUM_FULL_SIZE_JPEG: (u16, u16) = (4608, 3072);
 /// The size of the medium raw data, as its raw SubIFD declares it, SHORTs:
 /// that of the public ILCE-7M4 sample 6930, a medium raw, tile-padded too.
 pub const MEDIUM_RAW_SIZE: (u16, u16) = (5120, 3584);
+/// See [`ARW4_SONY_RAW_SIZE`]: that of the sample 6930.
+pub const MEDIUM_SONY_RAW_SIZE: [u32; 2] = [4624, 3080];
 /// The default crop of the medium raw SubIFD, as [`ARW4_CROP_ORIGIN`] and
 /// [`ARW4_CROP_SIZE`] are the full raw's: the values of the public sample
 /// 6930, as LONGs; the size is that of IFD2's JPEG.
@@ -357,6 +367,7 @@ pub fn arw4_file(order: Order, orientation: u16) -> (Built, ArwBlobs) {
         builder
             .short(raw, IMAGE_WIDTH, &[ARW4_RAW_SIZE.0])
             .short(raw, IMAGE_LENGTH, &[ARW4_RAW_SIZE.1])
+            .long(raw, SONY_RAW_IMAGE_SIZE, &ARW4_SONY_RAW_SIZE)
             .short(raw, PHOTOMETRIC_INTERPRETATION, &[CFA])
             .short(raw, BITS_PER_SAMPLE, &[14])
             .short(raw, SAMPLES_PER_PIXEL, &[1])
@@ -372,6 +383,7 @@ pub fn arw4_medium_file(order: Order) -> (Built, ArwBlobs) {
         builder
             .short(raw, IMAGE_WIDTH, &[MEDIUM_RAW_SIZE.0])
             .short(raw, IMAGE_LENGTH, &[MEDIUM_RAW_SIZE.1])
+            .long(raw, SONY_RAW_IMAGE_SIZE, &MEDIUM_SONY_RAW_SIZE)
             .short(raw, PHOTOMETRIC_INTERPRETATION, &[YCBCR])
             .short(raw, BITS_PER_SAMPLE, &[15, 15, 15])
             .short(raw, SAMPLES_PER_PIXEL, &[3])

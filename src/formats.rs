@@ -63,6 +63,7 @@ use makernote::{Picture, Reader, points};
 pub(crate) use makernote::{fuzz_ciphers, fuzz_menu_block, fuzz_menu_settings};
 use raw_decoder::Maker;
 pub(crate) use raw_decoder::RawDirectories;
+use standard_tags::RawSize;
 
 use crate::containers::Structure;
 use crate::containers::jpeg::Segments;
@@ -304,7 +305,8 @@ type PrivateIfd<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Ifd>>;
 /// Reads the previews, the metadata and the entries of a TIFF-based file
 /// that a format claimed, whose IFDs are `tree`: a file of the maker whose
 /// MakerNote reader is `M`, with the format's private directory when
-/// `private` reads one.
+/// `private` reads one, and with the raw size `raw_size` gives, when the
+/// format has a rule of its own.
 ///
 /// The MakerNote is read first, once for the whole file, then the private
 /// directory, both within `limits`. Then:
@@ -347,6 +349,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     tree: &Tree,
     limits: &Limits,
     private: Option<PrivateIfd<R>>,
+    raw_size: Option<RawSize<R>>,
     maker: fn(Lookup<M>, Cipher, Lookup<Ifd>) -> Maker,
 ) -> Result<Parsed> {
     let makernote = M::lookup(src, tree, limits)?;
@@ -356,7 +359,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     };
     let candidate = makernote.as_ref().found().and_then(M::preview_candidate);
     let previews = preview_finder::find(src, tree, candidate.as_slice(), limits)?;
-    let mut standard = standard_tags::read(src, tree)?;
+    let mut standard = standard_tags::read_raw(src, tree, raw_size)?;
     let raw_directory = standard.raw_directory.take();
     let raw_crop = match &makernote {
         Lookup::Found(makernote) => makernote.raw_crop(src, &standard)?,

@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 5, 2026-12-23
+- Revision: 6, 2026-12-23
 - Issue: #364
 
 ## Context
@@ -52,8 +52,8 @@ The files also showed:
   files can record two that disagree, 15360 and 16383.
 - **The units.** A recorded level is not always on the samples' scale:
   12-bit samples can come with a black level in 14-bit units.
-- **The size.** The largest mosaic has 9728 × 6656 samples, its tiles'
-  padding included. They take 123.5 MiB at 16 bits each. The ARQ file's
+- **The size.** The largest mosaic has 9600 × 6376 samples. They take
+  116.7 MiB at 16 bits each. The ARQ file's
   samples take 324.7 MiB.
 
 The format notes give the layouts
@@ -114,7 +114,11 @@ them**: their size, pattern, levels, crop and white balance.
   bits. A curve the file stores for its samples is applied as part of
   decoding. The image gives its buffer up without a copy.
 - **The whole stored grid.** An image of either kind holds the stored
-  grid, the border included, and its size is `Metadata::raw_size`.
+  grid, the border included, and its size is `Metadata::raw_size`. That is
+  the size the file records for its raw data. Sony's lossless tiles hold
+  more: they are whole, whatever the size of the raw data in them. Sony's
+  SonyRawImageSize gives that size, and what the tiles hold past it is not
+  given.
   `default_crop` gives the picture's `Rectangle` in it. It is `None` when
   the file records no rectangle inside the grid.
 - **One origin.** Every coordinate counts from the grid's top-left
@@ -229,6 +233,12 @@ Rejected:
 - **A plain slice of 16-bit samples.** It is the simplest thing true of
   every NEF and ARW file. A floating-point image, such as a DNG file can
   hold, would break it.
+- **The whole size of Sony's lossless tiles**, as LibRaw's
+  `unprocessed_raw` gives it. Past the size Sony records lie a few columns
+  close to copies of the last two, and then zeros: 4 to 22 of every 100
+  samples of a file. A zero in an image means a sample that is missing.
+- **The tiles up to their last column that is not zero.** It is as wide as
+  the body's uncompressed files are. But no tag says where it ends.
 - **Only the picture, with the pattern shifted to match.** The border is
   lost, and a file that records no rectangle comes whole anyway.
 - **One getter whose value names its source**, for the levels. It would
@@ -316,10 +326,9 @@ Rejected:
 - **Sony's own WhiteLevel.** A getter of its own can give it when a program
   needs it.
 - **Whether some stored samples outside the picture belong to the grid.**
-  They are the padding of Sony's lossless tiles, and the eight rows a
-  DSLR-A200 file stores past its recorded height. A D100 file stores six
-  columns past its recorded width too, three of them picture. The answer waits for
-  what the files show they hold. `Metadata::raw_size` follows it, so it
+  They are the eight rows a DSLR-A200 file stores past its recorded height,
+  and the six columns a D100 file stores past its recorded width, three of
+  them picture. The answer waits for what more files show they hold. `Metadata::raw_size` follows it, so it
   always agrees with the image's size.
 - **A crop for a body whose files record none.** One measured on sample
   files of the body, as a level is, can be added without a break: a
@@ -337,6 +346,9 @@ Rejected:
   take YCbCr for a mosaic. Each match needs an arm for kinds added
   later.
 - A caller that wants the picture alone applies `default_crop` itself.
+- Two files of one Sony body can differ in width. An uncompressed one is as
+  wide as its ImageWidth says, 8 to 40 columns wider than a lossless one.
+  Those columns are close to copies of the last two before them.
 - A program checks `damage` to know that an image is whole. One that
   does not may show a picture with missing rows.
 - A body whose files record no level gives none until sample files of it

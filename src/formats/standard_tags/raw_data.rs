@@ -19,11 +19,15 @@ use crate::geometry::{Point, Rectangle, Size};
 use crate::io::Source;
 use crate::rational::Rational;
 
+/// A format's own rule for the size of its raw data: the size, for the IFD
+/// that describes the data and its ImageWidth and ImageLength.
+pub(crate) type RawSize<R> = fn(&mut Source<R>, &Ifd, Size) -> Result<Size>;
+
 /// What the IFD of the raw data records, as [`raw_data`] reads it.
 #[derive(Debug)]
 pub(super) struct RawData {
     /// The IFD, with the raw size: its ImageWidth and ImageLength
-    /// ([`raw_size`]).
+    /// ([`raw_size`]), or what the format's own rule gives ([`RawSize`]).
     pub(super) directory: RawDirectory,
     /// Where the visible image lies in the raw data, when the IFD records a
     /// default crop that can be trusted ([`default_crop`]).
@@ -56,12 +60,17 @@ pub(super) struct RawData {
 /// it has none, the bit depth its BitsPerSample and the storage its
 /// Compression and byte counts ([`raw_storage`]).
 ///
+/// `own_size`, the format's own rule if it has one, then gives the raw size of
+/// that IFD, which the crop is checked against. Which IFD is the largest goes
+/// by ImageWidth and ImageLength alone.
+///
 /// # Errors
 ///
 /// `Io` when the reader fails.
 pub(super) fn raw_data<R: Read + Seek>(
     src: &mut Source<R>,
     tree: &Tree,
+    own_size: Option<RawSize<R>>,
 ) -> Result<Option<RawData>> {
     let mut largest: Option<(Link, &Ifd, Size)> = None;
     for (link, ifd) in tree.iter() {
@@ -83,6 +92,10 @@ pub(super) fn raw_data<R: Read + Seek>(
     }
     let Some((link, ifd, size)) = largest else {
         return Ok(None);
+    };
+    let size = match own_size {
+        Some(own_size) => own_size(src, ifd, size)?,
+        None => size,
     };
     Ok(Some(RawData {
         default_crop: default_crop(src, ifd, size)?,

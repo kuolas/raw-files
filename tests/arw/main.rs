@@ -345,9 +345,10 @@ fn the_arw4_file_gives_every_value_its_fixture_records() {
             assert_eq!(metadata.orientation(), orientation, "{label}");
             assert_the_arw4_exposure(metadata.exposure(), &label);
             assert_the_arw4_lens(metadata.lens(), &label);
-            // The raw SubIFD's size, padded to whole tiles, and its
-            // default crop, which lies inside it.
-            assert_eq!(metadata.raw_size(), Some(size(7168, 5120)), "{label}");
+            // The raw SubIFD's SonyRawImageSize, not its ImageWidth and
+            // ImageLength, which are padded to whole tiles, and its default
+            // crop, which lies inside it.
+            assert_eq!(metadata.raw_size(), Some(size(7032, 4688)), "{label}");
             assert_eq!(metadata.image_size(), Some(size(7008, 4672)), "{label}");
             // From the MakerNote, in the stored orientation whatever the
             // Orientation says.
@@ -389,8 +390,8 @@ fn every_layout_gives_the_metadata_its_fixture_records() {
             Some("ILCE-7M4 v2.00"),
             arw4_time,
             true,
-            // Padded to whole tiles, then the default crop.
-            Some(size(7168, 5120)),
+            // Without the padding of the tiles, then the default crop.
+            Some(size(7032, 4688)),
             Some(size(7008, 4672)),
             Some(14),
             Some(RawCompression::Lossless),
@@ -401,7 +402,7 @@ fn every_layout_gives_the_metadata_its_fixture_records() {
             Some("ILCE-7M4 v2.00"),
             arw4_time,
             true,
-            Some(size(5120, 3584)),
+            Some(size(4624, 3080)),
             Some(size(4608, 3072)),
             None,
             Some(RawCompression::Lossless),
