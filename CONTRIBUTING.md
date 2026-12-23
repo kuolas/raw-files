@@ -270,9 +270,14 @@ Before a release, go through four things.
      - `Value` has no `Eq`, `Hash`, `PartialOrd` or `Display`, as ADR009
        says: it may hold a NaN, its types have no order between them, and
        `Value::display` gives its text;
-     - `RawImage`, `Mosaic`, `YCbCr`, `Plane`, `Samples`, `BlackLevels`
-       and `WhiteBalanceGains` have no `Eq` and no `Hash`: they hold
-       floating-point numbers, or may, as their docs say;
+     - `RawImage`, `Mosaic`, `BalancedMosaic`, `YCbCr`, `Plane`, `Samples`,
+       `BlackLevels` and `WhiteBalanceGains` have no `Eq` and no `Hash`:
+       they hold floating-point numbers, or may, as their docs say. They have
+       no `Display` and no `Ord` either: samples, levels and gains have
+       neither one text form nor a rank;
+     - `CfaPattern` and `BlackLevels` are `Clone` and not `Copy`, since a
+       larger tile may follow, as the decision on raw sensor data says
+       (ADR026);
      - `Error` has no `Clone` and no `PartialEq`, since the `io::Error` it
        may keep has neither, as its docs say;
      - a display adapter, `ValueDisplay`, `ExposureTimeDisplay` or

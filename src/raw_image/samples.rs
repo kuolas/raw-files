@@ -18,8 +18,11 @@ use crate::{Size, ValueError};
 /// kind you handle, as [`as_u16`](Self::as_u16) does.
 ///
 /// [`Debug`](fmt::Debug) prints the kind and the number of samples, never
-/// the samples: an image holds millions. There is no `Eq` and no `Hash`,
-/// since a floating-point kind could have neither.
+/// the samples: an image holds millions. For the same reason there is no
+/// `Display`, and no order between two of them. There is no `Eq` and no
+/// `Hash`, since a floating-point kind could have neither. There is no
+/// `Default`: an empty one fills no grid, and [`Plane::new`](crate::Plane::new)
+/// and [`Mosaic::new`](crate::Mosaic::new) refuse it.
 ///
 /// # Examples
 ///

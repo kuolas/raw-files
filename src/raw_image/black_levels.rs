@@ -20,7 +20,9 @@ use crate::{Size, ValueError};
 /// mean, and one recorded for samples of 14 bits falls between whole numbers
 /// on samples of 12. So there is no `Eq` and no `Hash`. There is no
 /// `Default`: a black level of zero is a real one. It is `Clone` and not
-/// `Copy`, as a [`CfaPattern`](crate::CfaPattern) is.
+/// `Copy`, as a [`CfaPattern`](crate::CfaPattern) is. Unlike a pattern, it has
+/// no `Display` and no order: no letters stand for its numbers, and nothing
+/// ranks one tile of levels above another.
 ///
 /// A tile has 1 to 6 columns and 1 to 6 rows. Two values are equal when
 /// their tiles are: one level for the whole grid and the same level four

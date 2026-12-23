@@ -35,8 +35,10 @@ pub(crate) mod ycbcr;
 /// samples, such as the bit depth, is on each kind. Each kind converts into a
 /// `RawImage` with `From`.
 ///
-/// There is no `Eq` and no `Hash`, since a mosaic's levels are
-/// floating-point numbers. [`Debug`](std::fmt::Debug) prints no sample.
+/// There is no `Default`, since an image of no size is none, and no `Eq` or
+/// `Hash`, since a mosaic's levels are floating-point numbers. There is no
+/// `Display` and no order: an image has neither one text nor a rank.
+/// [`Debug`](std::fmt::Debug) prints no sample.
 ///
 /// # Examples
 ///
@@ -105,7 +107,8 @@ impl RawImage {
         }
     }
 
-    /// What did not decode soundly, or `None` when every sample did.
+    /// The damage that decoding met, or `None` when it met none.
+    /// [`RawDamage`] says what damage cannot be told.
     #[must_use]
     pub fn damage(&self) -> Option<&RawDamage> {
         match self {

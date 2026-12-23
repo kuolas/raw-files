@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What of a raw image did not decode soundly.
+//! The damage that decoding a raw image met.
 
 use crate::ValueError;
 
-/// What of a raw image did not decode soundly, on an image that is still
-/// worth having.
+/// The damage that decoding a raw image met, on an image that is still worth
+/// having.
 ///
 /// A damaged file may lose a few samples or half a picture. The image keeps
-/// every sound sample, and this says how many are not, so that a program
-/// can warn, or refuse the picture by its own measure. A sound image has no
-/// `RawDamage` at all.
+/// the others, and this says how many the decoder knows to be lost. A program
+/// can then warn, or refuse the picture by its own measure. An image whose
+/// decoding met no damage has no `RawDamage` at all.
+///
+/// **Not all damage can be told.** A wrong value inside the range looks like
+/// any other, and no checksum is known in the raw data that raw-files decodes.
+/// Compressed samples build on earlier ones, so one wrong bit can change
+/// thousands of them and leave each inside the range. So an image with no
+/// `RawDamage` is not proof that its file is whole.
 ///
 /// The samples counted are of two kinds:
 ///

@@ -717,10 +717,10 @@ impl<R: Read + Seek> CameraFile<R> {
     /// [`recorded_white_level`](crate::Mosaic::recorded_white_level) tell a
     /// recorded level from a measured one: they are `None` for the latter.
     ///
-    /// The image holds every sample that decoded soundly. A damaged file may
-    /// give one with samples that did not, which
-    /// [`RawImage::damage`] counts. A program that wants only whole images
-    /// checks it.
+    /// A damaged file may give an image with samples that are lost.
+    /// [`RawImage::damage`] counts those the decoder knows of, and
+    /// [`RawDamage`](crate::RawDamage) says what damage cannot be told. A
+    /// program that wants no image with known damage checks it.
     ///
     /// Each call reads and decodes the whole raw data again, tens of
     /// megabytes of it, so a program keeps the image.

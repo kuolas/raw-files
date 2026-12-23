@@ -98,6 +98,31 @@
 //!   [`LensIdentifier`]'s do. [`Camera::display_name`] and
 //!   [`Lens::display_name`] give a text to show.
 //!
+//! # Raw data
+//!
+//! [`CameraFile::read_raw_image`] decodes the samples a raw file stores, and
+//! develops nothing.
+//!
+//! - **A file with no raw data gives `None`.** A JPEG file and a TIFF
+//!   picture are such files.
+//! - **A layout that is not decoded gives an error** of kind
+//!   [`Unsupported`](ErrorKind::Unsupported). The file's previews and
+//!   metadata still read.
+//! - **A [`RawImage`] is of one of two kinds.** A [`Mosaic`] holds one
+//!   sample a place, behind a color filter array. A [`YCbCr`] image is a
+//!   raw that the camera already demosaiced.
+//! - **The image includes the border around the picture.** Its size is
+//!   [`Metadata::raw_size`], and [`RawImage::default_crop`] says where the
+//!   picture lies in it.
+//! - **A damaged file can still give an image.** [`RawImage::damage`] says
+//!   how many samples the decoder knows to be lost. [`RawDamage`] says what
+//!   damage cannot be told.
+//! - **Each call decodes the raw data again.** A program keeps the image.
+//!
+//! [`Mosaic::balanced`] makes a mosaic ready for a demosaic algorithm, as a
+//! [`BalancedMosaic`]. raw-files has no such algorithm. An
+//! [example](#examples) reads a file and balances its mosaic.
+//!
 //! # XMP sidecars
 //!
 //! An editor writes ratings, keywords and descriptions to an XMP sidecar,
@@ -130,11 +155,16 @@
 //! # }
 //! ```
 //!
+//! # Values without a file
+//!
+//! A program builds the values of raw-files without a file, for its tests.
 //! The `with_…` methods and the checked constructors, such as
-//! [`Focus::new`], build every metadata value without a file, for a
-//! program's tests. [`Metadata`] shows how. A constructor that refuses its
-//! arguments returns a [`ValueError`] that names the rule they broke. An
-//! [`Entry`] comes only from a file.
+//! [`Focus::new`], build every metadata value. [`Metadata`] shows how.
+//! [`Mosaic::new`] and [`YCbCr::new`] build the two kinds of raw image, and
+//! each converts into a [`RawImage`] with `From`. A [`BalancedMosaic`] comes
+//! only from [`Mosaic::balanced`], and an [`Entry`] only from a file. A
+//! constructor that refuses its arguments returns a [`ValueError`] that
+//! names the rule they broke.
 //!
 //! # Examples
 //!
@@ -461,6 +491,12 @@
 //!   `None`. The other values and the previews stay as they are. A damaged
 //!   directory, such as an Exif IFD with a wrong pointer, loses only the
 //!   values in it.
+//! - **Damaged raw data can still give an image.** A sample that cannot be
+//!   decoded is zero, and one out of range takes the nearest value.
+//!   [`RawImage::damage`] counts both. A wrong value inside the range is not
+//!   counted, since nothing tells it from a sound one. A wrong structure, such
+//!   as a strip that runs past the end of the file, fails that read with
+//!   [`Malformed`](ErrorKind::Malformed).
 //! - **A JPEG whose Exif segment is missing or cannot be read still
 //!   opens.** Its previews are the file itself and the large thumbnails
 //!   its MPF list holds. Its metadata holds the image size, the XMP packet
@@ -482,7 +518,8 @@
 //!   a file whose first directory is stored in tiles do not fail by it: each
 //!   is told before its Make is read.
 //!   A preview or a raw image larger than allowed fails that read alone.
-//!   So does raw data in a layout that is not decoded. A value
+//!   A balanced mosaic larger than allowed fails [`Mosaic::balanced`] alone,
+//!   with a [`ValueError`]. A value
 //!   larger than allowed fails its own [`CameraFile::read_value`] or
 //!   [`CameraFile::read_deciphered_value`], is `None` to the metadata, and
 //!   costs the previews and directories located by it. A directory past the
