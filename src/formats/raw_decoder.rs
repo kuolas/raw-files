@@ -349,7 +349,7 @@ impl RawDirectories {
                 let curve = curve.insert(Curve::read(src, raw)?);
                 RawImage::Mosaic(sony_blocks::decode(src, raw, curve, limits)?)
             }
-            Layout::SonyLossless => RawImage::Mosaic(sony_tiles::decode(src, raw, limits)?),
+            Layout::SonyLossless => RawImage::Mosaic(sony_tiles::mosaic::decode(src, raw, limits)?),
             refused => return Err(unsupported(refused.name())),
         };
         let image = match image {
