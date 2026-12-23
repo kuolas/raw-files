@@ -74,7 +74,7 @@ use support::jpeg_files::{
     d1h_jpeg, d70_jpeg, d5300_jpeg, exif_jpeg, ilce7m3_jpeg, ilce7m4_jpeg, padded_jpeg, plain_jpeg,
     z9_jpeg,
 };
-use support::lossless_jpeg::{LosslessJpeg, places_of_tiles};
+use support::lossless_jpeg::{LosslessJpeg, places_of_tiles, units_of_tiles};
 use support::nef::{
     IN_TABLE, TABLE_KEY, d1h_file, d1h_file_with, d300_file, nikon_apply, z6iii_file, z9_file,
     z9_menu_block_file, z9_menu_block_file_with,
@@ -403,7 +403,43 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
     let lossless_tiles = in_tiles(&picture, false);
     picture[7] = 20_000;
     let damaged_tiles = in_tiles(&picture, true);
+    // YCbCr: such a picture in both subsamplings, one of them with a sample above
+    // 15 bits and the second tile cut short, and a small raw of Nikon's.
+    let in_units = |sampling: (u8, u8), damaged| {
+        let mut luma: Vec<u16> = (0..514 * 2).map(|i: u16| 1100 + i * 13 % 4096).collect();
+        if damaged {
+            luma[7] = 40_000;
+        }
+        let places = (usize::from(sampling.0), usize::from(sampling.1));
+        let chroma: Vec<u16> = (0..1028 / places.0 / places.1)
+            .map(|i| 16_384 + i as u16 % 97)
+            .collect();
+        let jpeg = LosslessJpeg::sony_ycbcr_tile(sampling);
+        let units = units_of_tiles(&luma, [&chroma; 2], 514, places, |_, _| 0);
+        let mut tiles: Vec<Vec<u8>> = units.iter().map(|units| jpeg.encode(units)).collect();
+        if damaged {
+            tiles[1].truncate(jpeg.headers().len() + 3);
+        }
+        let subsampling = [sampling.0, sampling.1].map(u16::from);
+        RawFile::sony_ycbcr((514, 2), subsampling, tiles).build_with(|builder, raw| {
+            builder
+                .long(raw, 0xC61F, &[2, 0])
+                .long(raw, 0xC620, &[512, 2]);
+        })
+    };
+    let small = RawFile {
+        bits: 12,
+        compression: Some(34713),
+        ..RawFile::nikon(
+            Order::Little,
+            (4, 6),
+            vec![(0..72_u16).map(|i| (i * 7) as u8).collect()],
+        )
+    };
     [
+        ("sony-ycbcr-420.arw", in_units((2, 2), false)),
+        ("sony-ycbcr-422-damaged.arw", in_units((2, 1), true)),
+        ("nikon-small.nef", small.build()),
         ("sony-lossless.arw", lossless_tiles),
         ("sony-lossless-damaged.arw", damaged_tiles),
         ("nikon-packed-dslr.nef", packed(Packed::BigEndianDslr, 2)),
@@ -651,11 +687,17 @@ fn every_raw_image_seed_decodes() {
         assert_eq!(image.damage().is_some(), damaged, "{name}");
         assert_eq!(
             image.default_crop().is_some(),
-            !name.ends_with("sr2"),
+            !name.ends_with("sr2") && name != "nikon-small.nef",
             "{name}"
         );
-        let RawImage::Mosaic(mosaic) = image else {
-            panic!("{name}: no mosaic");
+        let mosaic = match image {
+            RawImage::Mosaic(mosaic) => mosaic,
+            RawImage::YCbCr(image) => {
+                let zero = image.chroma_zero();
+                assert_eq!(zero.is_some(), name.contains("ycbcr"), "{name}");
+                continue;
+            }
+            other => panic!("{name}: {other:?}"),
         };
         let gains = mosaic.white_balance_gains();
         assert_eq!(gains.is_some(), name.contains("levels"), "{name}");
