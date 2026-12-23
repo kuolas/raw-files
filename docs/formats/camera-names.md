@@ -81,8 +81,8 @@ this page.
 
 | Make text | Files | Name | Maker's document |
 |---|---|---|---|
-| `NIKON CORPORATION` | every Nikon raw sample but the two below, the D5300 and D70 camera JPEGs, the fixtures of my own D600 and Z 9, my own D300S, D3200, D3300 and D7100 files | Nikon | [nikon.com](https://www.nikon.com/), title "Nikon" |
-| `NIKON` | files 4456 (Coolpix E5700) and 1425 (Coolpix P7800) | Nikon | as above |
+| `NIKON CORPORATION` | every Nikon raw sample but the three below, the D5300 and D70 camera JPEGs, the fixtures of my own D600 and Z 9, my own D300S, D3200, D3300 and D7100 files | Nikon | [nikon.com](https://www.nikon.com/), title "Nikon" |
+| `NIKON` | files 4456 (Coolpix E5700), 2082 (Coolpix E8400) and 1425 (Coolpix P7800) | Nikon | as above |
 | `SONY` | the Sony raw samples from the DSC-F828 to the ILCE-7M5, the five Sony camera JPEGs | Sony | [sony.net](https://www.sony.net/), title "Sony Corporation - Home" |
 | `HASSELBLAD` | file 4051 (Lunar) | Hasselblad | [hasselblad.com](https://www.hasselblad.com/), title "Hasselblad" |
 | `Canon` | `canon-powershot-g7x.jpg` | Canon | [global.canon](https://global.canon/en/), title "Canon Global" |

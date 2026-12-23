@@ -452,8 +452,8 @@ impl CameraSettings {
     /// maker's settings gives each.
     ///
     /// Read from Nikon's MakerNote, the crop setting of its CropHiSpeed,
-    /// which the D200 and every later body checked but the Coolpix P7800
-    /// record. Nikon's "off" setting, which some of those bodies write,
+    /// which the D200 and every later body checked record, but of the Coolpix
+    /// bodies only the A. Nikon's "off" setting, which some of those bodies write,
     /// does not say which sensor the body has. For it, and for a MakerNote
     /// that holds no CropHiSpeed, the value is the body's sensor format
     /// from raw-files' table of bodies, such as
@@ -564,8 +564,8 @@ impl CameraSettings {
     /// Read from Exif's ColorSpace, with the Interoperability IFD's index
     /// for Adobe RGB, as [`ColorSpace`] says. Only when the Exif tags hold
     /// no ColorSpace at all, as in every Nikon raw file checked, is it read
-    /// from Nikon's MakerNote, which the D200 and every later body checked
-    /// but the Coolpix P7800 record it in. A ColorSpace that gives none,
+    /// from Nikon's MakerNote. The D200 and every later body checked record it
+    /// there, but of the Coolpix bodies only the A. A ColorSpace that gives none,
     /// such as the "uncalibrated" a program may write when it rewrites a
     /// JPEG, is never overruled by a MakerNote the program left behind,
     /// which may no longer describe the picture.

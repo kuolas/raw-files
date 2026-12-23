@@ -9,8 +9,8 @@ use raw_files::Orientation;
 
 use crate::support::samples::{Jpeg, Rgb8, Sample};
 
-// Real files, downloaded: 47 NEF files of raw.pixls.us, all CC0, the
-// three of the Z 9, one per compression mode, and 44 files of 33 other
+// Real files, downloaded: 50 NEF and NRW files of raw.pixls.us, all CC0, the
+// three of the Z 9, one per compression mode, and 47 files of 36 other
 // Nikon bodies. They are listed with their hashes in `tests/samples.tsv`;
 // `scripts/fetch-samples.sh` downloads them. They are too large to commit,
 // so a test whose file is absent says so and passes: the suite runs
@@ -127,21 +127,22 @@ pub(crate) const SAMPLES: &[Sample] = &[
     },
 ];
 
-/// The samples of 33 other bodies, from the D1H of 2001 to the Z5II of
-/// 2025, each with the previews the reader finds in it, smallest first.
-/// They are the MakerNote's JPEG; the largest JPEG, in SubIFD0, on every
-/// file but the D1H's, the D1X's, the D2H's, the D100's and the E5700's; a JPEG 1080
-/// pixels high in SubIFD2 on the D750, D810, D850, D780, D5600, Z 6, Z f,
-/// Z6III, Z5II, Z50II, D5, D6, D4S, Z 30, Z fc, D600, D7100 and D3200; and a 160 by 120 JPEG in IFD0 on
-/// the Z f, the Z6III, the Z5II, the Z50II and the P7800. The tables were
-/// made from a walk of each file's IFDs and MakerNote, by the reader's
-/// rules. The one JPEG of the D1H and of the D1X is in a MakerNote of the
-/// headerless layout, whose offsets count from the start of the file. One
-/// file gives fewer JPEGs than it holds: the P7800's MakerNote JPEG starts
-/// where the MakerNote's declared length ends, outside it, so it gives
-/// two. None is padded after its end-of-image marker. Only the Z 30's
-/// IFD0 asks for a rotation, of 270 degrees clockwise (Orientation 8),
-/// which each of its previews reports.
+/// The samples of 36 other bodies, from the D1H of 2001 to the Z5II of 2025,
+/// each with the previews the reader finds in it, smallest first. They are the
+/// MakerNote's JPEG; the largest JPEG, in SubIFD0, on every file but the D1H's,
+/// the D1X's, the D2H's, the D100's and the E5700's; a JPEG 1080 pixels high in
+/// SubIFD2 on the D750, D810, D850, D780, D5600, Z 6, Z f, Z6III, Z5II, Z50II,
+/// D5, D6, D4S, Z 30, Z fc, D600, D7100, D3200, P950 and A1000; and a 160 by
+/// 120 JPEG in IFD0 on the Z f, the Z6III, the Z5II, the Z50II, the P7800, the
+/// P950 and the A1000. The tables were made from a walk of each file's IFDs and
+/// MakerNote, by the reader's rules. The one JPEG of the D1H and of the D1X is
+/// in a MakerNote of the headerless layout, whose offsets count from the start
+/// of the file. One file gives fewer JPEGs than it holds: the P7800's MakerNote
+/// JPEG starts where the MakerNote's declared length ends, outside it, so it
+/// gives two. The P950's JPEG in SubIFD2 is padded after its end-of-image
+/// marker by 42,527 bytes, and three of the A1000's by one. No other file's is.
+/// Only the Z 30's IFD0 asks for a rotation, of 270 degrees clockwise
+/// (Orientation 8), which each of its previews reports.
 pub(crate) const OTHER_SAMPLES: &[Sample] = &[
     // D1H, 12-bit uncompressed (raw.pixls.us 5364)
     Sample {
@@ -716,6 +717,95 @@ pub(crate) const OTHER_SAMPLES: &[Sample] = &[
                 height: 480,
                 offset: 14_409,
                 len: 38_758,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // Coolpix P950, 12-bit, an NRW file (raw.pixls.us 3806)
+    Sample {
+        file: "nikon-coolpix-p950-12bit.nrw",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 403_808,
+                len: 7_131,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1440,
+                height: 1080,
+                offset: 15_008,
+                len: 388_800,
+                after_eoi: 42_527,
+            },
+            Jpeg {
+                width: 4608,
+                height: 3456,
+                offset: 24_482_048,
+                len: 1_838_433,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // Coolpix A1000, 12-bit, an NRW file (raw.pixls.us 4337)
+    Sample {
+        file: "nikon-coolpix-a1000-12bit.nrw",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 54_834,
+                len: 5_159,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 640,
+                height: 480,
+                offset: 5_408,
+                len: 49_366,
+                after_eoi: 1,
+            },
+            Jpeg {
+                width: 1440,
+                height: 1080,
+                offset: 59_993,
+                len: 425_029,
+                after_eoi: 1,
+            },
+            Jpeg {
+                width: 4608,
+                height: 3456,
+                offset: 485_022,
+                len: 2_906_337,
+                after_eoi: 1,
+            },
+        ],
+    },
+    // E8400, 12-bit uncompressed (raw.pixls.us 2082)
+    Sample {
+        file: "nikon-e8400-12bit-uncompressed.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 56_560,
+            },
+            Jpeg {
+                width: 640,
+                height: 480,
+                offset: 15_597,
+                len: 35_357,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1600,
+                height: 1200,
+                offset: 114_160,
+                len: 249_947,
                 after_eoi: 0,
             },
         ],

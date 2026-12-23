@@ -356,6 +356,44 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         deciphered: (0, 0),
     },
     SampleEntries {
+        file: "nikon-coolpix-p950-12bit.nrw",
+        directories: &[
+            ("IFD0", 19, 0),
+            ("SubIFD0", 8, 0),
+            ("SubIFD1", 19, 0),
+            ("SubIFD2", 8, 0),
+            ("Exif", 32, 0),
+            ("GPS", 1, 0),
+            ("MakerNote", 48, 0),
+        ],
+        deciphered: (0, 0),
+    },
+    SampleEntries {
+        file: "nikon-coolpix-a1000-12bit.nrw",
+        directories: &[
+            ("IFD0", 20, 0),
+            ("SubIFD0", 8, 0),
+            ("SubIFD1", 19, 0),
+            ("SubIFD2", 8, 0),
+            ("Exif", 32, 0),
+            ("MakerNote", 46, 0),
+            ("MakerNote 0x0011", 7, 0),
+        ],
+        deciphered: (0, 0),
+    },
+    SampleEntries {
+        file: "nikon-e8400-12bit-uncompressed.nef",
+        directories: &[
+            ("IFD0", 26, 0),
+            ("SubIFD0", 8, 0),
+            ("SubIFD1", 18, 0),
+            ("Exif", 13, 0),
+            ("MakerNote", 29, 0),
+            ("MakerNote 0x0011", 7, 0),
+        ],
+        deciphered: (0, 0),
+    },
+    SampleEntries {
         file: "nikon-1-j1-12bit-lossy.nef",
         directories: &[
             ("IFD0", 25, 0),

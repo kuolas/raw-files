@@ -320,6 +320,21 @@ pub(crate) const RAW: &[SampleRaw] = &[
         file: "nikon-e5700-12bit-uncompressed.nef",
         raw: Raw::Unsupported(PACKED_12),
     },
+    // raw.pixls.us 3806
+    SampleRaw {
+        file: "nikon-coolpix-p950-12bit.nrw",
+        raw: Raw::Unsupported(PACKED_12),
+    },
+    // raw.pixls.us 4337
+    SampleRaw {
+        file: "nikon-coolpix-a1000-12bit.nrw",
+        raw: Raw::Unsupported(NIKON_WORDS),
+    },
+    // raw.pixls.us 2082
+    SampleRaw {
+        file: "nikon-e8400-12bit-uncompressed.nef",
+        raw: Raw::Unsupported(PACKED_12),
+    },
     // raw.pixls.us 2956
     SampleRaw {
         file: "nikon-1-j1-12bit-lossy.nef",
