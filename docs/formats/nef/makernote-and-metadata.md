@@ -2848,18 +2848,17 @@ tag, so both read the whole list. raw-files reads the codes so:
 | 13 | High Efficiency | `HighEfficiency` | observed, in 0x0051 | 0 / 0 | 14 / 27 |
 | 14 | High Efficiency\* | `HighEfficiencyStar` | observed, in 0x0051 | 0 / 0 | 14 / 15,772 |
 
-The raw IFD's Compression 1, uncompressed by TIFF 6.0 [P], is on 43
-public camera files and none of mine, and gives `Uncompressed`. The
-files of Nikon's two Coolscan film scanners in the set hold it too.
+The raw IFD's Compression 1, uncompressed by TIFF 6.0 [P], is on 44
+public camera files and none of mine, and gives `Uncompressed`. One of
+them, a Coolpix A1000's (4337), holds it as a LONG, where TIFF 6.0 has a
+SHORT; raw-files takes both. **[F]** The files of Nikon's two Coolscan film scanners in the set hold it too.
 
 **[F]** The Z 9 samples 5146 to 5148, which the
 [test data](test-data.md) lists as lossless, HE\* and HE, hold codes 3,
 14 and 13. Their catalog entries state no compression, so they confirm
 no code. Codes 5, 7, 9 and 10 are packings of uncompressed data, by
 their names and, for 7, 9 and 10, by the data
-([raw-data.md](raw-data.md)), so they fold into `Uncompressed`. The
-one public file whose Compression is a LONG, a Coolpix A1000's, gives
-none, by the rule on a value's type. **[F]** The raw bit depth is
+([raw-data.md](raw-data.md)), so they fold into `Uncompressed`. The raw bit depth is
 the raw IFD's BitsPerSample where it holds one value. It is 12 on 153
 public files and 3,568 of mine, and 14 on 134 and 28,423. **[F]** It is
 the depth as recorded, which section 3 says a lossy curve can exceed by

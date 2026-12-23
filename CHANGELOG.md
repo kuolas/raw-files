@@ -137,6 +137,10 @@ does. An entry that can break a caller opens with **Breaking:**.
   raw settings followed it ([#370](https://github.com/kuolas/raw-files/issues/370)).
 - The same holds for a Coolpix E5700 file, whose small copy does not say that
   it is reduced ([#372](https://github.com/kuolas/raw-files/issues/372)).
+- `CameraSettings::raw_compression` is `Uncompressed` on a Coolpix A1000 file,
+  where it was `None`. The camera records the compression of its raw data as a
+  LONG, and TIFF 6.0 as a SHORT; the reader takes both
+  ([#389](https://github.com/kuolas/raw-files/issues/389)).
 
 ## [0.11.0] - 2026-12-21
 

@@ -12,7 +12,7 @@ use crate::metadata::camera::Camera;
 use crate::metadata::camera_settings::image_quality::RawCompression;
 use crate::orientation::Orientation;
 use crate::testing::{FAR, FailsFar, size};
-use crate::tiff_builder::{IfdId, LONG, Order, RATIONAL, RawValue, SHORT, TiffBuilder};
+use crate::tiff_builder::{BYTE, IfdId, LONG, Order, RATIONAL, RawValue, SHORT, TiffBuilder};
 use std::io::Cursor;
 
 /// The size of the raw data in the files of the size tests.
@@ -491,11 +491,19 @@ fn an_uncompressed_raw_is_uncompressed_whatever_the_maker() {
             "{code}"
         );
     }
+    // The Coolpix A1000 writes a LONG.
+    let standard = raw_standard(|builder, ifd| {
+        builder.long(ifd, COMPRESSION, &[1]);
+    });
+    assert_eq!(
+        standard.metadata.camera_settings.raw_compression,
+        Some(RawCompression::Uncompressed)
+    );
     // A Compression of another type or count is none.
     type Compression = fn(&mut TiffBuilder, IfdId);
     let cases: [(&str, Compression); 3] = [
-        ("a LONG", |builder, ifd| {
-            builder.long(ifd, COMPRESSION, &[1]);
+        ("a BYTE", |builder, ifd| {
+            builder.raw(ifd, COMPRESSION, BYTE, 1, RawValue::Inline([1, 0, 0, 0]));
         }),
         ("two values", |builder, ifd| {
             builder.short(ifd, COMPRESSION, &[1, 1]);

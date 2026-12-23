@@ -895,6 +895,9 @@ on 23 December 2026 with a script of my own, once in each order the sources name
   equal it so. **[F]**
 - **The rows** have no padding. Every width is a multiple of 8, so each row is
   whole groups of 3 words. **[F]**
+- **The A1000 writes its Compression as a LONG.** TIFF 6.0 makes the tag a
+  SHORT, as every other public Nikon file has it, so a reader of its raw data
+  takes both. **[F]**
 - **The tail** of the P6000's, the P7000's and the P7100's data comes after the
   last row. It is not zero, and holds no sample. raw-files does not look at it.
   Its offset in the file is a multiple of 4,096 too. **[F]**
