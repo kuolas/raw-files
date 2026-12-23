@@ -139,6 +139,10 @@ them**: their size, pattern, levels, crop and white balance.
 - **The pattern.** `CfaPattern` gives the `CfaColor` at any position of
   the grid. It is the pattern the samples have. Two Coolpix bodies record one
   that is a row off, as their samples and pictures show, and get the right one.
+- **A tile is lent, not copied.** `CfaPattern` and `BlackLevels` each hold a
+  tile and give it as a slice. They are `Clone` and not `Copy`, and the getters
+  of an image return them by reference. So `mosaic.pattern().colors()` lasts as
+  long as the image, and a larger tile can follow without a break.
 - **The levels are a pair**, as
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md)
   has it:
@@ -277,6 +281,9 @@ Rejected:
 - **Counting those samples as missing.** A sound file would report damage.
 - **Those three bodies' samples shifted to 12 bits.** The halves would be lost,
   and the samples no longer be what the file stores.
+- **A pattern and black levels that are `Copy`**, given by value. A slice of
+  one could not outlive the statement that asked for it. The black levels take
+  152 bytes, copied at each call.
 - **Only the picture, with the pattern shifted to match.** The border is
   lost, and a file that records no rectangle comes whole anyway.
 - **One getter whose value names its source**, for the levels. It would

@@ -156,7 +156,7 @@ impl BalancedMosaic {
         Ok(Self {
             size,
             samples,
-            pattern,
+            pattern: pattern.clone(),
             default_crop: mosaic.default_crop(),
             clip_points,
             damage: mosaic.damage().cloned(),
@@ -186,8 +186,8 @@ impl BalancedMosaic {
 
     /// Which color each sample measured.
     #[must_use]
-    pub fn pattern(&self) -> CfaPattern {
-        self.pattern
+    pub fn pattern(&self) -> &CfaPattern {
+        &self.pattern
     }
 
     /// Where the picture lies in the grid, without the border, before any

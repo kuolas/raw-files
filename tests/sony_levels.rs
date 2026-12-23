@@ -104,8 +104,8 @@ fn the_encrypted_directory_gives_the_black_level_and_the_gains() {
     for at in [AT, 200_001] {
         let mosaic = mosaic(&file(EncryptedBlock::new(at, KEY, &ENTRIES)).build());
         let levels = black([512.0, 513.0, 514.0, 515.0]);
-        assert_eq!(mosaic.recorded_black_levels(), levels, "{at}");
-        assert_eq!(mosaic.black_levels(), levels, "{at}");
+        assert_eq!(mosaic.recorded_black_levels().cloned(), levels, "{at}");
+        assert_eq!(mosaic.black_levels().cloned(), levels, "{at}");
         assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25), "{at}");
         // Sony's own white level is not where the samples clip.
         assert_eq!(mosaic.recorded_white_level(), None, "{at}");
@@ -155,8 +155,8 @@ fn a_dsc_r1s_levels_come_from_its_own_tags() {
             .byte(raw, CFA_PATTERN, &[1, 0, 2, 1]);
     }));
     let levels = black([514.0, 511.0, 512.0, 513.0]);
-    assert_eq!(mosaic.recorded_black_levels(), levels);
-    assert_eq!(mosaic.black_levels(), levels);
+    assert_eq!(mosaic.recorded_black_levels().cloned(), levels);
+    assert_eq!(mosaic.black_levels().cloned(), levels);
     assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25));
 }
 
@@ -268,7 +268,7 @@ fn a_black_level_above_every_sample_is_only_a_recorded_one() {
     assert_eq!(highest.black_levels(), highest.recorded_black_levels());
     let above = at(16384);
     assert_eq!(
-        above.recorded_black_levels(),
+        above.recorded_black_levels().cloned(),
         black([512.0, 512.0, 512.0, 16384.0])
     );
     assert_eq!(above.black_levels(), None);
@@ -315,8 +315,8 @@ fn a_measured_white_level_stands_in_for_one_the_file_does_not_record() {
     assert_eq!(measured.white_level(), Some(16383.0));
     assert_eq!(measured.recorded_white_level(), None);
     let levels = black([512.0, 513.0, 514.0, 515.0]);
-    assert_eq!(measured.black_levels(), levels);
-    assert_eq!(measured.recorded_black_levels(), levels);
+    assert_eq!(measured.black_levels().cloned(), levels);
+    assert_eq!(measured.recorded_black_levels().cloned(), levels);
 
     // A recorded one comes first.
     let recorded = mosaic(&file.build_with(|builder, raw| {

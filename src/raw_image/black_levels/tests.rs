@@ -3,7 +3,7 @@
 use super::*;
 use crate::testing::size;
 
-const fn assert_traits<T: Send + Sync + Copy + 'static>() {}
+const fn assert_traits<T: Send + Sync + Clone + 'static>() {}
 const _: () = assert_traits::<BlackLevels>();
 
 #[test]

@@ -745,7 +745,8 @@ fn the_pattern_is_rows_by_columns_of_exifs_colors() {
             .short(raw, CFA_REPEAT_PATTERN_DIM, &[1, 3])
             .byte(raw, CFA_PATTERN, &[0, 1, 2]);
     });
-    let pattern = mosaic(&wide).pattern();
+    let mosaic_of_three = mosaic(&wide);
+    let pattern = mosaic_of_three.pattern();
     assert_eq!(
         pattern.size(),
         Size {
@@ -792,8 +793,8 @@ fn a_pattern_that_a_body_records_one_row_off_is_the_samples() {
                 .remove(raw, CFA_PATTERN)
                 .byte(raw, CFA_PATTERN, &tag);
         });
-        let pattern = mosaic(&bytes).pattern();
-        assert_eq!(pattern.to_string(), expected, "{model}, {tag:?}");
+        let pattern = mosaic(&bytes).pattern().to_string();
+        assert_eq!(pattern, expected, "{model}, {tag:?}");
     }
     // As wide a tag of another shape is none of theirs.
     let file = RawFile {

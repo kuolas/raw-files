@@ -116,7 +116,7 @@ fn every_sample_goes_by_the_black_of_its_place_and_the_gain_of_its_color() {
     for (colors, expected) in BALANCED {
         let samples = Samples::U16(SAMPLES.to_vec());
         let mut mosaic = Mosaic::new(size(4, 4), samples, 16, pattern(colors)).unwrap();
-        mosaic.set_black_levels(black);
+        mosaic.set_black_levels(black.clone());
         mosaic.set_white_level(1536.0).unwrap();
         let balanced = mosaic.balanced(&white(), &limits()).unwrap();
         assert_eq!(balanced.samples(), expected, "{colors:?}");
@@ -165,8 +165,9 @@ fn tiles_of_any_sides_repeat_over_the_whole_grid() {
     let black = BlackLevels::new(size(6, 4), &levels).unwrap();
     let sides = size(151, 130);
     let samples: Vec<u16> = (0..151 * 130).collect();
-    let mut mosaic = Mosaic::new(sides, Samples::U16(samples.clone()), 16, pattern).unwrap();
-    mosaic.set_black_levels(black);
+    let numbers = Samples::U16(samples.clone());
+    let mut mosaic = Mosaic::new(sides, numbers, 16, pattern.clone()).unwrap();
+    mosaic.set_black_levels(black.clone());
     mosaic.set_white_level(1047.0).unwrap();
     let balanced = mosaic.balanced(&white(), &limits()).unwrap();
     assert_eq!(balanced.samples().len(), samples.len());
@@ -221,7 +222,7 @@ fn a_clip_point_is_the_gain_of_a_color_the_pattern_has() {
 fn a_recorded_level_or_gain_is_never_taken_for_one_to_balance_with() {
     let level = BlackLevels::new(size(1, 1), &[1.0]).unwrap();
     let mut mosaic = bare(size(2, 2), vec![9; 4]);
-    mosaic.set_recorded_black_levels(level);
+    mosaic.set_recorded_black_levels(level.clone());
     mosaic.set_recorded_white_level(17.0).unwrap();
     mosaic.set_white_balance_gains(white()).unwrap();
     let refused = |mosaic: &Mosaic, gains| mosaic.balanced(&gains, &limits()).err();

@@ -25,7 +25,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   colors, and prints as `RGGB`.
 - `BlackLevels` gives the black level of any place of a mosaic. It takes a
   tile of levels, as `CfaPattern` takes one of colors. They are `f32`,
-  finite and not below zero.
+  finite and not below zero. A mosaic lends both, and neither is `Copy`, since
+  a larger tile may follow.
 - `WhiteBalanceGains` holds the gain of each color, which makes white come
   out white. `CameraSettings::white_balance` stays the camera's setting.
 - `RawDamage` says how many samples of a raw image did not decode soundly,

@@ -34,15 +34,17 @@ const ONE_ROW_OFF: [Row; 2] = [
     ),
 ];
 
-/// The pattern of the samples of a file whose Model is `model` and whose tag
-/// gives `recorded`. It is `recorded`, unless both are those of a body whose tag
-/// is wrong: a tag that a program has put right is left as it is.
-pub(in crate::formats) fn of_samples(model: Option<&str>, recorded: CfaPattern) -> CfaPattern {
+/// The pattern of the samples of a file whose Model is `model`, where it is not
+/// `recorded`, the one its tag gives. `None` unless both are those of a body
+/// whose tag is wrong: a tag that a program has put right is left as it is.
+pub(in crate::formats) fn of_samples(
+    model: Option<&str>,
+    recorded: &CfaPattern,
+) -> Option<CfaPattern> {
     ONE_ROW_OFF
         .iter()
         .find(|(body, tag, _)| {
             model == Some(body) && recorded.size() == TILE && recorded.colors() == tag
         })
         .and_then(|(_, _, samples)| CfaPattern::new(TILE, samples).ok())
-        .unwrap_or(recorded)
 }
