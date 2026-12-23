@@ -567,6 +567,11 @@ pub(crate) const RAW: &[SampleRaw] = &[
             damage: None,
         }),
     },
+    // raw.pixls.us 2227
+    SampleRaw {
+        file: "nikon-d4s-12bit-small.nef",
+        raw: Raw::Unsupported(NIKON_SMALL),
+    },
     // raw.pixls.us 4724
     SampleRaw {
         file: "nikon-d6-12bit-uncompressed.nef",

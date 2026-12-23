@@ -9,8 +9,8 @@ use raw_files::Orientation;
 
 use crate::support::samples::{Jpeg, Rgb8, Sample};
 
-// Real files, downloaded: 46 NEF files of raw.pixls.us, all CC0, the
-// three of the Z 9, one per compression mode, and 43 files of 33 other
+// Real files, downloaded: 47 NEF files of raw.pixls.us, all CC0, the
+// three of the Z 9, one per compression mode, and 44 files of 33 other
 // Nikon bodies. They are listed with their hashes in `tests/samples.tsv`;
 // `scripts/fetch-samples.sh` downloads them. They are too large to commit,
 // so a test whose file is absent says so and passes: the suite runs
@@ -1334,6 +1334,39 @@ pub(crate) const OTHER_SAMPLES: &[Sample] = &[
                 height: 3280,
                 offset: 1_058_816,
                 len: 989_412,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // D4S, 12-bit small raw (raw.pixls.us 2227)
+    Sample {
+        file: "nikon-d4s-12bit-small.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 184_268,
+            },
+            Jpeg {
+                width: 640,
+                height: 424,
+                offset: 44_136,
+                len: 140_112,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1620,
+                height: 1080,
+                offset: 242_688,
+                len: 871_884,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 2464,
+                height: 1640,
+                offset: 1_114_624,
+                len: 336_866,
                 after_eoi: 0,
             },
         ],
