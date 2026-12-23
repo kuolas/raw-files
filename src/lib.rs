@@ -5,7 +5,7 @@
 //! raw-files reads Nikon NEF and Sony ARW raw files, and the JPEG and TIFF
 //! pictures cameras write. It gives their previews, their metadata and where
 //! the camera focused. Of the raw sensor data, it decodes Nikon's
-//! compressed NEF, lossless and lossy, Sony's lossy compressed ARW, and the
+//! compressed NEF and Sony's compressed ARW, lossless and lossy, and the
 //! uncompressed samples of Nikon's DSLRs and Z bodies and of Sony's cameras,
 //! and no other layout yet. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
@@ -599,6 +599,11 @@ mod jpeg_builder;
 #[allow(dead_code)]
 #[path = "../tests/support/jpeg_stub.rs"]
 mod jpeg_stub;
+// The writer of lossless JPEG streams, shared in the same way.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../tests/support/lossless_jpeg.rs"]
+mod lossless_jpeg;
 // The TIFF fixture builder lives with the integration tests and is shared
 // with the unit tests: compiled into each test build, never into the
 // library. Each side uses only part of it.

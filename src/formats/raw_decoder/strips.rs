@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Where raw data stored in strips lies in the file.
+//! Where raw data stored in strips or in tiles lies in the file.
 
 use std::io::{Read, Seek};
 
 use super::RawDirectory;
-use crate::containers::tiff::tags::{STRIP_BYTE_COUNTS, STRIP_OFFSETS};
+use crate::containers::tiff::tags::{
+    STRIP_BYTE_COUNTS, STRIP_OFFSETS, TILE_BYTE_COUNTS, TILE_OFFSETS,
+};
 use crate::error::{Error, Result};
 use crate::io::{Source, within};
 
-/// One strip: some of the raw data's bytes, in one piece.
+/// One strip or one tile: some of the raw data's bytes, in one piece.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::formats) struct Strip {
     /// Where its first byte is, from the start of the file.
@@ -18,8 +20,8 @@ pub(in crate::formats) struct Strip {
     pub(in crate::formats) len: u64,
 }
 
-/// The strips of raw data, in the order of their rows. There is at least
-/// one, and each lies inside the file.
+/// The strips of raw data, in the order of their rows, or its tiles, in rows
+/// from the top. There is at least one, and each lies inside the file.
 ///
 /// Each strip has its own offset, and nothing says that they follow one
 /// another in the file. Two may even overlap in a file made to attack the
@@ -50,23 +52,45 @@ impl Strips {
         src: &mut Source<R>,
         raw: &RawDirectory,
     ) -> Result<Self> {
+        Self::read_lists(src, raw, "strip", [STRIP_OFFSETS, STRIP_BYTE_COUNTS])
+    }
+
+    /// The tiles that the TileOffsets and TileByteCounts of `raw` give, each
+    /// checked against the length of the file in `src`.
+    ///
+    /// # Errors
+    ///
+    /// As for [`read`](Self::read).
+    pub(in crate::formats) fn read_tiles<R: Read + Seek>(
+        src: &mut Source<R>,
+        raw: &RawDirectory,
+    ) -> Result<Self> {
+        Self::read_lists(src, raw, "tile", [TILE_OFFSETS, TILE_BYTE_COUNTS])
+    }
+
+    /// [`read`](Self::read), by the tags that hold the two lists. `part` is
+    /// what an error calls one of the parts.
+    fn read_lists<R: Read + Seek>(
+        src: &mut Source<R>,
+        raw: &RawDirectory,
+        part: &str,
+        [offsets, lengths]: [u16; 2],
+    ) -> Result<Self> {
         let ifd = &raw.ifd;
-        let malformed = |message| Error::malformed(message, ifd.offset());
+        let malformed = |message: String| Error::malformed(message, ifd.offset());
         let count = |tag| ifd.entry(tag).map(|entry| entry.count());
         // Compared before either is read, so that a list that cannot be
         // right costs no read.
-        if count(STRIP_OFFSETS) != count(STRIP_BYTE_COUNTS) {
-            return Err(malformed(
-                "the raw data's lists of strip offsets and byte counts differ in length",
-            ));
+        if count(offsets) != count(lengths) {
+            return Err(malformed(format!(
+                "the raw data's lists of {part} offsets and byte counts differ in length"
+            )));
         }
-        let missing = "the raw data has no list of strips";
-        let offsets = ifd.u32s(src, STRIP_OFFSETS)?;
-        let offsets = offsets.ok_or_else(|| malformed(missing))?;
-        let lengths = ifd.u32s(src, STRIP_BYTE_COUNTS)?;
-        let lengths = lengths.ok_or_else(|| malformed(missing))?;
+        let missing = || malformed(format!("the raw data has no list of {part}s"));
+        let offsets = ifd.u32s(src, offsets)?.ok_or_else(missing)?;
+        let lengths = ifd.u32s(src, lengths)?.ok_or_else(missing)?;
         if offsets.is_empty() {
-            return Err(malformed(missing));
+            return Err(missing());
         }
         let mut strips = Vec::with_capacity(offsets.len());
         let mut total: u64 = 0;
@@ -79,7 +103,7 @@ impl Strips {
                 .map(|offset| Strip { offset, len });
             strips.push(strip.ok_or_else(|| {
                 Error::malformed(
-                    "a strip of the raw data runs past the end of the file",
+                    format!("a {part} of the raw data runs past the end of the file"),
                     ifd.block().at(offset).unwrap_or(ifd.offset()),
                 )
             })?);
@@ -90,14 +114,12 @@ impl Strips {
     }
 
     /// Checks that each strip holds whole rows of `row` bytes, which is not
-    /// zero, and that the strips of `raw` together take no more bytes than
-    /// the file in `src` has.
+    /// zero, and [`check_overlap`](Self::check_overlap).
     ///
     /// # Errors
     ///
     /// `Malformed` when a strip does not hold whole rows, at the strip's
-    /// offset, or when the strips take more bytes than the file has, which
-    /// only strips that overlap can, at the directory's.
+    /// offset, and as for [`check_overlap`](Self::check_overlap).
     pub(in crate::formats) fn check_rows<R: Read + Seek>(
         &self,
         src: &Source<R>,
@@ -110,16 +132,32 @@ impl Strips {
                 strip.offset,
             ));
         }
+        self.check_overlap(src, raw)
+    }
+
+    /// Checks that the strips or tiles of `raw` together take no more bytes
+    /// than the file in `src` has, so that reading them all reads no more.
+    ///
+    /// # Errors
+    ///
+    /// `Malformed`, at the directory's offset, when they take more, which only
+    /// those that overlap can.
+    pub(in crate::formats) fn check_overlap<R: Read + Seek>(
+        &self,
+        src: &Source<R>,
+        raw: &RawDirectory,
+    ) -> Result<()> {
         if self.len > src.len() {
             return Err(Error::malformed(
-                "the strips of the raw data take more bytes than the file has",
+                "the parts of the raw data overlap: they take more bytes than the file has",
                 raw.ifd.offset(),
             ));
         }
         Ok(())
     }
 
-    /// The strips, in the order of their rows.
+    /// The strips, in the order of their rows, or the tiles, in rows from the
+    /// top.
     pub(in crate::formats) fn iter(&self) -> impl Iterator<Item = Strip> {
         self.strips.iter().copied()
     }

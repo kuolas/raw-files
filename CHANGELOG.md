@@ -86,6 +86,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   ColorBalance. The D1's mosaic has none: its picture was not made with the
   numbers it records. The Coolpix cameras' uncompressed raw data stays
   `Unsupported`.
+- `CameraFile::read_raw_image` decodes Sony's lossless compressed raw data at
+  its full size, which 13 of Sony's bodies are known to write, the ILCE-1 the
+  first. The image
+  leaves out what the tiles hold past the raw data. A damaged tile costs its
+  own samples, and the image's damage counts them. The medium and small sizes
+  stay `Unsupported`.
 - `Limits::with_max_raw_image_bytes` caps the bytes that the samples of a
   decoded raw image take, 512 MiB by default. `max_raw_image_bytes` reads
   the cap back. `Mosaic::balanced` takes the limits as an argument, and holds

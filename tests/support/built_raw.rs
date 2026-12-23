@@ -44,7 +44,10 @@ pub const PHOTOMETRIC_INTERPRETATION: u16 = 0x0106;
 pub const STRIP_OFFSETS: u16 = 0x0111;
 pub const SAMPLES_PER_PIXEL: u16 = 0x0115;
 pub const STRIP_BYTE_COUNTS: u16 = 0x0117;
+pub const TILE_WIDTH: u16 = 0x0142;
+pub const TILE_LENGTH: u16 = 0x0143;
 pub const TILE_OFFSETS: u16 = 0x0144;
+pub const TILE_BYTE_COUNTS: u16 = 0x0145;
 pub const BITS_PER_SAMPLE: u16 = 0x0102;
 pub const IMAGE_WIDTH: u16 = 0x0100;
 pub const IMAGE_LENGTH: u16 = 0x0101;
@@ -91,6 +94,10 @@ pub struct RawFile {
     pub iso: Option<u16>,
     /// Compression, where the fields above do not say it.
     pub compression: Option<u16>,
+    /// The size of the raw data in lossless tiles, as Sony records it. With
+    /// it, the strips are the tiles, in rows from the top, and `size` is that
+    /// of whole ones.
+    pub in_tiles: Option<(u32, u32)>,
 }
 
 impl RawFile {
@@ -109,6 +116,7 @@ impl RawFile {
             knots: None,
             iso: None,
             compression: None,
+            in_tiles: None,
         }
     }
 
@@ -143,6 +151,7 @@ impl RawFile {
             knots: None,
             iso: None,
             compression: None,
+            in_tiles: None,
         }
     }
 
@@ -152,6 +161,16 @@ impl RawFile {
         Self {
             knots: Some(knots),
             ..Self::sony(size, vec![strip])
+        }
+    }
+
+    /// A Sony file of raw data of `size` in `tiles` of lossless JPEG.
+    pub fn sony_lossless(size: (u32, u32), tiles: Vec<Vec<u8>>) -> Self {
+        let whole = |side: u32| side.next_multiple_of(512);
+        Self {
+            in_tiles: Some(size),
+            compression: Some(7),
+            ..Self::sony((whole(size.0), whole(size.1)), tiles)
         }
     }
 
@@ -250,11 +269,25 @@ impl RawFile {
             .short(raw, BITS_PER_SAMPLE, &[self.bits])
             .short(raw, COMPRESSION, &[compression])
             .short(raw, PHOTOMETRIC_INTERPRETATION, &[32803])
-            .long(raw, STRIP_OFFSETS, &offsets)
             .short(raw, SAMPLES_PER_PIXEL, &[1])
-            .long(raw, STRIP_BYTE_COUNTS, &lengths)
             .short(raw, CFA_REPEAT_PATTERN_DIM, &[2, 2])
             .byte(raw, CFA_PATTERN, &[0, 1, 1, 2]);
+        if let Some((width, height)) = self.in_tiles {
+            // Beside the tiles, one strip that is all of them, as in Sony's
+            // files.
+            builder
+                .long(raw, STRIP_OFFSETS, &offsets[..1])
+                .long(raw, STRIP_BYTE_COUNTS, &[lengths.iter().sum()])
+                .short(raw, TILE_WIDTH, &[512])
+                .short(raw, TILE_LENGTH, &[512])
+                .long(raw, TILE_OFFSETS, &offsets)
+                .long(raw, TILE_BYTE_COUNTS, &lengths)
+                .long(raw, RAW_IMAGE_SIZE, &[width, height]);
+        } else {
+            builder
+                .long(raw, STRIP_OFFSETS, &offsets)
+                .long(raw, STRIP_BYTE_COUNTS, &lengths);
+        }
         if let Some(knots) = &self.knots {
             builder.short(raw, TONE_CURVE, knots);
         }

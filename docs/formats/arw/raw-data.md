@@ -37,13 +37,19 @@ means "the data decode consistently with the description" (all bytes
 consumed, values in range, neighboring same-color pixels close), not
 "bit-exact".
 
-**What was decoded.** raw-files decodes three layouts: the
-[uncompressed data](#uncompressed-data) in 16-bit words of 39 files, the
-SR2 among them, the [cRAW](#craw-compression-32767-one-byte-per-pixel)
-of 115 and the [12-bit packed](#12-bit-packed) samples of two. I compared every sample with what LibRaw 0.22.3's
-`unprocessed_raw` writes for the same file, run by hand as a program, on
-22 and 23 December 2026. All are equal. No other layout's output was
-compared with another decoder's.
+**What was decoded.** raw-files decodes four layouts:
+
+- the [uncompressed data](#uncompressed-data) in 16-bit words of 39 files,
+  the SR2 among them;
+- the [cRAW](#craw-compression-32767-one-byte-per-pixel) of 115;
+- the [12-bit packed](#12-bit-packed) samples of two;
+- the [lossless Bayer tiles](#bayer-tiles) of 19.
+
+I compared every sample with what LibRaw 0.22.3's `unprocessed_raw` writes
+for the same file, run by hand as a program, on 22 and 23 December 2026. All
+are equal. LibRaw's output for the tiles is larger than the image
+([Real image size](#real-image-size)). No other layout's output was compared
+with another decoder's.
 
 **What was counted.** On 22 December 2026 I read every file of the
 raw.pixls.us collection in Sony's formats: 206 ARW files, one SR2, one SRF
@@ -54,7 +60,9 @@ header of every tile. "The 209 files" below are
 these. On the same day I read every sample of the 39 files of 16-bit words
 and of the two 12-bit packed ones, to see where they clip. On 23 December I
 read every block of the 115 cRAW files, 179 million of them, with a script
-written from this page and kept outside the repository.
+written from this page and kept outside the repository. On the same day I read
+the headers of every tile of the 38 lossless files, and decoded the 19 Bayer
+ones with a program of my own, written from T.81 apart from raw-files.
 
 **Offsets, formulas and constants taken from implementation source code must
 be checked against that source and against sample files before they are
@@ -597,21 +605,25 @@ data should return the plain lookup.
 - **Raw IFD.** Photometric 32803, SamplesPerPixel 1, BitsPerSample 14,
   TileWidth and TileLength 512. [3][12][18] **[S]**, **[F]**
 - **Each tile is a complete lossless JPEG** (SOI, SOF3, DHT, SOS, …, EOI,
-  in that order in every tile of the seven lossless samples **[F]**)
+  in that order in every tile of the 38 lossless files **[F]**)
   whose frame is **256 wide by 256 high with 4 components**, precision 14,
   predictor (Ss) 1 and point transform 0. Every tile of the 19 files says
-  so, the file whose BitsPerSample is 12 included. **[F]** There is no
-  restart interval on the first and last tiles of files 4466, 6929, 6736
-  and 8848. **[F]** rawspeed's tiled decoder accepts only predictor 1 [15]
-  **[S]**.
+  so, the file whose BitsPerSample is 12 included. **[F]** Every sampling
+  factor is 1, and there is no restart interval. **[F]** rawspeed's tiled
+  decoder accepts only predictor 1 [15] **[S]**.
 - **Component mapping.** One JPEG sample position is one 2×2 CFA quad:
   component 0 goes to (2y, 2x), 1 to (2y, 2x+1), 2 to (2y+1, 2x) and 3 to
   (2y+1, 2x+1). LibRaw, rawspeed and rawler agree. [8][12][18] **[S]** With
   predictor 1 each component predicts from the same component one quad to
-  the left, so from the same-color pixel two columns left; T.81's usual
-  rules for the first line and the first column presumably apply. **[I]**
+  the left, so from the same-color pixel two columns left. The first quad of
+  a tile is told from 8192, half the range, and the first of each later row
+  from the one above it, as T.81 has it (H.1.2.1). Read so, every tile of the
+  19 files ends in fewer than eight 1-bits right before its EOI, and no sample
+  is above 14 bits. **[F]**
 - **The Huffman tables are in each tile** (DHT), so nothing has to be
-  brought from outside. [8][12] **[S]**
+  brought from outside. [8][12] **[S]** The 19 Bayer files have one table for
+  the four components, in destination 0, with codes of up to 10 bits for the
+  categories 0 to 14. **[F]**
 - **Tile count.** ⌈W/512⌉ · ⌈H/512⌉ in each of the 38 lossless files, from
   24 tiles to 247. **[F]** rawspeed and
   rawler check it; LibRaw does not. [12][18] **[S]**
@@ -1019,6 +1031,10 @@ what a raw decoder needs.
   | 16376 | 1: ILCE-7RM2 (1311) | 12 | none |
   | 16368 | 1: DSC-R1 (3221) | 14 | none |
 
+  Of the 19 files of lossless Bayer tiles, 10 have 50 or more samples there.
+  They are at 16383, and at 16380 in the one whose BitsPerSample is 12
+  (8021). Both are what 0xC61D says. **[F]**
+
   Five files of my ILCE-7M2, which writes no 0xC61D, clip too. The three of
   14 bits do at 16383. The two of 12 bits do at 16380 and at 16376. **[F]**
 - **Samples above 15360 still measure light.** No file has more samples at
@@ -1275,14 +1291,15 @@ checklist ([../nef/raw-data.md](../nef/raw-data.md)) applies as well.
 7. **Tone curve.** Mask each knot to 12 bits, build the table in `u32`,
    reject or flag decreasing knots, and index only with values below the
    table length.
-8. **Lossless tiles.** Tile width and height non-zero and even; offsets
+8. **Lossless tiles.** Tiles of 512 by 512, the one size files have; offsets
    and counts arrays of equal length; tile count equal to
-   ⌈W/tw⌉·⌈H/th⌉, checked by division; `tileX · tw` in 64 bits; every tile
-   inside the file and no two overlapping; **no assumption that offsets
-   ascend** (they do not, file 4466 **[F]**); each frame's size, components,
-   precision (≤ 16) and predictor checked against the tile; output clipped
-   to the raster; a per-tile size cap; a bit reader that errors at the end
-   of the tile instead of reading ahead. LibRaw overran the raster in 2024
+   ⌈W/512⌉·⌈H/512⌉; every tile inside the file, and all together no longer
+   than it, which bounds what tiles that overlap can cost; **no assumption
+   that offsets ascend** (they do not, file 4466 **[F]**); each frame's size,
+   components, precision and predictor checked against the tile; output
+   clipped to the raster; a per-tile size cap; a table of codes built only
+   when the scan names it; a bit reader that ends with the tile instead of
+   reading ahead. LibRaw overran the raster in 2024
    and its YCC reader over-read in 2026; rawler slices tile buffers
    unchecked. [18][37] **[S]**
 9. **YCbCr M/S.** Subsampling 2×2 or 2×1 only; the SOF3 sampling factors

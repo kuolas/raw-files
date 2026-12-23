@@ -4,7 +4,7 @@
 //! `every_sony_samples_raw_data_reads_or_is_refused` checks them.
 
 use crate::support::samples::refusals::{
-    ARW_1, ARW_6, DSLR_A100, ENCRYPTED, FOUR_SAMPLES, SONY_LOSSLESS, SONY_LOSSLESS_YCBCR,
+    ARW_1, ARW_6, DSLR_A100, ENCRYPTED, FOUR_SAMPLES, SONY_LOSSLESS_YCBCR,
 };
 use crate::support::samples::{Raw, SampleMosaic, SampleRaw};
 
@@ -276,7 +276,18 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 4466
     SampleRaw {
         file: "sony-ilce-1-lossless.arw",
-        raw: Raw::Unsupported(SONY_LOSSLESS),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (8664, 5784),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([12, 12, 8640, 5760]),
+            black_levels: Some(([512.0, 512.0, 512.0, 512.0], [512.0, 512.0, 512.0, 512.0])),
+            white_level: Some((16383.0, 16383.0)),
+            measured: None,
+            gains: Some([2.3671875, 1.0, 1.6308594]),
+            hash: 0x674b_634e_8cbd_0370,
+            damage: None,
+        }),
     },
     // raw.pixls.us 5418
     SampleRaw {
@@ -329,12 +340,34 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 6736
     SampleRaw {
         file: "sony-ilce-6700-lossless.arw",
-        raw: Raw::Unsupported(SONY_LOSSLESS),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6244, 4168),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([26, 20, 6192, 4128]),
+            black_levels: Some(([512.0, 512.0, 512.0, 512.0], [512.0, 512.0, 512.0, 512.0])),
+            white_level: Some((16383.0, 16383.0)),
+            measured: None,
+            gains: Some([2.4482422, 1.0, 1.7089844]),
+            hash: 0xc5ac_e816_5b75_fea5,
+            damage: None,
+        }),
     },
     // raw.pixls.us 6929
     SampleRaw {
         file: "sony-ilce-7m4-lossless-l.arw",
-        raw: Raw::Unsupported(SONY_LOSSLESS),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (7032, 4688),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([12, 8, 7008, 4672]),
+            black_levels: Some(([512.0, 512.0, 512.0, 512.0], [512.0, 512.0, 512.0, 512.0])),
+            white_level: Some((16383.0, 16383.0)),
+            measured: None,
+            gains: Some([2.368164, 1.0, 1.7578125]),
+            hash: 0xf0af_1582_feef_d9f9,
+            damage: None,
+        }),
     },
     // raw.pixls.us 6930
     SampleRaw {
@@ -428,7 +461,18 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 8848
     SampleRaw {
         file: "sony-ilce-7m5-lossless-apsc.arw",
-        raw: Raw::Unsupported(SONY_LOSSLESS),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4632, 3088),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([12, 8, 4608, 3072]),
+            black_levels: Some(([512.0, 512.0, 512.0, 512.0], [512.0, 512.0, 512.0, 512.0])),
+            white_level: Some((16383.0, 16383.0)),
+            measured: None,
+            gains: Some([2.8271484, 1.0, 1.3203125]),
+            hash: 0xd3ce_6bec_55ab_e9c0,
+            damage: None,
+        }),
     },
     // raw.pixls.us 8849
     SampleRaw {

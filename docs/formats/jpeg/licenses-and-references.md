@@ -22,8 +22,9 @@ Claims carry the confidence tags of the JPEG notes
 | Multi-Picture Format: CIPA DC-007 | CIPA DC-007-Translation-2026 (its revision history lists 2009, 2021 and 2025) | Free from CIPA, through the same download form. [5] | P |
 
 These standards describe the container and the metadata. raw-files
-decodes no JPEG image data, so the coding processes of T.81 and any
-patents on them do not concern it. [I] What a maker puts in its
+decodes the image data of no picture or preview. The one coding process of
+T.81 it reads is the lossless one with Huffman codes, for Sony's lossless raw
+data. T.81 is of 1992, so any patents on it have expired. [I] What a maker puts in its
 MakerNote is not in any standard; the NEF and ARW notes cover it.
 
 ## 2. Other projects

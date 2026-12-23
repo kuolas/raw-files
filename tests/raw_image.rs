@@ -164,7 +164,7 @@ fn a_sony_layout_that_is_not_decoded_is_refused_by_its_name() {
         });
         assert_unsupported(&bytes, name);
     }
-    // Four samples a pixel, and tiles of one or of three.
+    // Four samples a pixel, and tiles of three samples and of one of YCbCr.
     for (compression, photometric, samples, name) in [
         (
             1,
@@ -172,7 +172,6 @@ fn a_sony_layout_that_is_not_decoded_is_refused_by_its_name() {
             4,
             "four samples a pixel, merged from several shots",
         ),
-        (7, 32803, 1, "compressed as lossless JPEG tiles"),
         (7, 6, 3, "a YCbCr raw in lossless JPEG tiles"),
         (7, 6, 1, "in a layout raw-files does not know"),
     ] {

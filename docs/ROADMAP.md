@@ -297,6 +297,7 @@ layouts so far:
 
 - Nikon's compressed raw, lossless and lossy;
 - Sony's lossy compressed raw;
+- Sony's lossless compressed raw at its full size;
 - samples of 14 bits in 16-bit words: the uncompressed raw of many Nikon
   DSLRs and Sony bodies, and the DSC-R1's SR2;
 - packed samples of 12 and 14 bits: the other uncompressed raw of Nikon's
@@ -307,8 +308,7 @@ itself: the black level removed, scaled to white, and the colors balanced.
 
 It will also give:
 
-- **The other layouts**: Sony's lossless tiles, the first ARW files' and
-  the Coolpix cameras'.
+- **The other layouts**: the first ARW files' and the Coolpix cameras'.
 - **The levels of more bodies whose files record none**, Nikon's and
   Sony's.
 - **Nikon's small raw and Sony's lossless medium and small raws as

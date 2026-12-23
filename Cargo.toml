@@ -25,6 +25,7 @@ include = [
     # are not published.
     "/tests/support/jpeg_builder.rs",
     "/tests/support/jpeg_stub.rs",
+    "/tests/support/lossless_jpeg.rs",
     "/tests/support/tiff_builder.rs",
     "/tests/support/tiff_picture.rs",
     "/LICENSE",

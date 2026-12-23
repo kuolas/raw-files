@@ -416,11 +416,12 @@ A12. **Lossless tiles: count, geometry and order (when relevant).** Require
      **[F]** So never
      assume tile i + 1 follows tile i, never derive a tile's length from
      the next offset, and stop at EOI inside the tile's own range. Check
-     every range is inside the file and that ranges do not overlap. The
+     every range is inside the file, and that the ranges together are no
+     longer than it: ranges that overlap cost no more than that. The
      image size is rounded up to whole tiles (8704×6144 against a usable
      area of 8664×5784 in file 4466) **[F]**: clip output to the raster.
-     Compute tile positions in `u64`, and make the bit reader return an
-     error at the end of the tile instead of reading ahead. The Huffman
+     Compute tile positions in `u64`, and make the bit reader stop at the
+     end of the tile instead of reading ahead. The Huffman
      tables come from each tile, so the DHT parsing class applies.
      Evidence: rawspeed 0953acf8, 8d37641f; LibRaw 17f1683, 4e265f1,
      issue #792; CVE-2026-5318, CVE-2026-20911.
