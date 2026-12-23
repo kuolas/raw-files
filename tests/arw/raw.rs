@@ -151,6 +151,11 @@ pub(crate) const RAW: &[SampleRaw] = &[
         file: "sony-dslr-a200.arw",
         raw: Raw::Unsupported(ARW_1),
     },
+    // raw.pixls.us 2497
+    SampleRaw {
+        file: "sony-dslr-a390.arw",
+        raw: Raw::Unsupported(ARW_1),
+    },
     // raw.pixls.us 2346
     SampleRaw {
         file: "sony-dslr-a100.arw",

@@ -25,7 +25,7 @@ where. What a file shows is tagged **[F]**.
 
 | Topic | Checked against sample files | Where |
 |---|---|---|
-| The container and the previews | The 38 files of the CI set; the tests check every file's previews | [container-and-previews.md](container-and-previews.md); the files: [test-data.md, section 2.1](test-data.md#21-the-ci-set) |
+| The container and the previews | The 39 files of the CI set; the tests check every file's previews | [container-and-previews.md](container-and-previews.md); the files: [test-data.md, section 2.1](test-data.md#21-the-ci-set) |
 | The MakerNote's layouts | The CI set, and five Sony camera JPEGs | [makernote-and-metadata.md, section 1](makernote-and-metadata.md#1-finding-the-makernote); the JPEGs: [JPEG test data, section 2](../jpeg/test-data.md#2-the-sample-files) |
 | The MakerNote in a camera JPEG | The five Sony camera JPEGs | [makernote-and-metadata.md, "In a JPEG file"](makernote-and-metadata.md#in-a-jpeg-file); the files: [JPEG test data, section 2](../jpeg/test-data.md#2-the-sample-files) |
 | The orientation, capture time, camera, sizes and lens | The CI set | [makernote-and-metadata.md, sections 9.1 to 9.5](makernote-and-metadata.md#9-viewer-metadata); the files: [test-data.md, section 2.1](test-data.md#21-the-ci-set) |

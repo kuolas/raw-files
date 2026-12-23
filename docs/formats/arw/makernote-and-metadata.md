@@ -152,7 +152,7 @@ anywhere, so a Sony check keyed on Make alone rejects a Sony-built file.
   offset 0 in every sample. In file 2346 the A100's MinoltaMakerNote offset
   (0xB028) is 1612, and a Minolta IFD parses at file offset 1612. [S][3][F]
   Anything that moves the MakerNote without fixing its offsets breaks them.
-- **Byte order.** All 38 samples are little-endian (`II`), and the MakerNote
+- **Byte order.** All 39 samples are little-endian (`II`), and the MakerNote
   uses the file's order. [F] The DSLR-A100 JPEG is big-endian, and its
   MakerNote follows the file's order too: its 28 entries read only in
   big-endian order. [F] Inner blocks with a fixed order are noted where
@@ -316,7 +316,7 @@ Four bytes. ExifTool's names, and the versions seen in the samples: [S][1][F]
 | 1 0 0 0 | SR2 | DSC-R1 (file 3221) |
 | 2 0 0 0 | ARW 1.0 | DSLR-A100 (2346) |
 | 3 0 0 0 | ARW 2.0 | DSLR-A200 (2271), DSLR-A700 (2521) |
-| 3 1 0 0 | ARW 2.1 | DSLR-A900 (5858) |
+| 3 1 0 0 | ARW 2.1 | DSLR-A900 (5858), DSLR-A390 (2497) |
 | 3 2 0 0 | ARW 2.2 | NEX-5 (1457), SLT-A55V (964) |
 | 3 3 0 0 | ARW 2.3 | DSC-RX100 (5811), Hasselblad Lunar (4051) |
 | 3 3 1 0 | ARW 2.3.1 | SLT-A99V firmware 1.02 (3751), ILCE-7S (1582), ILCE-7RM2 (1310, 1311) |
@@ -999,8 +999,8 @@ level, a color matrix) live in an encrypted IFD reached from IFD0.
      files [F];
    - 0x7250 MRWInfo in ExifTool, which decodes it as a Minolta MRW block when
      its first four bytes are not all zero [S]. It is in the SR2Private IFD of
-     every ARW sample from the A200 to the ILCE-7M5 (32 files). On the A200,
-     A700 and A900 (2271, 2521, 5858) it is 5120 SHORTs holding an MRW block
+     every ARW sample from the A200 to the ILCE-7M5. On the A200, A390,
+     A700 and A900 (2271, 2497, 2521, 5858) it is 5120 SHORTs holding an MRW block
      that starts `00 4D 52 49` (`\0MRI`); on the NEX-5 and SLT-A55 (1457, 964)
      the same 5120 SHORTs are all zero; from the RX100 and A99 (5811, 3751) on
      it is 18,432 SHORTs of data of unknown meaning (in file 1542, at 110,984,
@@ -1865,8 +1865,8 @@ version **[F]**: `ILCE-7M4 v2.00`, `SLT-A55V v1.10`, `DSLR-A700 v04`,
 file carries an editor's name. The MakerNote holds no firmware version
 in a plain tag.
 
-**MakerNote values past the declared length.** On the A200, A700 and
-A900 (files 2271, 2521, 5858) the values of five MakerNote tags run past
+**MakerNote values past the declared length.** On the A200, A390, A700 and
+A900 (files 2271, 2497, 2521, 5858) the values of five MakerNote tags run past
 the MakerNote's declared length: 0x2003 straddles its end, and 0xB020,
 0xB02A, 0xB02B and 0xB02C lie wholly past it, ending 18 to 62 bytes
 after it **[F]**. A reader that reads only values inside the MakerNote
@@ -3552,6 +3552,9 @@ checked files is in [test-data.md](test-data.md#files-checked).
 - file 2346: Sony DSLR-A100, compressed (3:2) —
   https://raw.pixls.us/getfile.php/2346/nice/Sony%20-%20DSLR-A100%20-%20compressed%20(3:2).ARW
   SHA-256 `4df7981ac4baec9648b4f106751ea4b09a6e27bc70a15f8ef09bec051fec362d`
+- file 2497: Sony DSLR-A390, 12bit 12bit compressed (3:2) —
+  https://raw.pixls.us/getfile.php/2497/nice/Sony%20-%20DSLR-A390%20-%2012bit%2012bit%20compressed%20(3:2).ARW
+  SHA-256 `6a4b2d1eea77993d3a37d8aeb4b6a14523f372354b1aaa00e3d0bd4e2da695a6`
 - file 2521: Sony DSLR-A700, 8bit 8bit compressed (3:2) —
   https://raw.pixls.us/getfile.php/2521/nice/Sony%20-%20DSLR-A700%20-%208bit%208bit%20compressed%20(3:2).ARW
   SHA-256 `3159e28892bf0771d01525cd4b6190f9c15bbb19fa2fab6d2515ced0594e8f40`

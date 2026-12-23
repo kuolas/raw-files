@@ -77,7 +77,7 @@ The files CI downloads are listed in
 [`tests/samples.tsv`](../../../tests/samples.tsv), the source of truth for
 their names, hashes, licenses and URLs; `scripts/fetch-samples.sh`
 downloads them and checks each hash, and the tests in `tests/arw/` read
-them. The set is every file of [Files checked](#files-checked): 37 in the
+them. The set is every file of [Files checked](#files-checked): 38 in the
 normal tier, and the ARQ (file 3255) in the large tier, which the script
 fetches only with `RAW_FILES_LARGE=1`.
 
@@ -127,6 +127,7 @@ compared only where that tag exists):
 | 1582 | ILCE-7S | FocusMode 0 | none: manual focus, and no FocusLocation either |
 | 2271 | DSLR-A200 | no focus tag read | none: no FocusLocation; a point number in CameraInfo only |
 | 2346 | DSLR-A100 | no focus tag read | none: no FocusLocation; only the Minolta block, which is not read |
+| 2497 | DSLR-A390 | no focus tag read | none: no FocusLocation; a point number in CameraInfo only |
 | 2521 | DSLR-A700 | no focus tag read | none: no FocusLocation; a point number in CameraInfo only |
 | 3012 | DSC-RX100M6 | FocusLocation `[3648, 3648, 1824, 1824]`; FocusMode 4 | frame 3648 × 3648, center (1824, 1824), area none |
 | 3015 | DSC-RX100M6 | FocusLocation `[5472, 3080, 2736, 936]`; FocusMode 4 | frame 5472 × 3080, center (2736, 936), area none |
@@ -166,6 +167,7 @@ File 968 joined the set on 8 December 2026. The same script read it
 that day, and exiv2 0.28.9, run as a reader to compare with, also
 reported manual focus. File 8021 joined it on 23 December 2026. ExifTool
 13.55, run as a reader, gives it the values of file 6736, with FocusMode 2.
+File 2497 joined it on the same day. It records none of these tags.
 
 ### 2.3 The camera settings of each file
 
@@ -379,7 +381,7 @@ names `3 3 1 0` ARW 2.3.1, and so on. "Why" says what the file exercises.
 | `1 0 0 0` (SR2) | DSC-R1 | 3221 | SR2 keystream with a key other than the usual one; big-endian 14-bit raw in a little-endian file; GRBG pattern |
 | `2 0 0 0` (1.0) | DSLR-A100 | 2346 | `SONY DSC` MakerNote header; 0x014A as a data pointer; Minolta block; ARW1 stream; 640×480 preview |
 | `3 0 0 0` (2.0) | DSLR-A200, DSLR-A700 | 2271, 2521 | ARW1 coding under Compression 32767; 8-bit cRAW; thumbnail length that runs past EOI |
-| `3 1 0 0` (2.1) | DSLR-A900 | 5858 | Packed 12-bit (1.5 bytes per pixel) |
+| `3 1 0 0` (2.1) | DSLR-A900, DSLR-A390 | 5858, 2497 | Packed 12-bit (1.5 bytes per pixel); ARW1 coding under Compression 32767 |
 | `3 2 0 0` (2.2) | NEX-5 | 1457 | MakerNote values four bytes after the IFD; tone-curve knots that only the NEX-3 shares; 51 bytes of padding after the preview's EOI |
 | `3 3 0 0` (2.3) | DSC-RX100, Hasselblad Lunar | 5811, 4051 | Black level 800 (1-inch sensor); non-Sony Make with a headerless MakerNote |
 | `3 3 1 0` (2.3.1) | SLT-A99, ILCE-7S, ILCE-7RM2 | 3751, 1582, 1311 | The only rotated sample (Orientation 8); the smallest file (APS-C crop, 14-bit cRAW); 12-bit uncompressed stored at 14-bit scale |
@@ -391,7 +393,7 @@ names `3 3 1 0` ARW 2.3.1, and so on. "Why" says what the file exercises.
 | `5 0 1 0` (5.0.1) | ILCE-1M2 | 7835 | ARW 5.0.1; an enciphered 0x9050 block that is mostly `FF` (219 of 256 bytes, `FF` at the count offsets) |
 | `6 0 0 0` (6.0) | ILCE-7M5 | 8847, 8849, 8848 | Compression 32766 in Compressed and Compressed (HQ), to detect and refuse; lossless tiles in an ARW 6.0 file |
 
-These 25 files total about 690 MiB; the ARQ adds 325 MiB. **[F]**
+These 26 files total about 706 MiB; the ARQ adds 325 MiB. **[F]**
 
 For **preview-only tests**, eleven files are enough, about
 220 MiB: 1351, 3221, 2346, 2521, 1457, 3015, 1582, 5418, 4466, 7364 and
@@ -575,8 +577,8 @@ the file id, its hash and what was measured.
 
 ## Files checked
 
-These 38 files were downloaded from raw.pixls.us, 36 in October 2026,
-file 968 in December 2026 and file 8021 in November 2026, and used for the sample checks behind the [F]
+These 39 files were downloaded from raw.pixls.us, 36 in October 2026,
+file 968 in December 2026 and files 2497 and 8021 in November 2026, and used for the sample checks behind the [F]
 tags in the ARW pages. All are CC0 in the catalog. Each file's SHA-256
 matched the catalog before any parsing, and its size matched the
 catalog's MiB figure. All are little-endian TIFF with IFD0 at offset 8.
@@ -595,8 +597,8 @@ and the camera settings
 ([section 2.3](#23-the-camera-settings-of-each-file)). The ARQ (3255)
 was deleted after measurement and downloaded again for those checks.
 File 968 was read with the same kinds of script, and exiv2 was run on
-it as a reader to compare with. So was file 8021, with ExifTool as the
-reader.
+it as a reader to compare with. So were files 2497 and 8021, with ExifTool as
+the reader.
 
 "Mode" is the catalog's label, with its remark where that adds the crop
 or size; "Bytes" is the file size.
@@ -614,6 +616,7 @@ or size; "Bytes" is the file size.
 | 1582 | ILCE-7S | 14-bit compressed, APS-C crop | 6,160,384 | Smallest file; 14-bit cRAW; APS-C keeps the SonyModelID; manual-lens LensModel |
 | 2271 | DSLR-A200 | 12-bit compressed | 11,418,600 | ARW1 stream under Compression 32767 with 8 extra rows; Make with a trailing space; black level 4 |
 | 2346 | DSLR-A100 | compressed | 10,137,572 | `SONY DSC` MakerNote header; 0x014A data pointer; little-endian Minolta block; ARW1 decode at 3881 columns |
+| 2497 | DSLR-A390 | 12-bit compressed | 13,860,864 | ARW1 stream of 4600 × 3072 under Compression 32767; FileFormat `3 1 0 0`; five MakerNote values past its declared length |
 | 2521 | DSLR-A700 | 8-bit compressed | 12,967,424 | cRAW in ARW 2.0 with BitsPerSample 8; thumbnail length is a slot size; 0x787F with count 1 |
 | 3012 | DSC-RX100M6 | 12-bit compressed, 1:1 | 20,673,536 | 0x74C7 order (left, top); 1088×1080 preview |
 | 3015 | DSC-RX100M6 | 12-bit compressed, 16:9 | 20,833,280 | 1920×1080 preview; aspect crop only in the Sony crop tags, Exif size and preview |
@@ -666,6 +669,8 @@ The full hashes and download URLs:
   https://raw.pixls.us/getfile.php/2271/nice/Sony%20-%20DSLR-A200%20-%2012bit%2012bit%20compressed%20(3:2).ARW
 - 2346 `4df7981ac4baec9648b4f106751ea4b09a6e27bc70a15f8ef09bec051fec362d`
   https://raw.pixls.us/getfile.php/2346/nice/Sony%20-%20DSLR-A100%20-%20compressed%20(3:2).ARW
+- 2497 `6a4b2d1eea77993d3a37d8aeb4b6a14523f372354b1aaa00e3d0bd4e2da695a6`
+  https://raw.pixls.us/getfile.php/2497/nice/Sony%20-%20DSLR-A390%20-%2012bit%2012bit%20compressed%20(3:2).ARW
 - 2521 `3159e28892bf0771d01525cd4b6190f9c15bbb19fa2fab6d2515ced0594e8f40`
   https://raw.pixls.us/getfile.php/2521/nice/Sony%20-%20DSLR-A700%20-%208bit%208bit%20compressed%20(3:2).ARW
 - 3012 `53c5abad853f17d2c46d9f96f8ff4e0af0ea095193fecf61222a8bf9d8beb00b`
@@ -753,6 +758,6 @@ The full hashes and download URLs:
 [10] Imaging Resource usage policy — https://imaging-resource.com/USAGE.HTM ;
     DxO sample raws —
     https://support.dxo.com/hc/en-us/articles/7618135612957 **[S]**
-[11] The 38 sample files listed under [Files checked](#files-checked), by
+[11] The 39 sample files listed under [Files checked](#files-checked), by
     id, SHA-256 and URL
     **[F]**
