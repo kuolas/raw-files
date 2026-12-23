@@ -430,8 +430,10 @@ A13. **M/S-size YCbCr precision, and ARQ sample counts (when relevant).**
      M and S lossless files are YCbCr, not CFA: BitsPerSample says 15 but
      each tile's frame header says precision 16, with 3 components in
      512×512 frames, subsampled 4:2:0 (M) or 4:2:2 (S) (files 6930 and
-     6931). **[F]** Take the precision from the frame header, accept up to
-     16, and check the subsampling in the frame against YCbCrSubSampling.
+     6931). **[F]** The samples themselves take 15 bits
+     ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)). Predict at the
+     frame's precision, count a sample above 15 bits, and check the
+     subsampling in the frame against YCbCrSubSampling.
      These IFDs have no WhiteLevel tag and a CFAPattern of `255 255 255 255`
      **[F]**: handle the absence, and never use those pattern bytes as an
      index into a color table. Cap the tile count and the compressed and

@@ -298,6 +298,7 @@ pub struct SampleRaw {
 /// one of [`refusals`].
 pub enum Raw {
     Mosaic(SampleMosaic),
+    YCbCr(SampleYCbCr),
     Unsupported(&'static str),
 }
 
@@ -324,6 +325,19 @@ pub struct SampleMosaic {
     pub damage: Option<(u64, u64, u64)>,
 }
 
+/// The luma and chroma of a sample file: what the image says of itself, and its
+/// samples by the [`hash`] of those of its three planes, one after the other.
+pub struct SampleYCbCr {
+    pub size: (u32, u32),
+    pub bit_depth: u32,
+    /// "4:2:2" or "4:2:0".
+    pub subsampling: &'static str,
+    /// Left, top, width and height.
+    pub default_crop: Option<[u32; 4]>,
+    pub chroma_zero: Option<f32>,
+    pub hash: u64,
+}
+
 /// The levels of a sample's body that raw-files measured on sample files
 /// (`docs/formats/measured-levels.md`).
 pub struct Measured {
@@ -343,7 +357,6 @@ pub mod refusals {
     pub const NIKON_SMALL: &str = "a small raw in YCbCr";
     pub const NIKON_WORDS: &str = "16-bit words other than uncompressed 14-bit samples";
     pub const ARW_6: &str = "compressed as ARW 6.0";
-    pub const SONY_LOSSLESS_YCBCR: &str = "a YCbCr raw in lossless JPEG tiles";
     pub const FOUR_SAMPLES: &str = "four samples a pixel, merged from several shots";
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";
     pub const ARW_1: &str = "compressed as in the first ARW files";
@@ -406,43 +419,63 @@ pub fn check_raw(expected: &SampleRaw) {
         (Ok(Some(image)), _) => image,
         (other, _) => panic!("{label}: {other:?}"),
     };
-    let (RawImage::Mosaic(mosaic), Raw::Mosaic(expected)) = (&image, &expected.raw) else {
-        panic!("{label}: an image of another kind, or one not expected: {image:?}");
-    };
-    let size = mosaic.size();
-    assert_eq!(
-        (size.width, size.height),
-        expected.size,
-        "{label}: the size"
-    );
-    assert_eq!(mosaic.bit_depth(), expected.bit_depth, "{label}: the depth");
-    assert_eq!(
-        mosaic.pattern().to_string(),
-        expected.pattern,
-        "{label}: the pattern"
-    );
-    let crop = mosaic.default_crop().map(|crop| {
+    let size = image.size();
+    let crop = image.default_crop();
+    let given_crop = crop.map(|crop| {
         let (corner, size) = (crop.top_left, crop.size);
         [corner.x, corner.y, size.width, size.height]
     });
-    assert_eq!(crop, expected.default_crop, "{label}: the crop");
-    check_levels(mosaic, expected, label);
-    let damage = mosaic.damage().map(|damage| {
+    let given_damage = image.damage().map(|damage| {
         (
             damage.out_of_range_samples(),
             damage.missing_samples(),
             damage.offset().unwrap(),
         )
     });
-    assert_eq!(damage, expected.damage, "{label}: the damage");
-    let hash = hash(mosaic.samples().as_u16().unwrap());
+    let (hash, expected_size, expected_hash, expected_crop, damage) = match (&image, &expected.raw)
+    {
+        (RawImage::Mosaic(mosaic), Raw::Mosaic(expected)) => {
+            assert_eq!(mosaic.bit_depth(), expected.bit_depth, "{label}: the depth");
+            let pattern = mosaic.pattern().to_string();
+            assert_eq!(pattern, expected.pattern, "{label}: the pattern");
+            check_levels(mosaic, expected, label);
+            (
+                hash(mosaic.samples().as_u16().unwrap()),
+                expected.size,
+                expected.hash,
+                expected.default_crop,
+                expected.damage,
+            )
+        }
+        (RawImage::YCbCr(image), Raw::YCbCr(expected)) => {
+            assert_eq!(image.bit_depth(), expected.bit_depth, "{label}: the depth");
+            let subsampling = image.subsampling().name();
+            assert_eq!(subsampling, expected.subsampling, "{label}: the chroma");
+            let zero = image.chroma_zero();
+            assert_eq!(zero, expected.chroma_zero, "{label}: the chroma's zero");
+            let planes = [image.luma(), image.chroma_blue(), image.chroma_red()];
+            let samples = planes.map(|plane| plane.samples().as_u16().unwrap());
+            (
+                hash(&samples.concat()),
+                expected.size,
+                expected.hash,
+                expected.default_crop,
+                None,
+            )
+        }
+        _ => panic!("{label}: an image of another kind, or one not expected: {image:?}"),
+    };
+    let given_size = (size.width, size.height);
+    assert_eq!(given_size, expected_size, "{label}: the size");
+    assert_eq!(given_crop, expected_crop, "{label}: the crop");
+    assert_eq!(given_damage, damage, "{label}: the damage");
     assert_eq!(
-        hash, expected.hash,
+        hash, expected_hash,
         "{label}: the samples, whose hash is {hash:#018x}"
     );
     let metadata = file.metadata();
     assert_eq!(Some(size), metadata.raw_size(), "{label}: the raw size");
-    if let Some(crop) = mosaic.default_crop() {
+    if let Some(crop) = crop {
         assert_eq!(
             Some(crop.size),
             metadata.image_size(),

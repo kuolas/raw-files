@@ -37,19 +37,22 @@ means "the data decode consistently with the description" (all bytes
 consumed, values in range, neighboring same-color pixels close), not
 "bit-exact".
 
-**What was decoded.** raw-files decodes four layouts:
+**What was decoded.** raw-files decodes five layouts:
 
 - the [uncompressed data](#uncompressed-data) in 16-bit words of 39 files,
   the SR2 among them;
 - the [cRAW](#craw-compression-32767-one-byte-per-pixel) of 115;
 - the [12-bit packed](#12-bit-packed) samples of two;
-- the [lossless Bayer tiles](#bayer-tiles) of 19.
+- the [lossless Bayer tiles](#bayer-tiles) of 19;
+- the [YCbCr tiles](#m-and-s-sizes-ycbcr-tiles) of 19.
 
-I compared every sample with what LibRaw 0.22.3's `unprocessed_raw` writes
-for the same file, run by hand as a program, on 22 and 23 December 2026. All
-are equal. LibRaw's output for the tiles is larger than the image
-([Real image size](#real-image-size)). No other layout's output was compared
-with another decoder's.
+I compared every sample of the first four with what LibRaw 0.22.3's
+`unprocessed_raw` writes for the same file, run by hand as a program, on 22 and
+23 December 2026. All are equal. LibRaw's output for the Bayer tiles is larger
+than the image ([Real image size](#real-image-size)). LibRaw does not write
+YCbCr as stored. So I compared the fifth layout with the output of a decoder of
+my own, described below. All its samples are equal too. No other layout's output
+was compared with another decoder's.
 
 **What was counted.** On 22 December 2026 I read every file of the
 raw.pixls.us collection in Sony's formats: 206 ARW files, one SR2, one SRF
@@ -62,7 +65,9 @@ and of the two 12-bit packed ones, to see where they clip. On 23 December I
 read every block of the 115 cRAW files, 179 million of them, with a script
 written from this page and kept outside the repository. On the same day I read
 the headers of every tile of the 38 lossless files, and decoded the 19 Bayer
-ones with a program of my own, written from T.81 apart from raw-files.
+ones with a program of my own, written from T.81 apart from raw-files. Two
+more programs of mine, also apart from it, decoded the 19 YCbCr files: one read
+the codes, and the other predicted the samples.
 
 **Offsets, formulas and constants taken from implementation source code must
 be checked against that source and against sample files before they are
@@ -682,9 +687,13 @@ ignores it in favor of its table. [4][12][18] **[S]** LibRaw's
   and "(S)" and say M and S reduce the image size. [27] **[P]** The data
   are not Bayer but YCbCr, already demosaiced and white-balanced:
   Photometric 6, SamplesPerPixel 3, lossless JPEG tiles. [9][18] **[S]**
-- **Measured.** Tiles are 512×512 and each is one SOF3 frame of 512×512
-  with 3 components and **precision 16**, although BitsPerSample says
-  15,15,15. **[F]**
+- **Each tile is a complete lossless JPEG** of 512×512 places, laid out as
+  the [Bayer tiles](#bayer-tiles) are, with predictor 1 and no restart
+  interval. It has 3 components, the luma, Cb and Cr, and **precision 16**,
+  although BitsPerSample says 15,15,15. **[F]**
+- **The Huffman tables are in each tile**, both in one DHT segment: table 0
+  for the luma and table 1 for both chromas, with codes of up to 12 bits for
+  the categories 0 to 16. **[F]**
 
   The subsampling follows the size on all 19 files: **[F]**
 
@@ -705,6 +714,41 @@ ignores it in favor of its table. [4][12][18] **[S]** LibRaw's
   | ILCE-9M3 | 3944×2644 (7363) | 3016×2008 (7364), 3020×2012 (7369) |
   | ILME-FX2 | 4624×3080 (8810) | 3516×2344 (8811) |
 
+- **The order of the samples** is T.81's (A.2.3): the luma of a unit in rows,
+  then its Cb and its Cr. Read so, every tile of the 19 files ends in fewer
+  than eight 1-bits right before its EOI. **[F]**
+- **The prediction is T.81's at 4:2:2, and not quite at 4:2:0.** T.81 tells the
+  first sample of a line from the line above it (H.1.2.1). A unit of 4:2:0 has
+  two lines of luma. The first sample of its lower line is told from its
+  upper line, as in T.81. The first sample of its upper line is told from the
+  **upper** line of the unit above, two lines up, and not from the line right
+  above. **[F]** How the seven 4:2:0 files show it:
+  - read as T.81 has it, the luma of each wraps around the 16-bit range;
+  - read as here, the luma of all seven stays between 1024 and 19523, and
+    differs across the edge of a tile by as much as inside one.
+- **What the tiles hold past 0x7038** is zeros, in all three planes. **[F]**
+- **The range of the samples**, over the 19 files: **[F]**
+
+  | Plane | Smallest | Largest |
+  |---|---|---|
+  | Luma | 1024 (7363, 8810) | 20254 (6238) |
+  | Cb | 12517 (6233) | 19551 (6931) |
+  | Cr | 13343 (7364) | 19641 (7363) |
+
+  So 15 bits hold every sample, as BitsPerSample says.
+- **The chroma of a place without color is 16384**, the middle of 15 bits.
+  - The raw IFD's ReferenceBlackWhite (0x0214) says so: it is 0, 16383, 16384,
+    16384, 16384, 16384 on all 19 files. **[F]** The last four are the
+    references of Cb and Cr (TIFF 6.0, Section 20). **[P]**
+  - The samples agree. Where the file's own JPEG is gray and dark, the medians
+    of Cb and Cr are between 16374 and 16393 on every file. **[F]**
+- **The luma's levels are not known.** ReferenceBlackWhite says 0 for black and
+  16383 for white, and the samples contradict both: **[F]**
+  - No sample is below 1024, twice the 512 of the black level 0x7310. That
+    1024 is black is a guess. **[I]**
+  - Samples lie above 16383 on 13 of the 19 files, and do not clip at one
+    value. Of the 7,120 brightest samples of file 6930, 3,138 are 18878. Of as
+    many of file 8810, no more than 103 share a value, near 17480.
 - **Other tags.** The M/S raw IFDs carry a CFAPattern of 255, 255, 255,
   255, so a decoder that finds the raw IFD by the presence of CFAPattern
   must still check Photometric. They have no DNG WhiteLevel (0xC61D), but
@@ -716,13 +760,12 @@ ignores it in favor of its table. [4][12][18] **[S]** LibRaw's
   - rawler converts them to linear RGB, doubles the black level for YCbCr
     data and treats white balance as applied. Its issue tracker reports
     that the 4:2:0 tiles use a prediction order that a generic lossless
-    JPEG decoder does not assume. [18] **[S]**
+    JPEG decoder does not assume. [18] **[S]** The files showed which, as
+    above. **[F]**
   - LibRaw's reading of them credits dnglab; it marks the result as
     white-balanced, sets black 0 and an *estimated* maximum (17536, or
     18091 without RGB conversion), and converts with BT.601-style
     coefficients around a chroma midpoint of 16383. [5][9] **[S]**
-  - Together these suggest the luma is on a scale above 14 bits, which
-    the 16-bit precision supports. **[I]**
 - **No ground truth.** Treat M/S like Nikon's sNEF
   ([../nef/raw-data.md](../nef/raw-data.md)): a non-CFA, already
   white-balanced image, given as three planes of YCbCr samples as stored,
@@ -1390,8 +1433,8 @@ These are also tracked in [open-questions.md](open-questions.md).
   A200 hold.
 - **R1 0x7300 channel order** against its GRBG CFA. The masked columns of
   file 3221 do not settle it.
-- **M/S YCbCr.** The luma and chroma scale (precision 16, chroma
-  midpoint), and whether rawler's doubled black is right.
+- **M/S YCbCr.** The luma's black and white levels, and whether rawler's
+  doubled black is right.
 - **ARW 6.0.** The A7R VI tile layout (2×2?) and its stream tag (`0000`?);
   the meaning of the tile-stream header bytes 4–7 (`00 00 00 02`) and 12–15
   (`3D 00 6E 00`) on the A7 V; whether Compressed and Compressed (HQ)

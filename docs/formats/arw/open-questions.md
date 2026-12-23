@@ -217,9 +217,10 @@ checked.
   ([raw-data.md](raw-data.md#black-level)).
 - **A100 levels.** Where the A100's black and white levels are, if anywhere
   in the MRW block of file 2346 ([raw-data.md](raw-data.md)).
-- **M/S YCbCr.** The luma and chroma scale (precision 16, the chroma
-  midpoint), and whether rawler's doubled black level is right. The
-  collection has no M or S file of the ILCE-1 ([raw-data.md](raw-data.md)).
+- **M/S YCbCr.** The luma's black and white levels. No sample of the 19
+  public files is below 1024, which is rawler's doubled black level, but no
+  tag says that it is black. The collection has no M or S file of the ILCE-1
+  ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)).
 - **ARW 6.0 stream.** The meaning of the tile-stream header bytes 4 to 7
   and 12 to 15 on the ILCE-7M5; the ILCE-7RM6's tile layout (2×2?) and
   stream tag (`0000`?), from dnglab's RawDB files after a license check;
@@ -243,7 +244,8 @@ listed under the pages above.
 ### Test data
 
 - **Pixel output.** Whether decoded pixels match a reference decoder, for
-  the layouts raw-files does not decode yet. Those it decodes do
+  the layouts raw-files does not decode yet. Those it decodes do, but for the
+  YCbCr tiles, which match a decoder of my own
   ([raw-data.md](raw-data.md#how-to-read-this-page)).
 - **The catalog's license field.** Whether it can change after upload;
   compare the `set=noncc0` view at intervals ([test-data.md](test-data.md)).
@@ -384,6 +386,11 @@ tags, data sizes and tile headers were read without decoding a sample
 - **The subsampling of the M and S sizes**: 4:2:0 for M and 4:2:2 for S, on
   all seven bodies
   ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)).
+- **How the 4:2:0 tiles are predicted**: as T.81 has it, but for the first
+  sample of each unit's upper line of luma
+  ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)).
+- **The scale of the M and S samples**: 15 bits, with a chroma of 16384 where
+  there is no color ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)).
 - **The ILCE-7 file** (1536): cRAW, with BitsPerSample 14. Its catalog label
   is right, and the "uncompressed" of its file name is not.
 - **File 8845** (ILCE-7M5, full frame): lossless Bayer tiles, with the same

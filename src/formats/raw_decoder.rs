@@ -21,8 +21,8 @@
 //! - [`strips`] reads where the data lies, for the tables and the decoders,
 //!   [`bits`] the bits of codes of any length, [`lossless_jpeg`] a lossless
 //!   JPEG, and [`pattern`] the color filter array's pattern. A decoder takes the
-//!   memory for its samples from [`sample_buffer`], which holds it to the
-//!   cap, and counts what is not sound in a [`Damage`].
+//!   memory for its samples from [`sample_buffer`], or for three planes from
+//!   [`sample_buffers`], which hold it to the cap, and counts what is not sound in a [`Damage`].
 //! - [`Maker::with_levels`] adds the levels and the gains a file records to
 //!   its mosaic, whichever decoder gave it. [`gains`] turns recorded numbers
 //!   into gains, for every maker. Then [`MeasuredLevels`] adds the levels
@@ -349,6 +349,9 @@ impl RawDirectories {
                 let curve = curve.insert(Curve::read(src, raw)?);
                 RawImage::Mosaic(sony_blocks::decode(src, raw, curve, limits)?)
             }
+            Layout::SonyLosslessYCbCr => {
+                RawImage::YCbCr(sony_tiles::ycbcr::decode(src, raw, limits)?)
+            }
             Layout::SonyLossless => RawImage::Mosaic(sony_tiles::mosaic::decode(src, raw, limits)?),
             refused => return Err(unsupported(refused.name())),
         };
@@ -413,9 +416,9 @@ fn contradiction(raw: &RawDirectory) -> impl Fn(ValueError) -> Error {
     move |refused| Error::malformed(refused.to_string(), offset)
 }
 
-/// An empty buffer with room for `count` samples: the one place where a
-/// decoder allocates by the size a file declares. `offset` is where the raw
-/// data starts, for the error.
+/// An empty buffer with room for `count` samples. With [`sample_buffers`], it is
+/// the one place where a decoder allocates by the size a file declares.
+/// `offset` is where the raw data starts, for the error.
 ///
 /// # Errors
 ///
@@ -423,7 +426,24 @@ fn contradiction(raw: &RawDirectory) -> impl Fn(ValueError) -> Error {
 /// [`Limits::max_raw_image_bytes`], before anything is allocated, or more
 /// than this platform can give.
 fn sample_buffer(count: u64, limits: &Limits, offset: u64) -> Result<Vec<u16>> {
-    let bytes = count.checked_mul(size_of::<u16>() as u64);
+    sample_buffers([count], limits, offset).map(|[samples]| samples)
+}
+
+/// Empty buffers with room for `counts` samples, one a plane: as
+/// [`sample_buffer`], under one cap for them all.
+///
+/// # Errors
+///
+/// As for [`sample_buffer`].
+fn sample_buffers<const PLANES: usize>(
+    counts: [u64; PLANES],
+    limits: &Limits,
+    offset: u64,
+) -> Result<[Vec<u16>; PLANES]> {
+    let bytes = counts
+        .iter()
+        .try_fold(0_u64, |sum, &count| sum.checked_add(count))
+        .and_then(|count| count.checked_mul(size_of::<u16>() as u64));
     if bytes.is_none_or(|bytes| bytes > limits.max_raw_image_bytes()) {
         return Err(Error::limit(
             "the raw image is larger than max_raw_image_bytes allows",
@@ -431,10 +451,12 @@ fn sample_buffer(count: u64, limits: &Limits, offset: u64) -> Result<Vec<u16>> {
         ));
     }
     let too_large = || Error::limit("the raw image is too large for this platform", offset);
-    let count = usize::try_from(count).map_err(|_| too_large())?;
-    let mut samples = Vec::new();
-    samples.try_reserve_exact(count).map_err(|_| too_large())?;
-    Ok(samples)
+    let mut planes = [const { Vec::new() }; PLANES];
+    for (samples, count) in planes.iter_mut().zip(counts) {
+        let count = usize::try_from(count).map_err(|_| too_large())?;
+        samples.try_reserve_exact(count).map_err(|_| too_large())?;
+    }
+    Ok(planes)
 }
 
 /// What a decoder met that did not decode soundly, counted as it goes.
@@ -472,8 +494,8 @@ impl Damage {
 }
 
 /// How a file lays its raw samples out: one for each row of the tables in
-/// the format notes, one for all the packed data that is decoded, and two for
-/// data that fits none of them, or more than one.
+/// the format notes, and three more. One is for all the packed data that is
+/// decoded, and two for data that fits no row, or more than one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Layout {
     /// One 14-bit sample to each 16-bit word, in words of this byte order.

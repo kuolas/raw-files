@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 6, 2026-12-23
+- Revision: 7, 2026-12-23
 - Issue: #364
 
 ## Context
@@ -187,6 +187,17 @@ them**: their size, pattern, levels, crop and white balance.
   given at their stored sizes, with how the chroma is reduced. The
   image's size is the luma's. No sample is filled in, and none is
   converted to RGB.
+- **The chroma's zero.** `chroma_zero` gives the number of a place without
+  color, one for both planes. It is what the file records: 16384 in
+  ReferenceBlackWhite, on every Sony file we have. It is `None` where the file
+  records none, as in Nikon's small raw.
+- **No level of the luma is given.** Sony's ReferenceBlackWhite records 0 for
+  black and 16383 for white. No file's luma starts at the one or clips at the
+  other, so they are no levels to develop with. `CameraFile::entries` lists the
+  tag.
+- **Sony's YCbCr samples take 15 bits**, though each tile's JPEG says 16. No
+  sample of a file is above 15 bits, and the chroma's zero is their middle. A
+  sample above them is out of range, and counted.
 - **Damage is reported on the image**, as a damaged directory is listed
   as skipped ([ADR023](adr023-every-entry-a-file-records.md)).
   - A wrong structure is an error of kind `Malformed`, and gives no
@@ -307,6 +318,21 @@ Rejected:
   numbers at two places of one color.
 - **Three samples a pixel for YCbCr**, the chroma repeated. It gives
   samples the file does not hold, in up to twice the memory.
+- **The chroma's zero as half the range**, 2 to the power of the bit depth
+  less one. It is so on the files we have. But an image that a program builds
+  may have any depth that holds its samples, and would get a zero that nobody
+  gave.
+- **A zero for each chroma plane.** Every file records the same number for
+  both.
+- **A recorded zero beside one to develop with**, as the levels have. The one
+  recorded is on the samples' scale already.
+- **2048 as the zero of Nikon's small raw.** No tag records it. We have two
+  files, and only one shows gray places to measure it on. A zero can be added
+  later without a break, where one taken back is a loss.
+- **The recorded levels of Sony's luma**, given as they are. A program would
+  take 16383 for white, and lose light that the files hold above it.
+- **16 bits for Sony's YCbCr samples.** A wrong sample, such as damage gives,
+  would pass for a sound one.
 
 ## What this decision does not cover
 
@@ -316,7 +342,14 @@ Rejected:
 - **High Efficiency and ARW 6.0.** Each needs a decision of its own on
   its legal questions first.
 - **An RGB conversion of YCbCr.** The readers disagree on it, and it
-  waits for files that show which is right.
+  waits for files that show which is right. Sony's files record the
+  coefficients of the luma, and no more of it.
+- **The black and the white of a YCbCr image's luma.** They wait for files
+  that show them, as does a chroma zero for Nikon's small raw.
+- **Where a chroma sample lies between the places it goes with.** Sony's files
+  record it, in YCbCrPositioning. A getter can be added without a break.
+- **A YCbCr image whose chroma halves an odd side.** No file has one, and it is
+  refused.
 - **A second sample kind.** It joins `Samples` when raw-files reads a
   format that stores one.
 - **Each type's full signatures.** The API documentation gives them, by

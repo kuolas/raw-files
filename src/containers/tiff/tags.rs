@@ -128,6 +128,15 @@ pub(crate) const STRIP_BYTE_COUNTS: u16 = crate::tags::tiff::STRIP_BYTE_COUNTS;
 /// its own, 2 (PlanarConfiguration): 1 when the tag is missing.
 pub(crate) const PLANAR_CONFIGURATION: u16 = crate::tags::tiff::PLANAR_CONFIGURATION;
 
+/// How many places of luma go with one sample of chroma, across and down
+/// (YCbCrSubSampling), read from the directory of a YCbCr raw.
+pub(crate) const Y_CB_CR_SUB_SAMPLING: u16 = crate::tags::tiff::Y_CB_CR_SUB_SAMPLING;
+
+/// The numbers of black and white in the luma, and of no color and full color
+/// in each chroma (ReferenceBlackWhite), read from the directory of a YCbCr
+/// raw.
+pub(crate) const REFERENCE_BLACK_WHITE: u16 = crate::tags::tiff::REFERENCE_BLACK_WHITE;
+
 /// The name and version of the firmware or program that wrote the file, as
 /// text (Software), read from IFD0. A camera writes its firmware version
 /// there, such as `Ver.01.00`, and a program that rewrites the file its own

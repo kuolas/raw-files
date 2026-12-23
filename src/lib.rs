@@ -7,7 +7,8 @@
 //! the camera focused. Of the raw sensor data, it decodes Nikon's
 //! compressed NEF and Sony's compressed ARW, lossless and lossy, and the
 //! uncompressed samples of Nikon's DSLRs and Z bodies and of Sony's cameras,
-//! and no other layout yet. The
+//! and no other layout yet. The small raws that a camera has already demosaiced
+//! come as luma and chroma. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
 //! [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md)

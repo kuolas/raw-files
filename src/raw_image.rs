@@ -26,7 +26,8 @@ pub(crate) mod ycbcr;
 ///
 /// - a [`Mosaic`], what most cameras record: one sample a place, behind a
 ///   color filter array. A program demosaics and develops it;
-/// - a [`YCbCr`] image, a small raw that the camera already demosaiced.
+/// - a [`YCbCr`] image, a medium or small raw that the camera already
+///   demosaiced.
 ///
 /// `RawImage` is `#[non_exhaustive]`, so match on it with a wildcard arm.
 /// What both kinds have is also a method here: the size, the place of the

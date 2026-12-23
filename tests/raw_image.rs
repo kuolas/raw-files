@@ -172,7 +172,13 @@ fn a_sony_layout_that_is_not_decoded_is_refused_by_its_name() {
             4,
             "four samples a pixel, merged from several shots",
         ),
-        (7, 6, 3, "a YCbCr raw in lossless JPEG tiles"),
+        (
+            7,
+            6,
+            3,
+            "a YCbCr raw in lossless JPEG tiles, of a chroma subsampling other than 4:2:2 and \
+             4:2:0",
+        ),
         (7, 6, 1, "in a layout raw-files does not know"),
     ] {
         let bytes = sized(SONY, 20 * 4 * 8).build_with(|builder, raw| {
