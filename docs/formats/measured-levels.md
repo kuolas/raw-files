@@ -158,8 +158,8 @@ nor does the D3200's one file.
   | D750, 12 bits (897, 895) | 4095 | 4087 |
   | D7500, green, 14 bits (1534, 1533) | 16182 | 16154 |
 
-A program that knows a level sets it with `Mosaic::with_white_level` or
-`Mosaic::with_black_levels`.
+A program that knows a level sets it with `Mosaic::set_white_level` or
+`Mosaic::set_black_levels`.
 
 ## 5. What other readers say
 

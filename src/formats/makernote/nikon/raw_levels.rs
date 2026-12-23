@@ -63,49 +63,49 @@ const HIGHEST_OF_12_BITS: u16 = 4095;
 const COLOR_BALANCE_HEAD: u32 = 80;
 
 impl MakerNote {
-    /// `mosaic`, the raw data of this MakerNote's file, with the black level
-    /// and the gains it records, read from `src`. `key` is the key of the
-    /// file's encrypted records, and `model` the camera's Model.
+    /// Sets the black level and the gains of `mosaic`, the raw data of this
+    /// MakerNote's file, that it records, read from `src`. `key` is the key of
+    /// the file's encrypted records, and `model` the camera's Model.
     ///
     /// # Errors
     ///
     /// `Io` when the reader fails.
-    pub(in crate::formats) fn with_levels<R: Read + Seek>(
+    pub(in crate::formats) fn set_levels<R: Read + Seek>(
         &self,
         src: &mut Source<R>,
         key: Option<Key>,
         model: Option<&str>,
-        mut mosaic: Mosaic,
-    ) -> Result<Mosaic> {
+        mosaic: &mut Mosaic,
+    ) -> Result<()> {
         let Some(ifd) = self.tagged() else {
-            return Ok(mosaic);
+            return Ok(());
         };
         if let Some(recorded) = ifd.get(src, rules::BLACK_LEVEL)? {
             // Each is a SHORT, which an f32 holds exactly.
             let recorded = recorded.map(|level| level as f32);
             if let Ok(levels) = BlackLevels::new(TILE, &recorded) {
-                mosaic = mosaic.with_recorded_black_levels(levels);
+                mosaic.set_recorded_black_levels(levels);
             }
             if let Some(levels) = on_the_samples_scale(recorded, mosaic.bit_depth()) {
-                mosaic = mosaic.with_black_levels(levels);
+                mosaic.set_black_levels(levels);
             }
         }
         if let Some(recorded) = compact_color::black_level(src, ifd)?
             && let Ok(levels) = BlackLevels::new(ONE_LEVEL, &[f32::from(recorded)])
         {
-            mosaic = mosaic.with_recorded_black_levels(levels);
+            mosaic.set_recorded_black_levels(levels);
             // No file that records one has samples of another depth.
             if mosaic.bit_depth() == 12 && recorded <= HIGHEST_OF_12_BITS {
-                mosaic = mosaic.with_black_levels(levels);
+                mosaic.set_black_levels(levels);
             }
         }
         if model == Some(D1) {
-            return Ok(mosaic);
+            return Ok(());
         }
-        match white_balance(src, ifd, key)? {
-            Some(levels) => gains::with_gains_over_green(mosaic, levels, ifd.offset()),
-            None => Ok(mosaic),
+        if let Some(levels) = white_balance(src, ifd, key)? {
+            gains::set_gains_over_green(mosaic, levels);
         }
+        Ok(())
     }
 }
 

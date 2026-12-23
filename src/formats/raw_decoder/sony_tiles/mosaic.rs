@@ -77,12 +77,12 @@ pub(in crate::formats) fn decode<R: Read + Seek>(
             decode_tile(&bytes, tile, rows, width, left, &mut damage)?;
         }
     }
-    let mosaic = Mosaic::new(raw.size, Samples::U16(samples), BIT_DEPTH, pattern)
+    let mut mosaic = Mosaic::new(raw.size, Samples::U16(samples), BIT_DEPTH, pattern)
         .map_err(contradiction(raw))?;
-    match damage.report() {
-        Some(damage) => mosaic.with_damage(damage).map_err(contradiction(raw)),
-        None => Ok(mosaic),
+    if let Some(damage) = damage.report() {
+        mosaic.set_damage(damage).map_err(contradiction(raw))?;
     }
+    Ok(mosaic)
 }
 
 /// Decodes `bytes`, the first ones of `tile`, into the samples from the

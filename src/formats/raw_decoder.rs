@@ -25,7 +25,7 @@
 //!   [`sample_buffers`], which hold it to the cap, and counts what is not sound in a [`Damage`].
 //! - [`nef::raw_pattern`] puts right the pattern of the two bodies whose tag is
 //!   wrong.
-//! - [`Maker::with_levels`] adds the levels and the gains a file records to
+//! - [`Maker::set_levels`] adds the levels and the gains a file records to
 //!   its mosaic, whichever decoder gave it. [`gains`] turns recorded numbers
 //!   into gains, for every maker. Then [`MeasuredLevels`] adds the levels
 //!   raw-files measured, where the file records none, and `read` adds the
@@ -184,8 +184,8 @@ impl Maker {
         }
     }
 
-    /// `mosaic`, the raw data `raw` describes, with the levels and the gains
-    /// its file records, read from `src` within `limits`. `model` is the
+    /// Sets the levels and the gains that the file of `mosaic`, the raw data
+    /// `raw` describes, records, read from `src` within `limits`. `model` is the
     /// camera's Model, and `curve` the one that gave the samples of Sony's
     /// compressed data. A MakerNote or an encrypted directory that cannot be
     /// read costs the values, not the image.
@@ -193,23 +193,23 @@ impl Maker {
     /// # Errors
     ///
     /// `Io` when the reader fails.
-    fn with_levels<R: Read + Seek>(
+    fn set_levels<R: Read + Seek>(
         &self,
         src: &mut Source<R>,
         raw: &RawDirectory,
         model: Option<&str>,
         curve: Option<&Curve>,
         limits: &Limits,
-        mosaic: Mosaic,
-    ) -> Result<Mosaic> {
+        mosaic: &mut Mosaic,
+    ) -> Result<()> {
         match self {
             Self::Nikon {
                 makernote: Lookup::Found(makernote),
                 key,
-            } => makernote.with_levels(src, *key, model, mosaic),
-            Self::Nikon { .. } => Ok(mosaic),
+            } => makernote.set_levels(src, *key, model, mosaic),
+            Self::Nikon { .. } => Ok(()),
             Self::Sony { encrypted } => {
-                arw::raw_levels::with_levels(src, &raw.ifd, *encrypted, curve, limits, mosaic)
+                arw::raw_levels::set_levels(src, &raw.ifd, *encrypted, curve, limits, mosaic)
             }
         }
     }
@@ -377,28 +377,24 @@ impl RawDirectories {
         limits: &Limits,
     ) -> Result<RawImage> {
         let raw = self.raw.as_ref().map_err(|missing| missing.error())?;
-        let image = match raw {
+        let mut image = match raw {
             RawData::Directory(raw) => self.read_directory(src, raw, limits)?,
             RawData::DslrA100(stream) => {
                 RawImage::Mosaic(sony_arw1::decode_stream(src, stream, limits)?)
             }
         };
         let refused = contradiction_at(raw.offset());
-        let image = match image {
-            RawImage::Mosaic(mosaic) => RawImage::Mosaic(match self.measured {
-                Some(measured) => measured.complete(mosaic).map_err(&refused)?,
-                None => mosaic,
-            }),
-            image @ RawImage::YCbCr(_) => image,
-        };
-        let Some(crop) = self.crop else {
-            return Ok(image);
-        };
-        match image {
-            RawImage::Mosaic(mosaic) => mosaic.with_default_crop(crop).map(RawImage::Mosaic),
-            RawImage::YCbCr(image) => image.with_default_crop(crop).map(RawImage::YCbCr),
+        if let (RawImage::Mosaic(mosaic), Some(measured)) = (&mut image, self.measured) {
+            measured.complete(mosaic).map_err(&refused)?;
         }
-        .map_err(refused)
+        if let Some(crop) = self.crop {
+            match &mut image {
+                RawImage::Mosaic(mosaic) => mosaic.set_default_crop(crop),
+                RawImage::YCbCr(image) => image.set_default_crop(crop),
+            }
+            .map_err(refused)?;
+        }
+        Ok(image)
     }
 
     /// Decodes the raw data that the directory `raw` describes from `src`,
@@ -419,7 +415,7 @@ impl RawDirectories {
         };
         let mut curve = None;
         // An arm for each layout the crate decodes, before the last.
-        let image = match layout {
+        let mut image = match layout {
             Layout::Words(words) => RawImage::Mosaic(words::decode(src, raw, words, limits)?),
             Layout::Packed(packing) => RawImage::Mosaic(packed::decode(src, raw, packing, limits)?),
             Layout::NikonFields => RawImage::Mosaic(packed::decode_fields(src, raw, limits)?),
@@ -439,22 +435,16 @@ impl RawDirectories {
             Layout::SonyLossless => RawImage::Mosaic(sony_tiles::mosaic::decode(src, raw, limits)?),
             refused => return Err(unsupported(refused.name())),
         };
-        match image {
-            RawImage::Mosaic(mosaic) => {
-                let (model, curve) = (self.model.as_deref(), curve.as_ref());
-                let mosaic = match &self.maker {
-                    Maker::Nikon { .. } => {
-                        let pattern = nef::raw_pattern::of_samples(model, mosaic.pattern());
-                        mosaic.with_pattern(pattern)
-                    }
-                    Maker::Sony { .. } => mosaic,
-                };
-                self.maker
-                    .with_levels(src, raw, model, curve, limits, mosaic)
-                    .map(RawImage::Mosaic)
+        if let RawImage::Mosaic(mosaic) = &mut image {
+            let (model, curve) = (self.model.as_deref(), curve.as_ref());
+            if let Maker::Nikon { .. } = &self.maker {
+                let pattern = nef::raw_pattern::of_samples(model, mosaic.pattern());
+                mosaic.set_pattern(pattern);
             }
-            image @ RawImage::YCbCr(_) => Ok(image),
+            self.maker
+                .set_levels(src, raw, model, curve, limits, mosaic)?;
         }
+        Ok(image)
     }
 }
 

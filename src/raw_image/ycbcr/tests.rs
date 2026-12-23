@@ -119,9 +119,10 @@ fn the_crop_is_held_to_the_grid_of_the_luma() {
         size: size(width, height),
     };
     // Wider than the chroma planes, and as wide as the luma's.
-    let cropped = image().with_default_crop(crop(4, 2)).unwrap();
+    let mut cropped = image();
+    cropped.set_default_crop(crop(4, 2)).unwrap();
     assert_eq!(cropped.default_crop(), Some(crop(4, 2)));
-    let set = |crop| image().with_default_crop(crop).err();
+    let set = |crop| image().set_default_crop(crop).err();
     assert_eq!(set(crop(5, 2)), Some(ValueError::CropOffGrid));
     assert_eq!(set(crop(0, 9)), Some(ValueError::ZeroCropSide));
 }
@@ -130,11 +131,12 @@ fn the_crop_is_held_to_the_grid_of_the_luma() {
 fn the_chromas_zero_is_any_finite_number_from_zero_up() {
     assert_eq!(image().chroma_zero(), None);
     for zero in [0.0, 0.5, 2048.0, 1e9] {
-        let image = image().with_chroma_zero(zero).unwrap();
+        let mut image = image();
+        image.set_chroma_zero(zero).unwrap();
         assert_eq!(image.chroma_zero(), Some(zero));
     }
     for zero in [-1.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-        let refused = image().with_chroma_zero(zero).err();
+        let refused = image().set_chroma_zero(zero).err();
         assert_eq!(refused, Some(ValueError::ChromaZeroOutOfRange), "{zero}");
     }
 }
@@ -143,13 +145,31 @@ fn the_chromas_zero_is_any_finite_number_from_zero_up() {
 fn the_damage_counts_the_samples_of_the_three_planes() {
     // 8 of luma and 4 of each chroma.
     let all = RawDamage::new(6, 10).unwrap();
-    let damaged = image().with_damage(all.clone()).unwrap();
+    let mut damaged = image();
+    damaged.set_damage(all.clone()).unwrap();
     assert_eq!(damaged.damage(), Some(&all));
     let more = RawDamage::new(7, 10).unwrap();
     assert_eq!(
-        image().with_damage(more).err(),
+        image().set_damage(more).err(),
         Some(ValueError::DamagedSamplesOutOfRange)
     );
+}
+
+#[test]
+fn a_refused_value_leaves_the_image_as_it_was() {
+    let crop = |width| Rectangle {
+        top_left: Point { x: 0, y: 0 },
+        size: size(width, 2),
+    };
+    let mut image = image();
+    image.set_default_crop(crop(2)).unwrap();
+    image.set_chroma_zero(2048.0).unwrap();
+    image.set_damage(RawDamage::new(1, 2).unwrap()).unwrap();
+    let before = image.clone();
+    assert!(image.set_default_crop(crop(5)).is_err());
+    assert!(image.set_chroma_zero(-1.0).is_err());
+    assert!(image.set_damage(RawDamage::new(7, 10).unwrap()).is_err());
+    assert_eq!(image, before);
 }
 
 #[test]

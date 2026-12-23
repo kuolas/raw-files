@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 9, 2026-12-23
+- Revision: 10, 2026-12-23
 - Issue: #364
 
 ## Context
@@ -154,6 +154,12 @@ them**: their size, pattern, levels, crop and white balance.
   other file. No level is copied from another project's table
   ([ADR017](adr017-per-body-tables-measured-by-the-project.md)). A body
   with no tag and no measured level gives `None`.
+- **An image's optional values are set in place.** A `set_…` method of
+  `Mosaic` or `YCbCr` takes `&mut self`, and a refused value leaves the image
+  as it was. raw-files' other records are built with `with_…` methods, which
+  take the record and lose it with a refused value. Such a record is a few
+  numbers. A decoded image is up to hundreds of MiB, and a program sets a
+  level on one that a file gave.
 - **What a white level means.** From it on, a sample may be clipped. The
   colors of an image do not all clip at one value, nor do all files of a
   body. So a measured white level is the lowest value at which any color of
@@ -311,6 +317,14 @@ Rejected:
   shortened.
 - **The balanced mosaic only with development.** A program with a
   demosaic algorithm of its own would write these steps itself.
+- **`with_…` methods that take the image**, as the other records have. A
+  refused level cost the decoded samples. A program that wanted to go on had
+  to copy them first.
+- **An error that hands the image back**, as `String::from_utf8`'s does. The
+  error would keep hundreds of MiB alive wherever it is passed on.
+- **A type for the white level, checked when it is built**, as `BlackLevels`
+  is. It would serve the white levels alone: whether a crop, a gain or a count
+  of damage is sound depends on the image.
 - **Linear values without a white.** Such a program would still multiply
   by the gains and work out each color's clip point.
 - **A balanced mosaic as shot by default.** It would set a default white

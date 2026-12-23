@@ -77,7 +77,8 @@ fn a_file_that_differs_from_every_row_is_given_none() {
 #[test]
 fn a_row_completes_a_mosaic_and_every_level_of_the_table_is_taken() {
     for row in &TABLE {
-        let completed = row.complete(mosaic(row.bit_depth)).unwrap();
+        let mut completed = mosaic(row.bit_depth);
+        row.complete(&mut completed).unwrap();
         let black = row.black_level.and_then(everywhere);
         assert_eq!(completed.black_levels(), black, "{row:?}");
         assert_eq!(completed.white_level(), Some(row.white_level), "{row:?}");
@@ -93,20 +94,22 @@ fn a_row_completes_a_mosaic_and_every_level_of_the_table_is_taken() {
 #[test]
 fn a_level_the_file_records_is_never_replaced() {
     let row = &TABLE[0];
-    let recorded = mosaic(14)
-        .with_recorded_black_levels(everywhere(600.0).unwrap())
-        .with_black_levels(everywhere(600.0).unwrap())
-        .with_recorded_white_level(16000.0)
-        .unwrap()
-        .with_white_level(16000.0)
-        .unwrap();
-    assert_eq!(row.complete(recorded.clone()).unwrap(), recorded);
+    let unchanged = |mosaic: Mosaic| {
+        let mut completed = mosaic.clone();
+        row.complete(&mut completed).unwrap();
+        assert_eq!(completed, mosaic);
+    };
+    let mut recorded = mosaic(14);
+    recorded.set_recorded_black_levels(everywhere(600.0).unwrap());
+    recorded.set_black_levels(everywhere(600.0).unwrap());
+    recorded.set_recorded_white_level(16000.0).unwrap();
+    recorded.set_white_level(16000.0).unwrap();
+    unchanged(recorded);
     // Nor where the recorded one gave none to develop with.
-    let unusable = mosaic(14)
-        .with_recorded_black_levels(everywhere(60000.0).unwrap())
-        .with_recorded_white_level(60000.0)
-        .unwrap();
-    assert_eq!(row.complete(unusable.clone()).unwrap(), unusable);
+    let mut unusable = mosaic(14);
+    unusable.set_recorded_black_levels(everywhere(60000.0).unwrap());
+    unusable.set_recorded_white_level(60000.0).unwrap();
+    unchanged(unusable);
 }
 
 /// The cells of the rows of the table under `## 2. The levels` of the notes

@@ -145,12 +145,12 @@ pub(in crate::formats) fn decode<R: Read + Seek>(
         })
         .map_err(&contradiction)?;
     if let Some(zero) = chroma_zero(src, raw)? {
-        image = image.with_chroma_zero(zero).map_err(&contradiction)?;
+        image.set_chroma_zero(zero).map_err(&contradiction)?;
     }
-    match damage.report() {
-        Some(damage) => image.with_damage(damage).map_err(contradiction),
-        None => Ok(image),
+    if let Some(damage) = damage.report() {
+        image.set_damage(damage).map_err(contradiction)?;
     }
+    Ok(image)
 }
 
 /// The number of no color that ReferenceBlackWhite of `raw` gives. `None` when

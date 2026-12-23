@@ -2,12 +2,13 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 14, 2026-12-22
+- Revision: 15, 2026-12-23
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
   walk's cap #144; pixels as previews #302; changed defaults #308; the
   lists of strips read #312; a record's text and order, which values are
-  records and how one grows #343; no `unstable` feature #364
+  records and how one grows #343; no `unstable` feature, and the setters of
+  a decoded image #364
 
 ## Context
 
@@ -109,7 +110,9 @@ file or a picture file, a JPEG or a TIFF picture
   `Size` have public fields.
 - A record that may be empty, such as `Metadata`, `Exposure` or `Lens`,
   starts from its empty `default()`, and a `with_…` method sets each
-  value. It has no separate builder type.
+  value. It has no separate builder type. A decoded raw image is no such
+  record: its values are set in place
+  ([ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)).
 - A record that may gain a value that cannot be copied is `Clone` and
   not `Copy`, even when every value it holds can be copied. Such a value
   would otherwise break callers. `Exposure`, `CameraSettings` and

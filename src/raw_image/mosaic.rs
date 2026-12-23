@@ -37,9 +37,8 @@ use crate::{
 ///
 /// Its size, samples, depth and pattern are given to [`new`](Self::new),
 /// which checks them against each other. The rest is optional, and set by a
-/// `with_…` method each. Those methods take the mosaic by value, so a
-/// refused value costs the whole image: the error is the whole answer. A
-/// caller that goes on without the value checks it first.
+/// `set_…` method each, which changes the mosaic in place. A refused value
+/// leaves it as it was, so a wrong level never costs the samples.
 ///
 /// There is no `Default`: an image of no size is none.
 /// There is no `Eq` and no `Hash`, since the levels are floating-point
@@ -63,10 +62,10 @@ use crate::{
 /// let size = Size { width: 4, height: 2 };
 /// let samples = Samples::U16(vec![512, 600, 8448, 700, 513, 512, 900, 512]);
 ///
-/// let mosaic = Mosaic::new(size, samples, 14, pattern)?
-///     .with_black_levels(BlackLevels::new(Size { width: 1, height: 1 }, &[512.0])?)
-///     .with_white_level(16384.0)?
-///     .with_default_crop(Rectangle { top_left: Point { x: 2, y: 0 }, size: tile })?;
+/// let mut mosaic = Mosaic::new(size, samples, 14, pattern)?;
+/// mosaic.set_black_levels(BlackLevels::new(Size { width: 1, height: 1 }, &[512.0])?);
+/// mosaic.set_white_level(16384.0)?;
+/// mosaic.set_default_crop(Rectangle { top_left: Point { x: 2, y: 0 }, size: tile })?;
 ///
 /// let (x, y) = (2, 0);
 /// assert_eq!(mosaic.pattern().color_at(x, y), Red);
@@ -183,12 +182,11 @@ impl Mosaic {
         self.pattern
     }
 
-    /// The mosaic behind `pattern` in place of its own.
+    /// Sets the pattern, in place of the one given to `new`.
     ///
     /// Set it before the gains, which must have one for each of its colors.
-    pub(crate) fn with_pattern(mut self, pattern: CfaPattern) -> Self {
+    pub(crate) fn set_pattern(&mut self, pattern: CfaPattern) {
         self.pattern = pattern;
-        self
     }
 
     /// Where the picture lies in the grid, without the border, before any
@@ -267,9 +265,8 @@ impl Mosaic {
     /// The levels are [`black_levels`](Self::black_levels) and
     /// [`white_level`](Self::white_level). raw-files knows no white level for
     /// many files, and no black one for some. A program that does sets them
-    /// first, with
-    /// [`with_black_levels`](Self::with_black_levels) and
-    /// [`with_white_level`](Self::with_white_level).
+    /// first, with [`set_black_levels`](Self::set_black_levels) and
+    /// [`set_white_level`](Self::set_white_level).
     ///
     /// The balanced samples take 4 bytes each, beside the mosaic's own. They
     /// are held to [`Limits::max_raw_image_bytes`] of `limits`: pass those
@@ -327,9 +324,9 @@ impl Mosaic {
     /// let pattern = CfaPattern::new(size, &[Red, Green, Green, Blue])?;
     /// // Halfway, black, white, and a little below black.
     /// let samples = Samples::U16(vec![8448, 512, 16384, 448]);
-    /// let mosaic = Mosaic::new(size, samples, 15, pattern)?
-    ///     .with_black_levels(BlackLevels::new(Size { width: 1, height: 1 }, &[512.0])?)
-    ///     .with_white_level(16384.0)?;
+    /// let mut mosaic = Mosaic::new(size, samples, 15, pattern)?;
+    /// mosaic.set_black_levels(BlackLevels::new(Size { width: 1, height: 1 }, &[512.0])?);
+    /// mosaic.set_white_level(16384.0)?;
     ///
     /// let white = WhiteBalanceGains::default()
     ///     .with_gain(Red, 2.0)?
@@ -350,7 +347,7 @@ impl Mosaic {
         BalancedMosaic::new(self, white, limits)
     }
 
-    /// The mosaic with the picture at `crop`.
+    /// Sets where the picture lies in the grid.
     ///
     /// # Errors
     ///
@@ -358,77 +355,69 @@ impl Mosaic {
     ///
     /// - [`ValueError::ZeroCropSide`]: a side of `crop` is zero.
     /// - [`ValueError::CropOffGrid`]: `crop` does not lie inside the grid.
-    pub fn with_default_crop(mut self, crop: Rectangle) -> Result<Self, ValueError> {
+    pub fn set_default_crop(&mut self, crop: Rectangle) -> Result<(), ValueError> {
         check_crop(crop, self.size)?;
         self.default_crop = Some(crop);
-        Ok(self)
+        Ok(())
     }
 
-    /// The mosaic with `levels` to develop with, on the samples' scale.
-    #[must_use]
-    pub fn with_black_levels(mut self, levels: BlackLevels) -> Self {
+    /// Sets the black level to develop with, on the samples' scale.
+    pub fn set_black_levels(&mut self, levels: BlackLevels) {
         self.black_levels = Some(Box::new(levels));
-        self
     }
 
-    /// The mosaic with `levels` as those the file records, in its units.
-    #[must_use]
-    pub fn with_recorded_black_levels(mut self, levels: BlackLevels) -> Self {
+    /// Sets the black level the file records, in its units.
+    pub fn set_recorded_black_levels(&mut self, levels: BlackLevels) {
         self.recorded_black_levels = Some(Box::new(levels));
-        self
     }
 
-    /// The mosaic with `level` to develop with, on the samples' scale.
+    /// Sets the white level to develop with, on the samples' scale.
     ///
     /// # Errors
     ///
     /// [`ValueError::WhiteLevelOutOfRange`]: `level` is zero, below zero,
     /// infinite or not a number.
-    pub fn with_white_level(mut self, level: f32) -> Result<Self, ValueError> {
+    pub fn set_white_level(&mut self, level: f32) -> Result<(), ValueError> {
         self.white_level = Some(checked_white_level(level)?);
-        Ok(self)
+        Ok(())
     }
 
-    /// The mosaic with `level` as the one the file records, in its units.
+    /// Sets the white level the file records, in its units.
     ///
     /// # Errors
     ///
     /// [`ValueError::WhiteLevelOutOfRange`]: `level` is zero, below zero,
     /// infinite or not a number.
-    pub fn with_recorded_white_level(mut self, level: f32) -> Result<Self, ValueError> {
+    pub fn set_recorded_white_level(&mut self, level: f32) -> Result<(), ValueError> {
         self.recorded_white_level = Some(checked_white_level(level)?);
-        Ok(self)
+        Ok(())
     }
 
-    /// The mosaic with `gains` as those of the picture as shot, kept as
-    /// given.
+    /// Sets the gains of the picture as shot, kept as given.
     ///
     /// # Errors
     ///
     /// [`ValueError::NoGainForColor`]: `gains` has none for a color of the
     /// pattern. A gain for a color the pattern does not have is kept.
-    pub fn with_white_balance_gains(
-        mut self,
-        gains: WhiteBalanceGains,
-    ) -> Result<Self, ValueError> {
+    pub fn set_white_balance_gains(&mut self, gains: WhiteBalanceGains) -> Result<(), ValueError> {
         let colors = self.pattern.colors();
         if colors.iter().any(|&color| gains.gain(color).is_none()) {
             return Err(ValueError::NoGainForColor);
         }
         self.white_balance_gains = Some(gains);
-        Ok(self)
+        Ok(())
     }
 
-    /// The mosaic with `damage` as what did not decode soundly.
+    /// Sets what did not decode soundly.
     ///
     /// # Errors
     ///
     /// [`ValueError::DamagedSamplesOutOfRange`]: `damage` counts more
     /// samples, of both kinds together, than the image holds.
-    pub fn with_damage(mut self, damage: RawDamage) -> Result<Self, ValueError> {
+    pub fn set_damage(&mut self, damage: RawDamage) -> Result<(), ValueError> {
         damage.check_samples(self.size.area())?;
         self.damage = Some(damage);
-        Ok(self)
+        Ok(())
     }
 }
 

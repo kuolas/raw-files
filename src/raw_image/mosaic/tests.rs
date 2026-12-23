@@ -65,19 +65,14 @@ fn every_optional_value_is_read_back_from_its_own_getter() {
     let colors = [CfaColor::Red, CfaColor::Green, CfaColor::Blue];
     let damage = RawDamage::new(1, 2).unwrap();
     // The levels of a pair differ, so that a swap shows.
-    let mosaic = mosaic(4, 2)
-        .with_default_crop(crop)
-        .unwrap()
-        .with_black_levels(level(128.0))
-        .with_recorded_black_levels(level(512.0))
-        .with_white_level(3840.0)
-        .unwrap()
-        .with_recorded_white_level(15360.0)
-        .unwrap()
-        .with_white_balance_gains(gains(&colors))
-        .unwrap()
-        .with_damage(damage.clone())
-        .unwrap();
+    let mut mosaic = mosaic(4, 2);
+    mosaic.set_default_crop(crop).unwrap();
+    mosaic.set_black_levels(level(128.0));
+    mosaic.set_recorded_black_levels(level(512.0));
+    mosaic.set_white_level(3840.0).unwrap();
+    mosaic.set_recorded_white_level(15360.0).unwrap();
+    mosaic.set_white_balance_gains(gains(&colors)).unwrap();
+    mosaic.set_damage(damage.clone()).unwrap();
     assert_eq!(mosaic.default_crop(), Some(crop));
     assert_eq!(mosaic.black_levels(), Some(level(128.0)));
     assert_eq!(mosaic.recorded_black_levels(), Some(level(512.0)));
@@ -89,14 +84,37 @@ fn every_optional_value_is_read_back_from_its_own_getter() {
 
 #[test]
 fn setting_one_level_of_a_pair_leaves_the_other_unset() {
-    let black = mosaic(2, 2).with_black_levels(level(1.0));
+    let mut black = mosaic(2, 2);
+    black.set_black_levels(level(1.0));
     assert_eq!(black.recorded_black_levels(), None);
-    let recorded = mosaic(2, 2).with_recorded_black_levels(level(1.0));
+    let mut recorded = mosaic(2, 2);
+    recorded.set_recorded_black_levels(level(1.0));
     assert_eq!(recorded.black_levels(), None);
-    let white = mosaic(2, 2).with_white_level(1.0).unwrap();
+    let mut white = mosaic(2, 2);
+    white.set_white_level(1.0).unwrap();
     assert_eq!(white.recorded_white_level(), None);
-    let recorded = mosaic(2, 2).with_recorded_white_level(1.0).unwrap();
+    let mut recorded = mosaic(2, 2);
+    recorded.set_recorded_white_level(1.0).unwrap();
     assert_eq!(recorded.white_level(), None);
+}
+
+#[test]
+fn a_refused_value_leaves_the_mosaic_as_it_was() {
+    use CfaColor::{Blue, Green, Red};
+    let mut mosaic = mosaic(4, 2);
+    mosaic.set_default_crop(rectangle(1, 0, 2, 2)).unwrap();
+    mosaic.set_white_level(3840.0).unwrap();
+    mosaic.set_recorded_white_level(15360.0).unwrap();
+    let white = gains(&[Red, Green, Blue]);
+    mosaic.set_white_balance_gains(white).unwrap();
+    mosaic.set_damage(RawDamage::new(1, 2).unwrap()).unwrap();
+    let before = mosaic.clone();
+    assert!(mosaic.set_default_crop(rectangle(1, 0, 4, 2)).is_err());
+    assert!(mosaic.set_white_level(0.0).is_err());
+    assert!(mosaic.set_recorded_white_level(-1.0).is_err());
+    assert!(mosaic.set_white_balance_gains(gains(&[Red])).is_err());
+    assert!(mosaic.set_damage(RawDamage::new(4, 5).unwrap()).is_err());
+    assert_eq!(mosaic, before);
 }
 
 #[test]
@@ -153,7 +171,8 @@ fn a_crop_may_touch_every_edge_of_the_grid() {
         rectangle(3, 1, 1, 1),
         rectangle(1, 0, 3, 2),
     ] {
-        let cropped = mosaic(4, 2).with_default_crop(crop).unwrap();
+        let mut cropped = mosaic(4, 2);
+        cropped.set_default_crop(crop).unwrap();
         assert_eq!(cropped.default_crop(), Some(crop), "{crop}");
     }
 }
@@ -173,7 +192,7 @@ fn a_crop_off_the_grid_or_empty_is_refused() {
         (rectangle(9, 9, 1, 0), ValueError::ZeroCropSide),
     ] {
         assert_eq!(
-            mosaic(4, 2).with_default_crop(crop).err(),
+            mosaic(4, 2).set_default_crop(crop).err(),
             Some(error),
             "{crop}"
         );
@@ -184,8 +203,8 @@ fn a_crop_off_the_grid_or_empty_is_refused() {
 fn a_white_level_not_above_zero_or_not_finite_is_refused() {
     let error = Some(ValueError::WhiteLevelOutOfRange);
     for level in [0.0, -0.0, -1.0, f32::INFINITY, f32::NEG_INFINITY, f32::NAN] {
-        assert_eq!(mosaic(2, 2).with_white_level(level).err(), error, "{level}");
-        let recorded = mosaic(2, 2).with_recorded_white_level(level).err();
+        assert_eq!(mosaic(2, 2).set_white_level(level).err(), error, "{level}");
+        let recorded = mosaic(2, 2).set_recorded_white_level(level).err();
         assert_eq!(recorded, error, "{level}");
     }
 }
@@ -193,7 +212,7 @@ fn a_white_level_not_above_zero_or_not_finite_is_refused() {
 #[test]
 fn gains_must_cover_the_colors_of_the_pattern() {
     use CfaColor::{Blue, Cyan, Green, Magenta, Red, Yellow};
-    let set = |colors: &[CfaColor]| mosaic(2, 2).with_white_balance_gains(gains(colors)).err();
+    let set = |colors: &[CfaColor]| mosaic(2, 2).set_white_balance_gains(gains(colors)).err();
     let error = Some(ValueError::NoGainForColor);
     assert_eq!(set(&[]), error);
     assert_eq!(set(&[Red, Green]), error);
@@ -202,7 +221,8 @@ fn gains_must_cover_the_colors_of_the_pattern() {
     assert_eq!(set(&[Red, Green, Blue]), None);
     // A gain for a color the pattern does not have is kept.
     let more = gains(&[Red, Green, Blue, Cyan]);
-    let balanced = mosaic(2, 2).with_white_balance_gains(more).unwrap();
+    let mut balanced = mosaic(2, 2);
+    balanced.set_white_balance_gains(more).unwrap();
     assert_eq!(balanced.white_balance_gains(), Some(more));
 }
 
@@ -210,7 +230,7 @@ fn gains_must_cover_the_colors_of_the_pattern() {
 fn damage_to_more_samples_than_there_are_is_refused() {
     let set = |out_of_range, missing| {
         let damage = RawDamage::new(out_of_range, missing).unwrap();
-        mosaic(4, 2).with_damage(damage).err()
+        mosaic(4, 2).set_damage(damage).err()
     };
     let error = Some(ValueError::DamagedSamplesOutOfRange);
     assert_eq!(set(8, 0), None);

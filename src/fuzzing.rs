@@ -211,24 +211,20 @@ impl Numbers<'_> {
                 .iter()
                 .all(|&sample| u32::from(sample) >> bit_depth == 0)
         );
-        // A refused value takes the mosaic with it, so each is tried on a
-        // copy, as a caller that goes on without the value would.
+        // A refused value leaves the mosaic as it was, so the next one is
+        // set on it either way.
         if let Some(levels) = self.levels() {
-            mosaic = mosaic
-                .with_black_levels(levels)
-                .with_recorded_black_levels(levels);
+            mosaic.set_black_levels(levels);
+            mosaic.set_recorded_black_levels(levels);
         }
         let (white, recorded) = (self.float(), self.float());
-        mosaic = mosaic.clone().with_white_level(white).unwrap_or(mosaic);
-        mosaic = mosaic
-            .clone()
-            .with_recorded_white_level(recorded)
-            .unwrap_or(mosaic);
+        let set = mosaic.set_white_level(white).is_ok();
+        assert_eq!(mosaic.white_level(), set.then_some(white));
+        let set = mosaic.set_recorded_white_level(recorded).is_ok();
+        assert_eq!(mosaic.recorded_white_level(), set.then_some(recorded));
         let gains = self.gains();
-        mosaic = mosaic
-            .clone()
-            .with_white_balance_gains(gains)
-            .unwrap_or(mosaic);
+        let set = mosaic.set_white_balance_gains(gains).is_ok();
+        assert_eq!(mosaic.white_balance_gains(), set.then_some(gains));
         if let Some(gains) = mosaic.white_balance_gains() {
             assert!(
                 pattern
@@ -238,9 +234,11 @@ impl Numbers<'_> {
             );
         }
         let crop = self.rectangle();
-        mosaic = mosaic.clone().with_default_crop(crop).unwrap_or(mosaic);
+        let set = mosaic.set_default_crop(crop).is_ok();
+        assert_eq!(mosaic.default_crop(), set.then_some(crop));
         if let Some(damage) = self.damage() {
-            mosaic = mosaic.clone().with_damage(damage).unwrap_or(mosaic);
+            let set = mosaic.set_damage(damage).is_ok();
+            assert_eq!(mosaic.damage().is_some(), set);
         }
         let _ = (mosaic.black_levels(), mosaic.recorded_black_levels());
         let _ = (mosaic.white_level(), mosaic.recorded_white_level());
@@ -281,12 +279,15 @@ impl Numbers<'_> {
         };
         let mut image = YCbCr::new(luma, blue, red, subsampling, bit_depth).ok()?;
         let crop = self.rectangle();
-        image = image.clone().with_default_crop(crop).unwrap_or(image);
+        let set = image.set_default_crop(crop).is_ok();
+        assert_eq!(image.default_crop(), set.then_some(crop));
         if let Some(damage) = self.damage() {
-            image = image.clone().with_damage(damage).unwrap_or(image);
+            let set = image.set_damage(damage).is_ok();
+            assert_eq!(image.damage().is_some(), set);
         }
         let zero = self.float();
-        image = image.clone().with_chroma_zero(zero).unwrap_or(image);
+        let set = image.set_chroma_zero(zero).is_ok();
+        assert_eq!(image.chroma_zero(), set.then_some(zero));
         assert!(
             image
                 .chroma_zero()

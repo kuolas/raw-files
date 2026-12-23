@@ -66,53 +66,51 @@ const TILE: Size = Size {
     height: 2,
 };
 
-/// `mosaic`, the raw data that `raw` describes, with the levels and the gains
-/// its file records. `encrypted` is where the file's encrypted directory is,
-/// if it has one, which is read from `src` within `limits`. `curve` is the one
-/// that gave the samples of compressed data.
+/// Sets the levels and the gains that the file of `mosaic`, the raw data that
+/// `raw` describes, records. `encrypted` is where the file's encrypted
+/// directory is, if it has one, which is read from `src` within `limits`.
+/// `curve` is the one that gave the samples of compressed data.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
-pub(in crate::formats) fn with_levels<R: Read + Seek>(
+pub(in crate::formats) fn set_levels<R: Read + Seek>(
     src: &mut Source<R>,
     raw: &Ifd,
     encrypted: Option<EncryptedIfd>,
     curve: Option<&Curve>,
     limits: &Limits,
-    mut mosaic: Mosaic,
-) -> Result<Mosaic> {
-    // The mosaic refuses a white level of zero, and is lost with it.
+    mosaic: &mut Mosaic,
+) -> Result<()> {
+    // A white level of zero is none.
     if let Some([recorded]) = raw.held(rules::WHITE_LEVEL).filter(|&[level]| level > 0) {
         // It is a SHORT, which an f32 holds exactly.
         let recorded = recorded as f32;
         let refused = |refused| Error::malformed(format!("{refused}"), raw.offset());
-        mosaic = mosaic
-            .with_recorded_white_level(recorded)
-            .map_err(refused)?;
+        mosaic.set_recorded_white_level(recorded).map_err(refused)?;
         if let Some(level) = white_level(recorded, mosaic.bit_depth(), curve) {
-            mosaic = mosaic.with_white_level(level).map_err(refused)?;
+            mosaic.set_white_level(level).map_err(refused)?;
         }
     }
     let Some(encrypted) = encrypted else {
-        return Ok(mosaic);
+        return Ok(());
     };
     let Some(mut directory) = encrypted.read(src, limits)? else {
-        return Ok(mosaic);
+        return Ok(());
     };
     if let Some(recorded) = black_levels(&mut directory)? {
         let recorded = recorded.map(|level| level as f32);
         if let Ok(levels) = BlackLevels::new(TILE, &recorded) {
-            mosaic = mosaic.with_recorded_black_levels(levels);
+            mosaic.set_recorded_black_levels(levels);
         }
         if let Some(levels) = on_the_samples_scale(recorded, mosaic.bit_depth(), curve) {
-            mosaic = mosaic.with_black_levels(levels);
+            mosaic.set_black_levels(levels);
         }
     }
-    match white_balance(&mut directory)? {
-        Some(levels) => gains::with_gains_over_green(mosaic, levels, raw.offset()),
-        None => Ok(mosaic),
+    if let Some(levels) = white_balance(&mut directory)? {
+        gains::set_gains_over_green(mosaic, levels);
     }
+    Ok(())
 }
 
 /// The white level to develop samples of `bit_depth` bits with, when the file

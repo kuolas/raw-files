@@ -14,8 +14,11 @@
 
 mod support;
 
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
+
 use raw_files::{
-    BlackLevels, CameraFile, CfaColor, Limits, Mosaic, Options, RawImage, Size, WhiteBalanceGains,
+    BlackLevels, CameraFile, CfaColor, ErrorKind, Limits, Mosaic, Options, RawImage, Size,
+    WhiteBalanceGains,
 };
 use support::built_raw::{CFA_PATTERN, RawFile, words};
 use support::sony_private::{
@@ -108,6 +111,31 @@ fn the_encrypted_directory_gives_the_black_level_and_the_gains() {
         assert_eq!(mosaic.recorded_white_level(), None, "{at}");
         assert_eq!(mosaic.white_level(), None, "{at}");
     }
+}
+
+#[test]
+fn a_reader_that_fails_at_the_levels_gives_no_image_without_them() {
+    /// Fails every read from `FAILS_FROM` on: past the samples and every
+    /// directory but the encrypted one.
+    struct Fails(Cursor<Vec<u8>>);
+    const FAILS_FROM: u64 = 100_000;
+    impl Read for Fails {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.0.position() >= FAILS_FROM {
+                return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+            }
+            self.0.read(buf)
+        }
+    }
+    impl Seek for Fails {
+        fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+            self.0.seek(to)
+        }
+    }
+    let bytes = file(EncryptedBlock::new(200_001, KEY, &ENTRIES)).build();
+    assert!(mosaic(&bytes).black_levels().is_some());
+    let file = CameraFile::from_reader(Fails(Cursor::new(bytes))).unwrap();
+    assert_eq!(file.read_raw_image().unwrap_err().kind(), ErrorKind::Io);
 }
 
 #[test]

@@ -80,10 +80,10 @@ const PERIOD: usize = 60;
 /// #     .with_gain(Red, 2.0)?
 /// #     .with_gain(Green, 1.0)?
 /// #     .with_gain(Blue, 1.5)?;
-/// # let balanced = Mosaic::new(Size { width: 4, height: 2 }, samples, 14, pattern)?
-/// #     .with_black_levels(BlackLevels::new(Size { width: 1, height: 1 }, &[512.0])?)
-/// #     .with_white_level(16383.0)?
-/// #     .balanced(&gains, &Limits::default())?;
+/// # let mut mosaic = Mosaic::new(Size { width: 4, height: 2 }, samples, 14, pattern)?;
+/// # mosaic.set_black_levels(BlackLevels::new(Size { width: 1, height: 1 }, &[512.0])?);
+/// # mosaic.set_white_level(16383.0)?;
+/// # let balanced = mosaic.balanced(&gains, &Limits::default())?;
 /// # assert_eq!(clipped(&balanced, Red), 1);
 /// # assert_eq!(clipped(&balanced, Green), 2);
 /// # assert_eq!(clipped(&balanced, Blue), 0);

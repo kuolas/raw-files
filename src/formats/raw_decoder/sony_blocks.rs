@@ -97,12 +97,12 @@ pub(super) fn decode<R: Read + Seek>(
             decode_block(*odd, offset, curve, &mut samples[1..], &mut damage);
         }
     }
-    let mosaic = Mosaic::new(raw.size, Samples::U16(samples), curve.bit_depth(), pattern)
+    let mut mosaic = Mosaic::new(raw.size, Samples::U16(samples), curve.bit_depth(), pattern)
         .map_err(contradiction(raw))?;
-    match damage.report() {
-        Some(damage) => mosaic.with_damage(damage).map_err(contradiction(raw)),
-        None => Ok(mosaic),
+    if let Some(damage) = damage.report() {
+        mosaic.set_damage(damage).map_err(contradiction(raw))?;
     }
+    Ok(mosaic)
 }
 
 /// Gives every second one of `samples`, from the first on, its sample of
