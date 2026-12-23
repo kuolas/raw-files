@@ -203,7 +203,7 @@ impl Numbers<'_> {
         let pattern = self.pattern()?;
         let (size, bit_depth) = (self.size(16), self.up_to(17).into());
         let samples = self.samples(size, bit_depth);
-        let mut mosaic = Mosaic::new(size, samples, bit_depth, pattern).ok()?;
+        let mut mosaic = Mosaic::new(size, samples, bit_depth, pattern.clone()).ok()?;
         let samples = mosaic.samples().as_u16().unwrap_or_default();
         assert_eq!(samples.len() as u64, size.area());
         assert!(
@@ -214,7 +214,7 @@ impl Numbers<'_> {
         // A refused value leaves the mosaic as it was, so the next one is
         // set on it either way.
         if let Some(levels) = self.levels() {
-            mosaic.set_black_levels(levels);
+            mosaic.set_black_levels(levels.clone());
             mosaic.set_recorded_black_levels(levels);
         }
         let (white, recorded) = (self.float(), self.float());
@@ -242,7 +242,10 @@ impl Numbers<'_> {
         }
         let _ = (mosaic.black_levels(), mosaic.recorded_black_levels());
         let _ = (mosaic.white_level(), mosaic.recorded_white_level());
-        assert_eq!((mosaic.bit_depth(), mosaic.pattern()), (bit_depth, pattern));
+        assert_eq!(
+            (mosaic.bit_depth(), mosaic.pattern()),
+            (bit_depth, &pattern)
+        );
         check_damage(mosaic.damage(), size.area());
         let samples = mosaic.samples().clone();
         assert_eq!(mosaic.clone().into_samples(), samples);

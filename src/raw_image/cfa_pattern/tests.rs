@@ -4,9 +4,10 @@ use super::CfaColor::{Blue, Cyan, Green, Magenta, Red, Yellow};
 use super::*;
 use crate::testing::{assert_names, assert_ordered, size};
 
-const fn assert_traits<T: Send + Sync + Copy + 'static>() {}
+const fn assert_traits<T: Send + Sync + Clone + 'static>() {}
 const _: () = assert_traits::<CfaPattern>();
-const _: () = assert_traits::<CfaColor>();
+const fn assert_copy<T: Send + Sync + Copy + 'static>() {}
+const _: () = assert_copy::<CfaColor>();
 
 const ALL: [CfaColor; 6] = CfaColor::ALL;
 

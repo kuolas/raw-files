@@ -103,7 +103,8 @@ impl fmt::Display for CfaColor {
 ///
 /// Patterns order by their tile's size, then by its colors, so that they
 /// can key a map; that order is only a convention. There is no `Default`:
-/// a wrong guess would give wrong colors.
+/// a wrong guess would give wrong colors. It is `Clone` and not `Copy`,
+/// since the largest tile may grow.
 ///
 /// As text ([`Display`](fmt::Display)), a pattern is the first letter of
 /// each color of its tile, in rows from the top: `RGGB`. The text does not
@@ -129,7 +130,7 @@ impl fmt::Display for CfaColor {
 /// # Ok(())
 /// # }
 /// ```
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CfaPattern {
     tile: Tile<CfaColor>,
 }

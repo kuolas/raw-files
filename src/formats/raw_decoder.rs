@@ -437,8 +437,9 @@ impl RawDirectories {
         };
         if let RawImage::Mosaic(mosaic) = &mut image {
             let (model, curve) = (self.model.as_deref(), curve.as_ref());
-            if let Maker::Nikon { .. } = &self.maker {
-                let pattern = nef::raw_pattern::of_samples(model, mosaic.pattern());
+            if let Maker::Nikon { .. } = &self.maker
+                && let Some(pattern) = nef::raw_pattern::of_samples(model, mosaic.pattern())
+            {
                 mosaic.set_pattern(pattern);
             }
             self.maker

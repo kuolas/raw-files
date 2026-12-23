@@ -93,11 +93,11 @@ impl MakerNote {
         if let Some(recorded) = compact_color::black_level(src, ifd)?
             && let Ok(levels) = BlackLevels::new(ONE_LEVEL, &[f32::from(recorded)])
         {
-            mosaic.set_recorded_black_levels(levels);
             // No file that records one has samples of another depth.
             if mosaic.bit_depth() == 12 && recorded <= HIGHEST_OF_12_BITS {
-                mosaic.set_black_levels(levels);
+                mosaic.set_black_levels(levels.clone());
             }
+            mosaic.set_recorded_black_levels(levels);
         }
         if model == Some(D1) {
             return Ok(());

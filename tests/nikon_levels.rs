@@ -128,13 +128,24 @@ fn a_recorded_black_level_is_scaled_to_samples_of_12_bits() {
 
         let at_14 = with_makernote(order, write);
         assert_eq!(at_14.bit_depth(), 14);
-        assert_eq!(at_14.recorded_black_levels(), recorded, "{order:?}");
-        assert_eq!(at_14.black_levels(), recorded, "{order:?}");
+        assert_eq!(
+            at_14.recorded_black_levels().cloned(),
+            recorded,
+            "{order:?}"
+        );
+        assert_eq!(at_14.black_levels().cloned(), recorded, "{order:?}");
 
         let at_12 = mosaic(&file_of_12_bits(order).build_with_makernote(write));
         assert_eq!(at_12.bit_depth(), 12);
-        assert_eq!(at_12.recorded_black_levels(), recorded, "{order:?}");
-        assert_eq!(at_12.black_levels(), black([252.0, 252.5, 253.0, 253.5]));
+        assert_eq!(
+            at_12.recorded_black_levels().cloned(),
+            recorded,
+            "{order:?}"
+        );
+        assert_eq!(
+            at_12.black_levels().cloned(),
+            black([252.0, 252.5, 253.0, 253.5])
+        );
     }
 }
 
@@ -144,16 +155,16 @@ fn a_black_level_above_every_sample_is_only_a_recorded_one() {
     let highest = with_makernote(order, |builder, makernote| {
         builder.short(makernote, BLACK_LEVEL, &[16383; 4]);
     });
-    assert_eq!(highest.black_levels(), black([16383.0; 4]));
+    assert_eq!(highest.black_levels().cloned(), black([16383.0; 4]));
     // The highest sample of 12 bits is 4095, a quarter of 16380.
     for (recorded, expected) in [(16380, black([4095.0; 4])), (16381, None)] {
         let bytes = file_of_12_bits(order).build_with_makernote(|builder, makernote| {
             builder.short(makernote, BLACK_LEVEL, &[recorded; 4]);
         });
         let at_12 = mosaic(&bytes);
-        assert_eq!(at_12.black_levels(), expected, "{recorded}");
+        assert_eq!(at_12.black_levels().cloned(), expected, "{recorded}");
         assert_eq!(
-            at_12.recorded_black_levels(),
+            at_12.recorded_black_levels().cloned(),
             black([f32::from(recorded); 4])
         );
     }
@@ -163,7 +174,7 @@ fn a_black_level_above_every_sample_is_only_a_recorded_one() {
             .rational(makernote, WB_RB_LEVELS, &LEVELS);
     });
     assert_eq!(
-        above.recorded_black_levels(),
+        above.recorded_black_levels().cloned(),
         black([1008.0, 1008.0, 1008.0, 16384.0])
     );
     assert_eq!(above.black_levels(), None);
@@ -235,7 +246,7 @@ fn levels_that_give_no_gain_cost_the_gains_alone() {
             );
         });
         assert_eq!(mosaic.white_balance_gains(), None, "{what}");
-        assert_eq!(mosaic.black_levels(), black([600.0; 4]), "{what}");
+        assert_eq!(mosaic.black_levels().cloned(), black([600.0; 4]), "{what}");
     }
     let three = with_makernote(Order::Little, |builder, makernote| {
         builder.rational(makernote, WB_RB_LEVELS, &LEVELS[..3]);
@@ -423,12 +434,12 @@ fn a_compact_cameras_record_gives_its_black_level_in_units_of_12_bits() {
         for level in [0, 200, 4095] {
             let mosaic = with_compact_record(&record(version, level), |_, _| {});
             let expected = one_black(f32::from(level));
-            assert_eq!(mosaic.recorded_black_levels(), expected);
-            assert_eq!(mosaic.black_levels(), expected);
+            assert_eq!(mosaic.recorded_black_levels().cloned(), expected);
+            assert_eq!(mosaic.black_levels().cloned(), expected);
         }
     }
     let above = with_compact_record(&record(b"NRW 0104", 4096), |_, _| {});
-    assert_eq!(above.recorded_black_levels(), one_black(4096.0));
+    assert_eq!(above.recorded_black_levels().cloned(), one_black(4096.0));
     assert_eq!(above.black_levels(), None);
     // The P6000's version is not known to hold one, nor are other forms.
     let cut = record(b"NRW 0104", 200)[..33].to_vec();
@@ -441,7 +452,10 @@ fn a_compact_cameras_record_gives_its_black_level_in_units_of_12_bits() {
     let of_14_bits = with_makernote(Order::Little, |builder, makernote| {
         builder.undefined(makernote, COMPACT_COLOR, &record(b"NRW 0104", 200));
     });
-    assert_eq!(of_14_bits.recorded_black_levels(), one_black(200.0));
+    assert_eq!(
+        of_14_bits.recorded_black_levels().cloned(),
+        one_black(200.0)
+    );
     assert_eq!(of_14_bits.black_levels(), None);
 }
 
@@ -494,7 +508,7 @@ fn a_pattern_of_other_colors_keeps_its_image_and_takes_no_gains() {
     );
     let mosaic = mosaic(&bytes);
     assert_eq!(mosaic.white_balance_gains(), None);
-    assert_eq!(mosaic.black_levels(), black([600.0; 4]));
+    assert_eq!(mosaic.black_levels().cloned(), black([600.0; 4]));
 }
 
 #[test]
@@ -511,7 +525,7 @@ fn the_levels_are_given_with_a_crop_as_without_one() {
             .rational(makernote, WB_RB_LEVELS, &LEVELS);
     }));
     assert!(mosaic.default_crop().is_some());
-    assert_eq!(mosaic.black_levels(), black([600.0; 4]));
+    assert_eq!(mosaic.black_levels().cloned(), black([600.0; 4]));
     assert_eq!(mosaic.white_balance_gains(), gains(2.5, 1.25));
 }
 
@@ -526,7 +540,7 @@ fn a_makernote_left_out_costs_the_levels_and_not_the_image() {
             builder.short(makernote, tag, &[0]);
         }
     });
-    assert_eq!(mosaic(&bytes).black_levels(), black([600.0; 4]));
+    assert_eq!(mosaic(&bytes).black_levels().cloned(), black([600.0; 4]));
     let capped = Options::new()
         .with_limits(Limits::default().with_max_ifd_entries(20))
         .from_bytes(&bytes)
@@ -584,11 +598,11 @@ fn a_recorded_black_level_comes_before_a_measured_one() {
         })
     };
     let mosaic = record(600);
-    assert_eq!(mosaic.black_levels(), black([600.0; 4]));
-    assert_eq!(mosaic.recorded_black_levels(), black([600.0; 4]));
+    assert_eq!(mosaic.black_levels().cloned(), black([600.0; 4]));
+    assert_eq!(mosaic.recorded_black_levels().cloned(), black([600.0; 4]));
     assert_eq!(mosaic.white_level(), Some(WHITE_OF_THE_D600));
     // One above every sample gives none, and no measured one in its place.
     let above = record(16384);
     assert_eq!(above.black_levels(), None);
-    assert_eq!(above.recorded_black_levels(), black([16384.0; 4]));
+    assert_eq!(above.recorded_black_levels().cloned(), black([16384.0; 4]));
 }

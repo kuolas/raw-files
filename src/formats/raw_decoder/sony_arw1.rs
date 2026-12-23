@@ -153,7 +153,8 @@ pub(super) fn decode_stream<R: Read + Seek>(
     }
     let refused = contradiction_at(stream.described_at);
     let samples = Samples::U16(samples);
-    let mut mosaic = Mosaic::new(size, samples, BIT_DEPTH, stream.pattern).map_err(&refused)?;
+    let pattern = stream.pattern.clone();
+    let mut mosaic = Mosaic::new(size, samples, BIT_DEPTH, pattern).map_err(&refused)?;
     if let Some(damage) = damage.report() {
         mosaic.set_damage(damage).map_err(&refused)?;
     }

@@ -48,7 +48,7 @@ fn a_new_mosaic_holds_what_it_was_given_and_nothing_else() {
     assert_eq!(mosaic.size(), size(3, 2));
     assert_eq!(mosaic.bit_depth(), 14);
     assert_eq!(mosaic.samples(), &samples);
-    assert_eq!(mosaic.pattern(), rggb());
+    assert_eq!(mosaic.pattern(), &rggb());
     assert_eq!(mosaic.default_crop(), None);
     assert_eq!(mosaic.black_levels(), None);
     assert_eq!(mosaic.recorded_black_levels(), None);
@@ -74,12 +74,25 @@ fn every_optional_value_is_read_back_from_its_own_getter() {
     mosaic.set_white_balance_gains(gains(&colors)).unwrap();
     mosaic.set_damage(damage.clone()).unwrap();
     assert_eq!(mosaic.default_crop(), Some(crop));
-    assert_eq!(mosaic.black_levels(), Some(level(128.0)));
-    assert_eq!(mosaic.recorded_black_levels(), Some(level(512.0)));
+    assert_eq!(mosaic.black_levels(), Some(&level(128.0)));
+    assert_eq!(mosaic.recorded_black_levels(), Some(&level(512.0)));
     assert_eq!(mosaic.white_level(), Some(3840.0));
     assert_eq!(mosaic.recorded_white_level(), Some(15360.0));
     assert_eq!(mosaic.white_balance_gains(), Some(gains(&colors)));
     assert_eq!(mosaic.damage(), Some(&damage));
+}
+
+#[test]
+fn a_tile_that_a_getter_lends_lasts_as_long_as_the_mosaic() {
+    let mut mosaic = mosaic(2, 2);
+    mosaic.set_black_levels(level(3.0));
+    mosaic.set_recorded_black_levels(level(12.0));
+    // Each is a slice of a tile that no variable holds.
+    let colors = mosaic.pattern().colors();
+    let black = mosaic.black_levels().unwrap().levels();
+    let recorded = mosaic.recorded_black_levels().unwrap().levels();
+    assert_eq!(colors.len(), 4);
+    assert_eq!((black, recorded), (&[3.0][..], &[12.0][..]));
 }
 
 #[test]

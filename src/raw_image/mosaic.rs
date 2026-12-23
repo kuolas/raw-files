@@ -178,8 +178,8 @@ impl Mosaic {
     /// CFAPattern tag says. The tag is one row off, as the samples and the file's
     /// own picture show.
     #[must_use]
-    pub fn pattern(&self) -> CfaPattern {
-        self.pattern
+    pub fn pattern(&self) -> &CfaPattern {
+        &self.pattern
     }
 
     /// Sets the pattern, in place of the one given to `new`.
@@ -202,15 +202,15 @@ impl Mosaic {
     /// [the type](Self) says. `None` when it is not known, as when the
     /// recorded one is above every sample.
     #[must_use]
-    pub fn black_levels(&self) -> Option<BlackLevels> {
-        self.black_levels.as_deref().copied()
+    pub fn black_levels(&self) -> Option<&BlackLevels> {
+        self.black_levels.as_deref()
     }
 
     /// The black level as the file records it, in the file's own units,
     /// which are not always the samples'. `None` when it records none.
     #[must_use]
-    pub fn recorded_black_levels(&self) -> Option<BlackLevels> {
-        self.recorded_black_levels.as_deref().copied()
+    pub fn recorded_black_levels(&self) -> Option<&BlackLevels> {
+        self.recorded_black_levels.as_deref()
     }
 
     /// The white level to develop with, on the samples' scale: the value

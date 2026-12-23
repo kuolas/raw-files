@@ -19,7 +19,8 @@ use crate::{Size, ValueError};
 /// The levels are floating-point numbers. One measured on many samples is a
 /// mean, and one recorded for samples of 14 bits falls between whole numbers
 /// on samples of 12. So there is no `Eq` and no `Hash`. There is no
-/// `Default`: a black level of zero is a real one.
+/// `Default`: a black level of zero is a real one. It is `Clone` and not
+/// `Copy`, as a [`CfaPattern`](crate::CfaPattern) is.
 ///
 /// A tile has 1 to 6 columns and 1 to 6 rows. Two values are equal when
 /// their tiles are: one level for the whole grid and the same level four
@@ -44,7 +45,7 @@ use crate::{Size, ValueError};
 /// # Ok(())
 /// # }
 /// ```
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct BlackLevels {
     tile: Tile<f32>,
 }

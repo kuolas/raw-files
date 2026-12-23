@@ -80,7 +80,7 @@ fn a_row_completes_a_mosaic_and_every_level_of_the_table_is_taken() {
         let mut completed = mosaic(row.bit_depth);
         row.complete(&mut completed).unwrap();
         let black = row.black_level.and_then(everywhere);
-        assert_eq!(completed.black_levels(), black, "{row:?}");
+        assert_eq!(completed.black_levels(), black.as_ref(), "{row:?}");
         assert_eq!(completed.white_level(), Some(row.white_level), "{row:?}");
         // A measured level is no recorded one.
         assert_eq!(completed.recorded_black_levels(), None, "{row:?}");
