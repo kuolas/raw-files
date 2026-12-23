@@ -438,4 +438,49 @@ pub(crate) const RAW: &[SampleRaw] = &[
             damage: None,
         }),
     },
+    // raw.pixls.us 916
+    SampleRaw {
+        file: "nikon-d600-14bit-lossless.nef",
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6080, 4028),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            gains: Some([1.3046875, 1.0, 2.46875]),
+            hash: 0x9936_16eb_56f3_7729,
+            damage: None,
+        }),
+    },
+    // raw.pixls.us 1855
+    SampleRaw {
+        file: "nikon-d7100-14bit-lossless.nef",
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6036, 4020),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            gains: Some([2.2929688, 1.0, 1.6914063]),
+            hash: 0x0cbd_07b1_c8d0_5524,
+            damage: None,
+        }),
+    },
+    // raw.pixls.us 743
+    SampleRaw {
+        file: "nikon-d3200-12bit-lossy.nef",
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6080, 4012),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: None,
+            white_level: None,
+            gains: Some([2.171875, 1.0, 1.1640625]),
+            hash: 0xd267_603b_2d71_6fe0,
+            damage: None,
+        }),
+    },
 ];
