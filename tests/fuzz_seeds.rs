@@ -82,6 +82,7 @@ use support::nef::{
 use support::nikon_codes::{AFTER_SPLIT_12, LOSSLESS_14, LOSSY_12, block, encode, lossless_block};
 use support::nikon_tiff::nikon_tiff;
 use support::packed::Packed;
+use support::sony_arw1::Bits;
 use support::sony_blocks::{USUAL_KNOTS, encode as encode_blocks};
 use support::sony_private::{EncryptedBlock, KEY};
 use support::tiff_builder::{ORDERS, Order, SHORT, SSHORT, TiffBuilder};
@@ -427,6 +428,14 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
                 .long(raw, 0xC620, &[512, 2]);
         })
     };
+    // The first ARW files: an image of 5 by 11, whole, and with a sum out of
+    // range and an end before the last column.
+    let first: Vec<u16> = (0..55).map(|i: u16| i * 641 % 4096).collect();
+    let mut damaged_first = Bits::default();
+    for difference in [4000, 200, -4500, 900].into_iter().cycle().take(44) {
+        damaged_first.difference(difference);
+    }
+    let first_arw = |strip| RawFile::sony_arw1((5, 11), strip).build();
     let small = RawFile {
         bits: 12,
         compression: Some(34713),
@@ -437,6 +446,14 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
         )
     };
     [
+        (
+            "sony-first-arw.arw",
+            first_arw(Bits::of(&first, 5).bytes_with_end()),
+        ),
+        (
+            "sony-first-arw-damaged.arw",
+            first_arw(damaged_first.bytes()),
+        ),
         ("sony-ycbcr-420.arw", in_units((2, 2), false)),
         ("sony-ycbcr-422-damaged.arw", in_units((2, 1), true)),
         ("nikon-small.nef", small.build()),
@@ -685,11 +702,10 @@ fn every_raw_image_seed_decodes() {
         let image = image.unwrap().unwrap();
         let damaged = name.contains("damaged");
         assert_eq!(image.damage().is_some(), damaged, "{name}");
-        assert_eq!(
-            image.default_crop().is_some(),
-            !name.ends_with("sr2") && name != "nikon-small.nef",
-            "{name}"
-        );
+        // Those of the files that record no place of the picture.
+        let no_crop = ["sony-first-arw", "nikon-small.nef"];
+        let no_crop = no_crop.iter().any(|start| name.starts_with(start)) || name.ends_with("sr2");
+        assert_eq!(image.default_crop().is_none(), no_crop, "{name}");
         let mosaic = match image {
             RawImage::Mosaic(mosaic) => mosaic,
             RawImage::YCbCr(image) => {
