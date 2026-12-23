@@ -2,7 +2,9 @@
 
 //! The decoder of raw data stored as packed samples: samples of 12 or 14
 //! bits, one after the other with no bits between them. It is the
-//! uncompressed raw of many Nikon bodies and of Sony's DSLR-A850 and A900.
+//! uncompressed raw of many Nikon bodies and of Sony's DSLR-A850 and A900
+//! ([`decode`]), and the small raw of two Nikon bodies, whose samples are
+//! luma and chroma ([`decode_ycbcr`]).
 //!
 //! A few samples fill a few bytes exactly, and that group is what a
 //! [`Packing`] describes. A row starts at a whole byte. Some bodies pad it to
@@ -13,18 +15,22 @@
 //! shows damage.
 //!
 //! The format notes give each form and the files that show it
-//! (`docs/formats/nef/raw-data.md`, "Uncompressed and packed layouts", and
+//! (`docs/formats/nef/raw-data.md`, "Uncompressed and packed layouts" and
+//! "Small NEF (sNEF)", and
 //! `docs/formats/arw/raw-data.md`, "12-bit packed").
 
 use std::io::{Read, Seek};
 
 use super::strips::Strips;
-use super::{RawDirectory, contradiction, pattern, sample_buffer, unsupported};
+use super::{RawDirectory, contradiction, pattern, sample_buffer, sample_buffers, unsupported};
 use crate::error::Result;
+use crate::geometry::Size;
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::raw_image::mosaic::Mosaic;
+use crate::raw_image::plane::Plane;
 use crate::raw_image::samples::Samples;
+use crate::raw_image::ycbcr::{ChromaSubsampling, YCbCr};
 
 /// How the samples of a group lie in its bytes.
 ///
@@ -110,11 +116,109 @@ fn decode_groups<R: Read + Seek, const BYTES: usize, const SAMPLES: usize>(
     samples.resize(count as usize, 0);
     let width = raw.size.width as usize;
 
-    // Whole rows in every strip, and as many as the height together. As many
-    // are read at once as a piece holds, and a longer one in several pieces.
+    // Whole rows in every strip, and as many as the height together.
+    read_rows(src, &strips, row, groups as usize, |y, first, bytes| {
+        if let Some(samples) = samples.chunks_exact_mut(width).nth(y) {
+            unpack_groups(bytes, &unpack, &mut samples[first * SAMPLES..]);
+        }
+    })?;
+    Mosaic::new(raw.size, Samples::U16(samples), bit_depth, pattern).map_err(contradiction(raw))
+}
+
+/// The bytes of a group of Nikon's small raw: two samples of luma side by side,
+/// then the blue and the red chroma that go with both.
+const YCBCR_GROUP: usize = 6;
+
+/// The image of the raw data `raw` describes, Nikon's small raw, read from
+/// `src`: samples of 12 bits, packed as [`Packing::TwelveBits`] of a
+/// little-endian file.
+///
+/// The file records no number for no color, so the image gives none. As every
+/// number of 12 bits is in range, this data never shows damage.
+///
+/// # Errors
+///
+/// - `Unsupported` when the width is odd, so that a row ends inside a group;
+/// - `LimitExceeded`, before anything is allocated, when the three planes
+///   together would take more than [`Limits::max_raw_image_bytes`];
+/// - as for [`Strips::read`] and [`Strips::check_rows`];
+/// - `Io` when the reader fails.
+pub(super) fn decode_ycbcr<R: Read + Seek>(
+    src: &mut Source<R>,
+    raw: &RawDirectory,
+    limits: &Limits,
+) -> Result<YCbCr> {
+    let size = raw.size;
+    if !size.width.is_multiple_of(2) {
+        return Err(unsupported("a small raw in YCbCr of an odd width"));
+    }
+    let chroma_size = Size {
+        width: size.width / 2,
+        ..size
+    };
+    let strips = Strips::read(src, raw)?;
+    // The layout's rule is that the data has 3 bytes a pixel.
+    let row = u64::from(size.width) * 3;
+    strips.check_rows(src, raw, row)?;
+    let counts = [size.area(), chroma_size.area(), chroma_size.area()];
+    let mut planes = sample_buffers(counts, limits, strips.first().offset)?;
+    for (samples, count) in planes.iter_mut().zip(counts) {
+        // The buffer has room for them all, so also for a row.
+        samples.resize(count as usize, 0);
+    }
+    let [luma, blue, red] = &mut planes;
+    let groups = chroma_size.width as usize;
+    read_rows(
+        src,
+        &strips,
+        row,
+        groups,
+        |y, first, bytes: &[[u8; YCBCR_GROUP]]| {
+            let from = y * groups + first;
+            let (Some(luma), Some(blue), Some(red)) = (
+                luma.as_chunks_mut::<2>().0.get_mut(from..),
+                blue.get_mut(from..),
+                red.get_mut(from..),
+            ) else {
+                return;
+            };
+            for (((group, luma), blue), red) in bytes.iter().zip(luma).zip(blue).zip(red) {
+                let [a, b, c, d, e, f] = *group;
+                *luma = little_endian_12([a, b, c]);
+                [*blue, *red] = little_endian_12([d, e, f]);
+            }
+        },
+    )?;
+    let [luma, blue, red] = planes.map(Samples::U16);
+    Plane::new(size, luma)
+        .and_then(|luma| {
+            let [blue, red] = [blue, red].map(|samples| Plane::new(chroma_size, samples));
+            YCbCr::new(luma, blue?, red?, ChromaSubsampling::HalfWidth, 12)
+        })
+        .map_err(contradiction(raw))
+}
+
+/// Reads the rows of `strips`, each of `row` bytes, and gives `take` the first
+/// `groups` groups of `BYTES` bytes of each. It gives the row's number from the
+/// top, the first group's number in the row, and the groups. What a row holds
+/// past them is passed over.
+///
+/// As many rows are read at once as a piece holds. A longer one is read, and
+/// given, in several pieces.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn read_rows<R: Read + Seek, const BYTES: usize>(
+    src: &mut Source<R>,
+    strips: &Strips,
+    row: u64,
+    groups: usize,
+    mut take: impl FnMut(usize, usize, &[[u8; BYTES]]),
+) -> Result<()> {
     let rows_a_piece = (PIECE as u64 / row).max(1);
     let groups_a_piece = PIECE / BYTES;
-    let mut rows = samples.chunks_exact_mut(width);
+    let mut rows = 0..;
     let mut piece = Vec::new();
     for strip in strips.iter() {
         let end = strip.offset + strip.len;
@@ -123,33 +227,31 @@ fn decode_groups<R: Read + Seek, const BYTES: usize, const SAMPLES: usize>(
             let len = (rows_a_piece * row).min(end - at);
             if row <= PIECE as u64 {
                 src.read_into(at, len, &mut piece)?;
-                for (bytes, samples) in piece.chunks_exact(row as usize).zip(&mut rows) {
-                    unpack_groups(bytes, &unpack, samples);
+                for (bytes, y) in piece.chunks_exact(row as usize).zip(&mut rows) {
+                    take(y, 0, &bytes.as_chunks().0[..groups]);
                 }
-            } else if let Some(samples) = rows.next() {
-                let pieces = samples.chunks_mut(groups_a_piece * SAMPLES);
-                for (at, samples) in (at..).step_by(groups_a_piece * BYTES).zip(pieces) {
-                    let len = samples.len().div_ceil(SAMPLES) * BYTES;
-                    src.read_into(at, len as u64, &mut piece)?;
-                    unpack_groups(&piece, &unpack, samples);
+            } else if let Some(y) = rows.next() {
+                for first in (0..groups).step_by(groups_a_piece) {
+                    let len = groups_a_piece.min(groups - first) * BYTES;
+                    let from = at + (first * BYTES) as u64;
+                    src.read_into(from, len as u64, &mut piece)?;
+                    take(y, first, piece.as_chunks().0);
                 }
             }
             at += len;
         }
     }
-    Mosaic::new(raw.size, Samples::U16(samples), bit_depth, pattern).map_err(contradiction(raw))
+    Ok(())
 }
 
-/// Gives each of `samples` its value from the groups of `bytes`, which
-/// `unpack` takes apart. What the groups hold past the last one, and the bytes
-/// after them, are passed over.
+/// Gives each of `samples` its value from `groups`, which `unpack` takes
+/// apart. What the groups hold past the last one is passed over.
 #[inline]
 fn unpack_groups<const BYTES: usize, const SAMPLES: usize>(
-    bytes: &[u8],
+    groups: &[[u8; BYTES]],
     unpack: impl Fn([u8; BYTES]) -> [u16; SAMPLES],
     samples: &mut [u16],
 ) {
-    let (groups, _) = bytes.as_chunks::<BYTES>();
     let (whole, left) = samples.as_chunks_mut::<SAMPLES>();
     for (samples, group) in whole.iter_mut().zip(groups) {
         *samples = unpack(*group);

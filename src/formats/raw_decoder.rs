@@ -341,6 +341,7 @@ impl RawDirectories {
         let image = match layout {
             Layout::Words(order) => RawImage::Mosaic(words::decode(src, raw, order, limits)?),
             Layout::Packed(packing) => RawImage::Mosaic(packed::decode(src, raw, packing, limits)?),
+            Layout::NikonYCbCr => RawImage::YCbCr(packed::decode_ycbcr(src, raw, limits)?),
             Layout::NikonHuffman => {
                 let block = self.maker.compression_block(src)?;
                 RawImage::Mosaic(nikon_huffman::decode(src, raw, block.as_ref(), limits)?)
@@ -494,8 +495,9 @@ impl Damage {
 }
 
 /// How a file lays its raw samples out: one for each row of the tables in
-/// the format notes, and three more. One is for all the packed data that is
-/// decoded, and two for data that fits no row, or more than one.
+/// the format notes, and four more. One is for all the packed data that is
+/// decoded, one for Nikon's small raw where it is, and two for data that fits
+/// no row, or more than one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Layout {
     /// One 14-bit sample to each 16-bit word, in words of this byte order.
@@ -523,6 +525,8 @@ pub(super) enum Layout {
     /// Three such frames, one after the other.
     NikonPacked14Frames,
     /// Nikon's small raw: YCbCr, 3 bytes a pixel.
+    NikonYCbCr,
+    /// The size of that, in a file that is not known to hold it.
     NikonSmall,
     /// One sample to each 16-bit word, compressed by the directory's word or
     /// not of 14 bits by its BitsPerSample, as Nikon's compact cameras
@@ -562,7 +566,8 @@ impl Layout {
             Self::NikonPacked12Rows => "12-bit samples in rows padded to 16 bytes",
             Self::NikonPacked14 => "14-bit samples in rows padded to 16 bytes",
             Self::NikonPacked14Frames => "three frames of packed 14-bit samples",
-            Self::NikonSmall => "a small raw in YCbCr",
+            Self::NikonYCbCr => "a small raw in YCbCr",
+            Self::NikonSmall => "3 bytes a pixel, the size of a small raw in YCbCr",
             Self::NikonWords => "16-bit words other than uncompressed 14-bit samples",
             Self::SonyArw6 => "compressed as ARW 6.0",
             Self::SonyLossless => "compressed as lossless JPEG tiles",

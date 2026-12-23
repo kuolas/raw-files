@@ -6,8 +6,8 @@
 //! No tag names the layout. Compression 34713 covers Huffman codes, High
 //! Efficiency and packed samples alike, and most files of Compression 1
 //! hold no NEFCompression. So the data's first bytes and its size decide,
-//! as the notes measured them on 289 files. For packed samples, the file's
-//! byte order and its Model decide with them.
+//! as the notes measured them on 289 files. For packed samples and the small
+//! raw, the file's byte order, its Compression and its Model decide with them.
 
 use std::io::{Read, Seek};
 
@@ -40,7 +40,7 @@ const NIKON: &str = "NIKON ";
 /// - a directory whose PhotometricInterpretation is RGB is a film
 ///   scanner's; one that is no color filter array is of no known layout;
 /// - else the size of the data decides ([`by_size`]). A size of packed
-///   samples does not say in which order their bits are, and [`packing`]
+///   samples does not say in which order their bits are, and [`of_a_body`]
 ///   does.
 ///
 /// # Errors
@@ -75,33 +75,32 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         // Codes have no size of their own.
         Layout::Unknown if compression == Some(NIKON_COMPRESSED) => Layout::NikonHuffman,
         layout if model.is_some_and(|model| model.starts_with(NIKON)) => {
-            packing(layout, raw.ifd.order(), compression).map_or(layout, Layout::Packed)
+            of_a_body(layout, raw.ifd.order(), compression).unwrap_or(layout)
         }
         layout => layout,
     })
 }
 
-/// How the samples of `layout`, a size that packed samples have, are packed
-/// in a file of byte order `order` whose raw directory has `compression`.
-/// `None` for a combination that no measured file has, and for a size of any
-/// other layout.
+/// What `layout`, the size of packed samples or of a small raw, holds. The file
+/// is in byte order `order`, and its raw directory has `compression`. `None` for
+/// a combination that no measured file has, and for any other size.
 ///
 /// It holds for the bodies whose Model starts with [`NIKON`] alone. The
 /// Coolpix P340's file has the tags of the D850's, and its size by the same
 /// rule, and packs its samples in the other order (sample 619).
-fn packing(layout: Layout, order: ByteOrder, compression: Option<u32>) -> Option<Packing> {
+fn of_a_body(layout: Layout, order: ByteOrder, compression: Option<u32>) -> Option<Layout> {
     use ByteOrder::{Big, Little};
-    match (layout, order, compression?) {
-        (Layout::NikonPacked12, Big, UNCOMPRESSED) => Some(Packing::TwelveBits(Big)),
+    let packing = match (layout, order, compression?) {
+        (Layout::NikonSmall, Little, NIKON_COMPRESSED) => return Some(Layout::NikonYCbCr),
+        (Layout::NikonPacked12, Big, UNCOMPRESSED) => Packing::TwelveBits(Big),
         (Layout::NikonPacked12 | Layout::NikonPacked12Rows, Little, NIKON_COMPRESSED) => {
-            Some(Packing::TwelveBits(Little))
+            Packing::TwelveBits(Little)
         }
-        (Layout::NikonPacked12Padded, Big, NIKON_COMPRESSED) => {
-            Some(Packing::TwelveBitsWithPadByte)
-        }
-        (Layout::NikonPacked14, Little, NIKON_COMPRESSED) => Some(Packing::FourteenBits),
-        _ => None,
-    }
+        (Layout::NikonPacked12Padded, Big, NIKON_COMPRESSED) => Packing::TwelveBitsWithPadByte,
+        (Layout::NikonPacked14, Little, NIKON_COMPRESSED) => Packing::FourteenBits,
+        _ => return None,
+    };
+    Some(Layout::Packed(packing))
 }
 
 /// The layout whose size is `len` bytes for a grid of `size`.

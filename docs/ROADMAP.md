@@ -302,15 +302,15 @@ layouts so far:
   DSLRs and Sony bodies, and the DSC-R1's SR2;
 - packed samples of 12 and 14 bits: the other uncompressed raw of Nikon's
   DSLRs and Z bodies, and that of the DSLR-A850 and A900;
-- Sony's lossless medium and small raws. The camera has already demosaiced
-  them, so they come as a plane of luma and two of chroma.
+- Sony's lossless medium and small raws, and the small raw of the D4S and the
+  D810. The camera has already demosaiced them, so they come as a plane of luma
+  and two of chroma.
 
 `Mosaic::balanced` makes the samples ready for a program that demosaics for
 itself: the black level removed, scaled to white, and the colors balanced.
 
 It will also give:
 
-- **Nikon's small raw as YCbCr**, which the camera has already demosaiced.
 - **The other layouts**: the first ARW files' and the Coolpix cameras'.
 - **The levels of more bodies whose files record none**, Nikon's and
   Sony's.

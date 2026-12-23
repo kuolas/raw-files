@@ -137,7 +137,8 @@ checked.
     ([raw-data.md](raw-data.md#packed-samples));
   - Huffman data, on 192 ([raw-data.md](raw-data.md#how-it-was-checked)).
 
-  The sNEF and most Coolpix layouts are open
+  The two sNEF files are consistent with their own JPEGs
+  ([raw-data.md](raw-data.md#small-nef-snef)). Most Coolpix layouts are open
   ([raw-data.md](raw-data.md#uncompressed-and-packed-layouts)).
 - **Ten Huffman codes.** No file of 192 public ones and 63 of mine uses
   them, so what they mean is dcraw's word alone. A file whose raw data
@@ -156,8 +157,8 @@ checked.
   D3 and D300. Their files hold it. No public file of the D1, D2, D40 to
   D80, D100 or D200 bodies does **[F]**, which does not prove that none can.
 - **Medium and small raws.** Whether the Z 9 writes them.
-- **sNEF.** A reference conversion for sNEF (D810, D4S), where implementations
-  disagree.
+- **sNEF.** The levels of its luma, and a reference conversion (D810, D4S),
+  where implementations disagree.
 
 ## 3. Sources not consulted
 
