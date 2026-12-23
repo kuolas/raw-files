@@ -4,7 +4,8 @@
 //! `every_nikon_samples_raw_data_reads_or_is_refused` checks them.
 
 use crate::support::samples::refusals::{
-    HIGH_EFFICIENCY, NIKON_PACKED_12_PADDED, NIKON_SMALL, NIKON_WORDS, PACKED_12,
+    HIGH_EFFICIENCY, NIKON_PACKED_12_PADDED, NIKON_PACKED_12_ROWS, NIKON_PACKED_14, NIKON_SMALL,
+    NIKON_WORDS, PACKED_12,
 };
 use crate::support::samples::{Measured, Raw, SampleMosaic, SampleRaw};
 
@@ -519,5 +520,25 @@ pub(crate) const RAW: &[SampleRaw] = &[
             hash: 0xd267_603b_2d71_6fe0,
             damage: None,
         }),
+    },
+    // raw.pixls.us 2222
+    SampleRaw {
+        file: "nikon-d4s-12bit-uncompressed.nef",
+        raw: Raw::Unsupported(PACKED_12),
+    },
+    // raw.pixls.us 4724
+    SampleRaw {
+        file: "nikon-d6-12bit-uncompressed.nef",
+        raw: Raw::Unsupported(NIKON_PACKED_12_ROWS),
+    },
+    // raw.pixls.us 4717
+    SampleRaw {
+        file: "nikon-d6-14bit-uncompressed.nef",
+        raw: Raw::Unsupported(NIKON_PACKED_14),
+    },
+    // raw.pixls.us 5632
+    SampleRaw {
+        file: "nikon-d2h-12bit-uncompressed.nef",
+        raw: Raw::Unsupported(PACKED_12),
     },
 ];

@@ -59,7 +59,7 @@ set are on the [ARW test-data page](../arw/test-data.md#21-the-ci-set),
 and the camera JPEGs on the
 [JPEG test-data page](../jpeg/test-data.md#2-the-sample-files);
 the NEF files are the three Z 9 files of raw.pixls.us, one per
-compression mode, and 39 files of 32 other bodies, listed after them:
+compression mode, and 43 files of 33 other bodies, listed after them:
 
 | Id | Body | Compression | SHA-256 | License |
 |---|---|---|---|---|
@@ -80,23 +80,27 @@ The container and preview facts tagged **[F]** on the other NEF pages were
 measured on these three files on 2026-10-13, so this section is where the
 **[F]** tag points.
 
-The other 39 NEF files were downloaded from raw.pixls.us: 20 on
+The other 43 NEF files were downloaded from raw.pixls.us: 20 on
 2026-10-15, the next seven on 2026-10-19, for the focus point
 ([section 2.3](#23-files-checked-for-the-focus-point)), the next three
 of the table on 2026-10-20, for coverage cells of the focus point that no
 file filled, and the two D1X files (1785 and 1786) on 2026-10-23, to
 check the headerless MakerNote on a second body, one raw compressed
-(lossy type 1) and one uncompressed. The last seven were taken on
-2026-12-22 from my copy of the collection of 2026-11-03, for the raw data:
+(lossy type 1) and one uncompressed. The next seven were taken on
+2026-12-22 and the last four on 2026-12-23. All eleven come from my copy of
+the collection of 2026-11-03, for the raw data:
 
 - the D5100's and the D4S's (1598 and 2224), 16-bit words in many strips
   and in one;
 - the Nikon 1 J5's (1342), 12-bit lossy with a split row;
 - the D6's (4721), 14-bit lossy of version bytes 0x44 0x40;
 - the D600's, the D7100's and the D3200's (916, 1855 and 743), of bodies
-  whose files record no black level.
+  whose files record no black level;
+- another of the D4S (2222) and two of the D6 (4724 and 4717), uncompressed:
+  12-bit samples in rows with no padding and with it, and 14-bit ones;
+- the D2H's (5632), whose white balance gains are in ColorBalance 0102.
 
-A count of this set dated before that day is of the other 35 files.
+A count of this set dated before 2026-12-22 is of the other 35 files.
 
 The files of the set cover the generations from the
 D1H (2001) to the Z5II (2025), both byte orders, the three versions of the
@@ -168,6 +172,10 @@ and none is all zeros
 | 916 | D600 | 14bit 14bit compressed (Lossless) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 120,196), 570x375, 1632x1080 in SubIFD2 and 6016x4016, inside its 6080x4028 raw. `MM` | `a70c3e54501efa7e4391ec4cf5705912a10c356a029e984ee13be5f68bc7482d` | CC0 |
 | 1855 | D7100 | 14bit 14bit compressed (Lossless) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 125,952), 570x375, 1620x1080 in SubIFD2 and 6000x4000, inside its 6036x4020 raw. `II` | `b241cb95b1008f25b8ed7d1443354e8cc7dee9c4d4e1edd0a5856d92063a48d0` | CC0 |
 | 743 | D3200 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 114,332), 570x375, 1632x1080 in SubIFD2 and 6016x4000, inside its 6080x4012 raw. `MM` | `91657dd8e9c7a086826683f6d20799685657dd7ca2056702b145851465f57cd3` | CC0 |
+| 2222 | D4S | 12bit 12bit uncompressed (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 172,280), 640x424, 1620x1080 in SubIFD2 and 4928x3280, inside its 4936x3288 raw. `II` | `1613a1622ac7fcc67ece0ef65b386d03a066ace2ab15933dea79efa3fa371ae9` | CC0 |
+| 4724 | D6 | 12bit 12bit compressed ((6)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 146,100), 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5584x3728 raw. `II` | `7cd1caa3fbf7f19348ea3cc3dd31927a4bc1b105a4a90dab36a46e7693eacff1` | CC0 |
+| 4717 | D6 | 14bit 14bit compressed ((10)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 147,228), 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5584x3728 raw. `II` | `8c8cf431f5807e2d216318f8a42e30a4d4f8561e325eb6495d9aa0e466ef53fe` | CC0 |
+| 5632 | D2H | 12bit 12bit uncompressed (3:2) | Two: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 122,574), and the MakerNote's 570x375, its only JPEG. The MakerNote's version is `02 00`. `MM` | `27927b15a7145ceae6236b30472b533875d42e7bb2d8bf6f38e3a1babd80cd5b` | CC0 |
 
 ### 2.2 Files checked for metadata
 
@@ -184,7 +192,7 @@ ExifTool's output for comparison
 ([section 2.4](#24-files-checked-for-the-camera-settings)).
 
 The tests in `tests/nef/` check every metadata value the reader gives,
-the focus point among them, for each of the 42 NEF files of section 2.1
+the focus point among them, for each of the 46 NEF files of section 2.1
 against a table generated from such a walk, by the reader's rules, with
 serial numbers recorded by their shape alone; that table, in
 `tests/nef/metadata.rs`, is the record of the values, so this page does
