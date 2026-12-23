@@ -59,7 +59,7 @@ set are on the [ARW test-data page](../arw/test-data.md#21-the-ci-set),
 and the camera JPEGs on the
 [JPEG test-data page](../jpeg/test-data.md#2-the-sample-files);
 the NEF files are the three Z 9 files of raw.pixls.us, one per
-compression mode, and 36 files of 29 other bodies, listed after them:
+compression mode, and 39 files of 32 other bodies, listed after them:
 
 | Id | Body | Compression | SHA-256 | License |
 |---|---|---|---|---|
@@ -80,19 +80,21 @@ The container and preview facts tagged **[F]** on the other NEF pages were
 measured on these three files on 2026-10-13, so this section is where the
 **[F]** tag points.
 
-The other 36 NEF files were downloaded from raw.pixls.us: 20 on
+The other 39 NEF files were downloaded from raw.pixls.us: 20 on
 2026-10-15, the next seven on 2026-10-19, for the focus point
 ([section 2.3](#23-files-checked-for-the-focus-point)), the next three
 of the table on 2026-10-20, for coverage cells of the focus point that no
 file filled, and the two D1X files (1785 and 1786) on 2026-10-23, to
 check the headerless MakerNote on a second body, one raw compressed
-(lossy type 1) and one uncompressed. The last four were taken on
+(lossy type 1) and one uncompressed. The last seven were taken on
 2026-12-22 from my copy of the collection of 2026-11-03, for the raw data:
 
 - the D5100's and the D4S's (1598 and 2224), 16-bit words in many strips
   and in one;
 - the Nikon 1 J5's (1342), 12-bit lossy with a split row;
-- the D6's (4721), 14-bit lossy of version bytes 0x44 0x40.
+- the D6's (4721), 14-bit lossy of version bytes 0x44 0x40;
+- the D600's, the D7100's and the D3200's (916, 1855 and 743), of bodies
+  whose files record no black level.
 
 A count of this set dated before that day is of the other 35 files.
 
@@ -163,6 +165,9 @@ and none is all zeros
 | 2224 | D4S | 14bit 14bit uncompressed (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 171,820), 640x424, 1620x1080 in SubIFD2 and 4928x3280, inside its 4936x3288 raw. `II` | `d31b3213a1aa4dd1bbbd59015bcc5459b7b6e968a96a5eff55099ae914c2ee8e` | CC0 |
 | 1342 | Nikon 1 J5 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Three: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 492,032), 1616x1080 in the MakerNote, and 5568x3712, inside its 5584x3726 raw. The raw's split row is 1555 ([raw-data.md](raw-data.md#split-files)). `II` | `56efc4f426fa489383a967102c6d30fa9d6b198ca0484c4725c91f0b0d47c063` | CC0 |
 | 4721 | D6 | 14bit 14bit compressed (Lossy (type 2)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 146,928), 640x424, 1620x1080 in SubIFD2 and 5568x3712, inside its 5584x3728 raw. `II` | `081d5dbc1d6c97935020d33ffa486dcaa8d4564cbde280cfadcf26ff61da2838` | CC0 |
+| 916 | D600 | 14bit 14bit compressed (Lossless) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 120,196), 570x375, 1632x1080 in SubIFD2 and 6016x4016, inside its 6080x4028 raw. `MM` | `a70c3e54501efa7e4391ec4cf5705912a10c356a029e984ee13be5f68bc7482d` | CC0 |
+| 1855 | D7100 | 14bit 14bit compressed (Lossless) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 125,952), 570x375, 1620x1080 in SubIFD2 and 6000x4000, inside its 6036x4020 raw. `II` | `b241cb95b1008f25b8ed7d1443354e8cc7dee9c4d4e1edd0a5856d92063a48d0` | CC0 |
+| 743 | D3200 | 12bit 12bit compressed (Lossy (type 2)) (3:2) | Four: IFD0's 160x120 thumbnail of pixels (57,600 bytes at 114,332), 570x375, 1632x1080 in SubIFD2 and 6016x4000, inside its 6080x4012 raw. `MM` | `91657dd8e9c7a086826683f6d20799685657dd7ca2056702b145851465f57cd3` | CC0 |
 
 ### 2.2 Files checked for metadata
 
@@ -179,7 +184,7 @@ ExifTool's output for comparison
 ([section 2.4](#24-files-checked-for-the-camera-settings)).
 
 The tests in `tests/nef/` check every metadata value the reader gives,
-the focus point among them, for each of the 39 NEF files of section 2.1
+the focus point among them, for each of the 42 NEF files of section 2.1
 against a table generated from such a walk, by the reader's rules, with
 serial numbers recorded by their shape alone; that table, in
 `tests/nef/metadata.rs`, is the record of the values, so this page does

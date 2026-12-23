@@ -9,8 +9,8 @@ use raw_files::Orientation;
 
 use crate::support::samples::{Jpeg, Rgb8, Sample};
 
-// Real files, downloaded: 39 NEF files of raw.pixls.us, all CC0, the
-// three of the Z 9, one per compression mode, and 36 files of 29 other
+// Real files, downloaded: 42 NEF files of raw.pixls.us, all CC0, the
+// three of the Z 9, one per compression mode, and 39 files of 32 other
 // Nikon bodies. They are listed with their hashes in `tests/samples.tsv`;
 // `scripts/fetch-samples.sh` downloads them. They are too large to commit,
 // so a test whose file is absent says so and passes: the suite runs
@@ -127,12 +127,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
     },
 ];
 
-/// The samples of 29 other bodies, from the D1H of 2001 to the Z5II of
+/// The samples of 32 other bodies, from the D1H of 2001 to the Z5II of
 /// 2025, each with the previews the reader finds in it, smallest first.
 /// They are the MakerNote's JPEG; the largest JPEG, in SubIFD0, on every
 /// file but the D1H's, the D1X's, the D100's and the E5700's; a JPEG 1080
 /// pixels high in SubIFD2 on the D750, D810, D850, D780, D5600, Z 6, Z f,
-/// Z6III, Z5II, Z50II, D5, D6, D4S, Z 30 and Z fc; and a 160 by 120 JPEG in IFD0 on
+/// Z6III, Z5II, Z50II, D5, D6, D4S, Z 30, Z fc, D600, D7100 and D3200; and a 160 by 120 JPEG in IFD0 on
 /// the Z f, the Z6III, the Z5II, the Z50II and the P7800. The tables were
 /// made from a walk of each file's IFDs and MakerNote, by the reader's
 /// rules. The one JPEG of the D1H and of the D1X is in a MakerNote of the
@@ -1202,6 +1202,105 @@ pub(crate) const OTHER_SAMPLES: &[Sample] = &[
                 height: 3712,
                 offset: 532_480,
                 len: 502_097,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // D600, 14-bit lossless (raw.pixls.us 916)
+    Sample {
+        file: "nikon-d600-14bit-lossless.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 120_196,
+            },
+            Jpeg {
+                width: 570,
+                height: 375,
+                offset: 25_432,
+                len: 94_744,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1632,
+                height: 1080,
+                offset: 178_688,
+                len: 814_417,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 6016,
+                height: 4016,
+                offset: 993_280,
+                len: 2_544_081,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // D7100, 14-bit lossless (raw.pixls.us 1855)
+    Sample {
+        file: "nikon-d7100-14bit-lossless.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 125_952,
+            },
+            Jpeg {
+                width: 570,
+                height: 375,
+                offset: 27_136,
+                len: 98_029,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1620,
+                height: 1080,
+                offset: 184_320,
+                len: 993_611,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 6000,
+                height: 4000,
+                offset: 1_178_112,
+                len: 2_025_093,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // D3200, 12-bit lossy (raw.pixls.us 743)
+    Sample {
+        file: "nikon-d3200-12bit-lossy.nef",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 160,
+                height: 120,
+                offset: 114_332,
+            },
+            Jpeg {
+                width: 570,
+                height: 375,
+                offset: 24_076,
+                len: 90_238,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1632,
+                height: 1080,
+                offset: 172_544,
+                len: 732_166,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 6016,
+                height: 4000,
+                offset: 905_216,
+                len: 2_338_541,
                 after_eoi: 0,
             },
         ],

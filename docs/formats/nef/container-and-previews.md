@@ -32,8 +32,8 @@ three CC0 Z 9 files (lossless, HE\* and HE), unless the tag names another
 file, as sections 1.4 and 2 do for the D1 family and the early Coolpix
 bodies, or my own files, as section 5 does for a habit of the D600 and
 the D3200, a preview length that runs past the image; every other body
-rests on the sources alone on this page. The previews of 36 more
-files, of 29 other bodies, are checked by the tests, and
+rests on the sources alone on this page. The previews of 39 more
+files, of 32 other bodies, are checked by the tests, and
 [test-data.md](test-data.md#21-the-ci-set) lists them; they are not yet
 written up here. Where
 a sample contradicts a source, this page follows the sample and records the
@@ -450,7 +450,7 @@ rather than ranked last (step 6)
 ([the ARW open questions](../arw/open-questions.md#5-questions-settled-by-a-decision-or-by-the-code)).
 Its tests run it on files 5146 to 5148, which give the four JPEGs of
 section 4 in size order. **[F]**
-They also run it on the 36 files of 29 other bodies listed in
+They also run it on the 39 files of 32 other bodies listed in
 [test-data.md](test-data.md#21-the-ci-set), which give the previews listed
 there. **[F]**
 
@@ -604,7 +604,7 @@ invalid) and leave the decision to the caller.
 ## Open questions
 
 Each needs sample files from the public raw.pixls.us collection, inspected
-with a dump tool and byte-by-byte reading. The 36 files of 29 other bodies
+with a dump tool and byte-by-byte reading. The 39 files of 32 other bodies
 in [test-data.md](test-data.md#21-the-ci-set) answer item 12 and part of
 items 1 to 4 and 6 to 9; [open-questions.md](open-questions.md) records
 what they show.
