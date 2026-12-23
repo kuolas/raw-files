@@ -893,13 +893,13 @@ unaffected.
   are "halved". [30] **[S]**, files 8846–8850 **[F]**, reconciliation
   **[I]**
 
-### Open-source status (October 2026)
+### Open-source status (December 2026)
 
 | Project | ARW 6.0 status | Conf. |
 |---|---|---|
-| LibRaw | decoder on master since PR #824 (merged 2026-07-18), not in release 0.22.2; the file header says the code was generated with AI assistance [10][11] | **[P]**/**[S]** |
+| LibRaw | decoder since PR #824 (merged 2026-07-18): in the public snapshot 202611 (2026-11-05), not in the latest release, 0.22.3. The snapshot's Changelog lists the ILCE-7M5 and ILCE-7RM6 as supported, and does not say whether that covers their compressed files. The file header says the code was generated with AI assistance [10][11] | **[P]**/**[S]** |
 | rawspeed | PR #972 closed unmerged 2026-09-13; it claimed a byte-exact match with Adobe's output; refuses Compression 32766 [12][17] | **[P]**/**[S]** |
-| rawler (dnglab) | refuses the files as unsupported; an AI-assisted port in PR #825 is open [18] | **[S]** |
+| rawler (dnglab) | an AI-assisted port, PR #825, merged 2026-10-26; the latest release, 0.8.0 (2026-08-30), is older [18] | **[P]**/**[S]** |
 | arw6_decode | independent Python decoder and format write-up, AI-assisted, **no license file** [30] | **[P]** |
 | Adobe | Camera Raw and Lightroom reportedly decode A7 V files from about April 2026 [35] | **[S]** |
 
