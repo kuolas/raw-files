@@ -152,6 +152,28 @@ prefers the first. [1] (p. 14) **[P]**
 **[F]** The count looked for the exposure time, the f-number, the ISO
 speed, the original date, the focal length and the MakerNote.
 
+- **A tag in one directory alone.** Six files with an Exif directory keep the
+  original date in the first one (752, 753, 974, 1372, 2915 and 2988). Three
+  keep the metering mode there (3024, 3025 and 4709). **[F]**
+- **A tag in both** has the same value on all but three files. Two round the
+  exposure time differently (4171 and 4172). The third gives another date
+  too, an hour and a second away (1188). **[F]**
+- **No file keeps a fraction of a second or an offset from UTC** in the first
+  directory. **[F]**
+
+Some files write a value in a form that Exif does not allow. ExifTool, run on
+them, shows these values. raw-files gives none of them, as in any format:
+**[F]**
+
+| Value | Written as | Files |
+|---|---|---|
+| The exposure time and the f-number | Signed fractions | 3045 |
+| The exposure bias | Unsigned fractions | 2061, 2599 and 3229 |
+| The original date | Numbers of one digit, or `-` between them | 1421, 3045 and 4709 |
+
+raw-files reads a tag from the Exif directory, and from the first one when the
+Exif directory does not hold it.
+
 - **Orientation** is required. [1] (p. 23) **[P]** Two files leave it out
   (1529 and 2989), and one writes 9, where TIFF's values end at 8 (1110).
   **[F]**

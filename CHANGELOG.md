@@ -20,8 +20,9 @@ does. An entry that can break a caller opens with **Breaking:**.
     pictures. Many DNG files hold none.
   - `CameraFile::read_raw_image` gives an error of kind `Unsupported`: no DNG
     raw data is decoded yet.
-  - The metadata lacks what a file keeps elsewhere than in the standard
-    directories, such as an exposure recorded in the first directory alone.
+  - Exif's tags are read from the first directory too, where many DNG files
+    keep them, when the Exif directory does not hold them.
+  - The metadata lacks the XMP packet and what the MakerNote records.
     `Format::Dng` lists what is not read yet.
   - `Format::from_extension("dng")` gives the format, and `Format::all` ends
     with it.

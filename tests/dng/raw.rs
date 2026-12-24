@@ -36,4 +36,12 @@ pub(crate) const RAW: &[SampleRaw] = &[
         file: "xiaomi-hm-note-1lte.dng",
         raw: Raw::Unsupported(DNG),
     },
+    SampleRaw {
+        file: "leica-m8.dng",
+        raw: Raw::Unsupported(DNG),
+    },
+    SampleRaw {
+        file: "raspberry-pi-imx477.dng",
+        raw: Raw::Unsupported(DNG),
+    },
 ];

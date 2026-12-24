@@ -164,8 +164,9 @@ fn with_role(tree: &Tree, wanted: Role) -> impl Iterator<Item = (Link, &Ifd)> {
 ///   ([`preview_finder::dng_pixel_preview`]).
 /// - **The metadata** is what the shared reader reads from the standard tags,
 ///   with the sizes of the first directory that holds raw data and gives its
-///   width and height. Neither the MakerNote nor the private data is read, nor
-///   the tags of Exif that a file keeps in its first directory.
+///   width and height. Exif's tags are read from the first directory too
+///   ([`standard_tags::read_dng`]). Neither the MakerNote nor the private data
+///   is read.
 /// - **The entries** are those of every directory of the tree.
 /// - **What reading the raw data needs** is that directory, and the version
 ///   of the specification it takes when that is too new ([`newer_version`]).
@@ -183,7 +184,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         let pixels = preview_finder::dng_pixel_preview(src, ifd, orientation, &mut budget)?;
         preview_finder::add_new(&mut previews, pixels);
     }
-    let standard = standard_tags::read_raw_ifds(src, tree, with_role(tree, Role::Raw))?;
+    let standard = standard_tags::read_dng(src, tree, with_role(tree, Role::Raw))?;
     let raw = RawDirectories::new(
         Maker::Dng {
             newer: newer_version(tree.ifd0()),

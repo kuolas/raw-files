@@ -25,6 +25,10 @@
 //!   MakerNote readers, how the raw data is stored ([`raw_data`],
 //!   [`RawStorage`]).
 //!
+//! A DNG may keep the Exif IFD's tags in IFD0, and [`read_dng`] reads them in
+//! both. For it, "the Exif IFD" stands for the two together, here and in the
+//! files of the folder.
+//!
 //! Beside [`read`], [`exif_pixel_dimensions`] reads the Exif IFD's two
 //! size tags. They go to the test that tells a TIFF picture from a raw
 //! file, and never into the metadata.
@@ -266,7 +270,8 @@ pub(crate) struct Standard {
     /// `None` when the image size is the raw size, or there is none.
     pub(crate) default_crop: Option<Rectangle>,
     /// Whether the Exif IFD keeps a ColorSpace entry, of any known type and
-    /// any count, whether or not it gives a color space. `false` when there
+    /// any count, whether or not it gives a color space. One in a DNG's IFD0
+    /// counts too: it is Exif's word as well. `false` when there
     /// is no Exif IFD, and when the IFD's reader skipped the entry as
     /// damaged ([`Ifd::entry`]), so that the MakerNote may stand in.
     pub(crate) exif_records_color_space: bool,
@@ -335,22 +340,35 @@ pub(crate) fn read_raw<R: Read + Seek>(
     raw_size: Option<RawSize<R>>,
     private: Option<&Ifd>,
 ) -> Result<Standard> {
-    read_with(src, tree, |src| raw_data(src, tree, raw_size, private))
+    read_with(src, tree, tree.exif(), |src| {
+        raw_data(src, tree, raw_size, private)
+    })
 }
 
-/// [`read`] of a raw file whose format says itself which IFDs hold the raw
-/// data: `raw`, in its order, each with how the walk reached it. The first
-/// that gives a size is taken, so that a damaged one hides no other.
+/// [`read`] of a DNG, whose own tags say which IFDs hold the raw data: `raw`,
+/// in its order, each with how the walk reached it. The first that gives a
+/// size is taken, so that a damaged one hides no other.
+///
+/// A DNG may keep Exif's tags in IFD0, where TIFF/EP has them. So a tag that
+/// the Exif IFD does not hold is read from IFD0, each on its own (ADR011).
+/// One that the Exif IFD holds is never read from IFD0, even where its type or
+/// its value is wrong. An entry that the IFD's reader skipped as damaged
+/// ([`Ifd::entry`]) is not held, so IFD0's stands in for it.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
-pub(crate) fn read_raw_ifds<'t, R: Read + Seek>(
+pub(crate) fn read_dng<'t, R: Read + Seek>(
     src: &mut Source<R>,
     tree: &'t Tree,
     raw: impl Iterator<Item = (Link, &'t Ifd)>,
 ) -> Result<Standard> {
-    read_with(src, tree, |src| {
+    let ifd0 = tree.ifd0();
+    let exif = match tree.exif() {
+        Some(exif) => exif.followed_by(ifd0),
+        None => ifd0.clone(),
+    };
+    read_with(src, tree, Some(&exif), |src| {
         for (link, ifd) in raw {
             if let Some(raw) = raw_data_of(src, link, ifd)? {
                 return Ok(Some(raw));
@@ -360,8 +378,8 @@ pub(crate) fn read_raw_ifds<'t, R: Read + Seek>(
     })
 }
 
-/// [`read`], with what `raw_data` reads of the raw data, after the tags of
-/// the Exif IFD.
+/// [`read`], with Exif's tags from `exif`, the Exif IFD or what stands for
+/// it, and then with what `raw_data` reads of the raw data.
 ///
 /// # Errors
 ///
@@ -369,10 +387,11 @@ pub(crate) fn read_raw_ifds<'t, R: Read + Seek>(
 fn read_with<R: Read + Seek>(
     src: &mut Source<R>,
     tree: &Tree,
+    exif: Option<&Ifd>,
     raw_data: impl FnOnce(&mut Source<R>) -> Result<Option<RawData>>,
 ) -> Result<Standard> {
     let ifd0 = tree.ifd0();
-    let (serial_number, owner_name, capture_time, digitized_time) = match tree.exif() {
+    let (serial_number, owner_name, capture_time, digitized_time) = match exif {
         Some(exif) => (
             text(src, exif, rules::BODY_SERIAL_NUMBER)?,
             text(src, exif, rules::CAMERA_OWNER_NAME)?,
@@ -381,7 +400,7 @@ fn read_with<R: Read + Seek>(
         ),
         None => (None, None, None, None),
     };
-    let (exposure, mut camera_settings, lens) = match tree.exif() {
+    let (exposure, mut camera_settings, lens) = match exif {
         Some(exif) => (
             exposure(src, exif)?,
             camera_settings(src, exif, tree.interop())?,
@@ -408,7 +427,7 @@ fn read_with<R: Read + Seek>(
             owner_name,
         },
         software: text(src, ifd0, rules::SOFTWARE)?,
-        authorship: authorship(src, tree)?,
+        authorship: authorship(src, ifd0, exif)?,
         location: match tree.gps() {
             Some(gps) => location(src, gps)?,
             None => None,
@@ -439,9 +458,7 @@ fn read_with<R: Read + Seek>(
     Ok(Standard {
         metadata,
         default_crop,
-        exif_records_color_space: tree
-            .exif()
-            .is_some_and(|exif| exif.entry(COLOR_SPACE).is_some()),
+        exif_records_color_space: exif.is_some_and(|exif| exif.entry(COLOR_SPACE).is_some()),
         raw_storage,
         raw_directory: raw.map(|raw| raw.directory),
     })

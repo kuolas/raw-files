@@ -134,12 +134,12 @@ pub enum Format {
     /// - another rendering of the picture, which the specification has a
     ///   program show only when asked for it.
     ///
-    /// Its metadata is what its standard tags record. Its raw size is that of
+    /// Its metadata is what its standard tags record. A DNG may keep Exif's
+    /// tags, such as the exposure, in its first directory. A tag is read there
+    /// where the Exif directory does not hold it. Its raw size is that of
     /// the first directory that says it holds the raw data at its full size
     /// and gives its width and height. These are not read yet:
     ///
-    /// - Exif's tags that a file keeps in its first directory and not in an
-    ///   Exif directory, so such a file gives no exposure and no capture time;
     /// - the default crop where it is written in fractions of another
     ///   denominator than 1, so the image size is then the raw size;
     /// - the XMP packet, the IPTC block and the MakerNote, so a DNG gives no

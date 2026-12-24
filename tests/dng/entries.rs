@@ -56,4 +56,14 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         directories: &[("IFD0", 32, 0), ("Exif", 6, 0)],
         deciphered: (0, 0),
     },
+    SampleEntries {
+        file: "leica-m8.dng",
+        directories: &[("IFD0", 40, 0), ("SubIFD0", 22, 0), ("Exif", 20, 0)],
+        deciphered: (0, 0),
+    },
+    SampleEntries {
+        file: "raspberry-pi-imx477.dng",
+        directories: &[("IFD0", 42, 0)],
+        deciphered: (0, 0),
+    },
 ];
