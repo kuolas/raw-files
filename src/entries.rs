@@ -236,7 +236,7 @@ impl Entry {
     ///
     /// The names are those of TIFF 6.0, Exif 3.1, DCF 2.0 for the
     /// Interoperability IFD, CIPA DC-007 for the Multi-Picture index, the
-    /// DNG specification for the four DNG tags raw-files reads, and Adobe's
+    /// DNG specification for the tags it defines, and Adobe's
     /// PageMaker 6.0 TIFF Technical Notes for the SubIFDs tag. A tag a
     /// specification names in one kind of directory has no name in another:
     /// an Exif tag that a camera writes in IFD0 has none there. Each name

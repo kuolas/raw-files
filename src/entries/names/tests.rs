@@ -32,6 +32,8 @@ fn a_tag_is_named_in_its_kind_of_directory() {
         (Directory::Ifd(0), 0x8769, "Exif IFD Pointer"),
         (Directory::Ifd(0), 0x8825, "GPS Info IFD Pointer"),
         (Directory::Ifd(0), 0xC634, "DNGPrivateData"),
+        (Directory::SubIfd(0), 0xC61D, "WhiteLevel"),
+        (Directory::Ifd(0), 0xCD4A, "JXLEffort"),
         (Directory::Ifd(0), 0x014A, "SubIFDs"),
         (Directory::SubIfd(0), 0x014A, "SubIFDs"),
         (Directory::Exif, 0x9003, "DateTimeOriginal"),
@@ -64,12 +66,10 @@ fn a_tag_no_document_names_in_that_kind_of_directory_has_no_name() {
         (Directory::Exif, 0x0001),
         (Directory::Ifd(0), 0x0000),
         (Directory::Gps, 0x1001),
-        // Tags no document read names: XMP, Sony's and Nikon's own,
-        // and the DNG tags raw-files does not read.
+        // Tags no document read names: XMP, and Sony's and Nikon's own.
         (Directory::Ifd(0), 0x02BC),
         (Directory::SubIfd(0), 0x7000),
         (Directory::SubIfd(0), 0xC7D5),
-        (Directory::Ifd(0), 0xC61D),
         (Directory::MpIndex, 0xB005),
         // A maker's directories, whatever the tag: not even one a
         // standard names elsewhere, as Make in IFD0.

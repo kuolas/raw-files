@@ -39,7 +39,7 @@ kind of directory it is in, not on the format.
 ([Sources](#sources)): TIFF Revision 6.0 [1]; Exif 3.1 (CIPA
 DC-008-2026) [2]; DCF 2.0, edition 2010 (CIPA DC-009-2010) [3], for the
 Interoperability IFD; the Multi-Picture Format (CIPA DC-007-2026) [4];
-the DNG specification 1.7.1.0 [5], for the DNG tags raw-files reads;
+the DNG specification 1.7.1.0 [5], for the tags it defines;
 and XMP Specification Part 3 [6], for the XMP tag. A seventh, read on
 16 November 2026, is Adobe's *PageMaker 6.0 TIFF Technical Notes* [7],
 for the SubIFDs tag and field type 13. NEF and ARW files hold their raw
@@ -59,7 +59,10 @@ tables 6, 8, 9, 14 and 16, with each tag's own section; DCF's section
 4.4.5.3; the Multi-Picture Format's Table 3; and the DNG
 specification's chapter 4, "DNG Tags". The notes' two names were read
 from their TIFF Tech Note 1, "TIFF Trees". Every row matches a tag number
-given both in decimal and in hexadecimal in the document. No other
+given both in decimal and in hexadecimal in the document, but for two of the
+DNG specification's. It prints 52554, JXLEffort, as CD40.H and 52555,
+JXLDecodeSpeed, as CD41.H (p. 98). The decimal numbers are taken, 0xCD4A
+and 0xCD4B: 0xCD40 is ProfileGainTableMap2's (p. 86). No other
 reader's tag list was read or run to make this page.
 
 **Where a document gives two names.** Only one tag: TIFF 6.0's
@@ -84,8 +87,15 @@ Some of my JPEGs are copies that editing software wrote again; they
 are counted like the others. A copy of my files kept in a backup
 folder is in no count. The "Seen in" column says in which formats'
 files a tag was found. A tag is counted once for each kind of
-directory it is in. 174 were found: 130 are named below, and the 44
+directory it is in. 174 were found: 132 are named below, and the 42
 others are listed in [section 9](#9-tags-no-document-names).
+
+DNG files were counted apart, on 24 December 2026, and only for the tags
+that the DNG specification defines: the 260 public files and 973 of my
+own. So "DNG" stands in the column only beside those tags. A directory of
+file 3974 that is none
+([the DNG notes](dng/container-and-metadata.md#2-the-directories)) is not
+counted.
 
 ## 2. Field types
 
@@ -203,7 +213,7 @@ IFD0, the IFDs chained after it (IFD1, IFD2) and the SubIFDs that IFD0
 points to share one set of names: TIFF 6.0's, with Exif's for the tags
 it uses in IFD0 and IFD1 (Table 6, pp. 31 to 32) and for the two
 pointers it adds there (section 4.6.3) [1][2], the DNG
-specification's for the four DNG tags raw-files reads [5], and Adobe's
+specification's for the tags it defines [5], and Adobe's
 TIFF notes' for the SubIFDs tag [7]. A JPEG's
 Exif segment holds the same IFD0 and IFD1. Exif's own tags have these
 names only in the Exif IFD: a camera that writes one of them in IFD0,
@@ -289,12 +299,126 @@ as a NEF does DateTimeOriginal, gets no name there
 | 0x8298 | Copyright | Exif 3.1, Table 6, p. 32; 4.6.5.4.7, p. 43; TIFF 6.0, Appendix A, p. 118 | ARW, JPEG, NEF |
 | 0x8769 | Exif IFD Pointer | Exif 3.1, 4.6.3.1.1, p. 28 | ARW, JPEG, NEF |
 | 0x8825 | GPS Info IFD Pointer | Exif 3.1, 4.6.3.2.1, p. 29 | ARW, JPEG, NEF |
-| 0xC612 | DNGVersion | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 24 | – |
-| 0xC61F | DefaultCropOrigin | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 31 | ARW |
-| 0xC620 | DefaultCropSize | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 31 | ARW |
-| 0xC634 | DNGPrivateData | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 41 | ARW |
+| 0xC612 | DNGVersion | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 24 | DNG |
+| 0xC613 | DNGBackwardVersion | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 24 | DNG |
+| 0xC614 | UniqueCameraModel | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 25 | DNG |
+| 0xC615 | LocalizedCameraModel | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 25 | DNG |
+| 0xC616 | CFAPlaneColor | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 26 | ARW, DNG |
+| 0xC617 | CFALayout | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 26 | DNG |
+| 0xC618 | LinearizationTable | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 27 | DNG |
+| 0xC619 | BlackLevelRepeatDim | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 27 | DNG |
+| 0xC61A | BlackLevel | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 28 | DNG |
+| 0xC61B | BlackLevelDeltaH | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 28 | – |
+| 0xC61C | BlackLevelDeltaV | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 29 | – |
+| 0xC61D | WhiteLevel | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 29 | ARW, DNG |
+| 0xC61E | DefaultScale | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 30 | DNG |
+| 0xC61F | DefaultCropOrigin | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 31 | ARW, DNG |
+| 0xC620 | DefaultCropSize | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 31 | ARW, DNG |
+| 0xC621 | ColorMatrix1 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 32 | DNG |
+| 0xC622 | ColorMatrix2 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 33 | DNG |
+| 0xC623 | CameraCalibration1 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 33 | DNG |
+| 0xC624 | CameraCalibration2 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 34 | DNG |
+| 0xC625 | ReductionMatrix1 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 34 | – |
+| 0xC626 | ReductionMatrix2 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 35 | – |
+| 0xC627 | AnalogBalance | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 35 | DNG |
+| 0xC628 | AsShotNeutral | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 36 | DNG |
+| 0xC629 | AsShotWhiteXY | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 36 | DNG |
+| 0xC62A | BaselineExposure | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 36 | DNG |
+| 0xC62B | BaselineNoise | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 37 | DNG |
+| 0xC62C | BaselineSharpness | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 37 | DNG |
+| 0xC62D | BayerGreenSplit | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 38 | DNG |
+| 0xC62E | LinearResponseLimit | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 38 | DNG |
+| 0xC62F | CameraSerialNumber | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 39 | DNG |
+| 0xC630 | LensInfo | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 39 | DNG |
+| 0xC631 | ChromaBlurRadius | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 39 | – |
+| 0xC632 | AntiAliasStrength | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 40 | DNG |
+| 0xC633 | ShadowScale | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 40 | DNG |
+| 0xC634 | DNGPrivateData | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 41 | ARW, DNG |
+| 0xC635 | MakerNoteSafety | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 41 | DNG |
+| 0xC65A | CalibrationIlluminant1 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 31 | DNG |
+| 0xC65B | CalibrationIlluminant2 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 32 | DNG |
+| 0xC65C | BestQualityScale | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 30 | DNG |
+| 0xC65D | RawDataUniqueID | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 42 | DNG |
+| 0xC68B | OriginalRawFileName | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 42 | DNG |
+| 0xC68C | OriginalRawFileData | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 42 | – |
+| 0xC68D | ActiveArea | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 44 | DNG |
+| 0xC68E | MaskedAreas | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 44 | DNG |
+| 0xC68F | AsShotICCProfile | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 45 | – |
+| 0xC690 | AsShotPreProfileMatrix | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 45 | – |
+| 0xC691 | CurrentICCProfile | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 46 | – |
+| 0xC692 | CurrentPreProfileMatrix | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 46 | – |
+| 0xC6BF | ColorimetricReference | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 47 | – |
+| 0xC6F3 | CameraCalibrationSignature | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 47 | DNG |
+| 0xC6F4 | ProfileCalibrationSignature | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 48 | DNG |
+| 0xC6F5 | ExtraCameraProfiles | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 48 | DNG |
+| 0xC6F6 | AsShotProfileName | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 48 | DNG |
+| 0xC6F7 | NoiseReductionApplied | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 49 | DNG |
+| 0xC6F8 | ProfileName | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 49 | DNG |
+| 0xC6F9 | ProfileHueSatMapDims | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 49 | DNG |
+| 0xC6FA | ProfileHueSatMapData1 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 50 | DNG |
+| 0xC6FB | ProfileHueSatMapData2 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 50 | DNG |
+| 0xC6FC | ProfileToneCurve | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 51 | DNG |
+| 0xC6FD | ProfileEmbedPolicy | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 51 | DNG |
+| 0xC6FE | ProfileCopyright | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 52 | DNG |
+| 0xC714 | ForwardMatrix1 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 52 | DNG |
+| 0xC715 | ForwardMatrix2 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 53 | DNG |
+| 0xC716 | PreviewApplicationName | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 53 | DNG |
+| 0xC717 | PreviewApplicationVersion | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 53 | DNG |
+| 0xC718 | PreviewSettingsName | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 54 | DNG |
+| 0xC719 | PreviewSettingsDigest | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 54 | DNG |
+| 0xC71A | PreviewColorSpace | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 54 | DNG |
+| 0xC71B | PreviewDateTime | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 55 | DNG |
+| 0xC71C | RawImageDigest | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 55 | DNG |
+| 0xC71D | OriginalRawFileDigest | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 55 | – |
+| 0xC71E | SubTileBlockSize | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 56 | – |
+| 0xC71F | RowInterleaveFactor | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 56 | – |
+| 0xC725 | ProfileLookTableDims | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 56 | DNG |
+| 0xC726 | ProfileLookTableData | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 57 | DNG |
+| 0xC740 | OpcodeList1 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 58 | DNG |
+| 0xC741 | OpcodeList2 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 58 | DNG |
+| 0xC74E | OpcodeList3 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 58 | DNG |
+| 0xC761 | NoiseProfile | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 59 | DNG |
+| 0xC791 | OriginalDefaultFinalSize | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 65 | DNG |
+| 0xC792 | OriginalBestQualityFinalSize | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 65 | DNG |
+| 0xC793 | OriginalDefaultCropSize | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 66 | DNG |
+| 0xC7A3 | ProfileHueSatMapEncoding | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 64 | – |
+| 0xC7A4 | ProfileLookTableEncoding | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 63 | DNG |
+| 0xC7A5 | BaselineExposureOffset | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 63 | DNG |
+| 0xC7A6 | DefaultBlackRender | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 62 | DNG |
+| 0xC7A7 | NewRawImageDigest | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 66 | DNG |
+| 0xC7A8 | RawToPreviewGain | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 66 | – |
+| 0xC7B5 | DefaultUserCrop | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 62 | DNG |
+| 0xC7E9 | DepthFormat | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 68 | – |
+| 0xC7EA | DepthNear | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 68 | – |
+| 0xC7EB | DepthFar | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 69 | – |
+| 0xC7EC | DepthUnits | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 69 | – |
+| 0xC7ED | DepthMeasureType | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 69 | – |
+| 0xC7EE | EnhanceParams | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 70 | DNG |
+| 0xCD2D | ProfileGainTableMap | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 71 | DNG |
+| 0xCD2E | SemanticName | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 73 | DNG |
+| 0xCD30 | SemanticInstanceID | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 73 | – |
+| 0xCD31 | CalibrationIlluminant3 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 81 | DNG |
+| 0xCD32 | CameraCalibration3 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 82 | DNG |
+| 0xCD33 | ColorMatrix3 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 81 | DNG |
+| 0xCD34 | ForwardMatrix3 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 83 | DNG |
+| 0xCD35 | IlluminantData1 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 83 | – |
+| 0xCD36 | IlluminantData2 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 85 | – |
+| 0xCD37 | IlluminantData3 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 85 | DNG |
+| 0xCD38 | MaskSubArea | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 74 | – |
+| 0xCD39 | ProfileHueSatMapData3 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 83 | – |
+| 0xCD3A | ReductionMatrix3 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 82 | – |
+| 0xCD3F | RGBTables | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 75 | – |
+| 0xCD40 | ProfileGainTableMap2 | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 86 | – |
+| 0xCD43 | ColumnInterleaveFactor | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 97 | – |
+| 0xCD44 | ImageSequenceInfo | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 88 | – |
+| 0xCD46 | ImageStats | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 90 | – |
+| 0xCD47 | ProfileDynamicRange | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 94 | – |
+| 0xCD48 | ProfileGroupName | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 96 | – |
+| 0xCD49 | JXLDistance | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 97 | DNG |
+| 0xCD4A | JXLEffort | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 98 | DNG |
+| 0xCD4B | JXLDecodeSpeed | DNG 1.7.1.0, Chapter 4, DNG Tags, p. 98 | DNG |
 
-81 names.
+195 names.
 
 
 ## 4. The Exif IFD
@@ -547,15 +671,13 @@ that editing software wrote again: 0x4746, and 0x9003 in the IFD chain.
 | IFD chain | 0xA40A | JPEG 0 / 19 | Exif names it in the Exif IFD only |
 | IFD chain | 0xA40C | JPEG 0 / 19 | Exif names it in the Exif IFD only |
 | IFD chain | 0xC4A5 | ARW 229 / 1356; JPEG 5 / 471 | no document read names it |
-| IFD chain | 0xC616 | ARW 2 / 0 | the DNG specification names it CFAPlaneColor (p. 26), but names are taken from it only for the DNG tags raw-files reads |
-| IFD chain | 0xC61D | ARW 127 / 0 | the DNG specification names it WhiteLevel (p. 29), but names are taken from it only for the DNG tags raw-files reads |
 | IFD chain | 0xC7D5 | NEF 121 / 2707 | no document read names it |
 | IFD chain | 0xC7D6 | NEF 121 / 2707 | no document read names it |
 | IFD chain | 0xEA1C | JPEG 0 / 4 | no document read names it |
 | Exif | 0xEA1C | JPEG 0 / 4 | no document read names it |
 | Exif | 0xEA1D | JPEG 0 / 6 | no document read names it |
 
-44 tags.
+42 tags.
 
 
 ## Sources
