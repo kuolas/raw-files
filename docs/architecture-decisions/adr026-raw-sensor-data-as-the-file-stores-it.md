@@ -7,8 +7,9 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 10, 2026-12-23
-- Issue: #364
+- Revision: 11, 2026-12-24
+- Issue: #364; linear raw, several frames, the active area and opcode
+  lists, for DNG #395
 
 ## Context
 
@@ -56,8 +57,41 @@ The files also showed:
   116.7 MiB at 16 bits each. The ARQ file's
   samples take 324.7 MiB.
 
+We counted the 260 DNG files of the same copy on 2026-12-24, and 973 of
+my own beside them. The public files hold:
+
+| The samples | Files |
+|---|---|
+| A mosaic of whole numbers, uncompressed or as lossless JPEG | 228 |
+| Three colors at each pixel, stored in the same two ways | 15 |
+| One sample a pixel and no color filter, stored in the same two ways | 5 |
+| Floating-point numbers | 6 |
+| JPEG with loss | 5 |
+| JPEG XL | 1 |
+
+My own hold one layout, a mosaic as lossless JPEG. The DNG files differ
+from the others in these ways:
+
+- **Several raw images.** Five pixel shift files hold four mosaics of one
+  scene, all of one size.
+- **More than one directory of raw data.** Each of my files also holds an
+  enhanced image, which a program demosaiced from the mosaic. It has the
+  mosaic's size, and comes after it.
+- **The levels.** Every number comes from a tag, or from a default of the
+  specification. Seventeen files have a black level for each of three
+  colors, nine of them in a tile of 2 × 2.
+- **The active area.** On 90 files, the part of the sensor that light
+  reaches leaves a border. The pattern, the black levels and the crop count
+  from its corner.
+- **Opcode lists.** An opcode is a step of processing that the file asks a
+  reader to do, such as multiplying by a map of gains. 138 files hold one or
+  more. On 46 public files and 947 of mine, one is not marked as optional.
+- **The pattern.** One file has a tile of 6 × 6.
+- **The size.** The largest takes 369.6 MiB, with three samples a pixel.
+
 The format notes give the layouts
-([NEF](../formats/nef/raw-data.md), [ARW](../formats/arw/raw-data.md)).
+([NEF](../formats/nef/raw-data.md), [ARW](../formats/arw/raw-data.md),
+[DNG](../formats/dng/raw-data.md)).
 
 We read how other libraries give raw data, in their documentation alone,
 on 2026-12-22. The pages of LibRaw and Android state no version:
@@ -102,24 +136,51 @@ them**: their size, pattern, levels, crop and white balance.
   `Ok(None)`, as [ADR009](adr009-public-api-shape.md) says of what a
   file does not contain. So an error always means that something went
   wrong.
-- **Two kinds of image.** `RawImage` is a `#[non_exhaustive]` enum of
-  two records. `Mosaic` holds samples behind a color filter array.
-  `YCbCr` holds a picture the camera already demosaiced: its white
-  balance is applied, and it is not linear. Each has the getters that
-  are true of it. What a caller needs before it reads a sample, the size,
-  the crop and the damage, is also a method of `RawImage`.
+- **A list of frames, for a file with several.** A raw frame is one of the
+  raw images a file holds of one scene. `CameraFile::raw_frames` lists them
+  in the file's order, and `CameraFile::read_raw_frame` reads one, as
+  `previews` and `read_preview` do. A `RawFrame` gives its size and the
+  `Directory` that describes it, whose entries say more. The DSLR-A100's has
+  none, so that is an `Option`. A picture lists no frame. `read_raw_image`
+  gives the first, and the sizes in `Metadata` are the first frame's.
+- **A NEF or an ARW lists one frame**, the raw image whose size is the raw
+  size ([ADR011](adr011-metadata-from-standard-tags.md)). A small copy
+  beside it is no frame. A raw file whose raw directory cannot be read lists
+  none, and `read_raw_image` gives the error.
+- **A DNG's frames are the raw images at full size**: its directories with
+  NewSubfileType 0 whose samples are a mosaic or linear raw. An enhanced
+  image is no frame, nor is a smaller copy.
+- **Four kinds of image.** `RawImage` is a `#[non_exhaustive]` enum of
+  four records:
+  - `Mosaic` holds samples behind a color filter array;
+  - `LinearRaw` holds every color at each pixel, linear and in the camera's
+    own colors;
+  - `Monochrome` holds one sample a pixel, with no color filter;
+  - `YCbCr` holds a picture the camera already demosaiced: its white
+    balance is applied, and it is not linear.
+
+  Each has the getters that are true of it. What a caller needs before it
+  reads a sample, the size, the crop and the damage, is also a method of
+  `RawImage`.
+- **Linear raw keeps a pixel's samples together**, as every file stores
+  them. `LinearRaw` takes one to four colors a pixel, and its `colors` says
+  which color each sample is. A DNG has red, green and blue. The DNG
+  specification also lets a file store a plane for each color, which no file
+  does. raw-files brings such planes together.
 - **Samples through an enum.** `Samples` is a `#[non_exhaustive]` enum
   of sample kinds, with unsigned 16-bit samples as its one kind. They
   lie in rows from the top, with no padding, and are not scaled to 16
   bits. A curve the file stores for its samples is applied as part of
-  decoding. The image gives its buffer up without a copy. Three Coolpix bodies
-  store samples of 12 bits in the upper bits of 16-bit words, and a half below
+  decoding, and so is a DNG's LinearizationTable. The bit depth is then that
+  of the largest number the table gives. The image gives its buffer up
+  without a copy. Three Coolpix bodies store samples of 12 bits in the upper
+  bits of 16-bit words, and a half below
   them where the camera filled in a sample. The words are given as stored, with
   a depth of 16 bits.
-- **The whole stored grid.** An image of either kind holds the stored
-  grid, the border included, and its size is `Metadata::raw_size`. That is
-  the size the file records for its raw data. Sony's lossless tiles hold
-  more: they are whole, whatever the size of the raw data in them. Sony's
+- **The whole stored grid.** An image of any kind holds the stored
+  grid, the border included. Its size is what the file records for its raw
+  data, and `Metadata::raw_size` is that of the first frame. Sony's lossless
+  tiles hold more: they are whole, whatever the size of the raw data in them. Sony's
   SonyRawImageSize gives that size, and what the tiles hold past it is not
   given. The DSLR-A200 and seven bodies after it store 8 rows more than their raw
   directory says, and they are ordinary samples. A block in Sony's private
@@ -127,6 +188,10 @@ them**: their size, pattern, levels, crop and white balance.
   size.
   `default_crop` gives the picture's `Rectangle` in it. It is `None` when
   the file records no rectangle inside the grid.
+- **The active area is given beside the crop.** `active_area` is the part of
+  the grid that light reached, on `Mosaic`, `BalancedMosaic`, `LinearRaw` and
+  `Monochrome`. It is `None` when the file records none. A program that
+  demosaics for itself leaves the samples outside it out of the picture.
 - **The DSLR-A100** has no raw directory. The same kind of block gives its size,
   the length of its data and its gains, and its public file is the evidence for
   the rest. Its samples and its JPEG show the pattern, RGGB. The data holds one
@@ -134,11 +199,17 @@ them**: their size, pattern, levels, crop and white balance.
   given. A file whose block differs in anything but the gains and the length is
   refused.
 - **One origin.** Every coordinate counts from the grid's top-left
-  sample, the rectangle's and the pattern's. A crop therefore never
-  shifts the pattern.
+  sample: those of the crop, the active area, the pattern and the black
+  levels. A crop therefore never shifts the pattern. DNG counts the crop, the
+  pattern and the black levels from the active area's corner. raw-files
+  shifts them to the grid's. The areas and places in an opcode's parameters
+  are given as the file records them.
 - **The pattern.** `CfaPattern` gives the `CfaColor` at any position of
   the grid. It is the pattern the samples have. Two Coolpix bodies record one
   that is a row off, as their samples and pictures show, and get the right one.
+  `Mosaic::layout` says whether the places form a rectangular grid or a
+  staggered one, by the names of DNG's CFALayout. The samples are stored the
+  same way in both.
 - **A tile is lent, not copied.** `CfaPattern` and `BlackLevels` each hold a
   tile and give it as a slice. They are `Clone` and not `Copy`, and the getters
   of an image return them by reference. So `mosaic.pattern().colors()` lasts as
@@ -151,7 +222,15 @@ them**: their size, pattern, levels, crop and white balance.
   - `recorded_black_levels` and `recorded_white_level` are what the file
     records, in its own units.
 
-  Where no tag records a level, raw-files gives the one it measured on
+  `LinearRaw` has a tile of black levels and a white level for each color. A
+  black level that differs by column or row, as DNG's BlackLevelDeltaH and
+  BlackLevelDeltaV have it, is part of `BlackLevels`. `BlackLevels::level_at`
+  adds the difference.
+
+  Where a DNG records no level, the specification's default is the level to
+  develop with, unless a table changes the scale
+  ([ADR028](adr028-reading-a-published-format.md)). Where no tag
+  of a NEF or an ARW records one, raw-files gives the one it measured on
   sample files of the body. The format notes give the files and the
   method ([measured levels](../formats/measured-levels.md)). It covers the
   bit depth, the compression and the ISO settings of those files, and no
@@ -159,7 +238,7 @@ them**: their size, pattern, levels, crop and white balance.
   ([ADR017](adr017-per-body-tables-measured-by-the-project.md)). A body
   with no tag and no measured level gives `None`.
 - **An image's optional values are set in place.** A `set_…` method of
-  `Mosaic` or `YCbCr` takes `&mut self`, and a refused value leaves the image
+  a decoded image takes `&mut self`, and a refused value leaves the image
   as it was. raw-files' other records are built with `with_…` methods, which
   take the record and lose it with a refused value. Such a record is a few
   numbers. A decoded image is up to hundreds of MiB, and a program sets a
@@ -179,7 +258,9 @@ them**: their size, pattern, levels, crop and white balance.
   recorded white level.** Sony's lossy compression stores 16383 and 16380 as
   one code, whose sample is 16372. So that is the level to develop with. The
   coding is lossy: a clipped sample beside dark ones can come out above that
-  level, and likely also below it, by up to 256.
+  level, and likely also below it, by up to 256. A DNG's table is such a
+  curve. On eight files it ends below the recorded white level. We read the
+  samples of four, and the clipped ones lie at the table's last number.
 - **Sony's encrypted directory**, which holds the black level, is read with
   the raw data and never when the file is opened.
   `CameraFile::entries` does not list it
@@ -187,7 +268,9 @@ them**: their size, pattern, levels, crop and white balance.
 - **The white balance as shot.** `white_balance_gains` gives the numbers
   that balance the colors as the camera would have, and `None` when the
   file records none. The plain words "white balance" stay with the
-  camera's setting.
+  camera's setting. A DNG's come from AsShotNeutral. One that records
+  AsShotWhiteXY in its place gives none, since turning it into gains takes
+  the color model. A `Monochrome` has no gains.
 - **A balanced mosaic.** `Mosaic::balanced` gives a `BalancedMosaic`, a
   type of its own, for a program that demosaics for itself. It holds
   floating-point samples, the pattern and the rectangle:
@@ -206,6 +289,18 @@ them**: their size, pattern, levels, crop and white balance.
   level. A program that has levels of its own sets them first. The
   balanced mosaic also says what damage its mosaic had, since a demosaic
   algorithm may be given nothing else.
+- **Opcode lists are given and never applied.** `opcode_list` gives each of
+  a DNG's three lists, on `Mosaic`, `LinearRaw` and `Monochrome`. An `Opcode`
+  has its number, its name where the specification has one, its version, its
+  flags and its bytes. For the opcodes that decoded files hold, its
+  parameters are read too. A list that is cut short says how many are
+  missing. Each list asks for something this image does not do:
+  - the first changes the samples as stored;
+  - the second works on the samples after the levels. A map of gains there
+    would leave `BalancedMosaic` without one clip point for each color;
+  - the third works on the demosaiced picture. That is development, and
+    [ADR010](adr010-decoding-ends-at-a-linear-image.md) leaves lens
+    correction out of raw-files.
 - **YCbCr as three planes.** The luma and the two chroma planes are
   given at their stored sizes, with how the chroma is reduced. The
   image's size is the luma's. No sample is filled in, and none is
@@ -232,8 +327,10 @@ them**: their size, pattern, levels, crop and white balance.
   - `damage` gives both counts and where the damage starts. It is
     `None` when decoding met none.
   - A wrong value inside the range is not counted, since nothing tells it
-    from a sound one. We know of no checksum in this data. The docs of
-    `RawDamage` say so.
+    from a sound one. We know of no checksum in a NEF or an ARW. A DNG can
+    record one, and raw-files does not check it
+    ([ADR028](adr028-reading-a-published-format.md)). The docs of `RawDamage`
+    say so.
 - **Memory is bounded.** `Limits::max_raw_image_bytes` bounds the bytes
   of the decoded samples, 512 MiB by default. A larger image is refused
   with `LimitExceeded`. Compressed data is read in pieces, so it needs no
@@ -248,10 +345,17 @@ them**: their size, pattern, levels, crop and white balance.
     decoding raises legal questions
     ([NEF](../formats/nef/licenses-and-references.md#43-he-and-he),
     [ARW](../formats/arw/open-questions.md#1-decisions-for-the-maintainers));
-  - ARQ and a film scanner's NEF, until they have a kind of image of
-    their own, and SRF, until its layout is confirmed on a file;
+  - ARQ and a film scanner's NEF, whose samples a `LinearRaw` can hold,
+    until a decoder reads them, and SRF, until its layout is confirmed on a
+    file;
+  - a DNG's floating-point numbers, whole numbers of more than 16 bits, JPEG
+    with loss and JPEG XL. Nor is a DNG decoded with another count of samples
+    a pixel than one or three;
   - a layout that only another program's source describes, until a file
     shows it ([ADR013](adr013-clean-room-and-third-party-code.md)).
+
+  Within these bounds, a layout that the DNG specification defines and no
+  file shows is decoded ([ADR028](adr028-reading-a-published-format.md)).
 
 Rejected:
 
@@ -264,6 +368,31 @@ Rejected:
 - **One record with a value naming its layout**, as rawler and rawloader
   have. A caller could read YCbCr samples as a mosaic without a check,
   and a mosaic's pattern and levels would be optional.
+- **One `LinearRaw` with one sample a pixel or three**, as DNG has it. The
+  colors and the gains would mean nothing on a monochrome camera's file.
+- **Three planes for linear raw.** No file stores them, and every file would
+  be copied.
+- **`Rgb` as its name.** ARQ has four samples a pixel, and
+  `PreviewFormat::Rgb8` already means a rendered picture's pixels.
+- **A balanced `LinearRaw`.** It would be nearly the developed image, in a
+  second shape.
+- **A count of frames, and a read by number.** Each fact about a frame, such
+  as its size, would take a getter with a number of its own. A number past
+  the end would need an answer.
+- **The first frame alone.** The other three shots of a pixel shift file
+  would be out of reach.
+- **The largest raw directory as a DNG's frame**, as in a NEF or an ARW. An
+  enhanced image can be as large as its mosaic. Only their order in the file
+  would then tell the two apart, where NewSubfileType says it.
+- **The opcode lists as entries alone.** Every program would write the same
+  reader for them. One that did not would never learn that a list holds a
+  step the file says not to leave out.
+- **Opcodes applied as part of decoding.** The samples would no longer be
+  what the file stores.
+- **A getter of its own for the black level's differences.** A program that
+  did not know of it would take `BlackLevels::level_at` for the whole level.
+- **The active area as the crop of a DNG with no crop tags.** The file does
+  not say that it is the picture.
 - **A plain slice of 16-bit samples.** It is the simplest thing true of
   every NEF and ARW file. A floating-point image, such as a DNG file can
   hold, would break it.
@@ -397,8 +526,15 @@ Rejected:
   record it, in YCbCrPositioning. A getter can be added without a break.
 - **A YCbCr image whose chroma halves an odd side.** No file has one, and it is
   refused.
-- **A second sample kind.** It joins `Samples` when raw-files reads a
-  format that stores one.
+- **A second sample kind.** It joins `Samples` when raw-files decodes data
+  that needs one, such as the floating-point numbers some DNG files hold.
+- **The color a DNG records**: its matrices, illuminants and profiles. They
+  belong to development, and are entries until then. So are its masked areas,
+  its scale and the further crop a user can undo.
+- **What the parameters of an opcode mean for a picture.** raw-files reads
+  them. A program that applies them follows the specification.
+- **Where the areas of an opcode count from.** The specification does not
+  say, and files have to show it.
 - **Each type's full signatures.** The API documentation gives them, by
   the rules of ADR009.
 - **How a level is measured.** The format notes give the method beside
@@ -428,6 +564,10 @@ Rejected:
   take YCbCr for a mosaic. Each match needs an arm for kinds added
   later.
 - A caller that wants the picture alone applies `default_crop` itself.
+- A program that shows a DNG well has more to do than demosaic it. The lists
+  say what, and `Opcode::is_optional` which steps the file lets it skip.
+- A program that reads `read_raw_image` alone gets one shot of a pixel shift
+  file, and learns of the others from `raw_frames`.
 - Two files of one Sony body can differ in width. An uncompressed one is as
   wide as its ImageWidth says, 8 to 40 columns wider than a lossless one.
   Those columns are close to copies of the last two before them.

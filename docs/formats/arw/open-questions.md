@@ -407,7 +407,7 @@ record or the code of raw-files has answered it; each names what did.
   unsupported error, and still reads their previews and metadata
   ([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)):
   - SRF until a file confirms its layout;
-  - ARQ until there is a kind of image for four samples a pixel.
+  - ARQ until a decoder reads its four samples a pixel.
 
   It decodes the A100's. File 2346 shows its pattern, and which of the columns
   it stores are the image.
