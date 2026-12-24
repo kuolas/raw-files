@@ -14,6 +14,8 @@ comes from. The code is written from these pages
 - [tiff/](tiff/README.md): the TIFF pictures some cameras write in
   place of a JPEG and editors export, how one is told from a raw file,
   and what raw-files reads from it.
+- [dng/](dng/README.md): Adobe's DNG raw files, which raw-files does not
+  read yet: how they are laid out and what the public ones hold.
 
 Each folder's README lists its pages and says where to start.
 
@@ -57,11 +59,12 @@ A claim in the notes carries a tag that says where it comes from:
 Where a sample contradicts a source, the pages follow the sample and
 record the disagreement.
 
-The READMEs of the four folders give the tags in these same words:
+The READMEs of the five folders give the tags in these same words:
 [NEF](nef/README.md#confidence-tags),
 [ARW](arw/README.md#confidence-tags),
-[JPEG](jpeg/README.md#confidence-tags) and
-[TIFF](tiff/README.md#confidence-tags). Each also says how its sample
+[JPEG](jpeg/README.md#confidence-tags),
+[TIFF](tiff/README.md#confidence-tags) and
+[DNG](dng/README.md#confidence-tags). Each also says how its sample
 files are cited. A page beside the folders that uses the tags uses them
 in this meaning. A page that gives the tags a meaning of its own says so
 at its top.
