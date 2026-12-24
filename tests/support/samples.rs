@@ -169,7 +169,7 @@ const COLUMNS: [&str; 8] = [
 ];
 
 /// The files `tests/samples.tsv` lists of `format`, as its format column
-/// names it (`nef`, `arw` or `jpeg`), each with its tier, for the tests
+/// names it (`nef`, `arw`, `jpeg` or `dng`), each with its tier, for the tests
 /// that check that the list and the tables of a format name the same
 /// files. Checks that the list starts with the header line of [`COLUMNS`],
 /// that every line has as many columns, from one of the two sources, and
@@ -357,6 +357,7 @@ pub mod refusals {
     pub const ARW_6: &str = "compressed as ARW 6.0";
     pub const FOUR_SAMPLES: &str = "four samples a pixel, merged from several shots";
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";
+    pub const DNG: &str = "stored as DNG";
 }
 
 /// The 64-bit FNV-1a hash of `samples`, each as two bytes, the low one
@@ -2163,13 +2164,22 @@ type SkippedLink = (&'static str, Option<u16>, ErrorKind);
 /// tag and its pointer to Sony's private directory lead, and the bytes
 /// there count 19,712 entries, over the default cap
 /// (`docs/formats/arw/container-and-previews.md`, sections 1.3 and 1.4).
-const SKIPPED_DIRECTORIES: &[(&str, &[SkippedLink])] = &[(
-    "sony-dslr-a100.arw",
-    &[
-        ("IFD0", Some(0x014A), ErrorKind::LimitExceeded),
-        ("IFD0", Some(0xC634), ErrorKind::LimitExceeded),
-    ],
-)];
+/// The first directory of a Xiaomi HM NOTE 1LTE's DNG leads to a next one
+/// that reads as 65,535 entries
+/// (`docs/formats/dng/container-and-metadata.md`, section 2).
+const SKIPPED_DIRECTORIES: &[(&str, &[SkippedLink])] = &[
+    (
+        "sony-dslr-a100.arw",
+        &[
+            ("IFD0", Some(0x014A), ErrorKind::LimitExceeded),
+            ("IFD0", Some(0xC634), ErrorKind::LimitExceeded),
+        ],
+    ),
+    (
+        "xiaomi-hm-note-1lte.dng",
+        &[("IFD0", None, ErrorKind::LimitExceeded)],
+    ),
+];
 
 /// Checks that `expected`'s file lists exactly its directories, in order,
 /// with their counts, and leaves out only those [`SKIPPED_DIRECTORIES`]

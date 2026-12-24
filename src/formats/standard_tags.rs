@@ -83,12 +83,12 @@ use authorship::authorship;
 use exposure::exposure;
 use lens::lens;
 use location::location;
-use raw_data::{RawData, raw_data};
+use raw_data::{RawData, raw_data, raw_data_of};
 use settings::camera_settings;
 use times::{capture_time, digitized_time};
 
 use crate::containers::tiff::tags::COLOR_SPACE;
-use crate::containers::tiff::{Ifd, Rule, Text, Tree};
+use crate::containers::tiff::{Ifd, Link, Rule, Text, Tree};
 use crate::error::Result;
 use crate::formats::preview_finder;
 use crate::formats::raw_decoder::RawDirectory;
@@ -336,6 +336,28 @@ pub(crate) fn read_raw<R: Read + Seek>(
     private: Option<&Ifd>,
 ) -> Result<Standard> {
     read_with(src, tree, |src| raw_data(src, tree, raw_size, private))
+}
+
+/// [`read`] of a raw file whose format says itself which IFDs hold the raw
+/// data: `raw`, in its order, each with how the walk reached it. The first
+/// that gives a size is taken, so that a damaged one hides no other.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(crate) fn read_raw_ifds<'t, R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &'t Tree,
+    raw: impl Iterator<Item = (Link, &'t Ifd)>,
+) -> Result<Standard> {
+    read_with(src, tree, |src| {
+        for (link, ifd) in raw {
+            if let Some(raw) = raw_data_of(src, link, ifd)? {
+                return Ok(Some(raw));
+            }
+        }
+        Ok(None)
+    })
 }
 
 /// [`read`], with what `raw_data` reads of the raw data, after the tags of

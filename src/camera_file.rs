@@ -27,8 +27,8 @@ use crate::raw_image::RawImage;
 /// about the picture, every entry of its directories, and the reader to
 /// fetch a preview's bytes or an entry's value from.
 ///
-/// It opens the camera files raw-files reads: RAW files, such as Nikon's
-/// NEF and Sony's ARW, and the JPEG and TIFF pictures cameras write beside
+/// It opens the camera files raw-files reads: RAW files, Nikon's NEF, Sony's
+/// ARW and Adobe's DNG, and the JPEG and TIFF pictures cameras write beside
 /// them or instead of them. [`format`](Self::format) says which a file is,
 /// and [`Format::is_raw`] whether it holds raw data. A JPEG file is one of
 /// its own previews, its whole byte range. A preview may also be pixels,
@@ -175,8 +175,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - [`Malformed`](crate::ErrorKind::Malformed) if its structure is
     ///   damaged.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if reading its
-    ///   structure would cross one of the [`Limits`]. A RAW file's Make
-    ///   longer than [`Limits::max_value_bytes`] does.
+    ///   structure would cross one of the [`Limits`]. The Make of a NEF
+    ///   or ARW file longer than [`Limits::max_value_bytes`] does.
     /// - [`Io`](crate::ErrorKind::Io) if the reader fails.
     ///
     /// A limit crossed inside a JPEG file's Exif or MPF segment is not an
@@ -261,8 +261,9 @@ impl<R: Read + Seek> CameraFile<R> {
     /// length.
     ///
     /// A RAW file's are the JPEG images the camera embedded in it, and the
-    /// small thumbnail most NEF files keep as pixels
-    /// ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)). A TIFF
+    /// small thumbnail most NEF files and many DNG files keep as pixels
+    /// ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)). A DNG may hold
+    /// none, and [`Format::Dng`] says which of its images are none. A TIFF
     /// picture's are its picture and its thumbnail, each when the file
     /// stores it as one run of uncompressed 8-bit RGB pixels, and the JPEGs
     /// it holds, such as the preview in a Nikon MakerNote. A JPEG file's
@@ -728,8 +729,9 @@ impl<R: Read + Seek> CameraFile<R> {
     /// # Errors
     ///
     /// - [`Unsupported`](crate::ErrorKind::Unsupported) if the raw data is
-    ///   stored in a way this version does not decode. The error's text
-    ///   names the way.
+    ///   stored in a way this version does not decode, as that of every DNG
+    ///   is. The error's text names the way. That of a DNG that takes a reader
+    ///   of a newer version of its specification names the version.
     /// - [`Malformed`](crate::ErrorKind::Malformed) if what the file says
     ///   of its raw data is wrong:
     ///   - it has no width or height, or a pattern that contradicts itself;

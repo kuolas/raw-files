@@ -250,8 +250,8 @@ impl Metadata {
     /// optional: a camera writes most of them only when its owner has set
     /// them.
     ///
-    /// NEF, ARW, JPEG and TIFF files give them alike, from the standard TIFF
-    /// and Exif tags; nothing is read from a maker's MakerNote. A program's
+    /// Files of every format give them alike, from the standard TIFF and Exif
+    /// tags; nothing is read from a maker's MakerNote. A program's
     /// tests build the authorship with the `with_…` methods of [`Authorship`]
     /// and set it with [`with_authorship`](Self::with_authorship).
     ///
@@ -563,9 +563,9 @@ impl Metadata {
     /// is optional: `None` when the file does not record it or records it
     /// in a way that cannot be read, a damaged value costing only itself.
     ///
-    /// NEF, ARW, JPEG and TIFF files give the settings that their standard
-    /// tags record. The files of Nikon and Sony cameras, raw and pictures, also
-    /// give those their MakerNote records in plain tags.
+    /// Files of every format give the settings that their standard tags
+    /// record. The files of Nikon and Sony cameras, raw and pictures but no
+    /// DNG, also give those their MakerNote records in plain tags.
     /// [`CameraSettings`] says which settings each maker's files give, and
     /// each of its getters where its value comes from. A program's tests
     /// build the settings with the `with_…` methods of [`CameraSettings`]
@@ -677,6 +677,10 @@ impl Metadata {
     /// - **The DSLR-A200, A230, A290, A300, A330, A350, A380 and A390.** They
     ///   store 8 rows more than the directory says, which the size counts.
     /// - **The DSLR-A100**, whose file has no such directory.
+    ///
+    /// Of a DNG, it is the first directory that says it holds the raw data at
+    /// its full size and gives its width and height, whatever the size of the
+    /// others.
     ///
     /// `None` for a JPEG file or a TIFF picture, which holds no raw data,
     /// and for any other raw file none of whose directories describes raw data

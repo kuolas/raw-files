@@ -23,7 +23,7 @@ leaves alone. `cargo test` then runs those tests too. When the files are
 absent, those tests print a note and pass, so the suite runs offline.
 Seven of the committed fixtures have rows of the same kinds, in tables of
 their own, which are checked either way.
-`scripts/fetch-samples.sh nef` (or `arw`, or `jpeg`) fetches the files
+`scripts/fetch-samples.sh nef` (or `arw`, `jpeg` or `dng`) fetches the files
 of one format only.
 
 Three environment variables change what the script and the tests do:
@@ -131,7 +131,7 @@ prints every total first, then fails when:
 - something inside the folder cannot be listed;
 - the folder holds no file of a format raw-files reads;
 - a file does not open, has no preview, or cannot read its largest
-  preview or any of its previews of pixels, all of which are read. Four
+  preview or any of its previews of pixels, all of which are read. Five
   cases are counted, not failed:
   - a file named `.tif` or `.tiff` that raw-files refuses as a file of
     an unknown format, which is no TIFF picture: a raw file of another
@@ -149,9 +149,12 @@ prints every total first, then fails when:
     Make does, which raw-files takes for a raw file, when it holds no
     thumbnail of 8-bit pixels: one that does gives that thumbnail as its
     preview;
+  - a DNG with no preview;
 - a file's largest preview is not a whole JPEG, or one of its previews
-  of pixels is not exactly its width times its height times 3 bytes;
-- a value of a file's entries cannot be read;
+  of pixels is not exactly its width times its height times 3 bytes. Other
+  data after a DNG's JPEG is counted, not failed;
+- a value of a file's entries cannot be read. One longer than the default
+  cap on a value is counted, not failed;
 - a raw image is not of the raw size the metadata gives, or its crop not
   of the image size;
 - the metadata or the focus point of a file breaks one of the checks;

@@ -12,6 +12,19 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ### Added
 
+- DNG files open, as `Format::Dng`, with their previews, their standard
+  metadata and their entries
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). Until now a DNG was
+  refused as a file of an unknown format.
+  - Previews are the JPEGs a file holds and its uncompressed 8-bit RGB
+    pictures. Many DNG files hold none.
+  - `CameraFile::read_raw_image` gives an error of kind `Unsupported`: no DNG
+    raw data is decoded yet.
+  - The metadata lacks what a file keeps elsewhere than in the standard
+    directories, such as an exposure recorded in the first directory alone.
+    `Format::Dng` lists what is not read yet.
+  - `Format::from_extension("dng")` gives the format, and `Format::all` ends
+    with it.
 - `tags::tiff` has a constant for each of the 118 tags that chapter 4 of the
   DNG specification defines, such as `WHITE_LEVEL`. `Entry::name` gives their
   names ([#395](https://github.com/kuolas/raw-files/issues/395)). It had four

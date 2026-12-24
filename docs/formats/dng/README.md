@@ -9,9 +9,10 @@ Where these notes say *I* or *my own* files, it is me, Alvaro Kuolas, who
 maintains raw-files. They are of my own cameras and shots. They stay
 private, and are cited by counts.
 
-**raw-files does not read DNG files yet.** It refuses one with the
-`UnknownFormat` error. These pages come first, since its code is written
-from its notes
+**raw-files opens DNG files**, and gives their previews, their standard
+metadata and their entries. It does not decode their raw data yet, and
+refuses it with an `Unsupported` error. These pages say more than the code
+does, since it is written from them
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
 
 ## Status
@@ -25,6 +26,7 @@ compressed data. It decoded no raw sample, except where a page says so.
 |---|---|---|
 | Which files are DNG files, and where their directories lie | The 262 public files, and my own | [container-and-metadata.md](container-and-metadata.md) |
 | The previews, the Exif tags and the private data | The same files | [container-and-metadata.md, section 3](container-and-metadata.md#3-previews) and the sections after it |
+| What raw-files gives of a file: its previews, its raw size and its entries | The 260 public files, by a walk written apart from raw-files | [container-and-metadata.md, section 3](container-and-metadata.md#what-raw-files-gives) |
 | How the raw data is stored | The same files, by their tags, their sizes and the headers of their JPEG streams | [raw-data.md](raw-data.md) |
 | What the raw data's tags say: the pattern, the levels, the areas, the white as shot | The same files | [raw-data.md, section 6](raw-data.md#6-the-pattern) and the sections after it |
 
@@ -83,4 +85,4 @@ by counts. My own files are cited by counts, and marked as mine.
 - **The file says how to read its samples**: the pattern, the black and
   white levels, the picture's place and the white as shot. No table of
   camera bodies is needed. [P]
-- **Seventy files hold no preview at all.** [F]
+- **Seventy files describe no preview at all.** [F]

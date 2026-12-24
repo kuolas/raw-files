@@ -8,13 +8,14 @@ use std::collections::BTreeMap;
 use std::fmt::{self, Write};
 use std::io::{Read, Seek};
 
-use raw_files::CameraFile;
+use raw_files::{CameraFile, ErrorKind, Limits};
 
 /// What the entries of a section's files hold, counted: for each
 /// directory, by the name the library gives it, such as "Exif", how many
 /// files have it and how many entries it lists and leaves out over them;
-/// how many entries have each field type; and how many values could not be
-/// read under the default cap. No tag, no value, no file.
+/// how many entries have each field type; how many values are longer than the
+/// default cap on one; and how many others could not be read. No tag, no
+/// value, no file.
 #[derive(Default)]
 pub(crate) struct EntriesTally {
     /// Per directory: the files with it, its entries listed and its
@@ -24,6 +25,8 @@ pub(crate) struct EntriesTally {
     /// The directories left out, by the directory that holds the link,
     /// its tag ("next" for a next-directory pointer) and the cause.
     skipped_directories: BTreeMap<String, usize>,
+    /// Values longer than the default cap, which reading them refuses.
+    values_over_cap: usize,
     pub(crate) unreadable_values: usize,
 }
 
@@ -49,8 +52,13 @@ impl EntriesTally {
                 .types
                 .entry(entry.field_type().to_string())
                 .or_default() += 1;
-            if file.read_value(entry).is_err() {
-                self.unreadable_values += 1;
+            let over_cap = u64::from(entry.value_len()) > Limits::default().max_value_bytes();
+            match file.read_value(entry) {
+                Ok(_) => {}
+                Err(error) if over_cap && error.kind() == ErrorKind::LimitExceeded => {
+                    self.values_over_cap += 1;
+                }
+                Err(_) => self.unreadable_values += 1,
             }
         }
     }
@@ -64,6 +72,15 @@ impl EntriesTally {
         }
         writeln!(out, "entries by field type: {:?}", self.types)?;
         writeln!(out, "directories left out: {:?}", self.skipped_directories)?;
+        // Only DNG files have been seen to hold such a value, so the others
+        // print what they printed.
+        if self.values_over_cap > 0 {
+            writeln!(
+                out,
+                "values longer than the cap on one: {}",
+                self.values_over_cap
+            )?;
+        }
         writeln!(
             out,
             "values that could not be read: {}",

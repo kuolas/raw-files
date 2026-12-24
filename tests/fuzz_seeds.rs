@@ -17,7 +17,8 @@
 //! - files built in code: for `open`, the NEF layouts of
 //!   `tests/support/nef.rs`, a NEF file whose menu settings come from a Z 9
 //!   menu block, the files of each generation of Sony's family of
-//!   `tests/support/arw.rs`, and a TIFF picture with a Nikon MakerNote of
+//!   `tests/support/arw.rs`, the DNG of `tests/support/dng.rs`, and a TIFF
+//!   picture with a Nikon MakerNote of
 //!   `tests/support/nikon_tiff.rs`, big-endian only, as the Exif
 //!   standard's sample is; for `jpeg_segments`, the JPEG files
 //!   of `tests/support/jpeg_files.rs`, all but the RX100 IV's and the
@@ -64,6 +65,7 @@ use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
 };
 use support::built_raw::{MadeBy, RawFile, words};
+use support::dng::dng_file;
 use support::fixtures::{
     D600_FRAME_4_JPEG, Z9_1X1, Z9_16X9_JPEG, Z9_DX, Z9_DX_JPEG, Z9_FX_JPEG, Z9_PINPOINT,
     Z9_PINPOINT_JPEG, d600_frame, read_fixture,
@@ -138,6 +140,7 @@ fn open_seeds() -> Vec<(String, Vec<u8>)> {
         ("sony-srf", "srf", |order| srf_file(order).0.bytes),
         ("sony-a100", "arw", |order| a100_file(order).0.bytes),
         ("nikon-z9-menu-block", "nef", z9_menu_block_file),
+        ("dng", "dng", |order| dng_file(order, "SONY").bytes),
     ]);
     // A TIFF picture, laid out as the Exif standard's sample, which is
     // big-endian, so in one byte order only. Its picture is small, so that

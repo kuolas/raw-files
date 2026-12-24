@@ -28,14 +28,14 @@ it. A test whose file has not been downloaded says so and passes.
 
 The list of the files is [`tests/samples.tsv`](../../tests/samples.tsv):
 a header line, then one line per file, its columns separated by tabs.
-It names 100 files: 89 RAW files from raw.pixls.us and 11 camera JPEGs
+It names 107 files: 96 RAW files from raw.pixls.us and 11 camera JPEGs
 from Wikimedia Commons. Its columns:
 
 | Column | What it holds |
 |---|---|
 | `source` | Where the file is published: `raw.pixls.us` or `commons` |
 | `id` | The file's id there: a number on raw.pixls.us, the file's name on Wikimedia Commons |
-| `format` | `nef`, `arw` or `jpeg` |
+| `format` | `nef`, `arw`, `jpeg` or `dng` |
 | `file` | The name the file is saved under, in `raw-samples/` |
 | `tier` | `normal`, or `large` for a file fetched only with `RAW_FILES_LARGE=1` |
 | `sha256` | The SHA-256 the download must have |
@@ -55,7 +55,8 @@ it:
 Which licenses may enter is each format's rule, in section 1 of its
 test-data page: [NEF](nef/test-data.md#1-sources-and-their-license-status),
 [ARW](arw/test-data.md#1-sources-and-their-license-status) and
-[JPEG](jpeg/test-data.md#1-sources-and-their-license-status).
+[JPEG](jpeg/test-data.md#1-sources-and-their-license-status). A DNG's is
+on [its page](dng/test-data.md#the-files-terms).
 
 I add the file's line to the list and its rows to the tables.
 
@@ -73,8 +74,9 @@ fourth:
 
 The rows of each format are in the folder of its tests:
 [`tests/nef/`](../../tests/nef/),
-[`tests/arw/`](../../tests/arw/) and
-[`tests/jpeg/`](../../tests/jpeg/). In each, a test checks that the
+[`tests/arw/`](../../tests/arw/),
+[`tests/jpeg/`](../../tests/jpeg/) and
+[`tests/dng/`](../../tests/dng/). In each, a test checks that the
 list and each table name the same files, each in its tier. So a sample
 without a row fails, even when no file has been downloaded. A `large`
 file's previews and metadata have tables of their own, apart from the

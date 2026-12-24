@@ -8,13 +8,15 @@
 //! - [`detect`] takes the [`Structure`] the file's container read, and asks
 //!   only the formats of that container's list, in order. The first that
 //!   claims the file reads it.
-//! - Each format is a file named for it (`nef`, `arw`, `jpeg`, `tiff`),
+//! - Each format is a file named for it (`nef`, `arw`, `jpeg`, `tiff`, `dng`),
 //!   with its parts, if any, in the folder of the same name. It joins its
 //!   container's list with a [`FormatSpec`].
-//!   [`tiff_specs`] holds NEF, ARW and TIFF, and [`jpeg_specs`] holds JPEG.
-//! - [`parse_tiff`] reads a raw file of a format on TIFF in the steps every
-//!   such format takes, with the reader of its maker's MakerNote. NEF and
-//!   ARW differ only in that reader and in ARW's private directory.
+//!   [`tiff_specs`] holds NEF, ARW, TIFF and DNG, and [`jpeg_specs`]
+//!   holds JPEG.
+//! - [`parse_tiff`] reads a raw file of a camera maker's own format on TIFF,
+//!   with the reader of its maker's MakerNote. NEF and ARW differ only in
+//!   that reader and in ARW's private directory. A DNG has a reader of its
+//!   own, since its tags say what each directory holds.
 //! - `picture` holds what the picture formats, JPEG and TIFF, share: the
 //!   MakerNote read by the maker IFD0's Make names, and the metadata of a
 //!   file whose pixels are the picture.
@@ -35,7 +37,7 @@
 //! opens as what it is. [`Format::from_extension`] is for file pickers,
 //! which must choose what to offer before opening anything. A file that no
 //! format of its container claims is of no format the crate recognizes,
-//! and the error names the container. A DNG is such a file, whatever its
+//! and the error names the container. A DNG is DNG's alone, whatever its
 //! Make says ([`is_dng`]). A TIFF picture, a TIFF file whose first
 //! directory holds the picture itself and not a small copy of it
 //! ([`is_picture`]), is TIFF's alone: the NEF and ARW readers refuse it,
@@ -45,6 +47,7 @@
 //! `docs/formats/README.md` lists.
 
 mod arw;
+mod dng;
 mod jpeg;
 mod makernote;
 mod nef;
@@ -128,7 +131,7 @@ pub(crate) struct FormatSpec<R, S> {
 /// `static`, because the specs' functions are generic over the reader, and
 /// a `static` cannot be.
 fn tiff_specs<R: Read + Seek>() -> Vec<FormatSpec<R, Tree>> {
-    vec![nef::spec(), arw::spec(), tiff::spec()]
+    vec![nef::spec(), arw::spec(), tiff::spec(), dng::spec()]
 }
 
 /// The specs of the formats whose files are JPEG files, in the order
@@ -149,13 +152,11 @@ const JPEG_UNCLAIMED: &str = "the file is a JPEG file, but holds no frame header
 /// Whether the file whose TIFF structure is `tree` is a DNG: whether its
 /// IFD0 holds DNGVersion, which every DNG carries there.
 ///
-/// A maker's reader refuses a DNG whatever its Make says. DNG is Adobe's
-/// format, which no reader of the crate reads, yet a DNG keeps the camera
-/// maker's name. Adobe's converter leaves `SONY` or `NIKON CORPORATION` in
-/// IFD0's Make and adds DNGVersion. Sony's Xperia phones write DNG with
-/// `Sony` as the Make. Without this test, such a file would open as its
-/// maker's own format. A reader of DNG would claim a file by DNGVersion
-/// itself.
+/// The DNG reader claims a file by it, and the other readers refuse one,
+/// whatever its Make. A DNG keeps the camera maker's name: Adobe's converter
+/// leaves `SONY` or `NIKON CORPORATION` in IFD0's Make and adds DNGVersion,
+/// and Sony's Xperia phones write DNG with `Sony` as the Make. Without this
+/// test, such a file would open as its maker's own format.
 ///
 /// A DNGVersion entry that the IFD parser skipped as damaged is absent from
 /// the tree ([`Ifd::entry`](crate::containers::tiff::Ifd::entry)). The file

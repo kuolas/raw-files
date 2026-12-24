@@ -437,6 +437,10 @@ pub(crate) const IMAGE_EDITOR: u16 = crate::tags::exif::IMAGE_EDITOR;
 /// some makers.
 pub(crate) const DNG_VERSION: u16 = crate::tags::tiff::DNG_VERSION;
 
+/// The oldest version of the DNG specification a reader of the file may
+/// follow (DNGBackwardVersion), read from IFD0.
+pub(crate) const DNG_BACKWARD_VERSION: u16 = crate::tags::tiff::DNG_BACKWARD_VERSION;
+
 /// Where the visible image starts in the raw data, as two numbers, the
 /// column then the row (DefaultCropOrigin, from the DNG specification),
 /// read from the IFD of the raw data. Its type is SHORT, LONG or RATIONAL.

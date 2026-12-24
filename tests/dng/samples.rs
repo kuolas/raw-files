@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The previews that each downloaded DNG sample must give.
+//! `every_dng_sample_opens_with_the_previews_the_notes_predict` checks them.
+
+use raw_files::Orientation;
+
+use crate::support::samples::{Jpeg, Rgb8, Sample};
+
+/// The DNG samples of `tests/samples.tsv`, CC0 files of raw.pixls.us, each
+/// with the previews the DNG notes predict for it. Their places and sizes
+/// come from a walk of each file written apart from raw-files.
+pub(crate) const SAMPLES: &[Sample] = &[
+    // raw.pixls.us 2671: one directory, a mosaic as lossless JPEG
+    Sample {
+        file: "canon-eos-60d-mosaic-jpeg.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[],
+    },
+    // raw.pixls.us 2649: a preview in pixels and one as JPEG
+    Sample {
+        file: "canon-eos-5d-mark-iii-mosaic-jpeg.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 256,
+                height: 143,
+                offset: 8_312,
+            },
+            Jpeg {
+                width: 1904,
+                height: 1064,
+                offset: 118_136,
+                len: 344_240,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // raw.pixls.us 7280: no preview
+    Sample {
+        file: "sigma-fp-8bit.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[],
+    },
+    // raw.pixls.us 3215: linear raw of one sample, big-endian, beside a
+    // 16-bit grayscale thumbnail, which is no preview
+    Sample {
+        file: "plustek-opticfilm-8100.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[],
+    },
+    // raw.pixls.us 6584: linear raw of three samples
+    Sample {
+        file: "canon-eos-1d-x-linear.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[Rgb8 {
+            width: 255,
+            height: 255,
+            offset: 2_494_164,
+        }],
+    },
+    // raw.pixls.us 2685: a preview in pixels whose BitsPerSample is 8, 0, 8
+    Sample {
+        file: "lg-h870.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[Rgb8 {
+            width: 1040,
+            height: 780,
+            offset: 16_226_048,
+        }],
+    },
+    // raw.pixls.us 3974: a pointer to bytes that are no directory
+    Sample {
+        file: "xiaomi-hm-note-1lte.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[],
+    },
+];

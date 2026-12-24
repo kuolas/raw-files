@@ -318,10 +318,11 @@ It does not decode these:
 - Nikon's High Efficiency;
 - Sony's ARW 6.0;
 - the encrypted raw of SRF files, and the four samples a pixel of ARQ files;
-- the RGB pixels of a film scanner's NEF.
+- the RGB pixels of a film scanner's NEF;
+- any layout of a DNG, for now.
 
 Such a file still gives its previews and metadata, and its raw data is
-refused with an error that names the layout
+refused with an error that names the layout, or for a DNG the format alone
 ([ADR026](architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 
 ### Developed image
@@ -331,7 +332,7 @@ converts it to a standard color space. Not started.
 
 ## Formats
 
-raw-files reads four formats, and refuses any other file with the
+raw-files reads five formats, and refuses any other file with the
 `UnknownFormat` error:
 
 - **NEF**, Nikon's raw format, with the NRW files of Coolpix cameras
@@ -346,25 +347,27 @@ raw-files reads four formats, and refuses any other file with the
   JPEG, and editors export
   ([ADR014](architecture-decisions/adr014-picture-files-as-formats-of-their-own.md),
   [format notes](formats/tiff/README.md)).
+- **DNG**, Adobe's published raw format, which cameras, phones, drones,
+  scanners and converters write: its previews, its standard metadata and its
+  entries. Its raw data is not decoded yet
+  ([#395](https://github.com/kuolas/raw-files/issues/395),
+  [ADR028](architecture-decisions/adr028-reading-a-published-format.md),
+  [format notes](formats/dng/README.md)).
 
 Each format's test data lists the files it is checked on, and which of
 them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [ARW](formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
-[JPEG](formats/jpeg/test-data.md#2-the-sample-files) and
-[TIFF](formats/tiff/test-data.md#2-the-built-files).
+[JPEG](formats/jpeg/test-data.md#2-the-sample-files),
+[TIFF](formats/tiff/test-data.md#2-the-built-files) and
+[DNG](formats/dng/test-data.md#the-sample-files).
 
 Other formats come in this order:
 
-1. **DNG**, Adobe's published raw format, also written by phones. Its
-   [format notes](formats/dng/README.md) are written, and
-   [ADR028](architecture-decisions/adr028-reading-a-published-format.md)
-   says how its specification is followed.
-2. **Canon**: CR3, then CR2.
-3. **Fujifilm**: RAF.
+1. **Canon**: CR3, then CR2.
+2. **Fujifilm**: RAF.
 
 Here too the work aims first at mirrorless bodies. So Canon's CR3, the
-format of its EOS R bodies, comes before CR2. DNG comes first: CR3 is
-the more complex format to read. The order is a plan, not a promise. A
+format of its EOS R bodies, comes before CR2. The order is a plan, not a promise. A
 change of direction is recorded in the architecture decisions.
 
 ## Releases

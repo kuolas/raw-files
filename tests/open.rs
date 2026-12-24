@@ -166,7 +166,7 @@ fn a_sony_file_that_holds_no_jpeg_opens_as_arw_with_no_previews() {
 }
 
 #[test]
-fn a_dng_whose_make_names_a_known_maker_is_of_unknown_format() {
+fn a_dng_whose_make_names_a_known_maker_opens_as_dng() {
     for make in ["SONY", "NIKON CORPORATION"] {
         // As Adobe's converter writes it: the camera's Make, a DNG version
         // and a private data block.
@@ -177,10 +177,10 @@ fn a_dng_whose_make_names_a_known_maker_is_of_unknown_format() {
             .byte(ifd, DNG_VERSION, &[1, 4, 0, 0])
             .byte(ifd, DNG_PRIVATE_DATA, &[0; 32]);
         let bytes = builder.build().bytes;
-        let err = CameraFile::from_bytes(&bytes).unwrap_err();
-        assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{make}");
-        let err = CameraFile::from_reader(Cursor::new(bytes)).unwrap_err();
-        assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{make}");
+        let file = CameraFile::from_bytes(&bytes).unwrap();
+        assert_eq!(file.format(), Format::Dng, "{make}");
+        let file = CameraFile::from_reader(Cursor::new(bytes)).unwrap();
+        assert_eq!(file.format(), Format::Dng, "{make}");
     }
 }
 

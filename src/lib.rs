@@ -2,12 +2,13 @@
 
 //! raw-files: a camera RAW library in pure Rust.
 //!
-//! raw-files reads Nikon NEF and Sony ARW raw files, and the JPEG and TIFF
-//! pictures cameras write. It gives their previews, their metadata and where
-//! the camera focused. It decodes the raw sensor data of NEF, NRW and ARW
-//! files, and does not develop it into a picture. A few layouts are not
-//! decoded, Nikon's High Efficiency and Sony's ARW 6.0 among them. A file
-//! that holds one still gives its previews and its metadata.
+//! raw-files reads Nikon NEF, Sony ARW and Adobe DNG raw files, and the JPEG
+//! and TIFF pictures cameras write. It gives their previews, their metadata
+//! and where the camera focused. It decodes the raw sensor data of NEF, NRW
+//! and ARW files, and does not develop it into a picture. That of DNG files
+//! is not decoded yet, nor are a few layouts of the others, Nikon's High
+//! Efficiency and Sony's ARW 6.0 among them. Such a file still gives its
+//! previews and its metadata.
 //! [`CameraFile::read_raw_image`] lists the layouts it decodes. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
@@ -513,8 +514,8 @@
 //! - **A cap fails only what it must.** A cap the walk cannot go on without
 //!   fails the open with [`LimitExceeded`](ErrorKind::LimitExceeded): the
 //!   first directory's size, or the total number of directories. So does a
-//!   Make longer than the cap on one value in a TIFF file, every RAW file
-//!   among them, since the Make tells its format. A DNG, a TIFF picture and
+//!   Make longer than the cap on one value in a TIFF file, every NEF and ARW
+//!   file among them, since the Make tells its format. A DNG, a TIFF picture and
 //!   a file whose first directory is stored in tiles do not fail by it: each
 //!   is told before its Make is read.
 //!   A preview or a raw image larger than allowed fails that read alone.
@@ -530,7 +531,7 @@
 //!   whose frame header lies past the cap is left out, and a JPEG file whose
 //!   frame header does is of unknown format.
 //! - **The format comes from the file's content, never from its name.** A
-//!   renamed file opens as what it is. A DNG is refused even when its Make
+//!   renamed file opens as what it is. A DNG opens as DNG even when its Make
 //!   names Nikon or Sony, and a TIFF picture opens as TIFF whatever its
 //!   Make. [`Format::from_extension`] serves file pickers and
 //!   folder scans, which choose before opening anything.
@@ -559,16 +560,17 @@
 //!
 //! # Formats
 //!
-//! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and
-//! [`Format`] says which files each includes. Any other file, a DNG among
-//! them, is refused with [`UnknownFormat`](ErrorKind::UnknownFormat). A
+//! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and DNG,
+//! and [`Format`] says which files each includes. Any other file is refused
+//! with [`UnknownFormat`](ErrorKind::UnknownFormat). A
 //! TIFF of another form, such as an editor's bilevel or palette export,
 //! is refused too, but under a Nikon or a Sony Make it is still taken for
 //! a raw file when it is stored in strips. Each format's test data
 //! lists the files it is checked on: [NEF](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
 //! [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
-//! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files) and
-//! [TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files).
+//! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files),
+//! [TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files) and
+//! [DNG](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/test-data.md#the-sample-files).
 
 // The logo docs.rs shows at the top of the sidebar. Published docs fetch
 // it from this path on master, so the file keeps its name and place.

@@ -13,9 +13,9 @@
   <img src="https://raw.githubusercontent.com/kuolas/raw-files/master/docs/images/hero.webp" width="880" alt="An airliner seen from below, its thumbnail behind it, and amber brackets where the camera focused. A magnifier shows that area closer, and a panel lists the camera, the lens and the exposure.">
 </p>
 
-Read Nikon and Sony raw files, and camera JPEGs and TIFFs, in pure Rust.
+Read Nikon, Sony and DNG raw files, and camera JPEGs and TIFFs, in pure Rust.
 
-raw-files opens Nikon and Sony raw files, and the JPEG and TIFF
+raw-files opens Nikon, Sony and DNG raw files, and the JPEG and TIFF
 pictures cameras write. It gives their previews, what the camera recorded
 about each picture, where it focused, and the raw sensor data, decoded. It
 is made for programs that show, sort or rename photos, such as viewers,
@@ -31,9 +31,9 @@ its NEF and from a JPEG developed from it.
 [docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
 **Status: early.** raw-files decodes raw sensor data, and does not develop it
-into a picture. A few layouts are not decoded, Nikon's High Efficiency and
-Sony's ARW 6.0 among them. A file that holds one still gives its previews and
-its metadata.
+into a picture. The raw data of DNG files is not decoded yet, nor are a few
+layouts of the others, Nikon's High Efficiency and Sony's ARW 6.0 among them.
+Such a file still gives its previews and its metadata.
 The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
 
 ## What it does
@@ -82,11 +82,14 @@ and which files give it.
   the file stores, when they are uncompressed 8-bit RGB with each
   pixel's samples together, in one run of strips, and so are the JPEGs
   it holds.
+- **DNG**, Adobe's published raw format, as cameras, phones and converters
+  write it: its previews, its standard metadata and its entries. Its raw
+  data is not decoded yet.
 
-Any other file, a DNG among them, is refused with an error. A TIFF of
+Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is
 refused too, but under a Nikon or a Sony Make it is still taken for a
-raw file when it is stored in strips. DNG, Canon and Fujifilm are
+raw file when it is stored in strips. Canon and Fujifilm are
 planned, in the order the [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md#formats) gives.
 
 Where this page says *my own*, it is me, Alvaro Kuolas, who maintains
@@ -96,8 +99,9 @@ files from my own Nikon and Sony cameras. Each format's test data
 lists them:
 [NEF](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
-[JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files) and
-[TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files).
+[JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files),
+[TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files) and
+[DNG](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/test-data.md#the-sample-files).
 
 ## Example
 

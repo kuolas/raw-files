@@ -36,7 +36,7 @@
 //! folder cannot be read. It also fails unless, in every section:
 //!
 //! - every file opens, has a preview and reads its largest and every
-//!   preview of pixels, but for four cases, counted and not failed: a file
+//!   preview of pixels, but for five cases, counted and not failed: a file
 //!   named as a TIFF that raw-files refuses as a file of an unknown format,
 //!   which is no TIFF picture, such as a raw file of another maker named
 //!   `.tif`; a file that opens as TIFF whose picture is not among its
@@ -46,8 +46,10 @@
 //!   a preview longer than the default cap on preview bytes, which the
 //!   default limits refuse to read; and a file named as a TIFF that opens
 //!   as a raw format with no preview, as an editor's bilevel export under a
-//!   Nikon or a Sony Make does, which raw-files takes for a raw file;
-//! - every entry's value can be read;
+//!   Nikon or a Sony Make does, which raw-files takes for a raw file; and a
+//!   DNG with no preview, as many are written;
+//! - every entry's value can be read, but for one longer than the default
+//!   cap on a value, which is counted;
 //! - the camera's text to show follows its rules (below);
 //! - the lens's text built from its range equals the lens model the file
 //!   records, on every file with an F-mount identifier (below);
@@ -131,7 +133,8 @@
 //!
 //! Such a file must also hold its own image's end marker, after its
 //! first scan, not only its thumbnail's. Other data after the last end
-//! marker fails a RAW file's preview. In a JPEG file it is only counted.
+//! marker fails a RAW file's preview. In a JPEG file it is only counted, and
+//! so it is in a DNG's preview, whose declared length some writers round up.
 //!
 //! One shape is counted and not failed: a NEF preview that ends early.
 //! Its declared length is 2 more than a multiple of 512, and up to 513
@@ -500,6 +503,9 @@ struct Tally {
     /// which raw-files takes for a raw file. Printed, not asserted: a raw
     /// file renamed `.tif` has its previews.
     named_tiff_raw_without_preview: usize,
+    /// Files that opened as DNG and hold no preview, which the format lets a
+    /// file leave out.
+    dng_without_preview: usize,
     not_whole_jpeg: usize,
     /// Files with a preview of pixels, any of their previews: a TIFF
     /// picture's, or the thumbnail of most NEF files. Printed, not
@@ -596,6 +602,13 @@ impl Tally {
                 self.named_tiff_raw_without_preview
             )?;
         }
+        if self.formats.contains_key(&Format::Dng) {
+            writeln!(
+                out,
+                "DNG files without a preview: {}",
+                self.dng_without_preview
+            )?;
+        }
         writeln!(out, "not a whole JPEG: {}", self.not_whole_jpeg)?;
         // A TIFF picture has previews of pixels, and so do most NEF files:
         // the lines are printed when a file opened as TIFF or any file has
@@ -623,7 +636,7 @@ impl Tally {
             )?;
         }
         // Only a NEF file's preview can end early, and only a file that
-        // opened as JPEG can have other data after the end.
+        // opened as JPEG or as DNG can have other data after the end.
         if self.formats.contains_key(&Format::Nef) {
             writeln!(
                 out,
@@ -631,7 +644,7 @@ impl Tally {
                 self.ends_early
             )?;
         }
-        if self.formats.contains_key(&Format::Jpeg) {
+        if self.formats.contains_key(&Format::Jpeg) || self.other_data_after_end > 0 {
             writeln!(
                 out,
                 "files with other data after the last end marker: {}",
@@ -1252,9 +1265,9 @@ fn walk(dir: &Path, visit: &mut impl FnMut(PathBuf)) -> usize {
 /// A file named as a TIFF that raw-files refuses as a file of an unknown
 /// format is counted apart, not as a failure. So is a file that opens as
 /// TIFF and whose picture is not among its previews; a largest preview
-/// longer than the default cap on preview bytes; and a file named as a TIFF
+/// longer than the default cap on preview bytes; a file named as a TIFF
 /// that opens as a raw format with no preview, as an editor's bilevel
-/// export under a Nikon Make does.
+/// export under a Nikon Make does; and a DNG with no preview.
 fn check(path: &Path, named: Format, tally: &mut Tally) {
     let (Ok(file), Ok(metadata)) = (File::open(path), fs::metadata(path)) else {
         tally.unreadable += 1;
@@ -1302,8 +1315,8 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
     tally.state.record(camera_file.metadata());
     tally.entries.record(&camera_file);
     // A file on TIFF keeps its packet and its IIM block in IFD0's entries,
-    // a JPEG file in segments of its own.
-    if format != Format::Jpeg {
+    // a JPEG file in segments of its own. The library does not read a DNG's.
+    if !matches!(format, Format::Jpeg | Format::Dng) {
         tally.xmp.record(&camera_file, None);
         tally.iim.record(&camera_file, None);
     }
@@ -1322,6 +1335,8 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
             // Counted above.
         } else if named == Format::Tiff && format.is_raw() {
             tally.named_tiff_raw_without_preview += 1;
+        } else if format == Format::Dng {
+            tally.dng_without_preview += 1;
         } else {
             tally.no_preview += 1;
         }
@@ -1988,4 +2003,29 @@ fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothi
     assert!(!nef.contains("TIFF pictures"), "{nef}");
     assert!(!nef.contains("opened as a raw format"), "{nef}");
     assert!(!nef.contains("pixels not of"), "{nef}");
+}
+
+#[test]
+fn a_dng_without_a_preview_is_counted_and_fails_nothing() {
+    let dir = env::temp_dir().join(format!("raw-files-corpus-dng-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let mut tally = Tally::default();
+    // A DNG of one directory, with nothing but its version.
+    let mut bare = support::tiff_builder::TiffBuilder::new(support::tiff_builder::Order::Little);
+    let ifd0 = bare.ifd();
+    bare.byte(ifd0, 0xC612, &[1, 4, 0, 0]);
+    let path = dir.join("bare.dng");
+    fs::write(&path, bare.build().bytes).unwrap();
+    check(&path, Format::Dng, &mut tally);
+    fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(tally.formats, BTreeMap::from([(Format::Dng, 1)]));
+    assert_eq!(tally.dng_without_preview, 1);
+    assert_eq!(tally.no_preview, 0);
+
+    let mut output = String::new();
+    report(&mut output, &BTreeMap::from([(Format::Dng, tally)]), 0, 0).unwrap();
+    assert!(
+        output.contains("DNG files without a preview: 1\n"),
+        "{output}"
+    );
 }
