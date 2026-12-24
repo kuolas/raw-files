@@ -75,4 +75,20 @@ pub(crate) const SAMPLES: &[Sample] = &[
         orientation: Orientation::NoTransforms,
         previews: &[],
     },
+    // raw.pixls.us 2988: the date in the first directory, beside an Exif directory that holds the rest
+    Sample {
+        file: "leica-m8.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[Rgb8 {
+            width: 320,
+            height: 240,
+            offset: 3_936,
+        }],
+    },
+    // raw.pixls.us 4169: no Exif directory: the exposure is in the first one
+    Sample {
+        file: "raspberry-pi-imx477.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[],
+    },
 ];

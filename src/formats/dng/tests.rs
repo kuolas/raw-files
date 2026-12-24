@@ -2,17 +2,21 @@
 
 use super::*;
 use crate::containers::tiff::tags::{
-    BITS_PER_SAMPLE, COMPRESSION, DNG_BACKWARD_VERSION, DNG_VERSION, IMAGE_LENGTH, IMAGE_WIDTH,
-    MAKE, NEW_SUBFILE_TYPE, PHOTOMETRIC_INTERPRETATION, SAMPLES_PER_PIXEL, STRIP_BYTE_COUNTS,
-    STRIP_OFFSETS,
+    BITS_PER_SAMPLE, BODY_SERIAL_NUMBER, COLOR_SPACE, COMPRESSION, DATE_TIME_ORIGINAL,
+    DNG_BACKWARD_VERSION, DNG_VERSION, EXPOSURE_TIME, IMAGE_LENGTH, IMAGE_WIDTH, LENS_MODEL, MAKE,
+    NEW_SUBFILE_TYPE, PHOTOGRAPHIC_SENSITIVITY, PHOTOMETRIC_INTERPRETATION, SAMPLES_PER_PIXEL,
+    STRIP_BYTE_COUNTS, STRIP_OFFSETS, USER_COMMENT,
 };
 use crate::containers::tiff::{Block, walk};
+use crate::datetime::DateTime;
 use crate::error::ErrorKind;
 use crate::formats::testing::{Src, file};
 use crate::geometry::Size;
+use crate::metadata::Metadata;
+use crate::metadata::camera_settings::image_quality::ColorSpace;
 use crate::preview::PreviewFormat;
 use crate::testing::{FAR, FailsFar, size};
-use crate::tiff_builder::{ASCII, IfdId, Order, RawValue, TiffBuilder};
+use crate::tiff_builder::{ASCII, IfdId, LONG, Order, RawValue, TiffBuilder};
 use std::io::Cursor;
 
 /// The PhotometricInterpretation of a mask for a part of the picture.
@@ -239,6 +243,98 @@ fn a_dng_with_no_directory_of_raw_data_opens_and_its_raw_data_is_malformed() {
     let raw = parsed.raw.unwrap();
     let error = raw.read(&mut src, &Limits::default()).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Malformed);
+}
+
+/// The metadata of a DNG whose IFD0 holds what `in_ifd0` adds, with an Exif
+/// IFD that holds what `in_exif` adds, when there is one.
+fn exif_metadata(
+    in_ifd0: impl FnOnce(&mut TiffBuilder, IfdId),
+    in_exif: Option<fn(&mut TiffBuilder, IfdId)>,
+) -> Metadata {
+    let (_, parsed) = parsed(file(|builder, ifd0| {
+        builder.byte(ifd0, DNG_VERSION, &[1, 4, 0, 0]);
+        in_ifd0(builder, ifd0);
+        if let Some(in_exif) = in_exif {
+            let exif = builder.ifd();
+            builder.exif(ifd0, exif);
+            in_exif(builder, exif);
+        }
+    }));
+    parsed.metadata
+}
+
+/// One tag of each reader of Exif's tags: an exposure, a lens, a time, a
+/// setting, a serial number and a text.
+fn exif_tags(builder: &mut TiffBuilder, ifd: IfdId) {
+    builder
+        .rational(ifd, EXPOSURE_TIME, &[(1, 250)])
+        .ascii(ifd, LENS_MODEL, "50mm")
+        .ascii(ifd, DATE_TIME_ORIGINAL, "2017:03:16 15:24:07")
+        .short(ifd, COLOR_SPACE, &[1])
+        .ascii(ifd, BODY_SERIAL_NUMBER, "12")
+        .undefined(ifd, USER_COMMENT, b"ASCII\0\0\0Dawn");
+}
+
+#[test]
+fn exifs_tags_are_read_from_ifd0_with_or_without_an_exif_ifd() {
+    for in_exif in [
+        None,
+        // An Exif IFD that holds another tag alone.
+        Some(
+            (|builder, exif| {
+                builder.short(exif, PHOTOGRAPHIC_SENSITIVITY, &[200]);
+            }) as fn(&mut TiffBuilder, IfdId),
+        ),
+    ] {
+        let metadata = exif_metadata(exif_tags, in_exif);
+        assert_eq!(
+            metadata.exposure.exposure_time.map(|time| time.to_string()),
+            Some("1/250".to_owned())
+        );
+        assert_eq!(metadata.exposure.iso, in_exif.map(|_| 200));
+        assert_eq!(metadata.lens.recorded_model.as_deref(), Some("50mm"));
+        assert_eq!(
+            metadata.capture_time,
+            DateTime::from_exif(b"2017:03:16 15:24:07", None, None)
+        );
+        assert_eq!(metadata.camera_settings.color_space, Some(ColorSpace::Srgb));
+        assert_eq!(metadata.camera.serial_number.as_deref(), Some("12"));
+        assert_eq!(metadata.authorship.comment(), Some("Dawn"));
+    }
+}
+
+#[test]
+fn the_exif_ifds_own_tag_stands_before_ifd0s() {
+    let iso = |in_exif| {
+        exif_metadata(
+            |builder, ifd0| {
+                builder.short(ifd0, PHOTOGRAPHIC_SENSITIVITY, &[100]);
+            },
+            Some(in_exif),
+        )
+        .exposure
+        .iso
+    };
+    let recorded = iso(|builder, exif| {
+        builder.short(exif, PHOTOGRAPHIC_SENSITIVITY, &[200]);
+    });
+    assert_eq!(recorded, Some(200));
+    // Even where it cannot be used.
+    let another_type = iso(|builder, exif| {
+        builder.ascii(exif, PHOTOGRAPHIC_SENSITIVITY, "200");
+    });
+    assert_eq!(another_type, None);
+    // One whose value lies past the end of the file is no entry.
+    let damaged = iso(|builder, exif| {
+        builder.raw(
+            exif,
+            PHOTOGRAPHIC_SENSITIVITY,
+            LONG,
+            2,
+            RawValue::Offset(u32::MAX),
+        );
+    });
+    assert_eq!(damaged, Some(100));
 }
 
 /// The sizes of the previews of a DNG whose IFD0 describes 4 by 2 pixels in

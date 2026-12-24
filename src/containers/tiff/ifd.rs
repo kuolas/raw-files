@@ -377,6 +377,19 @@ impl Ifd {
         self.entries.iter().map(|entry| entry.tag)
     }
 
+    /// This IFD's entries, with those of `other` after them. A lookup by tag
+    /// finds the first occurrence, so it finds this IFD's entry, and that of
+    /// `other` for a tag this IFD does not hold.
+    ///
+    /// Both must be IFDs of one tree, so that both are read in one byte order
+    /// and under one cap. Everything else the result says of itself, such as
+    /// its offset, is this IFD's.
+    pub(crate) fn followed_by(&self, other: &Ifd) -> Ifd {
+        let mut both = self.clone();
+        both.entries.extend_from_slice(&other.entries);
+        both
+    }
+
     /// The first entry with tag `tag`, if there is one that can be read.
     pub(crate) fn entry(&self, tag: u16) -> Option<&Entry> {
         self.entries.iter().find(|entry| entry.tag == tag)

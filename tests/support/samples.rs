@@ -2186,8 +2186,8 @@ const SKIPPED_DIRECTORIES: &[(&str, &[SkippedLink])] = &[
 /// names for it; that every entry's value reads under the default
 /// cap, the whole MakerNote's included; and that the entries agree with the
 /// typed values read from them: IFD0's Make and Model are the recorded make
-/// and model, the Exif IFD's DateTimeOriginal names the capture time's
-/// year, and ExifVersion is four bytes of digits. The serial number is
+/// and model, the Exif IFD's DateTimeOriginal, or IFD0's in a DNG, names the
+/// capture time's year, and ExifVersion is four bytes of digits. The serial number is
 /// checked by presence, type and count only, never by its value. Does
 /// nothing when the file has not been downloaded.
 pub fn check_entries(expected: &SampleEntries) {
@@ -2250,7 +2250,14 @@ pub fn check_entries(expected: &SampleEntries) {
         "{label}: Model"
     );
     if let Some(time) = file.metadata().capture_time() {
-        let original = text(Directory::Exif, 0x9003).expect("DateTimeOriginal");
+        let in_ifd0 = || {
+            (file.format() == Format::Dng)
+                .then(|| text(Directory::Ifd(0), 0x9003))
+                .flatten()
+        };
+        let original = text(Directory::Exif, 0x9003)
+            .or_else(in_ifd0)
+            .expect("DateTimeOriginal");
         assert_eq!(
             original.get(..4),
             Some(&*time.year().to_string()),

@@ -12,7 +12,7 @@ use std::borrow::Cow;
 use std::io::{Read, Seek};
 
 use super::{rules, text};
-use crate::containers::tiff::{Ifd, Tree};
+use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::io::Source;
 use crate::metadata::authorship::Authorship;
@@ -32,9 +32,10 @@ const PLACEHOLDER_DESCRIPTIONS: [&str; 1] = ["SONY DSC"];
 /// `ASCII` and three NULs (Exif 3.1, 4.6.4 and Table 4).
 const ASCII_CODE: &[u8; 8] = b"ASCII\0\0\0";
 
-/// Who made the picture and what they wrote about it, from `tree`. The
-/// artist, the copyright notice and the description are IFD0's, and the
-/// photographer, the editor, the title and the comment the Exif IFD's.
+/// Who made the picture and what they wrote about it. The artist, the
+/// copyright notice and the description are IFD0's, from `ifd0`, and the
+/// photographer, the editor, the title and the comment the Exif IFD's, from
+/// `exif`.
 ///
 /// IFD0's texts are read from IFD0 alone: the copies Sony writes in IFD1
 /// and IFD2 are not read. The description ([`description`]) and the comment
@@ -45,15 +46,18 @@ const ASCII_CODE: &[u8; 8] = b"ASCII\0\0\0";
 /// # Errors
 ///
 /// `Io` when the reader fails.
-pub(super) fn authorship<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<Authorship> {
-    let ifd0 = tree.ifd0();
+pub(super) fn authorship<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd0: &Ifd,
+    exif: Option<&Ifd>,
+) -> Result<Authorship> {
     let mut authorship = Authorship {
         artist: text(src, ifd0, rules::ARTIST)?,
         copyright: text(src, ifd0, rules::COPYRIGHT)?,
         description: description(src, ifd0)?,
         ..Authorship::default()
     };
-    if let Some(exif) = tree.exif() {
+    if let Some(exif) = exif {
         authorship.photographer = text(src, exif, rules::PHOTOGRAPHER)?;
         authorship.editor = text(src, exif, rules::IMAGE_EDITOR)?;
         authorship.title = text(src, exif, rules::IMAGE_TITLE)?;
