@@ -2,13 +2,13 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 15, 2026-12-23
+- Revision: 16, 2026-12-24
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
   walk's cap #144; pixels as previews #302; changed defaults #308; the
   lists of strips read #312; a record's text and order, which values are
   records and how one grows #343; no `unstable` feature, and the setters of
-  a decoded image #364
+  a decoded image #364; what a new format adds #395
 
 ## Context
 
@@ -79,9 +79,11 @@ file or a picture file, a JPEG or a TIFF picture
   on its own, so a file whose raw data is not supported still gives its
   previews.
 - The format is detected from the file's content, never from its name.
-  Format modules produce format-neutral public types: supporting a new
-  format adds a `Format` variant and nothing else. There is no public
-  decoder trait; dispatch stays inside the crate.
+  Format modules produce format-neutral public types. Supporting a new
+  format adds a `Format` variant. It adds a type only where its files hold
+  a kind of value that no format had before, such as linear raw data in a
+  DNG. Such a type is named for what it holds, not for the format. There is
+  no public decoder trait; dispatch stays inside the crate.
 - No third-party types in the public API. Conversions to other crates' types
   can come later behind optional features.
 - A preview is bytes the file holds, exactly as stored, never bytes

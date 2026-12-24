@@ -9,9 +9,10 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-03
-- Revision: 4, 2026-11-19
+- Revision: 5, 2026-12-24
 - Issue: #50; the names of the SubIFDs tag and of field type 13 #90;
-  the directories left out #92; the short-header Nikon MakerNote #42
+  the directories left out #92; the short-header Nikon MakerNote #42;
+  the MakerNote of a converted DNG and the 64-bit field types #395
 
 ## Context
 
@@ -180,6 +181,14 @@ handle, with each value read only when it is asked for.
   IFD a file points to twice keeps its place in the chain. A binary
   record inside a MakerNote is one UNDEFINED or BYTE entry whose bytes
   the view gives.
+- **The MakerNote of a converted DNG is read where the converter put it.**
+  Adobe's converters move the original file's MakerNote into a block of
+  DNGPrivateData, and leave Exif's tag out. raw-files walks it there when it
+  is a Nikon or a Sony one. No document gives the block's layout. We measured
+  it on 10 public files and 973 of mine. One public file was converted from
+  a Nikon file, and none from a Sony one. So what is read of Sony's rests on
+  950 files of mine, all of one body
+  ([DNG notes](../formats/dng/container-and-metadata.md#what-adobes-converters-keep)).
 - **Directories are named by what led the walk to them.** IFD0 and the
   IFDs after it by their place in the chain, SubIFDs numbered in the
   order the walk finds them, and Exif, GPS, Interoperability,
@@ -190,7 +199,7 @@ handle, with each value read only when it is asked for.
   name where a published specification gives its tag one in that kind
   of directory: TIFF 6.0, Exif, DCF for the Interoperability IFD, CIPA
   DC-007 for the Multi-Picture index, and the DNG specification for the
-  DNG tags raw-files reads. Adobe's *PageMaker 6.0 TIFF Technical Notes*
+  tags it defines. Adobe's *PageMaker 6.0 TIFF Technical Notes*
   name the SubIFDs tag, which NEF and ARW files use, and field type 13,
   the type they define for it; the other documents name neither. The
   names, each with its document and section, are recorded in
@@ -216,6 +225,10 @@ handle, with each value read only when it is asked for.
   SubIFDs tag; and Exif's UTF-8, 129. An entry
   of type 129 is listed as UTF-8, and its bytes and cleaned text are
   given as an ASCII value's are.
+- **So are the three types of TIFF's 64-bit form**, 16, 17 and 18: an
+  unsigned number, a signed one and the offset of an IFD, each of 64 bits.
+  The DNG specification defines them. An entry's count and length are 64-bit
+  numbers for every file, as that form has them.
 
 Rejected:
 
@@ -258,6 +271,10 @@ Rejected:
   the SR2SubIFD. The XMP and IPTC segments are not TIFF entries, and
   the record on XMP and IPTC reads them as values of their own
   ([ADR024](adr024-xmp-and-iptc.md)).
+- **A converted DNG with its standard tags alone.** The MakerNote's bytes
+  are in the file, and the readers of a NEF's and an ARW's read them.
+- **Counts of 32 bits, with a larger one left out as damage.** A sound file
+  could then lose an entry, and after 1.0 the type could not change.
 - **SubIFDs named by their parent and slot**, or a MakerNote variant
   per maker. No measured SubIFD holds another, so a number in walk
   order says as much; the camera already names the maker.
