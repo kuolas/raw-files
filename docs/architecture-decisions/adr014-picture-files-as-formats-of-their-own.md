@@ -6,9 +6,10 @@
   from the standard tags; [ADR012](adr012-focus-points-as-the-camera-records-them.md),
   focus points as the camera records them
 - Date: 2026-10-21
-- Revision: 6, 2026-12-09
+- Revision: 7, 2026-12-24
 - Issue: #35; the handle's name #107; the MPF previews #53; TIFF
-  pictures #302; editors' TIFF exports #303; their other shapes #314
+  pictures #302; editors' TIFF exports #303; their other shapes #314;
+  DNG files and the 64-bit form of TIFF #395
 
 ## Context
 
@@ -233,9 +234,13 @@ about its own picture.
   start of the scan, for at most as many steps as `Limits` allows, and it
   opens as `Format::Jpeg` when they hold a frame header that gives a
   size, neither side zero, and is not lossless. A NEF's embedded JPEG,
-  saved on its own, is a JPEG. A TIFF file's formats are NEF, ARW and
-  TIFF, and each claims files the others refuse, so their order does
+  saved on its own, is a JPEG. A TIFF file's formats are NEF, ARW, TIFF
+  and DNG, and each claims files the others refuse, so their order does
   not decide.
+- **A DNG is told by its DNGVersion**, in the IFD0 of a TIFF file, whatever
+  its Make and its name. One public JPEG file holds that tag in its Exif
+  segment and is named `.dng`. Its container is a JPEG's, so it opens as
+  `Format::Jpeg`.
 - **A TIFF picture is told from a raw file by what its IFDs describe,
   never by its Make.** A TIFF file is a picture when all four hold:
   1. it is not a DNG: its IFD0 holds no DNGVersion;
@@ -262,13 +267,17 @@ about its own picture.
   held in their entries, so asking costs it no read. NEF and ARW also
   refuse a file whose first IFD has a tile tag, as no NEF or ARW
   measured has: a tiled file that is no picture, such as a grayscale
-  export, is refused under any Make. A TIFF file here is one whose
-  header holds 42; the container refuses any other number.
+  export, is refused under any Make.
+- **TIFF's 64-bit form is read for DNG alone.** A TIFF file's header holds
+  42, and that of the 64-bit form, BigTIFF, holds 43. The DNG specification
+  allows both. TIFF 6.0 does not have the second, and no file of another
+  format shows it. So a BigTIFF file that is no DNG is refused with the
+  `UnknownFormat` error, as is a file with any other number.
 - **Whether a format holds raw data is said by the format.** `Format::Jpeg`
   and `Format::Tiff` are listed by `Format::all` and found by
   `Format::from_extension` (`jpg`, `jpeg`; `tif`, `tiff`).
   `Format::is_raw` is true for a format whose files hold a camera's raw
-  sensor data, as NEF and ARW do, and false for JPEG and TIFF, so that a
+  sensor data, as NEF, ARW and DNG do, and false for JPEG and TIFF, so that a
   program tells raw formats from the others without matching every
   variant of an enum that will gain more. It says nothing of the
   container or the codecs: a NEF and a TIFF picture are both TIFF files.
@@ -425,6 +434,8 @@ Rejected:
 - **The Make asked before the picture's points in the NEF and ARW
   claims.** A picture whose Make is too long to read would fail to open,
   and the order of the list would decide which format claims it.
+- **BigTIFF for every format.** No file we have measured shows a NEF, an
+  ARW or a picture in that form.
 - **A TIFF file itself as a preview, as a JPEG file is one.** A caller
   would need a TIFF decoder to show pixels that lie in the file as they
   are.

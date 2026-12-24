@@ -2,14 +2,15 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 24, 2026-12-23
+- Revision: 25, 2026-12-24
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
   #247; the lens's identifier and its text to show #263; the place
   each menu setting comes from #282; the raw size of a file whose raw
   directory is damaged #370 and #372; the raw size of Sony's lossless
-  tiles #364; the raw compression of Sony's older DSLRs #386
+  tiles #364; the raw compression of Sony's older DSLRs #386; DNG files
+  #395
 
 ## Context
 
@@ -180,6 +181,14 @@ block records is read where the files check it, as
   MakerNote of the earliest Coolpix bodies gives no field: its tags are
   numbered in a scheme of their own, and no file confirms what they
   record, so their files get the Exif fields only.
+- **A DNG may keep Exif's tags in IFD0**, as 42 of the 260 public files do
+  ([DNG notes](../formats/dng/container-and-metadata.md#4-the-exif-tags)).
+  They are read there where the Exif IFD does not give them.
+- **The MakerNote that a converter kept in a DNG**, of a Nikon or a Sony raw
+  file ([ADR023](adr023-every-entry-a-file-records.md)), is read as a JPEG's
+  is ([ADR014](adr014-picture-files-as-formats-of-their-own.md)). Its focus
+  point is given only where its frame fits the picture. Its CropArea does not
+  change the image size, which the DNG's own tags give.
 - **The capture time is DateTimeOriginal**, with SubSecTimeOriginal and
   OffsetTimeOriginal. When OffsetTimeOriginal gives no offset, a NEF's
   offset is its WorldTime zone, plus an hour under daylight saving
@@ -203,9 +212,12 @@ block records is read where the files check it, as
   copy too, though not marked as one. So in a file of that Model only the
   second SubIFD, where the real image is, counts. Sony's lossless tiles hold more than the
   raw data, and SonyRawImageSize (0x7038) gives its size without that
-  ([ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)). The image
+  ([ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)). A DNG's raw
+  size is that of its first raw frame, as the same record says. An enhanced
+  image beside the raw data can be as large. The image
   size is the default crop
-  (DefaultCropSize) or, on NEF, CropArea, when it lies inside the raw.
+  (DefaultCropSize) or, on NEF, CropArea, when it lies inside the raw. A
+  DNG counts its default crop from the corner of its active area.
   Otherwise it is the raw size, border pixels included. The Exif pixel
   dimensions, per-camera tables and Sony's aspect-ratio crop are not
   used.
@@ -367,10 +379,14 @@ block records is read where the files check it, as
     data's one strip. So for data in one strip the value names what is decoded
     ([ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)).
     The DSLR-A100 records no code. Its value comes from the layout of its
-    data, which has one coding.
+    data, which has one coding. A DNG's code 7 means lossless JPEG for raw
+    data, but three public files hold JPEG with loss under it. The header of
+    the first JPEG stream tells them apart, so opening such a DNG reads that
+    header.
   - **The raw bit depth**, from the raw IFD's BitsPerSample when it
     holds one value above zero, and from the DSLR-A100's own block, as that
-    file has no such IFD.
+    file has no such IFD. A DNG gives one value for each sample of a pixel,
+    and has a depth when they are all the same.
   - **The JPEG quality**, from Nikon's Quality text in a JPEG and
     Sony's quality tags, and Nikon's choice between size priority and
     optimal quality. A JPEG whose Quality says `RAW`, which a program
@@ -692,6 +708,9 @@ Rejected:
 - **The standard tags and CropArea only.** A decade of Nikon bodies
   would have no serial number and no lens range, and some no ISO,
   though their files record them in plain form.
+- **DNG's rule for the raw bit depth in every format.** Sony's YCbCr files
+  would get a depth from BitsPerSample, which on those files does not
+  reliably say it.
 - **The Sony MakerNote for the lens range and the model ID.** It adds a
   range the Exif tags lack on two public files only. On the RX100 family
   it gives the wrong one.
