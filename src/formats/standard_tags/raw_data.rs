@@ -125,10 +125,27 @@ pub(super) fn raw_data<R: Read + Seek>(
         Some(own_size) => own_size(src, candidate)?,
         None => Some(stored),
     };
-    let Some(size) = size else {
-        return Ok(None);
-    };
-    Ok(Some(RawData {
+    match size {
+        Some(size) => described(src, link, ifd, stored, size).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// What `ifd`, which the walk reached by `link`, records of the raw data,
+/// whose ImageWidth and ImageLength are `stored` and whose raw size is
+/// `size`.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn described<R: Read + Seek>(
+    src: &mut Source<R>,
+    link: Link,
+    ifd: &Ifd,
+    stored: Size,
+    size: Size,
+) -> Result<RawData> {
+    Ok(RawData {
         default_crop: default_crop(src, ifd, size)?,
         bit_depth: ifd
             .held(rules::BITS_PER_SAMPLE)
@@ -140,7 +157,7 @@ pub(super) fn raw_data<R: Read + Seek>(
             stored,
             size,
         },
-    }))
+    })
 }
 
 /// How the raw data `ifd` describes is stored ([`RawStorage`]): its
