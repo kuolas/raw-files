@@ -100,6 +100,9 @@ backup folder is in no count. Where a count adds sets, it says so.
 | A preview's own XMP or APP13 segment, inside a raw file | 0 | 0 | 0 |
 | A sidecar beside the file | 0 | 0 | 10,256 |
 
+The [DNG notes](dng/container-and-metadata.md#4-the-exif-tags) count the DNG
+files, which keep both as a NEF does.
+
 - **In a NEF or ARW file**, the packet is the value of IFD0's tag 0x02BC
   (700). XMP Part 3 calls it "the XMP metadata tag", of type UNDEFINED
   or BYTE, and asks for UTF-8 [P][3] (Table 13, p. 19). Every packet
@@ -491,11 +494,12 @@ unless the digest shows the IIM block changed [P][6] (§4.2.3.1 and
 in short, on these files:
 
 - **The packet** is read when the file is opened, into
-  `Metadata::xmp`. It is IFD0's 0x02BC in a NEF or ARW file, of type
+  `Metadata::xmp`. It is IFD0's 0x02BC in a NEF, ARW or DNG file, of type
   BYTE or UNDEFINED; another type gives none. `open` finds it by
   following IFD0, as it finds the other entries. A packet among what it
-  read costs no further read, and every measured packet lies there. One
-  anywhere else costs one read, up to the cap on one value. In a JPEG
+  read costs no further read, and every measured packet of a NEF or ARW
+  file lies there. Those of two film scans kept as DNG do not (3215 and
+  4272). One anywhere else costs one read, up to the cap on one value. In a JPEG
   file, it is the first APP1 XMP segment's. It costs one read when the
   segments after it pass through more than the reader's cache holds, as
   on one file of mine (section 2).

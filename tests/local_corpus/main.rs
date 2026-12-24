@@ -1315,8 +1315,8 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
     tally.state.record(camera_file.metadata());
     tally.entries.record(&camera_file);
     // A file on TIFF keeps its packet and its IIM block in IFD0's entries,
-    // a JPEG file in segments of its own. The library does not read a DNG's.
-    if !matches!(format, Format::Jpeg | Format::Dng) {
+    // a JPEG file in segments of its own.
+    if format != Format::Jpeg {
         tally.xmp.record(&camera_file, None);
         tally.iim.record(&camera_file, None);
     }

@@ -138,10 +138,8 @@ pub enum Format {
     /// tags, such as the exposure, in its first directory. A tag is read there
     /// where the Exif directory does not hold it. Its raw size is that of
     /// the first directory that says it holds the raw data at its full size
-    /// and gives its width and height. These are not read yet:
-    ///
-    /// - the XMP packet, the IPTC block and the MakerNote, so a DNG gives no
-    ///   focus point.
+    /// and gives its width and height. The MakerNote is not read yet, so a DNG
+    /// gives no focus point.
     ///
     /// A file in the 64-bit form that the specification has for files over
     /// 4 GiB does not open yet.

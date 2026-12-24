@@ -20,8 +20,19 @@ const IPTC: u16 = 0x83BB;
 /// IFD0's tag for Photoshop's image resources (XMP Part 3, Table 12).
 const PHOTOSHOP: u16 = 0x8649;
 
-/// The two raw formats, each with the Make that its reader claims.
-const RAW_MAKES: [(Format, &str); 2] = [(Format::Nef, "NIKON CORPORATION"), (Format::Arw, "SONY")];
+/// The raw formats, each with a Make that its reader claims.
+const RAW_MAKES: [(Format, &str); 3] = [
+    (Format::Nef, "NIKON CORPORATION"),
+    (Format::Arw, "SONY"),
+    (Format::Dng, DNG_MAKE),
+];
+
+/// The Make of the DNG files the tests build. It is DNGVersion that makes
+/// them DNG files, whatever their Make.
+const DNG_MAKE: &str = "Leica Camera AG";
+
+/// IFD0's tag for the version of the DNG specification.
+const DNG_VERSION: u16 = 0xC612;
 
 /// The bytes of a dataset numbered `number` in record 2, holding `text`.
 fn dataset(number: u8, text: &str) -> Vec<u8> {
@@ -107,12 +118,15 @@ enum Type {
     Short,
 }
 
-/// A little-endian TIFF file whose IFD0 holds the Make `make` and each of
-/// `values`: a tag and its bytes, written as `Type`.
+/// A little-endian TIFF file whose IFD0 holds the Make `make`, a DNGVersion
+/// for [`DNG_MAKE`], and each of `values`: a tag and its bytes, written as `Type`.
 fn tiff(make: &str, values: &[(u16, Type, &[u8])]) -> Vec<u8> {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
     builder.ascii(ifd0, MAKE, make);
+    if make == DNG_MAKE {
+        builder.byte(ifd0, DNG_VERSION, &[1, 4, 0, 0]);
+    }
     for &(tag, typ, bytes) in values {
         match typ {
             Type::Byte => builder.byte(ifd0, tag, bytes),

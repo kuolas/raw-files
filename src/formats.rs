@@ -323,9 +323,7 @@ type PrivateIfd<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Ifd>>;
 ///   ([`Reader::metadata`], [`Picture::Raw`]).
 /// - **The XMP packet** is IFD0's tag 0x02BC, when its type is BYTE or
 ///   UNDEFINED, as XMP Part 3 gives it (Table 13, p. 19), read and parsed
-///   within `limits` ([`embedded_xmp`]). An entry of another type is
-///   damage, and so is a value of four bytes or fewer, held in the entry
-///   itself, too short for a packet: neither gives a packet.
+///   within `limits` ([`tiff_xmp`]).
 /// - **The IIM block** is IFD0's tag 0x83BB, else resource 1028 of
 ///   Photoshop's image resources in IFD0's tag 0x8649, each of type
 ///   UNDEFINED, BYTE or LONG ([`tiff_iim`]).
@@ -378,10 +376,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
         }
         Lookup::Skipped(_) | Lookup::Absent => (standard.metadata, Cipher::None),
     };
-    metadata.xmp = match tree.ifd0().entry(XMP).and_then(TiffEntry::byte_range) {
-        Some(packet) => embedded_xmp(src, packet, limits)?,
-        None => None,
-    };
+    metadata.xmp = tiff_xmp(src, tree.ifd0(), limits)?;
     metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
     match &private {
         Lookup::Found(private) => {
@@ -406,8 +401,28 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     })
 }
 
+/// The XMP packet of a TIFF-based file whose IFD0 is `ifd0`: the value of its
+/// tag 0x02BC, when that is of type BYTE or UNDEFINED, read and parsed within
+/// `limits` ([`embedded_xmp`]). An entry of another type is damage, and so is
+/// a value of four bytes or fewer, held in the entry itself, too short for a
+/// packet: neither gives a packet.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn tiff_xmp<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd0: &Ifd,
+    limits: &Limits,
+) -> Result<Option<Xmp>> {
+    match ifd0.entry(XMP).and_then(TiffEntry::byte_range) {
+        Some(packet) => embedded_xmp(src, packet, limits),
+        None => Ok(None),
+    }
+}
+
 /// The XMP packet a file embeds in the bytes at `packet`: IFD0's tag
-/// 0x02BC in a NEF or ARW file, the APP1 XMP segment's packet in a JPEG
+/// 0x02BC in a TIFF-based file, the APP1 XMP segment's packet in a JPEG
 /// file. `None` when the bytes are damage:
 ///
 /// - when they are longer than `limits`' cap on one value
@@ -418,7 +433,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
 /// The packet is read whenever the file is opened, wherever it lies
 /// (ADR024). The bytes are read once ([`Source::bytes_once`]). A packet
 /// whose blocks the cache still holds from the walk over the directories
-/// or the segments costs no read, as every measured packet but one does.
+/// or the segments costs no read, as almost every measured packet does.
 /// One anywhere else costs one read. So does a JPEG's whose block the
 /// cache dropped since, as long segments after the packet can make it.
 ///

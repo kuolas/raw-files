@@ -337,7 +337,7 @@ impl Metadata {
     /// raw files, and an editor writes the rating, the label and its own
     /// settings there.
     ///
-    /// A NEF, ARW or TIFF file holds its packet in IFD0's tag 0x02BC, of type
+    /// A NEF, ARW, DNG or TIFF file holds its packet in IFD0's tag 0x02BC, of type
     /// BYTE or UNDEFINED (XMP Part 3, Table 13). A JPEG file holds it in an
     /// APP1 segment whose payload starts with `http://ns.adobe.com/xap/1.0/`
     /// and a zero byte (Table 6). It is read and parsed when the file is
@@ -349,7 +349,7 @@ impl Metadata {
     /// - when the packet is longer than the cap on one value
     ///   ([`Limits::max_value_bytes`](crate::Limits::max_value_bytes));
     /// - when it does not parse, as [`Xmp::from_bytes`] would refuse it. A
-    ///   NEF's, ARW's or TIFF's stays reachable as the bytes of IFD0's
+    ///   NEF's, ARW's, DNG's or TIFF's stays reachable as the bytes of IFD0's
     ///   0x02BC, from [`CameraFile::entries`](crate::CameraFile::entries). A
     ///   JPEG's is not reachable through raw-files: its segments are not
     ///   entries.
@@ -398,8 +398,8 @@ impl Metadata {
     ///
     /// It is read when the file is opened, from:
     ///
-    /// - in a NEF, ARW or TIFF file, IFD0's tag 0x83BB, of type UNDEFINED, BYTE
-    ///   or LONG, its value read as bytes whatever the type; else
+    /// - in a NEF, ARW, DNG or TIFF file, IFD0's tag 0x83BB, of type UNDEFINED,
+    ///   BYTE or LONG, its value read as bytes whatever the type; else
     ///   resource 1028 of Photoshop's image resources in IFD0's tag 0x8649,
     ///   of one of the same types. XMP Part 3 names the two tags (Table
     ///   12) but not their types; the one measured file with 0x83BB writes
@@ -432,7 +432,7 @@ impl Metadata {
     ///   cannot be found;
     /// - when the block is damaged, or holds more datasets than
     ///   [`Limits::max_iim_datasets`](crate::Limits::max_iim_datasets), as
-    ///   [`Iim::from_bytes`] would refuse it. A NEF's or ARW's stays
+    ///   [`Iim::from_bytes`] would refuse it. A NEF's, ARW's, DNG's or TIFF's stays
     ///   reachable as the bytes of its IFD0 entry, from
     ///   [`CameraFile::entries`](crate::CameraFile::entries); a JPEG's is
     ///   not reachable through raw-files.

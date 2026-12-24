@@ -177,7 +177,13 @@ Exif directory does not hold it.
 - **Orientation** is required. [1] (p. 23) **[P]** Two files leave it out
   (1529 and 2989), and one writes 9, where TIFF's values end at 8 (1110).
   **[F]**
-- **XMP** is on 53 files, and a GPS directory on 87. **[F]**
+- **XMP** is in the first directory of 53 files, as IFD0's tag 0x02BC in the
+  [XMP notes](../xmp-and-iptc.md). 42 write it as BYTE and 11 as UNDEFINED.
+  On three it is too short to be a packet: four bytes or fewer (1087, 2317
+  and 2318). One more file has a packet in another directory, that of a mask
+  (4264). **[F]**
+- **An IPTC block** is on no file, in either of the two tags for it. **[F]**
+- **A GPS directory** is on 87 files. **[F]**
 
 ## 5. Names of the camera
 

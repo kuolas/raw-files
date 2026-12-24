@@ -30,8 +30,9 @@ does. An entry that can break a caller opens with **Breaking:**.
     pixel too, when they all have the same depth.
     `CameraSettings::raw_compression` tells lossless JPEG from lossy, though
     both can have one code.
-  - The metadata lacks the XMP packet and what the MakerNote records.
-    `Format::Dng` lists what is not read yet.
+  - `Metadata::xmp` and `Metadata::iim` give the XMP packet and the IPTC block
+    of the first directory.
+  - The metadata lacks what the MakerNote records, such as the focus point.
   - `Format::from_extension("dng")` gives the format, and `Format::all` ends
     with it.
 - `tags::tiff` has a constant for each of the 118 tags that chapter 4 of the

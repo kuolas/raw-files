@@ -548,8 +548,8 @@
 //!   MakerNote records a maker hides, and the bytes that give the key of
 //!   Nikon's. On every file measured they lay in blocks it had read
 //!   already. Opening reads the XMP packet and the IPTC block a file embeds
-//!   too, each whole, under the cap on one value. Every XMP packet measured
-//!   but one lay in blocks it had read already.
+//!   too, each whole, under the cap on one value. Almost every XMP packet
+//!   measured lay in blocks it had read already.
 //! - **Pure Rust, with no dependencies outside the standard library.** The
 //!   crate forbids `unsafe` code.
 //! - **No serde feature,** since it would be a dependency. A caller that

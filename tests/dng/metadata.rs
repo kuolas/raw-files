@@ -9,7 +9,8 @@ use raw_files::{
 };
 
 use crate::support::samples::{
-    SampleFlash, SampleLens, SampleMetadata, SampleSettings, SerialShape, Text,
+    SampleFlash, SampleLens, SampleMetadata, SampleSettings, SerialShape, Text, UNRATED, XMP,
+    packet,
 };
 
 /// The metadata of every DNG sample, in the order of `tests/samples.tsv`:
@@ -111,7 +112,17 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
         serial_number: None,
         texts: &[],
         location: None,
-        xmp: None,
+        xmp: packet(
+            26,
+            &[
+                "http://ns.adobe.com/exif/1.0/",
+                "http://ns.adobe.com/exif/1.0/aux/",
+                "http://ns.adobe.com/tiff/1.0/",
+                XMP,
+            ],
+            None,
+            &[],
+        ),
         iim: None,
         capture_time: Some("2018-06-24T12:14:49"),
         digitized_time: Some("2018-06-24T12:14:49"),
@@ -292,7 +303,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
         serial_number: None,
         texts: &[],
         location: None,
-        xmp: None,
+        xmp: packet(3, &["LSI/"], None, &[]),
         iim: None,
         capture_time: None,
         digitized_time: None,
@@ -379,7 +390,18 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
         }),
         texts: &[],
         location: None,
-        xmp: None,
+        xmp: packet(
+            12,
+            &[
+                "http://cipa.jp/exif/1.0/",
+                "http://ns.adobe.com/exif/1.0/",
+                "http://ns.adobe.com/exif/1.0/aux/",
+                "http://ns.adobe.com/tiff/1.0/",
+                XMP,
+            ],
+            UNRATED,
+            &[],
+        ),
         iim: None,
         capture_time: Some("2015-02-19T09:04:55.42"),
         digitized_time: Some("2015-02-19T09:04:55.42"),
