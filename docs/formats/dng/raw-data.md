@@ -1,0 +1,338 @@
+# DNG: the raw data
+
+How a DNG file stores its raw data, and the tags that say how to read it.
+Back to [the DNG overview](README.md), which says what the confidence tags
+mean and how files are cited. Numbers in brackets point to the
+[Sources](licenses-and-references.md#sources).
+
+The counts are over the 260 public DNG files, and come from tags, sizes and
+stream headers. A sentence says so where samples were read. My own 973 files
+are all of one layout: a 16-bit mosaic, as lossless JPEG in tiles. **[F]**
+
+## Contents
+
+1. [The layouts](#1-the-layouts)
+2. [Strips and tiles](#2-strips-and-tiles)
+3. [Uncompressed samples](#3-uncompressed-samples)
+4. [Lossless JPEG](#4-lossless-jpeg)
+5. [The linearization table](#5-the-linearization-table)
+6. [The pattern](#6-the-pattern)
+7. [The levels](#7-the-levels)
+8. [The areas](#8-the-areas)
+9. [The white as shot](#9-the-white-as-shot)
+10. [Opcode lists](#10-opcode-lists)
+11. [Color](#11-color)
+12. [Other compressions](#12-other-compressions)
+13. [What the specification has and no file shows](#13-what-the-specification-has-and-no-file-shows)
+14. [What LibRaw gives](#14-what-libraw-gives)
+
+## 1. The layouts
+
+PhotometricInterpretation tells the two kinds of raw data. 32803 is a
+mosaic, behind a color filter array. 34892 is linear raw, which holds every
+color at each pixel, from the sensor or already demosaiced. [1] (p. 22)
+**[P]** Files with no color filter use it too, with one sample a pixel.
+**[F]**
+
+| Raw data | Stored as | Files |
+|---|---|---|
+| Mosaic | Uncompressed | 159 |
+| Mosaic | Lossless JPEG | 69 |
+| Mosaic | JPEG with loss, 12 bits | 3 |
+| Mosaic of floating-point numbers | Uncompressed, or Deflate | 6 |
+| Linear raw, three samples a pixel | Uncompressed | 5 |
+| Linear raw, three samples a pixel | Lossless JPEG | 10 |
+| Linear raw, three samples a pixel | JPEG with loss, 8 bits | 2 |
+| Linear raw, three samples a pixel | JPEG XL | 1 |
+| Linear raw, one sample a pixel | Uncompressed | 3 |
+| Linear raw, one sample a pixel | Lossless JPEG | 2 |
+
+The files of one sample a pixel and no filter are three monochrome cameras'
+(974, 1087 and 7081) and two film scans (3215 and 4272). **[F]**
+
+## 2. Strips and tiles
+
+| Data | Files |
+|---|---|
+| One strip | 158 |
+| Several strips | 54 |
+| Tiles | 48 |
+
+- **The data lies inside the file on every file**, by the offsets and the
+  lengths its directory gives. **[F]**
+- **The offsets rise from piece to piece** on all but one file, the Light
+  L16's (2153). **[F]**
+- **The samples of a pixel lie together.** PlanarConfiguration is 1, or
+  absent, which means the same. **[F]**
+
+## 3. Uncompressed samples
+
+A depth other than 8, 16 or 32 bits is packed, always from the highest bit
+of each byte down, whatever the byte order. [1] (p. 20) **[P]** So the other
+three are stored in whole bytes, in the file's byte order. **[I]**
+
+| Bits a sample | Files |
+|---|---|
+| 8 | 4 |
+| 10 | 23 |
+| 12 | 51 |
+| 14 | 6 |
+| 16 | 83 |
+
+The counts take in linear raw, and leave out floating-point numbers.
+
+- **A row starts at a whole byte**, as TIFF has it. [2] **[P]** Three files whose tiles
+  could tell show it (4169, 4171 and 4172). On most files, a row's bits fill
+  whole bytes anyway. **[F]**
+- **The words of a big-endian file are big-endian.** Neighboring samples of
+  files 2318, 3215 and 4272 are at least 20 times closer when read so.
+  **[F]**
+- **A strip can be longer than its samples.** Three Leica files have 224
+  bytes more (1797, 1951 and 2489), and six of the Sigma fp have 8 or 12
+  (7278 to 7283). **[F]**
+- **A strip's stated length can be too short.** File 5140, of a Hasselblad
+  L2D-20c, gives 41,775,360 bytes for 5,376 by 3,956 samples of 16 bits,
+  which take 42,534,912. The samples are all there: the picture goes on past
+  the stated end, and the grid ends exactly where the file does. **[F]**
+
+## 4. Lossless JPEG
+
+Compression 7 means a JPEG stream a strip or tile. For raw data it is the
+lossless process of T.81, with Huffman codes, whose frame header is SOF3.
+[1] (p. 21) [3] (Annex H) **[P]** 81 files hold it. All pieces of a file have
+the same header. **[F]**
+
+**The stream's shape need not be the piece's.** Only the count of samples
+must agree. This lets a mosaic's samples be predicted from others of their
+color. [1] (p. 21) **[P]**
+
+| The stream against its strip or tile | Files |
+|---|---|
+| Two components, half as wide | 62 |
+| One component, twice as wide with half the rows | 8 |
+| The same shape | 11 |
+
+The samples follow one another in the same order in both. So one row of the
+second kind holds two rows of the image. **[I]**
+
+- **The predictor** is 1 on 72 files, 6 on 8 and 7 on one (4264). The eight
+  are those of the second shape. **[F]**
+- **Restart markers** are on eight files, all of Samsung phones. Their
+  intervals are 8,160, 58,368 and 64,000. **[F]**
+- **The stream's precision can be below BitsPerSample.** Five Apple files
+  say 16 bits and code 12, and three Leica files say 16 and code 14. **[F]**
+- **A stream holds one to three tables of codes.** **[F]**
+
+**Files before DNG 1.1 can differ from T.81.** A difference of -32768 has a
+code and no further bits. Adobe's first software wrote 16 bits after it all
+the same. The specification asks readers to do as it did, for files below
+version 1.1. [1] (p. 123) **[P]** Three files are of version 1.0 with 16-bit
+lossless JPEG (2061, 2599 and 3229). The tables of the last two have a code
+for that difference. Whether a sample uses it was not checked. **[F]**
+
+## 5. The linearization table
+
+LinearizationTable (0xC618) maps each stored number to a linear one. A
+number past its end takes the last entry. [1] (pp. 27 and 99) **[P]**
+
+18 files have one. **[F]**
+
+| Entries | Bits stored | Bits of the largest entry | Files |
+|---|---|---|---|
+| 256 | 8 | 12 | 2 |
+| 256 | 8 | 14 | 2 |
+| 683 | 16 | 12 | 1 |
+| 4,096 | 12 | 16 | 11 |
+| 4,096 | 14 | 14 | 1 |
+| 65,536 | 16 | 16 | 1 |
+
+Every table rises, or stays level, from entry to entry. The last one leaves
+each number as it is (3876). The black and white levels are on the scale of
+the table's output, since the table comes first. [1] (p. 99) **[P]**
+
+## 6. The pattern
+
+- **CFARepeatPatternDim and CFAPattern** give a tile of colors. DNG takes
+  both from TIFF/EP. [1] (p. 22) **[P]**
+- **The tile is 2 by 2** on 236 mosaics, and 6 by 6 on one, a Fujifilm
+  X100S's converted file (2644). **[F]**
+- **The colors are red, green and blue** on every file. CFAPlaneColor
+  (0xC616), where a file has it, is 0, 1, 2. **[F]**
+- **The tile starts at the corner of the active area**, not of the stored
+  image. [1] (p. 22) **[P]** See [the areas](#8-the-areas).
+- **CFALayout** (0xC617) is 1, a rectangular grid, or absent, which means the
+  same. [1] (p. 26) **[P][F]**
+
+## 7. The levels
+
+- **BlackLevel** (0xC61A) is the number for no light. It is a tile, whose
+  rows and columns BlackLevelRepeatDim gives, with one number for each
+  sample of a pixel. Without the tag it is 0. The tile starts at the corner
+  of the active area. [1] (pp. 27 and 28) **[P]** Without
+  BlackLevelRepeatDim the tile is 1 by 1, as on 51 files. [1] (p. 27)
+  **[P][F]**
+- **WhiteLevel** (0xC61D) is the number at which a sample is saturated, one
+  for each sample of a pixel. Without the tag it is the largest number the
+  bits can hold, and 1.0 for floating-point numbers. [1] (p. 29) **[P]** The
+  six files of floating-point numbers record 15488. **[F]**
+
+| What the files record | Files |
+|---|---|
+| BlackLevel | 254 |
+| BlackLevel, all of it zero | 77 |
+| BlackLevel, with different numbers in its tile | 28 |
+| BlackLevel, with a number that is not whole | 11 |
+| WhiteLevel | 257 |
+| WhiteLevel at the largest number of its depth, or of the depth of the table's output | 108 |
+
+- **The black level's tile** is 1 by 1 or 2 by 2. Eight Samsung files of
+  linear raw have 2 by 2 with three numbers a place, 12 in all, and so has
+  the one in JPEG XL. **[F]**
+- **BlackLevelRepeatDim can be cut short.** File 7081 has one number where
+  two are due. **[F]**
+- **The white level can be above every number the table gives.** It is on
+  eight files (753, 2988, 4354, 4437, 4438, 4439, 4440 and 5415). Their
+  clipped samples lie at the table's last entry, below the white level. The
+  samples of the first four were read, and show it. **[F]**
+- **The white level is one number** for all three samples of a pixel, on
+  every file of linear raw. **[F]**
+
+**From stored numbers to light.** The specification's steps are the table,
+then the black level, then a scale that takes the white level to 1.0, then
+clipping. The scale is one over a difference: the white level less the
+largest black level of that sample's plane. Numbers above 1.0 become 1.0.
+Numbers below 0.0 may become 0.0, but the specification recommends keeping
+them. [1] (p. 99) **[P]**
+
+## 8. The areas
+
+- **ActiveArea** (0xC68D) is the part of the sensor that light reaches: its
+  top, left, bottom and right. Without the tag it is the whole image.
+  [1] (p. 44) **[P]** 176 files have it, and on 90 it leaves a border.
+  **[F]**
+- **Its top and left are even on every file.** So a tile of 2 by 2 falls the
+  same from the image's corner as from the area's. The 6 by 6 file's area
+  starts at the image's corner. **[F]**
+- **MaskedAreas** (0xC68E) are places that light does not reach, for
+  measuring the black level. A reader need not support them. [1] (p. 44)
+  **[P]** One file has the tag (5098). **[F]**
+- **DefaultCropOrigin and DefaultCropSize** (0xC61F, 0xC620) are the final
+  picture, counted from the corner of the active area. Their numbers may be
+  fractions. Without the tags, the origin is 0, 0 and the size is the whole
+  stored image. [1] (p. 31) **[P]**
+
+| DefaultCrop | Files |
+|---|---|
+| Inside the active area, or all of it | 236 |
+| An origin with a denominator of zero (2061, 2599 and 3229) | 3 |
+| Absent | 21 |
+
+- **No file gives a part of a sample.** Two write whole numbers over a
+  denominator other than 1 (1383 and 1421). **[F]**
+- **The size for a file without the tags can be too large.** File 1372 has
+  none, and its image is 4,212 columns wide, but its active area 4,208.
+  **[F]**
+
+- **DefaultScale** (0xC61E) says how far a sample is from square. It is 1,
+  or absent, on every file. **[F]**
+- **DefaultUserCrop** (0xC7B5) is a further crop that a user can undo. 26
+  files have it. **[F]**
+
+## 9. The white as shot
+
+- **AsShotNeutral** (0xC628) is the color of a neutral gray in the camera's
+  own colors, after the levels are applied. [1] (p. 36) **[P]** 252 files
+  have it, with three fractions. **[F]** The gain of a color is one over its
+  number. **[I]**
+- **AsShotWhiteXY** (0xC629) gives the same as a chromaticity. A file has
+  one of the two, not both. [1] (p. 36) **[P]** Three files have it (3721,
+  5098 and 7751). Turning it into gains takes the color matrices. **[F]**
+- **Five files have neither.** They are those with no color filter. **[F]**
+
+## 10. Opcode lists
+
+An opcode is a step of processing the file asks a reader to do. There are
+three lists: for the stored samples, for the samples after the levels, and
+for the picture after demosaicing. The lists are big-endian in every file.
+Each opcode has a number, a version, flags and its parameters. The lowest
+flag marks one that a reader may leave out. [1] (pp. 58, 59 and 105) **[P]**
+
+138 files hold at least one opcode, and 46 hold one a reader may not leave
+out. **[F]**
+
+| Opcode | What it does | Files | In list |
+|---|---|---|---|
+| GainMap | Brightens by a grid of gains, against shading | 80 | 2 on 69, 3 on 11 |
+| FixBadPixelsConstant | Fills in samples that hold a given number | 41 | 1 |
+| WarpRectilinear | Straightens the lens's distortion | 32 | 3 |
+| FixVignetteRadial | Brightens towards the corners | 12 | 3 on 10, 1 and 2 on one each |
+| FixBadPixelsList | Fills in samples at given places | 3 | 1 |
+| MapPolynomial | Maps numbers through a polynomial | 2 | 2 |
+| MapTable | Maps numbers through a table | 1 | 1 |
+
+- **A gain map of list 2** is four maps, one for each place of a 2 by 2
+  tile, on 67 files. Two files of the Sigma fp and fp L have one map for all
+  places (7273 and 6949). **[F]**
+- **A list can be broken.** One is too short to hold its count (2155).
+  **[F]**
+
+## 11. Color
+
+ColorMatrix1 (0xC621) turns a standard color into the camera's, under the
+light CalibrationIlluminant1 names. A second and a third matrix are for
+other lights. [1] (pp. 33 and 100) **[P]** 255 files have the first, 209 the second
+and one the third (7751). The five without are those with no color filter.
+**[F]**
+
+## 12. Other compressions
+
+| Compression | What the files hold | Files |
+|---|---|---|
+| 7 | JPEG with loss: SOF1, 12 bits, with a table to 16 bits, from Blackmagic cameras (4439, 4440 and 7317) | 3 |
+| 34892 | JPEG with loss: SOF0, 8 bits, from Adobe's converter (1023 and 1033) | 2 |
+| 8 | Deflate, with the floating-point predictor 34894 [1] (p. 22) [7], from HDRMerge (883, 884 and 885) | 3 |
+| 52546 | JPEG XL (7783) | 1 |
+
+The specification allows no JPEG with loss under Compression 7 for raw data.
+[1] (p. 21) **[P]** So only the stream's own header tells the first row from
+lossless JPEG. **[F]**
+
+HDRMerge also wrote the three uncompressed files of floating-point numbers
+(4178, 4181 and 4183). The six hold 16, 24 or 32 bits a number. **[F]**
+
+## 13. What the specification has and no file shows
+
+None of the 260 public files, nor of my 973, holds these in a sound
+directory. **[F]** File 3974's chain leads to bytes that are none
+([container-and-metadata.md, section 2](container-and-metadata.md#2-the-directories)).
+
+| What | Tag or value | Specification [1] |
+|---|---|---|
+| Rows stored in interleaved fields | RowInterleaveFactor (0xC71F) | p. 56 |
+| Columns stored in interleaved fields | ColumnInterleaveFactor (0xCD43) | p. 97 |
+| The samples of a tile grouped in blocks | SubTileBlockSize (0xC71E) | p. 56 |
+| Rows or columns offset by half a sample | CFALayout 2 to 9 | p. 26 |
+| A black level for each column or row | BlackLevelDeltaH, BlackLevelDeltaV | pp. 28 and 29 |
+| Each sample of a pixel in a plane of its own | PlanarConfiguration 2 | – |
+| The 64-bit form of the file | 43 in the header | pp. 18 and 19 |
+
+## 14. What LibRaw gives
+
+LibRaw 0.22.3 was run on each public file, to compare with it later. All of
+this section is what it reported. [6] **[S]**
+
+- **`unprocessed_raw` gives all 239 files of one sample a pixel**, at the
+  size the directory says. That takes in the floating-point files, as 16-bit
+  numbers.
+- **It applies the linearization table.** On seven uncompressed files with a
+  table, its samples are the stored ones taken through the table (753, 2988,
+  4354, 4437, 5415, 7280 and 7283).
+- **It gives each of the four raw images of file 1753**, by its switch `-s`.
+- **It gives none of the 18 files of three samples a pixel.** `dcraw_emu`
+  gives the 15 that are uncompressed or lossless JPEG, with its processing
+  switched off. File 6757 comes cut to 5,448 by 3,616, the others at the size
+  their directory says.
+- **`dcraw_emu` gives the stored samples of file 1031**, each of them. File
+  1032 is the same picture as lossless JPEG, and gives the same samples.
+- **`dcraw_emu` calls three files corrupted** (6697, 6734 and 7150). They are
+  among the eight with restart markers. It has no complaint of the other five.
