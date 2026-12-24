@@ -36,6 +36,7 @@ Kuolas, who maintains raw-files.
 | [ADR025](adr025-enciphered-and-encrypted-blocks.md) | Enciphered and encrypted blocks | Accepted |
 | [ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md) | Raw sensor data as the file stores it | Accepted |
 | [ADR027](adr027-nef-huffman-lists-as-format-facts.md) | The Huffman lists of NEF's compression as facts of the format | Accepted |
+| [ADR028](adr028-reading-a-published-format.md) | How a format with a published specification is read | Accepted |
 
 ## When to write one
 
