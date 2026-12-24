@@ -78,7 +78,8 @@ by counts. My own files are cited by counts, and marked as mine.
   of one. [F]
 - **Most of it is stored without loss**: 254 files. It is uncompressed, a
   lossless JPEG or, on three files, Deflate. Six of the 254 files hold
-  floating-point numbers. [F]
+  floating-point numbers. Five other files hold JPEG with loss. The last
+  holds JPEG XL, and no tag of it says whether that lost anything. [F]
 - **The file says how to read its samples**: the pattern, the black and
   white levels, the picture's place and the white as shot. No table of
   camera bodies is needed. [P]
