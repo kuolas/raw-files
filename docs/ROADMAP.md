@@ -355,7 +355,10 @@ them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-i
 
 Other formats come in this order:
 
-1. **DNG**, Adobe's published raw format, also written by phones.
+1. **DNG**, Adobe's published raw format, also written by phones. Its
+   [format notes](formats/dng/README.md) are written, and
+   [ADR028](architecture-decisions/adr028-reading-a-published-format.md)
+   says how its specification is followed.
 2. **Canon**: CR3, then CR2.
 3. **Fujifilm**: RAF.
 
@@ -414,10 +417,12 @@ release's changes.
 - **0.12.0**: the raw sensor data of NEF, NRW and ARW files, decoded, and a
   mosaic balanced for a program's own demosaic algorithm
   ([#364](https://github.com/kuolas/raw-files/issues/364)).
-- **Next**: the raw data of Nikon's High Efficiency files, decoded behind a
-  Cargo feature, so that a build can leave it out. After it comes the
-  developed image, the next capability in the order above. It is a plan, not
-  a promise.
+- **Next**: DNG as a fifth format, with the raw data it stores as whole
+  numbers, uncompressed or as lossless JPEG
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). After it comes
+  the raw data of Nikon's High Efficiency files, decoded behind a Cargo
+  feature, so that a build can leave it out. Then comes the developed image,
+  the next capability in the order above. It is a plan, not a promise.
 
 ## Open questions
 
