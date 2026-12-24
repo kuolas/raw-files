@@ -451,6 +451,11 @@ pub(crate) const DEFAULT_CROP_ORIGIN: u16 = crate::tags::tiff::DEFAULT_CROP_ORIG
 /// read from the IFD of the raw data. Its type is SHORT, LONG or RATIONAL.
 pub(crate) const DEFAULT_CROP_SIZE: u16 = crate::tags::tiff::DEFAULT_CROP_SIZE;
 
+/// The part of the sensor that light reaches, from whose corner a DNG's
+/// default crop counts: its top, left, bottom and right. In the IFD of the
+/// raw data.
+pub(crate) const ACTIVE_AREA: u16 = crate::tags::tiff::ACTIVE_AREA;
+
 /// A maker's private data block (DNGPrivateData), read from IFD0, where
 /// Sony writes the offset of its SR2Private directory.
 pub(crate) const DNG_PRIVATE_DATA: u16 = crate::tags::tiff::DNG_PRIVATE_DATA;

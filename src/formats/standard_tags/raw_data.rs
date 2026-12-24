@@ -126,46 +126,85 @@ pub(super) fn raw_data<R: Read + Seek>(
         None => Some(stored),
     };
     match size {
-        Some(size) => described(src, link, ifd, stored, size).map(Some),
+        Some(size) => {
+            let default_crop = default_crop(src, ifd, whole_area(size))?;
+            Ok(Some(described(link, ifd, stored, size, default_crop)))
+        }
         None => Ok(None),
     }
 }
 
-/// What `ifd`, which the walk reached by `link`, records of the raw data
-/// ([`RawData`]), for a format whose own tags say which IFD holds it, as a
-/// DNG's do. The raw size is its ImageWidth and ImageLength
+/// What `ifd`, which the walk reached by `link`, records of a DNG's raw data
+/// ([`RawData`]). The raw size is its ImageWidth and ImageLength
 /// ([`raw_size`]). `None` when it does not give both.
+///
+/// The crop is the DNG specification's: it counts from the corner of the
+/// active area ([`active_area`]), and must lie inside that area. So an active
+/// area that cannot be used leaves no crop, since nothing says where one
+/// starts.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
-pub(super) fn raw_data_of<R: Read + Seek>(
+pub(super) fn dng_raw_data<R: Read + Seek>(
     src: &mut Source<R>,
     link: Link,
     ifd: &Ifd,
 ) -> Result<Option<RawData>> {
-    match raw_size(src, ifd)? {
-        Some(size) => described(src, link, ifd, size, size).map(Some),
-        None => Ok(None),
-    }
+    let Some(size) = raw_size(src, ifd)? else {
+        return Ok(None);
+    };
+    let default_crop = match active_area(src, ifd, size)? {
+        Some(area) => default_crop(src, ifd, area)?,
+        None => None,
+    };
+    Ok(Some(described(link, ifd, size, size, default_crop)))
 }
 
-/// What `ifd`, which the walk reached by `link`, records of the raw data,
-/// whose ImageWidth and ImageLength are `stored` and whose raw size is
-/// `size`.
+/// The part of a DNG's raw data that light reaches, by the ActiveArea of
+/// `ifd`, whose raw size is `raw`: four numbers, its top, left, bottom and
+/// right. Without the tag it is the whole of the raw data (1.7.1.0, p. 44).
+/// `None` when the tag holds anything else, and when the area is empty or
+/// does not lie inside the raw data.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
-fn described<R: Read + Seek>(
+fn active_area<R: Read + Seek>(
     src: &mut Source<R>,
+    ifd: &Ifd,
+    raw: Size,
+) -> Result<Option<Rectangle>> {
+    if ifd.entry(rules::ACTIVE_AREA.tag()).is_none() {
+        return Ok(Some(whole_area(raw)));
+    }
+    let Some([top, left, bottom, right]) = ifd.get(src, rules::ACTIVE_AREA)? else {
+        return Ok(None);
+    };
+    let sides = right.checked_sub(left).zip(bottom.checked_sub(top));
+    Ok(sides.and_then(|(width, height)| crop([left, top], [width, height], raw)))
+}
+
+/// The whole of raw data of size `raw`, as a rectangle.
+fn whole_area(raw: Size) -> Rectangle {
+    Rectangle {
+        top_left: Point { x: 0, y: 0 },
+        size: raw,
+    }
+}
+
+/// What `ifd`, which the walk reached by `link`, records of the raw data,
+/// whose ImageWidth and ImageLength are `stored`, whose raw size is `size` and
+/// whose default crop is `default_crop`.
+fn described(
     link: Link,
     ifd: &Ifd,
     stored: Size,
     size: Size,
-) -> Result<RawData> {
-    Ok(RawData {
-        default_crop: default_crop(src, ifd, size)?,
+    default_crop: Option<Rectangle>,
+) -> RawData {
+    RawData {
+        default_crop,
         bit_depth: ifd
             .held(rules::BITS_PER_SAMPLE)
             .and_then(|[bits]| (bits > 0).then_some(bits)),
@@ -176,7 +215,7 @@ fn described<R: Read + Seek>(
             stored,
             size,
         },
-    })
+    }
 }
 
 /// How the raw data `ifd` describes is stored ([`RawStorage`]): its
@@ -211,15 +250,16 @@ fn raw_size<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Siz
         .map(|(width, height)| Size { width, height }))
 }
 
-/// Where the visible image lies in the raw data `ifd` describes, whose size
-/// is `raw`: at its DefaultCropOrigin, of its DefaultCropSize, when the crop
-/// can be trusted.
+/// Where the visible image lies in the raw data `ifd` describes: at its
+/// DefaultCropOrigin, counted from the corner of `area`, of its
+/// DefaultCropSize, when the crop can be trusted. `area` is the whole of the
+/// raw data, or the part of it that the crop counts in.
 ///
 /// The crop needs both its DefaultCropOrigin, the column and the row where
 /// it starts, and its DefaultCropSize, its width and height. Each must be
 /// exactly two whole numbers, as [`whole_pair`] reads them, and the crop
-/// one that [`crop`] accepts. `None` otherwise, for the caller to take the
-/// raw size.
+/// one that [`crop`] accepts inside `area`. `None` otherwise, for the caller
+/// to take the raw size.
 ///
 /// # Errors
 ///
@@ -227,7 +267,7 @@ fn raw_size<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Siz
 fn default_crop<R: Read + Seek>(
     src: &mut Source<R>,
     ifd: &Ifd,
-    raw: Size,
+    area: Rectangle,
 ) -> Result<Option<Rectangle>> {
     let origin = (
         rules::DEFAULT_CROP_ORIGIN,
@@ -240,7 +280,14 @@ fn default_crop<R: Read + Seek>(
     let Some(size) = whole_pair(src, ifd, size)? else {
         return Ok(None);
     };
-    Ok(crop([x, y], size, raw))
+    Ok(crop([x, y], size, area.size).and_then(|crop| {
+        let Point { x, y } = area.top_left;
+        let top_left = Point {
+            x: crop.top_left.x.checked_add(x)?,
+            y: crop.top_left.y.checked_add(y)?,
+        };
+        Some(Rectangle { top_left, ..crop })
+    }))
 }
 
 /// The crop at column `x` and row `y`, of `width` by `height`, in raw data
@@ -262,11 +309,13 @@ pub(crate) fn crop([x, y]: [u32; 2], [width, height]: [u32; 2], raw: Size) -> Op
 /// specification allows its crop tags, each with its rule:
 ///
 /// - two integers of type SHORT, LONG or IFD, by the first rule of `rules`;
-/// - two fractions of type RATIONAL whose every denominator is 1, by the
-///   second.
+/// - two fractions of type RATIONAL, each of a whole value, by the second.
+///   Two DNG files write such a value over another denominator than 1: 4 as
+///   536870912/134217728 (samples 1383 and 1421).
 ///
-/// `None` when the tag is missing, cannot be read, holds a fraction with
-/// another denominator, or holds other than two values, which is not read.
+/// `None` when the tag is missing, cannot be read, holds a fraction whose value
+/// is not whole or whose denominator is zero, or holds other than two values,
+/// which is not read.
 ///
 /// # Errors
 ///
@@ -282,7 +331,12 @@ fn whole_pair<R: Read + Seek>(
     let Some([first, second]) = ifd.get(src, fractions)? else {
         return Ok(None);
     };
-    let whole = |fraction: Rational| (fraction.denominator == 1).then_some(fraction.numerator);
+    let whole = |Rational {
+                     numerator,
+                     denominator,
+                 }: Rational| {
+        (numerator.checked_rem(denominator) == Some(0)).then(|| numerator / denominator)
+    };
     Ok(whole(first)
         .zip(whole(second))
         .map(|(first, second)| [first, second]))

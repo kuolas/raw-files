@@ -6,6 +6,7 @@ use super::*;
 use crate::containers::tiff::tags::*;
 use crate::containers::tiff::{Block, walk};
 use crate::error::ErrorKind;
+use crate::formats::testing::file;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::metadata::camera::Camera;
@@ -126,24 +127,154 @@ fn a_crop_of_shorts_or_of_whole_fractions_is_read() {
             .rational(ifd, DEFAULT_CROP_SIZE, &[(5976, 1), (3984, 1)]);
     });
     assert_eq!(fractions, expected);
+    // Whole numbers over another denominator, as samples 1383 and 1421
+    // write them.
+    let other_denominators = image_size(|builder, ifd| {
+        builder
+            .rational(
+                ifd,
+                DEFAULT_CROP_ORIGIN,
+                &[(1_610_612_736, 134_217_728), (16, 2)],
+            )
+            .rational(ifd, DEFAULT_CROP_SIZE, &[(5976 * 64, 64), (3984 * 3, 3)]);
+    });
+    assert_eq!(other_denominators, expected);
 }
 
 #[test]
 fn a_crop_of_fractions_that_are_not_whole_gives_the_raw_size() {
     let origin = image_size(|builder, ifd| {
         builder
-            .rational(ifd, DEFAULT_CROP_ORIGIN, &[(24, 2), (8, 1)])
+            .rational(ifd, DEFAULT_CROP_ORIGIN, &[(25, 2), (8, 1)])
             .long(ifd, DEFAULT_CROP_SIZE, &[5976, 3984]);
     });
     assert_eq!(origin, Some(RAW));
+    // A denominator of zero, as three DNG files write.
+    let zero = image_size(|builder, ifd| {
+        builder
+            .rational(ifd, DEFAULT_CROP_ORIGIN, &[(0, 0), (0, 0)])
+            .long(ifd, DEFAULT_CROP_SIZE, &[5976, 3984]);
+    });
+    assert_eq!(zero, Some(RAW));
     let size = image_size(|builder, ifd| {
         builder.long(ifd, DEFAULT_CROP_ORIGIN, &[12, 8]).rational(
             ifd,
             DEFAULT_CROP_SIZE,
-            &[(5976, 1), (7968, 2)],
+            &[(5976, 1), (7969, 2)],
         );
     });
     assert_eq!(size, Some(RAW));
+}
+
+/// The default crop that a DNG's rules give for raw data of size [`RAW`] with
+/// the crop of `size` at `origin` and what `area` adds.
+fn dng_crop(
+    [origin, size]: [[u32; 2]; 2],
+    area: impl FnOnce(&mut TiffBuilder, IfdId),
+) -> Option<Rectangle> {
+    let (mut src, tree) = file(|builder, ifd| {
+        raw_tags(builder, ifd, RAW.width, RAW.height);
+        builder
+            .long(ifd, DEFAULT_CROP_ORIGIN, &origin)
+            .long(ifd, DEFAULT_CROP_SIZE, &size);
+        area(builder, ifd);
+    });
+    let raw = dng_raw_data(&mut src, Link::Ifd0, tree.ifd0())
+        .unwrap()
+        .unwrap();
+    assert_eq!(raw.directory.size, RAW);
+    raw.default_crop
+}
+
+/// [`dng_crop`] in the active area `area`: its top, left, bottom and right.
+fn dng_crop_in(crop: [[u32; 2]; 2], area: [u32; 4]) -> Option<Rectangle> {
+    dng_crop(crop, |builder, ifd| {
+        builder.long(ifd, ACTIVE_AREA, &area);
+    })
+}
+
+/// The crop of `width` by `height` at column `x` and row `y`.
+fn at([x, y]: [u32; 2], [width, height]: [u32; 2]) -> Option<Rectangle> {
+    Some(Rectangle {
+        top_left: Point { x, y },
+        size: size(width, height),
+    })
+}
+
+#[test]
+fn a_dngs_crop_counts_from_the_corner_of_its_active_area() {
+    // 100 rows and 60 columns are masked, above and at the left.
+    let area = [100, 60, 4000, 6000];
+    assert_eq!(
+        dng_crop_in([[8, 4], [5900, 3880]], area),
+        at([68, 104], [5900, 3880])
+    );
+    // SHORTs, as some files write it.
+    let shorts = dng_crop([[8, 4], [5900, 3880]], |builder, ifd| {
+        builder.short(ifd, ACTIVE_AREA, &[100, 60, 4000, 6000]);
+    });
+    assert_eq!(shorts, at([68, 104], [5900, 3880]));
+    // As wide and as high as the area.
+    assert_eq!(
+        dng_crop_in([[0, 0], [5940, 3900]], area),
+        at([60, 100], [5940, 3900])
+    );
+    // Without the tag, the area is the whole.
+    assert_eq!(
+        dng_crop([[8, 4], [5900, 3880]], |_, _| {}),
+        at([8, 4], [5900, 3880])
+    );
+}
+
+#[test]
+fn a_dngs_crop_outside_its_active_area_is_none() {
+    // Inside the raw data, but one column or one row over masked samples.
+    let area = [10, 20, 3990, 5980];
+    assert_eq!(dng_crop_in([[1, 0], [5960, 3980]], area), None);
+    assert_eq!(dng_crop_in([[0, 1], [5960, 3980]], area), None);
+    assert_eq!(
+        dng_crop_in([[0, 0], [5960, 3980]], area),
+        at([20, 10], [5960, 3980])
+    );
+}
+
+#[test]
+fn an_active_area_that_cannot_be_used_leaves_a_dng_no_crop() {
+    let crop = [[0, 0], [100, 100]];
+    for area in [
+        // Its right before its left, and its bottom before its top.
+        [0, 500, 4000, 400],
+        [500, 0, 400, 6000],
+        // Empty.
+        [0, 500, 4000, 500],
+        // Past the raw data.
+        [0, 0, 4001, 6000],
+        [0, 0, 4000, 6001],
+        [u32::MAX, 0, u32::MAX, 6000],
+    ] {
+        assert_eq!(dng_crop_in(crop, area), None, "{area:?}");
+    }
+    let of_three = dng_crop(crop, |builder, ifd| {
+        builder.long(ifd, ACTIVE_AREA, &[0, 0, 4000]);
+    });
+    assert_eq!(of_three, None);
+    let of_fractions = dng_crop(crop, |builder, ifd| {
+        builder.rational(ifd, ACTIVE_AREA, &[(0, 1), (0, 1), (4000, 1), (6000, 1)]);
+    });
+    assert_eq!(of_fractions, None);
+}
+
+#[test]
+fn an_active_area_moves_no_crop_but_a_dngs() {
+    // The raw data of the other formats: read by its own rule.
+    let standard = standard_of(|builder, ifd| {
+        raw_tags(builder, ifd, RAW.width, RAW.height);
+        builder
+            .long(ifd, DEFAULT_CROP_ORIGIN, &[8, 4])
+            .long(ifd, DEFAULT_CROP_SIZE, &[5900, 3880])
+            .long(ifd, ACTIVE_AREA, &[100, 60, 4000, 6000]);
+    });
+    assert_eq!(standard.default_crop, at([8, 4], [5900, 3880]));
 }
 
 #[test]

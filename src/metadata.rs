@@ -703,6 +703,10 @@ impl Metadata {
     /// up to 64 pixels wider and 24 taller than the camera's own full-size
     /// preview.
     ///
+    /// A DNG's crop must lie inside its ActiveArea, the part of the sensor
+    /// that light reaches, where it records one. A DNG without a crop gives
+    /// the raw size, even where its ActiveArea is smaller.
+    ///
     /// It is the default crop, not an aspect ratio chosen in the camera. On
     /// a Nikon small raw it counts the stored pixels, which can differ from
     /// the size the camera's menu names. For a RAW file, it is `None` when

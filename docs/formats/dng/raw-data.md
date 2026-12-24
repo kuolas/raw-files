@@ -238,6 +238,11 @@ them. [1] (p. 99) **[P]**
 - **DefaultUserCrop** (0xC7B5) is a further crop that a user can undo. 26
   files have it. **[F]**
 
+raw-files takes the crop as the image size when it lies inside the active
+area, and its numbers are whole. A file with an active area that cannot be
+used has no crop, since nothing says where one starts. Without a crop, the
+image size is the size of the stored image.
+
 ## 9. The white as shot
 
 - **AsShotNeutral** (0xC628) is the color of a neutral gray in the camera's
