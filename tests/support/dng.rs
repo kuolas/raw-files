@@ -5,8 +5,8 @@
 //! target.
 //!
 //! - IFD0 holds the Make, DNGVersion 1.4.0.0, a preview as uncompressed
-//!   8-bit RGB pixels, and an exposure time, as a file without an Exif IFD
-//!   keeps it.
+//!   8-bit RGB pixels, an exposure time, as a file without an Exif IFD
+//!   keeps it, and an XMP packet of one property.
 //! - The first SubIFD describes the raw data: a mosaic of 16-bit samples, in
 //!   one strip of lossless JPEG, of which only the headers are sound. Its
 //!   active area leaves a border, and its crop leaves more.
@@ -32,6 +32,12 @@ pub const CROP_SIZE: (u32, u32) = (16, 12);
 
 /// The exposure time, in seconds.
 pub const EXPOSURE_TIME: (u32, u32) = (1, 250);
+
+/// The XMP packet: a rating of 3.
+pub const PACKET: &str = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\
+    <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\
+    <rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" \
+    xmp:Rating=\"3\"/></rdf:RDF></x:xmpmeta>";
 
 /// A built DNG, with where its two previews lie.
 pub struct DngFile {
@@ -71,6 +77,7 @@ pub fn dng_file(order: Order, make: &str) -> DngFile {
         .ascii(ifd0, 0x010F, make)
         .byte(ifd0, 0xC612, &[1, 4, 0, 0])
         .rational(ifd0, 0x829A, &[EXPOSURE_TIME])
+        .byte(ifd0, 0x02BC, PACKET.as_bytes())
         .subifds(ifd0, &[raw, preview, enhanced]);
     image(&mut builder, ifd0, 1, PREVIEW_SIZE, &[8; 3], [1, 2]);
     image(&mut builder, raw, 0, RAW_SIZE, &[16], [7, 32803]);

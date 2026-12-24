@@ -50,9 +50,8 @@ use super::makernote::Cipher;
 use super::picture;
 use super::preview_finder::{self, ListBudget};
 use super::standard_tags;
-use super::{FormatSpec, Parsed, TIFF_UNCLAIMED, embedded_xmp, is_picture, tiff_iim};
-use crate::containers::tiff::tags::XMP;
-use crate::containers::tiff::{Entry, Ifd, Tree};
+use super::{FormatSpec, Parsed, TIFF_UNCLAIMED, is_picture, tiff_iim, tiff_xmp};
+use crate::containers::tiff::{Ifd, Tree};
 use crate::entries::{Entries, Lookup};
 use crate::error::{Error, Result};
 use crate::format::Format;
@@ -96,7 +95,7 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 ///   quality or JPEG compression: the file holds no JPEG the camera wrote,
 ///   though its MakerNote may record the camera's JPEG setting.
 /// - **The XMP packet** is IFD0's tag 0x02BC, read as in a raw file
-///   ([`embedded_xmp`]), and **the IIM block** IFD0's tag 0x83BB, else
+///   ([`tiff_xmp`]), and **the IIM block** IFD0's tag 0x83BB, else
 ///   resource 1028 of its tag 0x8649 ([`tiff_iim`]).
 /// - **The previews** are the JPEGs the tree's IFDs declare and the
 ///   MakerNote's own ([`picture::MakerNote::preview_candidate`]), checked
@@ -136,10 +135,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
     let mut metadata = picture::metadata(src, standard, found, cipher, size)?;
     metadata.camera_settings.jpeg_quality = None;
     metadata.camera_settings.jpeg_compression = None;
-    metadata.xmp = match tree.ifd0().entry(XMP).and_then(Entry::byte_range) {
-        Some(packet) => embedded_xmp(src, packet, limits)?,
-        None => None,
-    };
+    metadata.xmp = tiff_xmp(src, tree.ifd0(), limits)?;
     metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
     let ifds = preview_finder::image_ifds(src, tree)?;
     // IFD0's own JPEG, as its pixels below, whatever its NewSubfileType

@@ -147,7 +147,7 @@ from it.
   packet. The documentation shows a lookup by each of the two names,
   XMP Part 3's and darktable's.
 - **The embedded packet is read when the file is opened.** It is IFD0's
-  0x02BC, of type BYTE or UNDEFINED, in a NEF or ARW file, and the
+  0x02BC, of type BYTE or UNDEFINED, in a NEF, ARW or DNG file, and the
   first APP1 XMP segment in a JPEG file. It is given as
   `Metadata::xmp`, wherever in the file it lies. A packet past what
   `open` already read costs one more read, bounded by
@@ -173,7 +173,7 @@ from it.
   merged or converted. The documentation states the Metadata Working
   Group's rule, for a caller that wants one value.
 - **IIM is read into the same IPTC Core type, apart from XMP.** In a
-  NEF or ARW file, the block is IFD0's 0x83BB, else resource 1028 of
+  NEF, ARW or DNG file, the block is IFD0's 0x83BB, else resource 1028 of
   0x8649. In a JPEG file, it is resource 1028 of the APP13 segments. It is
   given as `Metadata::iim`, with every dataset (record, number and
   bytes) and the IPTC Core values it holds. A value IIM has no dataset
@@ -328,7 +328,7 @@ Rejected:
 - A later copy of a repeated segment, resource or property is not
   given. On the 17 measured JPEGs that repeat one, a caller sees the
   first.
-- The packet's and the block's bytes in a NEF or ARW file stay
+- The packet's and the block's bytes in a NEF, ARW or DNG file stay
   reachable as entries ([ADR023](adr023-every-entry-a-file-records.md)).
   A JPEG's segments are not entries, so its damaged packet is not
   reachable at all.

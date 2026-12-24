@@ -32,8 +32,19 @@ const BYTE: u16 = 1;
 const UNDEFINED: u16 = 7;
 const LONG: u16 = 4;
 
-/// The two raw formats, each with the Make that its reader claims.
-const RAW_MAKES: [(Format, &str); 2] = [(Format::Nef, "NIKON CORPORATION"), (Format::Arw, "SONY")];
+/// The raw formats, each with a Make that its reader claims.
+const RAW_MAKES: [(Format, &str); 3] = [
+    (Format::Nef, "NIKON CORPORATION"),
+    (Format::Arw, "SONY"),
+    (Format::Dng, DNG_MAKE),
+];
+
+/// The Make of the DNG files the tests build. It is DNGVersion that makes
+/// them DNG files, whatever their Make.
+const DNG_MAKE: &str = "Leica Camera AG";
+
+/// IFD0's tag for the version of the DNG specification.
+const DNG_VERSION: u16 = 0xC612;
 
 /// A packet of one property, a rating of 3, in the wrapper cameras write.
 fn packet() -> Vec<u8> {
@@ -83,8 +94,8 @@ fn open_counting(bytes: Vec<u8>) -> (CameraFile<Counting>, usize) {
     (file, reads.get())
 }
 
-/// A little-endian TIFF file whose IFD0 holds the Make `make`, an
-/// orientation, and `bytes` under `tag` with field type `typ` and count
+/// A little-endian TIFF file whose IFD0 holds the Make `make`, a DNGVersion
+/// for [`DNG_MAKE`], an orientation, and `bytes` under `tag` with field type `typ` and count
 /// `count`, placed after the IFD.
 fn with_value(make: &str, tag: u16, typ: u16, count: u32, bytes: &[u8]) -> Vec<u8> {
     // Built twice: once to learn where the bytes lie, then with the entry
@@ -95,6 +106,9 @@ fn with_value(make: &str, tag: u16, typ: u16, count: u32, bytes: &[u8]) -> Vec<u
         builder
             .ascii(ifd0, MAKE, make)
             .short(ifd0, ORIENTATION, &[1]);
+        if make == DNG_MAKE {
+            builder.byte(ifd0, DNG_VERSION, &[1, 4, 0, 0]);
+        }
         builder.raw(ifd0, tag, typ, count, RawValue::Offset(offset));
         let blob = builder.blob(bytes);
         let built = builder.build();
@@ -119,9 +133,10 @@ fn ifd0_at(make: &str, tag: u16, at: u32) -> Vec<u8> {
     let packet = packet();
     let mut make_bytes = make.as_bytes().to_vec();
     make_bytes.push(0);
-    // IFD0: three entries, then the next-IFD pointer, then the Make's
+    // IFD0: three entries, and DNGVersion in a DNG, then the next-IFD pointer, then the Make's
     // value and the packet.
-    let entries = 3;
+    let is_dng = make == DNG_MAKE;
+    let entries = 3 + u32::from(is_dng);
     let make_at = at + 2 + 12 * entries + 4;
     let packet_at = make_at + u32::try_from(make_bytes.len()).unwrap();
     let mut bytes = vec![b'I', b'I', 42, 0];
@@ -140,6 +155,9 @@ fn ifd0_at(make: &str, tag: u16, at: u32) -> Vec<u8> {
     entry(ORIENTATION, 3, 1, [1, 0, 0, 0]);
     let packet_len = u32::try_from(packet.len()).unwrap();
     entry(tag, BYTE, packet_len, packet_at.to_le_bytes());
+    if is_dng {
+        entry(DNG_VERSION, BYTE, 4, [1, 4, 0, 0]);
+    }
     bytes.extend_from_slice(&[0; 4]);
     bytes.extend_from_slice(&make_bytes);
     bytes.extend_from_slice(&packet);
@@ -271,6 +289,9 @@ fn a_packet_far_from_the_directories_costs_one_read() {
             builder
                 .ascii(ifd0, MAKE, make)
                 .short(ifd0, ORIENTATION, &[1]);
+            if make == DNG_MAKE {
+                builder.byte(ifd0, DNG_VERSION, &[1, 4, 0, 0]);
+            }
             let blob = builder.blob_at(200_000, &packet());
             builder.raw(
                 ifd0,

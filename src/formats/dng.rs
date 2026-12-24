@@ -42,7 +42,7 @@ use super::makernote::Cipher;
 use super::preview_finder::{self, BLACK_IS_ZERO, CFA, LINEAR_RAW, ListBudget, RGB, YCBCR};
 use super::raw_decoder::{Maker, RawDirectories, UNCOMPRESSED};
 use super::standard_tags;
-use super::{FormatSpec, Parsed, is_dng};
+use super::{FormatSpec, Parsed, is_dng, tiff_iim, tiff_xmp};
 use crate::containers::jpeg::{self, Frame};
 use crate::containers::tiff::{Ifd, Link, Tree};
 use crate::entries::Entries;
@@ -192,6 +192,9 @@ fn with_role(tree: &Tree, wanted: Role) -> impl Iterator<Item = (Link, &Ifd)> {
 ///   ([`standard_tags::read_dng`]). The raw data's depth and compression are
 ///   read here, by the specification's rules ([`raw_bit_depth`],
 ///   [`raw_compression`]). Neither the MakerNote nor the private data is read.
+/// - **The XMP packet** and **the IIM block** are IFD0's, as in the other
+///   formats on TIFF ([`tiff_xmp`], [`tiff_iim`]). A packet in another
+///   directory is an entry alone: the one measured describes a mask (4264).
 /// - **The entries** are those of every directory of the tree.
 /// - **What reading the raw data needs** is that directory, and the version
 ///   of the specification it takes when that is too new ([`newer_version`]).
@@ -215,6 +218,8 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         settings.raw_bit_depth = raw_bit_depth(src, &raw.ifd)?;
         settings.raw_compression = raw_compression(src, &raw.ifd, limits)?;
     }
+    standard.metadata.xmp = tiff_xmp(src, tree.ifd0(), limits)?;
+    standard.metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
     let raw = RawDirectories::new(
         Maker::Dng {
             newer: newer_version(tree.ifd0()),

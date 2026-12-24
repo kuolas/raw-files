@@ -62,7 +62,8 @@ me, Alvaro Kuolas, who maintains raw-files, as
 
   - `dng-le.dng` and `dng-be.dng` are a small DNG built by
     [`tests/support/dng.rs`](../../tests/support/dng.rs), with previews as
-    pixels and as JPEG beside its raw data and an enhanced image.
+    pixels and as JPEG beside its raw data and an enhanced image. The raw
+    data is a stream of lossless JPEG, whose header opening the file reads.
 
   Beside them are six real files committed in
   [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they
