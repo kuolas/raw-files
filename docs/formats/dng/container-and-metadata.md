@@ -32,9 +32,13 @@ otherwise.
 - **The versions in the files** run from 1.0 to 1.7. The oldest version for
   a reader is 1.4 at most, and 21 files do not give it. **[F]**
 - **The extension is `.DNG`**, and `.TIF` is allowed. [1] (p. 13) **[P]**
+- **GoPro's `.gpr` files are DNG files by their content.** The copy of
+  raw.pixls.us has 17, and two more DNG files under Canon's extensions
+  (941 and 4811). None is in the counts of these pages. raw-files opens
+  each as a DNG. **[F]**
 - **A 64-bit form exists**, for files over 4 GiB. Its header has 43 in place
   of 42, and its offsets and counts take 64 bits. [1] (pp. 18 and 19) **[P]** No
-  public file has it, nor one of mine. **[F]**
+  public file has it, nor one of mine. **[F]** raw-files does not open it yet.
 
 **Two of the 262 public files named `.dng` are JPEG files.** File 3978 is a
 plain one. File 3839 is a JPEG whose Exif segment holds what a DNG's first
@@ -43,7 +47,11 @@ is a JPEG all the same. raw-files opens both as JPEG files. **[F]**
 
 ## 2. The directories
 
-NewSubfileType says what an image directory holds. [1] (p. 20) **[P]**
+NewSubfileType says what an image directory holds. [1] (p. 20) **[P]** It is
+one LONG on every image directory but three files' raw data's. HDRMerge wrote
+those as one SLONG (883, 884 and 885). raw-files reads both. TIFF gives a
+missing one the value 0, and no file leaves it out of an image's directory.
+[2] (p. 36) **[P]** **[F]**
 
 | NewSubfileType | What it holds | Files |
 |---|---|---|
@@ -96,6 +104,37 @@ three smaller copies of it, in JPEG XL. **[F]**
   uncompressed RGB (1043, 1193, 1950 and 2685), and one writes numbers above
   17,000 (667). Three write 4, 2, 0 or a single 12 for uncompressed YCbCr
   (2738, 3552 and 3563). **[F]**
+
+- **A JPEG preview may be missing where its tags put it.** Four files
+  declare one, and the bytes there are none (1421, 3024, 3025 and 4709).
+  **[F]**
+- **Other data can follow the JPEG** inside its declared length. Six files
+  round the length up to a multiple of 512 bytes (1951, 2489, 3204, 7823,
+  7872 and 8041). **[F]**
+
+### What raw-files gives
+
+A preview is a directory with NewSubfileType 1 and a rendered
+PhotometricInterpretation, stored as a JPEG or as uncompressed 8-bit RGB.
+
+| What raw-files gives of the 260 files | Files |
+|---|---|
+| A JPEG preview, some with pixels too | 110 |
+| Pixels alone | 71 |
+| No preview | 79 |
+
+- **A wrong BitsPerSample does not cost the preview.** The five files with
+  one hold exactly three bytes for each pixel, and are sound pictures. All
+  samples of a DNG have one depth, of 8 bits or more. [1] (p. 20) **[P]** So
+  three samples in three bytes are of 8 bits each. raw-files goes by that
+  length, unless the tag states another depth: three equal numbers from 9
+  to 32. **[F]**
+- **Another rendering is no preview.** The specification has a program show
+  one only when asked for it. [1] (p. 20) **[P]** On the two files that have
+  one (6949 and 7273), it is the same picture between black bars. **[F]**
+- **Uncompressed YCbCr and 16-bit grayscale are no previews.** A caller would
+  have to convert them. Six files hold one (2738, 3214, 3215, 3552, 3563 and
+  4272). **[F]**
 
 ## 4. The Exif tags
 

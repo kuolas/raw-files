@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The DNG reader from outside the crate, on small files built in code:
+//! which directory gives the raw size, which previews a file lists, and what
+//! reading its raw data says. Then the real DNG sample files, when they have
+//! been downloaded (see [`support::samples::path`]).
+//!
+//! The expected values of the real files are in files of their own:
+//!
+//! - `samples.rs`: the previews;
+//! - `metadata.rs`: the metadata;
+//! - `entries.rs`: the directories and the counts of their entries;
+//! - `raw.rs`: what the raw data is refused as.
+
+mod entries;
+mod metadata;
+mod raw;
+mod samples;
+#[path = "../support/mod.rs"]
+mod support;
+
+use entries::ENTRIES;
+use metadata::METADATA;
+use raw::RAW;
+use raw_files::{CameraFile, Directory, ErrorKind, Format, PreviewFormat, Size};
+use samples::SAMPLES;
+use support::dng::{DngFile, PREVIEW_SIZE, RAW_SIZE, dng_file};
+use support::samples::{
+    Folder, check, check_entries, check_every, check_metadata, check_raw, check_tables,
+};
+use support::tiff_builder::ORDERS;
+
+#[test]
+fn a_dng_opens_as_one_whatever_its_make() {
+    for order in ORDERS {
+        for make in ["NIKON CORPORATION", "SONY", "HASSELBLAD", "Canon", ""] {
+            let built = dng_file(order, make);
+            let file = CameraFile::from_bytes(&built.bytes).unwrap();
+            assert_eq!(file.format(), Format::Dng, "{order:?} {make}");
+            assert!(file.format().is_raw());
+        }
+    }
+}
+
+#[test]
+fn a_dng_gives_its_previews_its_sizes_and_its_entries() {
+    for order in ORDERS {
+        let DngFile {
+            bytes,
+            pixels,
+            jpeg,
+        } = dng_file(order, "SONY");
+        let file = CameraFile::from_bytes(&bytes).unwrap();
+        // The pixels of IFD0 and the JPEG of the second SubIFD. The enhanced
+        // image, larger than the raw data, is neither a preview nor the raw
+        // data.
+        let given: Vec<_> = file
+            .previews()
+            .iter()
+            .map(|preview| (preview.format(), preview.size(), preview.byte_range().start))
+            .collect();
+        let expected = [
+            (PreviewFormat::Rgb8, size(PREVIEW_SIZE), pixels),
+            (
+                PreviewFormat::Jpeg,
+                Size {
+                    width: 160,
+                    height: 120,
+                },
+                jpeg,
+            ),
+        ];
+        assert_eq!(given, expected, "{order:?}");
+        assert_eq!(file.metadata().raw_size(), Some(size(RAW_SIZE)));
+        assert_eq!(file.metadata().image_size(), Some(size(RAW_SIZE)));
+        assert_eq!(
+            file.entries().directories(),
+            [
+                Directory::Ifd(0),
+                Directory::SubIfd(0),
+                Directory::SubIfd(1),
+                Directory::SubIfd(2),
+            ]
+        );
+    }
+}
+
+/// `(width, height)` as a [`Size`].
+fn size((width, height): (u32, u32)) -> Size {
+    Size { width, height }
+}
+
+#[test]
+fn a_dngs_raw_data_is_refused_by_name_and_costs_nothing_else() {
+    for order in ORDERS {
+        let built = dng_file(order, "SONY");
+        let file = CameraFile::from_bytes(&built.bytes).unwrap();
+        let error = file.read_raw_image().unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Unsupported);
+        assert_eq!(
+            error.to_string(),
+            "the raw data is stored as DNG, which this version does not decode"
+        );
+        let preview = file.largest_preview().unwrap();
+        assert!(file.read_preview(&preview).is_ok());
+    }
+}
+
+#[test]
+fn every_dng_sample_opens_with_the_previews_the_notes_predict() {
+    check_every(
+        SAMPLES,
+        |sample| sample.file,
+        |sample| check(sample, Format::Dng, Folder::Samples),
+    );
+}
+
+#[test]
+fn every_dng_sample_gives_its_metadata() {
+    check_every(
+        METADATA,
+        |expected| expected.file,
+        |expected| check_metadata(expected, Format::Dng, Folder::Samples),
+    );
+}
+
+#[test]
+fn every_dng_samples_raw_data_is_refused() {
+    check_every(RAW, |expected| expected.file, check_raw);
+}
+
+#[test]
+fn every_samples_entries_are_its_directories_with_their_counts() {
+    check_every(ENTRIES, |expected| expected.file, check_entries);
+}
+
+#[test]
+fn the_sample_list_and_every_table_name_the_same_dng_files() {
+    // The list is compiled in, so this runs without any download.
+    let normal =
+        |files: Vec<&'static str>| files.into_iter().map(|file| (file, "normal")).collect();
+    check_tables(
+        "dng",
+        &[
+            (
+                "previews",
+                normal(SAMPLES.iter().map(|row| row.file).collect()),
+            ),
+            (
+                "metadata",
+                normal(METADATA.iter().map(|row| row.file).collect()),
+            ),
+            (
+                "entries",
+                normal(ENTRIES.iter().map(|row| row.file).collect()),
+            ),
+            ("raw data", normal(RAW.iter().map(|row| row.file).collect())),
+        ],
+    );
+}

@@ -131,6 +131,25 @@ pub(super) fn raw_data<R: Read + Seek>(
     }
 }
 
+/// What `ifd`, which the walk reached by `link`, records of the raw data
+/// ([`RawData`]), for a format whose own tags say which IFD holds it, as a
+/// DNG's do. The raw size is its ImageWidth and ImageLength
+/// ([`raw_size`]). `None` when it does not give both.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn raw_data_of<R: Read + Seek>(
+    src: &mut Source<R>,
+    link: Link,
+    ifd: &Ifd,
+) -> Result<Option<RawData>> {
+    match raw_size(src, ifd)? {
+        Some(size) => described(src, link, ifd, size, size).map(Some),
+        None => Ok(None),
+    }
+}
+
 /// What `ifd`, which the walk reached by `link`, records of the raw data,
 /// whose ImageWidth and ImageLength are `stored` and whose raw size is
 /// `size`.

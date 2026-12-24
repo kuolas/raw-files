@@ -1,7 +1,7 @@
 # DNG: test data
 
 Which public DNG files show each layout, and which can be sample files. Back
-to [the DNG overview](README.md). The tests read no DNG sample yet.
+to [the DNG overview](README.md).
 
 ## The files' terms
 
@@ -18,6 +18,28 @@ its own. Among the CC0 ones:
 
 The table below names only CC0 files with no notice of their own. How a
 sample comes in is in [sample-files.md](../sample-files.md).
+
+## The sample files
+
+The tests read seven of the public files, all CC0 with no notice of their
+own. `scripts/fetch-samples.sh dng` downloads them, and the rows of what they
+must give are in [`tests/dng/`](../../../tests/dng/).
+
+| File | What it shows | MiB |
+|---|---|---|
+| 2671 | One directory: a mosaic as lossless JPEG, and no preview | 0.4 |
+| 2649 | A preview in pixels and one as JPEG; the raw data in tiles | 1.7 |
+| 7280 | 8-bit samples with a table, and no preview | 2.1 |
+| 6584 | Linear raw of three samples, with a preview in pixels | 2.6 |
+| 3215 | A big-endian file: linear raw of one sample, beside a 16-bit grayscale thumbnail | 9.2 |
+| 3974 | A first directory that leads to bytes that are none | 15.7 |
+| 2685 | A preview in pixels whose BitsPerSample is 8, 0, 8 | 17.8 |
+
+The metadata in the rows was read with ExifTool 13.68 and exiv2 0.28.9, run on
+each file. The previews and the directories come from a walk of the files
+written apart from raw-files. A small file built in code,
+[`tests/support/dng.rs`](../../../tests/support/dng.rs), has the layout of a
+converted one.
 
 ## The smallest files of each layout
 

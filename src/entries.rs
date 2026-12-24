@@ -3,7 +3,7 @@
 //! The raw view: every entry of every TIFF directory a file holds, as the
 //! file records it, beneath the values raw-files reads from them.
 //!
-//! The NEF, ARW, camera JPEG and TIFF files raw-files reads are built from
+//! The files raw-files reads, camera JPEGs among them, are built from
 //! TIFF directories, each a table of entries: a tag number, a field type, a
 //! count of values and the values themselves, or where they lie. Opening a
 //! file keeps every entry of every directory it walks, as an [`Entry`] of

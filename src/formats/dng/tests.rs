@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use super::*;
+use crate::containers::tiff::tags::{
+    BITS_PER_SAMPLE, COMPRESSION, DNG_BACKWARD_VERSION, DNG_VERSION, IMAGE_LENGTH, IMAGE_WIDTH,
+    MAKE, NEW_SUBFILE_TYPE, PHOTOMETRIC_INTERPRETATION, SAMPLES_PER_PIXEL, STRIP_BYTE_COUNTS,
+    STRIP_OFFSETS,
+};
+use crate::containers::tiff::{Block, walk};
+use crate::error::ErrorKind;
+use crate::formats::testing::{Src, file};
+use crate::geometry::Size;
+use crate::preview::PreviewFormat;
+use crate::testing::{FAR, FailsFar, size};
+use crate::tiff_builder::{ASCII, IfdId, Order, RawValue, TiffBuilder};
+use std::io::Cursor;
+
+/// The PhotometricInterpretation of a mask for a part of the picture.
+const MASK: u16 = 52527;
+/// The same of a depth map.
+const DEPTH: u16 = 51177;
+const MOSAIC: u16 = 32803;
+const LINEAR: u16 = 34892;
+
+/// The role of the directory that `build` describes.
+fn role_of(build: impl FnOnce(&mut TiffBuilder, IfdId)) -> Option<Role> {
+    let (_, tree) = file(build);
+    role(tree.ifd0())
+}
+
+/// The role of a directory with the two tags of a role, each in the form the
+/// files write.
+fn role_by(subfile: u32, photometric: u16) -> Option<Role> {
+    role_of(|builder, ifd| {
+        builder.long(ifd, NEW_SUBFILE_TYPE, &[subfile]).short(
+            ifd,
+            PHOTOMETRIC_INTERPRETATION,
+            &[photometric],
+        );
+    })
+}
+
+#[test]
+fn a_directorys_role_is_what_its_two_tags_say() {
+    for (subfile, photometric, expected) in [
+        (0, MOSAIC, Some(Role::Raw)),
+        (0, LINEAR, Some(Role::Raw)),
+        (1, 1, Some(Role::Preview)),
+        (1, 2, Some(Role::Preview)),
+        (1, 6, Some(Role::Preview)),
+        // A smaller copy of the raw data, in the camera's colors.
+        (1, LINEAR, None),
+        (1, MOSAIC, None),
+        // An enhanced image.
+        (16, LINEAR, None),
+        // Another rendering, to show only on request.
+        (0x1_0001, 6, None),
+        // Masks and depth maps, 5 and 9 of which have bit 0 set as a
+        // preview has.
+        (4, 4, None),
+        (5, 4, None),
+        (8, DEPTH, None),
+        (9, DEPTH, None),
+        (5, 1, None),
+        (9, 1, None),
+        (0x1_0004, MASK, None),
+        // A rendered picture at the full size is not raw data.
+        (0, 2, None),
+    ] {
+        assert_eq!(
+            role_by(subfile, photometric),
+            expected,
+            "NewSubfileType {subfile}, PhotometricInterpretation {photometric}"
+        );
+    }
+}
+
+#[test]
+fn a_missing_new_subfile_type_is_the_full_size() {
+    let with = |photometric| {
+        role_of(|builder, ifd| {
+            builder.short(ifd, PHOTOMETRIC_INTERPRETATION, &[photometric]);
+        })
+    };
+    assert_eq!(with(MOSAIC), Some(Role::Raw));
+    assert_eq!(with(6), None);
+}
+
+#[test]
+fn a_new_subfile_type_of_one_slong_is_read_and_of_another_shape_gives_no_role() {
+    let with = |write: fn(&mut TiffBuilder, IfdId)| {
+        role_of(|builder, ifd| {
+            builder.short(ifd, PHOTOMETRIC_INTERPRETATION, &[MOSAIC]);
+            write(builder, ifd);
+        })
+    };
+    // As HDRMerge writes it.
+    let slong = with(|builder, ifd| {
+        builder.slong(ifd, NEW_SUBFILE_TYPE, &[0]);
+    });
+    assert_eq!(slong, Some(Role::Raw));
+    let refused: [fn(&mut TiffBuilder, IfdId); 4] = [
+        |builder, ifd| {
+            builder.slong(ifd, NEW_SUBFILE_TYPE, &[-1]);
+        },
+        |builder, ifd| {
+            builder.slong(ifd, NEW_SUBFILE_TYPE, &[0, 0]);
+        },
+        |builder, ifd| {
+            builder.short(ifd, NEW_SUBFILE_TYPE, &[0, 0]);
+        },
+        |builder, ifd| {
+            builder.byte(ifd, NEW_SUBFILE_TYPE, &[0]);
+        },
+    ];
+    for (index, write) in refused.into_iter().enumerate() {
+        assert_eq!(with(write), None, "shape {index}");
+    }
+}
+
+/// The version of the specification that the raw data of a DNG takes, with
+/// DNGVersion and DNGBackwardVersion as given, when it is too new.
+fn newer(version: &[u8], backward: Option<&[u8]>) -> Option<[u8; 4]> {
+    let (_, tree) = file(|builder, ifd| {
+        builder.byte(ifd, DNG_VERSION, version);
+        if let Some(backward) = backward {
+            builder.byte(ifd, DNG_BACKWARD_VERSION, backward);
+        }
+    });
+    newer_version(tree.ifd0())
+}
+
+#[test]
+fn only_a_backward_version_above_the_one_followed_is_too_new() {
+    let now = &[1, 7, 1, 0][..];
+    for (version, backward, expected) in [
+        (now, Some(&[1, 4, 0, 0][..]), None),
+        (now, Some(now), None),
+        (now, Some(&[1, 7, 1, 1]), Some([1, 7, 1, 1])),
+        (now, Some(&[1, 8, 0, 0]), Some([1, 8, 0, 0])),
+        // A newer file that an older reader may read.
+        (&[2, 0, 0, 0], Some(&[1, 4, 0, 0]), None),
+        // Without the tag, DNGVersion with its last two numbers zero.
+        (&[1, 7, 9, 9], None, None),
+        (&[1, 8, 3, 1], None, Some([1, 8, 0, 0])),
+        // Five values in each, as file 3214 has them, say nothing, and a
+        // DNGBackwardVersion that says nothing is a missing one.
+        (&[9, 9, 0, 0, 0], Some(&[9, 9, 0, 0, 0]), None),
+        (&[1, 8, 0, 0], Some(&[1, 4, 0, 0, 0]), Some([1, 8, 0, 0])),
+    ] {
+        assert_eq!(
+            newer(version, backward),
+            expected,
+            "{version:?}, {backward:?}"
+        );
+    }
+}
+
+/// Gives `ifd` what describes an image of `size`, of NewSubfileType `subfile`
+/// and PhotometricInterpretation `photometric`.
+fn image(builder: &mut TiffBuilder, ifd: IfdId, subfile: u32, photometric: u16, size: Size) {
+    builder
+        .long(ifd, NEW_SUBFILE_TYPE, &[subfile])
+        .long(ifd, IMAGE_WIDTH, &[size.width])
+        .long(ifd, IMAGE_LENGTH, &[size.height])
+        .short(ifd, PHOTOMETRIC_INTERPRETATION, &[photometric])
+        .short(ifd, COMPRESSION, &[1]);
+}
+
+/// What the reader gives of the DNG in `file`.
+fn parsed((mut src, tree): (Src, Tree)) -> (Src, Parsed) {
+    assert!(claims(&mut src, &tree).unwrap());
+    let parsed = parse(&mut src, &tree, &Limits::default()).unwrap();
+    (src, parsed)
+}
+
+#[test]
+fn the_first_directory_of_raw_data_gives_the_raw_size_whatever_the_others_sizes() {
+    let (_, parsed) = parsed(file(|builder, ifd0| {
+        let (enhanced, first, second) = (builder.ifd(), builder.ifd(), builder.ifd());
+        builder
+            .byte(ifd0, DNG_VERSION, &[1, 4, 0, 0])
+            .subifds(ifd0, &[enhanced, first, second]);
+        image(builder, enhanced, 16, LINEAR, size(400, 300));
+        image(builder, first, 0, MOSAIC, size(40, 30));
+        image(builder, second, 0, MOSAIC, size(80, 60));
+    }));
+    assert_eq!(parsed.metadata.raw_size, Some(size(40, 30)));
+    assert_eq!(parsed.metadata.image_size, Some(size(40, 30)));
+}
+
+#[test]
+fn a_directory_of_raw_data_without_a_size_is_passed_over_for_the_next() {
+    // As the largest raw directory's is found in the other raw formats: a
+    // damaged one does not hide the sound ones of a file with several.
+    let (_, parsed) = parsed(file(|builder, ifd0| {
+        let (damaged, sound) = (builder.ifd(), builder.ifd());
+        builder
+            .byte(ifd0, DNG_VERSION, &[1, 4, 0, 0])
+            .subifds(ifd0, &[damaged, sound]);
+        image(builder, damaged, 0, MOSAIC, size(0, 30));
+        image(builder, sound, 0, MOSAIC, size(80, 60));
+    }));
+    assert_eq!(parsed.metadata.raw_size, Some(size(80, 60)));
+}
+
+#[test]
+fn raw_data_that_takes_a_newer_reader_is_refused_by_its_version_with_or_without_a_directory() {
+    for with_directory in [true, false] {
+        let (mut src, parsed) = parsed(file(|builder, ifd0| {
+            builder
+                .ascii(ifd0, MAKE, "Canon")
+                .byte(ifd0, DNG_VERSION, &[1, 9, 0, 0])
+                .byte(ifd0, DNG_BACKWARD_VERSION, &[1, 8, 0, 0]);
+            if with_directory {
+                image(builder, ifd0, 0, MOSAIC, size(40, 30));
+            }
+        }));
+        assert_eq!(
+            parsed.metadata.camera.recorded_make.as_deref(),
+            Some("Canon")
+        );
+        let raw = parsed.raw.unwrap();
+        let error = raw.read(&mut src, &Limits::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Unsupported);
+        assert_eq!(
+            error.to_string(),
+            "the raw data takes a reader of DNG 1.8.0.0, and this version reads up to DNG 1.7.1.0"
+        );
+    }
+}
+
+#[test]
+fn a_dng_with_no_directory_of_raw_data_opens_and_its_raw_data_is_malformed() {
+    let (mut src, parsed) = parsed(file(|builder, ifd0| {
+        builder.byte(ifd0, DNG_VERSION, &[1, 4, 0, 0]);
+    }));
+    assert_eq!(parsed.metadata.raw_size, None);
+    let raw = parsed.raw.unwrap();
+    let error = raw.read(&mut src, &Limits::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Malformed);
+}
+
+/// The sizes of the previews of a DNG whose IFD0 describes 4 by 2 pixels in
+/// RGB, uncompressed, with `bits` as its BitsPerSample, stored in `length`
+/// bytes.
+fn pixels(bits: &[u16], length: usize) -> Vec<(PreviewFormat, Size)> {
+    let (_, parsed) = parsed(file(|builder, ifd0| {
+        image(builder, ifd0, 1, 2, size(4, 2));
+        let strip = builder.blob(&vec![0x40; length]);
+        builder
+            .byte(ifd0, DNG_VERSION, &[1, 4, 0, 0])
+            .short(ifd0, BITS_PER_SAMPLE, bits)
+            .short(ifd0, SAMPLES_PER_PIXEL, &[3])
+            .long_blob(ifd0, STRIP_OFFSETS, strip)
+            .long_blob_len(ifd0, STRIP_BYTE_COUNTS, strip);
+    }));
+    parsed
+        .previews
+        .iter()
+        .map(|preview| (preview.format(), preview.size()))
+        .collect()
+}
+
+#[test]
+fn the_length_of_the_pixels_stands_for_a_wrong_bits_per_sample() {
+    let preview = [(PreviewFormat::Rgb8, size(4, 2))];
+    // The right one, and the two wrong ones of the files.
+    for bits in [[8, 8, 8], [8, 0, 8], [17249, 28271, 28192]] {
+        assert_eq!(pixels(&bits, 24), preview, "{bits:?}");
+        // Of another length, they are not 3 bytes a pixel.
+        assert_eq!(pixels(&bits, 23), [], "{bits:?}");
+        assert_eq!(pixels(&bits, 48), [], "{bits:?}");
+    }
+    // Another depth, stated as the specification has it, rules them out.
+    for depth in [9, 16, 32] {
+        assert_eq!(pixels(&[depth; 3], 24), [], "{depth}");
+    }
+    // So does another count of values.
+    assert_eq!(pixels(&[8], 24), []);
+    assert_eq!(pixels(&[8; 4], 24), []);
+}
+
+#[test]
+fn a_failure_of_the_reader_is_its_error() {
+    // The Make lies past the block the walk read.
+    let far = u32::try_from(FAR).unwrap();
+    let mut builder = TiffBuilder::new(Order::Little);
+    let ifd0 = builder.ifd();
+    builder.pad_to(FAR + 8);
+    builder
+        .byte(ifd0, DNG_VERSION, &[1, 4, 0, 0])
+        .raw(ifd0, MAKE, ASCII, 8, RawValue::Offset(far));
+    let mut src = Source::new(FailsFar(Cursor::new(builder.build().bytes))).unwrap();
+    let block = Block::file(src.len());
+    let tree = walk(&mut src, &block, &Limits::default()).unwrap();
+    let error = parse(&mut src, &tree, &Limits::default()).err().unwrap();
+    assert_eq!(error.kind(), ErrorKind::Io);
+}

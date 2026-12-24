@@ -60,6 +60,10 @@ me, Alvaro Kuolas, who maintains raw-files, as
     seed stays small. It lets the target reach the TIFF reader, and the
     Nikon MakerNote reader through it.
 
+  - `dng-le.dng` and `dng-be.dng` are a small DNG built by
+    [`tests/support/dng.rs`](../../tests/support/dng.rs), with previews as
+    pixels and as JPEG beside its raw data and an enhanced image.
+
   Beside them are six real files committed in
   [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they
   are:

@@ -337,8 +337,9 @@ Before a release, go through four things.
    - the capabilities and the releases in [docs/ROADMAP.md](docs/ROADMAP.md);
    - the Status sections of the [NEF](docs/formats/nef/README.md#status),
      [ARW](docs/formats/arw/README.md#status),
-     [JPEG](docs/formats/jpeg/README.md#status) and
-     [TIFF](docs/formats/tiff/README.md#status) notes, which say what
+     [JPEG](docs/formats/jpeg/README.md#status),
+     [TIFF](docs/formats/tiff/README.md#status) and
+     [DNG](docs/formats/dng/README.md#status) notes, which say what
      has been checked against sample files.
 3. **The changelog.** Write the release's opening in
    [CHANGELOG.md](CHANGELOG.md), as the conventions under

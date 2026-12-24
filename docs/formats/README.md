@@ -14,8 +14,8 @@ comes from. The code is written from these pages
 - [tiff/](tiff/README.md): the TIFF pictures some cameras write in
   place of a JPEG and editors export, how one is told from a raw file,
   and what raw-files reads from it.
-- [dng/](dng/README.md): Adobe's DNG raw files, which raw-files does not
-  read yet: how they are laid out and what the public ones hold.
+- [dng/](dng/README.md): Adobe's DNG raw files: how they are laid out,
+  what the public ones hold, and what raw-files reads from them.
 
 Each folder's README lists its pages and says where to start.
 

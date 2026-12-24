@@ -226,9 +226,9 @@ fn an_error_from_the_claiming_parse_is_the_result() {
 }
 
 #[test]
-fn a_dng_is_claimed_by_no_format() {
+fn a_dng_is_claimed_by_the_dng_reader_alone_whatever_its_make() {
     let specs = tiff_specs::<Cursor<Vec<u8>>>();
-    for make in ["SONY", "NIKON CORPORATION"] {
+    for make in ["SONY", "NIKON CORPORATION", "HASSELBLAD", "Canon"] {
         // As Adobe's converter writes it: the camera's Make, a DNG
         // version and a private data block far longer than Sony's
         // four-byte pointer.
@@ -239,8 +239,17 @@ fn a_dng_is_claimed_by_no_format() {
                 .byte(ifd, DNG_PRIVATE_DATA, &[0; 32]);
         });
         assert!(is_dng(&tree), "{make}");
-        let found = first_claim(&specs, &mut src, &tree, &Limits::default()).unwrap();
-        assert!(found.is_none(), "{make}");
+        for spec in &specs {
+            let claimed = (spec.claims)(&mut src, &tree).unwrap();
+            assert_eq!(
+                claimed,
+                spec.format == Format::Dng,
+                "{make}: {:?}",
+                spec.format
+            );
+        }
+        let (format, _) = detect(&mut src, &Structure::Tiff(tree), &Limits::default()).unwrap();
+        assert_eq!(format, Format::Dng, "{make}");
     }
 }
 

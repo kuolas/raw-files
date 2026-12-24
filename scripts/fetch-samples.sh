@@ -8,7 +8,7 @@
 #
 #   scripts/fetch-samples.sh                     # every file of the normal tier
 #   scripts/fetch-samples.sh jpeg                # only those of one format:
-#                                                # nef, arw or jpeg
+#                                                # nef, arw, jpeg or dng
 #   RAW_FILES_LARGE=1 scripts/fetch-samples.sh   # the large tier as well
 #
 # A file of the "large" tier, such as the 325 MiB ARQ, is skipped with a

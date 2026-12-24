@@ -42,8 +42,8 @@
 //! a way that cannot be read, such as a code no variant names; either way
 //! the value is `None`, and a damaged value costs only itself.
 //!
-//! NEF, ARW, JPEG and TIFF files give the settings that their standard Exif
-//! tags record: the exposure program, the metering mode, the flash, the white
+//! Files of every format give the settings that their standard Exif tags
+//! record: the exposure program, the metering mode, the flash, the white
 //! balance mode and the kind of fluorescent lamp it was set for, the color
 //! space and exposure bracketing, the directions of contrast, saturation and
 //! sharpness, the scene capture type, custom rendering and gain control. Raw

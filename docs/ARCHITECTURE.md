@@ -23,10 +23,11 @@ down to the values every part shares:
 1. **The handle**: `CameraFile` and `Options`, in `src/camera_file.rs` and
    `src/options.rs`. A caller opens a file through them.
 2. **The format readers**, in `src/formats/`. Each claims the files of
-   its format, finds their previews and reads their metadata. NEF, ARW,
-   JPEG and TIFF share the preview finder and the reader of the standard
-   tags. NEF and ARW, the raw formats, share `parse_tiff`; JPEG and TIFF,
-   the picture formats, share `picture.rs`. The readers of the
+   its format, finds their previews and reads their metadata. All of them
+   share the preview finder and the reader of the standard tags. NEF and
+   ARW, the raw formats of a camera maker, share `parse_tiff`; JPEG and
+   TIFF, the picture formats, share `picture.rs`. DNG, whose tags say what
+   each directory holds, has steps of its own. The readers of the
    MakerNote, where each maker records data of its own, are in
    `makernote/`, one per maker, each with the same entry points. The
    ciphers of the records a maker hides are beside its reader, in
@@ -111,9 +112,9 @@ through a re-export. A cell may leave out:
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/formats.rs` | The format table, one list per container; detection, where the first format that claims a file reads it into a `Parsed`; `is_picture`, which tells a TIFF picture from a raw file; `parse_tiff`, the steps every TIFF-based format takes; and the reads of the XMP packet and the IIM block a file embeds, the latter through Photoshop's resources where a file keeps it there. | `containers`, `io`, `format`, `preview`, `metadata`, `entries`, `limits`, `error`, `xmp`, `iim`, `makernote.rs` (for `Reader`, `Picture` and `add_entries_of`), `makernote/points.rs`, `standard_tags`, `preview_finder`, `raw_decoder` |
-| `src/formats/preview_finder.rs` | The preview finder the TIFF-based formats and the JPEG format share: which IFDs hold JPEG previews, each checked and measured from its own frame header; which hold previews of pixels, uncompressed 8-bit RGB with each pixel's samples together, in one run of strips; and whether an IFD describes a picture, as a camera or an editor stores one in the first IFD. | `containers`, `io`, `preview`, `orientation`, `error`, `geometry`, `limits` |
-| `src/formats/raw_decoder.rs` | The decoder of raw data: `RawDirectories`, what the handle keeps from opening to read it, the Nikon MakerNote and its key or the place of Sony's encrypted directory included; `Layout`, one variant for each row of the format notes' tables, one for all the packed data that is decoded, one for such data in two fields and one for a small raw of Nikon's that is decoded; `read`, which asks the maker's table for the layout, calls its decoder, puts right the pattern two bodies record wrong, adds the levels, recorded or measured, the gains and the picture's place, and refuses a layout the crate does not decode by its name; and the buffers held to the cap and the count of damage that the decoders share. | `nef/raw_layout.rs`, `nef/raw_pattern.rs`, `arw/raw_layout.rs`, `arw/raw_levels.rs`, `arw/encrypted_ifd.rs`, `makernote/sony.rs`, the files of `raw_decoder/`, `metadata`, `makernote.rs` (for `Cipher`), `makernote/nikon/block.rs`, `makernote/nikon/cipher.rs` (for the key), `makernote/nikon/compression_block.rs` (for how the data is compressed) and `makernote/nikon/raw_levels.rs`, `entries` (for `Lookup`), `raw_image` and the files of `raw_image/`, `containers`, `geometry`, `io`, `limits`, `value_error`, `error` |
+| `src/formats.rs` | The format table, one list per container; detection, where the first format that claims a file reads it into a `Parsed`; `is_picture`, which tells a TIFF picture from a raw file; `parse_tiff`, the steps the raw formats of a camera maker take; and the reads of the XMP packet and the IIM block a file embeds, the latter through Photoshop's resources where a file keeps it there. | `containers`, `io`, `format`, `preview`, `metadata`, `entries`, `limits`, `error`, `xmp`, `iim`, `makernote.rs` (for `Reader`, `Picture` and `add_entries_of`), `makernote/points.rs`, `standard_tags`, `preview_finder`, `raw_decoder` |
+| `src/formats/preview_finder.rs` | The preview finder the TIFF-based formats and the JPEG format share: which IFDs hold JPEG previews, each checked and measured from its own frame header; which hold previews of pixels, uncompressed 8-bit RGB with each pixel's samples together, in one run of strips, with a wrong BitsPerSample allowed in a DNG; and whether an IFD describes a picture, as a camera or an editor stores one in the first IFD. | `containers`, `io`, `preview`, `orientation`, `error`, `geometry`, `limits` |
+| `src/formats/raw_decoder.rs` | The decoder of raw data: `RawDirectories`, what the handle keeps from opening to read it, the Nikon MakerNote and its key or the place of Sony's encrypted directory included; `Layout`, one variant for each row of the format notes' tables, one for all the packed data that is decoded, one for such data in two fields and one for a small raw of Nikon's that is decoded; `read`, which asks the maker's table for the layout, calls its decoder, puts right the pattern two bodies record wrong, adds the levels, recorded or measured, the gains and the picture's place, and refuses a layout the crate does not decode by its name; and the buffers held to the cap and the count of damage that the decoders share. | `nef/raw_layout.rs`, `nef/raw_pattern.rs`, `dng.rs` (for the version it refuses), `arw/raw_layout.rs`, `arw/raw_levels.rs`, `arw/encrypted_ifd.rs`, `makernote/sony.rs`, the files of `raw_decoder/`, `metadata`, `makernote.rs` (for `Cipher`), `makernote/nikon/block.rs`, `makernote/nikon/cipher.rs` (for the key), `makernote/nikon/compression_block.rs` (for how the data is compressed) and `makernote/nikon/raw_levels.rs`, `entries` (for `Lookup`), `raw_image` and the files of `raw_image/`, `containers`, `geometry`, `io`, `limits`, `value_error`, `error` |
 | `src/formats/raw_decoder/strips.rs` | Where raw data stored in strips or in tiles lies: the place and length of each, checked against the file, and the checks that strips hold whole rows and that all together take no more bytes than the file. | `raw_decoder.rs` (for `RawDirectory`), `containers`, `io`, `error` |
 | `src/formats/raw_decoder/pattern.rs` | The color filter array's pattern, from the raw directory's CFARepeatPatternDim and CFAPattern. | `raw_decoder.rs` (for `RawDirectory`), `raw_image/cfa_pattern.rs`, `containers`, `geometry`, `io`, `error` |
 | `src/formats/raw_decoder/bits.rs` | The bits of a strip, the most significant first, read in pieces, with its end never hidden. | `raw_decoder/strips.rs` (for `Strip`), `io`, `error` |
@@ -137,7 +138,7 @@ through a re-export. A cell may leave out:
 | `src/formats/standard_tags/exposure.rs` | The exposure, from the Exif IFD: the ISO, the exposure time, the f-number, the focal length, also in 35 mm terms, the exposure bias and the subject distance. | `standard_tags.rs` (for the rules), `containers`, `error`, `io`, `metadata/exposure.rs`, `rational` |
 | `src/formats/standard_tags/lens.rs` | The lens, from the Exif IFD: its make, its model, unless it is made of dashes alone, its serial number and its range. | `standard_tags.rs` (for the rules and the text rule), `containers`, `error`, `io`, `metadata/lens.rs`, `rational` |
 | `src/formats/standard_tags/location.rs` | Where the picture was taken, from the GPS IFD: the position, the altitude, the GPS time, the image direction and the map datum. | `standard_tags.rs` (for the rules and the text rule), `containers`, `datetime`, `error`, `io`, `metadata/location.rs` |
-| `src/formats/standard_tags/raw_data.rs` | Which IFD the raw data's is, and what it records: the raw size, the default crop, the bit depth and how the data is stored; `RawSize`, a format's own rule for the raw size; and `crop`, the one test for every crop a file records. | `standard_tags.rs` (for the rules and `RawStorage`), `containers`, `error`, `geometry`, `io`, `preview_finder` (for `is_raw` and `is_reduced_copy`), `raw_decoder` (for `RawDirectory` and the rule of SonyRawFileType), `rational` |
+| `src/formats/standard_tags/raw_data.rs` | Which IFD the raw data's is, unless the format chose it, and what it records: the raw size, the default crop, the bit depth and how the data is stored; `RawSize`, a format's own rule for the raw size; and `crop`, the one test for every crop a file records. | `standard_tags.rs` (for the rules and `RawStorage`), `containers`, `error`, `geometry`, `io`, `preview_finder` (for `is_raw` and `is_reduced_copy`), `raw_decoder` (for `RawDirectory` and the rule of SonyRawFileType), `rational` |
 | `src/formats/standard_tags/settings.rs` | The camera settings Exif records, from the Exif IFD: the exposure program, the metering mode, the flash, the white balance mode and its fluorescent lamp, exposure bracketing, contrast, saturation, sharpness, the scene capture type, custom rendering and gain control; and the color space, with the Interoperability IFD's InteropIndex. | `standard_tags.rs` (for the rules and the text rule), `containers`, `error`, `io`, `metadata/camera_settings.rs` and the files of `metadata/camera_settings/` |
 | `src/formats/standard_tags/testing.rs` | Tests only: the file of a Z 9 and what it gives, the values too long to read, and the readers of files built in code, that the unit tests of several files of the standard tags' reader share. | `standard_tags.rs` (for `read` and `Standard`), `containers`, `datetime`, `io`, `limits`, `metadata`, `metadata/camera.rs`, `metadata/camera_settings.rs` and the files of `metadata/camera_settings/`, `metadata/exposure.rs`, `metadata/lens.rs`, `orientation`, `rational`, `testing`, `tests/support` |
 | `src/formats/standard_tags/times.rs` | The capture time and the digitized time, from the Exif IFD: each from its own date and time, fraction of a second and offset from UTC. | `standard_tags.rs` (for the rules), `containers`, `datetime`, `error`, `io` |
@@ -181,6 +182,7 @@ through a re-export. A cell may leave out:
 | `src/formats/arw/keystream.rs` | The keystream Sony encrypts that directory with, computed from its rule. | nothing |
 | `src/formats/arw/raw_levels.rs` | The levels and the white balance's gains a Sony file records, read when the raw data is and set on its mosaic: the white level from the raw directory, the rest from the encrypted one, with the one rule that puts a level on the samples' scale. | `arw/encrypted_ifd.rs`, `raw_decoder/gains.rs`, `raw_decoder/sony_blocks/curve.rs`, `raw_image/black_levels.rs`, `raw_image/mosaic.rs`, `containers`, `geometry`, `io`, `limits`, `error` |
 | `src/formats/jpeg.rs` | The JPEG reader: its claim by the first frame header, and its parse of the Exif segment, MakerNote, XMP packet, IIM block, previews and entries. | `picture` (for the MakerNote and the metadata), `makernote.rs` (for `Cipher`), `standard_tags`, `preview_finder`, `containers`, `io`, `format`, `preview`, `entries`, `geometry`, `orientation`, `limits`, `error` |
+| `src/formats/dng.rs` | The DNG reader: its claim of a file that holds DNGVersion; the role of each directory, raw data or preview, by the specification's two tags; its parse of the previews, the standard tags and the entries, with the sizes of the first directory of raw data that gives its width and height; and whether the raw data takes a reader of a newer version of the specification. | `formats.rs` (for `is_dng`), `preview_finder`, `standard_tags`, `raw_decoder` (for `Maker` and `RawDirectories`), `makernote.rs` (for `Cipher`), `containers`, `io`, `format`, `entries`, `limits`, `error` |
 | `src/formats/tiff.rs` | The TIFF reader: its claim of a TIFF picture by `is_picture`, whatever its Make, and its parse of the MakerNote, standard tags, XMP packet, IIM block, previews and entries, the picture's size its first IFD's, and the picture and the thumbnail as previews of pixels when they are uncompressed 8-bit RGB. | `formats.rs` (for `is_picture` and the XMP and IIM reads), `picture` (for the MakerNote and the metadata), `makernote.rs` (for `Cipher`), `standard_tags`, `preview_finder`, `containers`, `io`, `format`, `entries`, `limits`, `error` |
 | `src/formats/picture.rs` | What the picture formats, JPEG and TIFF, share: the MakerNote read by the reader of the maker IFD0's Make names, the list of makers whose MakerNote they read, one line each, and the metadata of a file whose pixels are the picture, with its own size, no raw values, and the focus points kept only when their frame has its shape. | `makernote.rs` (for `Reader`, `Picture` and `Cipher`), `makernote/nikon.rs`, `makernote/sony.rs`, `formats.rs` (for `make_starts_with`), `standard_tags` (for `Standard`), `preview_finder` (for `Candidate`), `containers`, `io`, `metadata`, `metadata/camera_settings.rs` (for `CameraSettings`, to clear the raw values), `entries`, `geometry`, `limits`, `error` |
 
@@ -268,7 +270,7 @@ through a re-export. A cell may leave out:
 | `src/datasets.rs` | `datasets`: the keys of the IIM datasets raw-files reads, the one that declares the character set and those of IPTC Core, one constant each, under the name IIM 4.2 gives it. | `iim` (for `IimKey`) |
 | `src/iptc_core.rs` | `IptcCore`, `CreatorContactInfo`, `LanguageAlternative` and its iterator: the IPTC Photo Metadata Standard's Core properties under the IPTC's names, from one source, each built through `with_…` methods. | `datetime` |
 | `src/namespaces.rs` | `namespaces`: the URIs of the XMP namespaces of the rating, the label, IPTC Core and the qualifiers `xml:lang` and `rdf:type`, one constant each, cited to its standard. | — |
-| `src/format.rs` | `Format`: the camera file formats the library reads, NEF, ARW, JPEG and TIFF, with their names, extensions and whether each holds raw data. | — |
+| `src/format.rs` | `Format`: the camera file formats the library reads, NEF, ARW, JPEG, TIFF and DNG, with their names, extensions and whether each holds raw data. | — |
 
 ### The tests
 
@@ -283,6 +285,7 @@ through a re-export. A cell may leave out:
 | `tests/support/jpeg_files.rs` | Whole JPEG files: plain, Exif, padded, and Nikon and Sony camera layouts with their MakerNotes, for the JPEG reader's, robustness and fuzz-seed tests. | `tests/support/jpeg_builder.rs`, `tests/support/jpeg_stub.rs`, `tests/support/tiff_builder.rs`, `tests/support/nef.rs`, `tests/support/arw.rs` |
 | `tests/support/nef.rs` | For the integration tests: files laid out like the NEF files of a Z 9, D300, Z6III and D1H, and the Nikon MakerNote builder. | `tests/support/tiff_builder.rs`, `tests/support/jpeg_stub.rs` |
 | `tests/support/nikon_tiff.rs` | For the integration tests: a Nikon camera's TIFF picture, the Exif standard's sample with a Nikon MakerNote that holds a small JPEG, an AFInfo2 and JPEG settings, for the TIFF reader's and fuzz-seed tests. | `tests/support/tiff_picture.rs`, `tests/support/nef.rs`, `tests/support/jpeg_stub.rs`, `tests/support/tiff_builder.rs` |
+| `tests/support/dng.rs` | For the integration tests: a small DNG laid out as Adobe's converter lays one out, with a preview of pixels, a JPEG one, raw data and a larger enhanced image. | `tests/support/tiff_builder.rs`, `tests/support/jpeg_stub.rs` |
 | `tests/support/arw.rs` | For the integration tests: files laid out like each generation of Sony's RAW family, ARW 4 to the A100's ARW 1.0, with stub JPEGs. | `tests/support/tiff_builder.rs`, `tests/support/jpeg_stub.rs` |
 | `tests/support/nikon_codes.rs` | For the integration tests: an encoder of Nikon's compressed raw data, with a list of the codes of its own, and the MakerNote block that goes with the data. | `tests/support/tiff_builder.rs` |
 | `tests/support/lossless_jpeg.rs` | A writer of lossless JPEG streams, a bit at a time, and the samples each of Sony's tiles codes of an image, for unit and integration tests. | — (`std` only) |
@@ -321,6 +324,11 @@ through a re-export. A cell may leave out:
 | `tests/jpeg/samples.rs` | Tests only: the previews that each downloaded JPEG sample must give. | the library, `tests/support` |
 | `tests/jpeg/metadata.rs` | Tests only: the metadata that each downloaded JPEG sample must give. | the library, `tests/support` |
 | `tests/jpeg/entries.rs` | Tests only: the directories of each downloaded JPEG sample, with how many of each one's entries are listed and left out. | `tests/support` |
+| `tests/dng/main.rs` | Tests only: the DNG reader from outside the crate, on a file built in code and on the downloaded DNG samples. | the other files of `tests/dng/`, `tests/support`, the downloaded samples |
+| `tests/dng/samples.rs` | Tests only: the previews that each downloaded DNG sample must give. | the library, `tests/support` |
+| `tests/dng/metadata.rs` | Tests only: the metadata that each downloaded DNG sample must give. | the library, `tests/support` |
+| `tests/dng/entries.rs` | Tests only: the directories of each downloaded DNG sample, with how many of each one's entries are listed and left out. | `tests/support` |
+| `tests/dng/raw.rs` | Tests only: what the raw data of each downloaded DNG sample is refused as. | `tests/support` |
 | `tests/tiff.rs` | Tests only: the TIFF reader from outside the crate, on TIFF pictures built in code: the format, the picture's size and no raw size under any Make, the standard tags, the XMP packet, and a Nikon MakerNote's JPEG, focus point and entries. | `tests/support` |
 | `tests/nikon_huffman.rs` | Tests only: reading Nikon's compressed raw data through the public API, on tiny files built in code: every code, each form of the curve, the split row, data that ends anywhere, and a MakerNote block that is cut short, contradicts itself or is of a kind no file shows. | `tests/support` |
 | `tests/packed.rs` | Tests only: reading packed samples of 12 and 14 bits through the public API, on tiny files built in code: every form, widths that do not fill its groups, long rows, strips and padding, and the files that are refused or malformed. | `tests/support` |
@@ -386,7 +394,8 @@ raw data's IFD too, so that a later read of the raw data walks nothing
 again. A file of neither container, or one that no format claims, is
 `UnknownFormat`.
 
-The TIFF container's list holds NEF, ARW and TIFF. Each claim asks
+The TIFF container's list holds NEF, ARW, TIFF and DNG. DNG claims a
+file whose first IFD holds DNGVersion. Every other claim asks
 `is_picture`, which tells a TIFF picture from a raw file by what the
 IFDs describe. TIFF claims a picture, whatever its Make. NEF and ARW
 claim only a file that is neither a picture nor a DNG, and whose first
@@ -403,7 +412,13 @@ reader finds the previews with `preview_finder`:
 
 It reads the standard tags with `standard_tags`. It reads the MakerNote
 with its maker's reader: Nikon's for a NEF, Sony's for an ARW, and for
-a TIFF picture the one IFD0's Make names.
+a TIFF picture the one IFD0's Make names. It reads none of a DNG's.
+
+A DNG's two role tags, NewSubfileType and PhotometricInterpretation, say
+which IFD holds a preview and which the raw data, so `dng.rs` goes by them
+and not by the finder's other signs. It hands the finder the preview IFDs,
+and the standard tags' reader the IFDs of raw data, in order, of which it takes
+the first that gives a width and a height.
 
 The JPEG container's list holds one format, JPEG. Its reader walks the
 TIFF structure of the file's Exif segment, inside that segment. It
@@ -421,7 +436,7 @@ the directories it kept to `raw_decoder`. For a DSLR-A100's file, which has no
 raw directory, it kept what `arw/dslr_a100.rs` read in its place, and the data
 is decoded from that. For any other, `raw_decoder` asks the maker's table
 (`nef/raw_layout.rs` or `arw/raw_layout.rs`) how the samples are laid
-out. A layout the crate decodes has a decoder of its own in
+out. A DNG's is refused, whatever its layout. A layout the crate decodes has a decoder of its own in
 `raw_decoder/`, which reads the data and builds a `RawImage`. Any other
 is refused as `Unsupported`. A mosaic then takes the levels and the gains
 its file records. A Nikon file's are in the MakerNote

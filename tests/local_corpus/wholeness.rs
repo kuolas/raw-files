@@ -62,7 +62,7 @@ fn ends_early(bytes: &[u8], format: Format) -> bool {
 /// are a whole JPEG: `expected_len` bytes long, as the preview says,
 /// starting with the start marker `FF D8 FF`, and holding the end marker
 /// `FF D9` with nothing after its last one but padding, or, in a file that
-/// opened as JPEG, with other data after it, or, in a NEF file's preview
+/// opened as JPEG or as DNG, with other data after it, or, in a NEF file's preview
 /// of the shape [`ends_early`] accepts, with leftovers after it.
 ///
 /// A file that opened as JPEG must also hold its own image's end marker,
@@ -92,8 +92,11 @@ fn ends_early(bytes: &[u8], format: Format) -> bool {
 /// Since that preview is the whole file, other data after its last end
 /// marker, such as a record a website appends to the files it serves,
 /// belongs to the file, not to a range the reader chose: it is counted
-/// apart, not as a failure. In a RAW file's preview, other data is a
-/// failure, unless the preview has the shape the D600 and the D3200
+/// apart, not as a failure. So is other data in a DNG's preview that holds
+/// its own image's end marker. Some writers declare a length rounded up to a
+/// multiple of 512 bytes, and leave other data at its end: six public files
+/// do, with up to 1,110 bytes after the largest preview's image. In another
+/// RAW file's preview, other data is a failure, unless the preview has the shape the D600 and the D3200
 /// write, which [`ends_early`] judges: then the preview ends early, which
 /// is counted apart too.
 pub(crate) fn wholeness(bytes: &[u8], expected_len: u64, format: Format) -> Wholeness {
@@ -114,7 +117,7 @@ pub(crate) fn wholeness(bytes: &[u8], expected_len: u64, format: Format) -> Whol
     let after_end = &bytes[end_marker + 2..];
     if after_end.iter().all(|&byte| is_padding(byte)) {
         Wholeness::Whole
-    } else if jpeg_file {
+    } else if jpeg_file || (format == Format::Dng && main_image_end(bytes).is_some()) {
         Wholeness::OtherDataAfterEnd
     } else if ends_early(bytes, format) {
         Wholeness::EndsEarly
@@ -397,4 +400,19 @@ fn the_leftovers_are_measured_from_the_images_own_end_marker() {
             "{count} bytes after the end"
         );
     }
+}
+
+#[test]
+fn a_dng_preview_with_data_after_its_end_is_counted_apart_and_a_cut_one_fails() {
+    let mut bytes = jpeg_file(SCAN);
+    bytes.extend(leftovers(406));
+    assert_eq!(
+        wholeness_of(&bytes, Format::Dng),
+        Wholeness::OtherDataAfterEnd
+    );
+    // Cut inside its scan, the image has no end marker of its own.
+    let mut cut = jpeg_file(SCAN);
+    cut.truncate(cut.len() - 2);
+    cut.extend(leftovers(406));
+    assert_eq!(wholeness_of(&cut, Format::Dng), Wholeness::NotWhole);
 }

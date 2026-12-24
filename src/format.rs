@@ -29,10 +29,12 @@ use std::fmt;
 /// assert_eq!(Format::from_extension("sr2"), Some(Format::Arw));
 /// assert_eq!(Format::from_extension("jpg"), Some(Format::Jpeg));
 /// assert_eq!(Format::from_extension("TIF"), Some(Format::Tiff));
+/// assert_eq!(Format::from_extension("dng"), Some(Format::Dng));
 /// assert_eq!(Format::Nef.to_string(), "Nikon NEF");
 /// assert_eq!(Format::Arw.to_string(), "Sony ARW");
 /// assert_eq!(Format::Jpeg.to_string(), "JPEG");
 /// assert_eq!(Format::Tiff.to_string(), "TIFF");
+/// assert_eq!(Format::Dng.to_string(), "DNG");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
@@ -40,8 +42,9 @@ pub enum Format {
     /// Nikon NEF, including the NRW files of Coolpix cameras: a TIFF file
     /// whose first directory's Make names Nikon.
     ///
-    /// Two kinds of TIFF file with that Make are not NEF files: a DNG,
-    /// and a TIFF picture ([`Tiff`](Self::Tiff)), whose first directory
+    /// Two kinds of TIFF file with that Make are not NEF files: a DNG
+    /// ([`Dng`](Self::Dng)), and a TIFF picture ([`Tiff`](Self::Tiff)),
+    /// whose first directory
     /// holds the picture itself, where a NEF's holds a small copy. Nor is
     /// a file whose first directory is stored in tiles, as no NEF's is.
     Nef,
@@ -110,6 +113,45 @@ pub enum Format {
     /// Its focus point comes from the MakerNote, as a JPEG's does, and is
     /// given only when its frame has the picture's shape.
     Tiff,
+    /// DNG: Adobe's Digital Negative, a raw format with a published
+    /// specification. Cameras, phones, drones and scanners write it, and
+    /// converters write it from other makers' raw files. It is a TIFF file
+    /// whose first directory holds DNGVersion, whatever its Make.
+    ///
+    /// raw-files does not decode its raw data yet.
+    /// [`CameraFile::read_raw_image`](crate::CameraFile::read_raw_image)
+    /// gives an error of kind
+    /// [`Unsupported`](crate::ErrorKind::Unsupported). The previews, the
+    /// metadata and the entries read.
+    ///
+    /// Its previews are the JPEGs it holds, and the ones it stores as
+    /// uncompressed 8-bit RGB pixels
+    /// ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)). Many files
+    /// hold none. These are no previews:
+    ///
+    /// - a smaller copy of the raw data, which holds the camera's own colors;
+    /// - a picture stored as uncompressed YCbCr or 16-bit grayscale;
+    /// - another rendering of the picture, which the specification has a
+    ///   program show only when asked for it.
+    ///
+    /// Its metadata is what its standard tags record. Its raw size is that of
+    /// the first directory that says it holds the raw data at its full size
+    /// and gives its width and height. These are not read yet:
+    ///
+    /// - Exif's tags that a file keeps in its first directory and not in an
+    ///   Exif directory, so such a file gives no exposure and no capture time;
+    /// - the default crop where it is written in fractions of another
+    ///   denominator than 1, so the image size is then the raw size;
+    /// - the XMP packet, the IPTC block and the MakerNote, so a DNG gives no
+    ///   focus point.
+    ///
+    /// A file in the 64-bit form that the specification has for files over
+    /// 4 GiB does not open yet.
+    ///
+    /// A JPEG file named `.dng`, as some phones write, is of the format
+    /// [`Jpeg`](Self::Jpeg). A GPR file, GoPro's raw file, is a DNG by its
+    /// content, though its extension `gpr` names no format.
+    Dng,
 }
 
 impl Format {
@@ -119,7 +161,13 @@ impl Format {
     /// the file's container, TIFF or JPEG, can hold.
     #[must_use]
     pub fn all() -> &'static [Format] {
-        &[Format::Nef, Format::Arw, Format::Jpeg, Format::Tiff]
+        &[
+            Format::Nef,
+            Format::Arw,
+            Format::Jpeg,
+            Format::Tiff,
+            Format::Dng,
+        ]
     }
 
     /// The name of the format as a person would say it, for example in a
@@ -131,6 +179,7 @@ impl Format {
             Format::Arw => "Sony ARW",
             Format::Jpeg => "JPEG",
             Format::Tiff => "TIFF",
+            Format::Dng => "DNG",
         }
     }
 
@@ -143,17 +192,18 @@ impl Format {
             Format::Arw => &["arw", "srf", "sr2", "arq"],
             Format::Jpeg => &["jpg", "jpeg"],
             Format::Tiff => &["tif", "tiff"],
+            Format::Dng => &["dng"],
         }
     }
 
-    /// Whether files of this format hold a camera's raw sensor data, as NEF
-    /// and ARW files do and JPEG and TIFF files do not.
+    /// Whether files of this format hold a camera's raw sensor data, as NEF,
+    /// ARW and DNG files do and JPEG and TIFF files do not.
     ///
     /// A program that treats raw files and other images apart, such as a
     /// browser that pairs a raw file with the JPEG of the same shot, can ask
     /// this instead of matching every variant of this `#[non_exhaustive]`
     /// enum, which may gain formats that hold no raw data. It is `true` for
-    /// NEF and ARW, and `false` for JPEG and TIFF. It says nothing of the
+    /// NEF, ARW and DNG, and `false` for JPEG and TIFF. It says nothing of the
     /// container or of the codecs that compress the data: a NEF and a TIFF
     /// picture are both TIFF files.
     ///
@@ -173,7 +223,7 @@ impl Format {
         // No wildcard arm: a format added later has to say here whether it
         // holds raw data.
         match self {
-            Format::Nef | Format::Arw => true,
+            Format::Nef | Format::Arw | Format::Dng => true,
             Format::Jpeg | Format::Tiff => false,
         }
     }

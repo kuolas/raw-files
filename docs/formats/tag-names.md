@@ -133,7 +133,9 @@ the one a tag's definition gives.
   (`Entries::skipped_directories`). A PhotometricInterpretation or
   NewSubfileType of another shape leaves what its IFD holds unknown, so
   the IFD gives no preview and no raw size, unless another tag says it
-  is raw data.
+  is raw data. In a DNG alone, NewSubfileType is also read as one SLONG,
+  which three files write
+  ([the DNG notes](dng/container-and-metadata.md#2-the-directories)).
 - **The test for a TIFF picture reads five more the same way**:
   ImageWidth, ImageLength and SamplesPerPixel in the first IFD, and
   PixelXDimension and PixelYDimension in the Exif IFD. A missing

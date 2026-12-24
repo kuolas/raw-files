@@ -11,7 +11,7 @@
 //!   its maker records elsewhere about how the data is stored.
 //! - Each maker's table tells how the data is laid out, by the directory's
 //!   tags and the size of the data: [`nef::raw_layout`] and
-//!   [`arw::raw_layout`]. A table gives a [`Layout`], one for each row of
+//!   [`arw::raw_layout`]. A DNG's raw data is refused, whatever its layout. A table gives a [`Layout`], one for each row of
 //!   the format notes, whether or not the crate decodes it.
 //! - [`RawDirectories::read`] matches on the layout once. Each layout the
 //!   crate decodes has an arm of its own, which calls its decoder:
@@ -64,7 +64,7 @@ use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
 use super::makernote::nikon::compression_block::CompressionBlock;
 use super::makernote::{Cipher, nikon, sony};
-use super::{arw, nef};
+use super::{arw, dng, nef};
 use crate::containers::tiff::tags::SUB_IFDS;
 use crate::containers::tiff::{Held, Ifd, Link, Tree};
 use crate::entries::Lookup;
@@ -155,6 +155,14 @@ pub(super) enum Maker {
         /// `None` when the file has none: an SRF file or a DSLR-A100's.
         encrypted: Option<EncryptedIfd>,
     },
+    /// None: the file is a DNG, whose own tags say all its raw data needs,
+    /// whatever the camera.
+    Dng {
+        /// The version of the DNG specification that reading the raw data
+        /// takes, when it is newer than the one raw-files follows
+        /// ([`dng::newer_version`]).
+        newer: Option<[u8; 4]>,
+    },
 }
 
 impl Maker {
@@ -207,7 +215,7 @@ impl Maker {
                 makernote: Lookup::Found(makernote),
                 key,
             } => makernote.set_levels(src, *key, model, mosaic),
-            Self::Nikon { .. } => Ok(()),
+            Self::Nikon { .. } | Self::Dng { .. } => Ok(()),
             Self::Sony { encrypted } => {
                 arw::raw_levels::set_levels(src, &raw.ifd, *encrypted, curve, limits, mosaic)
             }
@@ -361,7 +369,8 @@ impl RawDirectories {
     /// # Errors
     ///
     /// - `Unsupported` when its layout is not decoded, with a message that
-    ///   names the layout;
+    ///   names the layout, or when a DNG takes a reader of a newer version of
+    ///   its specification, with a message that names the version;
     /// - `Malformed` when the file has no raw directory, or when the
     ///   directory contradicts itself or the file;
     /// - `LimitExceeded` when a cap stopped the walk before the raw
@@ -376,6 +385,14 @@ impl RawDirectories {
         src: &mut Source<R>,
         limits: &Limits,
     ) -> Result<RawImage> {
+        // Before the directory: a newer version may describe its raw data in
+        // a way that raw-files does not find.
+        if let Maker::Dng {
+            newer: Some(version),
+        } = self.maker
+        {
+            return Err(dng::too_new(version));
+        }
         let raw = self.raw.as_ref().map_err(|missing| missing.error())?;
         let mut image = match raw {
             RawData::Directory(raw) => self.read_directory(src, raw, limits)?,
@@ -412,6 +429,7 @@ impl RawDirectories {
         let layout = match &self.maker {
             Maker::Nikon { .. } => nef::raw_layout::layout(src, raw, self.model.as_deref())?,
             Maker::Sony { .. } => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
+            Maker::Dng { .. } => Layout::Dng,
         };
         let mut curve = None;
         // An arm for each layout the crate decodes, before the last.
@@ -568,9 +586,10 @@ impl Damage {
 }
 
 /// How a file lays its raw samples out: one for each row of the tables in the
-/// format notes, and five more. One is for all the packed data that is
+/// format notes, and six more. One is for all the packed data that is
 /// decoded, one for such data in two fields, one for Nikon's small raw where
-/// it is, and two for data that fits no row, or more than one.
+/// it is, one for all the raw data of a DNG, and two for data that fits no row,
+/// or more than one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Layout {
     /// One sample to each 16-bit word.
@@ -620,6 +639,8 @@ pub(super) enum Layout {
     SonyBlocks,
     /// The coded differences of the first ARW files, by columns.
     SonyArw1,
+    /// The raw data of a DNG, in any of its layouts.
+    Dng,
     /// Data whose size fits more than one row of the table.
     Several,
     /// Data that fits no row of the table.
@@ -651,6 +672,7 @@ impl Layout {
             Self::SonyEncrypted => "encrypted, as in SRF files",
             Self::SonyBlocks => "compressed in Sony's blocks of 16 samples",
             Self::SonyArw1 => "compressed as in the first ARW files",
+            Self::Dng => "stored as DNG",
             Self::Several => "of a size that fits more than one known layout",
             Self::Unknown => "in a layout raw-files does not know",
         }

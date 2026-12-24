@@ -91,7 +91,7 @@ const SEQUENTIAL_CFA: u32 = 32892;
 /// from the DNG specification): every color at every pixel, after the
 /// color filter array is undone, or a monochrome sensor's one sample, as
 /// the Pentax K-3 Mark III Monochrome's PEF holds its raw data.
-const LINEAR_RAW: u32 = 34892;
+pub(super) const LINEAR_RAW: u32 = 34892;
 
 /// The widest sample a preview has: a JPEG preview holds 8-bit samples,
 /// and raw data more.
@@ -131,7 +131,7 @@ const COLOR_SAMPLES: u32 = 3;
 /// or black as zero, and of CMYK (TIFF 6.0, "Separated"): pictures an
 /// editor exports, with RGB and YCbCr.
 const WHITE_IS_ZERO: u32 = 0;
-const BLACK_IS_ZERO: u32 = 1;
+pub(super) const BLACK_IS_ZERO: u32 = 1;
 const CMYK: u32 = 5;
 
 /// The most samples a picture's pixel may have beyond its colors, such as
@@ -147,6 +147,34 @@ const PICTURE_BITS: [u32; 3] = [8, 16, 32];
 /// pixel's after the one before: TIFF 6.0's "chunky" format, and the
 /// default when the tag is missing (TIFF 6.0, page 38).
 const CHUNKY: u32 = 1;
+
+/// How the finder takes the BitsPerSample of an image stored as RGB pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Bits {
+    /// It must say 8 for each sample.
+    MustSay8,
+    /// It may be wrong, as on five public DNG files. The length of the
+    /// pixels, exactly 3 bytes each, then says the 8 bits.
+    MayBeWrong,
+}
+
+impl Bits {
+    /// Whether an image whose BitsPerSample is `stated`, three values, may be
+    /// pixels of 8-bit samples.
+    ///
+    /// Where the tag may be wrong, it still rules the image out when it
+    /// states another depth: one from 9 to 32, the same for all three. The
+    /// DNG specification has no other form of a depth.
+    fn may_be_8(self, stated: Option<[u32; 3]>) -> bool {
+        match (self, stated) {
+            (_, Some([PREVIEW_BITS, PREVIEW_BITS, PREVIEW_BITS])) => true,
+            (Self::MayBeWrong, Some([red, green, blue])) => {
+                !(red == green && green == blue && (9..=32).contains(&red))
+            }
+            (Self::MustSay8, Some(_)) | (_, None) => false,
+        }
+    }
+}
 
 /// The rules of the tags the finder reads by a rule: their numbers, from
 /// [`tags`](crate::containers::tiff::tags), and the shape their value must
@@ -682,6 +710,44 @@ pub(crate) fn pixel_preview<R: Read + Seek>(
     orientation: Orientation,
     budget: &mut ListBudget,
 ) -> Result<Option<Preview>> {
+    pixels_of(src, ifd, orientation, budget, Bits::MustSay8)
+}
+
+/// [`pixel_preview`] of an IFD of a DNG that holds a preview by its role,
+/// whose BitsPerSample may be wrong.
+///
+/// Five public files store sound 8-bit pixels under a wrong BitsPerSample:
+/// 8, 0, 8 on four, and numbers above 17,000 on one
+/// (`docs/formats/dng/container-and-metadata.md`, section 3). A DNG's
+/// samples all have one depth, of 8 bits or more (DNG 1.7.1.0, p. 20). So
+/// three to a pixel in exactly 3 bytes are of 8 bits each, whatever the tag
+/// says. It must hold three values, and must not state another depth.
+///
+/// # Errors
+///
+/// As for [`pixel_preview`].
+pub(crate) fn dng_pixel_preview<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    orientation: Orientation,
+    budget: &mut ListBudget,
+) -> Result<Option<Preview>> {
+    pixels_of(src, ifd, orientation, budget, Bits::MayBeWrong)
+}
+
+/// The preview of pixels that `ifd` describes, as [`pixel_preview`] says,
+/// with its BitsPerSample taken as `bits` says.
+///
+/// # Errors
+///
+/// As for [`pixel_preview`].
+fn pixels_of<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    orientation: Orientation,
+    budget: &mut ListBudget,
+    bits: Bits,
+) -> Result<Option<Preview>> {
     let uncompressed = missing_or(ifd, rules::COMPRESSION, |code| code == UNCOMPRESSED);
     let chunky = missing_or(ifd, rules::PLANAR_CONFIGURATION, |code| code == CHUNKY);
     let rgb = ifd.held(rules::PHOTOMETRIC_INTERPRETATION) == Some([RGB]);
@@ -704,7 +770,7 @@ pub(crate) fn pixel_preview<R: Read + Seek>(
     if length == 0 {
         return Ok(None);
     }
-    if ifd.get(src, rules::BITS_PER_SAMPLE_OF_THREE)? != Some([PREVIEW_BITS; 3]) {
+    if !bits.may_be_8(ifd.get(src, rules::BITS_PER_SAMPLE_OF_THREE)?) {
         return Ok(None);
     }
     let Some(offset) = run(src, ifd, length, budget)? else {

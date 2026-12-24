@@ -285,11 +285,11 @@ impl Limits {
     /// - A preview or a directory that the file locates by such a value is
     ///   left out, with all it holds, such as the SubIFDs of a list longer
     ///   than the cap.
-    /// - A RAW file, or any TIFF file but a DNG, a TIFF picture or one
+    /// - A NEF or ARW file, or any TIFF file but a DNG, a TIFF picture or one
     ///   whose first directory is stored in tiles, whose Make is longer
     ///   fails to open with
     ///   [`LimitExceeded`](crate::ErrorKind::LimitExceeded): its format is
-    ///   told by its Make. A JPEG file or a TIFF picture still opens,
+    ///   told by its Make. A DNG, a JPEG file or a TIFF picture still opens,
     ///   without what its MakerNote gives. A tiled file that is no picture
     ///   is refused with [`UnknownFormat`](crate::ErrorKind::UnknownFormat)
     ///   before its Make is read.
