@@ -87,7 +87,7 @@ use authorship::authorship;
 use exposure::exposure;
 use lens::lens;
 use location::location;
-use raw_data::{RawData, raw_data, raw_data_of};
+use raw_data::{RawData, dng_raw_data, raw_data};
 use settings::camera_settings;
 use times::{capture_time, digitized_time};
 
@@ -233,6 +233,7 @@ mod rules {
     pub(super) const DEFAULT_CROP_SIZE: Rule<[u32; 2]> = Rule::new(tags::DEFAULT_CROP_SIZE, NUMBER);
     pub(super) const DEFAULT_CROP_SIZE_FRACTIONS: Rule<[Rational; 2]> =
         Rule::new(tags::DEFAULT_CROP_SIZE, RATIONAL);
+    pub(super) const ACTIVE_AREA: Rule<[u32; 4]> = Rule::new(tags::ACTIVE_AREA, NUMBER);
     pub(super) const BITS_PER_SAMPLE: Held<[u32; 1]> = Held::new(tags::BITS_PER_SAMPLE, SHORT);
     pub(super) const COMPRESSION: Held<[u32; 1]> = Held::new(tags::COMPRESSION, SHORT_OR_LONG);
     pub(super) const STRIP_BYTE_COUNTS: Held<[u32; 1]> =
@@ -347,7 +348,8 @@ pub(crate) fn read_raw<R: Read + Seek>(
 
 /// [`read`] of a DNG, whose own tags say which IFDs hold the raw data: `raw`,
 /// in its order, each with how the walk reached it. The first that gives a
-/// size is taken, so that a damaged one hides no other.
+/// size is taken, so that a damaged one hides no other. Its crop counts from
+/// the corner of its active area ([`dng_raw_data`]).
 ///
 /// A DNG may keep Exif's tags in IFD0, where TIFF/EP has them. So a tag that
 /// the Exif IFD does not hold is read from IFD0, each on its own (ADR011).
@@ -370,7 +372,7 @@ pub(crate) fn read_dng<'t, R: Read + Seek>(
     };
     read_with(src, tree, Some(&exif), |src| {
         for (link, ifd) in raw {
-            if let Some(raw) = raw_data_of(src, link, ifd)? {
+            if let Some(raw) = dng_raw_data(src, link, ifd)? {
                 return Ok(Some(raw));
             }
         }

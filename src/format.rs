@@ -140,8 +140,6 @@ pub enum Format {
     /// the first directory that says it holds the raw data at its full size
     /// and gives its width and height. These are not read yet:
     ///
-    /// - the default crop where it is written in fractions of another
-    ///   denominator than 1, so the image size is then the raw size;
     /// - the XMP packet, the IPTC block and the MakerNote, so a DNG gives no
     ///   focus point.
     ///

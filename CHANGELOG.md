@@ -22,6 +22,10 @@ does. An entry that can break a caller opens with **Breaking:**.
     raw data is decoded yet.
   - Exif's tags are read from the first directory too, where many DNG files
     keep them, when the Exif directory does not hold them.
+  - `Metadata::image_size` is the default crop, which a DNG counts from the
+    corner of its active area. A crop in fractions counts when their values
+    are whole. That holds for every format, though no NEF or ARW file measured
+    writes its crop in fractions.
   - The metadata lacks the XMP packet and what the MakerNote records.
     `Format::Dng` lists what is not read yet.
   - `Format::from_extension("dng")` gives the format, and `Format::all` ends
