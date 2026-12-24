@@ -4,15 +4,17 @@
 //! out, for the tests of the DNG reader and the seeds of the `open` fuzz
 //! target.
 //!
-//! - IFD0 holds the Make, DNGVersion 1.4.0.0 and a preview as uncompressed
-//!   8-bit RGB pixels.
+//! - IFD0 holds the Make, DNGVersion 1.4.0.0, a preview as uncompressed
+//!   8-bit RGB pixels, and an exposure time, as a file without an Exif IFD
+//!   keeps it.
 //! - The first SubIFD describes the raw data: a mosaic of 16-bit samples, in
-//!   one strip.
+//!   one strip of lossless JPEG, of which only the headers are sound. Its
+//!   active area leaves a border, and its crop leaves more.
 //! - The second describes a JPEG preview.
 //! - The third describes an enhanced image, larger than the raw data here so
 //!   that a reader that takes the largest directory gives a wrong size.
 
-use super::jpeg_stub::stub;
+use super::jpeg_stub::{jpeg_stub, stub};
 use super::tiff_builder::{IfdId, Order, TiffBuilder};
 
 /// The size of the preview in pixels.
@@ -20,6 +22,16 @@ pub const PREVIEW_SIZE: (u32, u32) = (8, 6);
 
 /// The size of the raw data.
 pub const RAW_SIZE: (u32, u32) = (24, 16);
+
+/// The raw data's active area: its top, left, bottom and right.
+const ACTIVE_AREA: [u32; 4] = [2, 4, 16, 24];
+
+/// The size of the crop, which starts at column 2 and row 1 of the active
+/// area.
+pub const CROP_SIZE: (u32, u32) = (16, 12);
+
+/// The exposure time, in seconds.
+pub const EXPOSURE_TIME: (u32, u32) = (1, 250);
 
 /// A built DNG, with where its two previews lie.
 pub struct DngFile {
@@ -58,9 +70,14 @@ pub fn dng_file(order: Order, make: &str) -> DngFile {
     builder
         .ascii(ifd0, 0x010F, make)
         .byte(ifd0, 0xC612, &[1, 4, 0, 0])
+        .rational(ifd0, 0x829A, &[EXPOSURE_TIME])
         .subifds(ifd0, &[raw, preview, enhanced]);
     image(&mut builder, ifd0, 1, PREVIEW_SIZE, &[8; 3], [1, 2]);
-    image(&mut builder, raw, 0, RAW_SIZE, &[16], [1, 32803]);
+    image(&mut builder, raw, 0, RAW_SIZE, &[16], [7, 32803]);
+    builder
+        .long(raw, 0xC61F, &[2, 1])
+        .long(raw, 0xC620, &[CROP_SIZE.0, CROP_SIZE.1])
+        .long(raw, 0xC68D, &ACTIVE_AREA);
     image(&mut builder, preview, 1, (160, 120), &[8; 3], [7, 6]);
     let larger = (RAW_SIZE.0 * 2, RAW_SIZE.1 * 2);
     image(&mut builder, enhanced, 16, larger, &[16; 3], [52546, 34892]);
@@ -71,10 +88,13 @@ pub fn dng_file(order: Order, make: &str) -> DngFile {
             .long_blob_len(ifd, 0x0117, blob);
         blob
     };
-    let length =
-        |(width, height): (u32, u32), bytes| usize::try_from(width * height * bytes).unwrap();
-    let pixels = strip(ifd0, &vec![0x80; length(PREVIEW_SIZE, 3)]);
-    strip(raw, &vec![0x01; length(RAW_SIZE, 2)]);
+    let (width, height) = PREVIEW_SIZE;
+    let pixels = strip(
+        ifd0,
+        &vec![0x80; usize::try_from(width * height * 3).unwrap()],
+    );
+    let side = |side| u16::try_from(side).unwrap();
+    strip(raw, &jpeg_stub(side(RAW_SIZE.0), side(RAW_SIZE.1), 0xC3));
     let jpeg = strip(preview, &stub((160, 120)));
     strip(enhanced, &[0xFF, 0x0A]);
     let built = builder.build();

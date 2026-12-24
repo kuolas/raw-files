@@ -47,6 +47,20 @@ color at each pixel, from the sensor or already demosaiced. [1] (p. 22)
 | Linear raw, one sample a pixel | Uncompressed | 3 |
 | Linear raw, one sample a pixel | Lossless JPEG | 2 |
 
+Compression names the coding, and raw-files gives it as the raw compression:
+
+| Compression | Coding | Raw compression |
+|---|---|---|
+| 1 | Uncompressed | Uncompressed |
+| 7 | JPEG, lossless on 81 files and with loss on three (4439, 4440 and 7317) | As the frame header of the first stream says |
+| 8 | Deflate, on three files of floating-point numbers (883 to 885) | Lossless |
+| 34892 | JPEG with loss | Lossy |
+| 52546 | JPEG XL | None: it codes with loss or without, and the one file does not say (7783) |
+
+The specification gives the codes. [1] (p. 21) **[P]** BitsPerSample is one
+number for each sample of a pixel, and the numbers agree on every file.
+**[F]**
+
 The files of one sample a pixel and no filter are three monochrome cameras'
 (974, 1087 and 7081) and two film scans (3215 and 4272). **[F]**
 

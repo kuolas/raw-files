@@ -91,4 +91,16 @@ pub(crate) const SAMPLES: &[Sample] = &[
         orientation: Orientation::NoTransforms,
         previews: &[],
     },
+    // raw.pixls.us 7316: Compression 7 as lossless JPEG
+    Sample {
+        file: "blackmagic-micro-cinema-camera-lossless.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[],
+    },
+    // raw.pixls.us 7317: Compression 7 as JPEG with loss
+    Sample {
+        file: "blackmagic-micro-cinema-camera-lossy.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[],
+    },
 ];

@@ -115,10 +115,12 @@ impl fmt::Display for ColorSpace {
 ///   raws of Sony's DSLR-A850 and A900:
 ///   [`Uncompressed`](Self::Uncompressed);
 /// - compressed with no loss, Nikon's and Sony's lossless compressed raws,
-///   and the raws of Sony's DSLR-A100 to A390:
+///   the raws of Sony's DSLR-A100 to A390, and a DNG's lossless JPEG and
+///   Deflate:
 ///   [`Lossless`](Self::Lossless);
 /// - compressed with a loss, Nikon's two lossy compressed forms, Sony's
-///   compressed raw and the ILCE-7M5's compressed and compressed HQ raws:
+///   compressed raw, the ILCE-7M5's compressed and compressed HQ raws, and a
+///   DNG's JPEG with loss:
 ///   [`Lossy`](Self::Lossy);
 /// - Nikon's High Efficiency raws: [`HighEfficiency`](Self::HighEfficiency),
 ///   the smaller files of the two, and
