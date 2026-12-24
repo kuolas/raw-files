@@ -5,14 +5,16 @@ use crate::containers::tiff::tags::{
     BITS_PER_SAMPLE, BODY_SERIAL_NUMBER, COLOR_SPACE, COMPRESSION, DATE_TIME_ORIGINAL,
     DNG_BACKWARD_VERSION, DNG_VERSION, EXPOSURE_TIME, IMAGE_LENGTH, IMAGE_WIDTH, LENS_MODEL, MAKE,
     NEW_SUBFILE_TYPE, PHOTOGRAPHIC_SENSITIVITY, PHOTOMETRIC_INTERPRETATION, SAMPLES_PER_PIXEL,
-    STRIP_BYTE_COUNTS, STRIP_OFFSETS, USER_COMMENT,
+    STRIP_BYTE_COUNTS, STRIP_OFFSETS, TILE_BYTE_COUNTS, TILE_OFFSETS, USER_COMMENT,
 };
 use crate::containers::tiff::{Block, walk};
 use crate::datetime::DateTime;
 use crate::error::ErrorKind;
 use crate::formats::testing::{Src, file};
 use crate::geometry::Size;
+use crate::jpeg_stub::{FRAME_HEADER_AT, jpeg_stub};
 use crate::metadata::Metadata;
+use crate::metadata::camera_settings::CameraSettings;
 use crate::metadata::camera_settings::image_quality::ColorSpace;
 use crate::preview::PreviewFormat;
 use crate::testing::{FAR, FailsFar, size};
@@ -335,6 +337,127 @@ fn the_exif_ifds_own_tag_stands_before_ifd0s() {
         );
     });
     assert_eq!(damaged, Some(100));
+}
+
+/// The settings of a DNG whose IFD0 describes raw data and holds what `storage`
+/// adds of how it is stored.
+fn raw_settings(storage: impl FnOnce(&mut TiffBuilder, IfdId)) -> CameraSettings {
+    let (_, parsed) = parsed(file(|builder, ifd0| {
+        builder
+            .byte(ifd0, DNG_VERSION, &[1, 4, 0, 0])
+            .long(ifd0, NEW_SUBFILE_TYPE, &[0])
+            .long(ifd0, IMAGE_WIDTH, &[40])
+            .long(ifd0, IMAGE_LENGTH, &[30])
+            .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[LINEAR]);
+        storage(builder, ifd0);
+    }));
+    parsed.metadata.camera_settings
+}
+
+#[test]
+fn the_raw_bit_depth_is_the_one_all_samples_of_a_pixel_have() {
+    let depth = |bits: &[u16]| {
+        raw_settings(|builder, ifd0| {
+            builder.short(ifd0, BITS_PER_SAMPLE, bits);
+        })
+        .raw_bit_depth
+    };
+    assert_eq!(depth(&[14]), Some(14));
+    assert_eq!(depth(&[16, 16]), Some(16));
+    assert_eq!(depth(&[12, 12, 12]), Some(12));
+    // One differs, whichever it is.
+    assert_eq!(depth(&[12, 12, 14]), None);
+    assert_eq!(depth(&[14, 12, 12]), None);
+    assert_eq!(depth(&[0]), None);
+    assert_eq!(depth(&[0, 0, 0]), None);
+    // Of another type, and missing.
+    let long = raw_settings(|builder, ifd0| {
+        builder.long(ifd0, BITS_PER_SAMPLE, &[14]);
+    });
+    assert_eq!(long.raw_bit_depth, None);
+    assert_eq!(raw_settings(|_, _| {}).raw_bit_depth, None);
+}
+
+#[test]
+fn a_compression_of_one_meaning_gives_it() {
+    let compression = |code| {
+        raw_settings(|builder, ifd0| {
+            builder.short(ifd0, COMPRESSION, &[code]);
+        })
+        .raw_compression
+    };
+    assert_eq!(compression(1), Some(RawCompression::Uncompressed));
+    assert_eq!(compression(8), Some(RawCompression::Lossless));
+    assert_eq!(compression(34892), Some(RawCompression::Lossy));
+    // JPEG XL, and Nikon's and Sony's own codes.
+    for code in [52546, 34713, 32767] {
+        assert_eq!(compression(code), None, "{code}");
+    }
+    assert_eq!(raw_settings(|_, _| {}).raw_compression, None);
+}
+
+/// The compression of raw data whose Compression is 7, stored in two pieces,
+/// `first` and then a stream with loss, with the lists in the tags
+/// `offsets` and `lengths`.
+fn jpeg_compression(first: &[u8], [offsets, lengths]: [u16; 2]) -> Option<RawCompression> {
+    let second = jpeg_stub(40, 30, 0xC2);
+    let length = |piece: &[u8]| u32::try_from(piece.len()).unwrap();
+    raw_settings(|builder, ifd0| {
+        builder.blob_at(4096, first);
+        builder.blob_at(8192, &second);
+        builder
+            .short(ifd0, COMPRESSION, &[7])
+            .long(ifd0, offsets, &[4096, 8192])
+            .long(ifd0, lengths, &[length(first), length(&second)]);
+    })
+    .raw_compression
+}
+
+#[test]
+fn the_first_streams_frame_header_tells_lossless_jpeg_from_lossy() {
+    for lists in [
+        [STRIP_OFFSETS, STRIP_BYTE_COUNTS],
+        [TILE_OFFSETS, TILE_BYTE_COUNTS],
+    ] {
+        for (marker, expected) in [
+            (0xC3, RawCompression::Lossless),
+            // The baseline process, and the 12-bit one of the Blackmagic
+            // files.
+            (0xC0, RawCompression::Lossy),
+            (0xC1, RawCompression::Lossy),
+        ] {
+            assert_eq!(
+                jpeg_compression(&jpeg_stub(40, 30, marker), lists),
+                Some(expected),
+                "{marker:#X} in {lists:?}"
+            );
+        }
+        // No JPEG, and a stream cut off before its frame header.
+        assert_eq!(jpeg_compression(&[0x55; 64], lists), None);
+        let cut = &jpeg_stub(40, 30, 0xC3)[..FRAME_HEADER_AT];
+        assert_eq!(jpeg_compression(cut, lists), None);
+    }
+}
+
+#[test]
+fn jpeg_raw_data_that_cannot_be_reached_has_no_compression() {
+    // No lists, one without the other, and a strip past the end of the file.
+    let without = |tags: &[(u16, u32)]| {
+        raw_settings(|builder, ifd0| {
+            builder.short(ifd0, COMPRESSION, &[7]);
+            for &(tag, number) in tags {
+                builder.long(ifd0, tag, &[number]);
+            }
+        })
+        .raw_compression
+    };
+    assert_eq!(without(&[]), None);
+    assert_eq!(without(&[(STRIP_OFFSETS, 8)]), None);
+    assert_eq!(without(&[(STRIP_BYTE_COUNTS, 8)]), None);
+    assert_eq!(
+        without(&[(STRIP_OFFSETS, u32::MAX), (STRIP_BYTE_COUNTS, u32::MAX)]),
+        None
+    );
 }
 
 /// The sizes of the previews of a DNG whose IFD0 describes 4 by 2 pixels in

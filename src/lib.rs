@@ -529,7 +529,8 @@
 //!   segment costs at most that segment, not the file. A walk over a JPEG
 //!   stream stops at its cap on markers as at a damaged segment. So a preview
 //!   whose frame header lies past the cap is left out, and a JPEG file whose
-//!   frame header does is of unknown format.
+//!   frame header does is of unknown format. A DNG's raw data whose frame
+//!   header does has no [`raw_compression`](CameraSettings::raw_compression).
 //! - **The format comes from the file's content, never from its name.** A
 //!   renamed file opens as what it is. A DNG opens as DNG even when its Make
 //!   names Nikon or Sony, and a TIFF picture opens as TIFF whatever its
@@ -538,8 +539,10 @@
 //! - **Opening reads little.** It reads the structure, each JPEG preview's
 //!   frame header and where a preview of pixels lies, a few blocks through
 //!   a cache rather than the whole file.
-//!   A preview's bytes and the raw data are read only when asked for. Listing the entries
-//!   reads nothing more. [`CameraFile::read_value`] and
+//!   A preview's bytes and the samples of the raw data are read only when
+//!   asked for. Where a DNG stores its raw data as JPEG, opening reads the
+//!   frame header of the first stream, which says whether it lost anything.
+//!   Listing the entries reads nothing more. [`CameraFile::read_value`] and
 //!   [`CameraFile::read_deciphered_value`] read a value each time it is
 //!   asked for. Opening also reads, for the metadata, what it needs of the
 //!   MakerNote records a maker hides, and the bytes that give the key of

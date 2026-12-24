@@ -66,4 +66,14 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         directories: &[("IFD0", 42, 0)],
         deciphered: (0, 0),
     },
+    SampleEntries {
+        file: "blackmagic-micro-cinema-camera-lossless.dng",
+        directories: &[("IFD0", 36, 0)],
+        deciphered: (0, 0),
+    },
+    SampleEntries {
+        file: "blackmagic-micro-cinema-camera-lossy.dng",
+        directories: &[("IFD0", 36, 0)],
+        deciphered: (0, 0),
+    },
 ];

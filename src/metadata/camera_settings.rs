@@ -228,7 +228,8 @@ use crate::rational::SignedRational;
 /// uncompressed raw's compression that the standard tags of a raw file's
 /// raw data record. The others, which only a maker's MakerNote or its own
 /// codes record, it gives from Nikon's MakerNote and Sony's, each those its
-/// MakerNote records in plain tags, from each maker's compression codes,
+/// MakerNote records in plain tags, from each maker's compression codes and
+/// DNG's,
 /// Sony's shutter used and APS-C capture setting from a record Sony
 /// enciphers, auto ISO from another, and Nikon's diffraction compensation
 /// from a record Nikon encrypts; the image area, the raw image size, AF
@@ -1055,16 +1056,19 @@ impl CameraSettings {
     ///
     /// Read from the BitsPerSample of the raw data, in the IFD that gives
     /// [`Metadata::raw_size`](crate::Metadata::raw_size), when it is one
-    /// SHORT above zero. It is the depth the file records, which is not
+    /// SHORT above zero. A DNG's holds one for each sample of a pixel, and
+    /// gives their depth when they are all the same. It is the depth the file records, which is not
     /// always the depth of the stored samples: a lossy curve may store
-    /// fewer bits. The DSLR-A100's file has no such IFD, and records the
+    /// fewer bits. Nor does it say what the bits are: those of a few DNG files
+    /// are floating-point numbers. The DSLR-A100's file has no such IFD, and records the
     /// depth in a block of its own.
     ///
     /// `None` when:
     ///
     /// - the file holds no raw data, as a JPEG;
     /// - BitsPerSample holds several values, as Sony's medium and small
-    ///   raws in YCbCr do, which record three, one a sample;
+    ///   raws in YCbCr do, which record three, one a sample, or in a DNG
+    ///   values that differ;
     /// - it is missing, is zero or has another type than SHORT.
     ///
     /// # Examples
@@ -1103,7 +1107,9 @@ impl CameraSettings {
     ///   - lossy where the data is one strip of one byte a pixel, Sony's
     ///     compressed raw;
     ///   - uncompressed where it is one strip of 1.5 bytes a pixel, the packed
-    ///     12-bit samples of the DSLR-A850 and A900.
+    ///     12-bit samples of the DSLR-A850 and A900;
+    /// - on a DNG, 7, JPEG, lossless or lossy as the frame header of its first
+    ///   stream says; 8, Deflate, which is lossless; and 34892, JPEG with loss.
     ///
     /// The DSLR-A100's file has no such IFD, and no tag that names a
     /// compression. It gives lossless where the file's block describes the raw
@@ -1119,13 +1125,17 @@ impl CameraSettings {
     ///   measured file holds;
     /// - Sony's 32767 comes without a SonyRawFileType of 3, and with data of
     ///   any other size or in more than one strip;
+    /// - a DNG's code is 52546, JPEG XL, which codes with loss or without, or
+    ///   its JPEG has no frame header that can be read;
     /// - the Compression is another code, or another type or count, or the
     ///   maker's MakerNote cannot be read.
     ///
     /// What each maker's files record is in the notes on
     /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings)
     /// and
-    /// [Sony's](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings).
+    /// [Sony's](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings),
+    /// and on
+    /// [how DNG files store their raw data](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/raw-data.md#1-the-layouts).
     ///
     /// # Examples
     ///

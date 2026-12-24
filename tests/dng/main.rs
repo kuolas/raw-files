@@ -22,9 +22,9 @@ mod support;
 use entries::ENTRIES;
 use metadata::METADATA;
 use raw::RAW;
-use raw_files::{CameraFile, Directory, ErrorKind, Format, PreviewFormat, Size};
+use raw_files::{CameraFile, Directory, ErrorKind, Format, PreviewFormat, RawCompression, Size};
 use samples::SAMPLES;
-use support::dng::{DngFile, PREVIEW_SIZE, RAW_SIZE, dng_file};
+use support::dng::{CROP_SIZE, DngFile, EXPOSURE_TIME, PREVIEW_SIZE, RAW_SIZE, dng_file};
 use support::samples::{
     Folder, check, check_entries, check_every, check_metadata, check_raw, check_tables,
 };
@@ -43,7 +43,7 @@ fn a_dng_opens_as_one_whatever_its_make() {
 }
 
 #[test]
-fn a_dng_gives_its_previews_its_sizes_and_its_entries() {
+fn a_dng_gives_its_previews_its_metadata_and_its_entries() {
     for order in ORDERS {
         let DngFile {
             bytes,
@@ -72,7 +72,12 @@ fn a_dng_gives_its_previews_its_sizes_and_its_entries() {
         ];
         assert_eq!(given, expected, "{order:?}");
         assert_eq!(file.metadata().raw_size(), Some(size(RAW_SIZE)));
-        assert_eq!(file.metadata().image_size(), Some(size(RAW_SIZE)));
+        assert_eq!(file.metadata().image_size(), Some(size(CROP_SIZE)));
+        let time = file.metadata().exposure().exposure_time().unwrap();
+        assert_eq!((time.numerator, time.denominator), EXPOSURE_TIME);
+        let settings = file.metadata().camera_settings();
+        assert_eq!(settings.raw_bit_depth(), Some(16));
+        assert_eq!(settings.raw_compression(), Some(RawCompression::Lossless));
         assert_eq!(
             file.entries().directories(),
             [

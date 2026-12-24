@@ -44,4 +44,12 @@ pub(crate) const RAW: &[SampleRaw] = &[
         file: "raspberry-pi-imx477.dng",
         raw: Raw::Unsupported(DNG),
     },
+    SampleRaw {
+        file: "blackmagic-micro-cinema-camera-lossless.dng",
+        raw: Raw::Unsupported(DNG),
+    },
+    SampleRaw {
+        file: "blackmagic-micro-cinema-camera-lossy.dng",
+        raw: Raw::Unsupported(DNG),
+    },
 ];

@@ -26,6 +26,10 @@ does. An entry that can break a caller opens with **Breaking:**.
     corner of its active area. A crop in fractions counts when their values
     are whole. That holds for every format, though no NEF or ARW file measured
     writes its crop in fractions.
+  - `CameraSettings::raw_bit_depth` is given for raw data of several samples a
+    pixel too, when they all have the same depth.
+    `CameraSettings::raw_compression` tells lossless JPEG from lossy, though
+    both can have one code.
   - The metadata lacks the XMP packet and what the MakerNote records.
     `Format::Dng` lists what is not read yet.
   - `Format::from_extension("dng")` gives the format, and `Format::all` ends

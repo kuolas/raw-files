@@ -21,7 +21,7 @@ sample comes in is in [sample-files.md](../sample-files.md).
 
 ## The sample files
 
-The tests read nine of the public files, all CC0 with no notice of their
+The tests read eleven of the public files, all CC0 with no notice of their
 own. `scripts/fetch-samples.sh dng` downloads them, and the rows of what they
 must give are in [`tests/dng/`](../../../tests/dng/).
 
@@ -29,6 +29,8 @@ must give are in [`tests/dng/`](../../../tests/dng/).
 |---|---|---|
 | 2671 | One directory: a mosaic as lossless JPEG, and no preview | 0.4 |
 | 2649 | A preview in pixels and one as JPEG; the raw data in tiles | 1.7 |
+| 7317 | Compression 7 as JPEG with loss | 1.2 |
+| 7316 | Compression 7 as lossless JPEG, from the same camera, with a table | 2.2 |
 | 7280 | 8-bit samples with a table, and no preview | 2.1 |
 | 6584 | Linear raw of three samples, with a preview in pixels | 2.6 |
 | 3215 | A big-endian file: linear raw of one sample, beside a 16-bit grayscale thumbnail | 9.2 |

@@ -316,7 +316,9 @@ impl Limits {
     /// - the walk that finds a JPEG file's segments when it opens;
     /// - the walk that finds the frame header of a preview, in a JPEG file
     ///   or a RAW file, once for each preview the file declares. A place
-    ///   declared twice is walked twice until it gives a preview.
+    ///   declared twice is walked twice until it gives a preview;
+    /// - the walk that finds the frame header of a DNG's raw data, where that
+    ///   is stored as JPEG, once when the file opens.
     ///
     /// The cap bounds time, not memory. It keeps a stream of tiny segments
     /// or fill bytes from making raw-files read it one marker at a time.
@@ -330,6 +332,8 @@ impl Limits {
     /// - A JPEG file whose frame header lies past the cap fails to open
     ///   with [`ErrorKind::UnknownFormat`](crate::ErrorKind::UnknownFormat).
     /// - A preview whose frame header lies past the cap is left out.
+    /// - A DNG's raw data whose frame header lies past the cap gives no
+    ///   [`raw_compression`](crate::CameraSettings::raw_compression).
     ///
     /// The JPEG standard allows any number of fill bytes before a marker.
     /// A stream with more of them than the default allows is read under a

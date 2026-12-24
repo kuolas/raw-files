@@ -42,8 +42,8 @@ use crate::raw_image::RawImage;
 /// bytes are read only when asked for. So showing a preview costs the
 /// opening plus that preview, whether the file is on a disk, on a network
 /// share or in memory. Any other value of an entry is read when
-/// [`read_value`](Self::read_value) asks for it. The raw data is read and
-/// decoded only by [`read_raw_image`](Self::read_raw_image).
+/// [`read_value`](Self::read_value) asks for it. The samples of the raw data
+/// are read and decoded only by [`read_raw_image`](Self::read_raw_image).
 ///
 /// `R` is any reader that can seek: a [`File`] from [`open`](Self::open),
 /// a `Cursor<&[u8]>` from [`from_bytes`](Self::from_bytes), or anything

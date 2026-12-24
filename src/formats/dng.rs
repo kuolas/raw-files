@@ -18,6 +18,8 @@
 //! - [`parse`] finds the previews among the directories that hold one, and
 //!   reads the metadata from the standard tags, with the sizes of the first
 //!   directory that holds raw data and gives its width and height.
+//! - [`raw_bit_depth`] and [`raw_compression`] say how that directory's data
+//!   is stored.
 //! - [`newer_version`] says whether the raw data takes a reader of a newer
 //!   version of the specification. Reading the raw data gives
 //!   [`too_new`]'s error then, and one that names DNG otherwise: the crate
@@ -38,15 +40,17 @@ use std::io::{Read, Seek};
 
 use super::makernote::Cipher;
 use super::preview_finder::{self, BLACK_IS_ZERO, CFA, LINEAR_RAW, ListBudget, RGB, YCBCR};
-use super::raw_decoder::{Maker, RawDirectories};
+use super::raw_decoder::{Maker, RawDirectories, UNCOMPRESSED};
 use super::standard_tags;
 use super::{FormatSpec, Parsed, is_dng};
+use crate::containers::jpeg::{self, Frame};
 use crate::containers::tiff::{Ifd, Link, Tree};
 use crate::entries::Entries;
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, skip_damage};
 use crate::format::Format;
 use crate::io::Source;
 use crate::limits::Limits;
+use crate::metadata::camera_settings::image_quality::RawCompression;
 
 /// The version of the DNG specification raw-files follows (ADR028).
 const FOLLOWED: [u8; 4] = [1, 7, 1, 0];
@@ -57,11 +61,20 @@ const FULL_SIZE: u32 = 0;
 /// The NewSubfileType of a preview, or of a smaller copy of the raw data.
 const PREVIEW: u32 = 1;
 
+/// The Compression of raw data in JPEG streams, a strip or a tile each.
+const JPEG: u32 = 7;
+
+/// The Compression of raw data in Deflate, as ZIP files use it.
+const DEFLATE: u32 = 8;
+
+/// The Compression of raw data in JPEG with loss.
+const LOSSY_JPEG: u32 = 34892;
+
 /// The rules of the tags this reader reads itself, all held in their
 /// entries.
 mod rules {
     use crate::containers::tiff::tags;
-    use crate::containers::tiff::{FieldType, Held};
+    use crate::containers::tiff::{FieldType, First, Held, Rule};
 
     /// One unsigned number, a SHORT or a LONG.
     const NUMBER: &[FieldType] = &[FieldType::Short, FieldType::Long];
@@ -78,6 +91,17 @@ mod rules {
     pub(super) const DNG_VERSION: Held<[u8; 4]> = Held::new(tags::DNG_VERSION, VERSION);
     pub(super) const DNG_BACKWARD_VERSION: Held<[u8; 4]> =
         Held::new(tags::DNG_BACKWARD_VERSION, VERSION);
+
+    // How the raw data is stored.
+    pub(super) const BITS_PER_SAMPLE: Rule<Vec<u32>> =
+        Rule::new(tags::BITS_PER_SAMPLE, &[FieldType::Short]);
+    pub(super) const COMPRESSION: Held<[u32; 1]> = Held::new(tags::COMPRESSION, NUMBER);
+    // Where its first piece lies: the first number of each list.
+    pub(super) const STRIP_OFFSET: Rule<First<u32>> = Rule::new(tags::STRIP_OFFSETS, NUMBER);
+    pub(super) const STRIP_BYTE_COUNT: Rule<First<u32>> =
+        Rule::new(tags::STRIP_BYTE_COUNTS, NUMBER);
+    pub(super) const TILE_OFFSET: Rule<First<u32>> = Rule::new(tags::TILE_OFFSETS, NUMBER);
+    pub(super) const TILE_BYTE_COUNT: Rule<First<u32>> = Rule::new(tags::TILE_BYTE_COUNTS, NUMBER);
 }
 
 /// The DNG format's entry in the TIFF container's list of formats.
@@ -165,8 +189,9 @@ fn with_role(tree: &Tree, wanted: Role) -> impl Iterator<Item = (Link, &Ifd)> {
 /// - **The metadata** is what the shared reader reads from the standard tags,
 ///   with the sizes of the first directory that holds raw data and gives its
 ///   width and height. Exif's tags are read from the first directory too
-///   ([`standard_tags::read_dng`]). Neither the MakerNote nor the private data
-///   is read.
+///   ([`standard_tags::read_dng`]). The raw data's depth and compression are
+///   read here, by the specification's rules ([`raw_bit_depth`],
+///   [`raw_compression`]). Neither the MakerNote nor the private data is read.
 /// - **The entries** are those of every directory of the tree.
 /// - **What reading the raw data needs** is that directory, and the version
 ///   of the specification it takes when that is too new ([`newer_version`]).
@@ -184,7 +209,12 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         let pixels = preview_finder::dng_pixel_preview(src, ifd, orientation, &mut budget)?;
         preview_finder::add_new(&mut previews, pixels);
     }
-    let standard = standard_tags::read_dng(src, tree, with_role(tree, Role::Raw))?;
+    let mut standard = standard_tags::read_dng(src, tree, with_role(tree, Role::Raw))?;
+    if let Some(raw) = &standard.raw_directory {
+        let settings = &mut standard.metadata.camera_settings;
+        settings.raw_bit_depth = raw_bit_depth(src, &raw.ifd)?;
+        settings.raw_compression = raw_compression(src, &raw.ifd, limits)?;
+    }
     let raw = RawDirectories::new(
         Maker::Dng {
             newer: newer_version(tree.ifd0()),
@@ -201,6 +231,93 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         cipher: Cipher::None,
         raw: Some(raw),
     })
+}
+
+/// The bits of each sample of the raw data `ifd` describes: its
+/// BitsPerSample, which holds one SHORT for each sample of a pixel, when they
+/// are all the same and above zero.
+///
+/// The shared reader takes a depth from one number alone, since the three of
+/// Sony's YCbCr files do not say how their samples are stored (ADR011).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn raw_bit_depth<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<u32>> {
+    let bits = ifd.get(src, rules::BITS_PER_SAMPLE)?.unwrap_or_default();
+    let first = bits.first().copied().filter(|&first| first > 0);
+    Ok(first.filter(|first| bits.iter().all(|bits| bits == first)))
+}
+
+/// How the raw data `ifd` describes is compressed, by its Compression, whose
+/// codes the specification gives (1.7.1.0, p. 21):
+///
+/// - 1 is uncompressed;
+/// - 7 is JPEG. The specification means the lossless process by it for raw
+///   data, but three public files hold JPEG with loss (4439, 4440 and 7317).
+///   The frame header of the first strip or tile tells the two apart
+///   ([`first_frame`]). It is `None` when that cannot be read;
+/// - 8, Deflate, is lossless. So is the predictor that a floating-point file
+///   uses with it, which only puts a row's bytes in another order and takes
+///   differences;
+/// - 34892 is JPEG with loss.
+///
+/// Every other code gives `None`. JPEG XL, 52546, codes with loss or without,
+/// and the one public file that has it does not say which (7783).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn raw_compression<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    limits: &Limits,
+) -> Result<Option<RawCompression>> {
+    let Some([code]) = ifd.held(rules::COMPRESSION) else {
+        return Ok(None);
+    };
+    Ok(match code {
+        UNCOMPRESSED => Some(RawCompression::Uncompressed),
+        JPEG => first_frame(src, ifd, limits)?.map(|frame| {
+            if frame.is_lossless() {
+                RawCompression::Lossless
+            } else {
+                RawCompression::Lossy
+            }
+        }),
+        DEFLATE => Some(RawCompression::Lossless),
+        LOSSY_JPEG => Some(RawCompression::Lossy),
+        _ => None,
+    })
+}
+
+/// The frame header of the JPEG stream in the first tile of `ifd`, or in its
+/// first strip when it has no tiles, found within `limits`. `None` when the
+/// directory does not say where the piece lies, when it does not lie inside
+/// the file, and when it holds no such header.
+///
+/// All pieces of a file have the same header, on every file measured. Only the
+/// first number of each list is read, and no sample.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn first_frame<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    limits: &Limits,
+) -> Result<Option<Frame>> {
+    let [offset, len] = if ifd.entry(rules::TILE_OFFSET.tag()).is_some() {
+        [rules::TILE_OFFSET, rules::TILE_BYTE_COUNT]
+    } else {
+        [rules::STRIP_OFFSET, rules::STRIP_BYTE_COUNT]
+    };
+    let offset = ifd.get(src, offset)?.and_then(|at| ifd.block().at(at));
+    let Some((offset, len)) = offset.zip(ifd.get(src, len)?) else {
+        return Ok(None);
+    };
+    // A range that runs past the end of the file is damage.
+    Ok(skip_damage(jpeg::probe(src, offset, len.into(), limits))?.flatten())
 }
 
 /// The oldest version of the specification that a reader of the DNG whose
