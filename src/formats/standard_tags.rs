@@ -83,7 +83,7 @@ use authorship::authorship;
 use exposure::exposure;
 use lens::lens;
 use location::location;
-use raw_data::raw_data;
+use raw_data::{RawData, raw_data};
 use settings::camera_settings;
 use times::{capture_time, digitized_time};
 
@@ -335,6 +335,20 @@ pub(crate) fn read_raw<R: Read + Seek>(
     raw_size: Option<RawSize<R>>,
     private: Option<&Ifd>,
 ) -> Result<Standard> {
+    read_with(src, tree, |src| raw_data(src, tree, raw_size, private))
+}
+
+/// [`read`], with what `raw_data` reads of the raw data, after the tags of
+/// the Exif IFD.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn read_with<R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &Tree,
+    raw_data: impl FnOnce(&mut Source<R>) -> Result<Option<RawData>>,
+) -> Result<Standard> {
     let ifd0 = tree.ifd0();
     let (serial_number, owner_name, capture_time, digitized_time) = match tree.exif() {
         Some(exif) => (
@@ -357,7 +371,7 @@ pub(crate) fn read_raw<R: Read + Seek>(
             Lens::default(),
         ),
     };
-    let raw = raw_data(src, tree, raw_size, private)?;
+    let raw = raw_data(src)?;
     let raw_size = raw.as_ref().map(|raw| raw.directory.size);
     let default_crop = raw.as_ref().and_then(|raw| raw.default_crop);
     camera_settings.raw_bit_depth = raw.as_ref().and_then(|raw| raw.bit_depth);
