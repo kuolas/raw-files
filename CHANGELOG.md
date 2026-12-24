@@ -10,6 +10,14 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ## [Unreleased]
 
+### Added
+
+- `tags::tiff` has a constant for each of the 118 tags that chapter 4 of the
+  DNG specification defines, such as `WHITE_LEVEL`. `Entry::name` gives their
+  names ([#395](https://github.com/kuolas/raw-files/issues/395)). It had four
+  of them. Some ARW files hold two of the others, CFAPlaneColor and
+  WhiteLevel, whose entries now have a name.
+
 ## [0.12.0] - 2026-12-23
 
 The twelfth release decodes the raw sensor data of NEF, NRW and ARW files
