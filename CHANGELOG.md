@@ -44,6 +44,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   `Mosaic::set_active_area` sets it
   ([#395](https://github.com/kuolas/raw-files/issues/395)).
   `BalancedMosaic::active_area` gives its mosaic's. No file read gives one yet.
+- `CfaLayout` says how the places of a mosaic lie on the sensor, in a
+  rectangular grid or in one of the DNG specification's staggered ones
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). `Mosaic::layout`
+  and `BalancedMosaic::layout` give it, and `Mosaic::set_layout` sets it. It is
+  `CfaLayout::Rectangular` for every file read.
 
 ### Changed
 

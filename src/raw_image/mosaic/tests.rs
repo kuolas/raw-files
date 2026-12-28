@@ -49,6 +49,7 @@ fn a_new_mosaic_holds_what_it_was_given_and_nothing_else() {
     assert_eq!(mosaic.bit_depth(), 14);
     assert_eq!(mosaic.samples(), &samples);
     assert_eq!(mosaic.pattern(), &rggb());
+    assert_eq!(mosaic.layout(), CfaLayout::Rectangular);
     assert_eq!(mosaic.active_area(), None);
     assert_eq!(mosaic.default_crop(), None);
     assert_eq!(mosaic.black_levels(), None);
@@ -68,6 +69,7 @@ fn every_optional_value_is_read_back_from_its_own_getter() {
     let damage = RawDamage::new(1, 2).unwrap();
     // The levels of a pair differ, so that a swap shows.
     let mut mosaic = mosaic(4, 2);
+    mosaic.set_layout(CfaLayout::StaggeredB);
     mosaic.set_active_area(area).unwrap();
     mosaic.set_default_crop(crop).unwrap();
     mosaic.set_black_levels(level(128.0));
@@ -76,6 +78,7 @@ fn every_optional_value_is_read_back_from_its_own_getter() {
     mosaic.set_recorded_white_level(15360.0).unwrap();
     mosaic.set_white_balance_gains(gains(&colors)).unwrap();
     mosaic.set_damage(damage.clone()).unwrap();
+    assert_eq!(mosaic.layout(), CfaLayout::StaggeredB);
     assert_eq!(mosaic.active_area(), Some(area));
     assert_eq!(mosaic.default_crop(), Some(crop));
     assert_eq!(mosaic.black_levels(), Some(&level(128.0)));

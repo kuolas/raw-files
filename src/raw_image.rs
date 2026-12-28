@@ -10,6 +10,7 @@ use crate::{Mosaic, RawDamage, Rectangle, Size, ValueError, YCbCr};
 
 pub(crate) mod balanced_mosaic;
 pub(crate) mod black_levels;
+pub(crate) mod cfa_layout;
 pub(crate) mod cfa_pattern;
 pub(crate) mod mosaic;
 pub(crate) mod plane;

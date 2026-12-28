@@ -4,8 +4,8 @@
 
 use super::check_rectangle;
 use crate::{
-    BalancedMosaic, BlackLevels, CfaPattern, Limits, RawDamage, Rectangle, Samples, Size,
-    ValueError, WhiteBalanceGains,
+    BalancedMosaic, BlackLevels, CfaLayout, CfaPattern, Limits, RawDamage, Rectangle, Samples,
+    Size, ValueError, WhiteBalanceGains,
 };
 
 /// A raw image behind a color filter array: one sample a place, each of one
@@ -87,6 +87,7 @@ pub struct Mosaic {
     bit_depth: u32,
     samples: Samples,
     pattern: CfaPattern,
+    layout: CfaLayout,
     active_area: Option<Rectangle>,
     default_crop: Option<Rectangle>,
     // Boxed, since each holds room for the largest tile.
@@ -125,6 +126,7 @@ impl Mosaic {
             bit_depth,
             samples,
             pattern,
+            layout: CfaLayout::default(),
             active_area: None,
             default_crop: None,
             black_levels: None,
@@ -190,6 +192,15 @@ impl Mosaic {
     /// Set it before the gains, which must have one for each of its colors.
     pub(crate) fn set_pattern(&mut self, pattern: CfaPattern) {
         self.pattern = pattern;
+    }
+
+    /// How the places lie on the sensor: in a rectangular grid, or in a
+    /// staggered one. It is [`CfaLayout::Rectangular`] until
+    /// [`set_layout`](Self::set_layout) says otherwise, and for every file
+    /// measured.
+    #[must_use]
+    pub fn layout(&self) -> CfaLayout {
+        self.layout
     }
 
     /// The part of the grid that light reached, in the grid's own columns and
@@ -365,6 +376,11 @@ impl Mosaic {
         limits: &Limits,
     ) -> Result<BalancedMosaic, ValueError> {
         BalancedMosaic::new(self, white, limits)
+    }
+
+    /// Sets how the places lie on the sensor.
+    pub fn set_layout(&mut self, layout: CfaLayout) {
+        self.layout = layout;
     }
 
     /// Sets which part of the grid light reached.
