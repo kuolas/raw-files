@@ -356,6 +356,20 @@ fn the_differences_end_where_the_coded_samples_do() {
 }
 
 #[test]
+fn the_position_is_not_in_a_header_that_ends_in_ones() {
+    // The last byte of the headers holds the bits left out, 15 of them here, and
+    // four that T.81 has at zero. The first code is all zeros.
+    let mut segments = segments();
+    segments[2] = segment(DHT, &table(0, &even_codes()));
+    segments[3] = segment(SOS, &[1, 1, 0, 1, 0, 0xFF]);
+    let stream = segments.concat();
+    let start = segments[..4].concat().len();
+    let mut differences = LosslessJpeg::parse(&stream).unwrap().differences().unwrap();
+    assert_eq!(differences.next(0), Some(0));
+    assert_eq!(differences.position(), start);
+}
+
+#[test]
 fn the_position_is_the_byte_of_the_next_bit() {
     // Each sample takes 13 bits: a code of five and eight of its category,
     // all ones for a step up of 255 and all zeros for one down.
