@@ -4,7 +4,8 @@
 //! (`docs/formats/dng/raw-data.md`, section 1).
 //!
 //! The specification gives each layout its tags, so nothing is told by the
-//! size of the data, nor by the camera.
+//! size of the data, nor by the camera. The decoder of uncompressed samples
+//! still refuses data so long that its rows may be padded.
 
 use std::io::{Read, Seek};
 use std::ops::RangeInclusive;
@@ -90,9 +91,9 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         // TIFF 6.0's default.
         Some(1)
     };
-    if photometric != Some(CFA) || samples != Some(1) || bits.is_none() {
+    let Some(bits) = bits.filter(|_| photometric == Some(CFA) && samples == Some(1)) else {
         return Ok(Layout::Unknown);
-    }
+    };
     // One that cannot be read may say anything.
     let interleaved = [ROW_INTERLEAVE_FACTOR, COLUMN_INTERLEAVE_FACTOR]
         .into_iter()
@@ -104,7 +105,7 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
     Ok(match compression {
         Some(UNCOMPRESSED | JPEG) if interleaved || in_blocks => Layout::DngReordered,
         Some(UNCOMPRESSED | JPEG) if of_no_name => Layout::Unknown,
-        Some(UNCOMPRESSED) => Layout::DngUncompressedMosaic,
+        Some(UNCOMPRESSED) => Layout::DngUncompressedMosaic { bits },
         Some(JPEG) => Layout::DngLosslessMosaic,
         _ => Layout::Unknown,
     })

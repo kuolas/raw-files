@@ -9,8 +9,8 @@ The counts are over the 260 public DNG files, and come from tags, sizes and
 stream headers. A sentence says so where samples were read. My own 973 files
 are all of one layout: a 16-bit mosaic, as lossless JPEG in tiles. **[F]**
 
-raw-files decodes the mosaics in lossless JPEG, and refuses every other layout
-by its name.
+raw-files decodes the mosaics of whole numbers of 8 to 16 bits stored in rows,
+uncompressed or as lossless JPEG. It refuses every other layout by its name.
 
 ## Contents
 
@@ -98,19 +98,23 @@ three are stored in whole bytes, in the file's byte order. **[I]**
 
 The counts take in linear raw, and leave out floating-point numbers.
 
-- **A row starts at a whole byte**, as TIFF has it. [2] **[P]** Three files whose tiles
-  could tell show it (4169, 4171 and 4172). On most files, a row's bits fill
-  whole bytes anyway. **[F]**
+- **A row starts at a whole byte**, as TIFF has it. [2] **[P]** No file tests
+  it: on each, the bits of a row fill whole bytes. No row is padded beyond that.
+  **[F]**
 - **The words of a big-endian file are big-endian.** Neighboring samples of
   files 2318, 3215 and 4272 are at least 20 times closer when read so.
   **[F]**
 - **A strip can be longer than its samples.** Three Leica files have 224
   bytes more (1797, 1951 and 2489), and six of the Sigma fp have 8 or 12
-  (7278 to 7283). **[F]**
+  (7278 to 7283). All are fewer than the file's rows. **[F]** raw-files passes
+  over them. It refuses a strip or tile with a byte or more for each of its rows,
+  since its rows may be padded, or its samples lie in wider words.
 - **A strip's stated length can be too short.** File 5140, of a Hasselblad
   L2D-20c, gives 41,775,360 bytes for 5,376 by 3,956 samples of 16 bits,
   which take 42,534,912. The samples are all there: the picture goes on past
-  the stated end, and the grid ends exactly where the file does. **[F]**
+  the stated end, and the grid ends exactly where the file does. The stated
+  length is that of the 5,280 columns of its active area. **[F]** raw-files
+  refuses it, as any strip or tile that is too short for its samples.
 
 ## 4. Lossless JPEG
 
@@ -240,12 +244,14 @@ largest entry that a stored number can reach.
   two are due. It is 1, and there is one black level. **[F]**
 - **The white level can be above every number the table gives.** It is on
   eight files (753, 2988, 4354, 4437, 4438, 4439, 4440 and 5415). Their
-  clipped samples lie at the table's last entry, below the white level. The
-  samples of five were read, all but the last three, and show it. In file 4438,
-  1,198 samples lie at that entry, of every color. **[F]**
+  clipped samples lie at the table's last entry, below the white level. Five
+  files show it (753, 2988, 4354, 4437 and 4438). In file 4438,
+  1,198 samples lie at that entry, of every color. File 5415 has no clipped
+  samples: its largest is 10576. The samples of 4439 and 4440 were not read, as
+  they are JPEG with loss. **[F]**
 - **The white level is what the file says, and not always where its samples
-  clip.** I looked at the 69 files that raw-files decodes. **[F]**
-  - 25 have samples above the white level. In file 8172, those are 1,237,936.
+  clip.** I looked at the 227 files that raw-files decodes. **[F]**
+  - 29 have samples above the white level. In file 8172, those are 1,237,936.
   - Those of some files clip below it. File 7316 has 17,183 samples at 50076,
     and none above. Its white level is 51080.
 - **The white level is one number** for all three samples of a pixel, on
@@ -425,6 +431,9 @@ this section is what it reported. [6] **[S]**
   of them, in all 84 raw images of the 69 public files. The five files with four
   raw images are among them. The same holds for 30 of my own files, picked at
   random. The other 943 decode without damage.
+- **It gives the samples raw-files gives of every uncompressed mosaic of whole
+  numbers** but one: each of them, in 158 of the 159 public files. raw-files
+  refuses file 5140, whose strip states too few bytes.
 - **It gives none of the 18 files of three samples a pixel.** `dcraw_emu`
   gives the 15 that are uncompressed or lossless JPEG, with its processing
   switched off. File 6757 comes cut to 5,448 by 3,616, the others at the size

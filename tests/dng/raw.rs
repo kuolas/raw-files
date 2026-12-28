@@ -4,7 +4,7 @@
 //! `every_dng_samples_raw_data_decodes_or_is_refused_by_name` checks them, and
 //! `every_dng_mosaic_gives_the_active_area_its_file_records` the active areas.
 
-use crate::support::samples::refusals::{DNG_LINEAR_RAW, DNG_OTHER_JPEG, DNG_UNCOMPRESSED_MOSAIC};
+use crate::support::samples::refusals::{DNG_LINEAR_RAW, DNG_OTHER_JPEG};
 use crate::support::samples::{Raw, SampleMosaic, SampleRaw};
 
 /// The raw data of every DNG sample. The hashes are those of the samples that
@@ -44,7 +44,18 @@ pub(crate) const RAW: &[SampleRaw] = &[
     },
     SampleRaw {
         file: "sigma-fp-8bit.dng",
-        raw: Raw::Unsupported(DNG_UNCOMPRESSED_MOSAIC),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (1936, 1090),
+            bit_depth: 12,
+            pattern: "RGGB",
+            default_crop: Some([8, 5, 1920, 1080]),
+            black_levels: Some(([256.039_06; 4], [256.039_06; 4])),
+            white_level: Some((4095.0, 4095.0)),
+            measured: None,
+            gains: Some([1.972_656_3, 1.0, 1.671_875]),
+            hash: 0x2741_c8b9_d7e5_fdcd,
+            damage: None,
+        }),
     },
     SampleRaw {
         file: "plustek-opticfilm-8100.dng",
@@ -56,19 +67,65 @@ pub(crate) const RAW: &[SampleRaw] = &[
     },
     SampleRaw {
         file: "lg-h870.dng",
-        raw: Raw::Unsupported(DNG_UNCOMPRESSED_MOSAIC),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4160, 3120),
+            bit_depth: 10,
+            pattern: "RGGB",
+            default_crop: Some([0, 0, 4160, 3120]),
+            black_levels: Some(([0.0; 4], [0.0; 4])),
+            white_level: Some((1023.0, 1023.0)),
+            measured: None,
+            gains: Some([2.133_333_4, 1.0, 1.706_666_7]),
+            hash: 0x05af_8af6_3342_ff42,
+            damage: None,
+        }),
     },
     SampleRaw {
         file: "xiaomi-hm-note-1lte.dng",
-        raw: Raw::Unsupported(DNG_UNCOMPRESSED_MOSAIC),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4208, 3120),
+            bit_depth: 10,
+            pattern: "RGGB",
+            default_crop: None,
+            black_levels: Some(([64.0; 4], [64.0; 4])),
+            white_level: Some((1023.0, 1023.0)),
+            measured: None,
+            gains: Some([1.854_943_4, 1.0, 1.505_797_4]),
+            hash: 0x1a7d_d280_90ef_5389,
+            damage: None,
+        }),
     },
     SampleRaw {
         file: "leica-m8.dng",
-        raw: Raw::Unsupported(DNG_UNCOMPRESSED_MOSAIC),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (3920, 2638),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([2, 2, 3916, 2634]),
+            // Not recorded, so the level to develop with is the specification's.
+            black_levels: None,
+            // The table's last entry.
+            white_level: Some((16_256.0, 16_383.0)),
+            measured: None,
+            gains: Some([2.045_898_4, 1.0, 1.290_527_3]),
+            hash: 0x8354_ac17_b3ca_f4b8,
+            damage: None,
+        }),
     },
     SampleRaw {
         file: "raspberry-pi-imx477.dng",
-        raw: Raw::Unsupported(DNG_UNCOMPRESSED_MOSAIC),
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (4056, 3040),
+            bit_depth: 12,
+            pattern: "BGGR",
+            default_crop: None,
+            black_levels: Some(([256.0; 4], [256.0; 4])),
+            white_level: Some((4095.0, 4095.0)),
+            measured: None,
+            gains: Some([2.5, 1.0, 2.5]),
+            hash: 0xa512_e3e3_4d46_7cb8,
+            damage: None,
+        }),
     },
     SampleRaw {
         file: "blackmagic-micro-cinema-camera-lossless.dng",
@@ -115,6 +172,11 @@ pub(crate) const ACTIVE_AREAS: &[(&str, Option<[u32; 4]>)] = &[
         "canon-eos-5d-mark-iii-mosaic-jpeg.dng",
         Some([0, 0, 1920, 1080]),
     ),
+    ("sigma-fp-8bit.dng", Some([0, 0, 1936, 1090])),
+    ("lg-h870.dng", None),
+    ("xiaomi-hm-note-1lte.dng", None),
+    ("leica-m8.dng", None),
+    ("raspberry-pi-imx477.dng", None),
     ("blackmagic-micro-cinema-camera-lossless.dng", None),
     ("yi-yiac-3-dng-1.0.dng", None),
 ];

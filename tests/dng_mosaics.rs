@@ -572,7 +572,6 @@ fn another_layout_is_refused_by_its_name() {
             builder.short(ifd, tag, values);
         })))
     };
-    assert_eq!(short(0x0103, &[1]), "a DNG's uncompressed mosaic");
     assert_eq!(
         short(0x0103, &[34892]),
         "a DNG's, compressed as JPEG with loss"

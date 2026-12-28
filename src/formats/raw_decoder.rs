@@ -589,6 +589,11 @@ impl RawDirectories {
                 curve = table.map(AppliedCurve::Dng);
                 RawImage::Mosaic(mosaic)
             }
+            Layout::DngUncompressedMosaic { bits } => {
+                let (mosaic, table) = dng_pieces::uncompressed::decode(src, raw, bits, limits)?;
+                curve = table.map(AppliedCurve::Dng);
+                RawImage::Mosaic(mosaic)
+            }
             refused => return Err(unsupported(refused.name())),
         };
         if let RawImage::Mosaic(mosaic) = &mut image {
@@ -809,8 +814,8 @@ pub(super) enum Layout {
     SonyArw1,
     /// A DNG's mosaic, stored as JPEG that should be lossless.
     DngLosslessMosaic,
-    /// A DNG's mosaic, uncompressed.
-    DngUncompressedMosaic,
+    /// A DNG's mosaic, uncompressed, of so many bits a sample: 8 to 16.
+    DngUncompressedMosaic { bits: u32 },
     /// Every color at each pixel of a DNG, or one sample and no color filter,
     /// uncompressed or as lossless JPEG.
     DngLinearRaw,
@@ -857,7 +862,7 @@ impl Layout {
             Self::SonyBlocks => "compressed in Sony's blocks of 16 samples",
             Self::SonyArw1 => "compressed as in the first ARW files",
             Self::DngLosslessMosaic => "a DNG's mosaic, compressed as lossless JPEG",
-            Self::DngUncompressedMosaic => "a DNG's uncompressed mosaic",
+            Self::DngUncompressedMosaic { .. } => "a DNG's uncompressed mosaic",
             Self::DngLinearRaw => "a DNG's linear raw",
             Self::DngReordered => "a DNG's mosaic in interleaved rows, columns or blocks",
             Self::DngLossyJpeg => "a DNG's, compressed as JPEG with loss",

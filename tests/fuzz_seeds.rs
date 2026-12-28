@@ -577,10 +577,13 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
     .collect()
 }
 
-/// The DNG files among the [`raw_image_seeds`]: a mosaic of 10 by 8 as lossless
-/// JPEG, in tiles and strips, whose streams have each shape that files show, with
-/// a table, with restarts, of DNG 1.0, and damaged. The last also has every tag
-/// that develops its raw data.
+/// The DNG files among the [`raw_image_seeds`]: a mosaic of 10 by 8.
+///
+/// - As lossless JPEG, in tiles and strips, whose streams have each shape that
+///   files show, with a table, with restarts, of DNG 1.0, and damaged. One also
+///   has every tag that develops its raw data.
+/// - Uncompressed, in 16-bit words, packed in 12 and in 11 bits, and in 8 with a
+///   table.
 fn dng_seeds() -> Vec<(String, Vec<u8>)> {
     let mut samples: Vec<u16> = (0..80).map(|i: u16| 300 + i * 641 % 3000).collect();
     let stream = |components, width| LosslessJpeg {
@@ -627,6 +630,15 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
     let len = damaged.pieces[2].len();
     damaged.pieces[2].truncate(len - 9);
     let strips = Cut::Strips(5);
+    let uncompressed = |order, samples: &[u16], cut, bits| RawDng {
+        active_area: Some([1, 1, 8, 10]),
+        ..RawDng::uncompressed(order, samples, 10, cut, bits, 0)
+    };
+    samples[7] = 700;
+    let bytes_with_table = RawDng {
+        table: with_table.table.clone(),
+        ..uncompressed(Order::Little, &of_8_bits, Cut::Strips(8), 8)
+    };
     [
         ("dng-tiles.dng", sound),
         ("dng-tiles-damaged.dng", damaged),
@@ -641,6 +653,19 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
         ),
         ("dng-version-1-0.dng", first_version),
         ("dng-levels.dng", with_levels),
+        (
+            "dng-words.dng",
+            uncompressed(Order::Big, &samples, Cut::Strips(3), 16),
+        ),
+        (
+            "dng-packed-12.dng",
+            uncompressed(Order::Little, &samples, tiles, 12),
+        ),
+        (
+            "dng-packed-11.dng",
+            uncompressed(Order::Little, &of_8_bits, Cut::Tiles(7, 8), 11),
+        ),
+        ("dng-8-bits-table.dng", bytes_with_table),
     ]
     .map(|(name, dng)| {
         let bytes = dng.build_with(|builder, ifd| {

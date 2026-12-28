@@ -33,11 +33,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   - The metadata lacks what the MakerNote records, such as the focus point.
   - `Format::from_extension("dng")` gives the format, and `Format::all` ends
     with it.
-- `CameraFile::read_raw_image` decodes the mosaics of DNG files stored as
-  lossless JPEG ([#395](https://github.com/kuolas/raw-files/issues/395)). Many
-  phones, drones and Pentax, Ricoh and Leica bodies write it, and Adobe's
-  converters. Any other layout of a DNG gives an error of kind `Unsupported`
-  that names it.
+- `CameraFile::read_raw_image` decodes the mosaics of DNG files, of whole
+  numbers of 8 to 16 bits, uncompressed or as lossless JPEG
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). Many phones, drones
+  and Leica, Pentax, Ricoh and Sigma bodies write them, and Adobe's converters.
+  Any other layout of a DNG gives an error of kind `Unsupported` that names it.
   - The samples are those of the file's LinearizationTable, where it has one.
     `Mosaic::bit_depth` is theirs, and can be below or above
     `CameraSettings::raw_bit_depth`.

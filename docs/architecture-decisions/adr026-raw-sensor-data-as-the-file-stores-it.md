@@ -272,7 +272,7 @@ them**: their size, pattern, levels, crop and white balance.
   coding is lossy: a clipped sample beside dark ones can come out above that
   level, and likely also below it, by up to 256. A DNG's table is such a
   curve. On eight files it ends below the recorded white level. We read the
-  samples of five, and the clipped ones lie at the table's last number.
+  samples of six. Five have clipped ones, which lie at the table's last number.
   Without a table, a DNG's white level is the recorded one, also where it is
   above every sample. The specification says it is on their scale.
 - **Sony's encrypted directory**, which holds the black level, is read with
