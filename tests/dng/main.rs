@@ -21,14 +21,14 @@ mod support;
 
 use entries::ENTRIES;
 use metadata::METADATA;
-use raw::RAW;
+use raw::{ACTIVE_AREAS, RAW};
 use raw_files::{
-    CameraFile, Directory, ErrorKind, Format, PreviewFormat, RawCompression, Size, Xmp,
+    CameraFile, Directory, ErrorKind, Format, PreviewFormat, RawCompression, RawImage, Size, Xmp,
 };
 use samples::SAMPLES;
 use support::dng::{CROP_SIZE, DngFile, EXPOSURE_TIME, PACKET, PREVIEW_SIZE, RAW_SIZE, dng_file};
 use support::samples::{
-    Folder, check, check_entries, check_every, check_metadata, check_raw, check_tables,
+    Folder, check, check_entries, check_every, check_metadata, check_raw, check_tables, path,
 };
 use support::tiff_builder::ORDERS;
 
@@ -136,6 +136,28 @@ fn every_dng_sample_gives_its_metadata() {
 #[test]
 fn every_dng_samples_raw_data_decodes_or_is_refused_by_name() {
     check_every(RAW, |expected| expected.file, check_raw);
+}
+
+#[test]
+fn every_dng_mosaic_gives_the_active_area_its_file_records() {
+    check_every(
+        ACTIVE_AREAS,
+        |&(file, _)| file,
+        |&(file, expected)| {
+            let Some(path) = path(file) else {
+                return;
+            };
+            let image = CameraFile::open(&path).unwrap().read_raw_image();
+            let Ok(Some(RawImage::Mosaic(mosaic))) = image else {
+                panic!("{file}: no mosaic");
+            };
+            let given = mosaic.active_area().map(|area| {
+                let (corner, size) = (area.top_left, area.size);
+                [corner.x, corner.y, size.width, size.height]
+            });
+            assert_eq!(given, expected, "{file}");
+        },
+    );
 }
 
 #[test]

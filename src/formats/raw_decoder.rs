@@ -27,8 +27,8 @@
 //! - [`nef::raw_pattern`] puts right the pattern of the two bodies whose tag is
 //!   wrong.
 //! - [`Maker::set_levels`] adds the levels and the gains a file records to
-//!   its mosaic, whichever decoder gave it. [`gains`] turns recorded numbers
-//!   into gains, for every maker. Then [`MeasuredLevels`] adds the levels
+//!   its mosaic, whichever decoder gave it, and a DNG's active area and layout.
+//!   [`gains`] turns recorded numbers into gains, for every maker. Then [`MeasuredLevels`] adds the levels
 //!   raw-files measured, where the file records none, and `read` adds the
 //!   picture's place.
 //!
@@ -814,8 +814,6 @@ pub(super) enum Layout {
     DngLinearRaw,
     /// A DNG's mosaic whose rows, columns or blocks are stored in another order.
     DngReordered,
-    /// A DNG's mosaic whose rows or columns are offset by half a place.
-    DngStaggered,
     /// JPEG with loss, in a DNG that names it so.
     DngLossyJpeg,
     /// JPEG XL, in a DNG.
@@ -860,7 +858,6 @@ impl Layout {
             Self::DngUncompressedMosaic => "a DNG's uncompressed mosaic",
             Self::DngLinearRaw => "a DNG's linear raw",
             Self::DngReordered => "a DNG's mosaic in interleaved rows, columns or blocks",
-            Self::DngStaggered => "a DNG's mosaic in a staggered grid",
             Self::DngLossyJpeg => "a DNG's, compressed as JPEG with loss",
             Self::DngJpegXl => "a DNG's, compressed as JPEG XL",
             Self::DngFloatingPoint => "a DNG's, in floating-point numbers",

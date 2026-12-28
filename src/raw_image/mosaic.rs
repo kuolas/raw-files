@@ -198,7 +198,7 @@ impl Mosaic {
     /// How the places lie on the sensor: in a rectangular grid, or in a
     /// staggered one. It is [`CfaLayout::Rectangular`] until
     /// [`set_layout`](Self::set_layout) says otherwise, and for every file
-    /// measured.
+    /// measured. A DNG that records a staggered one gives it.
     #[must_use]
     pub fn layout(&self) -> CfaLayout {
         self.layout
