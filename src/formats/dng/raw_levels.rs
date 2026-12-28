@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What a DNG records that develops its raw data: the black and the white
-//! level. Read when the raw data is read and never at open.
+//! level, the active area, and how the places lie on the sensor. Read when the raw
+//! data is read and never at open.
 //!
 //! - **The levels** are on the scale of the samples, those that the file's
 //!   LinearizationTable gives where it has one. A file that records none has the
 //!   specification's default as the level to develop with, and no recorded one
 //!   (ADR028).
 //! - **What the file counts from the corner of the active area**, the black
-//!   level and its differences, is given from the corner of the grid.
+//!   level, its differences and the layout, is given from the corner of the
+//!   grid.
 //!
 //! Nothing here is an error but a failure of the reader. A value that is damaged
 //! costs only itself, and never becomes the default of a missing one.
 //!
-//! The DNG notes give each tag (`docs/formats/dng/raw-data.md`, section 7).
+//! The DNG notes give each tag (`docs/formats/dng/raw-data.md`, sections 6 to 8).
 
 use std::io::{Read, Seek};
 
+use super::raw_layout;
 use crate::containers::tiff::{FieldType, Held, Ifd, Rule, tags};
 use crate::error::Result;
 use crate::formats::raw_decoder::dng_pieces::curve::Curve;
@@ -69,6 +72,12 @@ pub(in crate::formats) fn set_levels<R: Read + Seek>(
     };
     // Each setter below refuses a value that it leaves out, and the mosaic then
     // goes without it.
+    if raw.ifd.records(tags::ACTIVE_AREA) {
+        let _ = mosaic.set_active_area(area);
+    }
+    if let Some(layout) = raw_layout::cfa_layout(&raw.ifd, area.top_left) {
+        mosaic.set_layout(layout);
+    }
     if let Some(levels) = black_levels(src, raw, area)? {
         if raw.ifd.records(tags::BLACK_LEVEL) {
             mosaic.set_recorded_black_levels(levels.clone());

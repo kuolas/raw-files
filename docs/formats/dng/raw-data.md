@@ -199,7 +199,14 @@ largest entry that a stored number can reach.
   area cannot be used, nothing says where the pattern starts, and the raw data is
   refused as malformed.
 - **CFALayout** (0xC617) is 1, a rectangular grid, or absent, which means the
-  same. [1] (p. 26) **[P][F]**
+  same. [1] (p. 26) **[P][F]** 2 to 9 are staggered grids, in which every second
+  row or column is shifted by half a place. The specification numbers rows and
+  columns from one, and does not say from which corner. **[P]** raw-files takes
+  the corner of the active area, where the pattern and the black level start.
+  **[I]** It gives the layout as counted from the image's corner. So where the
+  area starts at an odd row or column, two layouts change places: a column that
+  is shifted down leaves its neighbors up. No file shows any of this. Raw data
+  whose CFALayout is no such number is refused as of an unknown layout.
 
 ## 7. The levels
 
@@ -282,6 +289,8 @@ levels to develop with:
   top, left, bottom and right. Without the tag it is the whole image.
   [1] (p. 44) **[P]** 176 files have it, and on 90 it leaves a border.
   **[F]**
+- **raw-files gives it as `Mosaic::active_area`**, and `None` where a file does
+  not record one.
 - **Its top and left are even on every file.** So a tile of 2 by 2 falls the
   same from the image's corner as from the area's. The 6 by 6 file's area
   starts at the image's corner. **[F]**

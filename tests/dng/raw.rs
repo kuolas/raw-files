@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What reading the raw data of each downloaded DNG sample must give.
-//! `every_dng_samples_raw_data_decodes_or_is_refused_by_name` checks them.
+//! `every_dng_samples_raw_data_decodes_or_is_refused_by_name` checks them, and
+//! `every_dng_mosaic_gives_the_active_area_its_file_records` the active areas.
 
 use crate::support::samples::refusals::{DNG_LINEAR_RAW, DNG_OTHER_JPEG, DNG_UNCOMPRESSED_MOSAIC};
 use crate::support::samples::{Raw, SampleMosaic, SampleRaw};
@@ -104,4 +105,16 @@ pub(crate) const RAW: &[SampleRaw] = &[
             damage: None,
         }),
     },
+];
+
+/// The active area of every DNG sample with a mosaic: its left, top, width and
+/// height. The two that record none give none.
+pub(crate) const ACTIVE_AREAS: &[(&str, Option<[u32; 4]>)] = &[
+    ("canon-eos-60d-mosaic-jpeg.dng", Some([0, 0, 960, 540])),
+    (
+        "canon-eos-5d-mark-iii-mosaic-jpeg.dng",
+        Some([0, 0, 1920, 1080]),
+    ),
+    ("blackmagic-micro-cinema-camera-lossless.dng", None),
+    ("yi-yiac-3-dng-1.0.dng", None),
 ];

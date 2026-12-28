@@ -49,6 +49,7 @@ does. An entry that can break a caller opens with **Breaking:**.
     LinearizationTable, the white level is the table's largest entry at or below
     the recorded one, and there is no default.
   - The mosaic has no gains yet.
+  - `Mosaic::active_area` and `Mosaic::layout` are the file's.
 - `tags::tiff` has a constant for each of the 118 tags that chapter 4 of the
   DNG specification defines, such as `WHITE_LEVEL`. `Entry::name` gives their
   names ([#395](https://github.com/kuolas/raw-files/issues/395)). It had four
@@ -58,7 +59,7 @@ does. An entry that can break a caller opens with **Breaking:**.
   `Mosaic::set_active_area` sets it
   ([#395](https://github.com/kuolas/raw-files/issues/395)).
   `BalancedMosaic::active_area` gives its mosaic's. `LinearRaw` and
-  `Monochrome` have one too. No file read gives one yet.
+  `Monochrome` have one too. The mosaic of a DNG gives the one its file records.
 - `LinearRaw` is a raw image with every color at each pixel, linear and not
   developed. `Monochrome` is one with a sample a pixel and no color filter
   ([#395](https://github.com/kuolas/raw-files/issues/395)). Each is a new kind
@@ -83,7 +84,7 @@ does. An entry that can break a caller opens with **Breaking:**.
   rectangular grid or in one of the DNG specification's staggered ones
   ([#395](https://github.com/kuolas/raw-files/issues/395)). `Mosaic::layout`
   and `BalancedMosaic::layout` give it, and `Mosaic::set_layout` sets it. It is
-  `CfaLayout::Rectangular` for every file read.
+  `CfaLayout::Rectangular` for every file measured.
 - `BlackLevels` can differ by column and by row, as a DNG file records it
   ([#395](https://github.com/kuolas/raw-files/issues/395)).
   - `BlackLevels::with_column_deltas` and `with_row_deltas` set the

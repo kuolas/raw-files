@@ -597,9 +597,6 @@ fn another_layout_is_refused_by_its_name() {
     };
     assert_eq!(unreadable(0xC71E, 4, 2), reordered);
     assert_eq!(unreadable(0xC71F, 4, 2), reordered);
-    for layout in [&[2], &[9]] {
-        assert_eq!(short(0xC617, layout), "a DNG's mosaic in a staggered grid");
-    }
     let unknown = "in a layout raw-files does not know";
     assert_eq!(short(0x0103, &[8]), unknown);
     assert_eq!(short(0x0115, &[2]), unknown);

@@ -2,25 +2,32 @@
 
 //! What a DNG records that develops its raw data, read by
 //! `CameraFile::read_raw_image` from tiny files built in code
-//! ([`support::raw_dng`]): the levels.
+//! ([`support::raw_dng`]): the levels, the active area and the layout of the
+//! places.
 //!
 //! No measured file has an active area whose corner is at an odd row or column,
-//! or a black level that differs by row or column. So these are checked here
-//! alone.
+//! a black level that differs by row or column, or a staggered layout. So these
+//! are checked here alone.
 
 mod support;
 
-use raw_files::{BlackLevels, CameraFile, Mosaic, RawImage, Size};
+use raw_files::{
+    BlackLevels, CameraFile, CfaColor, CfaLayout, ErrorKind, Limits, Mosaic, Point, RawImage,
+    Rectangle, Size, WhiteBalanceGains,
+};
 use support::lossless_jpeg::LosslessJpeg;
 use support::raw_dng::{Cut, RawDng};
 use support::tiff_builder::{IfdId, ORDERS, Order, RawValue, TiffBuilder};
 
 const ACTIVE_AREA: u16 = 0xC68D;
+const CFA_LAYOUT: u16 = 0xC617;
 const BLACK_LEVEL_REPEAT_DIM: u16 = 0xC619;
 const BLACK_LEVEL: u16 = 0xC61A;
 const BLACK_LEVEL_DELTA_H: u16 = 0xC61B;
 const BLACK_LEVEL_DELTA_V: u16 = 0xC61C;
 const WHITE_LEVEL: u16 = 0xC61D;
+const DEFAULT_CROP_ORIGIN: u16 = 0xC61F;
+const DEFAULT_CROP_SIZE: u16 = 0xC620;
 
 /// The places of the grid's first tile, in rows from the top.
 const FIRST_PLACES: [(u32, u32); 4] = [(0, 0), (1, 0), (0, 1), (1, 1)];
@@ -359,7 +366,151 @@ fn differences_with_no_black_level_count_from_zero() {
 }
 
 #[test]
-fn every_raw_frame_has_its_own_levels() {
+fn a_balanced_mosaic_has_the_scale_of_the_active_area() {
+    // Differences below zero alone, then of both signs beside a tile: a border
+    // without any would have the largest level of the grid.
+    let below_zero = with_area([2, 2, 16, 6], |builder, ifd| {
+        builder
+            .short(ifd, BLACK_LEVEL, &[1100])
+            .short(ifd, WHITE_LEVEL, &[2000])
+            .srational(ifd, BLACK_LEVEL_DELTA_H, &[(-100, 1); 16]);
+    });
+    let both_signs = with_area([2, 2, 16, 6], |builder, ifd| {
+        builder
+            .short(ifd, BLACK_LEVEL_REPEAT_DIM, &[1, 2])
+            .short(ifd, BLACK_LEVEL, &[1010, 900])
+            .short(ifd, WHITE_LEVEL, &[2000])
+            .srational(ifd, BLACK_LEVEL_DELTA_H, &[(-10, 1), (10, 1)].repeat(8));
+    });
+    for mosaic in [below_zero, both_signs] {
+        let area = mosaic.active_area().unwrap();
+        let levels = mosaic.black_levels().unwrap();
+        assert_eq!(levels.largest_level_in(area), Some(1000.0));
+        let mut white = WhiteBalanceGains::default();
+        for color in [CfaColor::Red, CfaColor::Green, CfaColor::Blue] {
+            white = white.with_gain(color, 1.0).unwrap();
+        }
+        let balanced = mosaic.balanced(&white, &Limits::default()).unwrap();
+        // The sample at column 2 and row 2 is 202, and its level 1000.
+        assert_eq!(balanced.samples()[42], (202.0 - 1000.0) / 1000.0);
+        assert_eq!(balanced.active_area(), Some(area));
+    }
+}
+
+#[test]
+fn the_active_area_and_the_crop_count_from_the_corner_of_the_grid() {
+    let rectangle = |x, y, width, height| Rectangle {
+        top_left: Point { x, y },
+        size: Size { width, height },
+    };
+    let mosaic = with_area([3, 1, 14, 7], |builder, ifd| {
+        builder
+            .long(ifd, DEFAULT_CROP_ORIGIN, &[2, 1])
+            .long(ifd, DEFAULT_CROP_SIZE, &[10, 5]);
+    });
+    assert_eq!(mosaic.active_area(), Some(rectangle(3, 1, 14, 7)));
+    assert_eq!(mosaic.default_crop(), Some(rectangle(5, 2, 10, 5)));
+    // The whole image, where the file says so, and none where it does not.
+    let whole = with_area([0, 0, 20, 10], |_, _| {});
+    assert_eq!(whole.active_area(), Some(rectangle(0, 0, 20, 10)));
+    assert_eq!(with(|_, _| {}).active_area(), None);
+}
+
+#[test]
+fn a_layout_counts_from_the_corner_of_the_grid() {
+    use CfaLayout::{
+        Rectangular, StaggeredA, StaggeredB, StaggeredC, StaggeredD, StaggeredE, StaggeredF,
+        StaggeredG, StaggeredH,
+    };
+    let layouts = |left, top| {
+        [1, 2, 3, 4, 5, 6, 7, 8, 9].map(|number| {
+            with_area([left, top, 12, 6], |builder, ifd| {
+                builder.short(ifd, CFA_LAYOUT, &[number]);
+            })
+            .layout()
+        })
+    };
+    let as_named = [
+        Rectangular,
+        StaggeredA,
+        StaggeredB,
+        StaggeredC,
+        StaggeredD,
+        StaggeredE,
+        StaggeredF,
+        StaggeredG,
+        StaggeredH,
+    ];
+    assert_eq!(layouts(0, 0), as_named);
+    assert_eq!(layouts(4, 2), as_named);
+    // The even columns, those from the area's second, are the grid's odd ones.
+    // What is down from the others leaves those up.
+    let columns = [
+        Rectangular,
+        StaggeredB,
+        StaggeredA,
+        StaggeredC,
+        StaggeredD,
+        StaggeredF,
+        StaggeredE,
+        StaggeredH,
+        StaggeredG,
+    ];
+    assert_eq!(layouts(1, 0), columns);
+    let rows = [
+        Rectangular,
+        StaggeredA,
+        StaggeredB,
+        StaggeredD,
+        StaggeredC,
+        StaggeredG,
+        StaggeredH,
+        StaggeredE,
+        StaggeredF,
+    ];
+    assert_eq!(layouts(2, 3), rows);
+    let both = [
+        Rectangular,
+        StaggeredB,
+        StaggeredA,
+        StaggeredD,
+        StaggeredC,
+        StaggeredH,
+        StaggeredG,
+        StaggeredF,
+        StaggeredE,
+    ];
+    assert_eq!(layouts(5, 1), both);
+    assert_eq!(with(|_, _| {}).layout(), Rectangular);
+}
+
+#[test]
+fn a_layout_of_no_name_is_refused() {
+    type Add = fn(&mut TiffBuilder, IfdId);
+    let adds: [Add; 4] = [
+        |builder, ifd| {
+            builder.short(ifd, CFA_LAYOUT, &[0]);
+        },
+        |builder, ifd| {
+            builder.short(ifd, CFA_LAYOUT, &[10]);
+        },
+        |builder, ifd| {
+            builder.short(ifd, CFA_LAYOUT, &[1, 1]);
+        },
+        |builder, ifd| unreadable(builder, ifd, CFA_LAYOUT, 3),
+    ];
+    for add in adds {
+        let bytes = dng(Order::Little).build_with(add);
+        let file = CameraFile::from_bytes(&bytes).unwrap();
+        let error = file.read_raw_image().unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Unsupported);
+        let text = error.to_string();
+        assert!(text.contains("a layout raw-files does not know"), "{text}");
+    }
+}
+
+#[test]
+fn every_raw_frame_has_its_own_levels_and_area() {
     let first = dng(Order::Little);
     let bytes = first.build_with(|builder, ifd| {
         builder
@@ -404,4 +555,6 @@ fn every_raw_frame_has_its_own_levels() {
     assert_eq!(one_level(two.black_levels()), Some(65.0));
     assert_eq!(one.white_level(), Some(15_000.0));
     assert_eq!(two.white_level(), Some(16_383.0));
+    assert_eq!(one.active_area(), None);
+    assert_eq!(two.active_area().unwrap().top_left, Point { x: 2, y: 1 });
 }

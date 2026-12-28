@@ -673,8 +673,8 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   the NEF files of the E5400, E5700, E8400 and E8800. Its samples take 12
     ///   bits. The Coolpix P330, P7700 and P7800 store them in the upper
     ///   bits of 16, and the image gives the 16.
-    /// - The mosaic of a DNG as lossless JPEG, its samples in rows and its
-    ///   pattern in a rectangular grid. Phones, drones and Pentax, Ricoh and Leica bodies write it, and Adobe's
+    /// - The mosaic of a DNG as lossless JPEG, its samples in rows. Phones,
+    ///   drones and Pentax, Ricoh and Leica bodies write it, and Adobe's
     ///   converters. A table that the file has for its samples is applied. No
     ///   other layout of a DNG is decoded yet.
     ///
@@ -684,8 +684,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// and no gains.
     ///
     /// For every other one, the image is a [`Mosaic`](crate::Mosaic) with its
-    /// pattern, and with what else the file records of it. A DNG's has no gains,
-    /// active area or staggered layout yet.
+    /// pattern, and with what else the file records of it. A DNG's has no gains
+    /// yet.
     ///
     /// - **The place of the picture**, when the file records one.
     /// - **The black level** of a Nikon body that writes BlackLevel in its
@@ -720,10 +720,12 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   specification has for them. A file with no BlackLevel or no WhiteLevel has
     ///   the specification's default as the level to develop with, and no recorded
     ///   one.
+    /// - **The active area and the layout of the places** of a DNG.
     ///
-    /// Two things that the DNG specification defines are in no measured file, and
+    /// Three things that the DNG specification defines are in no measured file, and
     /// are checked on files built in the tests alone: a black level that differs by
-    /// row or column, and an active area from an odd row or column.
+    /// row or column, a staggered layout, and an active area from an odd row or
+    /// column.
     ///
     /// A value that is damaged or out of range is `None`, and costs nothing
     /// else.
