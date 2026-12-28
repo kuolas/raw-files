@@ -209,8 +209,8 @@ pub(crate) fn active_area<R: Read + Seek>(
     raw: Size,
 ) -> Result<Option<Rectangle>> {
     let tag = rules::ACTIVE_AREA.tag();
-    if ifd.entry(tag).is_none() {
-        return Ok((!ifd.has_only_invalid(tag)).then_some(whole_area(raw)));
+    if !ifd.records(tag) {
+        return Ok(Some(whole_area(raw)));
     }
     let Some([top, left, bottom, right]) = ifd.get(src, rules::ACTIVE_AREA)? else {
         return Ok(None);

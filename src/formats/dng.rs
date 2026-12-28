@@ -25,7 +25,7 @@
 //!   [`too_new`]'s error then.
 //! - [`highest_category`] says which of two kinds its lossless JPEG is of, and
 //!   [`raw_layout`] how its samples are laid out, for `raw_decoder`, which
-//!   decodes them.
+//!   decodes them. [`raw_levels`] reads what develops them.
 //!
 //! Each such directory is a raw frame, in the order of the walk. The
 //! metadata describes the first, never the largest: a converter may keep an
@@ -40,6 +40,7 @@
 //! (`docs/formats/dng/container-and-metadata.md`, sections 1 to 3).
 
 pub(super) mod raw_layout;
+pub(super) mod raw_levels;
 
 use std::io::{Read, Seek};
 

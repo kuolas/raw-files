@@ -7,8 +7,9 @@ use crate::support::samples::refusals::{DNG_LINEAR_RAW, DNG_OTHER_JPEG, DNG_UNCO
 use crate::support::samples::{Raw, SampleMosaic, SampleRaw};
 
 /// The raw data of every DNG sample. The hashes are those of the samples that
-/// LibRaw 0.22.3 gives, run on each file by hand. Neither the levels nor the
-/// gains are read.
+/// LibRaw 0.22.3 gives, run on each file by hand. The levels are those
+/// of the files' tags, from a walk of each file written apart from raw-files. The
+/// gains are not read.
 pub(crate) const RAW: &[SampleRaw] = &[
     SampleRaw {
         file: "canon-eos-60d-mosaic-jpeg.dng",
@@ -17,8 +18,8 @@ pub(crate) const RAW: &[SampleRaw] = &[
             bit_depth: 14,
             pattern: "RGGB",
             default_crop: Some([0, 0, 960, 540]),
-            black_levels: None,
-            white_level: None,
+            black_levels: Some(([2048.0; 4], [2048.0; 4])),
+            white_level: Some((15_000.0, 15_000.0)),
             measured: None,
             gains: None,
             hash: 0x1f0d_5722_54f8_1c21,
@@ -32,8 +33,8 @@ pub(crate) const RAW: &[SampleRaw] = &[
             bit_depth: 16,
             pattern: "RGGB",
             default_crop: Some([8, 8, 1904, 1064]),
-            black_levels: None,
-            white_level: None,
+            black_levels: Some(([2047.0; 4], [2047.0; 4])),
+            white_level: Some((5586.0, 5586.0)),
             measured: None,
             gains: None,
             hash: 0xec88_ca51_1154_e121,
@@ -75,8 +76,9 @@ pub(crate) const RAW: &[SampleRaw] = &[
             bit_depth: 16,
             pattern: "GBRG",
             default_crop: Some([16, 12, 1920, 1080]),
-            black_levels: None,
-            white_level: None,
+            black_levels: Some(([256.0; 4], [256.0; 4])),
+            // The table's step at or below the recorded one.
+            white_level: Some((51_006.0, 51_080.0)),
             measured: None,
             gains: None,
             hash: 0x4b0d_d72b_768e_6684,
@@ -94,8 +96,8 @@ pub(crate) const RAW: &[SampleRaw] = &[
             bit_depth: 16,
             pattern: "RGGB",
             default_crop: None,
-            black_levels: None,
-            white_level: None,
+            black_levels: Some(([0.0; 4], [0.0; 4])),
+            white_level: Some((65_535.0, 65_535.0)),
             measured: None,
             gains: None,
             hash: 0x6720_51c9_9f84_2294,

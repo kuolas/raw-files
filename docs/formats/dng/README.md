@@ -11,7 +11,7 @@ private, and are cited by counts.
 
 **raw-files opens DNG files**, and gives their previews, their standard
 metadata and their entries. Of their raw data, it decodes the mosaics stored as
-lossless JPEG, without their levels and gains yet. It refuses any other with an
+lossless JPEG, without their gains yet. It refuses any other with an
 `Unsupported` error that names the layout. These pages say more than the code
 does, since it is written from them
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).

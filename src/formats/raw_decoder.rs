@@ -43,13 +43,13 @@
 //! `docs/formats/dng/raw-data.md`).
 
 mod bits;
-mod dng_pieces;
+pub(super) mod dng_pieces;
 pub(super) mod gains;
 pub(crate) mod lossless_jpeg;
 mod measured_levels;
 mod nikon_huffman;
 pub(super) mod packed;
-mod pattern;
+pub(super) mod pattern;
 pub(super) mod sony_arw1;
 pub(super) mod sony_blocks;
 pub(super) mod sony_tiles;
@@ -62,7 +62,6 @@ use self::lossless_jpeg::HighestCategory;
 use self::measured_levels::MeasuredLevels;
 use self::packed::Packing;
 use self::sony_arw1::Stream;
-use self::sony_blocks::curve::Curve;
 use self::words::Words;
 use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
@@ -175,6 +174,17 @@ pub(super) enum Maker {
     },
 }
 
+/// The curve that gave the samples of a mosaic, where one did. A level that the
+/// file records is put on its steps.
+#[derive(Debug)]
+enum AppliedCurve {
+    /// That of Sony's lossy compression.
+    Sony(Box<sony_blocks::curve::Curve>),
+    /// A DNG's linearization table, with the entries that a stored number
+    /// reaches.
+    Dng(dng_pieces::curve::Curve),
+}
+
 impl Maker {
     /// The maker of a file whose Nikon MakerNote is `makernote`, with what
     /// `cipher` holds to decrypt it. A NEF has no private directory.
@@ -204,9 +214,9 @@ impl Maker {
 
     /// Sets the levels and the gains that the file of `mosaic`, the raw data
     /// `raw` describes, records, read from `src` within `limits`. `model` is the
-    /// camera's Model, and `curve` the one that gave the samples of Sony's
-    /// compressed data. A MakerNote or an encrypted directory that cannot be
-    /// read costs the values, not the image.
+    /// camera's Model, and `curve` the one that gave the samples, if one did. A
+    /// MakerNote or an encrypted directory that cannot be read costs the values,
+    /// not the image.
     ///
     /// # Errors
     ///
@@ -216,7 +226,7 @@ impl Maker {
         src: &mut Source<R>,
         raw: &RawDirectory,
         model: Option<&str>,
-        curve: Option<&Curve>,
+        curve: Option<&AppliedCurve>,
         limits: &Limits,
         mosaic: &mut Mosaic,
     ) -> Result<()> {
@@ -225,8 +235,19 @@ impl Maker {
                 makernote: Lookup::Found(makernote),
                 key,
             } => makernote.set_levels(src, *key, model, mosaic),
-            Self::Nikon { .. } | Self::Dng { .. } => Ok(()),
+            Self::Nikon { .. } => Ok(()),
+            Self::Dng { .. } => {
+                let table = match curve {
+                    Some(AppliedCurve::Dng(table)) => Some(table),
+                    _ => None,
+                };
+                dng::raw_levels::set_levels(src, raw, table, mosaic)
+            }
             Self::Sony { encrypted } => {
+                let curve = match curve {
+                    Some(AppliedCurve::Sony(curve)) => Some(&**curve),
+                    _ => None,
+                };
                 arw::raw_levels::set_levels(src, &raw.ifd, *encrypted, curve, limits, mosaic)
             }
         }
@@ -548,8 +569,10 @@ impl RawDirectories {
             }
             Layout::SonyArw1 => RawImage::Mosaic(sony_arw1::decode(src, raw, limits)?),
             Layout::SonyBlocks => {
-                let curve = curve.insert(Curve::read(src, raw)?);
-                RawImage::Mosaic(sony_blocks::decode(src, raw, curve, limits)?)
+                let of_codes = sony_blocks::curve::Curve::read(src, raw)?;
+                let mosaic = sony_blocks::decode(src, raw, &of_codes, limits)?;
+                curve = Some(AppliedCurve::Sony(Box::new(of_codes)));
+                RawImage::Mosaic(mosaic)
             }
             Layout::SonyLosslessYCbCr => {
                 RawImage::YCbCr(sony_tiles::ycbcr::decode(src, raw, limits)?)
@@ -560,7 +583,9 @@ impl RawDirectories {
                     Maker::Dng { highest, .. } => highest,
                     _ => HighestCategory::NoBits,
                 };
-                RawImage::Mosaic(dng_pieces::jpeg::decode(src, raw, highest, limits)?)
+                let (mosaic, table) = dng_pieces::jpeg::decode(src, raw, highest, limits)?;
+                curve = table.map(AppliedCurve::Dng);
+                RawImage::Mosaic(mosaic)
             }
             refused => return Err(unsupported(refused.name())),
         };

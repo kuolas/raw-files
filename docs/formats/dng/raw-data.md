@@ -213,6 +213,9 @@ largest entry that a stored number can reach.
   for each sample of a pixel. Without the tag it is the largest number the
   bits can hold, and 1.0 for floating-point numbers. [1] (p. 29) **[P]** The
   six files of floating-point numbers record 15488. **[F]**
+- **BlackLevelDeltaH and BlackLevelDeltaV** (0xC61B, 0xC61C) are differences
+  from that black level, one for each column and each row of the active area.
+  [1] (pp. 28 and 29) **[P]** No file has them. **[F]**
 
 | What the files record | Files |
 |---|---|
@@ -227,11 +230,17 @@ largest entry that a stored number can reach.
   linear raw have 2 by 2 with three numbers a place, 12 in all, and so has
   the one in JPEG XL. **[F]**
 - **BlackLevelRepeatDim can be cut short.** File 7081 has one number where
-  two are due. **[F]**
+  two are due. It is 1, and there is one black level. **[F]**
 - **The white level can be above every number the table gives.** It is on
   eight files (753, 2988, 4354, 4437, 4438, 4439, 4440 and 5415). Their
   clipped samples lie at the table's last entry, below the white level. The
-  samples of the first four were read, and show it. **[F]**
+  samples of five were read, all but the last three, and show it. In file 4438,
+  1,198 samples lie at that entry, of every color. **[F]**
+- **The white level is what the file says, and not always where its samples
+  clip.** I looked at the 69 files that raw-files decodes. **[F]**
+  - 25 have samples above the white level. In file 8172, those are 1,237,936.
+  - Those of some files clip below it. File 7316 has 17,183 samples at 50076,
+    and none above. Its white level is 51080.
 - **The white level is one number** for all three samples of a pixel, on
   every file of linear raw. **[F]**
 
@@ -241,6 +250,31 @@ clipping. The scale is one over a difference: the white level less the
 largest black level of that sample's plane. Numbers above 1.0 become 1.0.
 Numbers below 0.0 may become 0.0, but the specification recommends keeping
 them. [1] (p. 99) **[P]**
+
+**What raw-files gives.** The recorded levels are the file's. These are the
+levels to develop with:
+
+| The file records | Black level | White level |
+|---|---|---|
+| The tag | The recorded one | The recorded one. With a table, its largest entry at or below that |
+| No tag | 0, plus the differences | The largest number of BitsPerSample bits. With a table, none |
+| What cannot be used | None | None |
+
+- **A tag that cannot be used never gets the default.** Its value may lie past
+  the end of the file, or have a wrong type or count. The black level is one
+  thing made of its four tags. So one bad tag costs all of it.
+- **BlackLevelRepeatDim of one number** counts as 1 by 1 when it is 1 and there
+  is one black level, as in file 7081.
+- **A tile of more than 6 rows or columns is not read.** The specification sets
+  no such bound, and no file has one. **[P][F]**
+- **The tile and the differences count from the image's corner**, where the file
+  counts them from the active area's.
+- **The border gets the smallest difference of each list.** The file says nothing
+  of it. With that number, the largest black level of the image is the active
+  area's, from which the specification scales. This holds when the area is as
+  large as the tile. Zeros could make the scale smaller or larger.
+- **The default white level goes by BitsPerSample**, also where a JPEG codes fewer
+  bits. No file with a mosaic leaves WhiteLevel out. **[F]**
 
 ## 8. The areas
 

@@ -12,7 +12,7 @@ use crate::io::Source;
 
 /// The sample that each stored number stands for. It has one entry at least.
 #[derive(Debug)]
-pub(super) struct Curve {
+pub(in crate::formats) struct Curve {
     entries: Vec<u16>,
 }
 
@@ -28,8 +28,7 @@ impl Curve {
     /// - `LimitExceeded` when it is longer than the cap on one value;
     /// - `Io` when the reader fails.
     pub(super) fn read<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Self>> {
-        let present = ifd.entry(LINEARIZATION_TABLE).is_some();
-        if !present && !ifd.has_only_invalid(LINEARIZATION_TABLE) {
+        if !ifd.records(LINEARIZATION_TABLE) {
             return Ok(None);
         }
         let entries: Option<Vec<u16>> = ifd
@@ -54,12 +53,29 @@ impl Curve {
         }
     }
 
-    /// The bits of the largest sample that a stored number of `bits` bits can
-    /// stand for, and 1 when that is zero.
-    pub(super) fn bit_depth(&self, bits: u32) -> u32 {
-        let reach = self.entries.iter().take(1 << bits);
-        let largest = reach.max().copied().unwrap_or_default();
-        (u16::BITS - largest.leading_zeros()).max(1)
+    /// The table without the entries that no stored number of `bits` bits
+    /// reaches, which are no samples. `bits` is 1 to 16.
+    pub(super) fn within(mut self, bits: u32) -> Self {
+        self.entries.truncate(1 << bits);
+        self
+    }
+
+    /// The largest sample of the table.
+    fn largest(&self) -> u16 {
+        self.entries.iter().max().copied().unwrap_or_default()
+    }
+
+    /// The bits of the largest sample of the table, and 1 when that is zero.
+    pub(super) fn bit_depth(&self) -> u32 {
+        (u16::BITS - self.largest().leading_zeros()).max(1)
+    }
+
+    /// The largest sample of the table that is not above `level`. `None` when
+    /// every one is.
+    pub(in crate::formats) fn at_or_below(&self, level: f32) -> Option<u16> {
+        // The specification does not say that a table never falls.
+        let samples = self.entries.iter().copied();
+        samples.filter(|&sample| f32::from(sample) <= level).max()
     }
 }
 
