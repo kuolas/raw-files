@@ -168,6 +168,7 @@ impl<'a> LosslessJpeg<'a> {
             of_component,
             bits: Bits {
                 stream: self.stream,
+                first: self.scan_at,
                 next: self.scan_at,
                 bits: 0,
                 held: 0,
@@ -399,6 +400,8 @@ impl Differences<'_> {
 #[derive(Debug)]
 struct Bits<'a> {
     stream: &'a [u8],
+    /// Where the coded samples start.
+    first: usize,
     /// Where the next byte to take is.
     next: usize,
     /// The bits held, from the most significant one down, and zeros below
@@ -468,7 +471,8 @@ impl Bits<'_> {
     fn position(&self) -> usize {
         let mut at = self.next;
         for _ in 0..self.held.div_ceil(8) {
-            at -= if self.stream[..at].ends_with(&[0xFF, 0x00]) {
+            // A header can end in `FF`, and the first byte after it be zero.
+            at -= if self.stream[self.first..at].ends_with(&[0xFF, 0x00]) {
                 2
             } else {
                 1
