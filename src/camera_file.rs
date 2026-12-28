@@ -675,8 +675,12 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   bits of 16, and the image gives the 16.
     /// - The mosaic of a DNG as lossless JPEG, its samples in rows. Phones,
     ///   drones and Pentax, Ricoh and Leica bodies write it, and Adobe's
-    ///   converters. A table that the file has for its samples is applied. No
-    ///   other layout of a DNG is decoded yet.
+    ///   converters.
+    /// - The uncompressed mosaic of a DNG, of whole numbers of 8 to 16 bits, its
+    ///   samples in rows. Phones, drones and Leica, Pentax, Ricoh and Sigma bodies write it.
+    ///
+    /// Of either mosaic of a DNG, a table that the file has for its samples is
+    /// applied. No other layout of a DNG is decoded yet.
     ///
     /// For the raws the camera has demosaiced, the image is a
     /// [`YCbCr`](crate::YCbCr): three planes, the place of the picture and the
@@ -722,10 +726,10 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   its place gives none.
     /// - **The active area and the layout of the places** of a DNG.
     ///
-    /// Three things that the DNG specification defines are in no measured file, and
+    /// Four things that the DNG specification defines are in no measured file, and
     /// are checked on files built in the tests alone: a black level that differs by
-    /// row or column, a staggered layout, and an active area from an odd row or
-    /// column.
+    /// row or column, a staggered layout, an active area from an odd row or
+    /// column, and uncompressed samples of 9, 11, 13 or 15 bits.
     ///
     /// A value that is damaged or out of range is `None`, and costs nothing
     /// else.

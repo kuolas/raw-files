@@ -45,13 +45,16 @@ each file. The previews and the directories come from a walk of the files
 written apart from raw-files. A small file built in code,
 [`tests/support/dng.rs`](../../../tests/support/dng.rs), has the layout of a
 converted one. [`tests/support/raw_dng.rs`](../../../tests/support/raw_dng.rs)
-builds files whose raw data is lossless JPEG of any shape, in strips or tiles.
+builds files whose raw data is lossless JPEG of any shape or uncompressed samples
+of any depth, in strips or tiles.
 
 The hashes of the samples in the rows are of what LibRaw 0.22.3 gives, run on
 each file by hand. No file shows predictors 2 to 5, an active area with an odd
 corner or bits left out of the samples. Restart markers are only in files of
 linear raw. No file has a black level that differs by row or column, or a
-staggered layout. These six are checked on built files alone.
+staggered layout. No uncompressed file has samples of 9, 11, 13 or 15 bits, or
+rows whose bits do not fill whole bytes. These eight are checked on built files
+alone.
 
 ## The smallest files of each layout
 

@@ -357,7 +357,6 @@ pub mod refusals {
     pub const ARW_6: &str = "compressed as ARW 6.0";
     pub const FOUR_SAMPLES: &str = "four samples a pixel, merged from several shots";
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";
-    pub const DNG_UNCOMPRESSED_MOSAIC: &str = "a DNG's uncompressed mosaic";
     pub const DNG_LINEAR_RAW: &str = "a DNG's linear raw";
     pub const DNG_OTHER_JPEG: &str =
         "a DNG's, in JPEG of another kind than the lossless one with Huffman codes";
@@ -453,7 +452,7 @@ pub fn check_raw(expected: &SampleRaw) {
             assert_eq!(mosaic.bit_depth(), expected.bit_depth, "{label}: the depth");
             let pattern = mosaic.pattern().to_string();
             assert_eq!(pattern, expected.pattern, "{label}: the pattern");
-            check_levels(mosaic, expected, label);
+            check_levels(mosaic, expected, file.format(), label);
             (
                 hash(mosaic.samples().as_u16().unwrap()),
                 expected.size,
@@ -500,9 +499,11 @@ pub fn check_raw(expected: &SampleRaw) {
 }
 
 /// Checks the levels and the gains of `mosaic`, the image of the file
-/// `label`.
-fn check_levels(mosaic: &Mosaic, expected: &SampleMosaic, label: &str) {
+/// `label`, which is of `format`.
+fn check_levels(mosaic: &Mosaic, expected: &SampleMosaic, format: Format, label: &str) {
     let (levels, recorded) = expected.black_levels.unzip();
+    // A DNG that records no black level has its specification's, which is zero.
+    let levels = levels.or((format == Format::Dng).then_some([0.0; 4]));
     let (measured_black, measured_white) = match &expected.measured {
         Some(measured) => (measured.black_level, Some(measured.white_level)),
         None => (None, None),

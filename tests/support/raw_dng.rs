@@ -5,6 +5,8 @@
 //! [`CameraFile::read_raw_image`](raw_files::CameraFile::read_raw_image) and for
 //! the seeds of its fuzz target.
 //!
+//! The raw data is a mosaic, as lossless JPEG or uncompressed.
+//!
 //! IFD0 describes the raw data itself, as in the files of many cameras. Its
 //! strips or tiles lie in the file last one first, with a gap between them, so
 //! that a reader that ignores a piece's own offset gives wrong samples.
@@ -27,12 +29,14 @@ pub enum Cut {
     Tiles(u32, u32),
 }
 
-/// A DNG to build: a mosaic as lossless JPEG.
+/// A DNG to build: a mosaic.
 #[derive(Clone)]
 pub struct RawDng {
     pub order: Order,
     /// DNGVersion.
     pub version: [u8; 4],
+    /// Compression: 1 is uncompressed, and 7 is JPEG.
+    pub compression: u16,
     pub size: (u32, u32),
     pub cut: Cut,
     /// The bytes of each piece, in rows from the top.
@@ -68,10 +72,46 @@ impl RawDng {
         Self {
             order,
             version: [1, 4, 0, 0],
+            compression: 7,
             size: (width, height),
             cut,
             pieces,
             bits: jpeg.precision.into(),
+            pattern: ([2, 2], vec![0, 1, 1, 2]),
+            active_area: None,
+            table: None,
+        }
+    }
+
+    /// The DNG of the image `samples`, in rows of `width`, uncompressed, each
+    /// sample in `bits` bits. What a tile holds past the image is `padding`.
+    pub fn uncompressed(
+        order: Order,
+        samples: &[u16],
+        width: u32,
+        cut: Cut,
+        bits: u16,
+        padding: u16,
+    ) -> Self {
+        let columns = match cut {
+            Cut::Strips(_) => width,
+            Cut::Tiles(columns, _) => columns,
+        };
+        let pieces = samples_of_pieces(samples, width, cut, padding)
+            .iter()
+            .map(|piece| {
+                let rows = piece.chunks(columns.try_into().unwrap());
+                rows.flat_map(|row| stored_row(row, bits, order)).collect()
+            })
+            .collect();
+        Self {
+            order,
+            version: [1, 4, 0, 0],
+            compression: 1,
+            size: (width, u32::try_from(samples.len()).unwrap() / width),
+            cut,
+            pieces,
+            bits,
             pattern: ([2, 2], vec![0, 1, 1, 2]),
             active_area: None,
             table: None,
@@ -108,7 +148,7 @@ impl RawDng {
             .long(ifd, 0x0100, &[self.size.0])
             .long(ifd, 0x0101, &[self.size.1])
             .short(ifd, 0x0102, &[self.bits])
-            .short(ifd, 0x0103, &[7])
+            .short(ifd, 0x0103, &[self.compression])
             .short(ifd, 0x0106, &[32803])
             .short(ifd, 0x0115, &[1])
             .short(ifd, 0x828D, &self.pattern.0)
@@ -134,6 +174,33 @@ impl RawDng {
         change(&mut builder, ifd);
         builder.build().bytes
     }
+}
+
+/// The bytes of `row`, samples of `bits` bits: words in byte order `order` when
+/// they are 16. Else the bits one after the other, from the highest of each
+/// sample and of each byte down, with ones in the bits of the last byte that no
+/// sample takes.
+///
+/// It is written from the specification (DNG 1.7.1.0, p. 20), a bit at a time. The
+/// decoder works on whole groups of bytes, so the two share no formula.
+fn stored_row(row: &[u16], bits: u16, order: Order) -> Vec<u8> {
+    if bits == 16 {
+        let words = row.iter().map(|&sample| match order {
+            Order::Little => sample.to_le_bytes(),
+            Order::Big => sample.to_be_bytes(),
+        });
+        return words.flatten().collect();
+    }
+    let stored: Vec<bool> = row
+        .iter()
+        .flat_map(|sample| (0..bits).rev().map(move |bit| sample >> bit & 1 == 1))
+        .collect();
+    let byte = |bits: &[bool]| {
+        (0..8).fold(0, |byte, at| {
+            byte << 1 | u8::from(bits.get(at).copied().unwrap_or(true))
+        })
+    };
+    stored.chunks(8).map(byte).collect()
 }
 
 /// `jpeg` with the height that the samples of `piece` take in it.

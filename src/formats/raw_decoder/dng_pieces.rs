@@ -3,8 +3,9 @@
 //! The strips or tiles of a DNG's raw data, and where in the image each one's
 //! samples go (`docs/formats/dng/raw-data.md`, section 2).
 //!
-//! [`jpeg`] decodes those that are lossless JPEG. [`curve`] is the table that
-//! turns the stored numbers into samples.
+//! [`jpeg`] decodes those that are lossless JPEG, and [`uncompressed`] those that
+//! are not compressed. [`curve`] is the table that turns the stored numbers into
+//! samples.
 //!
 //! A piece is one strip or one tile. Its samples are in rows from the top.
 //! Tiles are of any size, all the same. Those at the right and at the bottom
@@ -13,6 +14,7 @@
 
 pub(in crate::formats) mod curve;
 pub(super) mod jpeg;
+pub(super) mod uncompressed;
 
 use std::io::{Read, Seek};
 
