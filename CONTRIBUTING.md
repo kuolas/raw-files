@@ -275,9 +275,9 @@ Before a release, go through four things.
        they hold floating-point numbers, or may, as their docs say. They have
        no `Display` and no `Ord` either: samples, levels and gains have
        neither one text form nor a rank;
-     - `CfaPattern` and `BlackLevels` are `Clone` and not `Copy`, since a
-       larger tile may follow, as the decision on raw sensor data says
-       (ADR026);
+     - `CfaPattern` and `BlackLevels` are `Clone` and not `Copy`: a larger
+       tile may follow, as the decision on raw sensor data says (ADR026), and
+       the levels hold lists;
      - `Error` has no `Clone` and no `PartialEq`, since the `io::Error` it
        may keep has neither, as its docs say;
      - a display adapter, `ValueDisplay`, `ExposureTimeDisplay` or

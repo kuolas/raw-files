@@ -5,8 +5,9 @@
 
 use std::fmt;
 
+use super::black_levels::level;
 use crate::{
-    CfaColor, CfaLayout, CfaPattern, Limits, Mosaic, RawDamage, Rectangle, Samples, Size,
+    CfaColor, CfaLayout, CfaPattern, Limits, Mosaic, Point, RawDamage, Rectangle, Samples, Size,
     ValueError, WhiteBalanceGains,
 };
 
@@ -23,6 +24,8 @@ const PERIOD: usize = 60;
 /// ```text
 /// (sample - black level of its place) / (white level - largest black level) * gain of its color
 /// ```
+///
+/// The largest black level is that of the whole grid, its border included.
 ///
 /// - 0.0 is no light. What lies below the black level is noise, and is kept
 ///   as a negative number, so that averaging dark samples stays true.
@@ -117,7 +120,15 @@ impl BalancedMosaic {
     ) -> Result<Self, ValueError> {
         let black = mosaic.black_levels().ok_or(ValueError::NoBlackLevels)?;
         let white_level = mosaic.white_level().ok_or(ValueError::NoWhiteLevel)?;
-        let largest_black = black.levels().iter().copied().fold(0.0, f32::max);
+        let size = mosaic.size();
+        let grid = Rectangle {
+            top_left: Point { x: 0, y: 0 },
+            size,
+        };
+        // A grid always has a place.
+        let largest_black = black
+            .largest_level_in(grid)
+            .ok_or(ValueError::ZeroGridSide)?;
         if white_level <= largest_black {
             return Err(ValueError::WhiteLevelNotAboveBlack);
         }
@@ -130,9 +141,8 @@ impl BalancedMosaic {
 
         let Samples::U16(numbers) = mosaic.samples();
         let mut samples = buffer(numbers.len(), limits)?;
-        let size = mosaic.size();
         let range = white_level - largest_black;
-        // The black level and the gain of each place, worked out once and not
+        // The tile's level and the gain of each place, worked out once and not
         // for every row: a file may declare millions of rows of one sample.
         let places: Vec<[(f32, f32); PERIOD]> = (0..PERIOD as u32)
             .map(|y| {
@@ -140,22 +150,39 @@ impl BalancedMosaic {
                     let x = x as u32;
                     // Every color of the pattern has a gain by now.
                     let gain = clip_points.gain(pattern.color_at(x, y)).unwrap_or(1.0);
-                    (black.level_at(x, y), gain)
+                    (black.tile_level_at(x, y), gain)
                 })
             })
             .collect();
         // The grid has a row, so its width is at most the number of samples.
         let rows = numbers.chunks_exact(size.width as usize);
-        for (row, places) in rows.zip(places.iter().cycle()) {
-            for run in row.chunks(PERIOD) {
-                // Divided and then multiplied: a sample at the white level
-                // is then its color's gain to the last bit, which a factor
-                // worked out before would often miss.
-                samples.extend(
-                    run.iter().zip(places).map(|(&sample, &(black, gain))| {
-                        (f32::from(sample) - black) / range * gain
-                    }),
-                );
+        let rows = rows.zip(places.iter().cycle());
+        // Divided and then multiplied: a sample at the white level is then its
+        // color's gain to the last bit, which a factor worked out before would
+        // often miss.
+        let balance =
+            |sample: u16, black: f32, gain: f32| (f32::from(sample) - black) / range * gain;
+        if black.column_deltas().is_empty() && black.row_deltas().is_empty() {
+            for (row, places) in rows {
+                for run in row.chunks(PERIOD) {
+                    samples.extend(
+                        run.iter()
+                            .zip(places)
+                            .map(|(&sample, &(black, gain))| balance(sample, black, gain)),
+                    );
+                }
+            }
+        } else {
+            let zeros = || std::iter::repeat(&0.0);
+            let row_deltas = black.row_deltas().iter().chain(zeros());
+            for ((row, places), &row_delta) in rows.zip(row_deltas) {
+                let column_deltas = black.column_deltas().iter().chain(zeros());
+                let places = places.iter().cycle().zip(column_deltas);
+                samples.extend(row.iter().zip(places).map(
+                    |(&sample, (&(tile, gain), &column_delta))| {
+                        balance(sample, level(tile, column_delta, row_delta), gain)
+                    },
+                ));
             }
         }
         Ok(Self {

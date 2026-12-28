@@ -122,7 +122,8 @@ pub enum ValueError {
     ColorCountMismatch,
     /// The number of levels is not the width of the tile times its height.
     LevelCountMismatch,
-    /// A black level is below zero, or infinite or not a number.
+    /// A level of a black level's tile is below zero, or infinite or not a
+    /// number.
     BlackLevelOutOfRange,
     /// A white balance gain is zero, below zero, infinite or not a number.
     WhiteBalanceGainOutOfRange,
@@ -161,6 +162,9 @@ pub enum ValueError {
     /// The samples of the balanced mosaic take more memory than the
     /// platform can give.
     BalancedMosaicTooLargeForPlatform,
+    /// A difference of the black level, by column or by row, is infinite or
+    /// not a number, or so large that the level of some place would be.
+    BlackLevelDeltaOutOfRange,
 }
 
 impl fmt::Display for ValueError {
@@ -230,6 +234,9 @@ impl fmt::Display for ValueError {
             }
             Self::BalancedMosaicTooLargeForPlatform => {
                 "the balanced mosaic is too large for this platform"
+            }
+            Self::BlackLevelDeltaOutOfRange => {
+                "a black level difference does not leave every place a finite level"
             }
         })
     }

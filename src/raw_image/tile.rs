@@ -7,7 +7,7 @@ use crate::{Size, ValueError};
 
 /// The most columns and the most rows a tile has. Every tile measured is
 /// 2 × 2, and the widest color filter array in common use is 6 × 6.
-const MAX_SIDE: u32 = 6;
+pub(super) const MAX_SIDE: u32 = 6;
 
 /// How many places the largest tile has.
 const MAX_PLACES: usize = (MAX_SIDE * MAX_SIDE) as usize;

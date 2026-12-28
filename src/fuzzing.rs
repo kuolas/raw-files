@@ -150,6 +150,18 @@ impl Numbers<'_> {
         let levels = BlackLevels::new(size, &levels).ok()?;
         let level = levels.level_at(self.wide(), self.wide());
         assert!(level.is_finite() && level >= 0.0);
+        // As many as the widest grid has columns, or a few more.
+        let mut deltas = || -> Vec<f32> {
+            let count = self.up_to(20);
+            (0..count).map(|_| self.float()).collect()
+        };
+        let (columns, rows) = (deltas(), deltas());
+        let levels = levels
+            .clone()
+            .with_column_deltas(&columns)
+            .unwrap_or(levels);
+        let levels = levels.clone().with_row_deltas(&rows).unwrap_or(levels);
+        assert!(levels.level_at(self.wide(), self.wide()).is_finite());
         let _ = format!("{levels:?}");
         Some(levels)
     }
@@ -321,7 +333,10 @@ fn check_balanced(mosaic: &Mosaic, white: &WhiteBalanceGains, limits: &Limits) {
     let allowed = mosaic
         .black_levels()
         .zip(mosaic.white_level())
-        .is_some_and(|(black, white)| black.levels().iter().all(|&level| level < white))
+        .is_some_and(|(black, white)| {
+            let Size { width, height } = mosaic.size();
+            (0..height).all(|y| (0..width).all(|x| black.level_at(x, y) < white))
+        })
         && colors
             .colors()
             .iter()

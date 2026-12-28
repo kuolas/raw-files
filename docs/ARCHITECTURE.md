@@ -250,7 +250,7 @@ through a re-export. A cell may leave out:
 | `src/raw_image/tile.rs` | `Tile`: the few values that repeat over a grid, for the types that hold one. | `geometry`, `value_error` |
 | `src/raw_image/cfa_pattern.rs` | `CfaPattern` and `CfaColor`: the color filter array's tile, and the color of any place of the grid. | `raw_image/tile.rs`, `geometry`, `value_error` |
 | `src/raw_image/cfa_layout.rs` | `CfaLayout`: whether the places of a mosaic lie in a rectangular grid or a staggered one. | — |
-| `src/raw_image/black_levels.rs` | `BlackLevels`: the black level at each place of the grid, as a tile. | `raw_image/tile.rs`, `geometry`, `value_error` |
+| `src/raw_image/black_levels.rs` | `BlackLevels`: the black level at each place of the grid, as a tile with a difference for each column and row, and the largest of an area. | `raw_image/tile.rs`, `geometry`, `value_error` |
 | `src/raw_image/white_balance_gains.rs` | `WhiteBalanceGains`: the gain of each color, which balances the white. | `raw_image/cfa_pattern.rs`, `value_error` |
 | `src/raw_image/raw_damage.rs` | `RawDamage`: how many samples the decoder knows to be lost, and where in the file the damage starts. | `value_error` |
 | `src/raw_image/mosaic.rs` | `Mosaic`: the samples behind a color filter array, with the depth, pattern, layout, active area, crop, levels, gains and damage. | `raw_image.rs`, `raw_image/balanced_mosaic.rs`, `raw_image/samples.rs`, `raw_image/cfa_layout.rs`, `raw_image/cfa_pattern.rs`, `raw_image/black_levels.rs`, `raw_image/white_balance_gains.rs`, `raw_image/raw_damage.rs`, `geometry`, `limits`, `value_error` |
