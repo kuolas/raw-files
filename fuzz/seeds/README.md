@@ -170,8 +170,9 @@ me, Alvaro Kuolas, who maintains raw-files, as
   makes, each after the byte that picks the kind: one for each predictor, of one
   to four components, one with restart markers, one with bits left out, one as
   DNG 1.0 has it and one cut short.
-- `opcode_list/` seeds the `opcode_list` target with three lists: one of two
-  opcodes, the same cut inside the second, and one of none.
+- `opcode_list/` seeds the `opcode_list` target with four lists: one of two
+  opcodes, the same cut inside the second, one of none, and one with an opcode of
+  each kind whose parameters raw-files reads.
 
 The files are generated from the fixtures in
 `src/containers/tiff/tests.rs`, the stubs in

@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 15, 2026-12-28
+- Revision: 16, 2026-12-28
 - Issue: #364; linear raw, several frames, the active area and opcode
   lists, for DNG #395
 
@@ -212,7 +212,9 @@ them**: their size, pattern, levels, crop and white balance.
   levels. A crop therefore never shifts the pattern. DNG counts the crop, the
   pattern and the black levels from the active area's corner. raw-files
   shifts them to the grid's. The areas and places in an opcode's parameters
-  are given as the file records them.
+  are given as the file records them. `GainMap::gain_at` takes a place of the
+  grid and the active area, as the levels and the pattern take a place of the
+  grid.
 - **The pattern.** `CfaPattern` gives the `CfaColor` at any position of
   the grid. It is the pattern the samples have. Two Coolpix bodies record one
   that is a row off, as their samples and pictures show, and get the right one.
@@ -306,8 +308,10 @@ them**: their size, pattern, levels, crop and white balance.
 - **Opcode lists are given and never applied.** `opcode_list` gives each of
   a DNG's three lists, on `Mosaic`, `LinearRaw` and `Monochrome`. An `Opcode`
   has its number, its name where the specification has one, its version, its
-  flags and its bytes. For the opcodes that decoded files hold, its
-  parameters are read too. Each list asks for something this image does not do:
+  flags and its bytes. `Opcode::parameters` reads those bytes, for the six kinds
+  that decoded files hold. They are the file's own numbers, and bytes that do not
+  hold a kind's layout give `None`. `GainMap::gain_at` works out the gain of one
+  sample, since a map stores only a few. Each list asks for something this image does not do:
   - the first changes the numbers as stored, before the linearization table.
     The samples of a file with such a table are already past that point;
   - the second works on the samples after the levels. A map of gains there
@@ -572,8 +576,9 @@ Rejected:
   its scale and the further crop a user can undo.
 - **What the parameters of an opcode mean for a picture.** raw-files reads
   them. A program that applies them follows the specification.
-- **Where the areas of an opcode count from.** The specification does not
-  say, and files have to show it.
+- **Where the places in the first list's opcodes count from.** The specification
+  does not say, and no file measured shows it. In the other two lists they count
+  from the active area's corner, as the format notes show.
 - **Each type's full signatures.** The API documentation gives them, by
   the rules of ADR009.
 - **How a level is measured.** The format notes give the method beside

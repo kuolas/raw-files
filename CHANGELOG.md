@@ -89,6 +89,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   - An `OpcodeList` holds each step as an `Opcode`: its number, version, flags and
     the bytes of its parameters. `Opcode::kind` names the 14 of the DNG
     specification, as an `OpcodeKind`.
+  - `Opcode::parameters` reads those bytes, as an `OpcodeParameters`, for the six
+    kinds that the files decoded hold: `WarpRectilinear`, `FixVignetteRadial`,
+    `FixBadPixelsConstant`, `FixBadPixelsList`, `MapTable` and `GainMap`.
+  - `GainMap::gain_at` gives the gain of any sample, worked out from the points of
+    the map around it.
   - `Opcode::is_optional` says whether a reader may leave the step out.
   - `OpcodeList::missing_opcodes` counts the opcodes of a list that is cut short,
     or longer than `Limits::max_value_bytes`.

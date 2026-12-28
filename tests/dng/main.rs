@@ -23,8 +23,8 @@ use entries::ENTRIES;
 use metadata::METADATA;
 use raw::{ACTIVE_AREAS, OPCODE_LISTS, RAW};
 use raw_files::{
-    CameraFile, Directory, ErrorKind, Format, OpcodeStage, PreviewFormat, RawCompression, RawImage,
-    Size, Xmp,
+    CameraFile, Directory, ErrorKind, Format, OpcodeParameters, OpcodeStage, Point, PreviewFormat,
+    RawCompression, RawImage, Rectangle, Size, Xmp,
 };
 use samples::SAMPLES;
 use support::dng::{CROP_SIZE, DngFile, EXPOSURE_TIME, PACKET, PREVIEW_SIZE, RAW_SIZE, dng_file};
@@ -203,6 +203,80 @@ fn every_dng_sample_gives_the_opcode_lists_its_file_holds() {
             }
         },
     );
+}
+
+/// The image of `file`, a sample. `None` when it is not downloaded.
+fn image(file: &str) -> Option<RawImage> {
+    let image = CameraFile::open(path(file)?).unwrap().read_raw_image();
+    Some(image.unwrap().unwrap())
+}
+
+/// The numbers are from a script that reads the bytes apart from raw-files.
+#[test]
+fn the_dng_samples_opcodes_give_their_parameters() {
+    if let Some(RawImage::Mosaic(mosaic)) = image("lg-h870.dng") {
+        let list = mosaic.opcode_list(OpcodeStage::Stored).unwrap();
+        let Some(OpcodeParameters::FixBadPixelsConstant(fix)) = list.opcodes()[0].parameters()
+        else {
+            panic!("no constant");
+        };
+        assert_eq!((fix.constant(), fix.bayer_phase()), (0, 1));
+    }
+
+    // A map for each place of a 2 × 2 tile, of one point, over an area larger than
+    // the picture.
+    if let Some(RawImage::LinearRaw(raw)) = image("samsung-galaxy-s23.dng") {
+        let list = raw.opcode_list(OpcodeStage::Linearized).unwrap();
+        let corners = list.opcodes().iter().map(|opcode| {
+            let Some(OpcodeParameters::GainMap(map)) = opcode.parameters() else {
+                panic!("no gain map");
+            };
+            assert_eq!((map.area().row_pitch(), map.area().column_pitch()), (2, 2));
+            assert_eq!(map.gains(), [1.0]);
+            let area = map.area().rectangle();
+            let Point { x, y } = area.top_left;
+            assert_eq!((x + area.size.width, y + area.size.height), (5327, 2999));
+            assert_eq!(map.gain_at(x, y, 0, raw.active_area().unwrap()), Some(1.0));
+            (x, y)
+        });
+        assert_eq!(
+            corners.collect::<Vec<_>>(),
+            [(1, 0), (0, 0), (1, 1), (0, 1)]
+        );
+    }
+
+    if let Some(RawImage::Mosaic(mosaic)) = image("sigma-fp-8bit.dng") {
+        let list = mosaic.opcode_list(OpcodeStage::Demosaiced).unwrap();
+        let [warp, map] = list.opcodes() else {
+            panic!("not two opcodes");
+        };
+        let (Some(OpcodeParameters::WarpRectilinear(warp)), Some(OpcodeParameters::GainMap(map))) =
+            (warp.parameters(), map.parameters())
+        else {
+            panic!("not a warp and a gain map");
+        };
+        assert_eq!(warp.coefficients().len(), 3);
+        for set in warp.coefficients() {
+            assert_eq!(set.radial(), [1.0, 0.0, 0.0, 0.0]);
+            assert_eq!(set.tangential(), [0.0, 0.0]);
+        }
+        assert_eq!((warp.center_x(), warp.center_y()), (0.5, 0.5));
+        let area = Rectangle {
+            top_left: Point { x: 8, y: 5 },
+            size: Size {
+                width: 1920,
+                height: 1080,
+            },
+        };
+        assert_eq!(map.area().rectangle(), area);
+        assert_eq!(map.map_plane_count(), 3);
+        assert_eq!(map.gains().len(), 32 * 32 * 3);
+        assert_eq!((map.spacing_x(), map.spacing_y()), (1.0 / 31.0, 1.0 / 31.0));
+        assert_eq!(
+            map.gain_at(1000, 301, 2, mosaic.active_area().unwrap()),
+            Some(1.0)
+        );
+    }
 }
 
 #[test]

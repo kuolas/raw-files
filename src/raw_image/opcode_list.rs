@@ -4,6 +4,8 @@
 
 use std::fmt;
 
+use super::opcode_parameters::OpcodeParameters;
+
 /// When a reader does the steps of an [`OpcodeList`]. A DNG has a list for each
 /// of three stages.
 ///
@@ -129,7 +131,8 @@ impl OpcodeList {
 /// It has a number that says what to do ([`id`](Self::id), and
 /// [`kind`](Self::kind) for the ones the DNG specification names), and
 /// parameters that say how. raw-files does not do it, and gives the parameters
-/// as the bytes the file stores.
+/// as the bytes the file stores. [`parameters`](Self::parameters) reads those of
+/// the kinds that files hold.
 ///
 /// [`Debug`](fmt::Debug) prints how many bytes the parameters take and not the
 /// bytes, which can be tens of thousands. There is no `Default`: no step is the
@@ -164,8 +167,8 @@ impl Opcode {
     /// The opcode of number `id`, defined in `version` of the DNG specification,
     /// with its `flags` and `parameters` as a file stores them.
     ///
-    /// Nothing is checked: a file can hold an opcode of any number, and the
-    /// parameters are not read.
+    /// Nothing is checked: a file can hold an opcode of any number, with any
+    /// parameters.
     #[must_use]
     pub fn new(id: u32, version: [u8; 4], flags: u32, parameters: Vec<u8>) -> Self {
         Self {
@@ -225,6 +228,29 @@ impl Opcode {
     #[must_use]
     pub fn parameter_bytes(&self) -> &[u8] {
         &self.parameters
+    }
+
+    /// The parameters read from [`parameter_bytes`](Self::parameter_bytes), for
+    /// the kinds that [`OpcodeParameters`] has a variant of. As
+    /// [`kind`](Self::kind) does, it goes by the number alone, whatever the
+    /// [`version`](Self::version).
+    ///
+    /// `None` for each other number, and for bytes that do not hold what the
+    /// specification says of the kind:
+    ///
+    /// - their length is not that of the numbers they should hold;
+    /// - a rectangle's bottom is above its top, or its right is left of its left;
+    /// - a pitch is 0;
+    /// - a warp has no coefficients, a table no entry or a gain map no gain;
+    /// - the spacing of a gain map's points is not above 0;
+    /// - a floating-point number is infinite or not a number.
+    ///
+    /// A program cannot do such a step, as it cannot do one it does not know.
+    ///
+    /// Each call reads the bytes again, so a program keeps what it gives.
+    #[must_use]
+    pub fn parameters(&self) -> Option<OpcodeParameters> {
+        OpcodeParameters::read(self.kind()?, &self.parameters)
     }
 }
 

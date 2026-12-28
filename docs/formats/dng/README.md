@@ -34,6 +34,7 @@ says so.
 | The samples of an uncompressed mosaic | All 159 public files that have one, against the same | [raw-data.md, section 14](raw-data.md#14-what-libraw-gives) |
 | The samples of linear raw | All 20 public files that have it uncompressed or in lossless JPEG, against the same | [raw-data.md, section 14](raw-data.md#14-what-libraw-gives) |
 | What the raw data's tags say: the pattern, the levels, the areas, the white as shot | The same files | [raw-data.md, section 6](raw-data.md#6-the-pattern) and the sections after it |
+| The parameters of the opcodes, and where their places count from | The 138 public files with an opcode | [raw-data.md, section 10](raw-data.md#10-opcode-lists) |
 
 [open-questions.md](open-questions.md) lists what is still unknown.
 

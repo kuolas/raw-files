@@ -53,6 +53,8 @@ use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
 use crate::raw_image::linear_raw::LinearRaw;
 use crate::raw_image::monochrome::Monochrome;
 use crate::raw_image::mosaic::Mosaic;
+use crate::raw_image::opcode_list::Opcode;
+use crate::raw_image::opcode_parameters::{OpcodeArea, OpcodeParameters};
 use crate::raw_image::plane::Plane;
 use crate::raw_image::raw_damage::RawDamage;
 use crate::raw_image::samples::Samples;
@@ -566,6 +568,7 @@ pub fn opcode_list(data: &[u8]) {
         written.extend((parameters.len() as u32).to_be_bytes());
         written.extend(parameters);
         assert!(opcode.kind().is_none_or(|kind| kind.id() == opcode.id()));
+        check_opcode_parameters(opcode);
     }
     let rest = data.strip_prefix(&written[..]).unwrap();
     if list.missing_opcodes() > 0
@@ -575,6 +578,53 @@ pub fn opcode_list(data: &[u8]) {
         assert!((parameters.len() as u64) < u64::from(u32::from_be_bytes([a, b, c, d])));
     }
     let _ = format!("{list:?}");
+}
+
+/// Checks the parameters of `opcode` against what the docs of their types promise,
+/// and asks a gain map for the gain at the corners of its area.
+fn check_opcode_parameters(opcode: &Opcode) {
+    let len = opcode.parameter_bytes().len();
+    let check_area = |area: OpcodeArea| assert!(area.row_pitch() > 0 && area.column_pitch() > 0);
+    match opcode.parameters() {
+        Some(OpcodeParameters::WarpRectilinear(warp)) => {
+            assert_eq!(len, 20 + 48 * warp.coefficients().len());
+            assert!(!warp.coefficients().is_empty());
+        }
+        Some(OpcodeParameters::FixBadPixelsList(fix)) => {
+            assert_eq!(
+                len,
+                12 + 8 * fix.points().len() + 16 * fix.rectangles().len()
+            );
+        }
+        Some(OpcodeParameters::MapTable(map)) => {
+            assert_eq!(len, 36 + 2 * map.table().len());
+            check_area(map.area());
+        }
+        Some(OpcodeParameters::GainMap(map)) => {
+            assert_eq!(len, 76 + 4 * map.gains().len());
+            check_area(map.area());
+            let Rectangle { top_left, size } = map.area().rectangle();
+            let whole = Rectangle {
+                top_left: Point { x: 0, y: 0 },
+                size: Size {
+                    width: u32::MAX,
+                    height: u32::MAX,
+                },
+            };
+            // The number of the last row or column that a step from `start` meets.
+            let last = |start: u32, count: u32, pitch: u32| start + (count - 1) / pitch * pitch;
+            if size.area() > 0 && map.area().plane_count() > 0 {
+                let plane = map.area().first_plane();
+                let right = last(top_left.x, size.width, map.area().column_pitch());
+                let bottom = last(top_left.y, size.height, map.area().row_pitch());
+                for (x, y) in [(top_left.x, top_left.y), (right, bottom)] {
+                    assert!(map.gain_at(x, y, plane, whole).unwrap().is_finite());
+                }
+            }
+        }
+        _ => {}
+    }
+    let _ = format!("{:?}", opcode.parameters());
 }
 
 /// Decodes `data` as a lossless JPEG, a row at a time, as the decoder of a DNG's
