@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 11, 2026-12-24
+- Revision: 12, 2026-12-28
 - Issue: #364; linear raw, several frames, the active area and opcode
   lists, for DNG #395
 
@@ -222,10 +222,11 @@ them**: their size, pattern, levels, crop and white balance.
   - `recorded_black_levels` and `recorded_white_level` are what the file
     records, in its own units.
 
-  `LinearRaw` has a tile of black levels and a white level for each color. A
-  black level that differs by column or row, as DNG's BlackLevelDeltaH and
-  BlackLevelDeltaV have it, is part of `BlackLevels`. `BlackLevels::level_at`
-  adds the difference.
+  `LinearRaw` has a tile of black levels and a white level for each sample of
+  a pixel. A black level that differs by column or row, as DNG's
+  BlackLevelDeltaH and BlackLevelDeltaV have it, is part of `BlackLevels`.
+  `BlackLevels::level_at` adds the difference. A difference can be negative, and
+  take a level below zero. Every level is a finite number.
 
   Where a DNG records no level, the specification's default is the level to
   develop with, unless a table changes the scale
@@ -277,7 +278,7 @@ them**: their size, pattern, levels, crop and white balance.
   - the black level is removed and the samples are rescaled, as the DNG
     standard's black subtraction and rescaling do. As there, each place
     has its own black level, and the whole grid has one scale: the range
-    from the largest black level to the white level becomes 1.0;
+    from the grid's largest black level to the white level becomes 1.0;
   - each color is then multiplied by its gain, which the caller passes;
   - nothing is clipped, where the standard clips at 1.0. Negative
     values are kept, and each color's clip point, its gain, is given.
@@ -372,6 +373,7 @@ Rejected:
   colors and the gains would mean nothing on a monochrome camera's file.
 - **Three planes for linear raw.** No file stores them, and every file would
   be copied.
+- **A count of samples a pixel** beside `LinearRaw::colors`, whose length it is.
 - **`Rgb` as its name.** ARQ has four samples a pixel, and
   `PreviewFormat::Rgb8` already means a rendered picture's pixels.
 - **A balanced `LinearRaw`.** It would be nearly the developed image, in a
@@ -391,6 +393,12 @@ Rejected:
   what the file stores.
 - **A getter of its own for the black level's differences.** A program that
   did not know of it would take `BlackLevels::level_at` for the whole level.
+- **No level below zero**, whatever the differences. A DNG's BlackLevel is 0 by
+  default and its differences are signed, so a sound file would lose its black
+  level.
+- **The active area's largest black level as the scale of a balanced mosaic**,
+  as the DNG standard has it. A clipped sample of the border could then come out
+  below its color's clip point.
 - **The active area as the crop of a DNG with no crop tags.** The file does
   not say that it is the picture.
 - **A plain slice of 16-bit samples.** It is the simplest thing true of

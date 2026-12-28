@@ -283,8 +283,8 @@ impl Mosaic {
     }
 
     /// The mosaic made ready for a demosaic algorithm: the black level
-    /// removed, the range from the largest black level to the white level
-    /// scaled to 1.0, and each color multiplied by its gain of `white`.
+    /// removed, the range from the grid's largest black level to the white
+    /// level scaled to 1.0, and each color multiplied by its gain of `white`.
     ///
     /// [`BalancedMosaic`] says what each number means. Nothing is clipped.
     /// The mosaic stays as it is.
@@ -311,7 +311,7 @@ impl Mosaic {
     ///   develop with.
     /// - [`ValueError::NoWhiteLevel`]: it has no white level to develop with.
     /// - [`ValueError::WhiteLevelNotAboveBlack`]: the white level is not
-    ///   above every black level.
+    ///   above the black level of every place of the grid.
     /// - [`ValueError::NoGainForColor`]: `white` has none for a color of the
     ///   pattern.
     /// - [`ValueError::BalancedMosaicAboveLimit`]: the balanced samples take

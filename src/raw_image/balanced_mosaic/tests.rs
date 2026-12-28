@@ -184,6 +184,103 @@ fn tiles_of_any_sides_repeat_over_the_whole_grid() {
 }
 
 #[test]
+fn differences_by_column_and_row_count_in_every_place_and_in_the_scale() {
+    // Wider and higher than the 60 places after which tiles repeat, with
+    // lists that end before the grid does.
+    let sides = size(151, 70);
+    let columns: Vec<f32> = (0_u8..131).map(|x| f32::from(x % 7) - 8.0).collect();
+    let rows: Vec<f32> = (0_u8..65).map(|y| f32::from(y % 5) * 0.5).collect();
+    let tile = BlackLevels::new(size(2, 2), &[8.0, 24.0, 16.0, 40.0]).unwrap();
+    let black = tile.with_column_deltas(&columns).unwrap();
+    let black = black.with_row_deltas(&rows).unwrap();
+    // 40 of the tile, 0 of a column past its list, and 2 of a row.
+    let largest = 42.0;
+    let samples: Vec<u16> = (0..151 * 70).collect();
+    let mut mosaic = bare(sides, samples.clone());
+    mosaic.set_black_levels(black.clone());
+    mosaic.set_white_level(largest + 1024.0).unwrap();
+    let balanced = mosaic.balanced(&white(), &limits()).unwrap();
+    let mut index = 0;
+    for y in 0..70 {
+        for x in 0..151 {
+            // The numbers are exact: each is a few binary digits long.
+            let gain = white().gain(mosaic.pattern().color_at(x, y)).unwrap();
+            let expected = (f32::from(samples[index]) - black.level_at(x, y)) / 1024.0 * gain;
+            assert_eq!(balanced.samples()[index], expected, "({x}, {y})");
+            index += 1;
+        }
+    }
+}
+
+#[test]
+fn differences_by_row_alone_count_and_so_do_those_by_column_alone() {
+    let one = || BlackLevels::new(size(1, 1), &[1.0]).unwrap();
+    let balanced = |black: BlackLevels| {
+        let mut mosaic = bare(size(2, 2), vec![9; 4]);
+        mosaic.set_black_levels(black);
+        mosaic.set_white_level(9.0).unwrap();
+        mosaic.balanced(&white(), &limits()).unwrap().into_samples()
+    };
+    // From 5, the largest level, to 9.
+    let rows = one().with_row_deltas(&[4.0, 0.0]).unwrap();
+    assert_eq!(balanced(rows), [2.5, 1.0, 2.0, 3.0]);
+    let columns = one().with_column_deltas(&[4.0, 0.0]).unwrap();
+    assert_eq!(balanced(columns), [2.5, 2.0, 1.0, 3.0]);
+}
+
+#[test]
+fn the_scale_starts_from_the_largest_level_of_the_grid() {
+    let one = BlackLevels::new(size(1, 1), &[10.0]).unwrap();
+    // Every column and row of the grid is below the tile's own level.
+    let lower = one.with_column_deltas(&[-2.0, -3.0]).unwrap();
+    let lower = lower.with_row_deltas(&[-1.0, -1.0]).unwrap();
+    let mut mosaic = bare(size(2, 2), vec![9; 4]);
+    mosaic.set_black_levels(lower);
+    // Below 10, and above the 7 of the first place.
+    mosaic.set_white_level(9.0).unwrap();
+    let balanced = mosaic.balanced(&white(), &limits()).unwrap();
+    assert_eq!(balanced.samples(), [2.5, 1.5, 1.0, 2.25]);
+    // The part that light reached says nothing of the scale.
+    let mut masked = mosaic.clone();
+    let area = Rectangle {
+        top_left: Point { x: 1, y: 0 },
+        size: size(1, 2),
+    };
+    masked.set_active_area(area).unwrap();
+    let same = masked.balanced(&white(), &limits()).unwrap();
+    assert_eq!(same.samples(), balanced.samples());
+    mosaic.set_white_level(7.0).unwrap();
+    let refused = mosaic.balanced(&white(), &limits()).err();
+    assert_eq!(refused, Some(ValueError::WhiteLevelNotAboveBlack));
+}
+
+#[test]
+fn a_level_that_no_place_of_a_small_grid_has_does_not_count() {
+    let tile = BlackLevels::new(size(2, 1), &[1.0, 100.0]).unwrap();
+    let mut mosaic = bare(size(1, 2), vec![9, 17]);
+    mosaic.set_black_levels(tile);
+    mosaic.set_white_level(17.0).unwrap();
+    let balanced = mosaic.balanced(&white(), &limits()).unwrap();
+    assert_eq!(balanced.samples(), [1.25, 1.0]);
+}
+
+#[test]
+fn levels_below_zero_and_the_largest_there_are_give_no_nan() {
+    let zero = BlackLevels::new(size(1, 1), &[0.0]).unwrap();
+    for (delta, white_level) in [(-4.0, 4.0), (f32::MIN, 4.0), (f32::MIN, f32::MAX)] {
+        let black = zero.clone().with_column_deltas(&[delta, delta]).unwrap();
+        let mut mosaic = bare(size(2, 2), vec![0, 4, 5, u16::MAX]);
+        mosaic.set_black_levels(black);
+        mosaic.set_white_level(white_level).unwrap();
+        let balanced = mosaic.balanced(&white(), &limits()).unwrap();
+        assert!(balanced.samples().iter().all(|sample| !sample.is_nan()));
+        if white_level == 4.0 {
+            assert!(balanced.samples()[1] >= 1.0, "{delta}");
+        }
+    }
+}
+
+#[test]
 fn what_describes_the_samples_is_the_mosaics() {
     let crop = Rectangle {
         top_left: Point { x: 1, y: 0 },

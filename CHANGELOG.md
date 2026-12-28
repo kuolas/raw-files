@@ -49,6 +49,16 @@ does. An entry that can break a caller opens with **Breaking:**.
   ([#395](https://github.com/kuolas/raw-files/issues/395)). `Mosaic::layout`
   and `BalancedMosaic::layout` give it, and `Mosaic::set_layout` sets it. It is
   `CfaLayout::Rectangular` for every file read.
+- `BlackLevels` can differ by column and by row, as a DNG file records it
+  ([#395](https://github.com/kuolas/raw-files/issues/395)).
+  - `BlackLevels::with_column_deltas` and `with_row_deltas` set the
+    differences, and `column_deltas` and `row_deltas` give them.
+  - `BlackLevels::level_at` adds them to the tile's level, so a level can be
+    below zero. `Mosaic::balanced` counts them too.
+  - `BlackLevels::largest_level_in` gives the largest level of an area, which
+    the scale of development starts from.
+  - `ValueError::BlackLevelDeltaOutOfRange` refuses a difference that leaves a
+    place without a finite level.
 
 ### Changed
 
@@ -56,6 +66,10 @@ does. An entry that can break a caller opens with **Breaking:**.
   `ValueError::CropOffGrid` is `RectangleOffGrid`
   ([#395](https://github.com/kuolas/raw-files/issues/395)). One rule holds the
   crop and the active area of a raw image, and their texts say "the rectangle".
+- `Mosaic::balanced` takes the largest black level of the places the grid has.
+  Until now it took that of the tile, which differs for a mosaic smaller than
+  its tile alone.
+- `Debug` of `BlackLevels` writes how many differences there are.
 
 ## [0.12.0] - 2026-12-23
 
