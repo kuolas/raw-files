@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The decoder of a DNG's strips or tiles of lossless JPEG
-//! (`docs/formats/dng/raw-data.md`, sections 2 to 6).
+//! (`docs/formats/dng/raw-data.md`, sections 2 to 5).
 //!
 //! Each strip or tile is a JPEG of its own ([`rows`](super::super::lossless_jpeg::rows)).
 //! No piece depends on another. So a damaged one costs its own samples.
@@ -14,57 +14,51 @@ use std::io::{Read, Seek};
 
 use super::super::lossless_jpeg::rows::{Buffers, Rows};
 use super::super::lossless_jpeg::{HighestCategory, Refusal};
-use super::super::{
-    Damage, RawDirectory, contradiction, pattern, rules, sample_buffer, unsupported,
-};
+use super::super::{Damage, RawDirectory, sample_buffer, unsupported};
 use super::curve::Curve;
-use super::{Piece, Pieces};
+use super::{Decoded, Piece, Pieces};
 use crate::error::{Error, Result};
 use crate::io::Source;
 use crate::limits::Limits;
-use crate::raw_image::mosaic::Mosaic;
-use crate::raw_image::samples::Samples;
 
-/// The mosaic of the raw data `raw` describes, read from `src`, a file whose
-/// codes of the highest category are followed by `highest`. With it is the
-/// table that gave its samples, when the file has one, whose entries are those
-/// that a stored number reaches.
+/// The samples of `pieces`, the raw data `raw` describes, read from `src`, a file
+/// whose codes of the highest category are followed by `highest`. Each is what
+/// `curve` gives for its stored number, if there is one.
 ///
-/// What is not sound inside the data is on the image as its damage:
+/// What is not sound inside the data is given as its damage:
 ///
 /// - Where a piece's samples end, or a code is none of its table, no later
 ///   sample of that piece can be found. Its other samples of the image stay
 ///   zero, and are counted as missing. So are all those of a piece whose
 ///   headers do not hold together.
 /// - A sample above the precision of its JPEG is limited to it, and counted as
-///   out of range.
+///   out of range. Three public files have such samples, a little above it
+///   (6697, 6734 and 7150).
 ///
 /// What a tile holds past the image is not counted.
 ///
-/// The depth is the precision of the JPEGs, the largest if they differ, and not
-/// BitsPerSample, which can be above it. Where the file has a table, it is that
-/// of the table's samples ([`Curve::bit_depth`]).
+/// The bits of a stored number are the precision of the JPEGs, the largest if
+/// they differ, and not BitsPerSample, which can be above it. BitsPerSample is
+/// `bits`, for an image of no piece that could be read.
 ///
 /// # Errors
 ///
 /// - `Unsupported` when a piece is a JPEG of another process than the lossless
-///   one with Huffman codes, and as for [`pattern::read_dng`];
+///   one with Huffman codes;
 /// - `Malformed` when a piece holds more or fewer samples than its size, and as
-///   for [`pattern::read_dng`], [`Pieces::read`], [`Pieces::check_bytes`] and
-///   [`Curve::read`];
+///   for [`Pieces::check_bytes`];
 /// - `LimitExceeded`, before their memory is allocated, when the samples would
-///   take more than [`Limits::max_raw_image_bytes`], and as for
-///   [`Pieces::read`] and [`Curve::read`];
+///   take more than [`Limits::max_raw_image_bytes`];
 /// - `Io` when the reader fails.
-pub(in crate::formats::raw_decoder) fn decode<R: Read + Seek>(
+pub(super) fn decode<R: Read + Seek>(
     src: &mut Source<R>,
     raw: &RawDirectory,
+    pieces: &Pieces,
+    bits: u32,
+    curve: Option<&Curve>,
     highest: HighestCategory,
     limits: &Limits,
-) -> Result<(Mosaic, Option<Curve>)> {
-    let pattern = pattern::read_dng(src, raw)?;
-    let curve = Curve::read(src, &raw.ifd)?;
-    let pieces = Pieces::read(src, raw)?;
+) -> Result<Decoded> {
     let mut decoder = Decoder {
         highest,
         curve,
@@ -80,32 +74,25 @@ pub(in crate::formats::raw_decoder) fn decode<R: Read + Seek>(
     }
     // No code is shorter than a bit. So the samples take at most 16 bytes of
     // memory for each byte of the file, whatever the directory says.
-    let count = raw.size.area();
+    let count = pieces.image.area();
     pieces.check_bytes(raw, count.div_ceil(8))?;
     let mut samples = sample_buffer(count, limits, pieces.first().offset)?;
     // The buffer has room for them all. What is not decoded stays zero.
     samples.resize(count as usize, 0);
     for piece in pieces.iter() {
-        decoder.decode(src, &piece, &mut samples, raw.size.width as usize)?;
+        decoder.decode(src, &piece, &mut samples, pieces.image.width as usize)?;
     }
-    // The layout has a BitsPerSample of up to 16. It is for an image of no
-    // piece that could be read.
-    let bits = decoder.bits.or(raw.number(rules::BITS_PER_SAMPLE));
-    let bits = bits.unwrap_or(u16::BITS);
-    let curve = decoder.curve.map(|curve| curve.within(bits));
-    let bit_depth = curve.as_ref().map_or(bits, Curve::bit_depth);
-    let mut mosaic = Mosaic::new(raw.size, Samples::U16(samples), bit_depth, pattern)
-        .map_err(contradiction(raw))?;
-    if let Some(damage) = decoder.damage.report() {
-        mosaic.set_damage(damage).map_err(contradiction(raw))?;
-    }
-    Ok((mosaic, curve))
+    Ok(Decoded {
+        samples,
+        bits: decoder.bits.unwrap_or(bits),
+        damage: decoder.damage.report(),
+    })
 }
 
 /// What decodes the pieces of one image, and what it found so far.
-struct Decoder {
+struct Decoder<'a> {
     highest: HighestCategory,
-    curve: Option<Curve>,
+    curve: Option<&'a Curve>,
     /// The most bits of a stored number, of the pieces read so far.
     bits: Option<u32>,
     damage: Damage,
@@ -118,7 +105,7 @@ fn another_kind() -> Error {
     unsupported("a DNG's, in JPEG of another kind than the lossless one with Huffman codes")
 }
 
-impl Decoder {
+impl Decoder<'_> {
     /// Decodes `piece` from `src` into its places in `image`, whose rows are
     /// `width` samples long.
     ///
@@ -171,7 +158,7 @@ impl Decoder {
                 } else {
                     whole as u16
                 };
-                match &self.curve {
+                match self.curve {
                     Some(curve) => curve.sample(stored),
                     None => stored,
                 }

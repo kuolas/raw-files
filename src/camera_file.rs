@@ -679,16 +679,23 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - The uncompressed mosaic of a DNG, of whole numbers of 8 to 16 bits, its
     ///   samples in rows. Phones, drones and Leica, Pentax, Ricoh and Sigma bodies write it.
     ///
-    /// Of either mosaic of a DNG, a table that the file has for its samples is
-    /// applied. No other layout of a DNG is decoded yet.
+    /// - The linear raw of a DNG, stored in either of these two ways. Of three
+    ///   samples a pixel, some phones and programs write it, and it comes as a
+    ///   [`LinearRaw`](crate::LinearRaw). Of one, monochrome cameras and film
+    ///   scanners do, and it comes as a [`Monochrome`](crate::Monochrome).
+    ///
+    /// A table that a DNG has for its samples is applied. No other layout of a DNG
+    /// is decoded yet.
     ///
     /// For the raws the camera has demosaiced, the image is a
     /// [`YCbCr`](crate::YCbCr): three planes, the place of the picture and the
     /// chroma's zero, the last two when the file records them. It has no levels
     /// and no gains.
     ///
-    /// For every other one, the image is a [`Mosaic`](crate::Mosaic) with its
-    /// pattern, and with what else the file records of it.
+    /// For every other one but linear raw, the image is a
+    /// [`Mosaic`](crate::Mosaic) with its pattern. These are what else it holds,
+    /// when the file records it. Linear raw holds what is said here of a DNG, with a
+    /// level for each sample of a pixel. A `Monochrome` has no gains.
     ///
     /// - **The place of the picture**, when the file records one.
     /// - **The black level** of a Nikon body that writes BlackLevel in its
@@ -726,10 +733,15 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   its place gives none.
     /// - **The active area and the layout of the places** of a DNG.
     ///
-    /// Four things that the DNG specification defines are in no measured file, and
-    /// are checked on files built in the tests alone: a black level that differs by
-    /// row or column, a staggered layout, an active area from an odd row or
-    /// column, and uncompressed samples of 9, 11, 13 or 15 bits.
+    /// Some things that the DNG specification defines are in no measured file, and
+    /// are checked on files built in the tests alone:
+    ///
+    /// - a black level that differs by row or column;
+    /// - a staggered layout;
+    /// - an active area from an odd row or column;
+    /// - uncompressed samples of 9, 11, 13 or 15 bits;
+    /// - linear raw whose levels differ from one sample of a pixel to the next, or
+    ///   whose colors are in another order than red, green and blue.
     ///
     /// A value that is damaged or out of range is `None`, and costs nothing
     /// else.
@@ -760,7 +772,8 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   its specification names the version.
     /// - [`Malformed`](crate::ErrorKind::Malformed) if what the file says
     ///   of its raw data is wrong:
-    ///   - it has no width or height, or a pattern that contradicts itself;
+    ///   - it has no width or height, or a pattern that contradicts itself, or
+    ///     linear raw has not one color for each sample of a pixel;
     ///   - a strip or a tile runs past the end of the file, as in a file cut
     ///     short, or they are too small or too few for the picture;
     ///   - a tile reduces its chroma in another way than the file says;

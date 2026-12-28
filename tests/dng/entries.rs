@@ -81,4 +81,25 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         directories: &[("IFD0", 33, 0), ("SubIFD0", 23, 0), ("Exif", 13, 0)],
         deciphered: (0, 0),
     },
+    SampleEntries {
+        file: "samsung-galaxy-s23.dng",
+        directories: &[
+            ("IFD0", 48, 0),
+            ("SubIFD0", 11, 0),
+            ("Exif", 12, 0),
+            ("GPS", 7, 0),
+        ],
+        deciphered: (0, 0),
+    },
+    SampleEntries {
+        file: "apple-iphone-12-pro.dng",
+        directories: &[
+            ("IFD0", 31, 0),
+            ("SubIFD0", 18, 0),
+            ("SubIFD1", 12, 0),
+            ("Exif", 31, 0),
+            ("GPS", 14, 0),
+        ],
+        deciphered: (0, 0),
+    },
 ];

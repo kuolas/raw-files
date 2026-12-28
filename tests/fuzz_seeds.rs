@@ -577,13 +577,17 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
     .collect()
 }
 
-/// The DNG files among the [`raw_image_seeds`]: a mosaic of 10 by 8.
+/// The DNG files among the [`raw_image_seeds`], of 10 by 8. First the mosaics:
 ///
 /// - As lossless JPEG, in tiles and strips, whose streams have each shape that
 ///   files show, with a table, with restarts, of DNG 1.0, and damaged. One also
 ///   has every tag that develops its raw data.
 /// - Uncompressed, in 16-bit words, packed in 12 and in 11 bits, in 8 with a
 ///   table, and in one strip that states too few bytes.
+///
+/// Then linear raw: of three samples a pixel, in tiles of lossless JPEG, in strips
+/// with restarts and one damaged, and uncompressed with levels of its own for each
+/// sample; and of one sample a pixel.
 fn dng_seeds() -> Vec<(String, Vec<u8>)> {
     let mut samples: Vec<u16> = (0..80).map(|i: u16| 300 + i * 641 % 3000).collect();
     let stream = |components, width| LosslessJpeg {
@@ -639,6 +643,21 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
         table: with_table.table.clone(),
         ..uncompressed(Order::Little, &of_8_bits, Cut::Strips(8), 8)
     };
+    let in_colors: Vec<u16> = (0..240).map(|i: u16| 300 + i * 241 % 3000).collect();
+    let linear = |cut, jpeg: &LosslessJpeg| RawDng {
+        active_area: Some([1, 1, 8, 10]),
+        ..RawDng::new(Order::Big, &in_colors, 30, cut, jpeg, 0).linear(3)
+    };
+    let linear_restarts = LosslessJpeg {
+        restart_interval: Some(20),
+        ..stream(3, 10)
+    };
+    let mut linear_damaged = linear(Cut::Strips(4), &linear_restarts);
+    linear_damaged.pieces[0].truncate(200);
+    let linear_words = RawDng {
+        active_area: Some([1, 1, 8, 10]),
+        ..RawDng::uncompressed(Order::Big, &in_colors, 30, Cut::Strips(3), 16, 0).linear(3)
+    };
     [
         ("dng-tiles.dng", sound),
         ("dng-tiles-damaged.dng", damaged),
@@ -670,6 +689,20 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
             "dng-short-strip.dng",
             uncompressed(Order::Little, &samples, Cut::Strips(8), 16),
         ),
+        (
+            "dng-linear-tiles.dng",
+            linear(Cut::Tiles(18, 5), &stream(3, 6)),
+        ),
+        (
+            "dng-linear-restarts.dng",
+            linear(Cut::Strips(8), &linear_restarts),
+        ),
+        ("dng-linear-damaged.dng", linear_damaged),
+        ("dng-linear-levels.dng", linear_words),
+        (
+            "dng-monochrome.dng",
+            dng(Order::Little, &samples, tiles, &stream(2, 3)).linear(1),
+        ),
     ]
     .map(|(name, dng)| {
         let bytes = dng.build_with(|builder, ifd| {
@@ -679,6 +712,15 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
             if name == "dng-short-strip.dng" {
                 // The strip has 160 bytes, and the file ends with it.
                 builder.remove(ifd, 0x0117).long(ifd, 0x0117, &[144]);
+            }
+            if name == "dng-linear-levels.dng" {
+                builder
+                    .byte(ifd, 0xC616, &[2, 1, 0])
+                    .short(ifd, 0xC619, &[1, 2])
+                    .short(ifd, 0xC61A, &[64, 65, 66, 67, 68, 69])
+                    .srational(ifd, 0xC61B, &[(-1, 2); 9])
+                    .short(ifd, 0xC61D, &[4000, 4001, 4002])
+                    .rational(ifd, 0xC628, &[(1, 2), (1, 1), (4, 5)]);
             }
             if name == "dng-levels.dng" {
                 // As many differences as the active area has columns and rows.
@@ -968,8 +1010,10 @@ fn every_raw_image_seed_decodes() {
         let no_crop = ["sony-first-arw", "nikon-small.nef", "nikon-compact"];
         let no_crop = no_crop.iter().any(|start| name.starts_with(start)) || name.ends_with("sr2");
         assert_eq!(image.default_crop().is_none(), no_crop, "{name}");
-        let mosaic = match image {
-            RawImage::Mosaic(mosaic) => mosaic,
+        let gains = match image {
+            RawImage::Mosaic(mosaic) => mosaic.white_balance_gains(),
+            RawImage::LinearRaw(image) => image.white_balance_gains(),
+            RawImage::Monochrome(_) => None,
             RawImage::YCbCr(image) => {
                 let zero = image.chroma_zero();
                 assert_eq!(zero.is_some(), name.contains("ycbcr"), "{name}");
@@ -977,7 +1021,6 @@ fn every_raw_image_seed_decodes() {
             }
             other => panic!("{name}: {other:?}"),
         };
-        let gains = mosaic.white_balance_gains();
         assert_eq!(gains.is_some(), name.contains("levels"), "{name}");
     }
 }

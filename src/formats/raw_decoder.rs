@@ -58,6 +58,7 @@ pub(super) mod words;
 
 use std::io::{Read, Seek};
 
+use self::dng_pieces::DngLayout;
 use self::lossless_jpeg::HighestCategory;
 use self::measured_levels::MeasuredLevels;
 use self::packed::Packing;
@@ -582,19 +583,14 @@ impl RawDirectories {
                 RawImage::YCbCr(sony_tiles::ycbcr::decode(src, raw, limits)?)
             }
             Layout::SonyLossless => RawImage::Mosaic(sony_tiles::mosaic::decode(src, raw, limits)?),
-            Layout::DngLosslessMosaic => {
+            Layout::Dng(layout) => {
                 let highest = match self.maker {
                     Maker::Dng { highest, .. } => highest,
                     _ => HighestCategory::NoBits,
                 };
-                let (mosaic, table) = dng_pieces::jpeg::decode(src, raw, highest, limits)?;
+                let (image, table) = dng_pieces::decode(src, raw, layout, highest, limits)?;
                 curve = table.map(AppliedCurve::Dng);
-                RawImage::Mosaic(mosaic)
-            }
-            Layout::DngUncompressedMosaic { bits } => {
-                let (mosaic, table) = dng_pieces::uncompressed::decode(src, raw, bits, limits)?;
-                curve = table.map(AppliedCurve::Dng);
-                RawImage::Mosaic(mosaic)
+                image
             }
             refused => return Err(unsupported(refused.name())),
         };
@@ -812,15 +808,13 @@ pub(super) enum Layout {
     SonyBlocks,
     /// The coded differences of the first ARW files, by columns.
     SonyArw1,
-    /// A DNG's mosaic, stored as JPEG that should be lossless.
-    DngLosslessMosaic,
-    /// A DNG's mosaic, uncompressed, of so many bits a sample: 8 to 16.
-    DngUncompressedMosaic { bits: u32 },
-    /// Every color at each pixel of a DNG, or one sample and no color filter,
-    /// uncompressed or as lossless JPEG.
-    DngLinearRaw,
-    /// A DNG's mosaic whose rows, columns or blocks are stored in another order.
+    /// A DNG's mosaic or linear raw, uncompressed or as JPEG that should be
+    /// lossless.
+    Dng(DngLayout),
+    /// A DNG's samples whose rows, columns or blocks are stored in another order.
     DngReordered,
+    /// A DNG's linear raw with the samples of each color in a plane of their own.
+    DngPlanes,
     /// JPEG with loss, in a DNG that names it so.
     DngLossyJpeg,
     /// JPEG XL, in a DNG.
@@ -861,10 +855,9 @@ impl Layout {
             Self::SonyEncrypted => "encrypted, as in SRF files",
             Self::SonyBlocks => "compressed in Sony's blocks of 16 samples",
             Self::SonyArw1 => "compressed as in the first ARW files",
-            Self::DngLosslessMosaic => "a DNG's mosaic, compressed as lossless JPEG",
-            Self::DngUncompressedMosaic { .. } => "a DNG's uncompressed mosaic",
-            Self::DngLinearRaw => "a DNG's linear raw",
-            Self::DngReordered => "a DNG's mosaic in interleaved rows, columns or blocks",
+            Self::Dng(_) => "a DNG's, of whole numbers without loss",
+            Self::DngReordered => "a DNG's, in interleaved rows, columns or blocks",
+            Self::DngPlanes => "a DNG's, with each color in a plane of its own",
             Self::DngLossyJpeg => "a DNG's, compressed as JPEG with loss",
             Self::DngJpegXl => "a DNG's, compressed as JPEG XL",
             Self::DngFloatingPoint => "a DNG's, in floating-point numbers",

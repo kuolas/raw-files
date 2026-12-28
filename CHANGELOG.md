@@ -33,11 +33,17 @@ does. An entry that can break a caller opens with **Breaking:**.
   - The metadata lacks what the MakerNote records, such as the focus point.
   - `Format::from_extension("dng")` gives the format, and `Format::all` ends
     with it.
-- `CameraFile::read_raw_image` decodes the mosaics of DNG files, of whole
-  numbers of 8 to 16 bits, uncompressed or as lossless JPEG
+- `CameraFile::read_raw_image` decodes the mosaics and the linear raw of DNG
+  files, of whole numbers of 8 to 16 bits, uncompressed or as lossless JPEG
   ([#395](https://github.com/kuolas/raw-files/issues/395)). Many phones, drones
-  and Leica, Pentax, Ricoh and Sigma bodies write them, and Adobe's converters.
-  Any other layout of a DNG gives an error of kind `Unsupported` that names it.
+  and Leica, Pentax, Ricoh and Sigma bodies write mosaics, and Adobe's
+  converters. Any other layout of a DNG gives an error of kind `Unsupported` that
+  names it.
+  - Linear raw of three samples a pixel comes as a `LinearRaw`. Some Samsung and
+    Apple phones write it. That of one sample comes as a `Monochrome`, as
+    Leica's and Pentax's monochrome cameras write it.
+  - A few phones write samples above the depth that the file states. Each is
+    limited to it, and `RawImage::damage` counts them.
   - The samples are those of the file's LinearizationTable, where it has one.
     `Mosaic::bit_depth` is theirs, and can be below or above
     `CameraSettings::raw_bit_depth`.
@@ -51,6 +57,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `Mosaic::white_balance_gains` are one over AsShotNeutral. A file that has
     AsShotWhiteXY in its place gives none.
   - `Mosaic::active_area` and `Mosaic::layout` are the file's.
+  - `LinearRaw` and `Monochrome` have the same but a layout, by the same rules. A
+    `LinearRaw` has a level for each sample of a pixel.
 - `tags::tiff` has a constant for each of the 118 tags that chapter 4 of the
   DNG specification defines, such as `WHITE_LEVEL`. `Entry::name` gives their
   names ([#395](https://github.com/kuolas/raw-files/issues/395)). It had four
@@ -60,7 +68,7 @@ does. An entry that can break a caller opens with **Breaking:**.
   `Mosaic::set_active_area` sets it
   ([#395](https://github.com/kuolas/raw-files/issues/395)).
   `BalancedMosaic::active_area` gives its mosaic's. `LinearRaw` and
-  `Monochrome` have one too. The mosaic of a DNG gives the one its file records.
+  `Monochrome` have one too. The image of a DNG gives the one its file records.
 - `LinearRaw` is a raw image with every color at each pixel, linear and not
   developed. `Monochrome` is one with a sample a pixel and no color filter
   ([#395](https://github.com/kuolas/raw-files/issues/395)). Each is a new kind
@@ -70,7 +78,7 @@ does. An entry that can break a caller opens with **Breaking:**.
     black level and a white level for each of them.
   - `Monochrome` has neither a pattern nor gains.
 
-  A program can build them. No file read gives one yet.
+  Only DNG files give them, and a program can build them.
 - `CameraFile::raw_frames` lists the raw images a file holds of one scene, and
   `CameraFile::read_raw_frame` decodes one
   ([#395](https://github.com/kuolas/raw-files/issues/395)). A pixel shift shot

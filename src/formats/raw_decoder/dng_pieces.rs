@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The strips or tiles of a DNG's raw data, and where in the image each one's
-//! samples go (`docs/formats/dng/raw-data.md`, section 2).
+//! The decoder of a DNG's raw data: the strips or tiles that hold it, and where
+//! in the image each one's samples go (`docs/formats/dng/raw-data.md`, sections 1
+//! and 2).
 //!
-//! [`jpeg`] decodes those that are lossless JPEG, and [`uncompressed`] those that
-//! are not compressed. [`curve`] is the table that turns the stored numbers into
-//! samples.
+//! [`decode`] gives the image, of the kind that its [`DngLayout`] names. [`jpeg`]
+//! gives the samples of pieces that are lossless JPEG, and [`uncompressed`] those
+//! of pieces that are not compressed. [`curve`] is the table that turns the
+//! stored numbers into samples.
+//!
+//! The three samples of a pixel of linear raw lie together, so a row of pixels
+//! is a row of three times as many samples. Everything here counts samples and
+//! not pixels, and a mosaic, which has one a place, is read in the same way.
 //!
 //! A piece is one strip or one tile. Its samples are in rows from the top.
 //! Tiles are of any size, all the same. Those at the right and at the bottom
@@ -18,12 +24,141 @@ pub(super) mod uncompressed;
 
 use std::io::{Read, Seek};
 
+use self::curve::Curve;
+use super::lossless_jpeg::HighestCategory;
 use super::strips::{Strip, Strips};
-use super::{RawDirectory, rules};
+use super::{RawDirectory, contradiction, pattern, rules};
 use crate::containers::tiff::tags::{ROWS_PER_STRIP, TILE_OFFSETS};
 use crate::error::{Error, Result};
 use crate::geometry::Size;
 use crate::io::Source;
+use crate::limits::Limits;
+use crate::raw_image::RawImage;
+use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
+use crate::raw_image::linear_raw::LinearRaw;
+use crate::raw_image::monochrome::Monochrome;
+use crate::raw_image::mosaic::Mosaic;
+use crate::raw_image::raw_damage::RawDamage;
+use crate::raw_image::samples::Samples;
+
+/// How a DNG lays out raw data that the crate decodes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::formats) struct DngLayout {
+    pub(in crate::formats) kind: Kind,
+    pub(in crate::formats) coding: Coding,
+    /// BitsPerSample, 8 to 16.
+    pub(in crate::formats) bits: u32,
+}
+
+/// What the samples of a DNG are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::formats) enum Kind {
+    /// One sample a place, behind a color filter array.
+    Mosaic,
+    /// Three colors at each pixel.
+    LinearRaw,
+    /// One sample a pixel, with no color filter.
+    Monochrome,
+}
+
+/// How a DNG's strips or tiles store their samples.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::formats) enum Coding {
+    Uncompressed,
+    /// A JPEG each, which should be a lossless one.
+    LosslessJpeg,
+}
+
+/// What each sample of the image to build measured.
+enum Filters {
+    Pattern(CfaPattern),
+    Colors([CfaColor; 3]),
+    None,
+}
+
+/// The samples of all the pieces, each in its place, with the table applied.
+struct Decoded {
+    samples: Vec<u16>,
+    /// The bits of a stored number.
+    bits: u32,
+    damage: Option<RawDamage>,
+}
+
+/// The image of the raw data `raw` describes, laid out as `layout`, read from
+/// `src`, a file whose JPEG codes of the highest category are followed by
+/// `highest`. With it is the table that gave its samples, when the file has one,
+/// whose entries are those that a stored number reaches.
+///
+/// The depth is that of the stored numbers, as the coding gives it. Where the
+/// file has a table, it is that of the table's samples ([`Curve::bit_depth`]).
+///
+/// # Errors
+///
+/// - `Unsupported` as for [`pattern::read_dng`], [`pattern::colors_of_planes`],
+///   [`jpeg::decode`] and [`uncompressed::decode`];
+/// - `Malformed` as for those, [`Curve::read`] and [`Pieces::read`];
+/// - `LimitExceeded`, before their memory is allocated, when the samples would
+///   take more than [`Limits::max_raw_image_bytes`], and as for
+///   [`Pieces::read`] and [`Curve::read`];
+/// - `Io` when the reader fails.
+pub(super) fn decode<R: Read + Seek>(
+    src: &mut Source<R>,
+    raw: &RawDirectory,
+    layout: DngLayout,
+    highest: HighestCategory,
+    limits: &Limits,
+) -> Result<(RawImage, Option<Curve>)> {
+    let filters = match layout.kind {
+        Kind::Mosaic => Filters::Pattern(pattern::read_dng(src, raw)?),
+        Kind::LinearRaw => Filters::Colors(pattern::colors_of_planes(src, raw)?),
+        Kind::Monochrome => Filters::None,
+    };
+    let per_pixel = match &filters {
+        Filters::Colors(colors) => colors.len() as u32,
+        Filters::Pattern(_) | Filters::None => 1,
+    };
+    let curve = Curve::read(src, &raw.ifd)?;
+    let pieces = Pieces::read(src, raw, per_pixel)?;
+    let Decoded {
+        samples,
+        bits,
+        damage,
+    } = match layout.coding {
+        Coding::Uncompressed => {
+            uncompressed::decode(src, raw, &pieces, layout.bits, curve.as_ref(), limits)?
+        }
+        Coding::LosslessJpeg => jpeg::decode(
+            src,
+            raw,
+            &pieces,
+            layout.bits,
+            curve.as_ref(),
+            highest,
+            limits,
+        )?,
+    };
+    let curve = curve.map(|curve| curve.within(bits));
+    let bit_depth = curve.as_ref().map_or(bits, Curve::bit_depth);
+    let (size, samples) = (raw.size, Samples::U16(samples));
+    let mut image: RawImage = match filters {
+        Filters::Pattern(pattern) => Mosaic::new(size, samples, bit_depth, pattern).map(Into::into),
+        Filters::Colors(colors) => {
+            LinearRaw::new(size, samples, bit_depth, &colors).map(Into::into)
+        }
+        Filters::None => Monochrome::new(size, samples, bit_depth).map(Into::into),
+    }
+    .map_err(contradiction(raw))?;
+    if let Some(damage) = damage {
+        match &mut image {
+            RawImage::Mosaic(image) => image.set_damage(damage),
+            RawImage::LinearRaw(image) => image.set_damage(damage),
+            RawImage::Monochrome(image) => image.set_damage(damage),
+            RawImage::YCbCr(image) => image.set_damage(damage),
+        }
+        .map_err(contradiction(raw))?;
+    }
+    Ok((image, curve))
+}
 
 /// The strips or tiles of raw data, in rows from the top. There are as many as
 /// its width and height take.
@@ -34,7 +169,7 @@ struct Pieces {
     piece: Size,
     /// Whether they are tiles, each of which is whole.
     tiled: bool,
-    /// The size of the image, in samples.
+    /// The size of the image, in samples: a row has those of all its pixels.
     image: Size,
 }
 
@@ -52,19 +187,33 @@ struct Piece {
 }
 
 impl Pieces {
-    /// The pieces of the raw data `raw` describes, whose size is in samples of
-    /// one a pixel. They are tiles when the directory has TileOffsets, and
-    /// strips else.
+    /// The pieces of the raw data `raw` describes, which has `per_pixel` samples
+    /// at each of its pixels. They are tiles when the directory has TileOffsets,
+    /// and strips else.
     ///
     /// # Errors
     ///
     /// - `Malformed` when the directory does not give the size of a tile, or
     ///   gives an empty tile or strip; when there are not as many pieces as the
     ///   width and height take; and as for [`Strips::read`] and [`Strips::check_overlap`];
-    /// - `LimitExceeded` as for [`Strips::read`];
+    /// - `LimitExceeded` as for [`Strips::read`], and when a row of the image or
+    ///   of a tile has more samples than a `u32` counts;
     /// - `Io` when the reader fails.
-    fn read<R: Read + Seek>(src: &mut Source<R>, raw: &RawDirectory) -> Result<Self> {
+    fn read<R: Read + Seek>(
+        src: &mut Source<R>,
+        raw: &RawDirectory,
+        per_pixel: u32,
+    ) -> Result<Self> {
         let malformed = |message| Error::malformed(message, raw.ifd.offset());
+        let in_samples = |pixels: Size| -> Result<Size> {
+            let width = pixels.width.checked_mul(per_pixel).ok_or_else(|| {
+                Error::limit(
+                    "a row of the raw data has more samples than raw-files counts",
+                    raw.ifd.offset(),
+                )
+            })?;
+            Ok(Size { width, ..pixels })
+        };
         let image = raw.size;
         let tiled = raw.ifd.entry(TILE_OFFSETS).is_some();
         let (piece, strips) = if tiled {
@@ -100,9 +249,9 @@ impl Pieces {
         strips.check_overlap(src, raw)?;
         Ok(Self {
             strips,
-            piece,
+            piece: in_samples(piece)?,
             tiled,
-            image,
+            image: in_samples(image)?,
         })
     }
 
@@ -159,7 +308,7 @@ impl Piece {
     }
 
     /// The places of its samples in `image`, the samples of the whole image in
-    /// rows of `width`.
+    /// rows of `width` samples.
     fn places<'a>(&self, image: &'a mut [u16], width: usize) -> Places<'a> {
         let [left, top, columns, rows] =
             [self.left, self.top, self.size.width, self.size.height].map(|side| side as usize);

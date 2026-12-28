@@ -13,14 +13,12 @@
 use std::array;
 use std::io::{Read, Seek};
 
-use super::super::{Layout, RawDirectory, contradiction, pattern, sample_buffer, unsupported};
+use super::super::{Layout, RawDirectory, sample_buffer, unsupported};
 use super::curve::Curve;
-use super::{Piece, Pieces};
+use super::{Decoded, Piece, Pieces};
 use crate::error::{Error, Result};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
-use crate::raw_image::mosaic::Mosaic;
-use crate::raw_image::samples::Samples;
 
 /// About how many bytes are read at a time, at the most: whole rows, or whole
 /// groups of a row that is longer.
@@ -34,40 +32,32 @@ const GROUP: usize = 8;
 /// one. There are as many bytes as the samples take.
 type Unpack = fn(&[u8], &mut [u16]);
 
-/// The mosaic of the raw data `raw` describes, read from `src`, whose samples
-/// are stored in `bits` bits each. With it is the table that gave its samples,
-/// when the file has one, whose entries are those that a stored number reaches.
-///
-/// The depth is `bits`. Where the file has a table, it is that of the table's
-/// samples ([`Curve::bit_depth`]).
+/// The samples of `pieces`, the raw data `raw` describes, read from `src`. Each
+/// is stored in `bits` bits, and is what `curve` gives for it, if there is one.
 ///
 /// [`check_lengths`] says how many bytes a strip or tile may have.
 ///
 /// # Errors
 ///
-/// - `Unsupported` when `bits` is not 8 to 16, and as for
-///   [`pattern::read_dng`] and [`check_lengths`];
-/// - `Malformed` as for [`pattern::read_dng`], [`Curve::read`], [`Pieces::read`]
-///   and [`check_lengths`];
+/// - `Unsupported` when `bits` is not 8 to 16, and as for [`check_lengths`];
+/// - `Malformed` as for [`check_lengths`];
 /// - `LimitExceeded`, before their memory is allocated, when the samples would
-///   take more than [`Limits::max_raw_image_bytes`], and as for
-///   [`Pieces::read`] and [`Curve::read`];
+///   take more than [`Limits::max_raw_image_bytes`];
 /// - `Io` when the reader fails.
-pub(in crate::formats::raw_decoder) fn decode<R: Read + Seek>(
+pub(super) fn decode<R: Read + Seek>(
     src: &mut Source<R>,
     raw: &RawDirectory,
+    pieces: &Pieces,
     bits: u32,
+    curve: Option<&Curve>,
     limits: &Limits,
-) -> Result<(Mosaic, Option<Curve>)> {
+) -> Result<Decoded> {
     let unpack =
         unpacker(bits, raw.ifd.order()).ok_or_else(|| unsupported(Layout::DngOtherDepth.name()))?;
-    let pattern = pattern::read_dng(src, raw)?;
-    let curve = Curve::read(src, &raw.ifd)?.map(|curve| curve.within(bits));
-    let pieces = Pieces::read(src, raw)?;
     // So the samples take at most twice the file's length, whatever the
     // directory declares.
-    check_lengths(src, &pieces, bits)?;
-    let count = raw.size.area();
+    check_lengths(src, pieces, bits)?;
+    let count = pieces.image.area();
     let mut samples = sample_buffer(count, limits, pieces.first().offset)?;
     // The buffer has room for them all.
     samples.resize(count as usize, 0);
@@ -79,13 +69,13 @@ pub(in crate::formats::raw_decoder) fn decode<R: Read + Seek>(
         stored: Vec::new(),
     };
     for piece in pieces.iter() {
-        decoder.decode(src, &piece, &mut samples, raw.size.width as usize)?;
+        decoder.decode(src, &piece, &mut samples, pieces.image.width as usize)?;
     }
-    let curve = decoder.curve;
-    let bit_depth = curve.as_ref().map_or(bits, Curve::bit_depth);
-    let mosaic = Mosaic::new(raw.size, Samples::U16(samples), bit_depth, pattern)
-        .map_err(contradiction(raw))?;
-    Ok((mosaic, curve))
+    Ok(Decoded {
+        samples,
+        bits,
+        damage: None,
+    })
 }
 
 /// How many bytes a row of `columns` samples of `bits` bits takes.
@@ -132,17 +122,17 @@ fn check_lengths<R: Read + Seek>(src: &Source<R>, pieces: &Pieces, bits: u32) ->
 }
 
 /// What decodes the pieces of one image, with the buffers it uses for each.
-struct Decoder {
+struct Decoder<'a> {
     /// The bits of a stored sample.
     bits: u32,
     unpack: Unpack,
-    curve: Option<Curve>,
+    curve: Option<&'a Curve>,
     /// The bytes read last, and the numbers that some of them store.
     bytes: Vec<u8>,
     stored: Vec<u16>,
 }
 
-impl Decoder {
+impl Decoder<'_> {
     /// Decodes `piece` from `src` into its places in `image`, whose rows are
     /// `width` samples long. [`check_lengths`] has passed the piece.
     ///
@@ -178,7 +168,7 @@ impl Decoder {
                 let count = bytes.len() * 8 / self.bits as usize;
                 self.stored.resize(count, 0);
                 (self.unpack)(bytes, &mut self.stored);
-                match &self.curve {
+                match self.curve {
                     Some(curve) => places.put(&self.stored, |_, stored| curve.sample(stored)),
                     None => places.put(&self.stored, |_, stored| stored),
                 }

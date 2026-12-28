@@ -6,8 +6,8 @@
 //! and TIFF pictures cameras write. It gives their previews, their metadata
 //! and where the camera focused. It decodes the raw sensor data of NEF, NRW
 //! and ARW files, and does not develop it into a picture. Of DNG files, it
-//! decodes the mosaics of whole numbers of up to 16 bits stored without loss. A
-//! few layouts of the others are not decoded, Nikon's High Efficiency and Sony's
+//! decodes the mosaics and the linear raw of whole numbers of up to 16 bits
+//! stored without loss. A few layouts of the others are not decoded, Nikon's High Efficiency and Sony's
 //! ARW 6.0 among them. Such a file still gives its previews and its metadata.
 //! [`CameraFile::read_raw_image`] lists the layouts it decodes. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
@@ -114,7 +114,7 @@
 //!   sample a place, behind a color filter array. A [`YCbCr`] image is a
 //!   raw that the camera already demosaiced. A [`LinearRaw`] has every color at
 //!   each pixel, and a [`Monochrome`] image one sample a pixel with no color
-//!   filter. No file gives those two yet.
+//!   filter. Only DNG files give those two.
 //! - **A file can hold several raw images of one scene.** Each is a raw frame,
 //!   a [`RawFrame`]. [`CameraFile::raw_frames`] lists them, and
 //!   [`CameraFile::read_raw_frame`] reads one.

@@ -10,9 +10,9 @@ maintains raw-files. They are of my own cameras and shots. They stay
 private, and are cited by counts.
 
 **raw-files opens DNG files**, and gives their previews, their standard
-metadata and their entries. Of their raw data, it decodes the mosaics of whole
-numbers stored without loss, uncompressed or as lossless JPEG, with their levels
-and gains. It refuses any other with an `Unsupported` error that names the
+metadata and their entries. Of their raw data, it decodes the mosaics and the
+linear raw of whole numbers stored without loss, uncompressed or as lossless JPEG,
+with their levels and gains. It refuses any other with an `Unsupported` error that names the
 layout. These pages say more than the code does, since it is written from them
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
 
@@ -32,6 +32,7 @@ says so.
 | How the raw data is stored | The same files, by their tags, their sizes and the headers of their JPEG streams | [raw-data.md](raw-data.md) |
 | The samples of a mosaic in lossless JPEG | All 69 public files that have one, and 30 of my own, against the samples LibRaw gives | [raw-data.md, section 14](raw-data.md#14-what-libraw-gives) |
 | The samples of an uncompressed mosaic | All 159 public files that have one, against the same | [raw-data.md, section 14](raw-data.md#14-what-libraw-gives) |
+| The samples of linear raw | All 20 public files that have it uncompressed or in lossless JPEG, against the same | [raw-data.md, section 14](raw-data.md#14-what-libraw-gives) |
 | What the raw data's tags say: the pattern, the levels, the areas, the white as shot | The same files | [raw-data.md, section 6](raw-data.md#6-the-pattern) and the sections after it |
 
 [open-questions.md](open-questions.md) lists what is still unknown.
