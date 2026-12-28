@@ -24,9 +24,9 @@ const FRAME: (u32, u32) = (4, 2);
 /// A file of two raw frames of one size, and what its handle keeps to read
 /// them, with the first one's picture at `crop`.
 ///
-/// They are uncompressed, as a D4S stores its one, since raw-files decodes no
-/// raw data of a DNG yet. Each holds one value throughout. The second has an
-/// active area, and a crop that counts from its corner.
+/// They are uncompressed, as a D4S stores its one, which takes no encoder. Each
+/// holds one value throughout. The second has an active area, and a crop that
+/// counts from its corner.
 fn two_frames(crop: Option<Rectangle>) -> (Src, RawDirectories) {
     let (src, tree) = file(|builder, ifd0| {
         let frames = SAMPLES.map(|sample| (builder.ifd(), sample));

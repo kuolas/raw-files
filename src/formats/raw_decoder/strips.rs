@@ -13,11 +13,11 @@ use crate::io::{Source, within};
 
 /// One strip or one tile: some of the raw data's bytes, in one piece.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::formats) struct Strip {
+pub(crate) struct Strip {
     /// Where its first byte is, from the start of the file.
-    pub(in crate::formats) offset: u64,
+    pub(crate) offset: u64,
     /// How many bytes it takes.
-    pub(in crate::formats) len: u64,
+    pub(crate) len: u64,
 }
 
 /// The strips of raw data, in the order of their rows, or its tiles, in rows

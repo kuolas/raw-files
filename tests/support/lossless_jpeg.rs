@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Writes lossless JPEG streams, and Sony's tiles of them, for the tests of
-//! Sony's lossless raw data and for the seeds of the fuzz target of raw data.
+//! the lossless raw data of ARW and DNG files and for the seeds of the fuzz
+//! targets that read it.
 //!
 //! It is written from ITU-T Recommendation T.81, Annexes A, B, C, F and H, one
 //! bit at a time, and shares no formula with the decoder. A test changes one
@@ -24,13 +25,19 @@ pub struct LosslessJpeg {
     /// The sampling factors of each component, as the frame header holds
     /// them: the horizontal one in the high four bits.
     pub sampling: Vec<u8>,
-    /// The predictor. The samples are written with 1 or 2; any other is only
-    /// named in the scan header.
+    /// The predictor. With 2 to 7, each component has one sample a unit. Any
+    /// other number is only named in the scan header, and the samples are
+    /// written with 1.
     pub predictor: u8,
+    /// How many low bits of each sample are left out.
     pub point_transform: u8,
-    /// The restart interval, in a segment of its own. The samples are written
-    /// without restarts.
+    /// The restart interval, in a segment of its own: whole rows, or the samples
+    /// are written without restarts.
     pub restart_interval: Option<u16>,
+    /// Whether the difference is written after the code of category 16 too, in
+    /// 16 bits, and does not count modulo 2^16: as in DNG files before version
+    /// 1.1.
+    pub sixteen_bits: bool,
     /// The Huffman codes of each component, in a table of its own: how many
     /// bits a code takes and the category it stands for, the shortest first.
     /// One list is for all components, in one table.
@@ -64,6 +71,7 @@ impl LosslessJpeg {
             predictor: 1,
             point_transform: 0,
             restart_interval: None,
+            sixteen_bits: false,
             codes: vec![uneven_codes()],
         }
     }
@@ -162,36 +170,55 @@ impl LosslessJpeg {
         panic!("no component of the unit holds the sample");
     }
 
-    /// The coded samples, with a zero byte after each `FF` (T.81 B.1.1.5).
+    /// How many samples there are from one restart to the next.
+    fn interval(&self) -> usize {
+        let (unit, row) = self.unit_and_row();
+        match usize::from(self.restart_interval.unwrap_or(0)) * unit {
+            interval if interval > 0 && interval.is_multiple_of(row) => interval,
+            _ => usize::MAX,
+        }
+    }
+
+    /// The coded samples, with a zero byte after each `FF` (T.81 B.1.1.5), and a
+    /// marker between two intervals, `D0` to `D7` in turn.
     pub fn scan(&self, samples: &[u16]) -> Vec<u8> {
         let (_, row) = self.unit_and_row();
         assert_eq!(samples.len() % row, 0, "whole rows");
-        let mut bits = Vec::new();
-        for at in 0..samples.len() {
-            self.push_sample(&mut bits, samples, at);
-        }
-        // The last byte is filled with ones.
-        while bits.len() % 8 != 0 {
-            bits.push(true);
-        }
         let mut bytes = Vec::new();
-        for byte in bits.chunks(8) {
-            let byte = byte.iter().fold(0, |byte, &bit| byte << 1 | u8::from(bit));
-            bytes.push(byte);
-            if byte == 0xFF {
-                bytes.push(0);
+        let starts = (0..samples.len()).step_by(self.interval());
+        for (number, start) in starts.enumerate() {
+            if number > 0 {
+                bytes.extend([0xFF, 0xD0 + u8::try_from((number - 1) % 8).unwrap()]);
+            }
+            let end = samples.len().min(start.saturating_add(self.interval()));
+            let mut bits = Vec::new();
+            for at in start..end {
+                self.push_sample(&mut bits, samples, at);
+            }
+            // The last byte is filled with ones.
+            while bits.len() % 8 != 0 {
+                bits.push(true);
+            }
+            for byte in bits.chunks(8) {
+                let byte = byte.iter().fold(0, |byte, &bit| byte << 1 | u8::from(bit));
+                bytes.push(byte);
+                if byte == 0xFF {
+                    bytes.push(0);
+                }
             }
         }
         bytes
     }
 
-    /// Adds the difference between the sample at `at` and its prediction, which
-    /// counts modulo 2^16, to `bits`: the code of its category, then as many
-    /// bits as the category says (T.81 Table H.2).
+    /// Adds the difference between the sample at `at` and its prediction to
+    /// `bits`: the code of its category, then as many bits as the category says
+    /// (T.81 Table H.2). It counts modulo 2^16.
     fn push_sample(&self, bits: &mut Vec<bool>, samples: &[u16], at: usize) {
         let (unit, row) = self.unit_and_row();
         let (component, column, line, across) = self.in_unit(at % unit);
-        let (first_row, first_unit) = (at < row, at % row < unit);
+        let first_row = at % self.interval() < row;
+        let first_unit = at % row < unit;
+        let coded = |at: usize| i32::from(samples[at] >> self.point_transform);
         // T.81 H.1.2.1: half the range at the very first place, and the place to
         // the left elsewhere in a line. A line starts from the one above it
         // inside a unit, and from the first line of the unit above, where T.81
@@ -199,26 +226,39 @@ impl LosslessJpeg {
         // unit has one line.
         let prediction = if first_unit && column == 0 {
             match line {
-                0 if first_row => 1 << (self.precision - 1),
-                0 => samples[at - row],
-                _ => samples[at - across],
+                0 if first_row => 1 << (self.precision - self.point_transform - 1),
+                0 => coded(at - row),
+                _ => coded(at - across),
             }
-        } else if self.predictor == 2 && !first_row {
+        } else if (2..=7).contains(&self.predictor) && !first_row {
             assert_eq!(unit, self.sampling.len(), "units of one place");
-            samples[at - row]
+            let (left, up) = (coded(at - unit), coded(at - row));
+            let corner = coded(at - row - unit);
+            // T.81 Table H.1. Half of a number is rounded down.
+            match self.predictor {
+                2 => up,
+                3 => corner,
+                4 => left + up - corner,
+                5 => left + (up - corner).div_euclid(2),
+                6 => up + (left - corner).div_euclid(2),
+                _ => (left + up).div_euclid(2),
+            }
         } else if column == 0 {
             // The last column of the unit to the left.
-            samples[at - unit + across - 1]
+            coded(at - unit + across - 1)
         } else {
-            samples[at - 1]
+            coded(at - 1)
         };
-        let difference = i32::from(samples[at].wrapping_sub(prediction).cast_signed());
-        // -32768 and 32768 are the same, and have no bits after their code.
+        let mut difference = coded(at) - prediction;
+        if !self.sixteen_bits {
+            // The one of -32768 to 32767 that is the same modulo 2^16.
+            difference = (difference + 0x8000).rem_euclid(0x1_0000) - 0x8000;
+        }
         let category = 32 - difference.unsigned_abs().leading_zeros();
         let table = self.table_of(component);
         let (length, code) = code(&self.codes[table], u8::try_from(category).unwrap());
         push(bits, code, length);
-        if category == 16 {
+        if category == 16 && !self.sixteen_bits {
             return;
         }
         // A negative one is written one lower, in as many bits.

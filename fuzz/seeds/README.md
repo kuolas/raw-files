@@ -149,10 +149,21 @@ me, Alvaro Kuolas, who maintains raw-files, as
     sample above 15 bits and a tile cut short, and a small raw of Nikon's. The
     same writer makes the tiles;
   - two of the raw data of Sony's first ARW files, whole and damaged;
+  - six DNG files, built by
+    [`tests/support/raw_dng.rs`](../../tests/support/raw_dng.rs), of a mosaic as
+    lossless JPEG: in tiles, the same damaged, in strips, in strips with restart
+    markers, in tiles whose streams have rows of two of theirs with a table, and
+    one of DNG 1.0;
   - three of 14-bit words with what develops them, so that the readers of
     the levels and the gains are reached: a Nikon file with a black level
     and an encrypted ColorBalance, one with WB_RBLevels, and a Sony file
     with its encrypted directory and a white level.
+
+- `lossless_jpeg/` seeds the `lossless_jpeg` target with streams that the writer
+  of [`tests/support/lossless_jpeg.rs`](../../tests/support/lossless_jpeg.rs)
+  makes, each after the byte that picks the kind: one for each predictor, of one
+  to four components, one with restart markers, one with bits left out, one as
+  DNG 1.0 has it and one cut short.
 
 The files are generated from the fixtures in
 `src/containers/tiff/tests.rs`, the stubs in
@@ -164,6 +175,7 @@ readers of menu settings, never edited by hand, and a test for each folder
 `the_jpeg_segments_fuzz_seeds_match_the_fixtures`,
 `the_open_fuzz_seeds_match_the_fixtures`,
 `the_raw_image_fuzz_seeds_match_the_files`,
+`the_lossless_jpeg_fuzz_seeds_match_the_streams`,
 `the_xmp_fuzz_seeds_match_the_packets`,
 `the_iim_and_photoshop_fuzz_seeds_match_the_blocks`,
 `the_decipher_fuzz_seeds_match_the_records`,

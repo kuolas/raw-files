@@ -21,7 +21,7 @@ sample comes in is in [sample-files.md](../sample-files.md).
 
 ## The sample files
 
-The tests read eleven of the public files, all CC0 with no notice of their
+The tests read twelve of the public files, all CC0 with no notice of their
 own. `scripts/fetch-samples.sh dng` downloads them, and the rows of what they
 must give are in [`tests/dng/`](../../../tests/dng/).
 
@@ -36,6 +36,7 @@ must give are in [`tests/dng/`](../../../tests/dng/).
 | 3215 | A big-endian file: linear raw of one sample, beside a 16-bit grayscale thumbnail | 9.2 |
 | 2988 | The date in the first directory, beside an Exif directory; 8-bit samples with a table | 10.1 |
 | 3974 | A first directory that leads to bytes that are none | 15.7 |
+| 3229 | DNG 1.0: lossless JPEG that departs from the standard | 15.7 |
 | 4169 | No Exif directory: the exposure is in the first one. The raw data in tiles, 12 bits packed | 17.6 |
 | 2685 | A preview in pixels whose BitsPerSample is 8, 0, 8 | 17.8 |
 
@@ -43,7 +44,13 @@ The metadata in the rows was read with ExifTool 13.68 and exiv2 0.28.9, run on
 each file. The previews and the directories come from a walk of the files
 written apart from raw-files. A small file built in code,
 [`tests/support/dng.rs`](../../../tests/support/dng.rs), has the layout of a
-converted one.
+converted one. [`tests/support/raw_dng.rs`](../../../tests/support/raw_dng.rs)
+builds files whose raw data is lossless JPEG of any shape, in strips or tiles.
+
+The hashes of the samples in the rows are of what LibRaw 0.22.3 gives, run on
+each file by hand. No file shows predictors 2 to 5, an active area with an odd
+corner or bits left out of the samples. Restart markers are only in files of
+linear raw. These four are checked on built files alone.
 
 ## The smallest files of each layout
 

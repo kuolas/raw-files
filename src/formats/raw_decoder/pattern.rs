@@ -6,6 +6,7 @@ use std::io::{Read, Seek};
 
 use super::RawDirectory;
 use crate::error::{Error, Result};
+use crate::formats::standard_tags;
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
@@ -21,6 +22,40 @@ mod rules {
         Held::new(tags::CFA_REPEAT_PATTERN_DIM, &[FieldType::Short]);
     pub(super) const CFA_PATTERN: Rule<Vec<u8>> =
         Rule::new(tags::CFA_PATTERN, &[FieldType::Byte, FieldType::Undefined]);
+}
+
+/// The pattern of a DNG's mosaic, which `raw` describes, as [`read`] gives it.
+/// The file's tile starts at the corner of the active area (DNG 1.7.1.0,
+/// p. 22). It is given here as one that starts at the grid's.
+///
+/// # Errors
+///
+/// As for [`read`], and `Malformed`, at the directory's offset, when the
+/// directory has an active area that cannot be used: nothing then says where
+/// the tile starts.
+pub(in crate::formats) fn read_dng<R: Read + Seek>(
+    src: &mut Source<R>,
+    raw: &RawDirectory,
+) -> Result<CfaPattern> {
+    let pattern = read(src, raw)?;
+    let area = standard_tags::active_area(src, &raw.ifd, raw.size)?.ok_or_else(|| {
+        Error::malformed(
+            "the raw data's active area, where its color filter pattern starts, \
+             does not lie inside it",
+            raw.ifd.offset(),
+        )
+    })?;
+    let Size { width, height } = pattern.size();
+    // As many columns and rows on from the tile's start as the grid's corner is,
+    // counted modulo its sides.
+    let left = width - area.top_left.x % width;
+    let top = height - area.top_left.y % height;
+    let colors: Vec<CfaColor> = (0..height)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .map(|(x, y)| pattern.color_at(left + x, top + y))
+        .collect();
+    CfaPattern::new(pattern.size(), &colors)
+        .map_err(|refused| Error::malformed(refused.to_string(), raw.ifd.offset()))
 }
 
 /// The pattern that CFARepeatPatternDim and CFAPattern of `raw` give: a tile

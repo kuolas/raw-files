@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A DNG's LinearizationTable, which turns the numbers a file stores into
+//! samples on a linear scale (`docs/formats/dng/raw-data.md`, section 5).
+
+use std::io::{Read, Seek};
+
+use crate::containers::tiff::Ifd;
+use crate::containers::tiff::tags::LINEARIZATION_TABLE;
+use crate::error::{Error, Result};
+use crate::io::Source;
+
+/// The sample that each stored number stands for. It has one entry at least.
+#[derive(Debug)]
+pub(super) struct Curve {
+    entries: Vec<u16>,
+}
+
+impl Curve {
+    /// The table of `ifd`, the directory of raw data. `None` when it has none,
+    /// and the stored numbers are the samples.
+    ///
+    /// # Errors
+    ///
+    /// - `Malformed`, at the directory's offset, when the tag holds anything
+    ///   but 16-bit numbers, or none, and when it cannot be read. Without the table, the stored numbers would be
+    ///   on a scale that nothing names;
+    /// - `LimitExceeded` when it is longer than the cap on one value;
+    /// - `Io` when the reader fails.
+    pub(super) fn read<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<Self>> {
+        let present = ifd.entry(LINEARIZATION_TABLE).is_some();
+        if !present && !ifd.has_only_invalid(LINEARIZATION_TABLE) {
+            return Ok(None);
+        }
+        let entries: Option<Vec<u16>> = ifd
+            .u32s(src, LINEARIZATION_TABLE)?
+            .and_then(|entries| entries.into_iter().map(|n| n.try_into().ok()).collect());
+        match entries {
+            Some(entries) if !entries.is_empty() => Ok(Some(Self { entries })),
+            _ => Err(Error::malformed(
+                "the raw data's linearization table is no list of 16-bit numbers",
+                ifd.offset(),
+            )),
+        }
+    }
+
+    /// The sample that `stored` stands for. A number past the table's end
+    /// stands for its last entry (DNG 1.7.1.0, p. 99).
+    #[inline]
+    pub(super) fn sample(&self, stored: u16) -> u16 {
+        match self.entries.get(usize::from(stored)) {
+            Some(&sample) => sample,
+            None => self.entries[self.entries.len() - 1],
+        }
+    }
+
+    /// The bits of the largest sample that a stored number of `bits` bits can
+    /// stand for, and 1 when that is zero.
+    pub(super) fn bit_depth(&self, bits: u32) -> u32 {
+        let reach = self.entries.iter().take(1 << bits);
+        let largest = reach.max().copied().unwrap_or_default();
+        (u16::BITS - largest.leading_zeros()).max(1)
+    }
+}
+
+#[cfg(test)]
+mod tests;

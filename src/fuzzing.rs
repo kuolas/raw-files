@@ -21,6 +21,9 @@ use crate::containers::photoshop;
 use crate::containers::tiff::{Block, FieldType, First, Held, Rule, Text, Tree, walk};
 use crate::datetime::DateTime;
 use crate::entries::{Entries, Entry, Value};
+use crate::formats::raw_decoder::lossless_jpeg::HighestCategory;
+use crate::formats::raw_decoder::lossless_jpeg::rows::{Buffers, Rows};
+use crate::formats::raw_decoder::strips::Strip;
 use crate::geometry::{Point, Rectangle, Size};
 use crate::iim::{Iim, IimDataset};
 use crate::io::Source;
@@ -537,6 +540,52 @@ pub fn raw_image(data: &[u8]) {
     }
     assert!(held * 2 <= RAW_IMAGE_CAP);
     check_damage(image.damage(), held);
+}
+
+/// Decodes `data` as a lossless JPEG, a row at a time, as the decoder of a DNG's
+/// strips and tiles does. The first byte says whether 16 bits follow a code of
+/// the highest category, and the stream is after it. Each row is checked against
+/// what the headers and the docs of [`Rows`] promise: no row is longer than the
+/// stream's, only the last is shorter, there are no more than its height, and the
+/// places given in the file lie inside the stream and only go forward.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory. No rows are an expected outcome for arbitrary
+/// bytes.
+pub fn lossless_jpeg(data: &[u8]) {
+    let Some((first, stream)) = data.split_first() else {
+        return;
+    };
+    let highest = if first % 2 == 0 {
+        HighestCategory::NoBits
+    } else {
+        HighestCategory::SixteenBits
+    };
+    let Ok(mut src) = Source::new(Cursor::new(data)) else {
+        return;
+    };
+    let strip = Strip {
+        offset: 1,
+        len: stream.len() as u64,
+    };
+    let mut buffers = Buffers::default();
+    let Ok(Ok(mut rows)) = Rows::read(&mut src, strip, highest, &mut buffers) else {
+        return;
+    };
+    let whole = usize::from(rows.header().width) * rows.header().components.len();
+    let height = usize::from(rows.header().height);
+    let (mut count, mut ended, mut last) = (0, false, strip.offset);
+    while let Ok(Some(row)) = rows.next() {
+        let len = row.len();
+        assert!(!ended && len > 0 && len <= whole);
+        ended = len < whole;
+        count += 1;
+        let [start, end] = [rows.position_in_row(0), rows.position()];
+        let inside = rows.position_in_row(len - 1);
+        assert!(last <= start && start <= inside && inside <= end);
+        last = end;
+    }
+    assert!(count <= height && last <= data.len() as u64);
 }
 
 /// Reads `data` as a TIFF file: the walk with the default limits, header

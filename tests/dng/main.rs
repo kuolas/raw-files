@@ -10,7 +10,7 @@
 //! - `samples.rs`: the previews;
 //! - `metadata.rs`: the metadata;
 //! - `entries.rs`: the directories and the counts of their entries;
-//! - `raw.rs`: what the raw data is refused as.
+//! - `raw.rs`: the image the raw data decodes to, or what it is refused as.
 
 mod entries;
 mod metadata;
@@ -100,7 +100,7 @@ fn size((width, height): (u32, u32)) -> Size {
 }
 
 #[test]
-fn a_dngs_raw_data_is_refused_by_name_and_costs_nothing_else() {
+fn raw_data_that_is_refused_costs_nothing_else() {
     for order in ORDERS {
         let built = dng_file(order, "SONY");
         let file = CameraFile::from_bytes(&built.bytes).unwrap();
@@ -108,7 +108,7 @@ fn a_dngs_raw_data_is_refused_by_name_and_costs_nothing_else() {
         assert_eq!(error.kind(), ErrorKind::Unsupported);
         assert_eq!(
             error.to_string(),
-            "the raw data is stored as DNG, which this version does not decode"
+            "the raw data records no color filter pattern that raw-files reads"
         );
         let preview = file.largest_preview().unwrap();
         assert!(file.read_preview(&preview).is_ok());
@@ -134,7 +134,7 @@ fn every_dng_sample_gives_its_metadata() {
 }
 
 #[test]
-fn every_dng_samples_raw_data_is_refused() {
+fn every_dng_samples_raw_data_decodes_or_is_refused_by_name() {
     check_every(RAW, |expected| expected.file, check_raw);
 }
 

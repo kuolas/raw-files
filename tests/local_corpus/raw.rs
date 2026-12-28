@@ -17,6 +17,8 @@ pub(crate) struct RawTally {
     none: usize,
     /// Files by the number of raw frames they list.
     frames: BTreeMap<String, usize>,
+    /// Raw frames after a file's first, by what reading each gives.
+    later_frames: BTreeMap<String, usize>,
     /// Images that report no damage, by the compression and
     /// the depth the metadata gives, and the depth and pattern of the image.
     decoded: BTreeMap<String, usize>,
@@ -28,7 +30,8 @@ pub(crate) struct RawTally {
     /// Any other error, by its kind.
     failed: BTreeMap<String, usize>,
     /// First raw frames and images whose size is not the metadata's raw size,
-    /// and images whose picture is not of its image size: this must stay zero.
+    /// later raw frames whose image is not of their size, and images whose
+    /// picture is not of its image size: this must stay zero.
     pub(crate) disagreements: usize,
     /// Mosaics with a black level, by the levels recorded and those to
     /// develop with.
@@ -49,6 +52,17 @@ impl RawTally {
         *self.frames.entry(frames.len().to_string()).or_default() += 1;
         if frames.first().map(RawFrame::size) != file.metadata().raw_size() {
             self.disagreements += 1;
+        }
+        for frame in frames.iter().skip(1) {
+            let given = match file.read_raw_frame(frame) {
+                Ok(image) => {
+                    self.disagreements += usize::from(image.size() != frame.size());
+                    let damaged = image.damage().is_some();
+                    if damaged { "damaged" } else { "sound" }.to_owned()
+                }
+                Err(error) => error.to_string(),
+            };
+            *self.later_frames.entry(given).or_default() += 1;
         }
         let image = match file.read_raw_image() {
             Ok(Some(image)) => image,
@@ -126,6 +140,7 @@ impl RawTally {
         writeln!(out, "files with no raw data: {}", self.none)?;
         for (what, outcomes) in [
             ("files by the number of raw frames", &self.frames),
+            ("raw frames after the first", &self.later_frames),
             ("raw data decoded", &self.decoded),
             ("raw data decoded with damage", &self.damaged),
             ("raw data not decoded", &self.unsupported),
@@ -203,6 +218,7 @@ fn each_file_counts_under_one_outcome() {
         format!(
             "files with no raw data: 1\n\
              files by the number of raw frames: 8\n  1: 0\n  7: 1\n\
+             raw frames after the first: 0\n\
              raw data decoded: 4\n  4: {label}\n\
              raw data decoded with damage: 1\n  1: {label}\n\
              raw data not decoded: 1\n  1: the raw data is 12-bit samples \

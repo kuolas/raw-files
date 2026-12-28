@@ -9,6 +9,9 @@ The counts are over the 260 public DNG files, and come from tags, sizes and
 stream headers. A sentence says so where samples were read. My own 973 files
 are all of one layout: a 16-bit mosaic, as lossless JPEG in tiles. **[F]**
 
+raw-files decodes the mosaics in lossless JPEG, and refuses every other layout
+by its name.
+
 ## Contents
 
 1. [The layouts](#1-the-layouts)
@@ -127,7 +130,7 @@ color. [1] (p. 21) **[P]**
 | The same shape | 11 |
 
 The samples follow one another in the same order in both. So one row of the
-second kind holds two rows of the image. **[I]**
+second kind holds two rows of the image. **[F]**
 
 - **The predictor** is 1 on 72 files, 6 on 8 and 7 on one (4264). The eight
   are those of the second shape. **[F]**
@@ -135,14 +138,29 @@ second kind holds two rows of the image. **[I]**
   intervals are 8,160, 58,368 and 64,000. **[F]**
 - **The stream's precision can be below BitsPerSample.** Five Apple files
   say 16 bits and code 12, and three Leica files say 16 and code 14. **[F]**
+  raw-files gives the stream's as the depth of the samples.
 - **A stream holds one to three tables of codes.** **[F]**
 
-**Files before DNG 1.1 can differ from T.81.** A difference of -32768 has a
-code and no further bits. Adobe's first software wrote 16 bits after it all
-the same. The specification asks readers to do as it did, for files below
-version 1.1. [1] (p. 123) **[P]** Three files are of version 1.0 with 16-bit
-lossless JPEG (2061, 2599 and 3229). The tables of the last two have a code
-for that difference. Whether a sample uses it was not checked. **[F]**
+**Files before DNG 1.1 can differ from T.81.** The category 16 of T.81 holds one
+difference, -32768, whose code no bits follow. [3] (Table H.2) **[P]** Adobe's
+first software wrote 16 bits after it all the same. The specification asks
+readers to do as it did, for files below version 1.1. [1] (p. 123) **[P]**
+
+Three files are of version 1.0 with 16-bit lossless JPEG. I decoded every tile
+of them in both ways, with a program written apart from raw-files:
+
+| File | Tiles | Tiles that use the code | Its uses |
+|---|---|---|---|
+| 2061 | 192 | 0 | 0 |
+| 2599 | 135 | 2 | 2 |
+| 3229 | 192 | 18 | 2,096 |
+
+- **The files do as the specification says.** With 16 bits after the code, each
+  of the 20 tiles ends in the last byte before its end marker. With none, not
+  one does. **[F]**
+- **The 16 bits are the difference**, written as those of every other category
+  are. In file 3229, 2,085 of them give another number than -32768, up to twice
+  as far from zero. The specification speaks of -32768 alone. **[F]**
 
 ## 5. The linearization table
 
@@ -164,6 +182,9 @@ Every table rises, or stays level, from entry to entry. The last one leaves
 each number as it is (3876). The black and white levels are on the scale of
 the table's output, since the table comes first. [1] (p. 99) **[P]**
 
+raw-files gives the table's output as the samples. Their depth is that of the
+largest entry that a stored number can reach.
+
 ## 6. The pattern
 
 - **CFARepeatPatternDim and CFAPattern** give a tile of colors. DNG takes
@@ -174,6 +195,9 @@ the table's output, since the table comes first. [1] (p. 99) **[P]**
   (0xC616), where a file has it, is 0, 1, 2. **[F]**
 - **The tile starts at the corner of the active area**, not of the stored
   image. [1] (p. 22) **[P]** See [the areas](#8-the-areas).
+  raw-files gives a pattern that starts at the image's corner. Where the active
+  area cannot be used, nothing says where the pattern starts, and the raw data is
+  refused as malformed.
 - **CFALayout** (0xC617) is 1, a rectangular grid, or absent, which means the
   same. [1] (p. 26) **[P][F]**
 
@@ -347,6 +371,10 @@ this section is what it reported. [6] **[S]**
   table, its samples are the stored ones taken through the table (753, 2988,
   4354, 4437, 5415, 7280 and 7283).
 - **It gives each of the four raw images of file 1753**, by its switch `-s`.
+- **It gives the samples raw-files gives of every mosaic in lossless JPEG**: each
+  of them, in all 84 raw images of the 69 public files. The five files with four
+  raw images are among them. The same holds for 30 of my own files, picked at
+  random. The other 943 decode without damage.
 - **It gives none of the 18 files of three samples a pixel.** `dcraw_emu`
   gives the 15 that are uncompressed or lossless JPEG, with its processing
   switched off. File 6757 comes cut to 5,448 by 3,616, the others at the size

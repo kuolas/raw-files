@@ -22,8 +22,10 @@
 //!   is stored.
 //! - [`newer_version`] says whether the raw data takes a reader of a newer
 //!   version of the specification. Reading the raw data gives
-//!   [`too_new`]'s error then, and one that names DNG otherwise: the crate
-//!   decodes no DNG raw data yet.
+//!   [`too_new`]'s error then.
+//! - [`highest_category`] says which of two kinds its lossless JPEG is of, and
+//!   [`raw_layout`] how its samples are laid out, for `raw_decoder`, which
+//!   decodes them.
 //!
 //! Each such directory is a raw frame, in the order of the walk. The
 //! metadata describes the first, never the largest: a converter may keep an
@@ -37,10 +39,13 @@
 //! What the files hold is in the DNG notes
 //! (`docs/formats/dng/container-and-metadata.md`, sections 1 to 3).
 
+pub(super) mod raw_layout;
+
 use std::io::{Read, Seek};
 
 use super::makernote::Cipher;
 use super::preview_finder::{self, BLACK_IS_ZERO, CFA, LINEAR_RAW, ListBudget, RGB, YCBCR};
+use super::raw_decoder::lossless_jpeg::HighestCategory;
 use super::raw_decoder::{Maker, RawDirectories, UNCOMPRESSED};
 use super::standard_tags;
 use super::{FormatSpec, Parsed, is_dng, tiff_iim, tiff_xmp};
@@ -226,6 +231,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
     let raw = RawDirectories::new(
         Maker::Dng {
             newer: newer_version(tree.ifd0()),
+            highest: highest_category(tree.ifd0()),
         },
         standard.raw_directories,
         standard.default_crop,
@@ -346,6 +352,21 @@ pub(super) fn newer_version(ifd0: &Ifd) -> Option<[u8; 4]> {
             Some([major, minor, 0, 0])
         })
         .filter(|version| *version > FOLLOWED)
+}
+
+/// What follows the code of the highest category in the lossless JPEG of the DNG
+/// whose first directory is `ifd0`: sixteen bits when its DNGVersion is below
+/// 1.1.0.0, and else nothing, as T.81 has it.
+///
+/// Adobe's first software wrote those bits, against the standard, and the
+/// specification asks readers of such files to do as it did (1.7.1.0, p. 123).
+///
+/// The tag is held in its entry, so nothing is read from the file.
+pub(super) fn highest_category(ifd0: &Ifd) -> HighestCategory {
+    match ifd0.held(rules::DNG_VERSION) {
+        Some(version) if version < [1, 1, 0, 0] => HighestCategory::SixteenBits,
+        _ => HighestCategory::NoBits,
+    }
 }
 
 /// The error of raw data that takes a reader of `version` of the

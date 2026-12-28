@@ -673,6 +673,10 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   the NEF files of the E5400, E5700, E8400 and E8800. Its samples take 12
     ///   bits. The Coolpix P330, P7700 and P7800 store them in the upper
     ///   bits of 16, and the image gives the 16.
+    /// - The mosaic of a DNG as lossless JPEG, its samples in rows and its
+    ///   pattern in a rectangular grid. Phones, drones and Pentax, Ricoh and Leica
+    ///   bodies write it, and Adobe's converters. A table that the file has for
+    ///   its samples is applied. No other layout of a DNG is decoded yet.
     ///
     /// For the raws the camera has demosaiced, the image is a
     /// [`YCbCr`](crate::YCbCr): three planes, the place of the picture and the
@@ -680,7 +684,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// and no gains.
     ///
     /// For every other one, the image is a [`Mosaic`](crate::Mosaic) with its
-    /// pattern, and with what else the file records of it:
+    /// pattern, and with what else the file records of it. A DNG's has the place
+    /// of the picture alone, and neither levels nor gains yet.
     ///
     /// - **The place of the picture**, when the file records one.
     /// - **The black level** of a Nikon body that writes BlackLevel in its
@@ -735,9 +740,9 @@ impl<R: Read + Seek> CameraFile<R> {
     /// # Errors
     ///
     /// - [`Unsupported`](crate::ErrorKind::Unsupported) if the raw data is
-    ///   stored in a way this version does not decode, as that of every DNG
-    ///   is. The error's text names the way. That of a DNG that takes a reader
-    ///   of a newer version of its specification names the version.
+    ///   stored in a way this version does not decode. The error's text
+    ///   names the way. That of a DNG that takes a reader of a newer version of
+    ///   its specification names the version.
     /// - [`Malformed`](crate::ErrorKind::Malformed) if what the file says
     ///   of its raw data is wrong:
     ///   - it has no width or height, or a pattern that contradicts itself;
@@ -750,7 +755,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if a cap is in
     ///   the way:
     ///   - the samples take more than [`Limits::max_raw_image_bytes`], which
-    ///     is checked before anything is allocated, or more memory than the
+    ///     is checked before their memory is allocated, or more memory than the
     ///     platform can give;
     ///   - the list of the strips or tiles, or what a Nikon MakerNote says of the
     ///     compression, is longer than [`Limits::max_value_bytes`];

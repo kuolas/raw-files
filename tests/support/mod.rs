@@ -22,6 +22,7 @@ pub mod nef;
 pub mod nikon_codes;
 pub mod nikon_tiff;
 pub mod packed;
+pub mod raw_dng;
 pub mod samples;
 pub mod sony_arw1;
 pub mod sony_blocks;

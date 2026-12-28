@@ -103,4 +103,14 @@ pub(crate) const SAMPLES: &[Sample] = &[
         orientation: Orientation::NoTransforms,
         previews: &[],
     },
+    // raw.pixls.us 3229: DNG 1.0, whose lossless JPEG departs from the standard
+    Sample {
+        file: "yi-yiac-3-dng-1.0.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[Rgb8 {
+            width: 160,
+            height: 120,
+            offset: 2_792,
+        }],
+    },
 ];
