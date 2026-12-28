@@ -6,8 +6,8 @@
 use std::fmt;
 
 use crate::{
-    CfaColor, CfaPattern, Limits, Mosaic, RawDamage, Rectangle, Samples, Size, ValueError,
-    WhiteBalanceGains,
+    CfaColor, CfaLayout, CfaPattern, Limits, Mosaic, RawDamage, Rectangle, Samples, Size,
+    ValueError, WhiteBalanceGains,
 };
 
 /// After how many columns, and rows, the levels and the colors of the places
@@ -42,7 +42,8 @@ const PERIOD: usize = 60;
 /// No sample is a NaN.
 ///
 /// **The grid** is the mosaic's, its border included. The
-/// [`pattern`](Self::pattern), the [`active_area`](Self::active_area) and the
+/// [`pattern`](Self::pattern), the [`layout`](Self::layout), the
+/// [`active_area`](Self::active_area) and the
 /// [`default_crop`](Self::default_crop) are the mosaic's too, and count from
 /// the same top-left sample.
 ///
@@ -98,6 +99,7 @@ pub struct BalancedMosaic {
     size: Size,
     samples: Vec<f32>,
     pattern: CfaPattern,
+    layout: CfaLayout,
     active_area: Option<Rectangle>,
     default_crop: Option<Rectangle>,
     /// The gains the caller gave, of the pattern's colors alone.
@@ -160,6 +162,7 @@ impl BalancedMosaic {
             size,
             samples,
             pattern: pattern.clone(),
+            layout: mosaic.layout(),
             active_area: mosaic.active_area(),
             default_crop: mosaic.default_crop(),
             clip_points,
@@ -192,6 +195,12 @@ impl BalancedMosaic {
     #[must_use]
     pub fn pattern(&self) -> &CfaPattern {
         &self.pattern
+    }
+
+    /// How the places lie on the sensor, as [`Mosaic::layout`] gives it.
+    #[must_use]
+    pub fn layout(&self) -> CfaLayout {
+        self.layout
     }
 
     /// The part of the grid that light reached. The samples outside it were
@@ -239,6 +248,7 @@ impl fmt::Debug for BalancedMosaic {
         f.debug_struct("BalancedMosaic")
             .field("size", &self.size)
             .field("pattern", &self.pattern)
+            .field("layout", &self.layout)
             .field("active_area", &self.active_area)
             .field("default_crop", &self.default_crop)
             .field("clip_points", &self.clip_points)

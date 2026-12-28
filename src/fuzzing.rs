@@ -336,6 +336,7 @@ fn check_balanced(mosaic: &Mosaic, white: &WhiteBalanceGains, limits: &Limits) {
         (balanced.size(), balanced.pattern(), balanced.default_crop()),
         (mosaic.size(), colors, mosaic.default_crop())
     );
+    assert_eq!(balanced.layout(), mosaic.layout());
     assert_eq!(balanced.active_area(), mosaic.active_area());
     assert_eq!(balanced.damage(), mosaic.damage());
     for &color in colors.colors() {
