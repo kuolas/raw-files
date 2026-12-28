@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The gains that balance the colors of a mosaic.
+//! The gains that balance the colors of a raw image.
 
 use std::fmt;
 
 use crate::{CfaColor, ValueError};
 
-/// The gain of each color of a mosaic: the number a color's samples are
+/// The gain of each color of a raw image, a [`Mosaic`](crate::Mosaic) or a
+/// [`LinearRaw`](crate::LinearRaw): the number a color's samples are
 /// multiplied by, so that what was white in the scene comes out white.
 ///
 /// Sensors record more green than red or blue under most light, so the

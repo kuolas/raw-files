@@ -7,7 +7,9 @@ use std::fmt;
 use super::tile::Tile;
 use crate::{Size, ValueError};
 
-/// The color one filter of a color filter array lets through.
+/// The color one filter of a color filter array lets through, and so the color
+/// a sample measured. It also names the colors of a
+/// [`LinearRaw`](crate::LinearRaw)'s pixels.
 ///
 /// `CfaColor` is `#[non_exhaustive]`, so match on it with a wildcard arm. It
 /// orders as its variants are listed, and a new variant is added after the

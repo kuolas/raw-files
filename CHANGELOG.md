@@ -43,7 +43,18 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `Mosaic::active_area` is the part of the grid that light reached, and
   `Mosaic::set_active_area` sets it
   ([#395](https://github.com/kuolas/raw-files/issues/395)).
-  `BalancedMosaic::active_area` gives its mosaic's. No file read gives one yet.
+  `BalancedMosaic::active_area` gives its mosaic's. `LinearRaw` and
+  `Monochrome` have one too. No file read gives one yet.
+- `LinearRaw` is a raw image with every color at each pixel, linear and not
+  developed. `Monochrome` is one with a sample a pixel and no color filter
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). Each is a new kind
+  of `RawImage`, and converts into it with `From`. They hold what a `Mosaic`
+  does, with these differences:
+  - `LinearRaw::colors` says which color each sample of a pixel is. It has a
+    black level and a white level for each of them.
+  - `Monochrome` has neither a pattern nor gains.
+
+  A program can build them. No file read gives one yet.
 - `CfaLayout` says how the places of a mosaic lie on the sensor, in a
   rectangular grid or in one of the DNG specification's staggered ones
   ([#395](https://github.com/kuolas/raw-files/issues/395)). `Mosaic::layout`
@@ -70,6 +81,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   Until now it took that of the tile, which differs for a mosaic smaller than
   its tile alone.
 - `Debug` of `BlackLevels` writes how many differences there are.
+- The texts of `ValueError::SampleCountMismatch`, `NoGainForColor` and
+  `WhiteLevelOutOfRange` hold for a `LinearRaw` too.
 
 ## [0.12.0] - 2026-12-23
 

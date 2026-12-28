@@ -4,13 +4,16 @@
 
 use std::fmt;
 
+use super::check_sides;
 use crate::{Size, ValueError};
 
 /// The samples of a raw image, one number each, in a vector of their kind.
 ///
 /// Samples lie in rows from the top, each row from the left, with no
 /// padding between rows. The sample of column `x` and row `y` is at index
-/// `y * width + x`. They are as decoded, not scaled to 16 bits.
+/// `y * width + x`. A [`LinearRaw`](crate::LinearRaw) alone has several samples
+/// at each place, and says where each lies. They are as decoded, not scaled to
+/// 16 bits.
 ///
 /// There is one kind now, unsigned 16-bit numbers. `Samples` is
 /// `#[non_exhaustive]`, so that a format that stores floating-point
@@ -85,11 +88,21 @@ impl Samples {
     /// [`ZeroGridSide`](ValueError::ZeroGridSide), then
     /// [`SampleCountMismatch`](ValueError::SampleCountMismatch).
     pub(super) fn check_grid(&self, size: Size) -> Result<(), ValueError> {
-        if size.width == 0 || size.height == 0 {
-            return Err(ValueError::ZeroGridSide);
-        }
-        // The area is a `u64`, so that no size can overflow it.
-        if u64::try_from(self.len()) != Ok(size.area()) {
+        check_sides(size)?;
+        self.check_count(size, 1)
+    }
+
+    /// Checks that there are `per_pixel` samples for each place of a grid of
+    /// `size`.
+    ///
+    /// # Errors
+    ///
+    /// [`SampleCountMismatch`](ValueError::SampleCountMismatch).
+    pub(super) fn check_count(&self, size: Size, per_pixel: usize) -> Result<(), ValueError> {
+        // The area is a `u64`, so that no size can overflow it. Several samples
+        // a pixel can, and no image holds so many.
+        let needed = size.area().checked_mul(per_pixel as u64);
+        if needed != Some(self.len() as u64) {
             return Err(ValueError::SampleCountMismatch);
         }
         Ok(())

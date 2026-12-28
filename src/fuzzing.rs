@@ -45,6 +45,8 @@ use crate::rational::{Rational, SignedRational};
 use crate::raw_image::RawImage;
 use crate::raw_image::black_levels::BlackLevels;
 use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
+use crate::raw_image::linear_raw::LinearRaw;
+use crate::raw_image::monochrome::Monochrome;
 use crate::raw_image::mosaic::Mosaic;
 use crate::raw_image::plane::Plane;
 use crate::raw_image::raw_damage::RawDamage;
@@ -268,6 +270,85 @@ impl Numbers<'_> {
         Some(mosaic)
     }
 
+    /// An image with every color at each pixel, when the numbers make one, with
+    /// each value it accepts.
+    fn linear_raw(&mut self) -> Option<LinearRaw> {
+        let colors: Vec<CfaColor> = (0..self.up_to(5)).map(|_| self.color()).collect();
+        let (size, bit_depth) = (self.size(8), self.up_to(17).into());
+        let wide = Size {
+            width: size.width * colors.len() as u32,
+            ..size
+        };
+        let samples = self.samples(wide, bit_depth);
+        let mut image = LinearRaw::new(size, samples, bit_depth, &colors).ok()?;
+        assert!((1..=4).contains(&colors.len()));
+        assert_eq!(image.samples().len() as u64, wide.area());
+        let levels: Vec<BlackLevels> = (0..self.up_to(4)).filter_map(|_| self.levels()).collect();
+        let set = image.set_black_levels(levels.clone()).is_ok();
+        assert_eq!(image.black_levels(), set.then_some(&levels[..]));
+        let set = image.set_recorded_black_levels(levels.clone()).is_ok();
+        assert_eq!(image.recorded_black_levels(), set.then_some(&levels[..]));
+        let white: Vec<f32> = (0..self.up_to(4)).map(|_| self.float()).collect();
+        let set = image.set_white_levels(&white).is_ok();
+        assert_eq!(image.white_levels(), set.then_some(&white[..]));
+        let set = image.set_recorded_white_levels(&white).is_ok();
+        assert_eq!(image.recorded_white_levels(), set.then_some(&white[..]));
+        let gains = self.gains();
+        let set = image.set_white_balance_gains(gains).is_ok();
+        assert_eq!(image.white_balance_gains(), set.then_some(gains));
+        let area = self.rectangle();
+        let set = image.set_active_area(area).is_ok();
+        assert_eq!(image.active_area(), set.then_some(area));
+        let crop = self.rectangle();
+        let set = image.set_default_crop(crop).is_ok();
+        assert_eq!(image.default_crop(), set.then_some(crop));
+        if let Some(damage) = self.damage() {
+            let set = image.set_damage(damage).is_ok();
+            assert_eq!(image.damage().is_some(), set);
+        }
+        check_damage(image.damage(), wide.area());
+        assert_eq!(
+            (image.bit_depth(), image.colors()),
+            (bit_depth, &colors[..])
+        );
+        let samples = image.samples().clone();
+        assert_eq!(image.clone().into_samples(), samples);
+        Some(image)
+    }
+
+    /// An image with no color filter, when the numbers make one, with each
+    /// value it accepts.
+    fn monochrome(&mut self) -> Option<Monochrome> {
+        let (size, bit_depth) = (self.size(16), self.up_to(17).into());
+        let samples = self.samples(size, bit_depth);
+        let mut image = Monochrome::new(size, samples, bit_depth).ok()?;
+        assert_eq!(image.samples().len() as u64, size.area());
+        if let Some(levels) = self.levels() {
+            image.set_black_levels(levels.clone());
+            image.set_recorded_black_levels(levels);
+        }
+        let (white, recorded) = (self.float(), self.float());
+        let set = image.set_white_level(white).is_ok();
+        assert_eq!(image.white_level(), set.then_some(white));
+        let set = image.set_recorded_white_level(recorded).is_ok();
+        assert_eq!(image.recorded_white_level(), set.then_some(recorded));
+        let area = self.rectangle();
+        let set = image.set_active_area(area).is_ok();
+        assert_eq!(image.active_area(), set.then_some(area));
+        let crop = self.rectangle();
+        let set = image.set_default_crop(crop).is_ok();
+        assert_eq!(image.default_crop(), set.then_some(crop));
+        if let Some(damage) = self.damage() {
+            let set = image.set_damage(damage).is_ok();
+            assert_eq!(image.damage().is_some(), set);
+        }
+        check_damage(image.damage(), size.area());
+        assert_eq!(image.black_levels(), image.recorded_black_levels());
+        let samples = image.samples().clone();
+        assert_eq!(image.clone().into_samples(), samples);
+        Some(image)
+    }
+
     /// A YCbCr image, when the numbers make one, with each value it accepts.
     fn ycbcr(&mut self) -> Option<YCbCr> {
         let subsampling = match self.up_to(1) {
@@ -374,7 +455,7 @@ fn check_damage(damage: Option<&RawDamage>, held: u64) {
 
 /// Builds the values of a raw image from the numbers `data` holds, as a
 /// program builds them without a file: a mosaic, with its pattern, levels,
-/// gains, crop and damage, or a YCbCr image. Then it reads every getter of
+/// gains, crop and damage, or an image of another kind. Then it reads every getter of
 /// what was accepted, and checks it against the main rules of the docs.
 ///
 /// Whatever `data` holds, this must return, never panic, and do so in
@@ -382,9 +463,11 @@ fn check_damage(damage: Option<&RawDamage>, held: u64) {
 /// expected outcome for arbitrary numbers.
 pub fn raw_image_values(data: &[u8]) {
     let mut numbers = Numbers(data);
-    let image = match numbers.up_to(1) {
+    let image = match numbers.up_to(3) {
         0 => numbers.mosaic().map(RawImage::Mosaic),
-        _ => numbers.ycbcr().map(RawImage::YCbCr),
+        1 => numbers.ycbcr().map(RawImage::YCbCr),
+        2 => numbers.linear_raw().map(RawImage::LinearRaw),
+        _ => numbers.monochrome().map(RawImage::Monochrome),
     };
     let Some(image) = image else {
         return;
@@ -427,6 +510,8 @@ pub fn raw_image(data: &[u8]) {
     }
     let (planes, bit_depth): (Vec<&Samples>, u32) = match &image {
         RawImage::Mosaic(mosaic) => (vec![mosaic.samples()], mosaic.bit_depth()),
+        RawImage::LinearRaw(image) => (vec![image.samples()], image.bit_depth()),
+        RawImage::Monochrome(image) => (vec![image.samples()], image.bit_depth()),
         RawImage::YCbCr(image) => (
             [image.luma(), image.chroma_blue(), image.chroma_red()]
                 .map(Plane::samples)

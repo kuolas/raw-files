@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The black level at each place of a mosaic.
+//! The black level at each place of a raw image.
 
 use std::fmt;
 
 use super::tile::{MAX_SIDE, Tile};
 use crate::{Rectangle, Size, ValueError};
 
-/// The black level of a mosaic: the value a sample has where no light fell
+/// The black level of a raw image: the value a sample has where no light fell
 /// on the sensor.
 ///
 /// Development subtracts it from every sample, or shadows come out gray and

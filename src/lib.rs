@@ -109,9 +109,11 @@
 //! - **A layout that is not decoded gives an error** of kind
 //!   [`Unsupported`](ErrorKind::Unsupported). The file's previews and
 //!   metadata still read.
-//! - **A [`RawImage`] is of one of two kinds.** A [`Mosaic`] holds one
+//! - **A [`RawImage`] is of one of four kinds.** A [`Mosaic`] holds one
 //!   sample a place, behind a color filter array. A [`YCbCr`] image is a
-//!   raw that the camera already demosaiced.
+//!   raw that the camera already demosaiced. A [`LinearRaw`] has every color at
+//!   each pixel, and a [`Monochrome`] image one sample a pixel with no color
+//!   filter. No file gives those two yet.
 //! - **The image includes the border around the picture.** Its size is
 //!   [`Metadata::raw_size`], and [`RawImage::default_crop`] says where the
 //!   picture lies in it.
@@ -161,7 +163,8 @@
 //! A program builds the values of raw-files without a file, for its tests.
 //! The `with_…` methods and the checked constructors, such as
 //! [`Focus::new`], build every metadata value. [`Metadata`] shows how.
-//! [`Mosaic::new`] and [`YCbCr::new`] build the two kinds of raw image, and
+//! [`Mosaic::new`], [`LinearRaw::new`], [`Monochrome::new`] and
+//! [`YCbCr::new`] build the four kinds of raw image, and
 //! each converts into a [`RawImage`] with `From`. A [`BalancedMosaic`] comes
 //! only from [`Mosaic::balanced`], and an [`Entry`] only from a file. A
 //! constructor that refuses its arguments returns a [`ValueError`] that
@@ -733,6 +736,8 @@ pub use raw_image::balanced_mosaic::BalancedMosaic;
 pub use raw_image::black_levels::BlackLevels;
 pub use raw_image::cfa_layout::CfaLayout;
 pub use raw_image::cfa_pattern::{CfaColor, CfaPattern};
+pub use raw_image::linear_raw::LinearRaw;
+pub use raw_image::monochrome::Monochrome;
 pub use raw_image::mosaic::Mosaic;
 pub use raw_image::plane::Plane;
 pub use raw_image::raw_damage::RawDamage;
