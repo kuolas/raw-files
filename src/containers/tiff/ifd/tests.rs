@@ -390,6 +390,27 @@ fn the_entry_count_is_limited() {
 }
 
 #[test]
+fn a_tag_whose_only_entry_is_invalid_is_told_from_a_missing_one() {
+    for order in ORDERS {
+        let outside = RawValue::Offset(0xFFFF_0000);
+        let mut builder = TiffBuilder::new(order);
+        let ifd = builder.ifd();
+        builder
+            .raw(ifd, 0x0101, LONG, 4, outside)
+            .short(ifd, 0x0102, &[1])
+            .raw(ifd, 0x0103, LONG, 4, outside)
+            .short(ifd, 0x0103, &[1]);
+        let built = builder.build();
+        let (_, ifd, _) = read(order, &built, ifd);
+        assert_eq!(ifd.invalid_entries(), 2);
+        assert!(ifd.has_only_invalid(0x0101));
+        assert!(!ifd.has_only_invalid(0x0102), "a sound entry");
+        assert!(!ifd.has_only_invalid(0x0103), "one of two");
+        assert!(!ifd.has_only_invalid(0x0104), "a missing one");
+    }
+}
+
+#[test]
 fn a_length_that_overflows_makes_the_entry_invalid() {
     for order in ORDERS {
         let mut builder = TiffBuilder::new(order);
