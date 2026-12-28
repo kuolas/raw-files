@@ -155,8 +155,9 @@ me, Alvaro Kuolas, who maintains raw-files, as
     markers, in tiles whose streams have rows of two of theirs with a table, one
     of DNG 1.0, and one with every tag that the reader of the levels and the gains
     reads;
-  - four more of an uncompressed mosaic, from the same place: in 16-bit words, in
-    strips; packed in 12 and in 11 bits, in tiles; and in 8 bits with a table;
+  - five more of an uncompressed mosaic, from the same place: in 16-bit words, in
+    strips; packed in 12 and in 11 bits, in tiles; in 8 bits with a table; and in
+    one strip that states too few bytes;
   - three of 14-bit words with what develops them, so that the readers of
     the levels and the gains are reached: a Nikon file with a black level
     and an encrypted ColorBalance, one with WB_RBLevels, and a Sony file

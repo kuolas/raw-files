@@ -8,7 +8,8 @@
 //! depths, and rows whose bits do not fill whole bytes, are checked here alone.
 //!
 //! A strip or tile may hold bytes past its samples, but fewer than it has rows.
-//! With more, its layout is not known. One too short for its samples is malformed.
+//! With more, its layout is not known. One too short for its samples is malformed,
+//! but for the one kind of file that states its length wrong.
 
 mod support;
 
@@ -19,6 +20,8 @@ use support::tiff_builder::{ORDERS, Order};
 const IMAGE_WIDTH: u16 = 0x0100;
 const IMAGE_LENGTH: u16 = 0x0101;
 const ROWS_PER_STRIP: u16 = 0x0116;
+const STRIP_BYTE_COUNTS: u16 = 0x0117;
+const TILE_BYTE_COUNTS: u16 = 0x0145;
 
 /// The error of a piece that is too short.
 const TOO_SHORT: &str = "a strip or tile of the raw data is too short for its samples";
@@ -72,6 +75,13 @@ fn assert_unknown(bytes: &[u8]) {
     assert_eq!(error.kind(), ErrorKind::Unsupported);
     let text = "the raw data is in a layout raw-files does not know";
     assert!(error.to_string().starts_with(text), "{error}");
+}
+
+/// The file of `dng` with the numbers `values` under `tag`, a LONG.
+fn with_longs(dng: &RawDng, tag: u16, values: &[u32]) -> Vec<u8> {
+    dng.build_with(|builder, ifd| {
+        builder.remove(ifd, tag).long(ifd, tag, values);
+    })
 }
 
 #[test]
@@ -213,6 +223,40 @@ fn a_piece_too_short_for_its_samples_is_malformed() {
     assert_too_short(&huge, PIECES_AT);
     dng.pieces[0].clear();
     assert_too_short(&dng.build(), PIECES_AT);
+}
+
+#[test]
+fn one_strip_that_states_too_few_bytes_is_read_when_its_samples_end_with_the_file() {
+    for bits in [8, 12, 16] {
+        let samples = noise(200, bits);
+        let dng = RawDng::uncompressed(Order::Little, &samples, 20, Cut::Strips(10), bits, 0);
+        let len = u32::try_from(dng.pieces[0].len()).unwrap();
+        for stated in [len - 1, len / 2, 0] {
+            let mut bytes = with_longs(&dng, STRIP_BYTE_COUNTS, &[stated]);
+            assert_eq!(bytes.len() as u64, PIECES_AT + u64::from(len));
+            assert_eq!(sound(&bytes), samples, "{bits} bits, {stated} bytes");
+            // The samples end one byte before the file does, or one after.
+            bytes.push(0);
+            assert_too_short(&bytes, PIECES_AT);
+        }
+        let mut dng = dng;
+        dng.pieces[0].pop();
+        assert_too_short(&dng.build(), PIECES_AT);
+    }
+}
+
+#[test]
+fn a_tile_or_one_of_several_strips_that_ends_with_the_file_is_no_exception() {
+    let samples = noise(200, 12);
+    let tile = RawDng::uncompressed(Order::Little, &samples, 20, Cut::Tiles(20, 10), 12, 0);
+    let bytes = with_longs(&tile, TILE_BYTE_COUNTS, &[299]);
+    assert_eq!(bytes.len() as u64, PIECES_AT + 300);
+    assert_too_short(&bytes, PIECES_AT);
+    // The first of two strips is the last in the file.
+    let strips = RawDng::uncompressed(Order::Little, &samples, 20, Cut::Strips(5), 12, 0);
+    let bytes = with_longs(&strips, STRIP_BYTE_COUNTS, &[149, 150]);
+    assert_eq!(bytes.len() as u64, strips.offset_of(0) + 150);
+    assert_too_short(&bytes, strips.offset_of(0));
 }
 
 #[test]

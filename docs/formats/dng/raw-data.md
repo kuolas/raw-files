@@ -113,8 +113,9 @@ The counts take in linear raw, and leave out floating-point numbers.
   L2D-20c, gives 41,775,360 bytes for 5,376 by 3,956 samples of 16 bits,
   which take 42,534,912. The samples are all there: the picture goes on past
   the stated end, and the grid ends exactly where the file does. The stated
-  length is that of the 5,280 columns of its active area. **[F]** raw-files
-  refuses it, as any strip or tile that is too short for its samples.
+  length is that of the 5,280 columns of its active area. **[F]**
+  raw-files reads one strip whose samples end where the file does, whatever
+  length it states. Any other strip or tile that is too short is malformed.
 
 ## 4. Lossless JPEG
 
@@ -250,8 +251,8 @@ largest entry that a stored number can reach.
   samples: its largest is 10576. The samples of 4439 and 4440 were not read, as
   they are JPEG with loss. **[F]**
 - **The white level is what the file says, and not always where its samples
-  clip.** I looked at the 227 files that raw-files decodes. **[F]**
-  - 29 have samples above the white level. In file 8172, those are 1,237,936.
+  clip.** I looked at the 228 files that raw-files decodes. **[F]**
+  - 30 have samples above the white level. In file 8172, those are 1,237,936.
   - Those of some files clip below it. File 7316 has 17,183 samples at 50076,
     and none above. Its white level is 51080.
 - **The white level is one number** for all three samples of a pixel, on
@@ -432,8 +433,8 @@ this section is what it reported. [6] **[S]**
   raw images are among them. The same holds for 30 of my own files, picked at
   random. The other 943 decode without damage.
 - **It gives the samples raw-files gives of every uncompressed mosaic of whole
-  numbers** but one: each of them, in 158 of the 159 public files. raw-files
-  refuses file 5140, whose strip states too few bytes.
+  numbers**: each of them, in all 159 public files. File 5140, whose strip states
+  too few bytes, is among them.
 - **It gives none of the 18 files of three samples a pixel.** `dcraw_emu`
   gives the 15 that are uncompressed or lossless JPEG, with its processing
   switched off. File 6757 comes cut to 5,448 by 3,616, the others at the size
