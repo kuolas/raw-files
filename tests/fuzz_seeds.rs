@@ -582,8 +582,8 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
 /// - As lossless JPEG, in tiles and strips, whose streams have each shape that
 ///   files show, with a table, with restarts, of DNG 1.0, and damaged. One also
 ///   has every tag that develops its raw data.
-/// - Uncompressed, in 16-bit words, packed in 12 and in 11 bits, and in 8 with a
-///   table.
+/// - Uncompressed, in 16-bit words, packed in 12 and in 11 bits, in 8 with a
+///   table, and in one strip that states too few bytes.
 fn dng_seeds() -> Vec<(String, Vec<u8>)> {
     let mut samples: Vec<u16> = (0..80).map(|i: u16| 300 + i * 641 % 3000).collect();
     let stream = |components, width| LosslessJpeg {
@@ -666,12 +666,20 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
             uncompressed(Order::Little, &of_8_bits, Cut::Tiles(7, 8), 11),
         ),
         ("dng-8-bits-table.dng", bytes_with_table),
+        (
+            "dng-short-strip.dng",
+            uncompressed(Order::Little, &samples, Cut::Strips(8), 16),
+        ),
     ]
     .map(|(name, dng)| {
         let bytes = dng.build_with(|builder, ifd| {
             builder
                 .long(ifd, 0xC61F, &[1, 1])
                 .long(ifd, 0xC620, &[7, 5]);
+            if name == "dng-short-strip.dng" {
+                // The strip has 160 bytes, and the file ends with it.
+                builder.remove(ifd, 0x0117).long(ifd, 0x0117, &[144]);
+            }
             if name == "dng-levels.dng" {
                 // As many differences as the active area has columns and rows.
                 builder

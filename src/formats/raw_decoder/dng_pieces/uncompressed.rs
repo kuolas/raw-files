@@ -66,7 +66,7 @@ pub(in crate::formats::raw_decoder) fn decode<R: Read + Seek>(
     let pieces = Pieces::read(src, raw)?;
     // So the samples take at most twice the file's length, whatever the
     // directory declares.
-    check_lengths(&pieces, bits)?;
+    check_lengths(src, &pieces, bits)?;
     let count = raw.size.area();
     let mut samples = sample_buffer(count, limits, pieces.first().offset)?;
     // The buffer has room for them all.
@@ -101,21 +101,30 @@ fn row_len(columns: u32, bits: u32) -> u64 {
 /// rows may be padded, or its samples lie in wider words, and would then come out
 /// in wrong places without a word.
 ///
+/// One strip may state too few bytes, when the samples counted from its start
+/// end where the file does. Sample 5140, of a Hasselblad L2D-20c, is such a file:
+/// its picture goes on past the stated end.
+///
 /// # Errors
 ///
 /// - `Malformed`, at the piece's offset, when one is too short;
 /// - `Unsupported` when one holds as many bytes past its samples as it has rows.
-fn check_lengths(pieces: &Pieces, bits: u32) -> Result<()> {
+fn check_lengths<R: Read + Seek>(src: &Source<R>, pieces: &Pieces, bits: u32) -> Result<()> {
+    let one_strip = !pieces.tiled && pieces.iter().count() == 1;
     for piece in pieces.iter() {
         let rows = u64::from(piece.size.height);
         let len = row_len(piece.size.width, bits).checked_mul(rows);
-        let Some(more) = len.and_then(|len| piece.bytes.len.checked_sub(len)) else {
+        let holds_them = len.filter(|&len| {
+            len <= piece.bytes.len
+                || one_strip && piece.bytes.offset.checked_add(len) == Some(src.len())
+        });
+        let Some(len) = holds_them else {
             return Err(Error::malformed(
                 "a strip or tile of the raw data is too short for its samples",
                 piece.bytes.offset,
             ));
         };
-        if more >= rows {
+        if piece.bytes.len.saturating_sub(len) >= rows {
             return Err(unsupported(Layout::Unknown.name()));
         }
     }
