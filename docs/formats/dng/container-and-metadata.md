@@ -69,7 +69,8 @@ missing one the value 0, and no file leaves it out of an image's directory.
 - **Five files hold four raw images.** They are pixel shift shots of the
   Pentax K-1, K-1 Mark II and K-70 (files 2474, 3348, 7128, 7132 and 1753).
   The four directories of the chain each hold a thumbnail and a SubIFD with
-  one raw image. The four images of a file have one size. **[F]**
+  one raw image. The four images of a file have one size. **[F]** raw-files
+  gives each as a raw frame (`CameraFile::raw_frames`).
 - **The entries of a directory are not always in order.** They are not in
   the first directory of three files. **[F]**
 - **One file's first directory leads to bytes that are no directory** (3974).

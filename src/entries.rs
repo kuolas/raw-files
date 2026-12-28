@@ -731,6 +731,15 @@ impl Entries {
         true
     }
 
+    /// The name of the directory whose entry count lies at byte `offset` of
+    /// the file, when one was added.
+    pub(crate) fn directory_at(&self, offset: u64) -> Option<Directory> {
+        self.directories
+            .iter()
+            .zip(&self.found)
+            .find_map(|(&directory, found)| (found.offset == offset).then_some(directory))
+    }
+
     /// Every entry, in the file's order.
     pub fn iter(&self) -> std::slice::Iter<'_, Entry> {
         self.entries.iter()

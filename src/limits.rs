@@ -235,7 +235,8 @@ impl Limits {
 
     /// How many bytes the samples of a decoded [`RawImage`](crate::RawImage)
     /// may take at most, which is the most that
-    /// [`CameraFile::read_raw_image`](crate::CameraFile::read_raw_image)
+    /// [`CameraFile::read_raw_image`](crate::CameraFile::read_raw_image) or
+    /// [`CameraFile::read_raw_frame`](crate::CameraFile::read_raw_frame)
     /// allocates for them. A larger image is not read: the call fails with
     /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded).
     ///

@@ -42,6 +42,7 @@ use crate::metadata::location::Location;
 use crate::options::Options;
 use crate::orientation::Orientation;
 use crate::rational::{Rational, SignedRational};
+use crate::raw_frame::RawFrame;
 use crate::raw_image::RawImage;
 use crate::raw_image::black_levels::BlackLevels;
 use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
@@ -495,6 +496,14 @@ pub fn raw_image(data: &[u8]) {
     let Ok(file) = Options::new().with_limits(limits()).from_bytes(data) else {
         return;
     };
+    let first = file.raw_frames().first();
+    assert_eq!(first.map(RawFrame::size), file.metadata().raw_size());
+    // A file can list as many as it has directories, each up to the cap.
+    for frame in file.raw_frames().iter().skip(1).take(3) {
+        if let Ok(image) = file.read_raw_frame(frame) {
+            assert_eq!(image.size(), frame.size());
+        }
+    }
     let Ok(Some(image)) = file.read_raw_image() else {
         return;
     };

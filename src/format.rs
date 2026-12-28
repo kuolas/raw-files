@@ -122,7 +122,9 @@ pub enum Format {
     /// [`CameraFile::read_raw_image`](crate::CameraFile::read_raw_image)
     /// gives an error of kind
     /// [`Unsupported`](crate::ErrorKind::Unsupported). The previews, the
-    /// metadata and the entries read.
+    /// metadata and the entries read, and
+    /// [`CameraFile::raw_frames`](crate::CameraFile::raw_frames) lists the raw
+    /// images.
     ///
     /// Its previews are the JPEGs it holds, and the ones it stores as
     /// uncompressed 8-bit RGB pixels

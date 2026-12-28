@@ -680,7 +680,9 @@ impl Metadata {
     ///
     /// Of a DNG, it is the first directory that says it holds the raw data at
     /// its full size and gives its width and height, whatever the size of the
-    /// others.
+    /// others. So it is the size of the first of
+    /// [`CameraFile::raw_frames`](crate::CameraFile::raw_frames), as it is of
+    /// every raw file.
     ///
     /// `None` for a JPEG file or a TIFF picture, which holds no raw data,
     /// and for any other raw file none of whose directories describes raw data

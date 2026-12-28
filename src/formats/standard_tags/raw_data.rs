@@ -136,12 +136,8 @@ pub(super) fn raw_data<R: Read + Seek>(
 
 /// What `ifd`, which the walk reached by `link`, records of a DNG's raw data
 /// ([`RawData`]). The raw size is its ImageWidth and ImageLength
-/// ([`raw_size`]). `None` when it does not give both.
-///
-/// The crop is the DNG specification's: it counts from the corner of the
-/// active area ([`active_area`]), and must lie inside that area. So an active
-/// area that cannot be used leaves no crop, since nothing says where one
-/// starts.
+/// ([`raw_size`]), and its crop the specification's ([`dng_crop`]). `None`
+/// when it does not give both sides.
 ///
 /// # Errors
 ///
@@ -154,11 +150,48 @@ pub(super) fn dng_raw_data<R: Read + Seek>(
     let Some(size) = raw_size(src, ifd)? else {
         return Ok(None);
     };
-    let default_crop = match active_area(src, ifd, size)? {
-        Some(area) => default_crop(src, ifd, area)?,
-        None => None,
-    };
+    let default_crop = dng_crop(src, ifd, size)?;
     Ok(Some(described(link, ifd, size, size, default_crop)))
+}
+
+/// `ifd`, which the walk reached by `link`, as the directory of a DNG's raw
+/// data, with its size alone read. `None` when it does not give a width and a
+/// height ([`raw_size`]).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn dng_directory<R: Read + Seek>(
+    src: &mut Source<R>,
+    link: Link,
+    ifd: &Ifd,
+) -> Result<Option<RawDirectory>> {
+    Ok(raw_size(src, ifd)?.map(|size| RawDirectory {
+        link,
+        ifd: ifd.clone(),
+        stored: size,
+        size,
+    }))
+}
+
+/// Where the visible image lies in a DNG's raw data of size `raw`, which
+/// `ifd` describes. The crop is the DNG specification's: it counts from the
+/// corner of the active area ([`active_area`]), and must lie inside that area.
+/// So an active area that cannot be used leaves no crop, since nothing says
+/// where one starts.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(crate) fn dng_crop<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    raw: Size,
+) -> Result<Option<Rectangle>> {
+    match active_area(src, ifd, raw)? {
+        Some(area) => default_crop(src, ifd, area),
+        None => Ok(None),
+    }
 }
 
 /// The part of a DNG's raw data that light reaches, by the ActiveArea of

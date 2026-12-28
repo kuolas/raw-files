@@ -30,6 +30,7 @@
 //! | The previews | [`CameraFile::previews`], [`CameraFile::largest_preview`], [`CameraFile::preview_at_least`] | [`Preview`] |
 //! | A preview's bytes, a JPEG stream or pixels | [`CameraFile::read_preview`], [`CameraFile::read_preview_into`] | bytes, as [`PreviewFormat`] says |
 //! | The raw data, decoded and not developed | [`CameraFile::read_raw_image`] | [`RawImage`], a [`Mosaic`] or a [`YCbCr`] |
+//! | The raw images of a file with several, such as a pixel shift shot | [`CameraFile::raw_frames`], [`CameraFile::read_raw_frame`] | [`RawFrame`], [`RawImage`] |
 //! | A mosaic ready for a demosaic algorithm | [`Mosaic::balanced`] | [`BalancedMosaic`] |
 //! | What the camera recorded about the picture | [`CameraFile::metadata`] | [`Metadata`] |
 //! | Every entry of the file's TIFF directories | [`CameraFile::entries`] | [`Entries`] of [`Entry`] |
@@ -114,6 +115,12 @@
 //!   raw that the camera already demosaiced. A [`LinearRaw`] has every color at
 //!   each pixel, and a [`Monochrome`] image one sample a pixel with no color
 //!   filter. No file gives those two yet.
+//! - **A file can hold several raw images of one scene.** Each is a raw frame,
+//!   a [`RawFrame`]. [`CameraFile::raw_frames`] lists them, and
+//!   [`CameraFile::read_raw_frame`] reads one.
+//!   [`CameraFile::read_raw_image`] reads the first. The frame of a focus point
+//!   is another thing: the size of the picture it is measured on
+//!   ([`Focus::frame`]).
 //! - **The image includes the border around the picture.** Its size is
 //!   [`Metadata::raw_size`], and [`RawImage::default_crop`] says where the
 //!   picture lies in it.
@@ -612,6 +619,7 @@ pub mod namespaces;
 mod orientation;
 mod preview;
 mod rational;
+mod raw_frame;
 mod raw_image;
 pub mod tags;
 mod text;
@@ -731,6 +739,7 @@ pub use options::Options;
 pub use orientation::Orientation;
 pub use preview::{Preview, PreviewFormat};
 pub use rational::{EvDisplay, ExposureTimeDisplay, Rational, SignedRational};
+pub use raw_frame::RawFrame;
 pub use raw_image::RawImage;
 pub use raw_image::balanced_mosaic::BalancedMosaic;
 pub use raw_image::black_levels::BlackLevels;

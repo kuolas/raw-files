@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::fmt::{self, Write};
 use std::io::{Read, Seek};
 
-use raw_files::{CameraFile, ErrorKind, RawImage};
+use raw_files::{CameraFile, ErrorKind, RawFrame, RawImage};
 
 /// What [`CameraFile::read_raw_image`] gives, in counts. Each file counts
 /// once, under one of the four outcomes, or as a picture with no raw data.
@@ -15,6 +15,8 @@ use raw_files::{CameraFile, ErrorKind, RawImage};
 pub(crate) struct RawTally {
     /// Files that hold no raw data.
     none: usize,
+    /// Files by the number of raw frames they list.
+    frames: BTreeMap<String, usize>,
     /// Images that report no damage, by the compression and
     /// the depth the metadata gives, and the depth and pattern of the image.
     decoded: BTreeMap<String, usize>,
@@ -25,8 +27,8 @@ pub(crate) struct RawTally {
     unsupported: BTreeMap<String, usize>,
     /// Any other error, by its kind.
     failed: BTreeMap<String, usize>,
-    /// Images whose size is not the metadata's raw size, or whose picture
-    /// is not of its image size: this must stay zero.
+    /// First raw frames and images whose size is not the metadata's raw size,
+    /// and images whose picture is not of its image size: this must stay zero.
     pub(crate) disagreements: usize,
     /// Mosaics with a black level, by the levels recorded and those to
     /// develop with.
@@ -43,6 +45,11 @@ pub(crate) struct RawTally {
 impl RawTally {
     /// Reads and counts the raw data of `file`.
     pub(crate) fn record<R: Read + Seek>(&mut self, file: &CameraFile<R>) {
+        let frames = file.raw_frames();
+        *self.frames.entry(frames.len().to_string()).or_default() += 1;
+        if frames.first().map(RawFrame::size) != file.metadata().raw_size() {
+            self.disagreements += 1;
+        }
         let image = match file.read_raw_image() {
             Ok(Some(image)) => image,
             Ok(None) => {
@@ -118,6 +125,7 @@ impl RawTally {
     pub(crate) fn print(&self, out: &mut impl Write) -> fmt::Result {
         writeln!(out, "files with no raw data: {}", self.none)?;
         for (what, outcomes) in [
+            ("files by the number of raw frames", &self.frames),
             ("raw data decoded", &self.decoded),
             ("raw data decoded with damage", &self.damaged),
             ("raw data not decoded", &self.unsupported),
@@ -138,7 +146,7 @@ impl RawTally {
         writeln!(out, "mosaics with white balance gains: {}", self.gains)?;
         writeln!(
             out,
-            "raw images whose size or crop is not the metadata's: {}",
+            "raw frames and images whose size or crop is not the metadata's: {}",
             self.disagreements
         )
     }
@@ -194,6 +202,7 @@ fn each_file_counts_under_one_outcome() {
         output,
         format!(
             "files with no raw data: 1\n\
+             files by the number of raw frames: 8\n  1: 0\n  7: 1\n\
              raw data decoded: 4\n  4: {label}\n\
              raw data decoded with damage: 1\n  1: {label}\n\
              raw data not decoded: 1\n  1: the raw data is 12-bit samples \
@@ -204,7 +213,7 @@ fn each_file_counts_under_one_outcome() {
              mosaics with a white level: 1\n  1: Some(16383.0) recorded, Some(16383.0)\n\
              mosaics whose recorded black level gives none to develop with: 1\n\
              mosaics with white balance gains: 1\n\
-             raw images whose size or crop is not the metadata's: 0\n"
+             raw frames and images whose size or crop is not the metadata's: 0\n"
         )
     );
 }

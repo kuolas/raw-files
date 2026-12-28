@@ -65,7 +65,7 @@ use makernote::{Picture, Reader, points};
 #[cfg(any(test, fuzzing))]
 pub(crate) use makernote::{fuzz_ciphers, fuzz_menu_block, fuzz_menu_settings};
 use raw_decoder::Maker;
-pub(crate) use raw_decoder::RawDirectories;
+pub(crate) use raw_decoder::{RawDirectories, foreign_frame};
 use standard_tags::RawSize;
 
 use crate::containers::Structure;
@@ -359,7 +359,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     let candidate = makernote.as_ref().found().and_then(M::preview_candidate);
     let previews = preview_finder::find(src, tree, candidate.as_slice(), limits)?;
     let mut standard = standard_tags::read_raw(src, tree, raw_size, private.as_ref().found())?;
-    let raw_directory = standard.raw_directory.take();
+    let raw_directories = std::mem::take(&mut standard.raw_directories);
     let raw_crop = match &makernote {
         Lookup::Found(makernote) => makernote.raw_crop(src, &standard)?,
         Lookup::Skipped(_) | Lookup::Absent => standard.default_crop,
@@ -387,9 +387,10 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     }
     let raw = RawDirectories::new(
         maker(makernote, cipher, private),
-        raw_directory,
+        raw_directories,
         raw_crop,
         tree,
+        &entries,
         &metadata,
     );
     Ok(Parsed {

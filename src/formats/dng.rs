@@ -25,9 +25,10 @@
 //!   [`too_new`]'s error then, and one that names DNG otherwise: the crate
 //!   decodes no DNG raw data yet.
 //!
-//! The first such directory is taken, never the largest: a converter may
-//! keep an enhanced image, already demosaiced, beside the raw data. A file
-//! with several, such as a pixel shift shot, gives the sizes of the first.
+//! Each such directory is a raw frame, in the order of the walk. The
+//! metadata describes the first, never the largest: a converter may keep an
+//! enhanced image, already demosaiced, beside the raw data. A pixel shift shot
+//! has several raw frames.
 //!
 //! Nothing the file holds is an error of this reader's. Damage costs only
 //! what it touches, and only a failure of the reader is an error. A pointer
@@ -196,7 +197,8 @@ fn with_role(tree: &Tree, wanted: Role) -> impl Iterator<Item = (Link, &Ifd)> {
 ///   formats on TIFF ([`tiff_xmp`], [`tiff_iim`]). A packet in another
 ///   directory is an entry alone: the one measured describes a mask (4264).
 /// - **The entries** are those of every directory of the tree.
-/// - **What reading the raw data needs** is that directory, and the version
+/// - **What reading the raw data needs** is every directory that holds raw
+///   data and gives its width and height, a raw frame each, and the version
 ///   of the specification it takes when that is too new ([`newer_version`]).
 ///
 /// # Errors
@@ -213,26 +215,28 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         preview_finder::add_new(&mut previews, pixels);
     }
     let mut standard = standard_tags::read_dng(src, tree, with_role(tree, Role::Raw))?;
-    if let Some(raw) = &standard.raw_directory {
+    if let Some(raw) = standard.raw_directories.first() {
         let settings = &mut standard.metadata.camera_settings;
         settings.raw_bit_depth = raw_bit_depth(src, &raw.ifd)?;
         settings.raw_compression = raw_compression(src, &raw.ifd, limits)?;
     }
     standard.metadata.xmp = tiff_xmp(src, tree.ifd0(), limits)?;
     standard.metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
+    let entries = Entries::of_tree(tree);
     let raw = RawDirectories::new(
         Maker::Dng {
             newer: newer_version(tree.ifd0()),
         },
-        standard.raw_directory,
+        standard.raw_directories,
         standard.default_crop,
         tree,
+        &entries,
         &standard.metadata,
     );
     Ok(Parsed {
         previews,
         metadata: standard.metadata,
-        entries: Entries::of_tree(tree),
+        entries,
         cipher: Cipher::None,
         raw: Some(raw),
     })

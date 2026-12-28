@@ -613,7 +613,7 @@ fn metadata<R: Read + Seek>(
         exif_records_color_space,
         raw_storage,
         // The raw data is read later, by its own decoder.
-        raw_directory: _,
+        raw_directories: _,
     } = standard;
     // None of the rules below is the short-header layout's.
     let Some(ifd) = makernote.tagged() else {

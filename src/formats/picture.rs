@@ -101,7 +101,7 @@ pub(super) fn metadata<R: Read + Seek>(
         },
         raw_storage: RawStorage::default(),
         default_crop: None,
-        raw_directory: None,
+        raw_directories: Vec::new(),
         ..standard
     };
     let mut metadata = match makernote {
