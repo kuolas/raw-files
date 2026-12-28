@@ -6,12 +6,17 @@
 //! Each file of this folder holds one value of it, checked when it is
 //! built, so that a program can build one without a file.
 
-use crate::{Mosaic, RawDamage, Rectangle, Size, ValueError, YCbCr};
+use crate::{
+    CfaColor, LinearRaw, Monochrome, Mosaic, RawDamage, Rectangle, Size, ValueError,
+    WhiteBalanceGains, YCbCr,
+};
 
 pub(crate) mod balanced_mosaic;
 pub(crate) mod black_levels;
 pub(crate) mod cfa_layout;
 pub(crate) mod cfa_pattern;
+pub(crate) mod linear_raw;
+pub(crate) mod monochrome;
 pub(crate) mod mosaic;
 pub(crate) mod plane;
 pub(crate) mod raw_damage;
@@ -23,12 +28,19 @@ pub(crate) mod ycbcr;
 /// The raw data of a file, decoded and not developed: the samples as the
 /// file stores them, with what it says about them.
 ///
-/// It is of one of two kinds, each a type of its own:
+/// It is of one of four kinds, each a type of its own:
 ///
 /// - a [`Mosaic`], what most cameras record: one sample a place, behind a
 ///   color filter array. A program demosaics and develops it;
+/// - a [`LinearRaw`] image, with every color at each pixel. A program develops
+///   it, and need not demosaic it;
+/// - a [`Monochrome`] image, one sample a pixel from a sensor with no color
+///   filter;
 /// - a [`YCbCr`] image, a medium or small raw that the camera already
-///   demosaiced.
+///   demosaiced, with its white balanced.
+///
+/// No file gives a `LinearRaw` or a `Monochrome` yet: they are for DNG files,
+/// whose raw data is not decoded.
 ///
 /// `RawImage` is `#[non_exhaustive]`, so match on it with a wildcard arm.
 /// What a caller needs before it reads a sample is also a method here: the
@@ -80,6 +92,10 @@ pub enum RawImage {
     Mosaic(Mosaic),
     /// A plane of luma and two smaller planes of chroma.
     YCbCr(YCbCr),
+    /// Every color at each pixel, linear.
+    LinearRaw(LinearRaw),
+    /// One sample a pixel, with no color filter.
+    Monochrome(Monochrome),
 }
 
 impl RawImage {
@@ -94,6 +110,8 @@ impl RawImage {
         match self {
             Self::Mosaic(mosaic) => mosaic.size(),
             Self::YCbCr(image) => image.size(),
+            Self::LinearRaw(image) => image.size(),
+            Self::Monochrome(image) => image.size(),
         }
     }
 
@@ -105,6 +123,8 @@ impl RawImage {
         match self {
             Self::Mosaic(mosaic) => mosaic.default_crop(),
             Self::YCbCr(image) => image.default_crop(),
+            Self::LinearRaw(image) => image.default_crop(),
+            Self::Monochrome(image) => image.default_crop(),
         }
     }
 
@@ -115,6 +135,8 @@ impl RawImage {
         match self {
             Self::Mosaic(mosaic) => mosaic.damage(),
             Self::YCbCr(image) => image.damage(),
+            Self::LinearRaw(image) => image.damage(),
+            Self::Monochrome(image) => image.damage(),
         }
     }
 }
@@ -126,11 +148,39 @@ impl From<Mosaic> for RawImage {
     }
 }
 
+impl From<LinearRaw> for RawImage {
+    /// The image as a raw image, its [`LinearRaw`](RawImage::LinearRaw)
+    /// variant.
+    fn from(image: LinearRaw) -> Self {
+        Self::LinearRaw(image)
+    }
+}
+
+impl From<Monochrome> for RawImage {
+    /// The image as a raw image, its [`Monochrome`](RawImage::Monochrome)
+    /// variant.
+    fn from(image: Monochrome) -> Self {
+        Self::Monochrome(image)
+    }
+}
+
 impl From<YCbCr> for RawImage {
     /// The image as a raw image, its [`YCbCr`](RawImage::YCbCr) variant.
     fn from(image: YCbCr) -> Self {
         Self::YCbCr(image)
     }
+}
+
+/// Checks that a grid of `size` has a place.
+///
+/// # Errors
+///
+/// [`ZeroGridSide`](ValueError::ZeroGridSide).
+fn check_sides(size: Size) -> Result<(), ValueError> {
+    if size.width == 0 || size.height == 0 {
+        return Err(ValueError::ZeroGridSide);
+    }
+    Ok(())
 }
 
 /// Checks that `rectangle` can be a part of a grid of `grid`: where the
@@ -146,6 +196,32 @@ fn check_rectangle(rectangle: Rectangle, grid: Size) -> Result<(), ValueError> {
     }
     if !rectangle.fits_inside(grid) {
         return Err(ValueError::RectangleOffGrid);
+    }
+    Ok(())
+}
+
+/// Checks that `level` can be a white level: a finite number above zero.
+///
+/// # Errors
+///
+/// [`WhiteLevelOutOfRange`](ValueError::WhiteLevelOutOfRange).
+fn check_white_level(level: f32) -> Result<(), ValueError> {
+    // A NaN is not above zero, so the test refuses it too.
+    if level > 0.0 && level.is_finite() {
+        Ok(())
+    } else {
+        Err(ValueError::WhiteLevelOutOfRange)
+    }
+}
+
+/// Checks that `gains` has one for each of `colors`.
+///
+/// # Errors
+///
+/// [`NoGainForColor`](ValueError::NoGainForColor).
+fn check_gains(gains: &WhiteBalanceGains, colors: &[CfaColor]) -> Result<(), ValueError> {
+    if colors.iter().any(|&color| gains.gain(color).is_none()) {
+        return Err(ValueError::NoGainForColor);
     }
     Ok(())
 }

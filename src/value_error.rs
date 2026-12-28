@@ -113,7 +113,8 @@ pub enum ValueError {
     /// A side of a grid of samples is zero.
     ZeroGridSide,
     /// The number of samples is not the width of the grid times its
-    /// height.
+    /// height, times the number of colors of a pixel for a
+    /// [`LinearRaw`](crate::LinearRaw).
     SampleCountMismatch,
     /// A side of the tile, the few values that repeat over a grid, is not 1
     /// to 6.
@@ -138,9 +139,10 @@ pub enum ValueError {
     ZeroRectangleSide,
     /// The rectangle, a crop or an active area, does not lie inside the grid.
     RectangleOffGrid,
-    /// The white level is zero, below zero, infinite or not a number.
+    /// A white level is zero, below zero, infinite or not a number.
     WhiteLevelOutOfRange,
-    /// The white balance gains have none for a color of the pattern.
+    /// The white balance gains have none for a color of the pattern, or of a
+    /// [`LinearRaw`](crate::LinearRaw).
     NoGainForColor,
     /// The damage counts more samples than the image holds.
     DamagedSamplesOutOfRange,
@@ -165,6 +167,11 @@ pub enum ValueError {
     /// A difference of the black level, by column or by row, is infinite or
     /// not a number, or so large that the level of some place would be.
     BlackLevelDeltaOutOfRange,
+    /// The number of colors of a pixel is not 1 to 4.
+    ColorCountOutOfRange,
+    /// The number of black levels, or of white ones, is not the number of
+    /// samples a pixel has.
+    LevelsPerPixelMismatch,
 }
 
 impl fmt::Display for ValueError {
@@ -200,9 +207,7 @@ impl fmt::Display for ValueError {
             }
             Self::StarsOutOfRange => "the number of stars is not above 0 and at most 5",
             Self::ZeroGridSide => "a side of the grid is zero",
-            Self::SampleCountMismatch => {
-                "the number of samples is not the grid's width times its height"
-            }
+            Self::SampleCountMismatch => "the number of samples is not the one that fills the grid",
             Self::TileSideOutOfRange => "a side of the tile is not 1 to 6",
             Self::ColorCountMismatch => {
                 "the number of colors is not the tile's width times its height"
@@ -219,8 +224,8 @@ impl fmt::Display for ValueError {
             Self::SampleAboveBitDepth => "a sample does not fit in the bit depth",
             Self::ZeroRectangleSide => "a side of the rectangle is zero",
             Self::RectangleOffGrid => "the rectangle does not lie inside the grid",
-            Self::WhiteLevelOutOfRange => "the white level is not a finite number above zero",
-            Self::NoGainForColor => "the white balance gains have none for a color of the pattern",
+            Self::WhiteLevelOutOfRange => "a white level is not a finite number above zero",
+            Self::NoGainForColor => "the white balance gains have none for a color of the image",
             Self::DamagedSamplesOutOfRange => "the damage counts more samples than the image holds",
             Self::ChromaSizeMismatch => {
                 "a chroma plane's size is not the one the subsampling gives it"
@@ -237,6 +242,10 @@ impl fmt::Display for ValueError {
             }
             Self::BlackLevelDeltaOutOfRange => {
                 "a black level difference does not leave every place a finite level"
+            }
+            Self::ColorCountOutOfRange => "the number of colors of a pixel is not 1 to 4",
+            Self::LevelsPerPixelMismatch => {
+                "the number of levels is not the number of samples a pixel has"
             }
         })
     }

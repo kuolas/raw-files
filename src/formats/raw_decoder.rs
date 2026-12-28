@@ -408,6 +408,8 @@ impl RawDirectories {
             match &mut image {
                 RawImage::Mosaic(mosaic) => mosaic.set_default_crop(crop),
                 RawImage::YCbCr(image) => image.set_default_crop(crop),
+                RawImage::LinearRaw(image) => image.set_default_crop(crop),
+                RawImage::Monochrome(image) => image.set_default_crop(crop),
             }
             .map_err(refused)?;
         }

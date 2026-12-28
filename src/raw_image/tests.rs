@@ -39,4 +39,25 @@ fn an_image_gives_what_its_kind_gives() {
     assert_eq!(image.size(), size(4, 1));
     assert_eq!(image.default_crop(), Some(crop(2)));
     assert_eq!(image.damage(), Some(&damage(5)));
+
+    let colors = [CfaColor::Red, CfaColor::Green, CfaColor::Blue];
+    let samples = Samples::U16(vec![0; 15]);
+    let mut linear = LinearRaw::new(size(5, 1), samples, 12, &colors).unwrap();
+    linear.set_default_crop(crop(3)).unwrap();
+    linear.set_damage(damage(15)).unwrap();
+    let image = RawImage::from(linear.clone());
+    assert_eq!(image, RawImage::LinearRaw(linear));
+    assert_eq!(image.size(), size(5, 1));
+    assert_eq!(image.default_crop(), Some(crop(3)));
+    assert_eq!(image.damage(), Some(&damage(15)));
+
+    let samples = Samples::U16(vec![0; 6]);
+    let mut monochrome = Monochrome::new(size(6, 1), samples, 12).unwrap();
+    monochrome.set_default_crop(crop(4)).unwrap();
+    monochrome.set_damage(damage(6)).unwrap();
+    let image = RawImage::from(monochrome.clone());
+    assert_eq!(image, RawImage::Monochrome(monochrome));
+    assert_eq!(image.size(), size(6, 1));
+    assert_eq!(image.default_crop(), Some(crop(4)));
+    assert_eq!(image.damage(), Some(&damage(6)));
 }

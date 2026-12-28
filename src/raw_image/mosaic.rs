@@ -2,7 +2,7 @@
 
 //! The samples behind a color filter array, with what develops them.
 
-use super::check_rectangle;
+use super::{check_gains, check_rectangle, check_white_level};
 use crate::{
     BalancedMosaic, BlackLevels, CfaLayout, CfaPattern, Limits, RawDamage, Rectangle, Samples,
     Size, ValueError, WhiteBalanceGains,
@@ -429,7 +429,8 @@ impl Mosaic {
     /// [`ValueError::WhiteLevelOutOfRange`]: `level` is zero, below zero,
     /// infinite or not a number.
     pub fn set_white_level(&mut self, level: f32) -> Result<(), ValueError> {
-        self.white_level = Some(checked_white_level(level)?);
+        check_white_level(level)?;
+        self.white_level = Some(level);
         Ok(())
     }
 
@@ -440,7 +441,8 @@ impl Mosaic {
     /// [`ValueError::WhiteLevelOutOfRange`]: `level` is zero, below zero,
     /// infinite or not a number.
     pub fn set_recorded_white_level(&mut self, level: f32) -> Result<(), ValueError> {
-        self.recorded_white_level = Some(checked_white_level(level)?);
+        check_white_level(level)?;
+        self.recorded_white_level = Some(level);
         Ok(())
     }
 
@@ -451,10 +453,7 @@ impl Mosaic {
     /// [`ValueError::NoGainForColor`]: `gains` has none for a color of the
     /// pattern. A gain for a color the pattern does not have is kept.
     pub fn set_white_balance_gains(&mut self, gains: WhiteBalanceGains) -> Result<(), ValueError> {
-        let colors = self.pattern.colors();
-        if colors.iter().any(|&color| gains.gain(color).is_none()) {
-            return Err(ValueError::NoGainForColor);
-        }
+        check_gains(&gains, self.pattern.colors())?;
         self.white_balance_gains = Some(gains);
         Ok(())
     }
@@ -469,16 +468,6 @@ impl Mosaic {
         damage.check_samples(self.size.area())?;
         self.damage = Some(damage);
         Ok(())
-    }
-}
-
-/// `level`, when it can be a white level: a finite number above zero.
-fn checked_white_level(level: f32) -> Result<f32, ValueError> {
-    // A NaN is not above zero, so the test refuses it too.
-    if level > 0.0 && level.is_finite() {
-        Ok(level)
-    } else {
-        Err(ValueError::WhiteLevelOutOfRange)
     }
 }
 

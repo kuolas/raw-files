@@ -270,8 +270,8 @@ Before a release, go through four things.
      - `Value` has no `Eq`, `Hash`, `PartialOrd` or `Display`, as ADR009
        says: it may hold a NaN, its types have no order between them, and
        `Value::display` gives its text;
-     - `RawImage`, `Mosaic`, `BalancedMosaic`, `YCbCr`, `Plane`, `Samples`,
-       `BlackLevels` and `WhiteBalanceGains` have no `Eq` and no `Hash`:
+     - `RawImage`, `Mosaic`, `BalancedMosaic`, `LinearRaw`, `Monochrome`,
+       `YCbCr`, `Plane`, `Samples`, `BlackLevels` and `WhiteBalanceGains` have no `Eq` and no `Hash`:
        they hold floating-point numbers, or may, as their docs say. They have
        no `Display` and no `Ord` either: samples, levels and gains have
        neither one text form nor a rank;
@@ -601,8 +601,8 @@ A few conventions:
     file may not record such a value, the getter that gives it returns
     an `Option`, as `Metadata::focus_points` and `CameraSettings::flash`
     do.
-  - `Mosaic` and `YCbCr` hold the samples of a whole image. Their setters are
-    `set_…` methods that take `&mut self`, so that a refused value does not
+  - `Mosaic`, `LinearRaw`, `Monochrome` and `YCbCr` hold the samples of a
+    whole image. Their setters are `set_…` methods that take `&mut self`, so that a refused value does not
     cost the samples
     ([ADR026](docs/architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
   - `Options`, which opens files, starts from `new()`. Its setters
