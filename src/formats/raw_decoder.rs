@@ -11,12 +11,13 @@
 //!   its maker records elsewhere about how the data is stored.
 //! - Each maker's table tells how the data is laid out, by the directory's
 //!   tags and the size of the data: [`nef::raw_layout`] and
-//!   [`arw::raw_layout`]. A DNG's raw data is refused, whatever its layout. A table gives a [`Layout`], one for each row of
-//!   the format notes, whether or not the crate decodes it.
+//!   [`arw::raw_layout`]. A DNG's is told by its specification
+//!   ([`dng::raw_layout`]). A table gives a [`Layout`], one for each row of the
+//!   format notes, whether or not the crate decodes it.
 //! - [`RawDirectories::read`] matches on the layout once. Each layout the
 //!   crate decodes has an arm of its own, which calls its decoder:
-//!   [`words`], [`packed`], [`nikon_huffman`], [`sony_arw1`], [`sony_blocks`]
-//!   or [`sony_tiles`]. The others share the last arm, which refuses them by
+//!   [`words`], [`packed`], [`nikon_huffman`], [`sony_arw1`], [`sony_blocks`],
+//!   [`sony_tiles`] or [`dng_pieces`]. The others share the last arm, which refuses them by
 //!   name.
 //! - [`strips`] reads where the data lies, for the tables and the decoders,
 //!   [`bits`] the bits of codes of any length, [`lossless_jpeg`] a lossless
@@ -38,11 +39,13 @@
 //! metadata were read when it was opened.
 //!
 //! The format notes give each layout and the files that show it
-//! (`docs/formats/nef/raw-data.md` and `docs/formats/arw/raw-data.md`).
+//! (`docs/formats/nef/raw-data.md`, `docs/formats/arw/raw-data.md` and
+//! `docs/formats/dng/raw-data.md`).
 
 mod bits;
+mod dng_pieces;
 pub(super) mod gains;
-mod lossless_jpeg;
+pub(crate) mod lossless_jpeg;
 mod measured_levels;
 mod nikon_huffman;
 pub(super) mod packed;
@@ -50,11 +53,12 @@ mod pattern;
 pub(super) mod sony_arw1;
 pub(super) mod sony_blocks;
 pub(super) mod sony_tiles;
-pub(super) mod strips;
+pub(crate) mod strips;
 pub(super) mod words;
 
 use std::io::{Read, Seek};
 
+use self::lossless_jpeg::HighestCategory;
 use self::measured_levels::MeasuredLevels;
 use self::packed::Packing;
 use self::sony_arw1::Stream;
@@ -96,6 +100,8 @@ pub(super) mod rules {
         Held::new(tags::SAMPLES_PER_PIXEL, NUMBER);
     pub(in crate::formats) const BITS_PER_SAMPLE: Held<[u32; 1]> =
         Held::new(tags::BITS_PER_SAMPLE, NUMBER);
+    pub(in crate::formats) const ROWS_PER_STRIP: Held<[u32; 1]> =
+        Held::new(tags::ROWS_PER_STRIP, NUMBER);
     pub(in crate::formats) const TILE_WIDTH: Held<[u32; 1]> = Held::new(tags::TILE_WIDTH, NUMBER);
     pub(in crate::formats) const TILE_LENGTH: Held<[u32; 1]> = Held::new(tags::TILE_LENGTH, NUMBER);
     /// SonyRawFileType, which names the layout of Sony's raw data.
@@ -163,6 +169,9 @@ pub(super) enum Maker {
         /// takes, when it is newer than the one raw-files follows
         /// ([`dng::newer_version`]).
         newer: Option<[u8; 4]>,
+        /// What follows a code of the highest category in its lossless JPEG,
+        /// which its version decides ([`dng::highest_category`]).
+        highest: HighestCategory,
     },
 }
 
@@ -308,7 +317,8 @@ pub(crate) struct RawDirectories {
     /// the raw directory says, and one of Nikon's records gains that are not
     /// its raw data's.
     model: Option<String>,
-    /// The levels measured on files such as this one, if any were.
+    /// The levels measured on files such as this one, if any were. None were on
+    /// a DNG.
     measured: Option<&'static MeasuredLevels>,
     /// The raw frames, as a caller sees them.
     frames: Vec<RawFrame>,
@@ -356,10 +366,16 @@ impl RawDirectories {
                     .unwrap_or(tree.ifd0().offset()),
             }
         };
+        // Those are of the samples as the camera stores them. A DNG can have
+        // another scale, and its specification says what its levels are.
+        let measured = match maker {
+            Maker::Dng { .. } => None,
+            _ => MeasuredLevels::of(metadata),
+        };
         let mut directories = Self {
             maker,
             model,
-            measured: MeasuredLevels::of(metadata),
+            measured,
             frames: Vec::with_capacity(raw.len()),
             raw: Vec::with_capacity(raw.len()),
             missing,
@@ -470,6 +486,7 @@ impl RawDirectories {
         match self.maker {
             Maker::Dng {
                 newer: Some(version),
+                ..
             } => Err(dng::too_new(version)),
             _ => Ok(()),
         }
@@ -516,7 +533,7 @@ impl RawDirectories {
         let layout = match &self.maker {
             Maker::Nikon { .. } => nef::raw_layout::layout(src, raw, self.model.as_deref())?,
             Maker::Sony { .. } => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
-            Maker::Dng { .. } => Layout::Dng,
+            Maker::Dng { .. } => dng::raw_layout::layout(src, raw)?,
         };
         let mut curve = None;
         // An arm for each layout the crate decodes, before the last.
@@ -538,6 +555,13 @@ impl RawDirectories {
                 RawImage::YCbCr(sony_tiles::ycbcr::decode(src, raw, limits)?)
             }
             Layout::SonyLossless => RawImage::Mosaic(sony_tiles::mosaic::decode(src, raw, limits)?),
+            Layout::DngLosslessMosaic => {
+                let highest = match self.maker {
+                    Maker::Dng { highest, .. } => highest,
+                    _ => HighestCategory::NoBits,
+                };
+                RawImage::Mosaic(dng_pieces::jpeg::decode(src, raw, highest, limits)?)
+            }
             refused => return Err(unsupported(refused.name())),
         };
         if let RawImage::Mosaic(mosaic) = &mut image {
@@ -678,6 +702,13 @@ impl Damage {
         self.offset.get_or_insert(offset);
     }
 
+    /// Counts `count` such samples, the first of them at the byte that `offset`
+    /// finds. It is asked only for the first damage of the image.
+    fn several_out_of_range(&mut self, count: u64, offset: impl FnOnce() -> u64) {
+        self.out_of_range += count;
+        self.offset.get_or_insert_with(offset);
+    }
+
     /// Counts the `count` samples left zero because the data ends, or cannot
     /// be read on, at byte `offset` of the file.
     fn missing(&mut self, count: u64, offset: u64) {
@@ -696,10 +727,10 @@ impl Damage {
 }
 
 /// How a file lays its raw samples out: one for each row of the tables in the
-/// format notes, and six more. One is for all the packed data that is
+/// NEF and the ARW notes, and five more. One is for all the packed data that is
 /// decoded, one for such data in two fields, one for Nikon's small raw where
-/// it is, one for all the raw data of a DNG, and two for data that fits no row,
-/// or more than one.
+/// it is, and two for data that fits no row, or more than one. A DNG's are fewer
+/// than its notes have rows: one for each way to refuse it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Layout {
     /// One sample to each 16-bit word.
@@ -749,8 +780,26 @@ pub(super) enum Layout {
     SonyBlocks,
     /// The coded differences of the first ARW files, by columns.
     SonyArw1,
-    /// The raw data of a DNG, in any of its layouts.
-    Dng,
+    /// A DNG's mosaic, stored as JPEG that should be lossless.
+    DngLosslessMosaic,
+    /// A DNG's mosaic, uncompressed.
+    DngUncompressedMosaic,
+    /// Every color at each pixel of a DNG, or one sample and no color filter,
+    /// uncompressed or as lossless JPEG.
+    DngLinearRaw,
+    /// A DNG's mosaic whose rows, columns or blocks are stored in another order.
+    DngReordered,
+    /// A DNG's mosaic whose rows or columns are offset by half a place.
+    DngStaggered,
+    /// JPEG with loss, in a DNG that names it so.
+    DngLossyJpeg,
+    /// JPEG XL, in a DNG.
+    DngJpegXl,
+    /// The floating-point numbers of a DNG.
+    DngFloatingPoint,
+    /// The whole numbers of a DNG that fit in no 16 bits, or have fewer than the
+    /// 8 that the specification asks for.
+    DngOtherDepth,
     /// Data whose size fits more than one row of the table.
     Several,
     /// Data that fits no row of the table.
@@ -782,7 +831,15 @@ impl Layout {
             Self::SonyEncrypted => "encrypted, as in SRF files",
             Self::SonyBlocks => "compressed in Sony's blocks of 16 samples",
             Self::SonyArw1 => "compressed as in the first ARW files",
-            Self::Dng => "stored as DNG",
+            Self::DngLosslessMosaic => "a DNG's mosaic, compressed as lossless JPEG",
+            Self::DngUncompressedMosaic => "a DNG's uncompressed mosaic",
+            Self::DngLinearRaw => "a DNG's linear raw",
+            Self::DngReordered => "a DNG's mosaic in interleaved rows, columns or blocks",
+            Self::DngStaggered => "a DNG's mosaic in a staggered grid",
+            Self::DngLossyJpeg => "a DNG's, compressed as JPEG with loss",
+            Self::DngJpegXl => "a DNG's, compressed as JPEG XL",
+            Self::DngFloatingPoint => "a DNG's, in floating-point numbers",
+            Self::DngOtherDepth => "a DNG's, of a depth other than 8 to 16 bits",
             Self::Several => "of a size that fits more than one known layout",
             Self::Unknown => "in a layout raw-files does not know",
         }

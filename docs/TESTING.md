@@ -44,7 +44,7 @@ and runs none of them.
 | `every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg`, in `tests/local_corpus/main.rs` | Runs the reader over a folder of your own camera files | As [the local corpus test](#the-local-corpus-test) says |
 | `write_fuzz_seeds`, in `src/containers/tiff/tests.rs` | Writes the seeds of the `tiff_walk` fuzz target again | `cargo test write_fuzz_seeds -- --ignored` |
 | `write_fuzz_seeds`, in `src/containers/jpeg/tests.rs` | Writes the seeds of the `jpeg_probe` fuzz target again | The same command |
-| `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `raw_image`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
+| `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `raw_image`, `lossless_jpeg`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/cipher/tests.rs` | Writes the seeds of the `decipher` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_settings/tests.rs` | Writes the seeds of the `menu_settings` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_block/tests.rs` | Writes the seeds of the `menu_block` fuzz target again | The same command |
@@ -234,6 +234,7 @@ There are twelve targets:
 | `menu_settings` | The input as Nikon's plain record of menu settings, 0x004E: a first byte that picks the body and the byte order, then the head and the records, each setting named for that body | `fuzz/seeds/menu_settings` |
 | `menu_block` | The input as a Z body's decrypted menu block: a first byte that picks the layout and which plain values the file records, seven bytes of plain values, then the block, checked and read | `fuzz/seeds/menu_block` |
 | `raw_image` | The raw data of the input, opened as a camera file under a lower cap on a raw image: the layout, the pattern and every sample, with the image checked against what its docs promise, and balanced | `fuzz/seeds/raw_image` |
+| `lossless_jpeg` | The input as a lossless JPEG, after a first byte that picks which kind: its headers, then every row of its samples, with the rows and their places in the file checked against what the decoder's docs promise | `fuzz/seeds/lossless_jpeg` |
 | `raw_image_values` | No file: the input as the numbers a program builds a raw image from, each value that is accepted read back, and checked against the main rules of its docs, and a mosaic balanced | none, since any bytes build values |
 
 The seeds are a few valid files, committed in

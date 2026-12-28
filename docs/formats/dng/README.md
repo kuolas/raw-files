@@ -10,8 +10,9 @@ maintains raw-files. They are of my own cameras and shots. They stay
 private, and are cited by counts.
 
 **raw-files opens DNG files**, and gives their previews, their standard
-metadata and their entries. It does not decode their raw data yet, and
-refuses it with an `Unsupported` error. These pages say more than the code
+metadata and their entries. Of their raw data, it decodes the mosaics stored as
+lossless JPEG, without their levels and gains yet. It refuses any other with an
+`Unsupported` error that names the layout. These pages say more than the code
 does, since it is written from them
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
 
@@ -20,7 +21,8 @@ does, since it is written from them
 I measured the 262 files with the extension `.dng` in a copy of
 [raw.pixls.us](https://raw.pixls.us/) made on 3 November 2026, and 973 DNG
 files of my own. The measurement read tags, sizes and the headers of
-compressed data. It decoded no raw sample, except where a page says so.
+compressed data. It decoded no raw sample, except where a page or the table
+says so.
 
 | Topic | Checked against files | Where |
 |---|---|---|
@@ -28,6 +30,7 @@ compressed data. It decoded no raw sample, except where a page says so.
 | The previews, the Exif tags and the private data | The same files | [container-and-metadata.md, section 3](container-and-metadata.md#3-previews) and the sections after it |
 | What raw-files gives of a file: its previews, its raw size and its entries | The 260 public files, by a walk written apart from raw-files | [container-and-metadata.md, section 3](container-and-metadata.md#what-raw-files-gives) |
 | How the raw data is stored | The same files, by their tags, their sizes and the headers of their JPEG streams | [raw-data.md](raw-data.md) |
+| The samples of a mosaic in lossless JPEG | All 69 public files that have one, and 30 of my own, against the samples LibRaw gives | [raw-data.md, section 14](raw-data.md#14-what-libraw-gives) |
 | What the raw data's tags say: the pattern, the levels, the areas, the white as shot | The same files | [raw-data.md, section 6](raw-data.md#6-the-pattern) and the sections after it |
 
 [open-questions.md](open-questions.md) lists what is still unknown.

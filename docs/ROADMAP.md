@@ -308,7 +308,9 @@ their files are measured. It decodes these layouts:
   Coolpix E5400, E5700, E8400 and E8800;
 - Sony's lossless medium and small raws, and the small raw of the D4S and the
   D810. The camera has already demosaiced them, so they come as a plane of luma
-  and two of chroma.
+  and two of chroma;
+- the mosaics of DNG files stored as lossless JPEG, with their linearization
+  table applied, and without their levels and gains yet.
 
 `Mosaic::balanced` makes the samples ready for a program that demosaics for
 itself: the black level removed, scaled to white, and the colors balanced.
@@ -319,10 +321,10 @@ It does not decode these:
 - Sony's ARW 6.0;
 - the encrypted raw of SRF files, and the four samples a pixel of ARQ files;
 - the RGB pixels of a film scanner's NEF;
-- any layout of a DNG, for now.
+- any other layout of a DNG, for now.
 
 Such a file still gives its previews and metadata, and its raw data is
-refused with an error that names the layout, or for a DNG the format alone
+refused with an error that names the layout
 ([ADR026](architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 
 ### Developed image

@@ -78,7 +78,7 @@ mod settings;
 mod testing;
 mod times;
 
-pub(crate) use raw_data::{Candidate, RawSize, crop, dng_crop};
+pub(crate) use raw_data::{Candidate, RawSize, active_area, crop, dng_crop};
 
 use std::borrow::Cow;
 use std::io::{Read, Seek};

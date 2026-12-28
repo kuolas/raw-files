@@ -76,4 +76,9 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         directories: &[("IFD0", 36, 0)],
         deciphered: (0, 0),
     },
+    SampleEntries {
+        file: "yi-yiac-3-dng-1.0.dng",
+        directories: &[("IFD0", 33, 0), ("SubIFD0", 23, 0), ("Exif", 13, 0)],
+        deciphered: (0, 0),
+    },
 ];

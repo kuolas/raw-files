@@ -53,7 +53,7 @@ mod makernote;
 mod nef;
 mod picture;
 mod preview_finder;
-mod raw_decoder;
+pub(crate) mod raw_decoder;
 mod standard_tags;
 mod tiff;
 

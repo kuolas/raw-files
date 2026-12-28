@@ -2,9 +2,6 @@
 
 Facts still to establish. Back to [the DNG overview](README.md).
 
-- **Whether a sample of files 2599 and 3229 has a difference of -32768**,
-  the only one the first version of DNG codes in its own way
-  ([raw-data.md, section 4](raw-data.md#4-lossless-jpeg)).
 - **Whether files 6697, 6734 and 7150 are sound.** They hold restart markers,
   and LibRaw calls them corrupted
   ([raw-data.md, section 14](raw-data.md#14-what-libraw-gives)).

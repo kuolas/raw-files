@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The seeds of the `open`, `jpeg_segments`, `raw_image`, `xmp`, `iim` and
-//! `photoshop` fuzz targets, written from the integration tests' fixtures: the RAW
+//! The seeds of the `open`, `jpeg_segments`, `raw_image`, `lossless_jpeg`,
+//! `xmp`, `iim` and `photoshop` fuzz targets, written from the integration tests' fixtures: the RAW
 //! files into `fuzz/seeds/open/`, the JPEG files into
 //! `fuzz/seeds/jpeg_segments/`, the tiny raw files into
-//! `fuzz/seeds/raw_image/`, the XMP packets into `fuzz/seeds/xmp/`,
+//! `fuzz/seeds/raw_image/`, the streams into `fuzz/seeds/lossless_jpeg/`, the
+//! XMP packets into `fuzz/seeds/xmp/`,
 //! the IIM blocks into `fuzz/seeds/iim/` and the lists of Photoshop's
 //! image resources into `fuzz/seeds/photoshop/`.
 //!
@@ -30,8 +31,10 @@
 //!   `jpeg_segments`, the Z 9's four JPEG files and frame 4's JPEG.
 //!
 //! The `raw_image` target starts from the raw files of
-//! `tests/support/built_raw.rs`, one for each layout that is decoded and one
-//! for each way its data can be damaged.
+//! `tests/support/built_raw.rs` and `tests/support/raw_dng.rs`, one for each
+//! layout that is decoded and one for each way its data can be damaged. The
+//! `lossless_jpeg` target starts from streams of
+//! `tests/support/lossless_jpeg.rs`.
 //!
 //! The `xmp` target starts from the packets of `tests/support/xmp_packets.rs`:
 //! one of each form a value takes, one of the XML features the reader
@@ -40,6 +43,7 @@
 //! `tests/support/iim_blocks.rs`.
 //!
 //! [`open_seeds`], [`jpeg_segments_seeds`], [`raw_image_seeds`],
+//! [`lossless_jpeg_seeds`],
 //! [`xmp_seeds`], [`iim_seeds`] and [`photoshop_seeds`] list them. The `open` target
 //! takes the `jpeg_segments` seeds too, as JPEG files are something it
 //! must open, and reaches the Nikon and Sony MakerNote readers through
@@ -51,6 +55,7 @@
 //! a fixture changes, and `the_open_fuzz_seeds_match_the_fixtures`,
 //! `the_jpeg_segments_fuzz_seeds_match_the_fixtures` and
 //! `the_raw_image_fuzz_seeds_match_the_files`,
+//! `the_lossless_jpeg_fuzz_seeds_match_the_streams`,
 //! `the_xmp_fuzz_seeds_match_the_packets` and
 //! `the_iim_and_photoshop_fuzz_seeds_match_the_blocks` fail when a file
 //! is missing or has gone stale.
@@ -84,6 +89,7 @@ use support::nef::{
 use support::nikon_codes::{AFTER_SPLIT_12, LOSSLESS_14, LOSSY_12, block, encode, lossless_block};
 use support::nikon_tiff::nikon_tiff;
 use support::packed::{Packed, in_two_fields};
+use support::raw_dng::{Cut, RawDng};
 use support::sony_arw1::Bits;
 use support::sony_blocks::{USUAL_KNOTS, encode as encode_blocks};
 use support::sony_private::{EncryptedBlock, KEY};
@@ -566,7 +572,137 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
         ("sony-sr2-words.sr2", sr2.build()),
     ]
     .map(|(name, bytes)| (name.to_owned(), bytes))
+    .into_iter()
+    .chain(dng_seeds())
+    .collect()
+}
+
+/// The DNG files among the [`raw_image_seeds`]: a mosaic of 10 by 8 as lossless
+/// JPEG, in tiles and strips, whose streams have each shape that files show, with
+/// a table, with restarts, of DNG 1.0, and damaged.
+fn dng_seeds() -> Vec<(String, Vec<u8>)> {
+    let mut samples: Vec<u16> = (0..80).map(|i: u16| 300 + i * 641 % 3000).collect();
+    let stream = |components, width| LosslessJpeg {
+        width,
+        sampling: vec![0x11; components],
+        ..LosslessJpeg::sony_tile()
+    };
+    let tiles = Cut::Tiles(6, 4);
+    let dng = |order, samples: &[u16], cut, jpeg: &LosslessJpeg| RawDng {
+        active_area: Some([1, 1, 8, 10]),
+        ..RawDng::new(order, samples, 10, cut, jpeg, 0)
+    };
+    let double_rows = LosslessJpeg {
+        precision: 8,
+        predictor: 6,
+        ..stream(1, 12)
+    };
+    let of_8_bits: Vec<u16> = samples.iter().map(|sample| sample % 256).collect();
+    let with_table = RawDng {
+        table: Some((0..200).map(|entry| entry * 20).collect()),
+        ..dng(Order::Little, &of_8_bits, tiles, &double_rows)
+    };
+    let restarts = LosslessJpeg {
+        predictor: 7,
+        restart_interval: Some(10),
+        ..stream(2, 5)
+    };
+    let sixteen_bits = LosslessJpeg {
+        precision: 16,
+        sixteen_bits: true,
+        ..stream(2, 3)
+    };
+    let far_apart: Vec<u16> = (0..80)
+        .map(|at| [0, u16::MAX, 700, 40_000][at % 4])
+        .collect();
+    let first_version = RawDng {
+        version: [1, 0, 0, 0],
+        ..dng(Order::Little, &far_apart, tiles, &sixteen_bits)
+    };
+    let sound = dng(Order::Little, &samples, tiles, &stream(2, 3));
+    samples[7] = 20_000;
+    let mut damaged = dng(Order::Little, &samples, tiles, &stream(2, 3));
+    let len = damaged.pieces[2].len();
+    damaged.pieces[2].truncate(len - 9);
+    let strips = Cut::Strips(5);
+    [
+        ("dng-tiles.dng", sound),
+        ("dng-tiles-damaged.dng", damaged),
+        ("dng-double-rows-table.dng", with_table),
+        (
+            "dng-strips.dng",
+            dng(Order::Big, &of_8_bits, strips, &stream(1, 10)),
+        ),
+        (
+            "dng-strips-restarts.dng",
+            dng(Order::Big, &of_8_bits, Cut::Strips(8), &restarts),
+        ),
+        ("dng-version-1-0.dng", first_version),
+    ]
+    .map(|(name, dng)| {
+        let bytes = dng.build_with(|builder, ifd| {
+            builder
+                .long(ifd, 0xC61F, &[1, 1])
+                .long(ifd, 0xC620, &[7, 5]);
+        });
+        (name.to_owned(), bytes)
+    })
     .to_vec()
+}
+
+/// The inputs of the `lossless_jpeg` target: a first byte that says whether 16
+/// bits follow a code of the highest category, then a stream. There is one for
+/// each count of components and each predictor, one with restarts, one with left
+/// out bits, one of DNG 1.0's kind, and one cut short.
+fn lossless_jpeg_seeds() -> Vec<(String, Vec<u8>)> {
+    let samples: Vec<u16> = (0..96).map(|i: u16| i.wrapping_mul(7919) >> 2).collect();
+    let stream = |components: usize, predictor| LosslessJpeg {
+        width: u16::try_from(24 / components).unwrap(),
+        height: 4,
+        sampling: vec![0x11; components],
+        predictor,
+        ..LosslessJpeg::sony_tile()
+    };
+    let restarts = LosslessJpeg {
+        restart_interval: Some(12),
+        ..stream(2, 1)
+    };
+    let left_out = LosslessJpeg {
+        point_transform: 3,
+        ..stream(2, 6)
+    };
+    let sixteen_bits = LosslessJpeg {
+        precision: 16,
+        sixteen_bits: true,
+        ..stream(2, 1)
+    };
+    let far_apart: Vec<u16> = (0..96)
+        .map(|at| [0, u16::MAX, 700, 40_000][at % 4])
+        .collect();
+    let mut cut = stream(2, 1).encode(&samples);
+    cut.truncate(cut.len() - 40);
+    let mut seeds = vec![
+        ("restarts", 0, restarts.encode(&samples)),
+        ("left-out-bits", 0, left_out.encode(&samples)),
+        ("sixteen-bits", 1, sixteen_bits.encode(&far_apart)),
+        ("cut", 0, cut),
+    ];
+    let shapes = [
+        ("predictor-1", 1, 1),
+        ("predictor-2", 2, 2),
+        ("predictor-3", 3, 3),
+        ("predictor-4", 4, 4),
+        ("predictor-5", 1, 5),
+        ("predictor-6", 2, 6),
+        ("predictor-7", 3, 7),
+    ];
+    for (name, components, predictor) in shapes {
+        seeds.push((name, 0, stream(components, predictor).encode(&samples)));
+    }
+    seeds
+        .into_iter()
+        .map(|(name, first, stream)| (format!("{name}.bin"), [vec![first], stream].concat()))
+        .collect()
 }
 
 /// The XMP packets as starting inputs for the `xmp` target: each file
@@ -622,6 +758,7 @@ fn write_fuzz_seeds() {
         ("open", open_seeds()),
         ("jpeg_segments", jpeg_segments_seeds()),
         ("raw_image", raw_image_seeds()),
+        ("lossless_jpeg", lossless_jpeg_seeds()),
         ("xmp", xmp_seeds()),
         ("iim", iim_seeds()),
         ("photoshop", photoshop_seeds()),
@@ -762,6 +899,13 @@ fn the_jpeg_segments_fuzz_seeds_match_the_fixtures() {
 #[test]
 fn the_raw_image_fuzz_seeds_match_the_files() {
     assert_committed("raw_image", raw_image_seeds());
+}
+
+/// The same of the `lossless_jpeg` target, whose streams the tests' own writer
+/// makes.
+#[test]
+fn the_lossless_jpeg_fuzz_seeds_match_the_streams() {
+    assert_committed("lossless_jpeg", lossless_jpeg_seeds());
 }
 
 #[test]

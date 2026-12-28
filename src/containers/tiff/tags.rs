@@ -120,6 +120,10 @@ pub(crate) const ORIENTATION: u16 = crate::tags::tiff::ORIENTATION;
 /// SHORT: 3 for a picture in RGB or YCbCr.
 pub(crate) const SAMPLES_PER_PIXEL: u16 = crate::tags::tiff::SAMPLES_PER_PIXEL;
 
+/// How many rows of the image each strip holds but the last, which holds what
+/// is left (RowsPerStrip): all of them when the tag is missing.
+pub(crate) const ROWS_PER_STRIP: u16 = crate::tags::tiff::ROWS_PER_STRIP;
+
 /// How many bytes each strip of the image's data takes, one value per
 /// strip (StripByteCounts).
 pub(crate) const STRIP_BYTE_COUNTS: u16 = crate::tags::tiff::STRIP_BYTE_COUNTS;
@@ -146,6 +150,11 @@ pub(crate) const SOFTWARE: u16 = crate::tags::tiff::SOFTWARE;
 /// The name of the main person who made the picture, as text (Artist),
 /// read from IFD0.
 pub(crate) const ARTIST: u16 = crate::tags::tiff::ARTIST;
+
+/// How the numbers of an image's samples are written (SampleFormat): 1 for
+/// whole numbers without a sign, as when the tag is missing, and 3 for
+/// floating-point ones.
+pub(crate) const SAMPLE_FORMAT: u16 = crate::tags::tiff::SAMPLE_FORMAT;
 
 /// The width in pixels of each tile of an image stored in tiles
 /// (TileWidth).
@@ -455,6 +464,26 @@ pub(crate) const DEFAULT_CROP_SIZE: u16 = crate::tags::tiff::DEFAULT_CROP_SIZE;
 /// default crop counts: its top, left, bottom and right. In the IFD of the
 /// raw data.
 pub(crate) const ACTIVE_AREA: u16 = crate::tags::tiff::ACTIVE_AREA;
+
+/// Whether the places of a DNG's color filter pattern are in a rectangular grid,
+/// 1, or in one of the staggered ones (CFALayout): 1 when the tag is missing.
+pub(crate) const CFA_LAYOUT: u16 = crate::tags::tiff::CFA_LAYOUT;
+
+/// The sample that each stored number stands for, in a DNG whose raw data is
+/// stored on another scale than a linear one (LinearizationTable). In the IFD
+/// of the raw data.
+pub(crate) const LINEARIZATION_TABLE: u16 = crate::tags::tiff::LINEARIZATION_TABLE;
+
+/// The sides of the blocks that group the samples of a DNG's tile
+/// (SubTileBlockSize): 1 and 1 when the tag is missing.
+pub(crate) const SUB_TILE_BLOCK_SIZE: u16 = crate::tags::tiff::SUB_TILE_BLOCK_SIZE;
+
+/// In how many fields the rows of a DNG's image are stored, one after the other
+/// (RowInterleaveFactor): 1 when the tag is missing.
+pub(crate) const ROW_INTERLEAVE_FACTOR: u16 = crate::tags::tiff::ROW_INTERLEAVE_FACTOR;
+
+/// The same of the columns (ColumnInterleaveFactor).
+pub(crate) const COLUMN_INTERLEAVE_FACTOR: u16 = crate::tags::tiff::COLUMN_INTERLEAVE_FACTOR;
 
 /// A maker's private data block (DNGPrivateData), read from IFD0, where
 /// Sony writes the offset of its SR2Private directory.

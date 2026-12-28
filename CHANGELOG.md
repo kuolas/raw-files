@@ -18,8 +18,6 @@ does. An entry that can break a caller opens with **Breaking:**.
   refused as a file of an unknown format.
   - Previews are the JPEGs a file holds and its uncompressed 8-bit RGB
     pictures. Many DNG files hold none.
-  - `CameraFile::read_raw_image` gives an error of kind `Unsupported`: no DNG
-    raw data is decoded yet.
   - Exif's tags are read from the first directory too, where many DNG files
     keep them, when the Exif directory does not hold them.
   - `Metadata::image_size` is the default crop, which a DNG counts from the
@@ -35,6 +33,17 @@ does. An entry that can break a caller opens with **Breaking:**.
   - The metadata lacks what the MakerNote records, such as the focus point.
   - `Format::from_extension("dng")` gives the format, and `Format::all` ends
     with it.
+- `CameraFile::read_raw_image` decodes the mosaics of DNG files stored as
+  lossless JPEG ([#395](https://github.com/kuolas/raw-files/issues/395)). Many
+  phones, drones and Pentax, Ricoh and Leica bodies write it, and Adobe's
+  converters. Any other layout of a DNG gives an error of kind `Unsupported`
+  that names it.
+  - The samples are those of the file's LinearizationTable, where it has one.
+    `Mosaic::bit_depth` is theirs, and can be below or above
+    `CameraSettings::raw_bit_depth`.
+  - The pattern starts at the corner of the grid, where the file counts it from
+    the corner of the active area.
+  - The mosaic has neither levels nor gains yet.
 - `tags::tiff` has a constant for each of the 118 tags that chapter 4 of the
   DNG specification defines, such as `WHITE_LEVEL`. `Entry::name` gives their
   names ([#395](https://github.com/kuolas/raw-files/issues/395)). It had four

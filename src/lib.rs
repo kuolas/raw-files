@@ -5,10 +5,10 @@
 //! raw-files reads Nikon NEF, Sony ARW and Adobe DNG raw files, and the JPEG
 //! and TIFF pictures cameras write. It gives their previews, their metadata
 //! and where the camera focused. It decodes the raw sensor data of NEF, NRW
-//! and ARW files, and does not develop it into a picture. That of DNG files
-//! is not decoded yet, nor are a few layouts of the others, Nikon's High
-//! Efficiency and Sony's ARW 6.0 among them. Such a file still gives its
-//! previews and its metadata.
+//! and ARW files, and does not develop it into a picture. Of DNG files, it
+//! decodes the mosaics stored as lossless JPEG. A few layouts of the others are
+//! not decoded, Nikon's High Efficiency and Sony's ARW 6.0 among them. Such a
+//! file still gives its previews and its metadata.
 //! [`CameraFile::read_raw_image`] lists the layouts it decodes. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the

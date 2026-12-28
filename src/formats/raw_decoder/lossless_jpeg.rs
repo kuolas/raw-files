@@ -11,11 +11,17 @@
 //! - [`LosslessJpeg::parse`] reads the headers, up to the coded samples.
 //! - [`LosslessJpeg::differences`] then builds the codes the scan names and
 //!   gives the [`Differences`].
+//! - [`rows::Rows`] turns them into samples as T.81 predicts them, a row at a
+//!   time, whatever the stream's shape. Sony's tiles predict in ways of their
+//!   own, so their decoders work on the differences.
 //!
-//! It works on bytes in memory: a tile is small, and the caller bounds how
-//! many of its bytes are read. Every step goes forward in them, so it ends on
+//! It works on bytes in memory. One of Sony's tiles is small, and its decoder
+//! bounds how many of its bytes are read. [`rows::Rows`] holds a window of a
+//! stream of any length. Every step goes forward in them, so it ends on
 //! any input. A table of codes is built only when the scan names it, so a
 //! stream of nothing but tables costs no more than its bytes.
+
+pub(crate) mod rows;
 
 use std::ops::Range;
 
@@ -27,6 +33,13 @@ const SOI: u8 = 0xD8;
 const EOI: u8 = 0xD9;
 const SOS: u8 = 0xDA;
 const DRI: u8 = 0xDD;
+/// The first of the eight markers between two restart intervals, which take
+/// turns.
+const RST0: u8 = 0xD0;
+
+/// The most fill bytes that are passed over before a restart marker. T.81 allows
+/// any number of them (B.1.1.2), and no measured file has one.
+const MOST_FILL: usize = 256;
 
 /// The most components a scan can have (T.81 Table B.3).
 const MOST_COMPONENTS: usize = 4;
@@ -41,13 +54,26 @@ const LONGEST: usize = 16;
 /// (T.81 Table H.2).
 const HIGHEST_CATEGORY: u8 = 16;
 
-/// The most bits a difference takes: the longest code, and those of the
-/// category under the highest.
-const MOST_BITS: u32 = LONGEST as u32 + HIGHEST_CATEGORY as u32 - 1;
+/// The most bits a difference takes: the longest code, and as many after it as
+/// the highest category would have ([`HighestCategory::SixteenBits`]).
+const MOST_BITS: u32 = LONGEST as u32 + HIGHEST_CATEGORY as u32;
+
+/// What follows the code of the highest category.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HighestCategory {
+    /// Nothing, as T.81 has it (Table H.2): the category has one difference,
+    /// -32768.
+    NoBits,
+    /// Sixteen bits that give the difference, as the code of every other
+    /// category is followed by as many as its number. DNG files before
+    /// version 1.1 are so. Sample 3229 writes other differences than -32768
+    /// there (`docs/formats/dng/raw-data.md`, section 4).
+    SixteenBits,
+}
 
 /// Why the headers of a stream give no image to decode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Refusal {
+pub(crate) enum Refusal {
     /// The stream is sound as far as it was read, and is of another kind: its
     /// frame is not of the lossless process with Huffman codes, or its scan
     /// does not hold the frame's components in their order.
@@ -58,31 +84,31 @@ pub(super) enum Refusal {
 
 /// One component of the image, as the frame header describes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Component {
+pub(crate) struct Component {
     /// Its name in the scan header.
     id: u8,
     /// How many samples of it are together in one unit of the scan, across
     /// and down.
-    pub(super) sampling: (u8, u8),
+    pub(crate) sampling: (u8, u8),
 }
 
 /// What the headers of a lossless JPEG say of its image.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Header {
+pub(crate) struct Header {
     /// The bits of a sample.
-    pub(super) precision: u8,
+    pub(crate) precision: u8,
     /// How many samples there are across, in the component with the most.
-    pub(super) width: u16,
+    pub(crate) width: u16,
     /// The same down.
-    pub(super) height: u16,
+    pub(crate) height: u16,
     /// The components, in the order in which the scan holds them.
-    pub(super) components: Vec<Component>,
+    pub(crate) components: Vec<Component>,
     /// Which neighbors a sample is told from: 1 is the one to its left.
-    pub(super) predictor: u8,
+    pub(crate) predictor: u8,
     /// How many low bits of each sample were left out.
-    pub(super) point_transform: u8,
+    pub(crate) point_transform: u8,
     /// After how many units the prediction starts again; 0 for never.
-    pub(super) restart_interval: u16,
+    pub(crate) restart_interval: u16,
 }
 
 /// A lossless JPEG whose headers were read.
@@ -149,9 +175,24 @@ impl<'a> LosslessJpeg<'a> {
         }
     }
 
-    /// The differences of the samples. `None` when a table that the scan
-    /// names is missing, or holds more codes than its lengths have room for.
+    /// The differences of the samples. `None` as for [`tables`](Self::tables).
     pub(super) fn differences(&self) -> Option<Differences<'a>> {
+        Some(Differences {
+            tables: self.tables(HighestCategory::NoBits)?,
+            bits: Bits {
+                stream: self.stream,
+                first: self.scan_at,
+                next: self.scan_at,
+                bits: 0,
+                held: 0,
+            },
+        })
+    }
+
+    /// The tables that the scan names, where `highest` follows the code of the
+    /// highest category. `None` when one of them is missing, or holds more codes
+    /// than its lengths have room for.
+    fn tables(&self, highest: HighestCategory) -> Option<Tables> {
         let mut codes: Vec<Codes> = Vec::new();
         let mut built = [None; DESTINATIONS];
         let mut of_component = [0; MOST_COMPONENTS];
@@ -163,15 +204,12 @@ impl<'a> LosslessJpeg<'a> {
             }
             *component = built[destination]?;
         }
-        Some(Differences {
+        Some(Tables {
             codes,
             of_component,
-            bits: Bits {
-                stream: self.stream,
-                first: self.scan_at,
-                next: self.scan_at,
-                bits: 0,
-                held: 0,
+            after_highest: match highest {
+                HighestCategory::NoBits => 0,
+                HighestCategory::SixteenBits => u32::from(HIGHEST_CATEGORY),
             },
         })
     }
@@ -299,14 +337,32 @@ fn read_scan(payload: &[u8], header: &mut Header, broken: Refusal) -> Result<Vec
     Ok(destinations)
 }
 
-/// One table of codes, by the next bits of the stream, as many as its longest
-/// code has.
+/// How many bits the table of short codes is looked up by. A longer one is
+/// found by its length. So a table costs little to build, and a stream of a few
+/// bytes that names four of them costs little to refuse.
+const SHORT: usize = 10;
+
+/// One table of codes.
 #[derive(Debug)]
 struct Codes {
-    /// How long the code is that the bits start with, and the category it
-    /// stands for. The length is zero for bits that start none.
-    table: Vec<(u8, u8)>,
-    longest: u32,
+    /// By the next [`SHORT`] bits, or as many as the longest code has: how long
+    /// the code is that they start with, and the category it stands for. The
+    /// length is zero for bits that start none, or a longer one.
+    short: Vec<(u8, u8)>,
+    /// How many bits those are.
+    looked_at: u32,
+    /// The codes that are longer, the shortest first.
+    long: Vec<LongCodes>,
+}
+
+/// The codes of one length above [`SHORT`]. They follow one another.
+#[derive(Debug)]
+struct LongCodes {
+    length: u8,
+    /// The first code.
+    first: u32,
+    /// The category each stands for.
+    categories: Vec<u8>,
 }
 
 impl Codes {
@@ -317,7 +373,7 @@ impl Codes {
     /// `None` when there is no code, when there are more than the lengths
     /// have room for, and when one stands for no category.
     fn new(specification: &[u8]) -> Option<Self> {
-        let (counts, categories) = specification.split_first_chunk::<LONGEST>()?;
+        let (counts, mut categories) = specification.split_first_chunk::<LONGEST>()?;
         let longest = 1 + counts.iter().rposition(|&count| count > 0)?;
         if categories
             .iter()
@@ -325,23 +381,103 @@ impl Codes {
         {
             return None;
         }
-        let room = 1 << longest;
-        let mut table = Vec::with_capacity(room);
-        let mut categories = categories.iter();
+        let looked_at = longest.min(SHORT);
+        let mut short = Vec::with_capacity(1 << looked_at);
+        let mut long = Vec::new();
+        // The first code of the length, as a number of so many bits.
+        let mut code: u32 = 0;
         for (length, &count) in (1..=longest).zip(counts) {
-            for &category in categories.by_ref().take(usize::from(count)) {
-                // Every value of the bits after the code leads to it.
-                let end = table.len() + (1 << (longest - length));
-                if end > room {
-                    return None;
-                }
-                table.resize(end, (length as u8, category));
+            code <<= 1;
+            let (here, rest) = categories.split_at_checked(usize::from(count))?;
+            categories = rest;
+            if code + u32::from(count) > 1 << length {
+                return None;
             }
+            if length > looked_at {
+                if count > 0 {
+                    long.push(LongCodes {
+                        length: length as u8,
+                        first: code,
+                        categories: here.to_vec(),
+                    });
+                }
+            } else {
+                for &category in here {
+                    // Every value of the bits after the code leads to it.
+                    let end = short.len() + (1 << (looked_at - length));
+                    short.resize(end, (length as u8, category));
+                }
+            }
+            code += u32::from(count);
         }
-        table.resize(room, (0, 0));
+        short.resize(1 << looked_at, (0, 0));
         Some(Self {
-            table,
-            longest: longest as u32,
+            short,
+            looked_at: looked_at as u32,
+            long,
+        })
+    }
+
+    /// The length of the code that `bits` start with, and the category it stands
+    /// for. The length is zero when they start with none.
+    #[inline]
+    fn find(&self, bits: &Bits<'_>) -> (u8, u8) {
+        let found = self.short[bits.peek(self.looked_at) as usize];
+        if found.0 > 0 || self.long.is_empty() {
+            return found;
+        }
+        self.find_long(bits)
+    }
+
+    /// [`find`](Self::find) for a code that is not short, by T.81 F.2.2.3.
+    fn find_long(&self, bits: &Bits<'_>) -> (u8, u8) {
+        self.long
+            .iter()
+            .find_map(|codes| {
+                let at = bits.peek(codes.length.into()).checked_sub(codes.first)?;
+                let category = *codes.categories.get(at as usize)?;
+                Some((codes.length, category))
+            })
+            .unwrap_or_default()
+    }
+}
+
+/// What turns the bits of a scan into differences.
+#[derive(Debug)]
+struct Tables {
+    /// The tables the scan names, each once.
+    codes: Vec<Codes>,
+    /// Which of them holds each component's codes.
+    of_component: [usize; MOST_COMPONENTS],
+    /// How many bits follow the code of the highest category.
+    after_highest: u32,
+}
+
+impl Tables {
+    /// Takes the next difference from `bits`, as [`Differences::next`] does.
+    #[inline]
+    fn next(&self, bits: &mut Bits<'_>, component: usize) -> Option<u16> {
+        let codes = &self.codes[self.of_component[component]];
+        if bits.held < MOST_BITS {
+            bits.fill();
+        }
+        let (length, category) = codes.find(bits);
+        let rest = match category {
+            HIGHEST_CATEGORY => self.after_highest,
+            _ => u32::from(category),
+        };
+        if length == 0 || u32::from(length) + rest > bits.held {
+            return None;
+        }
+        bits.take(u32::from(length));
+        let value = bits.take(rest);
+        Some(match category {
+            0 => 0,
+            HIGHEST_CATEGORY if rest == 0 => 1 << 15,
+            // A first bit of 0 is a negative difference, one less than the
+            // bits say (T.81 Figure F.12). At most 16 bits.
+            _ if value >> (rest - 1) == 0 => (value as u16).wrapping_sub(u16::MAX >> (16 - rest)),
+            _ => value as u16,
         })
     }
 }
@@ -350,10 +486,7 @@ impl Codes {
 /// which the stream stores them.
 #[derive(Debug)]
 pub(super) struct Differences<'a> {
-    /// The tables the scan names, each once.
-    codes: Vec<Codes>,
-    /// Which of them holds each component's codes.
-    of_component: [usize; MOST_COMPONENTS],
+    tables: Tables,
     bits: Bits<'a>,
 }
 
@@ -367,26 +500,7 @@ impl Differences<'_> {
     /// the end of the stream and at bits that are no code.
     #[inline]
     pub(super) fn next(&mut self, component: usize) -> Option<u16> {
-        let codes = &self.codes[self.of_component[component]];
-        if self.bits.held < MOST_BITS {
-            self.bits.fill();
-        }
-        let (length, category) = codes.table[self.bits.peek(codes.longest) as usize];
-        // Nothing follows the code of the highest category.
-        let rest = u32::from(category % HIGHEST_CATEGORY);
-        if length == 0 || u32::from(length) + rest > self.bits.held {
-            return None;
-        }
-        self.bits.take(u32::from(length));
-        let value = self.bits.take(rest);
-        Some(match category {
-            0 => 0,
-            HIGHEST_CATEGORY => 1 << 15,
-            // A first bit of 0 is a negative difference, one less than the
-            // bits say (T.81 Figure F.12). At most 15 bits.
-            _ if value >> (rest - 1) == 0 => (value as u16).wrapping_sub((1 << rest) - 1),
-            _ => value as u16,
-        })
+        self.tables.next(&mut self.bits, component)
     }
 
     /// Where in the stream the byte is that holds the next bit.
@@ -464,6 +578,27 @@ impl Bits<'_> {
         self.bits <<= count;
         self.held -= count;
         taken
+    }
+
+    /// Goes on after the restart marker of `number`, counted modulo 8. Fewer
+    /// than eight bits may be left before it, which fill the last byte, and then
+    /// up to [`MOST_FILL`] fill bytes. `false`, and nothing taken, when more
+    /// are, and when anything else is there.
+    fn restart(&mut self, number: usize) -> bool {
+        self.fill();
+        let marker = [0xFF, RST0 + (number % 8) as u8];
+        let rest = &self.stream[self.next..];
+        let fill = (0..=MOST_FILL).find(|&fill| {
+            rest.get(fill..)
+                .is_some_and(|rest| !rest.starts_with(&[0xFF; 2]))
+        });
+        let Some(at) = fill.filter(|&at| self.held < 8 && rest[at..].starts_with(&marker)) else {
+            return false;
+        };
+        self.next += at + marker.len();
+        self.bits = 0;
+        self.held = 0;
+        true
     }
 
     /// Where the byte is that holds the next bit. Counted back from the next

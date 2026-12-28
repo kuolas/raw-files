@@ -118,11 +118,12 @@ pub enum Format {
     /// converters write it from other makers' raw files. It is a TIFF file
     /// whose first directory holds DNGVersion, whatever its Make.
     ///
-    /// raw-files does not decode its raw data yet.
+    /// Of its raw data, raw-files decodes the mosaics stored as lossless JPEG.
+    /// For any other,
     /// [`CameraFile::read_raw_image`](crate::CameraFile::read_raw_image)
     /// gives an error of kind
-    /// [`Unsupported`](crate::ErrorKind::Unsupported). The previews, the
-    /// metadata and the entries read, and
+    /// [`Unsupported`](crate::ErrorKind::Unsupported) that names the layout. The
+    /// previews, the metadata and the entries read all the same, and
     /// [`CameraFile::raw_frames`](crate::CameraFile::raw_frames) lists the raw
     /// images.
     ///

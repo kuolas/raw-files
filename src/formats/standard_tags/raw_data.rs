@@ -203,7 +203,7 @@ pub(crate) fn dng_crop<R: Read + Seek>(
 /// # Errors
 ///
 /// `Io` when the reader fails.
-fn active_area<R: Read + Seek>(
+pub(crate) fn active_area<R: Read + Seek>(
     src: &mut Source<R>,
     ifd: &Ifd,
     raw: Size,

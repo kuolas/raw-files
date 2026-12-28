@@ -31,8 +31,9 @@ its NEF and from a JPEG developed from it.
 [docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
 **Status: early.** raw-files decodes raw sensor data, and does not develop it
-into a picture. The raw data of DNG files is not decoded yet, nor are a few
-layouts of the others, Nikon's High Efficiency and Sony's ARW 6.0 among them.
+into a picture. Of DNG files, it decodes the mosaics stored as lossless JPEG. A
+few layouts of the others are not decoded, Nikon's High Efficiency and Sony's
+ARW 6.0 among them.
 Such a file still gives its previews and its metadata.
 The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
 

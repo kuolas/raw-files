@@ -6,6 +6,9 @@ files record only one of them, or none. raw-files then gives the level it
 measured on sample files of the body
 ([ADR026](../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 
+They are for NEF and ARW files alone. A DNG converted from one can have its
+samples on another scale, and its specification says what its levels are.
+
 This page holds the procedure, the levels, and what each body's files
 showed. The code's table
 ([`measured_levels.rs`](../../src/formats/raw_decoder/measured_levels.rs))

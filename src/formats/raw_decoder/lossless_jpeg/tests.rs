@@ -115,6 +115,39 @@ fn every_category_reads_back() {
 }
 
 #[test]
+fn codes_of_every_length_read_back() {
+    // Codes of 9 to 16 bits, some of several of one length, around the length
+    // that the table of short codes ends at.
+    let lengths = [
+        9, 9, 10, 10, 10, 11, 11, 11, 12, 13, 13, 14, 15, 16, 16, 16, 16,
+    ];
+    let codes: Vec<(u8, u8)> = lengths.into_iter().zip((0..=16).rev()).collect();
+    let jpeg = Written {
+        codes: vec![codes, vec![(12, 0), (12, 16)], uneven_codes()],
+        ..written(1, 16)
+    };
+    let samples = samples(15, 16);
+    assert_eq!(read(&jpeg.encode(&samples)), samples);
+    // The bits after the last code of each length are none.
+    let one = Written {
+        codes: vec![vec![(1, 0), (11, 1), (13, 2)]],
+        ..written(1, 14)
+    };
+    // 1, ten zeros and a one: after the only code of 11 bits. Then two more.
+    for (bits, held) in [
+        ([0b1000_0000, 0b0001_0000, 0], true),
+        ([0b1000_0000, 0b0010_0000, 0], true),
+        ([0b1000_0000, 0b0010_1000, 0], false),
+        ([0b1111_1111, 0, 0b1111_1110], false),
+    ] {
+        let stream = [one.headers(), bits.to_vec()].concat();
+        let jpeg = LosslessJpeg::parse(&stream).unwrap();
+        let given = jpeg.differences().unwrap().next(0);
+        assert_eq!(given.is_some(), held, "{bits:x?}");
+    }
+}
+
+#[test]
 fn each_component_has_the_codes_the_scan_names() {
     let jpeg = Written {
         codes: vec![uneven_codes(), even_codes(), uneven_codes()],

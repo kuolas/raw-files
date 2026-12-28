@@ -101,6 +101,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "lossless_jpeg"
+path = "fuzz_targets/lossless_jpeg.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "raw_image_values"
 path = "fuzz_targets/raw_image_values.rs"
 test = false

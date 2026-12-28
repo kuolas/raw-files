@@ -13,7 +13,8 @@ use crate::ValueError;
 /// decoding met no damage has no `RawDamage` at all.
 ///
 /// **Not all damage can be told.** A wrong value inside the range looks like
-/// any other, and no checksum is known in the raw data that raw-files decodes.
+/// any other. A DNG can record a checksum of its raw data, which raw-files does not
+/// check, and none is known in a NEF or an ARW file.
 /// Compressed samples build on earlier ones, so one wrong bit can change
 /// thousands of them and leave each inside the range. So an image with no
 /// `RawDamage` is not proof that its file is whole.

@@ -357,7 +357,10 @@ pub mod refusals {
     pub const ARW_6: &str = "compressed as ARW 6.0";
     pub const FOUR_SAMPLES: &str = "four samples a pixel, merged from several shots";
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";
-    pub const DNG: &str = "stored as DNG";
+    pub const DNG_UNCOMPRESSED_MOSAIC: &str = "a DNG's uncompressed mosaic";
+    pub const DNG_LINEAR_RAW: &str = "a DNG's linear raw";
+    pub const DNG_OTHER_JPEG: &str =
+        "a DNG's, in JPEG of another kind than the lossless one with Huffman codes";
 }
 
 /// The 64-bit FNV-1a hash of `samples`, each as two bytes, the low one
