@@ -577,7 +577,6 @@ fn another_layout_is_refused_by_its_name() {
         "a DNG's, compressed as JPEG with loss"
     );
     assert_eq!(short(0x0103, &[52546]), "a DNG's, compressed as JPEG XL");
-    assert_eq!(short(0x0106, &[34892]), "a DNG's linear raw");
     assert_eq!(short(0x0153, &[3]), "a DNG's, in floating-point numbers");
     for bits in [&[7], &[17], &[32]] {
         assert_eq!(
@@ -585,7 +584,7 @@ fn another_layout_is_refused_by_its_name() {
             "a DNG's, of a depth other than 8 to 16 bits"
         );
     }
-    let reordered = "a DNG's mosaic in interleaved rows, columns or blocks";
+    let reordered = "a DNG's, in interleaved rows, columns or blocks";
     assert_eq!(short(0xC71F, &[2]), reordered);
     assert_eq!(short(0xCD43, &[2]), reordered);
     assert_eq!(short(0xC71E, &[2, 1]), reordered);

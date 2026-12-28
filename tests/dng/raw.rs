@@ -4,8 +4,8 @@
 //! `every_dng_samples_raw_data_decodes_or_is_refused_by_name` checks them, and
 //! `every_dng_mosaic_gives_the_active_area_its_file_records` the active areas.
 
-use crate::support::samples::refusals::{DNG_LINEAR_RAW, DNG_OTHER_JPEG};
-use crate::support::samples::{Raw, SampleMosaic, SampleRaw};
+use crate::support::samples::refusals::DNG_OTHER_JPEG;
+use crate::support::samples::{Raw, SampleLinear, SampleMosaic, SampleRaw};
 
 /// The raw data of every DNG sample. The hashes are those of the samples that
 /// LibRaw 0.22.3 gives, run on each file by hand. The levels and the gains are
@@ -59,11 +59,32 @@ pub(crate) const RAW: &[SampleRaw] = &[
     },
     SampleRaw {
         file: "plustek-opticfilm-8100.dng",
-        raw: Raw::Unsupported(DNG_LINEAR_RAW),
+        raw: Raw::Monochrome(SampleLinear {
+            size: (2592, 1800),
+            bit_depth: 16,
+            active_area: None,
+            default_crop: None,
+            // It records no level, so these are the specification's.
+            black_level: (0.0, None),
+            white_level: (65_535.0, None),
+            gains: None,
+            hash: 0xa59d_6300_fc6c_a589,
+            damage: None,
+        }),
     },
     SampleRaw {
         file: "canon-eos-1d-x-linear.dng",
-        raw: Raw::Unsupported(DNG_LINEAR_RAW),
+        raw: Raw::Linear(SampleLinear {
+            size: (644, 644),
+            bit_depth: 16,
+            active_area: None,
+            default_crop: None,
+            black_level: (0.0, Some(0.0)),
+            white_level: (65_535.0, Some(65_535.0)),
+            gains: Some([2.077_148_4, 1.0, 1.526_367_2]),
+            hash: 0x1dfb_fac5_1c49_4a06,
+            damage: None,
+        }),
     },
     SampleRaw {
         file: "lg-h870.dng",
@@ -159,6 +180,36 @@ pub(crate) const RAW: &[SampleRaw] = &[
             measured: None,
             gains: Some([2.300_781, 1.0, 1.300_780_9]),
             hash: 0x6720_51c9_9f84_2294,
+            damage: None,
+        }),
+    },
+    SampleRaw {
+        file: "samsung-galaxy-s23.dng",
+        raw: Raw::Linear(SampleLinear {
+            size: (4000, 2252),
+            bit_depth: 12,
+            active_area: Some([0, 0, 4000, 2252]),
+            default_crop: Some([0, 0, 4000, 2252]),
+            black_level: (0.0, Some(0.0)),
+            white_level: (4095.0, Some(4095.0)),
+            gains: Some([1.928_436_9, 1.0, 1.777_777_8]),
+            // LibRaw's, with those above 12 bits limited to 4095.
+            hash: 0x7499_c9a0_3e6a_3350,
+            damage: Some((7489, 0, 4_384_326)),
+        }),
+    },
+    SampleRaw {
+        file: "apple-iphone-12-pro.dng",
+        raw: Raw::Linear(SampleLinear {
+            size: (4032, 3024),
+            // The table's: 12 bits are stored.
+            bit_depth: 16,
+            active_area: None,
+            default_crop: None,
+            black_level: (0.0, Some(0.0)),
+            white_level: (65_535.0, Some(65_535.0)),
+            gains: Some([2.227_295, 1.0, 1.848_877]),
+            hash: 0xde4a_2522_1841_ddd9,
             damage: None,
         }),
     },

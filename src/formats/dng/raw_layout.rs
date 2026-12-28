@@ -11,9 +11,10 @@ use std::io::{Read, Seek};
 use std::ops::RangeInclusive;
 
 use super::{JPEG, LOSSY_JPEG};
-use crate::containers::tiff::{FieldType, First, Held, Ifd, Rule, tags};
+use crate::containers::tiff::{FieldType, Held, Ifd, Rule, tags};
 use crate::error::Result;
 use crate::formats::preview_finder::{CFA, LINEAR_RAW};
+use crate::formats::raw_decoder::dng_pieces::{Coding, DngLayout, Kind};
 use crate::formats::raw_decoder::{Layout, RawDirectory, UNCOMPRESSED, rules};
 use crate::geometry::Point;
 use crate::io::Source;
@@ -35,11 +36,17 @@ const BITS: RangeInclusive<u32> = 8..=16;
 /// One unsigned number, a SHORT or a LONG.
 const NUMBER: &[FieldType] = &[FieldType::Short, FieldType::Long];
 
-/// How the numbers of the samples are written, of the first sample of a pixel.
-const SAMPLE_FORMAT: Rule<First<u32>> = Rule::new(tags::SAMPLE_FORMAT, NUMBER);
+/// How the numbers of the samples are written, one for each sample of a pixel.
+const SAMPLE_FORMAT: Rule<Vec<u32>> = Rule::new(tags::SAMPLE_FORMAT, NUMBER);
 
-/// The bits of the first sample of a pixel.
-const BITS_PER_SAMPLE: Rule<First<u32>> = Rule::new(tags::BITS_PER_SAMPLE, NUMBER);
+/// The bits of each sample of a pixel.
+const BITS_PER_SAMPLE: Rule<Vec<u32>> = Rule::new(tags::BITS_PER_SAMPLE, NUMBER);
+
+/// Whether the samples of a pixel lie together, or each color in a plane of its
+/// own.
+const PLANAR_CONFIGURATION: Held<[u32; 1]> = Held::new(tags::PLANAR_CONFIGURATION, NUMBER);
+const TOGETHER: u32 = 1;
+const IN_PLANES: u32 = 2;
 
 /// The tags that put the samples in another order than row by row. Every one is 1
 /// where it does not, and where it is missing.
@@ -70,48 +77,65 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
     }
     let records = |tag| raw.ifd.records(tag);
     if records(SAMPLE_FORMAT.tag()) {
-        match raw.ifd.get(src, SAMPLE_FORMAT)? {
+        match one_number(src, raw, SAMPLE_FORMAT)? {
             Some(UNSIGNED) => {}
             Some(FLOATING_POINT) => return Ok(Layout::DngFloatingPoint),
             _ => return Ok(Layout::Unknown),
         }
     }
-    let bits = bits_per_sample(src, raw)?;
-    if bits.is_some_and(|bits| !BITS.contains(&bits)) {
-        return Ok(Layout::DngOtherDepth);
-    }
-    let photometric = raw.number(rules::PHOTOMETRIC_INTERPRETATION);
-    let known = matches!(compression, Some(UNCOMPRESSED | JPEG));
-    if photometric == Some(LINEAR_RAW) && known {
-        return Ok(Layout::DngLinearRaw);
-    }
-    let samples = if records(rules::SAMPLES_PER_PIXEL.tag()) {
-        raw.number(rules::SAMPLES_PER_PIXEL)
-    } else {
-        // TIFF 6.0's default.
-        Some(1)
-    };
-    let Some(bits) = bits.filter(|_| photometric == Some(CFA) && samples == Some(1)) else {
+    let Some(bits) = bits_per_sample(src, raw)? else {
         return Ok(Layout::Unknown);
     };
-    // One that cannot be read may say anything.
+    if !BITS.contains(&bits) {
+        return Ok(Layout::DngOtherDepth);
+    }
+    let coding = match compression {
+        Some(UNCOMPRESSED) => Coding::Uncompressed,
+        Some(JPEG) => Coding::LosslessJpeg,
+        _ => return Ok(Layout::Unknown),
+    };
+    // Each is 1 where the tag is missing, the default of TIFF 6.0 and of the DNG
+    // specification. One that cannot be read may say anything.
+    let number = |rule: Held<[u32; 1]>| {
+        if records(rule.tag()) {
+            raw.number(rule)
+        } else {
+            Some(1)
+        }
+    };
+    let photometric = raw.number(rules::PHOTOMETRIC_INTERPRETATION);
+    let kind = match (photometric, number(rules::SAMPLES_PER_PIXEL)) {
+        (Some(CFA), Some(1)) => Kind::Mosaic,
+        (Some(LINEAR_RAW), Some(1)) => Kind::Monochrome,
+        (Some(LINEAR_RAW), Some(3)) => Kind::LinearRaw,
+        _ => return Ok(Layout::Unknown),
+    };
     let interleaved = [ROW_INTERLEAVE_FACTOR, COLUMN_INTERLEAVE_FACTOR]
         .into_iter()
-        .any(|factor| records(factor.tag()) && raw.number(factor) != Some(1));
+        .any(|factor| number(factor) != Some(1));
     let in_blocks = records(SUB_TILE_BLOCK_SIZE.tag())
         && raw.ifd.get(src, SUB_TILE_BLOCK_SIZE)? != Some([1, 1]);
-    // From any corner: a number that names no layout names none.
-    let of_no_name = cfa_layout(&raw.ifd, Point { x: 0, y: 0 }).is_none();
-    Ok(match compression {
-        Some(UNCOMPRESSED | JPEG) if interleaved || in_blocks => Layout::DngReordered,
-        Some(UNCOMPRESSED | JPEG) if of_no_name => Layout::Unknown,
-        Some(UNCOMPRESSED) => Layout::DngUncompressedMosaic { bits },
-        Some(JPEG) => Layout::DngLosslessMosaic,
-        _ => Layout::Unknown,
-    })
+    if interleaved || in_blocks {
+        return Ok(Layout::DngReordered);
+    }
+    match kind {
+        // From any corner: a number that names no layout names none.
+        Kind::Mosaic if cfa_layout(&raw.ifd, Point { x: 0, y: 0 }).is_none() => {
+            return Ok(Layout::Unknown);
+        }
+        // One plane is the same in either configuration.
+        Kind::LinearRaw => match number(PLANAR_CONFIGURATION) {
+            Some(TOGETHER) => {}
+            Some(IN_PLANES) => return Ok(Layout::DngPlanes),
+            _ => return Ok(Layout::Unknown),
+        },
+        _ => {}
+    }
+    Ok(Layout::Dng(DngLayout { kind, coding, bits }))
 }
 
-/// BitsPerSample of the first sample of a pixel, in the directory of `raw`.
+/// BitsPerSample of `raw`, when it gives the same number of bits for each sample
+/// of a pixel.
 ///
 /// # Errors
 ///
@@ -120,7 +144,25 @@ pub(super) fn bits_per_sample<R: Read + Seek>(
     src: &mut Source<R>,
     raw: &RawDirectory,
 ) -> Result<Option<u32>> {
-    raw.ifd.get(src, BITS_PER_SAMPLE)
+    one_number(src, raw, BITS_PER_SAMPLE)
+}
+
+/// The number that the tag of `rule` in `raw` gives for each sample of a pixel,
+/// when it gives the same one for them all. `None` when they differ, since no
+/// public file has samples that differ in kind or depth, and when the tag is
+/// missing or cannot be read.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn one_number<R: Read + Seek>(
+    src: &mut Source<R>,
+    raw: &RawDirectory,
+    rule: Rule<Vec<u32>>,
+) -> Result<Option<u32>> {
+    let numbers = raw.ifd.get(src, rule)?.unwrap_or_default();
+    let first = numbers.first().copied();
+    Ok(first.filter(|first| numbers.iter().all(|number| number == first)))
 }
 
 /// How the places of the pattern lie on the sensor, by the CFALayout of `ifd`,

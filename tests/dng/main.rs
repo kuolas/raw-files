@@ -28,7 +28,7 @@ use raw_files::{
 use samples::SAMPLES;
 use support::dng::{CROP_SIZE, DngFile, EXPOSURE_TIME, PACKET, PREVIEW_SIZE, RAW_SIZE, dng_file};
 use support::samples::{
-    Folder, check, check_entries, check_every, check_metadata, check_raw, check_tables, path,
+    Folder, check, check_entries, check_every, check_metadata, check_raw, check_tables, path, sides,
 };
 use support::tiff_builder::ORDERS;
 
@@ -151,10 +151,7 @@ fn every_dng_mosaic_gives_the_active_area_its_file_records() {
             let Ok(Some(RawImage::Mosaic(mosaic))) = image else {
                 panic!("{file}: no mosaic");
             };
-            let given = mosaic.active_area().map(|area| {
-                let (corner, size) = (area.top_left, area.size);
-                [corner.x, corner.y, size.width, size.height]
-            });
+            let given = mosaic.active_area().map(sides);
             assert_eq!(given, expected, "{file}");
         },
     );

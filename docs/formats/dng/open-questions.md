@@ -2,9 +2,9 @@
 
 Facts still to establish. Back to [the DNG overview](README.md).
 
-- **Whether files 6697, 6734 and 7150 are sound.** They hold restart markers,
-  and LibRaw calls them corrupted
-  ([raw-data.md, section 14](raw-data.md#14-what-libraw-gives)).
+- **Why phones write samples above the precision of their own JPEG**, as files
+  6697, 6734 and 7150 do
+  ([raw-data.md, section 4](raw-data.md#4-lossless-jpeg)).
 - **Whether a block of odd length is padded** in the private data of Adobe's
   converters. No file has one
   ([container-and-metadata.md, section 6](container-and-metadata.md#what-adobes-converters-keep)).

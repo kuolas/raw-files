@@ -6,6 +6,7 @@
 //! the seeds of its fuzz target.
 //!
 //! The raw data is a mosaic, as lossless JPEG or uncompressed.
+//! [`RawDng::linear`] makes linear raw of it.
 //!
 //! IFD0 describes the raw data itself, as in the files of many cameras. Its
 //! strips or tiles lie in the file last one first, with a gap between them, so
@@ -29,7 +30,7 @@ pub enum Cut {
     Tiles(u32, u32),
 }
 
-/// A DNG to build: a mosaic.
+/// A DNG to build: a mosaic, or linear raw.
 #[derive(Clone)]
 pub struct RawDng {
     pub order: Order,
@@ -37,13 +38,17 @@ pub struct RawDng {
     pub version: [u8; 4],
     /// Compression: 1 is uncompressed, and 7 is JPEG.
     pub compression: u16,
+    /// The columns and rows of pixels, and how they are cut.
     pub size: (u32, u32),
     pub cut: Cut,
     /// The bytes of each piece, in rows from the top.
     pub pieces: Vec<Vec<u8>>,
     /// BitsPerSample.
     pub bits: u16,
-    /// The rows and columns of the pattern's tile, and its colors.
+    /// How many samples a pixel of linear raw has. `None` for a mosaic.
+    pub per_pixel: Option<u16>,
+    /// The rows and columns of the pattern's tile, and its colors. Only a mosaic
+    /// has them.
     pub pattern: ([u16; 2], Vec<u8>),
     /// The top, left, bottom and right of ActiveArea.
     pub active_area: Option<[u32; 4]>,
@@ -77,6 +82,7 @@ impl RawDng {
             cut,
             pieces,
             bits: jpeg.precision.into(),
+            per_pixel: None,
             pattern: ([2, 2], vec![0, 1, 1, 2]),
             active_area: None,
             table: None,
@@ -112,10 +118,26 @@ impl RawDng {
             cut,
             pieces,
             bits,
+            per_pixel: None,
             pattern: ([2, 2], vec![0, 1, 1, 2]),
             active_area: None,
             table: None,
         }
+    }
+
+    /// The same samples as linear raw of `per_pixel` samples a pixel. The rows of
+    /// the image and of its tiles are then of so many times fewer pixels.
+    pub fn linear(mut self, per_pixel: u16) -> Self {
+        let pixels = |samples: u32| {
+            assert_eq!(samples % u32::from(per_pixel), 0, "rows of whole pixels");
+            samples / u32::from(per_pixel)
+        };
+        self.size.0 = pixels(self.size.0);
+        if let Cut::Tiles(columns, _) = &mut self.cut {
+            *columns = pixels(*columns);
+        }
+        self.per_pixel = Some(per_pixel);
+        self
     }
 
     /// Where the piece at `at` is in the file.
@@ -147,13 +169,20 @@ impl RawDng {
             .long(ifd, 0x00FE, &[0])
             .long(ifd, 0x0100, &[self.size.0])
             .long(ifd, 0x0101, &[self.size.1])
-            .short(ifd, 0x0102, &[self.bits])
             .short(ifd, 0x0103, &[self.compression])
-            .short(ifd, 0x0106, &[32803])
-            .short(ifd, 0x0115, &[1])
-            .short(ifd, 0x828D, &self.pattern.0)
-            .byte(ifd, 0x828E, &self.pattern.1)
             .byte(ifd, 0xC612, &self.version);
+        match self.per_pixel {
+            None => builder
+                .short(ifd, 0x0102, &[self.bits])
+                .short(ifd, 0x0106, &[32803])
+                .short(ifd, 0x0115, &[1])
+                .short(ifd, 0x828D, &self.pattern.0)
+                .byte(ifd, 0x828E, &self.pattern.1),
+            Some(count) => builder
+                .short(ifd, 0x0102, &vec![self.bits; count.into()])
+                .short(ifd, 0x0106, &[34892])
+                .short(ifd, 0x0115, &[count]),
+        };
         match self.cut {
             Cut::Strips(rows) => builder
                 .long(ifd, 0x0116, &[rows])

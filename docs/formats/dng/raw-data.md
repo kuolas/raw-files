@@ -9,8 +9,9 @@ The counts are over the 260 public DNG files, and come from tags, sizes and
 stream headers. A sentence says so where samples were read. My own 973 files
 are all of one layout: a 16-bit mosaic, as lossless JPEG in tiles. **[F]**
 
-raw-files decodes the mosaics of whole numbers of 8 to 16 bits stored in rows,
-uncompressed or as lossless JPEG. It refuses every other layout by its name.
+raw-files decodes the mosaics and the linear raw of whole numbers of 8 to 16
+bits stored in rows, uncompressed or as lossless JPEG. It refuses every other
+layout by its name.
 
 ## Contents
 
@@ -65,7 +66,10 @@ number for each sample of a pixel, and the numbers agree on every file.
 **[F]**
 
 The files of one sample a pixel and no filter are three monochrome cameras'
-(974, 1087 and 7081) and two film scans (3215 and 4272). **[F]**
+(974, 1087 and 7081) and two film scans (3215 and 4272). **[F]** raw-files gives
+them as a `Monochrome` image, and those of three samples as a `LinearRaw`. It
+decodes no linear raw of another count of samples, and none whose samples differ
+in depth. No file has either. **[F]**
 
 ## 2. Strips and tiles
 
@@ -80,7 +84,8 @@ The files of one sample a pixel and no filter are three monochrome cameras'
 - **The offsets rise from piece to piece** on all but one file, the Light
   L16's (2153). **[F]**
 - **The samples of a pixel lie together.** PlanarConfiguration is 1, or
-  absent, which means the same. **[F]**
+  absent, which means the same. **[F]** The other value, 2, puts each color in a
+  plane of its own. raw-files refuses linear raw stored so.
 
 ## 3. Uncompressed samples
 
@@ -140,7 +145,23 @@ second kind holds two rows of the image. **[F]**
 - **The predictor** is 1 on 72 files, 6 on 8 and 7 on one (4264). The eight
   are those of the second shape. **[F]**
 - **Restart markers** are on eight files, all of Samsung phones. Their
-  intervals are 8,160, 58,368 and 64,000. **[F]**
+  intervals are 8,160, 58,368 and 64,000: one row, or 16. **[F]** I decoded each
+  interval of the eight on its own, with a program written apart from raw-files.
+  No marker is missing or out of turn. Each interval holds exactly its samples,
+  and ends within the last byte before its marker. **[F]**
+- **Three of the eight hold samples above their stream's precision** (6697, 6734
+  and 7150). The precision is 14 bits, 12 and 14. It is the same as
+  BitsPerSample, and the white level is the largest number of so many bits.
+
+  | File | Samples above | Largest, and the largest the precision allows |
+  |---|---|---|
+  | 6697 | 4,391 of 149,817,600 | 16838, 16383 |
+  | 6734 | 7,489 of 27,024,000 | 4183, 4095 |
+  | 7150 | 742 of 149,817,600 | 16488, 16383 |
+
+  The camera wrote them so: the coding is sound on both sides of them. **[F]**
+  raw-files limits each to the largest number, which is the white level, and
+  counts it as damage of the image.
 - **The stream's precision can be below BitsPerSample.** Five Apple files
   say 16 bits and code 12, and three Leica files say 16 and code 14. **[F]**
   raw-files gives the stream's as the depth of the samples.
@@ -213,6 +234,11 @@ largest entry that a stored number can reach.
   is shifted down leaves its neighbors up. No file shows any of this. Raw data
   whose CFALayout is no such number is refused as of an unknown layout.
 
+**The colors of linear raw** are those of its planes, which CFAPlaneColor names.
+Without the tag they are red, green and blue. [1] (p. 26) **[P]** No file of
+linear raw has it. **[F]** raw-files gives the colors in the tag's order. The raw
+data is refused when the tag does not name three colors.
+
 ## 7. The levels
 
 - **BlackLevel** (0xC61A) is the number for no light. It is a tile, whose
@@ -240,7 +266,8 @@ largest entry that a stored number can reach.
 
 - **The black level's tile** is 1 by 1 or 2 by 2. Eight Samsung files of
   linear raw have 2 by 2 with three numbers a place, 12 in all, and so has
-  the one in JPEG XL. **[F]**
+  the one in JPEG XL. **[F]** The numbers of a place lie together. [1] (p. 27)
+  **[P]** No file shows it, since all 12 are zero on the eight. **[F]**
 - **BlackLevelRepeatDim can be cut short.** File 7081 has one number where
   two are due. It is 1, and there is one black level. **[F]**
 - **The white level can be above every number the table gives.** It is on
@@ -251,7 +278,7 @@ largest entry that a stored number can reach.
   samples: its largest is 10576. The samples of 4439 and 4440 were not read, as
   they are JPEG with loss. **[F]**
 - **The white level is what the file says, and not always where its samples
-  clip.** I looked at the 228 files that raw-files decodes. **[F]**
+  clip.** I looked at the 228 mosaics that raw-files decodes. **[F]**
   - 30 have samples above the white level. In file 8172, those are 1,237,936.
   - Those of some files clip below it. File 7316 has 17,183 samples at 50076,
     and none above. Its white level is 51080.
@@ -277,6 +304,9 @@ levels to develop with:
 - **A tag that cannot be used never gets the default.** Its value may lie past
   the end of the file, or have a wrong type or count. The black level is one
   thing made of its four tags. So one bad tag costs all of it.
+- **Linear raw has a level for each sample of a pixel**, of each kind. A tag that
+  holds another count of numbers cannot be used. The differences by column and row
+  are the same for the three samples.
 - **BlackLevelRepeatDim of one number** counts as 1 by 1 when it is 1 and there
   is one black level, as in file 7081.
 - **A tile of more than 6 rows or columns is not read.** The specification sets
@@ -288,7 +318,8 @@ levels to develop with:
   area's, from which the specification scales. This holds when the area is as
   large as the tile. Zeros could make the scale smaller or larger.
 - **The default white level goes by BitsPerSample**, also where a JPEG codes fewer
-  bits. No file with a mosaic leaves WhiteLevel out. **[F]**
+  bits. Three files leave WhiteLevel out, all film scans of 16 bits (3215, 3721
+  and 4272). **[F]**
 
 ## 8. The areas
 
@@ -296,8 +327,9 @@ levels to develop with:
   top, left, bottom and right. Without the tag it is the whole image.
   [1] (p. 44) **[P]** 176 files have it, and on 90 it leaves a border.
   **[F]**
-- **raw-files gives it as `Mosaic::active_area`**, and `None` where a file does
-  not record one.
+- **raw-files gives it as the image's `active_area`**, and `None` where a file does
+  not record one. In linear raw, one that cannot be used costs itself and the
+  black level, whose tile starts at its corner.
 - **Its top and left are even on every file.** So a tile of 2 by 2 falls the
   same from the image's corner as from the area's. The 6 by 6 file's area
   starts at the image's corner. **[F]**
@@ -435,11 +467,16 @@ this section is what it reported. [6] **[S]**
 - **It gives the samples raw-files gives of every uncompressed mosaic of whole
   numbers**: each of them, in all 159 public files. File 5140, whose strip states
   too few bytes, is among them.
+- **It gives the samples raw-files gives of the five files of one sample a pixel
+  and no filter**, each of them.
 - **It gives none of the 18 files of three samples a pixel.** `dcraw_emu`
   gives the 15 that are uncompressed or lossless JPEG, with its processing
-  switched off. File 6757 comes cut to 5,448 by 3,616, the others at the size
-  their directory says.
-- **`dcraw_emu` gives the stored samples of file 1031**, each of them. File
-  1032 is the same picture as lossless JPEG, and gives the same samples.
-- **`dcraw_emu` calls three files corrupted** (6697, 6734 and 7150). They are
-  among the eight with restart markers. It has no complaint of the other five.
+  switched off. File 6757 comes cut to its active area, 5,448 by 3,616, the others
+  at the size their directory says.
+- **`dcraw_emu` gives the samples raw-files gives of those 15**, each of them, but
+  for the samples above the precision of files 6697, 6734 and 7150
+  ([section 4](#4-lossless-jpeg)). It gives those as coded, where raw-files limits
+  them. File 1032 is the picture of 1031 as lossless JPEG, and gives the same
+  samples.
+- **`dcraw_emu` calls those three files corrupted**, and no other. The place it
+  names is that of the first such sample.

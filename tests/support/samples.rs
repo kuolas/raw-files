@@ -27,8 +27,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use raw_files::{
-    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, Bracketing,
-    Camera, CameraFile, CfaColor, ColorSpace, Contrast, DRangeOptimizer, Directory,
+    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, BlackLevels,
+    Bracketing, Camera, CameraFile, CfaColor, ColorSpace, Contrast, DRangeOptimizer, Directory,
     DistortionCorrection, DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType,
     FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync, FluorescentLamp,
     FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
@@ -36,9 +36,9 @@ use raw_files::{
     ImageArea, IptcCore, JpegCompression, JpegQuality, LensCompensation, LensIdentifier, Make,
     MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Mosaic, Orientation, PictureControlValue,
     PictureStyle, Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImage,
-    RawImageSize, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness,
-    Shutter, SignedRational, Size, StabilizationMode, VignetteControl, VignettingCorrection,
-    WhiteBalanceMode,
+    RawImageSize, Rectangle, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
+    Sharpness, Shutter, SignedRational, Size, StabilizationMode, VignetteControl,
+    VignettingCorrection, WhiteBalanceMode,
 };
 
 /// The path of the sample file `name`, or `None`, with a note on stderr,
@@ -299,6 +299,10 @@ pub struct SampleRaw {
 pub enum Raw {
     Mosaic(SampleMosaic),
     YCbCr(SampleYCbCr),
+    /// Red, green and blue at each pixel.
+    Linear(SampleLinear),
+    /// One sample a pixel, with no color filter.
+    Monochrome(SampleLinear),
     Unsupported(&'static str),
 }
 
@@ -338,6 +342,27 @@ pub struct SampleYCbCr {
     pub hash: u64,
 }
 
+/// The linear raw of a sample file, of three samples a pixel or of one: what the
+/// image says of itself, and its samples by their [`hash`]. Its levels are the
+/// same at every place and for every sample of a pixel.
+pub struct SampleLinear {
+    pub size: (u32, u32),
+    pub bit_depth: u32,
+    /// Left, top, width and height.
+    pub active_area: Option<[u32; 4]>,
+    /// The same.
+    pub default_crop: Option<[u32; 4]>,
+    /// The black level to develop with, then as the file records it, if it does.
+    pub black_level: (f32, Option<f32>),
+    /// The same of the white level.
+    pub white_level: (f32, Option<f32>),
+    /// The gains of red, green and blue. `None` with no color filter.
+    pub gains: Option<[f32; 3]>,
+    pub hash: u64,
+    /// The samples out of range, those missing, and where the first is.
+    pub damage: Option<(u64, u64, u64)>,
+}
+
 /// The levels of a sample's body that raw-files measured on sample files
 /// (`docs/formats/measured-levels.md`).
 pub struct Measured {
@@ -357,7 +382,6 @@ pub mod refusals {
     pub const ARW_6: &str = "compressed as ARW 6.0";
     pub const FOUR_SAMPLES: &str = "four samples a pixel, merged from several shots";
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";
-    pub const DNG_LINEAR_RAW: &str = "a DNG's linear raw";
     pub const DNG_OTHER_JPEG: &str =
         "a DNG's, in JPEG of another kind than the lossless one with Huffman codes";
 }
@@ -435,10 +459,7 @@ pub fn check_raw(expected: &SampleRaw) {
     };
     let size = image.size();
     let crop = image.default_crop();
-    let given_crop = crop.map(|crop| {
-        let (corner, size) = (crop.top_left, crop.size);
-        [corner.x, corner.y, size.width, size.height]
-    });
+    let given_crop = crop.map(sides);
     let given_damage = image.damage().map(|damage| {
         (
             damage.out_of_range_samples(),
@@ -477,6 +498,58 @@ pub fn check_raw(expected: &SampleRaw) {
                 None,
             )
         }
+        (RawImage::LinearRaw(image), Raw::Linear(expected)) => {
+            assert_eq!(image.bit_depth(), expected.bit_depth, "{label}: the depth");
+            let colors = [CfaColor::Red, CfaColor::Green, CfaColor::Blue];
+            assert_eq!(image.colors(), colors, "{label}: the colors");
+            let each = |levels: &[BlackLevels]| -> Vec<f32> {
+                let levels = levels.iter();
+                levels.map(|level| one_level(level, label)).collect()
+            };
+            check_linear_levels(
+                expected,
+                [image.black_levels(), image.recorded_black_levels()]
+                    .map(|levels| levels.map(each)),
+                [image.white_levels(), image.recorded_white_levels()]
+                    .map(|levels| levels.map(<[f32]>::to_vec)),
+                3,
+                label,
+            );
+            let gains = image.white_balance_gains();
+            let gains = gains.map(|gains| colors.map(|color| gains.gain(color).unwrap()));
+            assert_eq!(gains, expected.gains, "{label}: the gains");
+            let area = image.active_area().map(sides);
+            assert_eq!(area, expected.active_area, "{label}: the active area");
+            (
+                hash(image.samples().as_u16().unwrap()),
+                expected.size,
+                expected.hash,
+                expected.default_crop,
+                expected.damage,
+            )
+        }
+        (RawImage::Monochrome(image), Raw::Monochrome(expected)) => {
+            assert_eq!(image.bit_depth(), expected.bit_depth, "{label}: the depth");
+            check_linear_levels(
+                expected,
+                [image.black_levels(), image.recorded_black_levels()]
+                    .map(|levels| levels.map(|levels| vec![one_level(levels, label)])),
+                [image.white_level(), image.recorded_white_level()]
+                    .map(|level| level.map(|level| vec![level])),
+                1,
+                label,
+            );
+            assert_eq!(expected.gains, None, "{label}: no color has a gain");
+            let area = image.active_area().map(sides);
+            assert_eq!(area, expected.active_area, "{label}: the active area");
+            (
+                hash(image.samples().as_u16().unwrap()),
+                expected.size,
+                expected.hash,
+                expected.default_crop,
+                expected.damage,
+            )
+        }
         _ => panic!("{label}: an image of another kind, or one not expected: {image:?}"),
     };
     let given_size = (size.width, size.height);
@@ -496,6 +569,37 @@ pub fn check_raw(expected: &SampleRaw) {
             "{label}: the image size"
         );
     }
+}
+
+/// The left, top, width and height of `rectangle`.
+pub fn sides(rectangle: Rectangle) -> [u32; 4] {
+    let (corner, size) = (rectangle.top_left, rectangle.size);
+    [corner.x, corner.y, size.width, size.height]
+}
+
+/// The level that every place of `levels` has.
+fn one_level(levels: &BlackLevels, label: &str) -> f32 {
+    let level = levels.level_at(0, 0);
+    let same = levels.levels().iter().all(|&other| other == level);
+    let deltas = levels.column_deltas().len() + levels.row_deltas().len();
+    assert!(same && deltas == 0, "{label}: {levels:?}");
+    level
+}
+
+/// Checks the levels of the linear raw of the file `label`, of `count` samples a
+/// pixel: those to develop with, then those the file records.
+fn check_linear_levels(
+    expected: &SampleLinear,
+    black: [Option<Vec<f32>>; 2],
+    white: [Option<Vec<f32>>; 2],
+    count: usize,
+    label: &str,
+) {
+    let each = |(level, recorded): (f32, Option<f32>)| {
+        [Some(level), recorded].map(|level| level.map(|level| vec![level; count]))
+    };
+    assert_eq!(black, each(expected.black_level), "{label}: black");
+    assert_eq!(white, each(expected.white_level), "{label}: white");
 }
 
 /// Checks the levels and the gains of `mosaic`, the image of the file

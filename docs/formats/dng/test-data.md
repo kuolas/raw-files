@@ -21,7 +21,7 @@ sample comes in is in [sample-files.md](../sample-files.md).
 
 ## The sample files
 
-The tests read twelve of the public files, all CC0 with no notice of their
+The tests read fourteen of the public files, all CC0 with no notice of their
 own. `scripts/fetch-samples.sh dng` downloads them, and the rows of what they
 must give are in [`tests/dng/`](../../../tests/dng/).
 
@@ -39,6 +39,8 @@ must give are in [`tests/dng/`](../../../tests/dng/).
 | 3229 | DNG 1.0: lossless JPEG that departs from the standard | 15.7 |
 | 4169 | No Exif directory: the exposure is in the first one. The raw data in tiles, 12 bits packed | 17.6 |
 | 2685 | A preview in pixels whose BitsPerSample is 8, 0, 8 | 17.8 |
+| 6734 | Linear raw of three samples as one lossless JPEG with restart markers, and samples above its precision | 24.2 |
+| 4264 | Linear raw of three samples in tiles of lossless JPEG, with predictor 7 and a table. A mask beside it | 27.8 |
 
 The metadata in the rows was read with ExifTool 13.68 and exiv2 0.28.9, run on
 each file. The previews and the directories come from a walk of the files
@@ -46,15 +48,21 @@ written apart from raw-files. A small file built in code,
 [`tests/support/dng.rs`](../../../tests/support/dng.rs), has the layout of a
 converted one. [`tests/support/raw_dng.rs`](../../../tests/support/raw_dng.rs)
 builds files whose raw data is lossless JPEG of any shape or uncompressed samples
-of any depth, in strips or tiles.
+of any depth, in strips or tiles, as a mosaic or as linear raw.
 
 The hashes of the samples in the rows are of what LibRaw 0.22.3 gives, run on
-each file by hand. No file shows predictors 2 to 5, an active area with an odd
-corner or bits left out of the samples. Restart markers are only in files of
-linear raw. No file has a black level that differs by row or column, or a
-staggered layout. No uncompressed file has samples of 9, 11, 13 or 15 bits, or
-rows whose bits do not fill whole bytes. These eight are checked on built files
-alone.
+each file by hand. That of 6734 is of the same samples, with those above 12 bits
+limited to 4095. No file shows what follows, which is checked on built files
+alone:
+
+- predictors 2 to 5, or bits left out of the samples;
+- an active area with an odd corner;
+- a black level that differs by row or column;
+- levels that differ from one sample of a pixel to the next, or colors of linear
+  raw in another order than red, green and blue;
+- a staggered layout;
+- uncompressed samples of 9, 11, 13 or 15 bits, or rows whose bits do not fill
+  whole bytes.
 
 ## The smallest files of each layout
 

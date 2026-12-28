@@ -56,10 +56,41 @@ pub(in crate::formats) fn read_dng<R: Read + Seek>(
         .map_err(|refused| Error::malformed(refused.to_string(), raw.ifd.offset()))
 }
 
-/// The color of each plane of a DNG's raw data, which `raw` describes, by its
-/// CFAPlaneColor: red, green and blue where the tag is missing (DNG 1.7.1.0,
-/// p. 26). `None` when the tag cannot be read, or has a number of no color that
-/// the crate knows.
+/// The color of each sample of a pixel of a DNG's linear raw, which `raw`
+/// describes, in the order in which the pixel stores them.
+///
+/// It is the color of each plane, by CFAPlaneColor: red, green and blue where the
+/// tag is missing (DNG 1.7.1.0, p. 26), as in every measured file of linear raw.
+///
+/// # Errors
+///
+/// - `Malformed`, at the directory's offset, when the tag does not give three
+///   colors, and when one has a number above 6;
+/// - `Unsupported` when the tag cannot be read, and when a color is white;
+/// - `Io` when the reader fails.
+pub(in crate::formats) fn colors_of_planes<R: Read + Seek>(
+    src: &mut Source<R>,
+    raw: &RawDirectory,
+) -> Result<[CfaColor; 3]> {
+    let codes = plane_codes(src, raw)?.ok_or_else(|| {
+        Error::unsupported("the raw data records no colors of its planes that raw-files reads")
+    })?;
+    let codes: [u8; 3] = codes.try_into().map_err(|_| {
+        Error::malformed(
+            "the raw data has not one color for each sample of a pixel",
+            raw.ifd.offset(),
+        )
+    })?;
+    let mut colors = [CfaColor::Red; 3];
+    for (place, code) in colors.iter_mut().zip(codes) {
+        *place = known_color(code, raw)?;
+    }
+    Ok(colors)
+}
+
+/// The color of each plane of a DNG's raw data, which `raw` describes, as
+/// [`colors_of_planes`] reads them, however many there are. `None` when the tag
+/// cannot be read, or has a number of no color that the crate knows.
 ///
 /// # Errors
 ///

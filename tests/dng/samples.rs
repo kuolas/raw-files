@@ -113,4 +113,30 @@ pub(crate) const SAMPLES: &[Sample] = &[
             offset: 2_792,
         }],
     },
+    // raw.pixls.us 6734: linear raw as one lossless JPEG with restart markers,
+    // some samples of which are above its precision
+    Sample {
+        file: "samsung-galaxy-s23.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[Jpeg {
+            width: 4000,
+            height: 2252,
+            offset: 2_240,
+            len: 2_729_015,
+            after_eoi: 0,
+        }],
+    },
+    // raw.pixls.us 4264: linear raw in tiles of lossless JPEG with predictor 7,
+    // with a table, beside a mask
+    Sample {
+        file: "apple-iphone-12-pro.dng",
+        orientation: Orientation::Rotate90,
+        previews: &[Jpeg {
+            width: 4032,
+            height: 3024,
+            offset: 64_104,
+            len: 5_364_435,
+            after_eoi: 0,
+        }],
+    },
 ];
