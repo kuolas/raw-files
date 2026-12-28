@@ -27,7 +27,8 @@
 //! - [`nef::raw_pattern`] puts right the pattern of the two bodies whose tag is
 //!   wrong.
 //! - [`Maker::set_levels`] adds the levels and the gains a file records to
-//!   its image, whichever decoder gave it, and a DNG's active area and layout.
+//!   its image, whichever decoder gave it, and a DNG's active area, layout and opcode
+//!   lists.
 //!   [`gains`] turns recorded numbers into gains, for every maker. Then [`MeasuredLevels`] adds the levels
 //!   raw-files measured, where the file records none, and `read` adds the
 //!   picture's place.
@@ -215,9 +216,9 @@ impl Maker {
     }
 
     /// Sets the levels and the gains that the file of `image`, the raw data
-    /// `raw` describes, records, read from `src` within `limits`. Those of NEF and
-    /// ARW files are for a mosaic alone. `model` is the camera's Model, and
-    /// `curve` the one that gave the samples, if one did. A MakerNote or an
+    /// `raw` describes, records, read from `src` within `limits`, and a DNG's
+    /// opcode lists. Those of NEF and ARW files are for a mosaic alone. `model` is
+    /// the camera's Model, and `curve` the one that gave the samples, if one did. A MakerNote or an
     /// encrypted directory that cannot be read costs the values, not the image.
     ///
     /// # Errors
@@ -245,7 +246,8 @@ impl Maker {
                     Some(AppliedCurve::Dng(table)) => Some(table),
                     _ => None,
                 };
-                dng::raw_levels::set_levels(src, raw, first, table, image)
+                dng::raw_levels::set_levels(src, raw, first, table, image)?;
+                dng::opcode_lists::set_opcode_lists(src, &raw.ifd, image)
             }
             (Self::Sony { encrypted }, RawImage::Mosaic(mosaic)) => {
                 let curve = match curve {

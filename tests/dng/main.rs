@@ -21,9 +21,10 @@ mod support;
 
 use entries::ENTRIES;
 use metadata::METADATA;
-use raw::{ACTIVE_AREAS, RAW};
+use raw::{ACTIVE_AREAS, OPCODE_LISTS, RAW};
 use raw_files::{
-    CameraFile, Directory, ErrorKind, Format, PreviewFormat, RawCompression, RawImage, Size, Xmp,
+    CameraFile, Directory, ErrorKind, Format, OpcodeStage, PreviewFormat, RawCompression, RawImage,
+    Size, Xmp,
 };
 use samples::SAMPLES;
 use support::dng::{CROP_SIZE, DngFile, EXPOSURE_TIME, PACKET, PREVIEW_SIZE, RAW_SIZE, dng_file};
@@ -153,6 +154,53 @@ fn every_dng_mosaic_gives_the_active_area_its_file_records() {
             };
             let given = mosaic.active_area().map(sides);
             assert_eq!(given, expected, "{file}");
+        },
+    );
+}
+
+#[test]
+fn every_dng_sample_gives_the_opcode_lists_its_file_holds() {
+    for (file, _, _) in OPCODE_LISTS {
+        assert!(RAW.iter().any(|row| row.file == *file), "{file}: no sample");
+    }
+    check_every(
+        RAW,
+        |expected| expected.file,
+        |expected| {
+            let file = expected.file;
+            let Some(path) = path(file) else {
+                return;
+            };
+            let Ok(Some(image)) = CameraFile::open(&path).unwrap().read_raw_image() else {
+                return;
+            };
+            for stage in [
+                OpcodeStage::Stored,
+                OpcodeStage::Linearized,
+                OpcodeStage::Demosaiced,
+            ] {
+                let list = match &image {
+                    RawImage::Mosaic(mosaic) => mosaic.opcode_list(stage),
+                    RawImage::LinearRaw(image) => image.opcode_list(stage),
+                    RawImage::Monochrome(image) => image.opcode_list(stage),
+                    other => panic!("{file}: a kind no DNG gives: {other:?}"),
+                };
+                let given = list.map(|list| {
+                    assert_eq!(list.missing_opcodes(), 0, "{file}, {stage:?}");
+                    let opcodes = list.opcodes().iter();
+                    opcodes
+                        .map(|opcode| {
+                            let len = opcode.parameter_bytes().len();
+                            (opcode.id(), opcode.version(), opcode.flags(), len)
+                        })
+                        .collect::<Vec<_>>()
+                });
+                let expected = OPCODE_LISTS
+                    .iter()
+                    .find(|row| (row.0, row.1) == (file, stage))
+                    .map(|row| row.2.to_vec());
+                assert_eq!(given, expected, "{file}, {stage:?}");
+            }
         },
     );
 }

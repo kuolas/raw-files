@@ -39,6 +39,7 @@
 //! What the files hold is in the DNG notes
 //! (`docs/formats/dng/container-and-metadata.md`, sections 1 to 3).
 
+pub(crate) mod opcode_lists;
 pub(super) mod raw_layout;
 pub(super) mod raw_levels;
 

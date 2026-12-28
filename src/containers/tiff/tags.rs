@@ -502,6 +502,17 @@ pub(crate) const AS_SHOT_NEUTRAL: u16 = crate::tags::tiff::AS_SHOT_NEUTRAL;
 /// of the raw data.
 pub(crate) const LINEARIZATION_TABLE: u16 = crate::tags::tiff::LINEARIZATION_TABLE;
 
+/// The steps of processing that a DNG asks a reader to do on the numbers as
+/// stored, before the linearization table (OpcodeList1). In the IFD of the raw
+/// data, as the next two.
+pub(crate) const OPCODE_LIST1: u16 = crate::tags::tiff::OPCODE_LIST1;
+
+/// Those to do on the samples once the levels have scaled them (OpcodeList2).
+pub(crate) const OPCODE_LIST2: u16 = crate::tags::tiff::OPCODE_LIST2;
+
+/// Those to do on the picture once it is demosaiced (OpcodeList3).
+pub(crate) const OPCODE_LIST3: u16 = crate::tags::tiff::OPCODE_LIST3;
+
 /// The sides of the blocks that group the samples of a DNG's tile
 /// (SubTileBlockSize): 1 and 1 when the tag is missing.
 pub(crate) const SUB_TILE_BLOCK_SIZE: u16 = crate::tags::tiff::SUB_TILE_BLOCK_SIZE;

@@ -61,6 +61,7 @@ alone:
 - levels that differ from one sample of a pixel to the next, or colors of linear
   raw in another order than red, green and blue;
 - a staggered layout;
+- an opcode list that ends inside an opcode;
 - uncompressed samples of 9, 11, 13 or 15 bits, or rows whose bits do not fill
   whole bytes.
 

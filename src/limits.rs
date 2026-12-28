@@ -295,6 +295,11 @@ impl Limits {
     ///   is refused with [`UnknownFormat`](crate::ErrorKind::UnknownFormat)
     ///   before its Make is read.
     ///
+    /// An opcode list of a DNG is read up to the cap:
+    /// [`OpcodeList::missing_opcodes`](crate::OpcodeList::missing_opcodes) says
+    /// how many opcodes a longer one loses. Under a cap below four bytes no list is
+    /// given. The opcodes of a list can take a few times the cap in memory.
+    ///
     /// A tag that names one number or fraction, such as the ISO or the
     /// exposure time, is never refused for its length: raw-files reads its
     /// first value alone, or, where the tag's rule allows exactly one

@@ -79,6 +79,20 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `Monochrome` has neither a pattern nor gains.
 
   Only DNG files give them, and a program can build them.
+- `Mosaic::opcode_list`, `LinearRaw::opcode_list` and
+  `Monochrome::opcode_list` give the steps of processing that a DNG asks a
+  reader to do, such as evening out shading or straightening what the lens bends
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). raw-files does none
+  of them, and the samples stay those of the file.
+  - An `OpcodeStage` picks one of the three lists: for the numbers as stored, for
+    the samples that the levels have scaled, or for the demosaiced picture.
+  - An `OpcodeList` holds each step as an `Opcode`: its number, version, flags and
+    the bytes of its parameters. `Opcode::kind` names the 14 of the DNG
+    specification, as an `OpcodeKind`.
+  - `Opcode::is_optional` says whether a reader may leave the step out.
+  - `OpcodeList::missing_opcodes` counts the opcodes of a list that is cut short,
+    or longer than `Limits::max_value_bytes`.
+  - `set_opcode_list` sets a list on an image that a program builds.
 - `CameraFile::raw_frames` lists the raw images a file holds of one scene, and
   `CameraFile::read_raw_frame` decodes one
   ([#395](https://github.com/kuolas/raw-files/issues/395)). A pixel shift shot
