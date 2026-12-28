@@ -674,9 +674,9 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   bits. The Coolpix P330, P7700 and P7800 store them in the upper
     ///   bits of 16, and the image gives the 16.
     /// - The mosaic of a DNG as lossless JPEG, its samples in rows and its
-    ///   pattern in a rectangular grid. Phones, drones and Pentax, Ricoh and Leica
-    ///   bodies write it, and Adobe's converters. A table that the file has for
-    ///   its samples is applied. No other layout of a DNG is decoded yet.
+    ///   pattern in a rectangular grid. Phones, drones and Pentax, Ricoh and Leica bodies write it, and Adobe's
+    ///   converters. A table that the file has for its samples is applied. No
+    ///   other layout of a DNG is decoded yet.
     ///
     /// For the raws the camera has demosaiced, the image is a
     /// [`YCbCr`](crate::YCbCr): three planes, the place of the picture and the
@@ -684,8 +684,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// and no gains.
     ///
     /// For every other one, the image is a [`Mosaic`](crate::Mosaic) with its
-    /// pattern, and with what else the file records of it. A DNG's has the place
-    /// of the picture alone, and neither levels nor gains yet.
+    /// pattern, and with what else the file records of it. A DNG's has no gains,
+    /// active area or staggered layout yet.
     ///
     /// - **The place of the picture**, when the file records one.
     /// - **The black level** of a Nikon body that writes BlackLevel in its
@@ -715,6 +715,15 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   come from the encrypted directory, and the DSLR-A100's from a block
     ///   that IFD0 points at. The D1 gives none: its picture was not made with
     ///   the numbers it records.
+    ///
+    /// - **The levels of a DNG**, from the tags that its
+    ///   specification has for them. A file with no BlackLevel or no WhiteLevel has
+    ///   the specification's default as the level to develop with, and no recorded
+    ///   one.
+    ///
+    /// Two things that the DNG specification defines are in no measured file, and
+    /// are checked on files built in the tests alone: a black level that differs by
+    /// row or column, and an active area from an odd row or column.
     ///
     /// A value that is damaged or out of range is `None`, and costs nothing
     /// else.

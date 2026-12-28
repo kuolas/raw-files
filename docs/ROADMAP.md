@@ -310,7 +310,7 @@ their files are measured. It decodes these layouts:
   D810. The camera has already demosaiced them, so they come as a plane of luma
   and two of chroma;
 - the mosaics of DNG files stored as lossless JPEG, with their linearization
-  table applied, and without their levels and gains yet.
+  table applied, and without their gains yet.
 
 `Mosaic::balanced` makes the samples ready for a program that demosaics for
 itself: the black level removed, scaled to white, and the colors balanced.
@@ -350,8 +350,8 @@ raw-files reads five formats, and refuses any other file with the
   ([ADR014](architecture-decisions/adr014-picture-files-as-formats-of-their-own.md),
   [format notes](formats/tiff/README.md)).
 - **DNG**, Adobe's published raw format, which cameras, phones, drones,
-  scanners and converters write: its previews, its standard metadata and its
-  entries. Its raw data is not decoded yet
+  scanners and converters write: its previews, its standard metadata, its
+  entries, and the mosaics it stores as lossless JPEG
   ([#395](https://github.com/kuolas/raw-files/issues/395),
   [ADR028](architecture-decisions/adr028-reading-a-published-format.md),
   [format notes](formats/dng/README.md)).

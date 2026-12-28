@@ -373,6 +373,13 @@ impl Ifd {
         self.entry(tag).is_none() && self.invalid_tags.contains(&tag)
     }
 
+    /// Whether the file has an entry of tag `tag`, one that can be read or not:
+    /// the opposite of a missing tag, which alone has the default that a
+    /// specification gives.
+    pub(crate) fn records(&self, tag: u16) -> bool {
+        self.entry(tag).is_some() || self.has_only_invalid(tag)
+    }
+
     /// The entries that can be read, in the order of the file.
     pub(crate) fn entries(&self) -> &[Entry] {
         &self.entries

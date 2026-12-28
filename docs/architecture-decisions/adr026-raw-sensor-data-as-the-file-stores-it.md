@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 13, 2026-12-28
+- Revision: 14, 2026-12-28
 - Issue: #364; linear raw, several frames, the active area and opcode
   lists, for DNG #395
 
@@ -235,7 +235,9 @@ them**: their size, pattern, levels, crop and white balance.
   a pixel. A black level that differs by column or row, as DNG's
   BlackLevelDeltaH and BlackLevelDeltaV have it, is part of `BlackLevels`.
   `BlackLevels::level_at` adds the difference. A difference can be negative, and
-  take a level below zero. Every level is a finite number.
+  take a level below zero. Every level is a finite number. A DNG gives
+  differences for its active area alone. raw-files gives the border the smallest
+  of them, so that the largest level of the grid is the active area's.
 
   Where a DNG records no level, the specification's default is the level to
   develop with, unless a table changes the scale
@@ -270,7 +272,9 @@ them**: their size, pattern, levels, crop and white balance.
   coding is lossy: a clipped sample beside dark ones can come out above that
   level, and likely also below it, by up to 256. A DNG's table is such a
   curve. On eight files it ends below the recorded white level. We read the
-  samples of four, and the clipped ones lie at the table's last number.
+  samples of five, and the clipped ones lie at the table's last number.
+  Without a table, a DNG's white level is the recorded one, also where it is
+  above every sample. The specification says it is on their scale.
 - **Sony's encrypted directory**, which holds the black level, is read with
   the raw data and never when the file is opened.
   `CameraFile::entries` does not list it

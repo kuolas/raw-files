@@ -43,7 +43,12 @@ does. An entry that can break a caller opens with **Breaking:**.
     `CameraSettings::raw_bit_depth`.
   - The pattern starts at the corner of the grid, where the file counts it from
     the corner of the active area.
-  - The mosaic has neither levels nor gains yet.
+  - The levels to develop with are those of BlackLevel, with its differences by
+    row and column, and of WhiteLevel. A file that lacks one has the
+    specification's default, and its recorded level is `None`. Under a
+    LinearizationTable, the white level is the table's largest entry at or below
+    the recorded one, and there is no default.
+  - The mosaic has no gains yet.
 - `tags::tiff` has a constant for each of the 118 tags that chapter 4 of the
   DNG specification defines, such as `WHITE_LEVEL`. `Entry::name` gives their
   names ([#395](https://github.com/kuolas/raw-files/issues/395)). It had four

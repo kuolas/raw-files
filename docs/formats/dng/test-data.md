@@ -50,7 +50,8 @@ builds files whose raw data is lossless JPEG of any shape, in strips or tiles.
 The hashes of the samples in the rows are of what LibRaw 0.22.3 gives, run on
 each file by hand. No file shows predictors 2 to 5, an active area with an odd
 corner or bits left out of the samples. Restart markers are only in files of
-linear raw. These four are checked on built files alone.
+linear raw. No file has a black level that differs by row or column. These
+five are checked on built files alone.
 
 ## The smallest files of each layout
 

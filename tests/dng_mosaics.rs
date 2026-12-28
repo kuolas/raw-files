@@ -94,7 +94,9 @@ fn a_dng_takes_no_level_measured_on_files_of_another_format() {
     assert_eq!(metadata.exposure().iso(), Some(100));
     assert_eq!(metadata.camera_settings().raw_bit_depth(), Some(14));
     let mosaic = read(&bytes);
-    assert_eq!((mosaic.black_levels(), mosaic.white_level()), (None, None));
+    // The specification's, and not 15406.
+    assert_eq!(mosaic.white_level(), Some(16_383.0));
+    assert_eq!(mosaic.recorded_white_level(), None);
 }
 
 /// Damage to samples out of range and to missing ones, first at `offset`.

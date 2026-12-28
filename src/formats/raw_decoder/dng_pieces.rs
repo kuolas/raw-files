@@ -11,7 +11,7 @@
 //! reach past the image, and what they hold there is no part of it. Strips are
 //! as wide as the image, and the last holds the rows that are left.
 
-mod curve;
+pub(in crate::formats) mod curve;
 pub(super) mod jpeg;
 
 use std::io::{Read, Seek};

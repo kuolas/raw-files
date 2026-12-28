@@ -7,7 +7,7 @@ use std::io::{Read, Seek};
 use super::RawDirectory;
 use crate::error::{Error, Result};
 use crate::formats::standard_tags;
-use crate::geometry::Size;
+use crate::geometry::{Point, Size};
 use crate::io::Source;
 use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
 
@@ -45,17 +45,32 @@ pub(in crate::formats) fn read_dng<R: Read + Seek>(
             raw.ifd.offset(),
         )
     })?;
-    let Size { width, height } = pattern.size();
-    // As many columns and rows on from the tile's start as the grid's corner is,
-    // counted modulo its sides.
-    let left = width - area.top_left.x % width;
-    let top = height - area.top_left.y % height;
-    let colors: Vec<CfaColor> = (0..height)
-        .flat_map(|y| (0..width).map(move |x| (x, y)))
-        .map(|(x, y)| pattern.color_at(left + x, top + y))
+    let colors: Vec<CfaColor> = places_in_tile(pattern.size(), area.top_left)
+        .map(|Point { x, y }| pattern.color_at(x, y))
         .collect();
     CfaPattern::new(pattern.size(), &colors)
         .map_err(|refused| Error::malformed(refused.to_string(), raw.ifd.offset()))
+}
+
+/// The tile of `size` that starts at the grid's corner, in rows from the top,
+/// when the file's own starts at `corner`: for each place, the one of the file's
+/// tile that falls there. Neither side of `size` is zero.
+pub(in crate::formats) fn places_in_tile(size: Size, corner: Point) -> impl Iterator<Item = Point> {
+    let Size { width, height } = size;
+    // As many columns and rows on from the tile's start as the grid's corner is,
+    // counted modulo its sides.
+    let left = (width - corner.x % width) % width;
+    let top = (height - corner.y % height) % height;
+    let on = |place: u32, start: u32, side: u32| {
+        // A side can be near the largest `u32`.
+        ((u64::from(place) + u64::from(start)) % u64::from(side)) as u32
+    };
+    (0..height).flat_map(move |y| {
+        (0..width).map(move |x| Point {
+            x: on(x, left, width),
+            y: on(y, top, height),
+        })
+    })
 }
 
 /// The pattern that CFARepeatPatternDim and CFAPattern of `raw` give: a tile

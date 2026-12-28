@@ -34,7 +34,8 @@ use crate::{
 /// Where a file records no level, the one to develop with can be a level that
 /// raw-files measured on files of the same body. The
 /// [notes on measured levels](https://github.com/kuolas/raw-files/blob/master/docs/formats/measured-levels.md)
-/// list them. The recorded one is then `None`.
+/// list them. That of a DNG is the default that its specification gives. The
+/// recorded one is then `None`.
 ///
 /// Its size, samples, depth and pattern are given to [`new`](Self::new),
 /// which checks them against each other. The rest is optional, and set by a
@@ -228,9 +229,9 @@ impl Mosaic {
     }
 
     /// The black level to develop with, on the samples' scale: the one the
-    /// file records, or else one measured on files of its body, as
+    /// file records, or else a default or one measured on files of its body, as
     /// [the type](Self) says. `None` when it is not known, as when the
-    /// recorded one is above every sample.
+    /// recorded one of a NEF or an ARW is above every sample.
     #[must_use]
     pub fn black_levels(&self) -> Option<&BlackLevels> {
         self.black_levels.as_deref()
@@ -248,10 +249,11 @@ impl Mosaic {
     /// of an image do not all clip at one value, so a sample above it can
     /// still have measured light.
     ///
-    /// It is the one the file records, brought to the samples' scale, or else
-    /// one measured on files of its body, as [the type](Self) says. A lossy
-    /// compressed Sony file that records 16383 gives 16372, the sample its
-    /// curve has for that number. `None` when it is not known.
+    /// It is the one the file records, brought to the samples' scale, or else a
+    /// default or one measured on files of its body, as [the type](Self) says. A
+    /// lossy compressed Sony file that records 16383 gives 16372, the sample its
+    /// curve has for that number. A DNG with a linearization table likewise gives
+    /// a sample of the table. `None` when it is not known.
     #[must_use]
     pub fn white_level(&self) -> Option<f32> {
         self.white_level

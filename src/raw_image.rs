@@ -39,8 +39,8 @@ pub(crate) mod ycbcr;
 /// - a [`YCbCr`] image, a medium or small raw that the camera already
 ///   demosaiced, with its white balanced.
 ///
-/// No file gives a `LinearRaw` or a `Monochrome` yet: they are for DNG files,
-/// whose raw data is not decoded.
+/// No file gives a `LinearRaw` or a `Monochrome` yet: they are for the linear raw
+/// of DNG files, which is not decoded.
 ///
 /// `RawImage` is `#[non_exhaustive]`, so match on it with a wildcard arm.
 /// What a caller needs before it reads a sample is also a method here: the

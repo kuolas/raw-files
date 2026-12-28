@@ -66,8 +66,7 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         Some(JPEG_XL) => return Ok(Layout::DngJpegXl),
         _ => {}
     }
-    // Whether the directory has the tag, sound or not.
-    let records = |tag| raw.ifd.entry(tag).is_some() || raw.ifd.has_only_invalid(tag);
+    let records = |tag| raw.ifd.records(tag);
     if records(SAMPLE_FORMAT.tag()) {
         match raw.ifd.get(src, SAMPLE_FORMAT)? {
             Some(UNSIGNED) => {}

@@ -26,7 +26,9 @@ use crate::raw_image::mosaic::Mosaic;
 use crate::raw_image::samples::Samples;
 
 /// The mosaic of the raw data `raw` describes, read from `src`, a file whose
-/// codes of the highest category are followed by `highest`.
+/// codes of the highest category are followed by `highest`. With it is the
+/// table that gave its samples, when the file has one, whose entries are those
+/// that a stored number reaches.
 ///
 /// What is not sound inside the data is on the image as its damage:
 ///
@@ -59,7 +61,7 @@ pub(in crate::formats::raw_decoder) fn decode<R: Read + Seek>(
     raw: &RawDirectory,
     highest: HighestCategory,
     limits: &Limits,
-) -> Result<Mosaic> {
+) -> Result<(Mosaic, Option<Curve>)> {
     let pattern = pattern::read_dng(src, raw)?;
     let curve = Curve::read(src, &raw.ifd)?;
     let pieces = Pieces::read(src, raw)?;
@@ -90,13 +92,14 @@ pub(in crate::formats::raw_decoder) fn decode<R: Read + Seek>(
     // piece that could be read.
     let bits = decoder.bits.or(raw.number(rules::BITS_PER_SAMPLE));
     let bits = bits.unwrap_or(u16::BITS);
-    let bit_depth = decoder.curve.map_or(bits, |curve| curve.bit_depth(bits));
+    let curve = decoder.curve.map(|curve| curve.within(bits));
+    let bit_depth = curve.as_ref().map_or(bits, Curve::bit_depth);
     let mut mosaic = Mosaic::new(raw.size, Samples::U16(samples), bit_depth, pattern)
         .map_err(contradiction(raw))?;
     if let Some(damage) = decoder.damage.report() {
         mosaic.set_damage(damage).map_err(contradiction(raw))?;
     }
-    Ok(mosaic)
+    Ok((mosaic, curve))
 }
 
 /// What decodes the pieces of one image, and what it found so far.

@@ -404,6 +404,8 @@ fn a_tag_whose_only_entry_is_invalid_is_told_from_a_missing_one() {
         let (_, ifd, _) = read(order, &built, ifd);
         assert_eq!(ifd.invalid_entries(), 2);
         assert!(ifd.has_only_invalid(0x0101));
+        assert!([0x0101, 0x0102, 0x0103].iter().all(|&tag| ifd.records(tag)));
+        assert!(!ifd.records(0x0104));
         assert!(!ifd.has_only_invalid(0x0102), "a sound entry");
         assert!(!ifd.has_only_invalid(0x0103), "one of two");
         assert!(!ifd.has_only_invalid(0x0104), "a missing one");

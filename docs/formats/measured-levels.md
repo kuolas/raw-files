@@ -7,7 +7,8 @@ measured on sample files of the body
 ([ADR026](../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
 
 They are for NEF and ARW files alone. A DNG converted from one can have its
-samples on another scale, and its specification says what its levels are.
+samples on another scale, and its specification says what its levels are
+([DNG notes](dng/raw-data.md#7-the-levels)).
 
 This page holds the procedure, the levels, and what each body's files
 showed. The code's table

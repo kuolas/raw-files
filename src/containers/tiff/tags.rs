@@ -469,6 +469,25 @@ pub(crate) const ACTIVE_AREA: u16 = crate::tags::tiff::ACTIVE_AREA;
 /// 1, or in one of the staggered ones (CFALayout): 1 when the tag is missing.
 pub(crate) const CFA_LAYOUT: u16 = crate::tags::tiff::CFA_LAYOUT;
 
+/// How many rows and columns the tile of a DNG's black level has
+/// (BlackLevelRepeatDim): one of each when the tag is missing. In the IFD of the
+/// raw data, as the four tags below.
+pub(crate) const BLACK_LEVEL_REPEAT_DIM: u16 = crate::tags::tiff::BLACK_LEVEL_REPEAT_DIM;
+
+/// The number that stands for no light at each place of that tile (BlackLevel).
+/// The tile starts at the corner of the active area.
+pub(crate) const BLACK_LEVEL: u16 = crate::tags::tiff::BLACK_LEVEL;
+
+/// How far the black level of each column of the active area is from the tile's
+/// (BlackLevelDeltaH).
+pub(crate) const BLACK_LEVEL_DELTA_H: u16 = crate::tags::tiff::BLACK_LEVEL_DELTA_H;
+
+/// The same for each row (BlackLevelDeltaV).
+pub(crate) const BLACK_LEVEL_DELTA_V: u16 = crate::tags::tiff::BLACK_LEVEL_DELTA_V;
+
+/// The number at which a sample is saturated (WhiteLevel).
+pub(crate) const WHITE_LEVEL: u16 = crate::tags::tiff::WHITE_LEVEL;
+
 /// The sample that each stored number stands for, in a DNG whose raw data is
 /// stored on another scale than a linear one (LinearizationTable). In the IFD
 /// of the raw data.
