@@ -233,6 +233,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         Maker::Dng {
             newer: newer_version(tree.ifd0()),
             highest: highest_category(tree.ifd0()),
+            first: tree.ifd0().clone(),
         },
         standard.raw_directories,
         standard.default_crop,

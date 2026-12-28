@@ -48,7 +48,8 @@ does. An entry that can break a caller opens with **Breaking:**.
     specification's default, and its recorded level is `None`. Under a
     LinearizationTable, the white level is the table's largest entry at or below
     the recorded one, and there is no default.
-  - The mosaic has no gains yet.
+  - `Mosaic::white_balance_gains` are one over AsShotNeutral. A file that has
+    AsShotWhiteXY in its place gives none.
   - `Mosaic::active_area` and `Mosaic::layout` are the file's.
 - `tags::tiff` has a constant for each of the 118 tags that chapter 4 of the
   DNG specification defines, such as `WHITE_LEVEL`. `Entry::name` gives their

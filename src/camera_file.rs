@@ -684,8 +684,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// and no gains.
     ///
     /// For every other one, the image is a [`Mosaic`](crate::Mosaic) with its
-    /// pattern, and with what else the file records of it. A DNG's has no gains
-    /// yet.
+    /// pattern, and with what else the file records of it.
     ///
     /// - **The place of the picture**, when the file records one.
     /// - **The black level** of a Nikon body that writes BlackLevel in its
@@ -716,10 +715,11 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   that IFD0 points at. The D1 gives none: its picture was not made with
     ///   the numbers it records.
     ///
-    /// - **The levels of a DNG**, from the tags that its
+    /// - **The levels and the gains of a DNG**, from the tags that its
     ///   specification has for them. A file with no BlackLevel or no WhiteLevel has
     ///   the specification's default as the level to develop with, and no recorded
-    ///   one.
+    ///   one. The gains come from AsShotNeutral. A file that has AsShotWhiteXY in
+    ///   its place gives none.
     /// - **The active area and the layout of the places** of a DNG.
     ///
     /// Three things that the DNG specification defines are in no measured file, and

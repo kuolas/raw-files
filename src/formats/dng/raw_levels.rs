@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What a DNG records that develops its raw data: the black and the white
-//! level, the active area, and how the places lie on the sensor. Read when the raw
-//! data is read and never at open.
+//! level, the active area, how the places lie on the sensor, and the gains of
+//! the white balance as shot. Read when the raw data is read and never at open.
 //!
 //! - **The levels** are on the scale of the samples, those that the file's
 //!   LinearizationTable gives where it has one. A file that records none has the
@@ -11,11 +11,14 @@
 //! - **What the file counts from the corner of the active area**, the black
 //!   level, its differences and the layout, is given from the corner of the
 //!   grid.
+//! - **The gains** come from AsShotNeutral, which the first directory holds,
+//!   for every raw frame of the file. AsShotWhiteXY, which three public files
+//!   have in its place, gives none: that would take the color model.
 //!
 //! Nothing here is an error but a failure of the reader. A value that is damaged
 //! costs only itself, and never becomes the default of a missing one.
 //!
-//! The DNG notes give each tag (`docs/formats/dng/raw-data.md`, sections 6 to 8).
+//! The DNG notes give each tag (`docs/formats/dng/raw-data.md`, sections 6 to 9).
 
 use std::io::{Read, Seek};
 
@@ -23,12 +26,13 @@ use super::raw_layout;
 use crate::containers::tiff::{FieldType, Held, Ifd, Rule, tags};
 use crate::error::Result;
 use crate::formats::raw_decoder::dng_pieces::curve::Curve;
-use crate::formats::raw_decoder::{RawDirectory, pattern, rules};
+use crate::formats::raw_decoder::{RawDirectory, gains, pattern, rules};
 use crate::formats::standard_tags;
 use crate::geometry::{Point, Rectangle, Size};
 use crate::io::Source;
 use crate::rational::{Rational, SignedRational};
 use crate::raw_image::black_levels::BlackLevels;
+use crate::raw_image::cfa_pattern::CfaColor;
 use crate::raw_image::mosaic::Mosaic;
 
 /// The types of a whole number: a SHORT or a LONG.
@@ -52,10 +56,17 @@ const BLACK_LEVEL_DELTA_H: Rule<Vec<SignedRational>> =
 const BLACK_LEVEL_DELTA_V: Rule<Vec<SignedRational>> =
     Rule::new(tags::BLACK_LEVEL_DELTA_V, &[FieldType::SRational]);
 const WHITE_LEVEL: Held<[u32; 1]> = Held::new(tags::WHITE_LEVEL, NUMBER);
+/// The color of each plane, by the numbers of CFAPattern.
+const CFA_PLANE_COLOR: Rule<Vec<u8>> = Rule::new(tags::CFA_PLANE_COLOR, &[FieldType::Byte]);
+/// The color of a neutral gray in the samples, a fraction for each plane.
+const AS_SHOT_NEUTRAL: Rule<Vec<Rational>> =
+    Rule::new(tags::AS_SHOT_NEUTRAL, &[FieldType::Rational]);
+/// The same as whole numbers, which the specification allows too.
+const AS_SHOT_NEUTRAL_WHOLE: Rule<Vec<u32>> = Rule::new(tags::AS_SHOT_NEUTRAL, &[FieldType::Short]);
 
 /// Sets what the file of `mosaic`, the raw data that `raw` describes, records to
-/// develop it with. `table` is the one that gave the samples, with the entries
-/// that a stored number reaches.
+/// develop it with. `first` is the file's first directory, and `table` the one
+/// that gave the samples, with the entries that a stored number reaches.
 ///
 /// # Errors
 ///
@@ -63,6 +74,7 @@ const WHITE_LEVEL: Held<[u32; 1]> = Held::new(tags::WHITE_LEVEL, NUMBER);
 pub(in crate::formats) fn set_levels<R: Read + Seek>(
     src: &mut Source<R>,
     raw: &RawDirectory,
+    first: &Ifd,
     table: Option<&Curve>,
     mosaic: &mut Mosaic,
 ) -> Result<()> {
@@ -90,6 +102,9 @@ pub(in crate::formats) fn set_levels<R: Read + Seek>(
     }
     if let Some(level) = white_level(raw, recorded, table) {
         let _ = mosaic.set_white_level(level);
+    }
+    if let Some(levels) = white_balance(src, raw, first)? {
+        gains::set_gains(mosaic, &levels);
     }
     Ok(())
 }
@@ -212,4 +227,42 @@ fn white_level(raw: &RawDirectory, recorded: Option<f32>, table: Option<&Curve>)
         }
         (None, _) => None,
     }
+}
+
+/// A level of each color, whose ratios are those of the gains that turn the
+/// white as shot gray: one over what a neutral gray has in that color.
+///
+/// AsShotNeutral of `first` has a number for each plane of color, whose colors
+/// CFAPlaneColor of `raw` gives: red, green and blue where the tag is missing.
+/// `None` when either cannot be used, when a color comes twice, and when there is
+/// no AsShotNeutral.
+fn white_balance<R: Read + Seek>(
+    src: &mut Source<R>,
+    raw: &RawDirectory,
+    first: &Ifd,
+) -> Result<Option<Vec<(CfaColor, f64)>>> {
+    let neutral: Vec<f64> = if let Some(neutral) = first.get(src, AS_SHOT_NEUTRAL)? {
+        neutral.into_iter().map(Rational::to_f64).collect()
+    } else if let Some(neutral) = first.get(src, AS_SHOT_NEUTRAL_WHOLE)? {
+        neutral.into_iter().map(f64::from).collect()
+    } else {
+        return Ok(None);
+    };
+    let planes = if raw.ifd.records(tags::CFA_PLANE_COLOR) {
+        raw.ifd.get(src, CFA_PLANE_COLOR)?.unwrap_or_default()
+    } else {
+        vec![0, 1, 2]
+    };
+    let colors: Option<Vec<CfaColor>> = planes.into_iter().map(pattern::color).collect();
+    // One number for each color. A color that came twice would have two.
+    let colors = colors.filter(|colors| {
+        let mut distinct = colors.clone();
+        distinct.sort_unstable();
+        distinct.dedup();
+        distinct.len() == neutral.len() && colors.len() == neutral.len()
+    });
+    Ok(colors.map(|colors| {
+        let levels = neutral.into_iter().map(|part| 1.0 / part);
+        colors.into_iter().zip(levels).collect()
+    }))
 }

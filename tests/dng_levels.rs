@@ -2,8 +2,8 @@
 
 //! What a DNG records that develops its raw data, read by
 //! `CameraFile::read_raw_image` from tiny files built in code
-//! ([`support::raw_dng`]): the levels, the active area and the layout of the
-//! places.
+//! ([`support::raw_dng`]): the levels, the active area, the layout of the
+//! places and the gains.
 //!
 //! No measured file has an active area whose corner is at an odd row or column,
 //! a black level that differs by row or column, or a staggered layout. So these
@@ -20,6 +20,7 @@ use support::raw_dng::{Cut, RawDng};
 use support::tiff_builder::{IfdId, ORDERS, Order, RawValue, TiffBuilder};
 
 const ACTIVE_AREA: u16 = 0xC68D;
+const CFA_PLANE_COLOR: u16 = 0xC616;
 const CFA_LAYOUT: u16 = 0xC617;
 const BLACK_LEVEL_REPEAT_DIM: u16 = 0xC619;
 const BLACK_LEVEL: u16 = 0xC61A;
@@ -28,6 +29,8 @@ const BLACK_LEVEL_DELTA_V: u16 = 0xC61C;
 const WHITE_LEVEL: u16 = 0xC61D;
 const DEFAULT_CROP_ORIGIN: u16 = 0xC61F;
 const DEFAULT_CROP_SIZE: u16 = 0xC620;
+const AS_SHOT_NEUTRAL: u16 = 0xC628;
+const AS_SHOT_WHITE_XY: u16 = 0xC629;
 
 /// The places of the grid's first tile, in rows from the top.
 const FIRST_PLACES: [(u32, u32); 4] = [(0, 0), (1, 0), (0, 1), (1, 1)];
@@ -387,7 +390,7 @@ fn a_balanced_mosaic_has_the_scale_of_the_active_area() {
         let levels = mosaic.black_levels().unwrap();
         assert_eq!(levels.largest_level_in(area), Some(1000.0));
         let mut white = WhiteBalanceGains::default();
-        for color in [CfaColor::Red, CfaColor::Green, CfaColor::Blue] {
+        for color in RGB {
             white = white.with_gain(color, 1.0).unwrap();
         }
         let balanced = mosaic.balanced(&white, &Limits::default()).unwrap();
@@ -509,13 +512,115 @@ fn a_layout_of_no_name_is_refused() {
     }
 }
 
+/// The gains of `mosaic` for `colors`.
+fn gains<const N: usize>(mosaic: &Mosaic, colors: [CfaColor; N]) -> Option<[f32; N]> {
+    let gains = mosaic.white_balance_gains()?;
+    Some(colors.map(|color| gains.gain(color).unwrap()))
+}
+
+const RGB: [CfaColor; 3] = [CfaColor::Red, CfaColor::Green, CfaColor::Blue];
+
 #[test]
-fn every_raw_frame_has_its_own_levels_and_area() {
+fn the_gains_are_one_over_the_neutral_color() {
+    let fractions = with(|builder, ifd| {
+        builder.rational(ifd, AS_SHOT_NEUTRAL, &[(1, 2), (1, 1), (4, 5)]);
+    });
+    assert_eq!(gains(&fractions, RGB), Some([2.0, 1.0, 1.25]));
+    // Green is 1.0 also where the file has another number for it.
+    let scaled = with(|builder, ifd| {
+        builder.rational(ifd, AS_SHOT_NEUTRAL, &[(1, 4), (1, 2), (2, 1)]);
+    });
+    assert_eq!(gains(&scaled, RGB), Some([2.0, 1.0, 0.25]));
+    let whole = with(|builder, ifd| {
+        builder.short(ifd, AS_SHOT_NEUTRAL, &[2, 4, 1]);
+    });
+    assert_eq!(gains(&whole, RGB), Some([2.0, 1.0, 4.0]));
+}
+
+#[test]
+fn the_neutral_color_is_in_the_order_of_the_planes() {
+    let neutral = [(1, 2), (1, 1), (1, 4)];
+    let in_order = |planes: &'static [u8]| {
+        with(|builder, ifd| {
+            builder
+                .rational(ifd, AS_SHOT_NEUTRAL, &neutral)
+                .byte(ifd, CFA_PLANE_COLOR, planes);
+        })
+    };
+    assert_eq!(gains(&in_order(&[0, 1, 2]), RGB), Some([2.0, 1.0, 4.0]));
+    assert_eq!(gains(&in_order(&[2, 1, 0]), RGB), Some([4.0, 1.0, 2.0]));
+    // Too few, too many, one twice, a white filter, and one the pattern has not.
+    for planes in [
+        &[0, 1][..],
+        &[0, 1, 2, 3],
+        &[1, 1, 2],
+        &[0, 1, 6],
+        &[0, 1, 5],
+    ] {
+        assert_eq!(in_order(planes).white_balance_gains(), None, "{planes:?}");
+    }
+    // Four numbers for three colors: green would have two.
+    let twice = with(|builder, ifd| {
+        builder
+            .rational(ifd, AS_SHOT_NEUTRAL, &[(1, 2), (1, 1), (1, 3), (1, 4)])
+            .byte(ifd, CFA_PLANE_COLOR, &[0, 1, 1, 2]);
+    });
+    assert_eq!(twice.white_balance_gains(), None);
+    // Four colors.
+    let mut four = dng(Order::Little);
+    four.pattern = ([2, 2], vec![3, 4, 5, 1]);
+    let mosaic = mosaic_of(&four.build_with(|builder, ifd| {
+        builder
+            .rational(ifd, AS_SHOT_NEUTRAL, &[(1, 2), (1, 1), (1, 4), (1, 8)])
+            .byte(ifd, CFA_PLANE_COLOR, &[3, 1, 4, 5]);
+    }));
+    let colors = [
+        CfaColor::Cyan,
+        CfaColor::Green,
+        CfaColor::Magenta,
+        CfaColor::Yellow,
+    ];
+    assert_eq!(gains(&mosaic, colors), Some([2.0, 1.0, 4.0, 8.0]));
+}
+
+#[test]
+fn a_neutral_color_that_cannot_be_used_gives_no_gains() {
+    type Add = fn(&mut TiffBuilder, IfdId);
+    let adds: [(&str, Add); 7] = [
+        ("none", |_, _| {}),
+        ("zero", |builder, ifd| {
+            builder.rational(ifd, AS_SHOT_NEUTRAL, &[(0, 1), (1, 1), (1, 1)]);
+        }),
+        ("no green", |builder, ifd| {
+            builder.rational(ifd, AS_SHOT_NEUTRAL, &[(1, 1), (0, 1), (1, 1)]);
+        }),
+        ("over zero", |builder, ifd| {
+            builder.rational(ifd, AS_SHOT_NEUTRAL, &[(1, 1), (1, 1), (1, 0)]);
+        }),
+        ("two", |builder, ifd| {
+            builder.rational(ifd, AS_SHOT_NEUTRAL, &[(1, 1), (1, 1)]);
+        }),
+        ("planes past the end", |builder, ifd| {
+            builder.rational(ifd, AS_SHOT_NEUTRAL, &[(1, 1); 3]);
+            unreadable(builder, ifd, CFA_PLANE_COLOR, 1);
+        }),
+        ("a chromaticity", |builder, ifd| {
+            builder.rational(ifd, AS_SHOT_WHITE_XY, &[(3457, 10_000), (3585, 10_000)]);
+        }),
+    ];
+    for (what, add) in adds {
+        assert_eq!(with(add).white_balance_gains(), None, "{what}");
+    }
+}
+
+#[test]
+fn every_raw_frame_has_its_own_levels_and_the_files_white_balance() {
     let first = dng(Order::Little);
     let bytes = first.build_with(|builder, ifd| {
         builder
             .short(ifd, BLACK_LEVEL, &[64])
-            .short(ifd, WHITE_LEVEL, &[15_000]);
+            .short(ifd, WHITE_LEVEL, &[15_000])
+            .rational(ifd, AS_SHOT_NEUTRAL, &[(1, 2), (1, 1), (4, 5)]);
         // The same pieces, described anew.
         let second = builder.ifd();
         let pieces = first.pieces.iter().enumerate();
@@ -557,4 +662,7 @@ fn every_raw_frame_has_its_own_levels_and_area() {
     assert_eq!(two.white_level(), Some(16_383.0));
     assert_eq!(one.active_area(), None);
     assert_eq!(two.active_area().unwrap().top_left, Point { x: 2, y: 1 });
+    for mosaic in [one, two] {
+        assert_eq!(gains(mosaic, RGB), Some([2.0, 1.0, 1.25]));
+    }
 }
