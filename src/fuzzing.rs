@@ -233,6 +233,9 @@ impl Numbers<'_> {
                     .all(|&color| gains.gain(color).is_some())
             );
         }
+        let area = self.rectangle();
+        let set = mosaic.set_active_area(area).is_ok();
+        assert_eq!(mosaic.active_area(), set.then_some(area));
         let crop = self.rectangle();
         let set = mosaic.set_default_crop(crop).is_ok();
         assert_eq!(mosaic.default_crop(), set.then_some(crop));
@@ -333,6 +336,7 @@ fn check_balanced(mosaic: &Mosaic, white: &WhiteBalanceGains, limits: &Limits) {
         (balanced.size(), balanced.pattern(), balanced.default_crop()),
         (mosaic.size(), colors, mosaic.default_crop())
     );
+    assert_eq!(balanced.active_area(), mosaic.active_area());
     assert_eq!(balanced.damage(), mosaic.damage());
     for &color in colors.colors() {
         assert_eq!(balanced.clip_point(color), white.gain(color));

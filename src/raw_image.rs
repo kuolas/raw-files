@@ -132,18 +132,19 @@ impl From<YCbCr> for RawImage {
     }
 }
 
-/// Checks that `crop` can be where the picture lies in a grid of `grid`.
+/// Checks that `rectangle` can be a part of a grid of `grid`: where the
+/// picture lies, or where light reached.
 ///
 /// # Errors
 ///
-/// [`ZeroCropSide`](ValueError::ZeroCropSide), then
-/// [`CropOffGrid`](ValueError::CropOffGrid).
-fn check_crop(crop: Rectangle, grid: Size) -> Result<(), ValueError> {
-    if crop.size.width == 0 || crop.size.height == 0 {
-        return Err(ValueError::ZeroCropSide);
+/// [`ZeroRectangleSide`](ValueError::ZeroRectangleSide), then
+/// [`RectangleOffGrid`](ValueError::RectangleOffGrid).
+fn check_rectangle(rectangle: Rectangle, grid: Size) -> Result<(), ValueError> {
+    if rectangle.size.width == 0 || rectangle.size.height == 0 {
+        return Err(ValueError::ZeroRectangleSide);
     }
-    if !crop.fits_inside(grid) {
-        return Err(ValueError::CropOffGrid);
+    if !rectangle.fits_inside(grid) {
+        return Err(ValueError::RectangleOffGrid);
     }
     Ok(())
 }

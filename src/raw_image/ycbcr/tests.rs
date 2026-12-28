@@ -123,8 +123,8 @@ fn the_crop_is_held_to_the_grid_of_the_luma() {
     cropped.set_default_crop(crop(4, 2)).unwrap();
     assert_eq!(cropped.default_crop(), Some(crop(4, 2)));
     let set = |crop| image().set_default_crop(crop).err();
-    assert_eq!(set(crop(5, 2)), Some(ValueError::CropOffGrid));
-    assert_eq!(set(crop(0, 9)), Some(ValueError::ZeroCropSide));
+    assert_eq!(set(crop(5, 2)), Some(ValueError::RectangleOffGrid));
+    assert_eq!(set(crop(0, 9)), Some(ValueError::ZeroRectangleSide));
 }
 
 #[test]

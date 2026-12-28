@@ -49,6 +49,7 @@ fn a_new_mosaic_holds_what_it_was_given_and_nothing_else() {
     assert_eq!(mosaic.bit_depth(), 14);
     assert_eq!(mosaic.samples(), &samples);
     assert_eq!(mosaic.pattern(), &rggb());
+    assert_eq!(mosaic.active_area(), None);
     assert_eq!(mosaic.default_crop(), None);
     assert_eq!(mosaic.black_levels(), None);
     assert_eq!(mosaic.recorded_black_levels(), None);
@@ -61,11 +62,13 @@ fn a_new_mosaic_holds_what_it_was_given_and_nothing_else() {
 
 #[test]
 fn every_optional_value_is_read_back_from_its_own_getter() {
+    let area = rectangle(1, 0, 3, 2);
     let crop = rectangle(1, 0, 2, 2);
     let colors = [CfaColor::Red, CfaColor::Green, CfaColor::Blue];
     let damage = RawDamage::new(1, 2).unwrap();
     // The levels of a pair differ, so that a swap shows.
     let mut mosaic = mosaic(4, 2);
+    mosaic.set_active_area(area).unwrap();
     mosaic.set_default_crop(crop).unwrap();
     mosaic.set_black_levels(level(128.0));
     mosaic.set_recorded_black_levels(level(512.0));
@@ -73,6 +76,7 @@ fn every_optional_value_is_read_back_from_its_own_getter() {
     mosaic.set_recorded_white_level(15360.0).unwrap();
     mosaic.set_white_balance_gains(gains(&colors)).unwrap();
     mosaic.set_damage(damage.clone()).unwrap();
+    assert_eq!(mosaic.active_area(), Some(area));
     assert_eq!(mosaic.default_crop(), Some(crop));
     assert_eq!(mosaic.black_levels(), Some(&level(128.0)));
     assert_eq!(mosaic.recorded_black_levels(), Some(&level(512.0)));
@@ -115,6 +119,7 @@ fn setting_one_level_of_a_pair_leaves_the_other_unset() {
 fn a_refused_value_leaves_the_mosaic_as_it_was() {
     use CfaColor::{Blue, Green, Red};
     let mut mosaic = mosaic(4, 2);
+    mosaic.set_active_area(rectangle(1, 0, 3, 2)).unwrap();
     mosaic.set_default_crop(rectangle(1, 0, 2, 2)).unwrap();
     mosaic.set_white_level(3840.0).unwrap();
     mosaic.set_recorded_white_level(15360.0).unwrap();
@@ -122,6 +127,7 @@ fn a_refused_value_leaves_the_mosaic_as_it_was() {
     mosaic.set_white_balance_gains(white).unwrap();
     mosaic.set_damage(RawDamage::new(1, 2).unwrap()).unwrap();
     let before = mosaic.clone();
+    assert!(mosaic.set_active_area(rectangle(2, 0, 3, 2)).is_err());
     assert!(mosaic.set_default_crop(rectangle(1, 0, 4, 2)).is_err());
     assert!(mosaic.set_white_level(0.0).is_err());
     assert!(mosaic.set_recorded_white_level(-1.0).is_err());
@@ -178,37 +184,39 @@ fn a_sample_fits_when_it_is_below_two_to_the_bit_depth() {
 }
 
 #[test]
-fn a_crop_may_touch_every_edge_of_the_grid() {
-    for crop in [
+fn a_rectangle_may_touch_every_edge_of_the_grid() {
+    for rectangle in [
         rectangle(0, 0, 4, 2),
         rectangle(3, 1, 1, 1),
         rectangle(1, 0, 3, 2),
     ] {
         let mut cropped = mosaic(4, 2);
-        cropped.set_default_crop(crop).unwrap();
-        assert_eq!(cropped.default_crop(), Some(crop), "{crop}");
+        cropped.set_default_crop(rectangle).unwrap();
+        assert_eq!(cropped.default_crop(), Some(rectangle), "{rectangle}");
+        let mut masked = mosaic(4, 2);
+        masked.set_active_area(rectangle).unwrap();
+        assert_eq!(masked.active_area(), Some(rectangle), "{rectangle}");
     }
 }
 
 #[test]
-fn a_crop_off_the_grid_or_empty_is_refused() {
-    for (crop, error) in [
+fn a_rectangle_off_the_grid_or_empty_is_refused() {
+    for (rectangle, error) in [
         // One pixel past the right edge, and past the bottom one.
-        (rectangle(1, 0, 4, 2), ValueError::CropOffGrid),
-        (rectangle(0, 1, 4, 2), ValueError::CropOffGrid),
+        (rectangle(1, 0, 4, 2), ValueError::RectangleOffGrid),
+        (rectangle(0, 1, 4, 2), ValueError::RectangleOffGrid),
         // A corner outside, and sums that a u32 cannot hold.
-        (rectangle(4, 0, 1, 1), ValueError::CropOffGrid),
-        (rectangle(u32::MAX, 0, 2, 1), ValueError::CropOffGrid),
-        (rectangle(0, 1, 1, u32::MAX), ValueError::CropOffGrid),
+        (rectangle(4, 0, 1, 1), ValueError::RectangleOffGrid),
+        (rectangle(u32::MAX, 0, 2, 1), ValueError::RectangleOffGrid),
+        (rectangle(0, 1, 1, u32::MAX), ValueError::RectangleOffGrid),
         // Empty, and off the grid too: the side comes first.
-        (rectangle(9, 9, 0, 1), ValueError::ZeroCropSide),
-        (rectangle(9, 9, 1, 0), ValueError::ZeroCropSide),
+        (rectangle(9, 9, 0, 1), ValueError::ZeroRectangleSide),
+        (rectangle(9, 9, 1, 0), ValueError::ZeroRectangleSide),
     ] {
-        assert_eq!(
-            mosaic(4, 2).set_default_crop(crop).err(),
-            Some(error),
-            "{crop}"
-        );
+        let cropped = mosaic(4, 2).set_default_crop(rectangle);
+        assert_eq!(cropped, Err(error), "{rectangle}");
+        let masked = mosaic(4, 2).set_active_area(rectangle);
+        assert_eq!(masked, Err(error), "{rectangle}");
     }
 }
 

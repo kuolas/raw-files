@@ -42,8 +42,9 @@ const PERIOD: usize = 60;
 /// No sample is a NaN.
 ///
 /// **The grid** is the mosaic's, its border included. The
-/// [`pattern`](Self::pattern) and the [`default_crop`](Self::default_crop)
-/// are the mosaic's too, and count from the same top-left sample.
+/// [`pattern`](Self::pattern), the [`active_area`](Self::active_area) and the
+/// [`default_crop`](Self::default_crop) are the mosaic's too, and count from
+/// the same top-left sample.
 ///
 /// There is no constructor and no `Default`: a program's test builds a
 /// [`Mosaic`] and balances it. There is no `Eq` and no `Hash`, since the
@@ -97,6 +98,7 @@ pub struct BalancedMosaic {
     size: Size,
     samples: Vec<f32>,
     pattern: CfaPattern,
+    active_area: Option<Rectangle>,
     default_crop: Option<Rectangle>,
     /// The gains the caller gave, of the pattern's colors alone.
     clip_points: WhiteBalanceGains,
@@ -158,6 +160,7 @@ impl BalancedMosaic {
             size,
             samples,
             pattern: pattern.clone(),
+            active_area: mosaic.active_area(),
             default_crop: mosaic.default_crop(),
             clip_points,
             damage: mosaic.damage().cloned(),
@@ -189,6 +192,14 @@ impl BalancedMosaic {
     #[must_use]
     pub fn pattern(&self) -> &CfaPattern {
         &self.pattern
+    }
+
+    /// The part of the grid that light reached. The samples outside it were
+    /// masked, and are no picture. `None` when the mosaic had no such
+    /// rectangle.
+    #[must_use]
+    pub fn active_area(&self) -> Option<Rectangle> {
+        self.active_area
     }
 
     /// Where the picture lies in the grid, without the border, before any
@@ -228,6 +239,7 @@ impl fmt::Debug for BalancedMosaic {
         f.debug_struct("BalancedMosaic")
             .field("size", &self.size)
             .field("pattern", &self.pattern)
+            .field("active_area", &self.active_area)
             .field("default_crop", &self.default_crop)
             .field("clip_points", &self.clip_points)
             .field("damage", &self.damage)
