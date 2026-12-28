@@ -4,7 +4,7 @@
 
 use std::fmt;
 
-use super::check_crop;
+use super::check_rectangle;
 use crate::{Plane, RawDamage, Rectangle, Size, ValueError};
 
 /// How much smaller the chroma planes of a [`YCbCr`] image are than its
@@ -299,11 +299,11 @@ impl YCbCr {
     ///
     /// Checked in this order:
     ///
-    /// - [`ValueError::ZeroCropSide`]: a side of `crop` is zero.
-    /// - [`ValueError::CropOffGrid`]: `crop` does not lie inside the luma's
+    /// - [`ValueError::ZeroRectangleSide`]: a side of `crop` is zero.
+    /// - [`ValueError::RectangleOffGrid`]: `crop` does not lie inside the luma's
     ///   grid.
     pub fn set_default_crop(&mut self, crop: Rectangle) -> Result<(), ValueError> {
-        check_crop(crop, self.size())?;
+        check_rectangle(crop, self.size())?;
         self.default_crop = Some(crop);
         Ok(())
     }

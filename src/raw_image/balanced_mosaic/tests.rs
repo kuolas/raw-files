@@ -189,18 +189,25 @@ fn what_describes_the_samples_is_the_mosaics() {
         top_left: Point { x: 1, y: 0 },
         size: size(2, 2),
     };
+    let area = Rectangle {
+        top_left: Point { x: 1, y: 0 },
+        size: size(3, 2),
+    };
     let damage = RawDamage::new(1, 2).unwrap().with_offset(77);
     let bare = with_levels(bare(size(4, 2), vec![9; 8]), 1.0, 17.0);
     let plain = bare.balanced(&white(), &limits()).unwrap();
+    assert_eq!(plain.active_area(), None);
     assert_eq!(plain.default_crop(), None);
     assert_eq!(plain.damage(), None);
 
     let mut mosaic = bare;
+    mosaic.set_active_area(area).unwrap();
     mosaic.set_default_crop(crop).unwrap();
     mosaic.set_damage(damage.clone()).unwrap();
     let balanced = mosaic.balanced(&white(), &limits()).unwrap();
     assert_eq!(balanced.size(), size(4, 2));
     assert_eq!(balanced.pattern(), mosaic.pattern());
+    assert_eq!(balanced.active_area(), Some(area));
     assert_eq!(balanced.default_crop(), Some(crop));
     assert_eq!(balanced.damage(), Some(&damage));
 }

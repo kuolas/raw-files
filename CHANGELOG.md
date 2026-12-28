@@ -40,6 +40,17 @@ does. An entry that can break a caller opens with **Breaking:**.
   names ([#395](https://github.com/kuolas/raw-files/issues/395)). It had four
   of them. Some ARW files hold two of the others, CFAPlaneColor and
   WhiteLevel, whose entries now have a name.
+- `Mosaic::active_area` is the part of the grid that light reached, and
+  `Mosaic::set_active_area` sets it
+  ([#395](https://github.com/kuolas/raw-files/issues/395)).
+  `BalancedMosaic::active_area` gives its mosaic's. No file read gives one yet.
+
+### Changed
+
+- **Breaking:** `ValueError::ZeroCropSide` is now `ZeroRectangleSide`, and
+  `ValueError::CropOffGrid` is `RectangleOffGrid`
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). One rule holds the
+  crop and the active area of a raw image, and their texts say "the rectangle".
 
 ## [0.12.0] - 2026-12-23
 

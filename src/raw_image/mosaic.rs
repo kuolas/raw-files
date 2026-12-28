@@ -2,7 +2,7 @@
 
 //! The samples behind a color filter array, with what develops them.
 
-use super::check_crop;
+use super::check_rectangle;
 use crate::{
     BalancedMosaic, BlackLevels, CfaPattern, Limits, RawDamage, Rectangle, Samples, Size,
     ValueError, WhiteBalanceGains,
@@ -19,8 +19,9 @@ use crate::{
 ///
 /// **The grid.** The image holds every sample the file stores, those of the
 /// border around the picture too. [`default_crop`](Self::default_crop) says
-/// where the picture lies. Every column and row counts from the grid's
-/// top-left sample, also inside the crop, so that a crop never shifts the
+/// where the picture lies, and [`active_area`](Self::active_area) which
+/// samples light reached. Every column and row counts from the grid's
+/// top-left sample, also inside those two, so that neither shifts the
 /// pattern.
 ///
 /// **The levels** come in pairs. [`black_levels`](Self::black_levels) and
@@ -86,6 +87,7 @@ pub struct Mosaic {
     bit_depth: u32,
     samples: Samples,
     pattern: CfaPattern,
+    active_area: Option<Rectangle>,
     default_crop: Option<Rectangle>,
     // Boxed, since each holds room for the largest tile.
     black_levels: Option<Box<BlackLevels>>,
@@ -123,6 +125,7 @@ impl Mosaic {
             bit_depth,
             samples,
             pattern,
+            active_area: None,
             default_crop: None,
             black_levels: None,
             recorded_black_levels: None,
@@ -189,9 +192,25 @@ impl Mosaic {
         self.pattern = pattern;
     }
 
+    /// The part of the grid that light reached, in the grid's own columns and
+    /// rows. The samples outside it were masked, and are no picture. A demosaic
+    /// algorithm leaves them out. `None` when the file records no such
+    /// rectangle.
+    ///
+    /// It can be larger than the [`default_crop`](Self::default_crop), since a
+    /// demosaic algorithm reads a few samples around the picture.
+    #[must_use]
+    pub fn active_area(&self) -> Option<Rectangle> {
+        self.active_area
+    }
+
     /// Where the picture lies in the grid, without the border, before any
     /// [`Orientation`](crate::Orientation) is applied. `None` when the file
     /// records no such rectangle.
+    ///
+    /// Of an image read from a file, it lies inside the
+    /// [`active_area`](Self::active_area), where there is one. The two are set
+    /// apart, and neither is checked against the other.
     #[must_use]
     pub fn default_crop(&self) -> Option<Rectangle> {
         self.default_crop
@@ -348,16 +367,31 @@ impl Mosaic {
         BalancedMosaic::new(self, white, limits)
     }
 
+    /// Sets which part of the grid light reached.
+    ///
+    /// # Errors
+    ///
+    /// Checked in this order:
+    ///
+    /// - [`ValueError::ZeroRectangleSide`]: a side of `area` is zero.
+    /// - [`ValueError::RectangleOffGrid`]: `area` does not lie inside the
+    ///   grid.
+    pub fn set_active_area(&mut self, area: Rectangle) -> Result<(), ValueError> {
+        check_rectangle(area, self.size)?;
+        self.active_area = Some(area);
+        Ok(())
+    }
+
     /// Sets where the picture lies in the grid.
     ///
     /// # Errors
     ///
     /// Checked in this order:
     ///
-    /// - [`ValueError::ZeroCropSide`]: a side of `crop` is zero.
-    /// - [`ValueError::CropOffGrid`]: `crop` does not lie inside the grid.
+    /// - [`ValueError::ZeroRectangleSide`]: a side of `crop` is zero.
+    /// - [`ValueError::RectangleOffGrid`]: `crop` does not lie inside the grid.
     pub fn set_default_crop(&mut self, crop: Rectangle) -> Result<(), ValueError> {
-        check_crop(crop, self.size)?;
+        check_rectangle(crop, self.size)?;
         self.default_crop = Some(crop);
         Ok(())
     }
