@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The color filter array's pattern, as the raw directory records it.
+//! The color filter array's pattern, and the color of each of a DNG's planes, as
+//! the raw directory records them.
 
 use std::io::{Read, Seek};
 
@@ -11,8 +12,8 @@ use crate::geometry::{Point, Size};
 use crate::io::Source;
 use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
 
-/// The rules of the two tags of the pattern. CFAPattern is BYTEs on every
-/// file measured but the NRW files of seven Coolpix bodies, which write it
+/// The rules of the tags of the pattern and of its colors. CFAPattern is BYTEs on
+/// every file measured but the NRW files of seven Coolpix bodies, which write it
 /// as UNDEFINED, such as sample 1425.
 mod rules {
     use crate::containers::tiff::tags;
@@ -22,6 +23,9 @@ mod rules {
         Held::new(tags::CFA_REPEAT_PATTERN_DIM, &[FieldType::Short]);
     pub(super) const CFA_PATTERN: Rule<Vec<u8>> =
         Rule::new(tags::CFA_PATTERN, &[FieldType::Byte, FieldType::Undefined]);
+    /// The color of each plane, by the numbers of CFAPattern.
+    pub(super) const CFA_PLANE_COLOR: Rule<Vec<u8>> =
+        Rule::new(tags::CFA_PLANE_COLOR, &[FieldType::Byte]);
 }
 
 /// The pattern of a DNG's mosaic, which `raw` describes, as [`read`] gives it.
@@ -52,6 +56,52 @@ pub(in crate::formats) fn read_dng<R: Read + Seek>(
         .map_err(|refused| Error::malformed(refused.to_string(), raw.ifd.offset()))
 }
 
+/// The color of each plane of a DNG's raw data, which `raw` describes, by its
+/// CFAPlaneColor: red, green and blue where the tag is missing (DNG 1.7.1.0,
+/// p. 26). `None` when the tag cannot be read, or has a number of no color that
+/// the crate knows.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(in crate::formats) fn plane_colors<R: Read + Seek>(
+    src: &mut Source<R>,
+    raw: &RawDirectory,
+) -> Result<Option<Vec<CfaColor>>> {
+    let codes = plane_codes(src, raw)?;
+    Ok(codes.and_then(|codes| codes.into_iter().map(color).collect()))
+}
+
+/// The number of each plane's color: CFAPlaneColor, or 0, 1 and 2 where `raw`
+/// lacks it. `None` when it cannot be read.
+fn plane_codes<R: Read + Seek>(src: &mut Source<R>, raw: &RawDirectory) -> Result<Option<Vec<u8>>> {
+    if raw.ifd.records(rules::CFA_PLANE_COLOR.tag()) {
+        raw.ifd.get(src, rules::CFA_PLANE_COLOR)
+    } else {
+        Ok(Some(vec![0, 1, 2]))
+    }
+}
+
+/// The color that `code` numbers in a tag of `raw` ([`color`]).
+///
+/// # Errors
+///
+/// `Unsupported` for white, and `Malformed`, at the directory's offset, for a
+/// number of no color.
+fn known_color(code: u8, raw: &RawDirectory) -> Result<CfaColor> {
+    match (color(code), code) {
+        (Some(color), _) => Ok(color),
+        (None, 6) => Err(Error::unsupported(
+            "the raw data's color filter pattern has a white filter, \
+             which this version does not read",
+        )),
+        _ => Err(Error::malformed(
+            "the raw data's color filter pattern has a color of no known number",
+            raw.ifd.offset(),
+        )),
+    }
+}
+
 /// The tile of `size` that starts at the grid's corner, in rows from the top,
 /// when the file's own starts at `corner`: for each place, the one of the file's
 /// tile that falls there. Neither side of `size` is zero.
@@ -76,7 +126,7 @@ pub(in crate::formats) fn places_in_tile(size: Size, corner: Point) -> impl Iter
 /// The color that `code` numbers, as Exif numbers those of its own CFAPattern
 /// (CIPA DC-008-2026, Table 13): 0 red, 1 green, 2 blue, 3 cyan, 4 magenta and
 /// 5 yellow. `None` for 6, white, and for a number of no color.
-pub(in crate::formats) fn color(code: u8) -> Option<CfaColor> {
+fn color(code: u8) -> Option<CfaColor> {
     match code {
         0 => Some(CfaColor::Red),
         1 => Some(CfaColor::Green),
@@ -124,16 +174,7 @@ pub(in crate::formats) fn read<R: Read + Seek>(
     }
     let colors: Vec<CfaColor> = codes
         .into_iter()
-        .map(|code| match (color(code), code) {
-            (Some(color), _) => Ok(color),
-            (None, 6) => Err(Error::unsupported(
-                "the raw data's color filter pattern has a white filter, \
-                 which this version does not read",
-            )),
-            _ => Err(malformed(
-                "the raw data's color filter pattern has a color of no known number",
-            )),
-        })
+        .map(|code| known_color(code, raw))
         .collect::<Result<_>>()?;
     CfaPattern::new(size, &colors).map_err(|_| {
         Error::unsupported("the raw data's color filter pattern is larger than this version reads")

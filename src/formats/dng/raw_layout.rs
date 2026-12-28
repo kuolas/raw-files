@@ -76,7 +76,7 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
             _ => return Ok(Layout::Unknown),
         }
     }
-    let bits = raw.ifd.get(src, BITS_PER_SAMPLE)?;
+    let bits = bits_per_sample(src, raw)?;
     if bits.is_some_and(|bits| !BITS.contains(&bits)) {
         return Ok(Layout::DngOtherDepth);
     }
@@ -109,6 +109,18 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         Some(JPEG) => Layout::DngLosslessMosaic,
         _ => Layout::Unknown,
     })
+}
+
+/// BitsPerSample of the first sample of a pixel, in the directory of `raw`.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn bits_per_sample<R: Read + Seek>(
+    src: &mut Source<R>,
+    raw: &RawDirectory,
+) -> Result<Option<u32>> {
+    raw.ifd.get(src, BITS_PER_SAMPLE)
 }
 
 /// How the places of the pattern lie on the sensor, by the CFALayout of `ifd`,
