@@ -10,8 +10,8 @@ stream headers. A sentence says so where samples were read. My own 973 files
 are all of one layout: a 16-bit mosaic, as lossless JPEG in tiles. **[F]**
 
 raw-files decodes the mosaics and the linear raw of whole numbers of 8 to 16
-bits stored in rows, uncompressed or as lossless JPEG. It refuses every other
-layout by its name.
+bits, uncompressed or as lossless JPEG. It refuses every other layout by its
+name.
 
 ## Contents
 
@@ -85,7 +85,10 @@ in depth. No file has either. **[F]**
   L16's (2153). **[F]**
 - **The samples of a pixel lie together.** PlanarConfiguration is 1, or
   absent, which means the same. **[F]** The other value, 2, puts each color in a
-  plane of its own. raw-files refuses linear raw stored so.
+  plane of its own ([section 13](#a-plane-for-each-color)).
+- **The samples of a strip or tile are rows of the image**, from the left. **[F]**
+  Three tags can ask for another order
+  ([section 13](#the-order-of-the-samples)).
 
 ## 3. Uncompressed samples
 
@@ -507,6 +510,54 @@ directory. **[F]** File 3974's chain leads to bytes that are none
 | A black level for each column or row | BlackLevelDeltaH, BlackLevelDeltaV | pp. 28 and 29 |
 | Each sample of a pixel in a plane of its own | PlanarConfiguration 2 | – |
 | The 64-bit form of the file | 43 in the header | pp. 18 and 19 |
+
+raw-files reads all of them but the last. What follows is how it reads the
+first three and the planes. Each is checked on built files alone.
+
+### The order of the samples
+
+**RowInterleaveFactor and ColumnInterleaveFactor** give a number of fields. [1]
+(pp. 56 and 97) **[P]** With two fields of rows, the file stores the rows 0, 2, 4
+and so on, and then the rows 1, 3, 5. Columns go the same way. raw-files reads
+these points into the text: **[I]**
+
+- **The fields are of the whole image**, not of each strip or tile. The
+  specification speaks of the rows of the image. Its example stores a Bayer
+  mosaic as four smaller images, each compressed on its own.
+- **The first fields are one row longer** where the number of fields does not
+  divide the number of rows. Five rows in two fields are 0, 2, 4 and then 1, 3.
+  The text does not mention the case. A writer could also fill the shorter fields
+  up to the edge of a tile, and such a file would come out wrong.
+- **Columns are of pixels.** The three samples of a pixel of linear raw stay
+  together.
+- **Everything else counts in the image put back in order**: the pattern, the
+  areas, the levels and the places of the opcodes. The example says so of the
+  pattern.
+
+**SubTileBlockSize** gives the rows and the columns of a block of pixels. A tile
+then holds block after block, in rows of blocks, and each block holds its pixels
+in rows. [1] (p. 56) **[P]** The text does not settle three cases, and raw-files
+refuses them by name:
+
+| Case | What the text does not say |
+|---|---|
+| A block whose sides do not divide the tile's | Whether the block at the edge is cut, or stored whole |
+| Raw data in strips | Whether a strip has blocks. The text speaks of tiles alone here, and of strips and tiles elsewhere (p. 21) |
+| Packed samples, where a row of the block does not fill whole bytes | Whether each row of a block starts at a whole byte, or each row of the tile. So blocks of 2 by 2 are read at 12 bits, and not at 10 or 14 |
+
+In a lossless JPEG, the samples of the stream follow the same order. Only their
+number must agree with the tile's ([section 4](#4-lossless-jpeg)).
+
+### A plane for each color
+
+The DNG specification does not mention PlanarConfiguration. TIFF 6.0 defines it,
+and DNG builds on TIFF. [2] (pp. 38 and 68) **[P]** With the value 2, the strips
+or tiles of the first color come first in the lists of offsets and lengths, then
+those of the second, then those of the third. Each holds one sample a pixel, and
+its rows start at a whole byte. The colors are in the order of
+[the planes](#6-the-pattern). A block then groups the pixels of one plane, and
+the fields are those of each. **[I]** raw-files gives the image with the three
+samples of a pixel together, as for any other linear raw.
 
 ## 14. What LibRaw gives
 

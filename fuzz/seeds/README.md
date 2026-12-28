@@ -160,6 +160,13 @@ me, Alvaro Kuolas, who maintains raw-files, as
     one strip that states too few bytes;
   - one of the same kind with the three opcode lists: one cut short, one whole
     and one empty;
+  - five of linear raw, from the same place: of three samples a pixel, as lossless
+    JPEG in tiles, in a strip with restart markers and in strips of which one is
+    damaged, and uncompressed with levels of its own for each sample; and of one
+    sample a pixel;
+  - two that store their samples in another order than rows, from the same place: a
+    mosaic in interleaved fields and blocks, and linear raw in interleaved fields
+    with a plane for each color;
   - three of 14-bit words with what develops them, so that the readers of
     the levels and the gains are reached: a Nikon file with a black level
     and an encrypted ColorBalance, one with WB_RBLevels, and a Sony file

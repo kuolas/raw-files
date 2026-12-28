@@ -15,6 +15,7 @@ use std::io::{Read, Seek};
 
 use super::super::{Layout, RawDirectory, sample_buffer, unsupported};
 use super::curve::Curve;
+use super::places::Places;
 use super::{Decoded, Piece, Pieces};
 use crate::error::{Error, Result};
 use crate::io::{ByteOrder, Source};
@@ -39,7 +40,8 @@ type Unpack = fn(&[u8], &mut [u16]);
 ///
 /// # Errors
 ///
-/// - `Unsupported` when `bits` is not 8 to 16, and as for [`check_lengths`];
+/// - `Unsupported` when `bits` is not 8 to 16, and as for [`check_blocks`] and
+///   [`check_lengths`];
 /// - `Malformed` as for [`check_lengths`];
 /// - `LimitExceeded`, before their memory is allocated, when the samples would
 ///   take more than [`Limits::max_raw_image_bytes`];
@@ -54,10 +56,11 @@ pub(super) fn decode<R: Read + Seek>(
 ) -> Result<Decoded> {
     let unpack =
         unpacker(bits, raw.ifd.order()).ok_or_else(|| unsupported(Layout::DngOtherDepth.name()))?;
+    check_blocks(pieces, bits)?;
     // So the samples take at most twice the file's length, whatever the
     // directory declares.
     check_lengths(src, pieces, bits)?;
-    let count = pieces.image.area();
+    let count = pieces.arrangement.image().area();
     let mut samples = sample_buffer(count, limits, pieces.first().offset)?;
     // The buffer has room for them all.
     samples.resize(count as usize, 0);
@@ -69,7 +72,8 @@ pub(super) fn decode<R: Read + Seek>(
         stored: Vec::new(),
     };
     for piece in pieces.iter() {
-        decoder.decode(src, &piece, &mut samples, pieces.image.width as usize)?;
+        let places = pieces.places(&piece, &mut samples);
+        decoder.decode(src, &piece, places)?;
     }
     Ok(Decoded {
         samples,
@@ -81,6 +85,24 @@ pub(super) fn decode<R: Read + Seek>(
 /// How many bytes a row of `columns` samples of `bits` bits takes.
 fn row_len(columns: u32, bits: u32) -> u64 {
     (u64::from(columns) * u64::from(bits)).div_ceil(8)
+}
+
+/// Checks that the bits of a row of a block of `pieces` fill whole bytes, where
+/// each piece is more than one block wide and a sample takes `bits` bits.
+///
+/// A row of samples starts at a whole byte. Nothing says whether that is a row of the
+/// block or one of the tile, and here the two are the same.
+///
+/// # Errors
+///
+/// `Unsupported` when they do not.
+fn check_blocks(pieces: &Pieces, bits: u32) -> Result<()> {
+    let block = pieces.arrangement.block.width;
+    let fills_bytes = (u64::from(block) * u64::from(bits)).is_multiple_of(8);
+    if block != pieces.piece.width && !fills_bytes {
+        return Err(unsupported(Layout::DngBlocks.name()));
+    }
+    Ok(())
 }
 
 /// Checks that each of `pieces` holds its samples, of `bits` bits, and little
@@ -102,8 +124,8 @@ fn row_len(columns: u32, bits: u32) -> u64 {
 fn check_lengths<R: Read + Seek>(src: &Source<R>, pieces: &Pieces, bits: u32) -> Result<()> {
     let one_strip = !pieces.tiled && pieces.iter().count() == 1;
     for piece in pieces.iter() {
-        let rows = u64::from(piece.size.height);
-        let len = row_len(piece.size.width, bits).checked_mul(rows);
+        let rows = u64::from(piece.part.size.height);
+        let len = row_len(piece.part.size.width, bits).checked_mul(rows);
         let holds_them = len.filter(|&len| {
             len <= piece.bytes.len
                 || one_strip && piece.bytes.offset.checked_add(len) == Some(src.len())
@@ -133,8 +155,8 @@ struct Decoder<'a> {
 }
 
 impl Decoder<'_> {
-    /// Decodes `piece` from `src` into its places in `image`, whose rows are
-    /// `width` samples long. [`check_lengths`] has passed the piece.
+    /// Decodes `piece` from `src` into its `places`. [`check_lengths`] has passed
+    /// the piece.
     ///
     /// # Errors
     ///
@@ -143,12 +165,11 @@ impl Decoder<'_> {
         &mut self,
         src: &mut Source<R>,
         piece: &Piece,
-        image: &mut [u16],
-        width: usize,
+        mut places: Places<'_>,
     ) -> Result<()> {
-        let mut places = piece.places(image, width);
-        let row = row_len(piece.size.width, self.bits);
-        let len = row * u64::from(piece.size.height);
+        let size = piece.part.size;
+        let row = row_len(size.width, self.bits);
+        let len = row * u64::from(size.height);
         // As many bytes as a sample has bits hold a whole group.
         let whole_groups = WINDOW - WINDOW % u64::from(self.bits);
         let whole_rows = WINDOW - WINDOW % row;

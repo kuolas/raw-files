@@ -673,12 +673,10 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   the NEF files of the E5400, E5700, E8400 and E8800. Its samples take 12
     ///   bits. The Coolpix P330, P7700 and P7800 store them in the upper
     ///   bits of 16, and the image gives the 16.
-    /// - The mosaic of a DNG as lossless JPEG, its samples in rows. Phones,
-    ///   drones and Pentax, Ricoh and Leica bodies write it, and Adobe's
-    ///   converters.
-    /// - The uncompressed mosaic of a DNG, of whole numbers of 8 to 16 bits, its
-    ///   samples in rows. Phones, drones and Leica, Pentax, Ricoh and Sigma bodies write it.
-    ///
+    /// - The mosaic of a DNG as lossless JPEG. Phones, drones and Pentax, Ricoh
+    ///   and Leica bodies write it, and Adobe's converters.
+    /// - The uncompressed mosaic of a DNG, of whole numbers of 8 to 16 bits. Phones,
+    ///   drones and Leica, Pentax, Ricoh and Sigma bodies write it.
     /// - The linear raw of a DNG, stored in either of these two ways. Of three
     ///   samples a pixel, some phones and programs write it, and it comes as a
     ///   [`LinearRaw`](crate::LinearRaw). Of one, monochrome cameras and film
@@ -741,7 +739,11 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - an active area from an odd row or column;
     /// - uncompressed samples of 9, 11, 13 or 15 bits;
     /// - linear raw whose levels differ from one sample of a pixel to the next, or
-    ///   whose colors are in another order than red, green and blue.
+    ///   whose colors are in another order than red, green and blue;
+    /// - samples stored in another order than rows of whole pixels: rows or columns
+    ///   in interleaved fields, the pixels of a tile in blocks, or a plane for each
+    ///   color of linear raw. The image has them in rows. Blocks that the
+    ///   specification does not describe are refused.
     ///
     /// A value that is damaged or out of range is `None`, and costs nothing
     /// else.

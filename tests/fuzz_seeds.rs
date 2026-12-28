@@ -92,7 +92,7 @@ use support::nef::{
 use support::nikon_codes::{AFTER_SPLIT_12, LOSSLESS_14, LOSSY_12, block, encode, lossless_block};
 use support::nikon_tiff::nikon_tiff;
 use support::packed::{Packed, in_two_fields};
-use support::raw_dng::{Cut, RawDng, opcode_list};
+use support::raw_dng::{Coder, Cut, RawDng, Stored, opcode_list};
 use support::sony_arw1::Bits;
 use support::sony_blocks::{USUAL_KNOTS, encode as encode_blocks};
 use support::sony_private::{EncryptedBlock, KEY};
@@ -590,7 +590,9 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
 ///
 /// Then linear raw: of three samples a pixel, in tiles of lossless JPEG, in strips
 /// with restarts and one damaged, and uncompressed with levels of its own for each
-/// sample; and of one sample a pixel.
+/// sample; and of one sample a pixel. Last, the orders that no measured file has: a
+/// mosaic in fields and blocks, in tiles of lossless JPEG, and linear raw in fields
+/// and planes, uncompressed.
 fn dng_seeds() -> Vec<(String, Vec<u8>)> {
     let mut samples: Vec<u16> = (0..80).map(|i: u16| 300 + i * 641 % 3000).collect();
     let stream = |components, width| LosslessJpeg {
@@ -661,8 +663,42 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
         active_area: Some([1, 1, 8, 10]),
         ..RawDng::uncompressed(Order::Big, &in_colors, 30, Cut::Strips(3), 16, 0).linear(3)
     };
+    let in_fields = Stored {
+        row_fields: 2,
+        column_fields: 2,
+        ..Stored::default()
+    };
+    let in_blocks = Stored {
+        block: (2, 3),
+        ..in_fields
+    };
+    let in_planes = Stored {
+        in_planes: true,
+        ..in_fields
+    };
+    let one_component = stream(1, 6);
+    let mosaic_in_blocks = RawDng::stored_as(
+        Order::Little,
+        &samples,
+        10,
+        None,
+        tiles,
+        in_blocks,
+        Coder::Jpeg(&one_component),
+    );
+    let linear_in_planes = RawDng::stored_as(
+        Order::Big,
+        &in_colors,
+        10,
+        Some(3),
+        Cut::Strips(5),
+        in_planes,
+        Coder::Packed(12),
+    );
     [
         ("dng-tiles.dng", sound),
+        ("dng-fields-and-blocks.dng", mosaic_in_blocks),
+        ("dng-fields-and-planes.dng", linear_in_planes),
         ("dng-tiles-damaged.dng", damaged),
         ("dng-double-rows-table.dng", with_table),
         (

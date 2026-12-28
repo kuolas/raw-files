@@ -13,5 +13,11 @@ Facts still to establish. Back to [the DNG overview](README.md).
   ([container-and-metadata.md, section 6](container-and-metadata.md#what-adobes-converters-keep)).
 - **What a converted Sony file of another body keeps.** Mine are all of the
   ILCE-7M2, and no public file was converted from a Sony raw file.
+- **How long each field is** where the number of interleaved fields does not divide
+  the rows or the columns
+  ([raw-data.md, section 13](raw-data.md#the-order-of-the-samples)).
+- **How a tile's blocks lie where the specification does not say**: past the edge
+  of a tile, in a strip, and in packed samples whose rows do not fill whole bytes
+  ([raw-data.md, section 13](raw-data.md#the-order-of-the-samples)).
 - **Everything of [raw-data.md, section 13](raw-data.md#13-what-the-specification-has-and-no-file-shows).**
   A file that shows one of these would confirm how the specification is read.
