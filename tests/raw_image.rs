@@ -7,7 +7,8 @@
 //! 16-bit words are decoded in either byte order, from one strip or from
 //! several, with the pattern and the place of the picture. A word out of
 //! range is limited and counted. Sony's lossless tiles have the size Sony
-//! records. A file with no raw data gives none. Raw
+//! records. A file with no raw data gives none. A raw file lists its raw frame,
+//! which reads as its raw image, and another file's is refused. Raw
 //! data in a layout that is not decoded is refused by the layout's name, and
 //! raw data that contradicts the file is malformed. Neither costs the file
 //! anything else.
@@ -15,8 +16,8 @@
 mod support;
 
 use raw_files::{
-    CameraFile, CfaColor, Error, ErrorKind, Limits, Mosaic, Options, Point, RawDamage, RawImage,
-    Rectangle, Size,
+    CameraFile, CfaColor, Directory, Error, ErrorKind, Limits, Mosaic, Options, Point, RawDamage,
+    RawFrame, RawImage, Rectangle, Size,
 };
 use support::built_raw::{
     BITS_PER_SAMPLE, CFA_PATTERN, CFA_REPEAT_PATTERN_DIM, COMPRESSION, IMAGE_LENGTH, IMAGE_WIDTH,
@@ -70,6 +71,83 @@ fn a_picture_holds_no_raw_data() {
         ("a JPEG", support::jpeg_stub::stub((16, 8))),
     ] {
         assert!(matches!(read(&bytes), Ok(None)), "{what}");
+        assert_eq!(frames(&bytes), [], "{what}");
+    }
+}
+
+/// The raw frames the file `bytes` lists, each by its size and its directory.
+fn frames(bytes: &[u8]) -> Vec<(Size, Option<Directory>)> {
+    let file = CameraFile::from_bytes(bytes).unwrap();
+    let frames = file.raw_frames().iter();
+    frames
+        .map(|frame| (frame.size(), frame.directory()))
+        .collect()
+}
+
+#[test]
+fn a_nef_or_an_arw_has_one_raw_frame_which_is_its_raw_image() {
+    let strip = vec![words(Order::Little, &ramp(8))];
+    let nikon = RawFile::nikon(Order::Little, (4, 2), strip.clone());
+    let sony = RawFile::sony((4, 2), strip);
+    // Beside a reduced copy too, which is no raw frame.
+    let with_copy = RawFile {
+        small_copy_first: Some((2, 1)),
+        reduced_copy: Some((2, 2)),
+        ..nikon.clone()
+    };
+    for (what, file, directory) in [
+        ("a NEF", nikon, Directory::SubIfd(0)),
+        ("an ARW", sony, Directory::SubIfd(0)),
+        ("a NEF with copies", with_copy, Directory::SubIfd(1)),
+    ] {
+        let bytes = file.build();
+        let size = Size {
+            width: 4,
+            height: 2,
+        };
+        assert_eq!(frames(&bytes), [(size, Some(directory))], "{what}");
+        let file = CameraFile::from_bytes(&bytes).unwrap();
+        assert_eq!(file.metadata().raw_size(), Some(size), "{what}");
+        // The directory is the one whose entries describe the raw data.
+        let width = file.entries().entry(directory, IMAGE_WIDTH).unwrap();
+        assert_eq!(file.read_value(&width).unwrap().display().to_string(), "4");
+        let image = file.read_raw_frame(&file.raw_frames()[0]).unwrap();
+        assert_eq!(Some(image), file.read_raw_image().unwrap(), "{what}");
+    }
+}
+
+#[test]
+fn a_raw_frame_of_another_file_reads_the_equal_one_or_is_malformed() {
+    let built = |size, value: u16| {
+        let strip = words(Order::Little, &[value; 8]);
+        RawFile::nikon(Order::Little, size, vec![strip]).build()
+    };
+    let bytes = built((4, 2), 7);
+    let file = CameraFile::from_bytes(&bytes).unwrap();
+    let frame_of =
+        |bytes: &[u8]| -> RawFrame { CameraFile::from_bytes(bytes).unwrap().raw_frames()[0] };
+    // Of the same size, in the same directory: this file's samples.
+    let Ok(RawImage::Mosaic(mosaic)) = file.read_raw_frame(&frame_of(&built((4, 2), 9))) else {
+        panic!("no mosaic");
+    };
+    assert_eq!(samples(&mosaic), [7; 8]);
+    let foreign = frame_of(&built((2, 4), 9));
+    let picture = support::jpeg_stub::stub((16, 8));
+    let picture = CameraFile::from_bytes(&picture).unwrap();
+    for (what, error) in [
+        ("a raw file", file.read_raw_frame(&foreign)),
+        ("a picture", picture.read_raw_frame(&foreign)),
+    ] {
+        let error = error.expect_err(what);
+        assert_eq!(
+            (error.kind(), error.offset(), error.to_string().as_str()),
+            (
+                ErrorKind::Malformed,
+                None,
+                "the raw frame is not one of this file's"
+            ),
+            "{what}"
+        );
     }
 }
 
@@ -328,6 +406,7 @@ fn raw_data_without_a_width_or_a_height_is_malformed() {
             });
             let (kind, text, _) = refused(&bytes);
             assert_eq!(kind, ErrorKind::Malformed, "{tag:#06X} {value:?}: {text}");
+            assert_eq!(frames(&bytes), []);
         }
     }
 }

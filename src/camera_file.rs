@@ -21,6 +21,7 @@ use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::options::Options;
 use crate::preview::{self, Preview};
+use crate::raw_frame::RawFrame;
 use crate::raw_image::RawImage;
 
 /// An open camera file: its format, its previews, what the camera recorded
@@ -43,7 +44,8 @@ use crate::raw_image::RawImage;
 /// opening plus that preview, whether the file is on a disk, on a network
 /// share or in memory. Any other value of an entry is read when
 /// [`read_value`](Self::read_value) asks for it. The samples of the raw data
-/// are read and decoded only by [`read_raw_image`](Self::read_raw_image).
+/// are read and decoded only by [`read_raw_image`](Self::read_raw_image) and
+/// [`read_raw_frame`](Self::read_raw_frame).
 ///
 /// `R` is any reader that can seek: a [`File`] from [`open`](Self::open),
 /// a `Cursor<&[u8]>` from [`from_bytes`](Self::from_bytes), or anything
@@ -636,6 +638,10 @@ impl<R: Read + Seek> CameraFile<R> {
     /// longer needs the file: the samples as the file stores them, decoded
     /// and not developed, with what the file says about them.
     ///
+    /// In a file with several raw frames, it is the first.
+    /// [`raw_frames`](Self::raw_frames) lists them all, and
+    /// [`read_raw_frame`](Self::read_raw_frame) reads any of them.
+    ///
     /// `Ok(None)` when the file holds no raw data: a JPEG file or a TIFF
     /// picture. An error is always about raw data the file does hold, and
     /// costs nothing else: the previews and the metadata were read when the
@@ -786,6 +792,71 @@ impl<R: Read + Seek> CameraFile<R> {
         match &self.raw {
             Some(raw) => raw.read(&mut self.source(), &self.limits).map(Some),
             None => Ok(None),
+        }
+    }
+
+    /// The raw frames the file holds: its raw images, all of one scene, in
+    /// the order of [`Entries::directories`]. [`RawFrame`] says what each
+    /// gives.
+    ///
+    /// - A NEF or an ARW has one. A smaller copy of the raw data, which some
+    ///   bodies write beside it, is no raw frame.
+    /// - A DNG has one for each directory that holds raw data at full size,
+    ///   which is one in most files. A pixel shift shot can have several. An
+    ///   enhanced image, which a program made from the raw data, is no raw
+    ///   frame.
+    /// - A JPEG file or a TIFF picture has none.
+    ///
+    /// The first is the one [`read_raw_image`](Self::read_raw_image) decodes,
+    /// and [`Metadata::raw_size`] is its size.
+    ///
+    /// Listing a raw frame reads nothing from the file, and does not promise
+    /// that this version decodes it. The list is also empty for a raw file
+    /// whose raw data no sound directory describes.
+    /// [`Format::is_raw`] tells such a file from a picture, and
+    /// [`read_raw_image`](Self::read_raw_image) gives the error that says why.
+    ///
+    /// # Examples
+    ///
+    /// Decode every shot of a pixel shift file, one after the other:
+    ///
+    /// ```no_run
+    /// use raw_files::CameraFile;
+    ///
+    /// fn main() -> raw_files::Result<()> {
+    ///     let file = CameraFile::open("photo.dng")?;
+    ///     println!("{} raw frames", file.raw_frames().len());
+    ///     for frame in file.raw_frames() {
+    ///         let image = file.read_raw_frame(frame)?;
+    ///         println!("{} samples, damage: {:?}", image.size(), image.damage());
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    #[must_use]
+    pub fn raw_frames(&self) -> &[RawFrame] {
+        self.raw.as_ref().map_or(&[], RawDirectories::frames)
+    }
+
+    /// Decodes `frame`, one of this file's [`raw_frames`](Self::raw_frames),
+    /// as [`read_raw_image`](Self::read_raw_image) decodes the first. That
+    /// method's docs say which layouts are decoded and what an image holds.
+    ///
+    /// There is no `Option` in the result: a file that lists a raw frame
+    /// holds its raw data.
+    ///
+    /// # Errors
+    ///
+    /// - [`Malformed`](crate::ErrorKind::Malformed) if this file has no raw
+    ///   frame equal to `frame`, one of the same size and directory. That
+    ///   happens when `frame` came from another file, since a `RawFrame` is
+    ///   `Copy` and carries no tie to its file. When this file has one equal
+    ///   to it, that one is read.
+    /// - Otherwise as for [`read_raw_image`](Self::read_raw_image).
+    pub fn read_raw_frame(&self, frame: &RawFrame) -> Result<RawImage> {
+        match &self.raw {
+            Some(raw) => raw.read_frame(&mut self.source(), frame, &self.limits),
+            None => Err(formats::foreign_frame()),
         }
     }
 

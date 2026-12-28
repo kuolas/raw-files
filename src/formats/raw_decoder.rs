@@ -6,7 +6,7 @@
 //! The parts, in the order they are used:
 //!
 //! - [`RawDirectories`] is what a file's handle keeps from when it was
-//!   opened: the directory of the raw data, the one
+//!   opened: the directory of each raw frame, the first of which is the one
 //!   [`Metadata::raw_size`](crate::Metadata::raw_size) comes from, and what
 //!   its maker records elsewhere about how the data is stored.
 //! - Each maker's table tells how the data is laid out, by the directory's
@@ -64,15 +64,16 @@ use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
 use super::makernote::nikon::compression_block::CompressionBlock;
 use super::makernote::{Cipher, nikon, sony};
-use super::{arw, dng, nef};
+use super::{arw, dng, nef, standard_tags};
 use crate::containers::tiff::tags::SUB_IFDS;
 use crate::containers::tiff::{Held, Ifd, Link, Tree};
-use crate::entries::Lookup;
+use crate::entries::{Entries, Lookup};
 use crate::error::{Error, ErrorKind, Result};
 use crate::geometry::{Rectangle, Size};
 use crate::io::Source;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
+use crate::raw_frame::RawFrame;
 use crate::raw_image::RawImage;
 use crate::raw_image::mosaic::Mosaic;
 use crate::raw_image::raw_damage::RawDamage;
@@ -297,7 +298,8 @@ enum Missing {
 }
 
 /// What the handle of a raw file keeps to read its raw data later: the
-/// directory that describes the data, and what its maker records elsewhere.
+/// directory that describes each raw frame, and what its maker records
+/// elsewhere.
 #[derive(Debug)]
 pub(crate) struct RawDirectories {
     maker: Maker,
@@ -308,29 +310,39 @@ pub(crate) struct RawDirectories {
     model: Option<String>,
     /// The levels measured on files such as this one, if any were.
     measured: Option<&'static MeasuredLevels>,
-    raw: std::result::Result<RawData, Missing>,
-    /// Where the picture lies in the raw data, checked against its size:
-    /// the rectangle whose size
-    /// [`Metadata::image_size`](crate::Metadata::image_size) gives.
+    /// The raw frames, as a caller sees them.
+    frames: Vec<RawFrame>,
+    /// What describes each of `frames`, at the same position. Only
+    /// [`push`](Self::push) adds to the two, one item to each, so that they
+    /// cannot fall out of step.
+    raw: Vec<RawData>,
+    /// Why there is no raw frame, for a file that has none.
+    missing: Missing,
+    /// Where the picture lies in the first raw frame, checked against its
+    /// size: the rectangle whose size
+    /// [`Metadata::image_size`](crate::Metadata::image_size) gives. Another
+    /// frame's is read with its raw data.
     crop: Option<Rectangle>,
 }
 
 impl RawDirectories {
-    /// What to keep of a file of `maker` whose IFDs are `tree`, whose raw
-    /// data `raw` describes, if a directory does, with the picture at
-    /// `crop`, and whose metadata is `metadata`.
+    /// What to keep of a file of `maker` whose IFDs are `tree`, listed in
+    /// `entries`, whose metadata is `metadata`. Each directory of `raw`
+    /// describes a raw frame, and is named as `entries` names it. The picture
+    /// lies at `crop` in the first.
     pub(super) fn new(
         maker: Maker,
-        raw: Option<RawDirectory>,
+        raw: Vec<RawDirectory>,
         crop: Option<Rectangle>,
         tree: &Tree,
+        entries: &Entries,
         metadata: &Metadata,
     ) -> Self {
         let model = metadata.camera.recorded_model.clone();
-        let raw = raw.map(RawData::Directory).ok_or_else(|| {
-            if matches!(maker, Maker::Sony { .. }) && model.as_deref() == Some(DSLR_A100) {
-                return Missing::DslrA100;
-            }
+        let missing = if matches!(maker, Maker::Sony { .. }) && model.as_deref() == Some(DSLR_A100)
+        {
+            Missing::DslrA100
+        } else {
             // Raw data is described in a SubIFD, so the first one that
             // could not be read says why.
             let skipped = tree
@@ -343,28 +355,48 @@ impl RawDirectories {
                     .and_then(|skipped| skipped.offset)
                     .unwrap_or(tree.ifd0().offset()),
             }
-        });
-        Self {
+        };
+        let mut directories = Self {
             maker,
             model,
             measured: MeasuredLevels::of(metadata),
-            raw,
+            frames: Vec::with_capacity(raw.len()),
+            raw: Vec::with_capacity(raw.len()),
+            missing,
             crop,
+        };
+        for raw in raw {
+            let directory = entries.directory_at(raw.ifd.offset());
+            directories.push(RawFrame::new(raw.size, directory), RawData::Directory(raw));
         }
+        directories
     }
 
     /// Whether the file is a DSLR-A100's and has no directory of raw data.
     pub(super) fn is_dslr_a100_without_directory(&self) -> bool {
-        matches!(self.raw, Err(Missing::DslrA100))
+        self.frames.is_empty() && self.missing == Missing::DslrA100
     }
 
-    /// Takes `stream` for the raw data of a DSLR-A100's file.
+    /// Takes `stream` for the raw data of a DSLR-A100's file, which has no
+    /// directory of raw data: its one raw frame.
     pub(super) fn set_stream(&mut self, stream: Stream) {
-        self.raw = Ok(RawData::DslrA100(stream));
+        self.push(RawFrame::new(stream.size, None), RawData::DslrA100(stream));
     }
 
-    /// Decodes the raw data from `src`, the file these directories came
-    /// from, within `limits`.
+    /// Adds `frame`, which `raw` describes, after those added before.
+    fn push(&mut self, frame: RawFrame, raw: RawData) {
+        self.frames.push(frame);
+        self.raw.push(raw);
+    }
+
+    /// The file's raw frames, in the order of its directories. No two are
+    /// equal, since each has a directory of its own.
+    pub(crate) fn frames(&self) -> &[RawFrame] {
+        &self.frames
+    }
+
+    /// Decodes the first raw frame from `src`, the file these directories
+    /// came from, within `limits`.
     ///
     /// # Errors
     ///
@@ -387,31 +419,84 @@ impl RawDirectories {
     ) -> Result<RawImage> {
         // Before the directory: a newer version may describe its raw data in
         // a way that raw-files does not find.
-        if let Maker::Dng {
-            newer: Some(version),
-        } = self.maker
-        {
-            return Err(dng::too_new(version));
+        self.check_version()?;
+        let first = self.raw.first().ok_or_else(|| self.missing.error())?;
+        let image = self.decode(src, first, limits)?;
+        placed(image, self.crop, first)
+    }
+
+    /// Decodes `frame` from `src`, as [`read`](Self::read) does the first.
+    ///
+    /// The frame is found by what it says of itself, its size and its
+    /// directory. So one that another file gave reads this file's frame that
+    /// says the same.
+    ///
+    /// # Errors
+    ///
+    /// - `Malformed`, with no offset, when no frame of this file is equal to
+    ///   `frame`. That comes first, whether or not this file's raw data could
+    ///   be decoded;
+    /// - as for [`read`](Self::read).
+    pub(crate) fn read_frame<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        frame: &RawFrame,
+        limits: &Limits,
+    ) -> Result<RawImage> {
+        let mut described = self.frames.iter().zip(&self.raw);
+        let (_, raw) = described
+            .find(|&(listed, _)| listed == frame)
+            .ok_or_else(foreign_frame)?;
+        if self.frames.first() == Some(frame) {
+            return self.read(src, limits);
         }
-        let raw = self.raw.as_ref().map_err(|missing| missing.error())?;
+        // Only a DNG has a second frame, and its crop was left for now.
+        self.check_version()?;
+        let image = self.decode(src, raw, limits)?;
+        let crop = match raw {
+            RawData::Directory(raw) => standard_tags::dng_crop(src, &raw.ifd, raw.size)?,
+            RawData::DslrA100(_) => None,
+        };
+        placed(image, crop, raw)
+    }
+
+    /// Refuses the raw data of a DNG that takes a reader of a newer version of
+    /// the specification.
+    ///
+    /// # Errors
+    ///
+    /// `Unsupported`, with the version.
+    fn check_version(&self) -> Result<()> {
+        match self.maker {
+            Maker::Dng {
+                newer: Some(version),
+            } => Err(dng::too_new(version)),
+            _ => Ok(()),
+        }
+    }
+
+    /// Decodes the raw data that `raw` describes from `src`, within `limits`,
+    /// with its levels, recorded or measured.
+    ///
+    /// # Errors
+    ///
+    /// As for [`read`](Self::read).
+    fn decode<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        raw: &RawData,
+        limits: &Limits,
+    ) -> Result<RawImage> {
         let mut image = match raw {
             RawData::Directory(raw) => self.read_directory(src, raw, limits)?,
             RawData::DslrA100(stream) => {
                 RawImage::Mosaic(sony_arw1::decode_stream(src, stream, limits)?)
             }
         };
-        let refused = contradiction_at(raw.offset());
         if let (RawImage::Mosaic(mosaic), Some(measured)) = (&mut image, self.measured) {
-            measured.complete(mosaic).map_err(&refused)?;
-        }
-        if let Some(crop) = self.crop {
-            match &mut image {
-                RawImage::Mosaic(mosaic) => mosaic.set_default_crop(crop),
-                RawImage::YCbCr(image) => image.set_default_crop(crop),
-                RawImage::LinearRaw(image) => image.set_default_crop(crop),
-                RawImage::Monochrome(image) => image.set_default_crop(crop),
-            }
-            .map_err(refused)?;
+            measured
+                .complete(mosaic)
+                .map_err(contradiction_at(raw.offset()))?;
         }
         Ok(image)
     }
@@ -467,6 +552,29 @@ impl RawDirectories {
         }
         Ok(image)
     }
+}
+
+/// `image`, which `raw` describes, with its picture at `crop`.
+///
+/// # Errors
+///
+/// `Malformed` when the picture does not lie in the image.
+fn placed(mut image: RawImage, crop: Option<Rectangle>, raw: &RawData) -> Result<RawImage> {
+    if let Some(crop) = crop {
+        match &mut image {
+            RawImage::Mosaic(mosaic) => mosaic.set_default_crop(crop),
+            RawImage::YCbCr(image) => image.set_default_crop(crop),
+            RawImage::LinearRaw(image) => image.set_default_crop(crop),
+            RawImage::Monochrome(image) => image.set_default_crop(crop),
+        }
+        .map_err(contradiction_at(raw.offset()))?;
+    }
+    Ok(image)
+}
+
+/// The error of a read of a raw frame that the file does not have.
+pub(crate) fn foreign_frame() -> Error {
+    Error::of_another_file("the raw frame is not one of this file's")
 }
 
 impl Missing {
@@ -680,3 +788,6 @@ impl Layout {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -355,6 +355,15 @@ fn a_dslr_a100s_first_columns_are_its_image() {
     assert_eq!((size.width, size.height), (3880, 2608));
     assert_eq!(file.metadata().raw_size(), Some(size));
     assert_eq!(file.metadata().image_size(), Some(size));
+    let [frame] = file.raw_frames() else {
+        panic!("{:?}", file.raw_frames());
+    };
+    // No directory describes it.
+    assert_eq!((frame.size(), frame.directory()), (size, None));
+    let RawImage::Mosaic(read) = file.read_raw_frame(frame).unwrap() else {
+        panic!("no mosaic");
+    };
+    assert!(read == mosaic, "the raw frame is not the raw image");
     let settings = file.metadata().camera_settings();
     assert_eq!(settings.raw_bit_depth(), Some(12));
     assert_eq!(settings.raw_compression(), Some(RawCompression::Lossless));
@@ -424,6 +433,7 @@ fn a_dslr_a100s_data_is_read_only_as_the_measured_file_has_it() {
         assert!(text.contains("as only the DSLR-A100 stores it"), "{text}");
         let file = CameraFile::from_bytes(bytes).unwrap();
         assert_eq!(file.metadata().raw_size(), None, "case {case}");
+        assert_eq!(file.raw_frames(), [], "case {case}");
         let settings = file.metadata().camera_settings();
         assert_eq!(settings.raw_bit_depth(), None, "case {case}");
         assert_eq!(settings.raw_compression(), None, "case {case}");

@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 12, 2026-12-28
+- Revision: 13, 2026-12-28
 - Issue: #364; linear raw, several frames, the active area and opcode
   lists, for DNG #395
 
@@ -138,7 +138,8 @@ them**: their size, pattern, levels, crop and white balance.
   wrong.
 - **A list of frames, for a file with several.** A raw frame is one of the
   raw images a file holds of one scene. `CameraFile::raw_frames` lists them
-  in the file's order, and `CameraFile::read_raw_frame` reads one, as
+  in the order of `Entries::directories`, and `CameraFile::read_raw_frame`
+  reads one, as
   `previews` and `read_preview` do. A `RawFrame` gives its size and the
   `Directory` that describes it, whose entries say more. The DSLR-A100's has
   none, so that is an `Option`. A picture lists no frame. `read_raw_image`
@@ -149,7 +150,15 @@ them**: their size, pattern, levels, crop and white balance.
   none, and `read_raw_image` gives the error.
 - **A DNG's frames are the raw images at full size**: its directories with
   NewSubfileType 0 whose samples are a mosaic or linear raw. An enhanced
-  image is no frame, nor is a smaller copy.
+  image is no frame, nor is a smaller copy. A directory that gives no width
+  or height is passed over, so that a damaged one hides no other.
+- **A frame is listed whether or not raw-files decodes it.** A DNG that takes
+  a reader of a newer version of the specification lists its frames too. Their
+  sizes are as sound as `Metadata::raw_size`, and reading one gives the error.
+- **Two frames are equal when their size and their directory are.** A frame
+  that another file gave reads the equal one of this file, or gives
+  `Malformed` when there is none. No byte of this file is wrong then, so the
+  error has no offset.
 - **Four kinds of image.** `RawImage` is a `#[non_exhaustive]` enum of
   four records:
   - `Mosaic` holds samples behind a color filter array;
@@ -381,6 +390,9 @@ Rejected:
 - **A count of frames, and a read by number.** Each fact about a frame, such
   as its size, would take a getter with a number of its own. A number past
   the end would need an answer.
+- **A frame that also holds its directory's place in the file**, so that one of
+  another file is refused more often. It would still not be a tie to the file,
+  and two frames that look the same would not be equal.
 - **The first frame alone.** The other three shots of a pixel shift file
   would be out of reach.
 - **The largest raw directory as a DNG's frame**, as in a NEF or an ARW. An

@@ -158,7 +158,9 @@ pub enum ErrorKind {
     /// - a record a camera maker enciphers that it cannot decipher
     ///   ([`CameraFile::read_deciphered_value`](crate::CameraFile::read_deciphered_value)).
     Unsupported,
-    /// The file contradicts itself or its format.
+    /// The file contradicts itself or its format. A read gives it too for
+    /// a preview, an entry or a raw frame that another file gave and this
+    /// one does not have.
     Malformed,
     /// Reading the file would cross a limit set by
     /// [`Limits`](crate::Limits), or needs more memory than this platform
@@ -217,7 +219,9 @@ impl Error {
     /// [`Iim::from_bytes`](crate::Iim::from_bytes).
     ///
     /// - [`Malformed`](ErrorKind::Malformed) and
-    ///   [`LimitExceeded`](ErrorKind::LimitExceeded) give one.
+    ///   [`LimitExceeded`](ErrorKind::LimitExceeded) give one. A raw frame
+    ///   of another file is the exception, since no byte of this file is
+    ///   wrong.
     /// - [`UnknownFormat`](ErrorKind::UnknownFormat) and
     ///   [`Unsupported`](ErrorKind::Unsupported) give `None`: the error is
     ///   about the whole file or record.
@@ -234,6 +238,12 @@ impl Error {
     /// The file contradicts itself or its format at byte `offset`.
     pub(crate) fn malformed(message: impl Into<Cow<'static, str>>, offset: u64) -> Self {
         Self::new(ErrorKind::Malformed, message.into(), Some(offset), None)
+    }
+
+    /// What was asked for is another file's, and this file has none like it.
+    /// There is no offset, since no byte of this file is wrong.
+    pub(crate) fn of_another_file(message: impl Into<Cow<'static, str>>) -> Self {
+        Self::new(ErrorKind::Malformed, message.into(), None, None)
     }
 
     /// The file is not a RAW file, a JPEG file or a TIFF picture this

@@ -395,7 +395,8 @@ pub fn mosaic(file: &str) -> Option<Mosaic> {
 
 /// Checks that the raw data of `expected`'s file decodes to exactly the
 /// image expected of it, or is refused as the layout expected. The image is
-/// of the metadata's raw size, and its crop of the image size. Does nothing
+/// of the metadata's raw size, and its crop of the image size. The file lists
+/// one raw frame, which reads as the same image or the same error. Does nothing
 /// when the file has not been downloaded.
 pub fn check_raw(expected: &SampleRaw) {
     let Some(path) = path(expected.file) else {
@@ -403,7 +404,21 @@ pub fn check_raw(expected: &SampleRaw) {
     };
     let label = expected.file;
     let file = CameraFile::open(&path).unwrap();
-    let image = match (file.read_raw_image(), &expected.raw) {
+    let raw = file.read_raw_image();
+    let [frame] = file.raw_frames() else {
+        panic!("{label}: {:?}", file.raw_frames());
+    };
+    assert_eq!(Some(frame.size()), file.metadata().raw_size(), "{label}");
+    match (file.read_raw_frame(frame), &raw) {
+        (Ok(frame), Ok(Some(image))) => assert!(frame == *image, "{label}: the raw frame"),
+        (Err(frame), Err(error)) => assert_eq!(
+            (frame.kind(), frame.to_string()),
+            (error.kind(), error.to_string()),
+            "{label}"
+        ),
+        _ => panic!("{label}: the raw frame does not read as the raw image does"),
+    }
+    let image = match (raw, &expected.raw) {
         (Err(error), Raw::Unsupported(layout)) => {
             assert_eq!(error.kind(), ErrorKind::Unsupported, "{label}: {error}");
             assert_eq!(

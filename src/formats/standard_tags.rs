@@ -78,7 +78,7 @@ mod settings;
 mod testing;
 mod times;
 
-pub(crate) use raw_data::{Candidate, RawSize, crop};
+pub(crate) use raw_data::{Candidate, RawSize, crop, dng_crop};
 
 use std::borrow::Cow;
 use std::io::{Read, Seek};
@@ -87,7 +87,7 @@ use authorship::authorship;
 use exposure::exposure;
 use lens::lens;
 use location::location;
-use raw_data::{RawData, dng_raw_data, raw_data};
+use raw_data::{RawData, dng_directory, dng_raw_data, raw_data};
 use settings::camera_settings;
 use times::{capture_time, digitized_time};
 
@@ -251,7 +251,7 @@ const MAX_TEXT_LEN: usize = 255;
 /// What [`read`] reads from the standard tags: the metadata, and four
 /// facts that a format's own structures need. They say which crop the
 /// standard tags recorded, whether they recorded the color space, how the
-/// raw data is stored, and which IFD describes it.
+/// raw data is stored, and which IFDs describe it.
 ///
 /// The standard tags come first (ADR011). A format's own crop, such as
 /// Nikon's crop area, may replace the raw size the image size otherwise
@@ -281,9 +281,10 @@ pub(crate) struct Standard {
     /// reader reads its raw compression from it, since the codes beyond
     /// TIFF 6.0's are each maker's own.
     pub(crate) raw_storage: RawStorage,
-    /// The IFD that gives the raw size, for the decoder of the raw data;
-    /// `None` when there is no raw size.
-    pub(crate) raw_directory: Option<RawDirectory>,
+    /// The IFDs that describe the raw data, for its decoder: the one that
+    /// gives the raw size, then those of a DNG's other raw frames. Empty when
+    /// there is no raw size.
+    pub(crate) raw_directories: Vec<RawDirectory>,
 }
 
 /// How a file's raw data is stored, as the IFD that holds it records it
@@ -347,9 +348,11 @@ pub(crate) fn read_raw<R: Read + Seek>(
 }
 
 /// [`read`] of a DNG, whose own tags say which IFDs hold the raw data: `raw`,
-/// in its order, each with how the walk reached it. The first that gives a
-/// size is taken, so that a damaged one hides no other. Its crop counts from
-/// the corner of its active area ([`dng_raw_data`]).
+/// in its order, each with how the walk reached it. One that gives no size is
+/// passed over, so that a damaged one hides no other. The first of the others
+/// gives the raw size and the crop, which counts from the corner of its active
+/// area ([`dng_raw_data`]). Of those after it, only the size is read here. Their
+/// crops are read with their raw data ([`dng_crop`]).
 ///
 /// A DNG may keep Exif's tags in IFD0, where TIFF/EP has them. So a tag that
 /// the Exif IFD does not hold is read from IFD0, each on its own (ADR011).
@@ -370,14 +373,20 @@ pub(crate) fn read_dng<'t, R: Read + Seek>(
         Some(exif) => exif.followed_by(ifd0),
         None => ifd0.clone(),
     };
-    read_with(src, tree, Some(&exif), |src| {
+    let mut later = Vec::new();
+    let mut standard = read_with(src, tree, Some(&exif), |src| {
+        let mut first = None;
         for (link, ifd) in raw {
-            if let Some(raw) = dng_raw_data(src, link, ifd)? {
-                return Ok(Some(raw));
+            if first.is_none() {
+                first = dng_raw_data(src, link, ifd)?;
+            } else {
+                later.extend(dng_directory(src, link, ifd)?);
             }
         }
-        Ok(None)
-    })
+        Ok(first)
+    })?;
+    standard.raw_directories.append(&mut later);
+    Ok(standard)
 }
 
 /// [`read`], with Exif's tags from `exif`, the Exif IFD or what stands for
@@ -462,7 +471,7 @@ fn read_with<R: Read + Seek>(
         default_crop,
         exif_records_color_space: exif.is_some_and(|exif| exif.entry(COLOR_SPACE).is_some()),
         raw_storage,
-        raw_directory: raw.map(|raw| raw.directory),
+        raw_directories: raw.map(|raw| raw.directory).into_iter().collect(),
     })
 }
 

@@ -9,6 +9,7 @@ use crate::containers::tiff::tags::{
 };
 use crate::containers::tiff::{Block, walk};
 use crate::datetime::DateTime;
+use crate::entries::Directory;
 use crate::error::ErrorKind;
 use crate::formats::testing::{Src, file};
 use crate::geometry::Size;
@@ -17,6 +18,7 @@ use crate::metadata::Metadata;
 use crate::metadata::camera_settings::CameraSettings;
 use crate::metadata::camera_settings::image_quality::ColorSpace;
 use crate::preview::PreviewFormat;
+use crate::raw_frame::RawFrame;
 use crate::testing::{FAR, FailsFar, size};
 use crate::tiff_builder::{ASCII, IfdId, LONG, Order, RawValue, TiffBuilder};
 use std::io::Cursor;
@@ -196,6 +198,47 @@ fn the_first_directory_of_raw_data_gives_the_raw_size_whatever_the_others_sizes(
 }
 
 #[test]
+fn every_directory_of_raw_data_with_a_size_is_a_raw_frame_in_the_walks_order() {
+    let (_, parsed) = parsed(file(|builder, ifd0| {
+        // A chain of directories with SubIFDs, as a pixel shift file has it.
+        // The walk gives a directory's SubIFDs before the next of the chain.
+        let second = builder.ifd();
+        let [first_raw, enhanced, damaged, second_raw] = [0; 4].map(|_| builder.ifd());
+        builder
+            .byte(ifd0, DNG_VERSION, &[1, 4, 0, 0])
+            .next(ifd0, Some(second))
+            .subifds(ifd0, &[first_raw, enhanced])
+            .subifds(second, &[damaged, second_raw]);
+        image(builder, second, 0, LINEAR, size(20, 10));
+        image(builder, first_raw, 0, MOSAIC, size(40, 30));
+        image(builder, enhanced, 16, LINEAR, size(40, 30));
+        image(builder, damaged, 0, MOSAIC, size(40, 0));
+        image(builder, second_raw, 0, MOSAIC, size(40, 30));
+    }));
+    let raw = parsed.raw.unwrap();
+    let given: Vec<_> = raw
+        .frames()
+        .iter()
+        .map(|frame| (frame.directory().unwrap(), frame.size()))
+        .collect();
+    assert_eq!(
+        given,
+        [
+            (Directory::SubIfd(0), size(40, 30)),
+            (Directory::Ifd(1), size(20, 10)),
+            (Directory::SubIfd(3), size(40, 30)),
+        ]
+    );
+    // In the order of the entries' directories, and by their names.
+    let directories = parsed.entries.directories();
+    let places = given
+        .iter()
+        .map(|(directory, _)| directories.iter().position(|listed| listed == directory));
+    assert!(places.clone().all(|place| place.is_some()));
+    assert!(places.is_sorted());
+}
+
+#[test]
 fn a_directory_of_raw_data_without_a_size_is_passed_over_for_the_next() {
     // As the largest raw directory's is found in the other raw formats: a
     // damaged one does not hide the sound ones of a file with several.
@@ -227,12 +270,25 @@ fn raw_data_that_takes_a_newer_reader_is_refused_by_its_version_with_or_without_
             Some("Canon")
         );
         let raw = parsed.raw.unwrap();
-        let error = raw.read(&mut src, &Limits::default()).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::Unsupported);
-        assert_eq!(
-            error.to_string(),
-            "the raw data takes a reader of DNG 1.8.0.0, and this version reads up to DNG 1.7.1.0"
-        );
+        let limits = Limits::default();
+        let mut errors = vec![raw.read(&mut src, &limits).unwrap_err()];
+        // Its raw frame is listed all the same, as its size is given.
+        assert_eq!(raw.frames().len(), usize::from(with_directory));
+        for frame in raw.frames() {
+            errors.push(raw.read_frame(&mut src, frame, &limits).unwrap_err());
+        }
+        for error in errors {
+            assert_eq!(error.kind(), ErrorKind::Unsupported);
+            assert_eq!(
+                error.to_string(),
+                "the raw data takes a reader of DNG 1.8.0.0, and this version reads up to \
+                 DNG 1.7.1.0"
+            );
+        }
+        // Another file's frame is that, whatever version this file takes.
+        let foreign = RawFrame::new(size(1, 1), Some(Directory::Ifd(0)));
+        let error = raw.read_frame(&mut src, &foreign, &limits).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Malformed);
     }
 }
 

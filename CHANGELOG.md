@@ -55,6 +55,16 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `Monochrome` has neither a pattern nor gains.
 
   A program can build them. No file read gives one yet.
+- `CameraFile::raw_frames` lists the raw images a file holds of one scene, and
+  `CameraFile::read_raw_frame` decodes one
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). A pixel shift shot
+  in a DNG can hold four. A NEF or an ARW holds one, and a picture none.
+  - A `RawFrame` gives its size and its `Directory`, whose entries say more.
+    The DSLR-A100's has no directory.
+  - `CameraFile::read_raw_image` gives the first, as before.
+  - A raw frame that another file gave is refused as `Malformed`, unless this
+    file has one of the same size and directory. That error has no
+    `Error::offset`.
 - `CfaLayout` says how the places of a mosaic lie on the sensor, in a
   rectangular grid or in one of the DNG specification's staggered ones
   ([#395](https://github.com/kuolas/raw-files/issues/395)). `Mosaic::layout`
