@@ -315,6 +315,9 @@ their files are measured. It decodes these layouts:
 `Mosaic::balanced` makes the samples ready for a program that demosaics for
 itself: the black level removed, scaled to white, and the colors balanced.
 
+A DNG can ask a reader for further steps, such as evening out shading.
+`Mosaic::opcode_list` gives them, and raw-files does none.
+
 It does not decode these:
 
 - Nikon's High Efficiency;

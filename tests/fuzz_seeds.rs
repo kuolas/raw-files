@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The seeds of the `open`, `jpeg_segments`, `raw_image`, `lossless_jpeg`,
-//! `xmp`, `iim` and `photoshop` fuzz targets, written from the integration tests' fixtures: the RAW
+//! `opcode_list`, `xmp`, `iim` and `photoshop` fuzz targets, written from the integration tests' fixtures: the RAW
 //! files into `fuzz/seeds/open/`, the JPEG files into
 //! `fuzz/seeds/jpeg_segments/`, the tiny raw files into
 //! `fuzz/seeds/raw_image/`, the streams into `fuzz/seeds/lossless_jpeg/`, the
+//! opcode lists into `fuzz/seeds/opcode_list/`, the
 //! XMP packets into `fuzz/seeds/xmp/`,
 //! the IIM blocks into `fuzz/seeds/iim/` and the lists of Photoshop's
 //! image resources into `fuzz/seeds/photoshop/`.
@@ -34,7 +35,8 @@
 //! `tests/support/built_raw.rs` and `tests/support/raw_dng.rs`, one for each
 //! layout that is decoded and one for each way its data can be damaged. The
 //! `lossless_jpeg` target starts from streams of
-//! `tests/support/lossless_jpeg.rs`.
+//! `tests/support/lossless_jpeg.rs`, and the `opcode_list` target from short lists
+//! built here.
 //!
 //! The `xmp` target starts from the packets of `tests/support/xmp_packets.rs`:
 //! one of each form a value takes, one of the XML features the reader
@@ -43,7 +45,7 @@
 //! `tests/support/iim_blocks.rs`.
 //!
 //! [`open_seeds`], [`jpeg_segments_seeds`], [`raw_image_seeds`],
-//! [`lossless_jpeg_seeds`],
+//! [`lossless_jpeg_seeds`], [`opcode_list_seeds`],
 //! [`xmp_seeds`], [`iim_seeds`] and [`photoshop_seeds`] list them. The `open` target
 //! takes the `jpeg_segments` seeds too, as JPEG files are something it
 //! must open, and reaches the Nikon and Sony MakerNote readers through
@@ -56,6 +58,7 @@
 //! `the_jpeg_segments_fuzz_seeds_match_the_fixtures` and
 //! `the_raw_image_fuzz_seeds_match_the_files`,
 //! `the_lossless_jpeg_fuzz_seeds_match_the_streams`,
+//! `the_opcode_list_fuzz_seeds_match_the_lists`,
 //! `the_xmp_fuzz_seeds_match_the_packets` and
 //! `the_iim_and_photoshop_fuzz_seeds_match_the_blocks` fail when a file
 //! is missing or has gone stale.
@@ -64,7 +67,7 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
-use raw_files::{CameraFile, MenuItem, MenuSettingOrigin, PreviewFormat, RawImage};
+use raw_files::{CameraFile, MenuItem, MenuSettingOrigin, Opcode, PreviewFormat, RawImage};
 
 use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
@@ -89,7 +92,7 @@ use support::nef::{
 use support::nikon_codes::{AFTER_SPLIT_12, LOSSLESS_14, LOSSY_12, block, encode, lossless_block};
 use support::nikon_tiff::nikon_tiff;
 use support::packed::{Packed, in_two_fields};
-use support::raw_dng::{Cut, RawDng};
+use support::raw_dng::{Cut, RawDng, opcode_list};
 use support::sony_arw1::Bits;
 use support::sony_blocks::{USUAL_KNOTS, encode as encode_blocks};
 use support::sony_private::{EncryptedBlock, KEY};
@@ -703,6 +706,10 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
             "dng-monochrome.dng",
             dng(Order::Little, &samples, tiles, &stream(2, 3)).linear(1),
         ),
+        (
+            "dng-opcode-lists.dng",
+            uncompressed(Order::Little, &samples, Cut::Strips(8), 12),
+        ),
     ]
     .map(|(name, dng)| {
         let bytes = dng.build_with(|builder, ifd| {
@@ -712,6 +719,13 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
             if name == "dng-short-strip.dng" {
                 // The strip has 160 bytes, and the file ends with it.
                 builder.remove(ifd, 0x0117).long(ifd, 0x0117, &[144]);
+            }
+            if name == "dng-opcode-lists.dng" {
+                let list = opcode_list(&seed_opcodes());
+                builder
+                    .undefined(ifd, 0xC740, &list[..list.len() - 5])
+                    .undefined(ifd, 0xC741, &list)
+                    .undefined(ifd, 0xC74E, &[0; 4]);
             }
             if name == "dng-linear-levels.dng" {
                 builder
@@ -738,6 +752,25 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
         (name.to_owned(), bytes)
     })
     .to_vec()
+}
+
+/// Two opcodes, the first with parameters and optional, for the seeds that hold a
+/// list.
+fn seed_opcodes() -> [Opcode; 2] {
+    [
+        Opcode::new(4, [1, 3, 0, 0], 1, vec![0, 0, 0, 5, 0, 0, 0, 0]),
+        Opcode::new(6, [1, 3, 0, 0], 0, vec![0; 16]),
+    ]
+}
+
+/// The inputs of the `opcode_list` target: a whole list, the same cut inside its
+/// second opcode, and a list of none.
+fn opcode_list_seeds() -> Vec<(String, Vec<u8>)> {
+    let whole = opcode_list(&seed_opcodes());
+    let cut = whole[..whole.len() - 5].to_vec();
+    [("whole", whole), ("cut", cut), ("empty", vec![0; 4])]
+        .map(|(name, bytes)| (name.to_owned(), bytes))
+        .to_vec()
 }
 
 /// The inputs of the `lossless_jpeg` target: a first byte that says whether 16
@@ -849,6 +882,7 @@ fn write_fuzz_seeds() {
         ("jpeg_segments", jpeg_segments_seeds()),
         ("raw_image", raw_image_seeds()),
         ("lossless_jpeg", lossless_jpeg_seeds()),
+        ("opcode_list", opcode_list_seeds()),
         ("xmp", xmp_seeds()),
         ("iim", iim_seeds()),
         ("photoshop", photoshop_seeds()),
@@ -996,6 +1030,12 @@ fn the_raw_image_fuzz_seeds_match_the_files() {
 #[test]
 fn the_lossless_jpeg_fuzz_seeds_match_the_streams() {
     assert_committed("lossless_jpeg", lossless_jpeg_seeds());
+}
+
+/// The same of the `opcode_list` target.
+#[test]
+fn the_opcode_list_fuzz_seeds_match_the_lists() {
+    assert_committed("opcode_list", opcode_list_seeds());
 }
 
 #[test]

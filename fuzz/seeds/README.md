@@ -158,6 +158,8 @@ me, Alvaro Kuolas, who maintains raw-files, as
   - five more of an uncompressed mosaic, from the same place: in 16-bit words, in
     strips; packed in 12 and in 11 bits, in tiles; in 8 bits with a table; and in
     one strip that states too few bytes;
+  - one of the same kind with the three opcode lists: one cut short, one whole
+    and one empty;
   - three of 14-bit words with what develops them, so that the readers of
     the levels and the gains are reached: a Nikon file with a black level
     and an encrypted ColorBalance, one with WB_RBLevels, and a Sony file
@@ -168,6 +170,8 @@ me, Alvaro Kuolas, who maintains raw-files, as
   makes, each after the byte that picks the kind: one for each predictor, of one
   to four components, one with restart markers, one with bits left out, one as
   DNG 1.0 has it and one cut short.
+- `opcode_list/` seeds the `opcode_list` target with three lists: one of two
+  opcodes, the same cut inside the second, and one of none.
 
 The files are generated from the fixtures in
 `src/containers/tiff/tests.rs`, the stubs in
@@ -180,6 +184,7 @@ readers of menu settings, never edited by hand, and a test for each folder
 `the_open_fuzz_seeds_match_the_fixtures`,
 `the_raw_image_fuzz_seeds_match_the_files`,
 `the_lossless_jpeg_fuzz_seeds_match_the_streams`,
+`the_opcode_list_fuzz_seeds_match_the_lists`,
 `the_xmp_fuzz_seeds_match_the_packets`,
 `the_iim_and_photoshop_fuzz_seeds_match_the_blocks`,
 `the_decipher_fuzz_seeds_match_the_records`,

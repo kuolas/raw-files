@@ -2,7 +2,10 @@
 
 //! What reading the raw data of each downloaded DNG sample must give.
 //! `every_dng_samples_raw_data_decodes_or_is_refused_by_name` checks them, and
-//! `every_dng_mosaic_gives_the_active_area_its_file_records` the active areas.
+//! `every_dng_mosaic_gives_the_active_area_its_file_records` the active areas, and
+//! `every_dng_sample_gives_the_opcode_lists_its_file_holds` the opcode lists.
+
+use raw_files::OpcodeStage;
 
 use crate::support::samples::refusals::DNG_OTHER_JPEG;
 use crate::support::samples::{Raw, SampleLinear, SampleMosaic, SampleRaw};
@@ -230,4 +233,29 @@ pub(crate) const ACTIVE_AREAS: &[(&str, Option<[u32; 4]>)] = &[
     ("raspberry-pi-imx477.dng", None),
     ("blackmagic-micro-cinema-camera-lossless.dng", None),
     ("yi-yiac-3-dng-1.0.dng", None),
+];
+
+/// The opcodes of a list as a row states them: the number, the version, the flags
+/// and how many bytes the parameters take.
+type Opcodes = &'static [(u32, [u8; 4], u32, usize)];
+
+/// The opcode lists of every DNG sample that has one, each with its stage: every
+/// other list of the samples that decode is `None`. They are from a walk of each
+/// file written apart from raw-files.
+pub(crate) const OPCODE_LISTS: &[(&str, OpcodeStage, Opcodes)] = &[
+    (
+        "lg-h870.dng",
+        OpcodeStage::Stored,
+        &[(4, [1, 4, 0, 0], 1, 8)],
+    ),
+    (
+        "samsung-galaxy-s23.dng",
+        OpcodeStage::Linearized,
+        &[(9, [1, 3, 0, 0], 1, 80); 4],
+    ),
+    (
+        "sigma-fp-8bit.dng",
+        OpcodeStage::Demosaiced,
+        &[(1, [1, 4, 0, 0], 0, 164), (9, [1, 4, 0, 0], 0, 12_364)],
+    ),
 ];

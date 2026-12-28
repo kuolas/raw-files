@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 14, 2026-12-28
+- Revision: 15, 2026-12-28
 - Issue: #364; linear raw, several frames, the active area and opcode
   lists, for DNG #395
 
@@ -307,14 +307,25 @@ them**: their size, pattern, levels, crop and white balance.
   a DNG's three lists, on `Mosaic`, `LinearRaw` and `Monochrome`. An `Opcode`
   has its number, its name where the specification has one, its version, its
   flags and its bytes. For the opcodes that decoded files hold, its
-  parameters are read too. A list that is cut short says how many are
-  missing. Each list asks for something this image does not do:
-  - the first changes the samples as stored;
+  parameters are read too. Each list asks for something this image does not do:
+  - the first changes the numbers as stored, before the linearization table.
+    The samples of a file with such a table are already past that point;
   - the second works on the samples after the levels. A map of gains there
     would leave `BalancedMosaic` without one clip point for each color;
   - the third works on the demosaiced picture. That is development, and
     [ADR010](adr010-decoding-ends-at-a-linear-image.md) leaves lens
     correction out of raw-files.
+
+  `BalancedMosaic` gives no list, since it is at none of these three points.
+- **A list that is not whole says so.** A list can hold a step the file says not to
+  leave out. One that ends before its last opcode gives those that are whole,
+  and `OpcodeList::missing_opcodes` says how many are not. So does one longer
+  than `Limits::max_value_bytes`, which is read up to that cap. These give no list:
+  - a value too short for the count of its opcodes, since nothing says that one
+    is missing;
+  - a value of another type than the specification's bytes;
+  - a value that runs past the end of the file. Its entry is left out like any
+    other, and `Entries::skipped_entries` counts it.
 - **YCbCr as three planes.** The luma and the two chroma planes are
   given at their stored sizes, with how the chroma is reduced. The
   image's size is the luma's. No sample is filled in, and none is
@@ -405,6 +416,10 @@ Rejected:
 - **The opcode lists as entries alone.** Every program would write the same
   reader for them. One that did not would never learn that a list holds a
   step the file says not to leave out.
+- **An error for an opcode list longer than the cap.** It would cost the
+  samples, for a list that raw-files does not apply.
+- **No list where one is cut short or longer than the cap**, as with other
+  values. A program could not tell it from a file that asks for nothing.
 - **Opcodes applied as part of decoding.** The samples would no longer be
   what the file stores.
 - **A getter of its own for the black level's differences.** A program that

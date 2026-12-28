@@ -47,7 +47,7 @@
 //! `docs/formats/README.md` lists.
 
 mod arw;
-mod dng;
+pub(crate) mod dng;
 mod jpeg;
 mod makernote;
 mod nef;

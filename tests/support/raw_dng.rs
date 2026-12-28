@@ -12,6 +12,8 @@
 //! strips or tiles lie in the file last one first, with a gap between them, so
 //! that a reader that ignores a piece's own offset gives wrong samples.
 
+use raw_files::Opcode;
+
 use super::lossless_jpeg::LosslessJpeg;
 use super::tiff_builder::{IfdId, Order, TiffBuilder};
 
@@ -269,4 +271,19 @@ pub fn samples_of_pieces(samples: &[u16], width: u32, cut: Cut, padding: u16) ->
         }
     }
     pieces
+}
+
+/// The bytes of an opcode list that holds `opcodes`, big-endian in a file of
+/// either byte order (DNG 1.7.1.0, p. 105).
+pub fn opcode_list(opcodes: &[Opcode]) -> Vec<u8> {
+    let number = |number: usize| u32::try_from(number).unwrap().to_be_bytes();
+    let mut bytes = number(opcodes.len()).to_vec();
+    for opcode in opcodes {
+        bytes.extend(opcode.id().to_be_bytes());
+        bytes.extend(opcode.version());
+        bytes.extend(opcode.flags().to_be_bytes());
+        bytes.extend(number(opcode.parameter_bytes().len()));
+        bytes.extend(opcode.parameter_bytes());
+    }
+    bytes
 }

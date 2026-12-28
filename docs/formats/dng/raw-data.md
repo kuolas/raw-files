@@ -384,8 +384,8 @@ image size is the size of the stored image.
 ## 10. Opcode lists
 
 An opcode is a step of processing the file asks a reader to do. There are
-three lists: for the stored samples, for the samples after the levels, and
-for the picture after demosaicing. The lists are big-endian in every file.
+three lists: for the stored numbers, before the linearization table; for the
+samples after the levels; and for the picture after demosaicing. The lists are big-endian in every file.
 Each opcode has a number, a version, flags and its parameters. The lowest
 flag marks one that a reader may leave out. [1] (pp. 58, 59 and 105) **[P]**
 
@@ -405,8 +405,15 @@ out. **[F]**
 - **A gain map of list 2** is four maps, one for each place of a 2 by 2
   tile, on 67 files. Two files of the Sigma fp and fp L have one map for all
   places (7273 and 6949). **[F]**
-- **A list can be broken.** One is too short to hold its count (2155).
-  **[F]**
+- **A list fills its tag.** 195 of the 196 lists end with their last opcode. 39
+  of them hold none. The other is a tag of no bytes, so it does not hold even the
+  count (2155). **[F]**
+- **One file has a first list and a table** (3876), whose table gives every
+  number back as it is. **[F]**
+
+raw-files gives the lists with each opcode's number, version, flags and bytes,
+and does none of the steps. Where a list ends inside an opcode, it says how many
+are missing. No file has such a list.
 
 ## 11. Color
 

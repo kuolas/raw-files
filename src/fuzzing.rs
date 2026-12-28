@@ -21,6 +21,7 @@ use crate::containers::photoshop;
 use crate::containers::tiff::{Block, FieldType, First, Held, Rule, Text, Tree, walk};
 use crate::datetime::DateTime;
 use crate::entries::{Entries, Entry, Value};
+use crate::formats::dng::opcode_lists;
 use crate::formats::raw_decoder::lossless_jpeg::HighestCategory;
 use crate::formats::raw_decoder::lossless_jpeg::rows::{Buffers, Rows};
 use crate::formats::raw_decoder::strips::Strip;
@@ -540,6 +541,40 @@ pub fn raw_image(data: &[u8]) {
     }
     assert!(held * 2 <= RAW_IMAGE_CAP);
     check_damage(image.damage(), held);
+}
+
+/// Reads `data` as an opcode list of a DNG, and checks it against what the docs of
+/// [`OpcodeList`](crate::OpcodeList) promise: the opcodes written again are the
+/// bytes that were read, none of the count is lost, and an opcode is missing only
+/// where the bytes do not hold it.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory.
+pub fn opcode_list(data: &[u8]) {
+    let Some(list) = opcode_lists::parse(data) else {
+        assert!(data.len() < 4);
+        return;
+    };
+    let given = list.opcodes().len() as u64;
+    let count = u32::try_from(given + u64::from(list.missing_opcodes())).unwrap();
+    let mut written = count.to_be_bytes().to_vec();
+    for opcode in list.opcodes() {
+        let parameters = opcode.parameter_bytes();
+        written.extend(opcode.id().to_be_bytes());
+        written.extend(opcode.version());
+        written.extend(opcode.flags().to_be_bytes());
+        written.extend((parameters.len() as u32).to_be_bytes());
+        written.extend(parameters);
+        assert!(opcode.kind().is_none_or(|kind| kind.id() == opcode.id()));
+    }
+    let rest = data.strip_prefix(&written[..]).unwrap();
+    if list.missing_opcodes() > 0
+        && let Some((head, parameters)) = rest.split_first_chunk::<16>()
+    {
+        let [.., a, b, c, d] = *head;
+        assert!((parameters.len() as u64) < u64::from(u32::from_be_bytes([a, b, c, d])));
+    }
+    let _ = format!("{list:?}");
 }
 
 /// Decodes `data` as a lossless JPEG, a row at a time, as the decoder of a DNG's
