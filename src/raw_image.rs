@@ -18,6 +18,7 @@ pub(crate) mod cfa_pattern;
 pub(crate) mod linear_raw;
 pub(crate) mod monochrome;
 pub(crate) mod mosaic;
+pub(crate) mod opcode_list;
 pub(crate) mod plane;
 pub(crate) mod raw_damage;
 pub(crate) mod samples;
@@ -40,7 +41,10 @@ pub(crate) mod ycbcr;
 ///   demosaiced, with its white balanced.
 ///
 /// Only a DNG file gives a `LinearRaw` or a `Monochrome`: they are what its
-/// specification calls linear raw.
+/// specification calls linear raw. A DNG can also ask a reader for further steps
+/// of processing, such as evening out shading. raw-files does none of them, and
+/// the `opcode_list` of each kind but `YCbCr` gives them
+/// ([`Mosaic::opcode_list`]).
 ///
 /// `RawImage` is `#[non_exhaustive]`, so match on it with a wildcard arm.
 /// What a caller needs before it reads a sample is also a method here: the

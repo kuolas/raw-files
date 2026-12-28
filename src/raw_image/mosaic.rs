@@ -2,10 +2,11 @@
 
 //! The samples behind a color filter array, with what develops them.
 
+use super::opcode_list::OpcodeLists;
 use super::{check_gains, check_rectangle, check_white_level};
 use crate::{
-    BalancedMosaic, BlackLevels, CfaLayout, CfaPattern, Limits, RawDamage, Rectangle, Samples,
-    Size, ValueError, WhiteBalanceGains,
+    BalancedMosaic, BlackLevels, CfaLayout, CfaPattern, Limits, OpcodeList, OpcodeStage, RawDamage,
+    Rectangle, Samples, Size, ValueError, WhiteBalanceGains,
 };
 
 /// A raw image behind a color filter array: one sample a place, each of one
@@ -36,6 +37,10 @@ use crate::{
 /// [notes on measured levels](https://github.com/kuolas/raw-files/blob/master/docs/formats/measured-levels.md)
 /// list them. That of a DNG is the default that its specification gives. The
 /// recorded one is then `None`.
+///
+/// **What is left to do.** A DNG can ask a reader for further steps of
+/// processing, which [`opcode_list`](Self::opcode_list) gives. raw-files does
+/// none of them.
 ///
 /// Its size, samples, depth and pattern are given to [`new`](Self::new),
 /// which checks them against each other. The rest is optional, and set by a
@@ -97,6 +102,7 @@ pub struct Mosaic {
     white_level: Option<f32>,
     recorded_white_level: Option<f32>,
     white_balance_gains: Option<WhiteBalanceGains>,
+    opcode_lists: OpcodeLists,
     damage: Option<RawDamage>,
 }
 
@@ -135,6 +141,7 @@ impl Mosaic {
             white_level: None,
             recorded_white_level: None,
             white_balance_gains: None,
+            opcode_lists: OpcodeLists::default(),
             damage: None,
         })
     }
@@ -277,6 +284,25 @@ impl Mosaic {
         self.white_balance_gains
     }
 
+    /// The steps of processing that the file asks a reader to do at `stage`, none
+    /// of which raw-files does. Only a DNG records them.
+    ///
+    /// `None` when the file records no list for it. It is also `None` for a list
+    /// that cannot be read:
+    ///
+    /// - One in a type that is not bytes, or too short to say how many steps it
+    ///   has. The file's [`Entries`](crate::Entries) still have its entry.
+    /// - One that runs past the end of the file. It has no entry, and nothing names
+    ///   it. [`Entries::skipped_entries`](crate::Entries::skipped_entries) says how
+    ///   many entries of a directory were lost, this one among them.
+    ///
+    /// Places and areas in the parameters of an opcode are as the file records
+    /// them.
+    #[must_use]
+    pub fn opcode_list(&self, stage: OpcodeStage) -> Option<&OpcodeList> {
+        self.opcode_lists.get(stage)
+    }
+
     /// The damage that decoding met, or `None` when it met none.
     /// [`RawDamage`] says what damage cannot be told.
     #[must_use]
@@ -300,6 +326,15 @@ impl Mosaic {
     /// many files, and no black one for some. A program that does sets them
     /// first, with [`set_black_levels`](Self::set_black_levels) and
     /// [`set_white_level`](Self::set_white_level).
+    ///
+    /// The steps of [`opcode_list`](Self::opcode_list) are not done, and the
+    /// balanced mosaic does not give them:
+    ///
+    /// - Those of [`Stored`](OpcodeStage::Stored) come before the levels. A program
+    ///   does them first, and balances a mosaic of the samples they give.
+    /// - Those of [`Linearized`](OpcodeStage::Linearized) come after the levels and
+    ///   before the gains. A program that does them scales the samples itself.
+    /// - Those of [`Demosaiced`](OpcodeStage::Demosaiced) come later.
     ///
     /// The balanced samples take 4 bytes each, beside the mosaic's own. They
     /// are held to [`Limits::max_raw_image_bytes`] of `limits`: pass those
@@ -458,6 +493,12 @@ impl Mosaic {
         check_gains(&gains, self.pattern.colors())?;
         self.white_balance_gains = Some(gains);
         Ok(())
+    }
+
+    /// Sets the steps of processing that a reader is to do at `stage`, in place of
+    /// those set before.
+    pub fn set_opcode_list(&mut self, stage: OpcodeStage, list: OpcodeList) {
+        self.opcode_lists.set(stage, list);
     }
 
     /// Sets the damage that decoding met.

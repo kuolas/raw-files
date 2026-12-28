@@ -124,6 +124,9 @@
 //! - **The image includes the border around the picture.** Its size is
 //!   [`Metadata::raw_size`], and [`RawImage::default_crop`] says where the
 //!   picture lies in it.
+//! - **A DNG can ask for further steps of processing**, such as evening out
+//!   shading, and say which may be left out. raw-files does none of them. [`Mosaic::opcode_list`] and
+//!   its like on the other kinds give each [`OpcodeList`].
 //! - **A damaged file can still give an image.** [`RawImage::damage`] says
 //!   how many samples the decoder knows to be lost. [`RawDamage`] says what
 //!   damage cannot be told.
@@ -748,6 +751,7 @@ pub use raw_image::cfa_pattern::{CfaColor, CfaPattern};
 pub use raw_image::linear_raw::LinearRaw;
 pub use raw_image::monochrome::Monochrome;
 pub use raw_image::mosaic::Mosaic;
+pub use raw_image::opcode_list::{Opcode, OpcodeKind, OpcodeList, OpcodeStage};
 pub use raw_image::plane::Plane;
 pub use raw_image::raw_damage::RawDamage;
 pub use raw_image::samples::Samples;

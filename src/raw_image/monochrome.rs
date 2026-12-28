@@ -3,8 +3,11 @@
 //! A raw image of a sensor with no color filter: one sample a pixel, of light
 //! of every color.
 
+use super::opcode_list::OpcodeLists;
 use super::{check_rectangle, check_white_level};
-use crate::{BlackLevels, RawDamage, Rectangle, Samples, Size, ValueError};
+use crate::{
+    BlackLevels, OpcodeList, OpcodeStage, RawDamage, Rectangle, Samples, Size, ValueError,
+};
 
 /// A raw image with one sample a pixel and no color filter, with what a
 /// program needs to develop it.
@@ -24,6 +27,8 @@ use crate::{BlackLevels, RawDamage, Rectangle, Samples, Size, ValueError};
 /// - **The levels** come in pairs: the ones to develop with, on the samples'
 ///   own scale, and the ones the file records. Setting one of a pair does not
 ///   set the other.
+/// - **What is left to do** is in [`opcode_list`](Self::opcode_list), the steps
+///   of processing that a DNG can ask a reader for. raw-files does none of them.
 ///
 /// Its size, samples and depth are given to [`new`](Self::new), which checks
 /// them against each other. The rest is optional, and set by a `set_…` method
@@ -72,6 +77,7 @@ pub struct Monochrome {
     recorded_black_levels: Option<Box<BlackLevels>>,
     white_level: Option<f32>,
     recorded_white_level: Option<f32>,
+    opcode_lists: OpcodeLists,
     damage: Option<RawDamage>,
 }
 
@@ -102,6 +108,7 @@ impl Monochrome {
             recorded_black_levels: None,
             white_level: None,
             recorded_white_level: None,
+            opcode_lists: OpcodeLists::default(),
             damage: None,
         })
     }
@@ -180,6 +187,25 @@ impl Monochrome {
         self.recorded_white_level
     }
 
+    /// The steps of processing that the file asks a reader to do at `stage`, none
+    /// of which raw-files does. Only a DNG records them.
+    ///
+    /// `None` when the file records no list for it. It is also `None` for a list
+    /// that cannot be read:
+    ///
+    /// - One in a type that is not bytes, or too short to say how many steps it
+    ///   has. The file's [`Entries`](crate::Entries) still have its entry.
+    /// - One that runs past the end of the file. It has no entry, and nothing names
+    ///   it. [`Entries::skipped_entries`](crate::Entries::skipped_entries) says how
+    ///   many entries of a directory were lost, this one among them.
+    ///
+    /// Places and areas in the parameters of an opcode are as the file records
+    /// them.
+    #[must_use]
+    pub fn opcode_list(&self, stage: OpcodeStage) -> Option<&OpcodeList> {
+        self.opcode_lists.get(stage)
+    }
+
     /// The damage that decoding met, or `None` when it met none.
     /// [`RawDamage`] says what damage cannot be told.
     #[must_use]
@@ -249,6 +275,12 @@ impl Monochrome {
         check_white_level(level)?;
         self.recorded_white_level = Some(level);
         Ok(())
+    }
+
+    /// Sets the steps of processing that a reader is to do at `stage`, in place of
+    /// those set before.
+    pub fn set_opcode_list(&mut self, stage: OpcodeStage, list: OpcodeList) {
+        self.opcode_lists.set(stage, list);
     }
 
     /// Sets the damage that decoding met.
