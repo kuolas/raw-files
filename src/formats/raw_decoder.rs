@@ -27,7 +27,7 @@
 //! - [`nef::raw_pattern`] puts right the pattern of the two bodies whose tag is
 //!   wrong.
 //! - [`Maker::set_levels`] adds the levels and the gains a file records to
-//!   its mosaic, whichever decoder gave it, and a DNG's active area and layout.
+//!   its image, whichever decoder gave it, and a DNG's active area and layout.
 //!   [`gains`] turns recorded numbers into gains, for every maker. Then [`MeasuredLevels`] adds the levels
 //!   raw-files measured, where the file records none, and `read` adds the
 //!   picture's place.
@@ -78,7 +78,6 @@ use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::raw_frame::RawFrame;
 use crate::raw_image::RawImage;
-use crate::raw_image::mosaic::Mosaic;
 use crate::raw_image::raw_damage::RawDamage;
 use crate::value_error::ValueError;
 
@@ -214,11 +213,11 @@ impl Maker {
         }
     }
 
-    /// Sets the levels and the gains that the file of `mosaic`, the raw data
-    /// `raw` describes, records, read from `src` within `limits`. `model` is the
-    /// camera's Model, and `curve` the one that gave the samples, if one did. A
-    /// MakerNote or an encrypted directory that cannot be read costs the values,
-    /// not the image.
+    /// Sets the levels and the gains that the file of `image`, the raw data
+    /// `raw` describes, records, read from `src` within `limits`. Those of NEF and
+    /// ARW files are for a mosaic alone. `model` is the camera's Model, and
+    /// `curve` the one that gave the samples, if one did. A MakerNote or an
+    /// encrypted directory that cannot be read costs the values, not the image.
     ///
     /// # Errors
     ///
@@ -230,28 +229,31 @@ impl Maker {
         model: Option<&str>,
         curve: Option<&AppliedCurve>,
         limits: &Limits,
-        mosaic: &mut Mosaic,
+        image: &mut RawImage,
     ) -> Result<()> {
-        match self {
-            Self::Nikon {
-                makernote: Lookup::Found(makernote),
-                key,
-            } => makernote.set_levels(src, *key, model, mosaic),
-            Self::Nikon { .. } => Ok(()),
-            Self::Dng { first, .. } => {
+        match (self, image) {
+            (
+                Self::Nikon {
+                    makernote: Lookup::Found(makernote),
+                    key,
+                },
+                RawImage::Mosaic(mosaic),
+            ) => makernote.set_levels(src, *key, model, mosaic),
+            (Self::Dng { first, .. }, image) => {
                 let table = match curve {
                     Some(AppliedCurve::Dng(table)) => Some(table),
                     _ => None,
                 };
-                dng::raw_levels::set_levels(src, raw, first, table, mosaic)
+                dng::raw_levels::set_levels(src, raw, first, table, image)
             }
-            Self::Sony { encrypted } => {
+            (Self::Sony { encrypted }, RawImage::Mosaic(mosaic)) => {
                 let curve = match curve {
                     Some(AppliedCurve::Sony(curve)) => Some(&**curve),
                     _ => None,
                 };
                 arw::raw_levels::set_levels(src, &raw.ifd, *encrypted, curve, limits, mosaic)
             }
+            (Self::Nikon { .. } | Self::Sony { .. }, _) => Ok(()),
         }
     }
 
@@ -596,16 +598,14 @@ impl RawDirectories {
             }
             refused => return Err(unsupported(refused.name())),
         };
-        if let RawImage::Mosaic(mosaic) = &mut image {
-            let (model, curve) = (self.model.as_deref(), curve.as_ref());
-            if let Maker::Nikon { .. } = &self.maker
-                && let Some(pattern) = nef::raw_pattern::of_samples(model, mosaic.pattern())
-            {
-                mosaic.set_pattern(pattern);
-            }
-            self.maker
-                .set_levels(src, raw, model, curve, limits, mosaic)?;
+        let model = self.model.as_deref();
+        if let (Maker::Nikon { .. }, RawImage::Mosaic(mosaic)) = (&self.maker, &mut image)
+            && let Some(pattern) = nef::raw_pattern::of_samples(model, mosaic.pattern())
+        {
+            mosaic.set_pattern(pattern);
         }
+        self.maker
+            .set_levels(src, raw, model, curve.as_ref(), limits, &mut image)?;
         Ok(image)
     }
 }
