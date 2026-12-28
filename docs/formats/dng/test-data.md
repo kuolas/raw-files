@@ -48,7 +48,8 @@ written apart from raw-files. A small file built in code,
 [`tests/support/dng.rs`](../../../tests/support/dng.rs), has the layout of a
 converted one. [`tests/support/raw_dng.rs`](../../../tests/support/raw_dng.rs)
 builds files whose raw data is lossless JPEG of any shape or uncompressed samples
-of any depth, in strips or tiles, as a mosaic or as linear raw.
+of any depth, in strips or tiles, as a mosaic or as linear raw. It can store the
+samples in every order that the specification has.
 
 The hashes of the samples in the rows are of what LibRaw 0.22.3 gives, run on
 each file by hand. That of 6734 is of the same samples, with those above 12 bits
@@ -62,6 +63,8 @@ alone:
   raw in another order than red, green and blue;
 - a staggered layout;
 - an opcode list that ends inside an opcode;
+- rows or columns in interleaved fields, the pixels of a tile in blocks, or a plane
+  for each color;
 - uncompressed samples of 9, 11, 13 or 15 bits, or rows whose bits do not fill
   whole bytes.
 

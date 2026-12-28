@@ -7,27 +7,31 @@
 //! [`decode`] gives the image, of the kind that its [`DngLayout`] names. [`jpeg`]
 //! gives the samples of pieces that are lossless JPEG, and [`uncompressed`] those
 //! of pieces that are not compressed. [`curve`] is the table that turns the
-//! stored numbers into samples.
+//! stored numbers into samples. [`places`] puts each sample in its place.
 //!
-//! The three samples of a pixel of linear raw lie together, so a row of pixels
-//! is a row of three times as many samples. Everything here counts samples and
-//! not pixels, and a mosaic, which has one a place, is read in the same way.
+//! In every measured file, the three samples of a pixel of linear raw lie
+//! together, so a row of pixels is a row of three times as many samples.
+//! Everything here counts samples and not pixels, and a mosaic, which has one a
+//! place, is read in the same way. So is a plane of linear raw that holds one
+//! color.
 //!
-//! A piece is one strip or one tile. Its samples are in rows from the top.
-//! Tiles are of any size, all the same. Those at the right and at the bottom
-//! reach past the image, and what they hold there is no part of it. Strips are
-//! as wide as the image, and the last holds the rows that are left.
+//! A piece is one strip or one tile. Tiles are of any size, all the same. Those at
+//! the right and at the bottom reach past the image, and what they hold there is no
+//! part of it. Strips are as wide as the image, and the last holds the rows that
+//! are left.
 
 pub(in crate::formats) mod curve;
 pub(super) mod jpeg;
+pub(in crate::formats) mod places;
 pub(super) mod uncompressed;
 
 use std::io::{Read, Seek};
 
 use self::curve::Curve;
+use self::places::{Arrangement, Fields, Order, Part, Places};
 use super::lossless_jpeg::HighestCategory;
 use super::strips::{Strip, Strips};
-use super::{RawDirectory, contradiction, pattern, rules};
+use super::{Layout, RawDirectory, contradiction, pattern, rules, unsupported};
 use crate::containers::tiff::tags::{ROWS_PER_STRIP, TILE_OFFSETS};
 use crate::error::{Error, Result};
 use crate::geometry::Size;
@@ -48,6 +52,7 @@ pub(in crate::formats) struct DngLayout {
     pub(in crate::formats) coding: Coding,
     /// BitsPerSample, 8 to 16.
     pub(in crate::formats) bits: u32,
+    pub(in crate::formats) order: Order,
 }
 
 /// What the samples of a DNG are.
@@ -95,7 +100,7 @@ struct Decoded {
 /// # Errors
 ///
 /// - `Unsupported` as for [`pattern::read_dng`], [`pattern::colors_of_planes`],
-///   [`jpeg::decode`] and [`uncompressed::decode`];
+///   [`Pieces::read`], [`jpeg::decode`] and [`uncompressed::decode`];
 /// - `Malformed` as for those, [`Curve::read`] and [`Pieces::read`];
 /// - `LimitExceeded`, before their memory is allocated, when the samples would
 ///   take more than [`Limits::max_raw_image_bytes`], and as for
@@ -118,7 +123,7 @@ pub(super) fn decode<R: Read + Seek>(
         Filters::Pattern(_) | Filters::None => 1,
     };
     let curve = Curve::read(src, &raw.ifd)?;
-    let pieces = Pieces::read(src, raw, per_pixel)?;
+    let pieces = Pieces::read(src, raw, per_pixel, layout.order)?;
     let Decoded {
         samples,
         bits,
@@ -160,8 +165,8 @@ pub(super) fn decode<R: Read + Seek>(
     Ok((image, curve))
 }
 
-/// The strips or tiles of raw data, in rows from the top. There are as many as
-/// its width and height take.
+/// The strips or tiles of raw data, in rows from the top, those of one plane after
+/// those of another. There are as many as its width and height take.
 #[derive(Debug)]
 struct Pieces {
     strips: Strips,
@@ -169,30 +174,27 @@ struct Pieces {
     piece: Size,
     /// Whether they are tiles, each of which is whole.
     tiled: bool,
-    /// The size of the image, in samples: a row has those of all its pixels.
-    image: Size,
+    /// How their samples lie in the image.
+    arrangement: Arrangement,
 }
 
-/// One strip or one tile, and its place in the image.
+/// One strip or one tile.
 #[derive(Clone, Copy, Debug)]
 struct Piece {
     /// Where its bytes are.
     bytes: Strip,
-    /// Its first column and its first row in the image.
-    left: u32,
-    top: u32,
-    /// How many samples it stores across and down, those past the image
-    /// included.
-    size: Size,
+    /// Where it lies, and how many samples it stores.
+    part: Part,
 }
 
 impl Pieces {
     /// The pieces of the raw data `raw` describes, which has `per_pixel` samples
-    /// at each of its pixels. They are tiles when the directory has TileOffsets,
-    /// and strips else.
+    /// at each of its pixels, stored in `order`. They are tiles when the directory
+    /// has TileOffsets, and strips else.
     ///
     /// # Errors
     ///
+    /// - `Unsupported` as for [`block`];
     /// - `Malformed` when the directory does not give the size of a tile, or
     ///   gives an empty tile or strip; when there are not as many pieces as the
     ///   width and height take; and as for [`Strips::read`] and [`Strips::check_overlap`];
@@ -203,10 +205,11 @@ impl Pieces {
         src: &mut Source<R>,
         raw: &RawDirectory,
         per_pixel: u32,
+        order: Order,
     ) -> Result<Self> {
         let malformed = |message| Error::malformed(message, raw.ifd.offset());
-        let in_samples = |pixels: Size| -> Result<Size> {
-            let width = pixels.width.checked_mul(per_pixel).ok_or_else(|| {
+        let in_samples = |pixels: Size, each: u32| -> Result<Size> {
+            let width = pixels.width.checked_mul(each).ok_or_else(|| {
                 Error::limit(
                     "a row of the raw data has more samples than raw-files counts",
                     raw.ifd.offset(),
@@ -241,17 +244,31 @@ impl Pieces {
             width: image.width.div_ceil(piece.width),
             height: image.height.div_ceil(piece.height),
         };
-        if strips.iter().count() as u64 != grid.area() {
+        let planes = if order.in_planes { per_pixel } else { 1 };
+        // Compared as `u128`, since three planes of the largest grid overflow a
+        // `u64`.
+        if strips.iter().count() as u128 != u128::from(grid.area()) * u128::from(planes) {
             return Err(malformed(
                 "the raw data has not as many strips or tiles as its width and height take",
             ));
         }
         strips.check_overlap(src, raw)?;
+        // So a `u32` counts the samples of a row, and a `u64` those of the image.
+        in_samples(image, per_pixel)?;
+        let together = per_pixel / planes;
+        let block = in_samples(block(piece, tiled, order.block)?, together)?;
+        let fields = |factor, side| Fields { factor, side };
         Ok(Self {
             strips,
-            piece: in_samples(piece)?,
+            piece: in_samples(piece, together)?,
             tiled,
-            image: in_samples(image)?,
+            arrangement: Arrangement {
+                rows: fields(order.row_fields, image.height),
+                columns: fields(order.column_fields, image.width),
+                per_pixel,
+                together,
+                block,
+            },
         })
     }
 
@@ -271,28 +288,40 @@ impl Pieces {
         Ok(())
     }
 
-    /// The pieces, in rows from the top.
+    /// The pieces, in rows from the top, plane after plane.
     fn iter(&self) -> impl Iterator<Item = Piece> {
-        let across = self.image.width.div_ceil(self.piece.width);
+        let plane = self.arrangement.plane();
+        let across = plane.width.div_ceil(self.piece.width);
+        // No more than there are pieces, whose count was checked.
+        let of_a_plane = across * plane.height.div_ceil(self.piece.height);
         (0_u32..).zip(self.strips.iter()).map(move |(at, bytes)| {
-            // Both lie inside the image, since the count of pieces was
-            // checked.
+            let (number, at) = (at / of_a_plane, at % of_a_plane);
+            // Both lie inside the plane, for the same reason.
             let top = at / across * self.piece.height;
             let height = if self.tiled {
                 self.piece.height
             } else {
-                self.piece.height.min(self.image.height - top)
+                self.piece.height.min(plane.height - top)
             };
             Piece {
                 bytes,
-                left: at % across * self.piece.width,
-                top,
-                size: Size {
-                    width: self.piece.width,
-                    height,
+                part: Part {
+                    plane: number,
+                    left: at % across * self.piece.width,
+                    top,
+                    size: Size {
+                        width: self.piece.width,
+                        height,
+                    },
                 },
             }
         })
+    }
+
+    /// The places of the samples of `piece` in `image`, the samples of the whole
+    /// image in rows.
+    fn places<'a>(&self, piece: &Piece, image: &'a mut [u16]) -> Places<'a> {
+        Places::new(image, self.arrangement, piece.part)
     }
 
     /// Where the first piece is.
@@ -301,91 +330,28 @@ impl Pieces {
     }
 }
 
-impl Piece {
-    /// How many samples it stores, those past the image included.
-    fn stored(&self) -> u64 {
-        self.size.area()
+/// The size in pixels of the blocks that each strip or tile stores one after the
+/// other, for raw data whose pieces have `piece` pixels. They are tiles if `tiled`,
+/// and SubTileBlockSize gives `recorded`, if it asks for blocks. Without them, a row
+/// of a piece is a block.
+///
+/// The specification speaks of the pixels of a tile, and names strips where it means
+/// them too. It has blocks of one size, and does not say what becomes of one that
+/// reaches past its tile. Any answer would be a guess, which could give a wrong image
+/// without a word.
+///
+/// # Errors
+///
+/// `Unsupported` when the pieces are strips, and when the sides of a block do not
+/// divide those of a tile.
+fn block(piece: Size, tiled: bool, recorded: Option<Size>) -> Result<Size> {
+    let Some(block) = recorded else {
+        return Ok(Size { height: 1, ..piece });
+    };
+    let divides =
+        piece.width.is_multiple_of(block.width) && piece.height.is_multiple_of(block.height);
+    if !tiled || !divides {
+        return Err(unsupported(Layout::DngBlocks.name()));
     }
-
-    /// The places of its samples in `image`, the samples of the whole image in
-    /// rows of `width` samples.
-    fn places<'a>(&self, image: &'a mut [u16], width: usize) -> Places<'a> {
-        let [left, top, columns, rows] =
-            [self.left, self.top, self.size.width, self.size.height].map(|side| side as usize);
-        // The piece starts inside the image.
-        let below = &mut image[top * width..];
-        let rows = rows.min(below.len() / width);
-        Places {
-            rows: &mut below[..rows * width],
-            width,
-            left,
-            columns,
-            seen: columns.min(width - left),
-            row: 0,
-            column: 0,
-        }
-    }
-}
-
-/// The part of the image that a piece fills, which takes its samples in the
-/// order the piece stores them.
-#[derive(Debug)]
-struct Places<'a> {
-    /// The image's rows that the piece reaches, all of their width.
-    rows: &'a mut [u16],
-    width: usize,
-    /// The piece's first column in the image.
-    left: usize,
-    /// How many columns the piece stores, and how many of them the image has.
-    columns: usize,
-    seen: usize,
-    /// The row and the column in the piece of the next sample. The row is never
-    /// past the first that the image does not have. A count of the samples could
-    /// pass a `usize` of 32 bits, since a tile can be far wider than the image.
-    row: usize,
-    column: usize,
-}
-
-impl Places<'_> {
-    /// How many of the image's samples the piece holds.
-    fn in_image(&self) -> u64 {
-        (self.rows.len() / self.width * self.seen) as u64
-    }
-
-    /// Whether every sample of the image was put in its place, so that only
-    /// ones past the image are left.
-    fn are_filled(&self) -> bool {
-        self.missing() == 0
-    }
-
-    /// How many samples of the image are not in their places yet.
-    fn missing(&self) -> u64 {
-        let put = self.row * self.seen + self.column.min(self.seen);
-        self.in_image().saturating_sub(put as u64)
-    }
-
-    /// Puts `samples`, the piece's next ones, in their places, as `value` gives
-    /// each from its number in `samples` and its value there. It is not called
-    /// for a sample past the image.
-    fn put(&mut self, samples: &[u16], mut value: impl FnMut(usize, u16) -> u16) {
-        let mut taken = 0;
-        while taken < samples.len() {
-            let run = (self.columns - self.column).min(samples.len() - taken);
-            let start = self.row * self.width + self.left;
-            let Some(places) = self.rows.get_mut(start..start + self.seen) else {
-                return;
-            };
-            let places = places.get_mut(self.column..).unwrap_or_default();
-            let part = &samples[taken..taken + run];
-            for ((at, &sample), place) in (taken..).zip(part).zip(places) {
-                *place = value(at, sample);
-            }
-            taken += run;
-            self.column += run;
-            if self.column == self.columns {
-                self.row += 1;
-                self.column = 0;
-            }
-        }
-    }
+    Ok(block)
 }

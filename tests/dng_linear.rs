@@ -502,11 +502,7 @@ fn linear_raw_that_is_not_known_is_refused_by_its_name() {
     assert_eq!(short(SAMPLE_FORMAT, &[3; 3]), floating);
     let depth = named("a DNG's, of a depth other than 8 to 16 bits");
     assert_eq!(short(BITS_PER_SAMPLE, &[32; 3]), depth);
-    let planes = named("a DNG's, with each color in a plane of its own");
-    assert_eq!(short(PLANAR_CONFIGURATION, &[2]), planes);
     assert_eq!(short(PLANAR_CONFIGURATION, &[3]), unknown);
-    let reordered = named("a DNG's, in interleaved rows, columns or blocks");
-    assert_eq!(short(0xC71F, &[2]), reordered);
     // What is written out where it changes nothing. There is no pattern whose
     // places could lie in another way.
     let plain = linear(&dng.build_with(|builder, ifd| {

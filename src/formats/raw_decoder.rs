@@ -813,10 +813,9 @@ pub(super) enum Layout {
     /// A DNG's mosaic or linear raw, uncompressed or as JPEG that should be
     /// lossless.
     Dng(DngLayout),
-    /// A DNG's samples whose rows, columns or blocks are stored in another order.
-    DngReordered,
-    /// A DNG's linear raw with the samples of each color in a plane of their own.
-    DngPlanes,
+    /// A DNG's samples in blocks (SubTileBlockSize), where the specification does
+    /// not say how those lie.
+    DngBlocks,
     /// JPEG with loss, in a DNG that names it so.
     DngLossyJpeg,
     /// JPEG XL, in a DNG.
@@ -858,8 +857,7 @@ impl Layout {
             Self::SonyBlocks => "compressed in Sony's blocks of 16 samples",
             Self::SonyArw1 => "compressed as in the first ARW files",
             Self::Dng(_) => "a DNG's, of whole numbers without loss",
-            Self::DngReordered => "a DNG's, in interleaved rows, columns or blocks",
-            Self::DngPlanes => "a DNG's, with each color in a plane of its own",
+            Self::DngBlocks => "a DNG's, in blocks that its specification does not describe",
             Self::DngLossyJpeg => "a DNG's, compressed as JPEG with loss",
             Self::DngJpegXl => "a DNG's, compressed as JPEG XL",
             Self::DngFloatingPoint => "a DNG's, in floating-point numbers",

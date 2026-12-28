@@ -44,6 +44,11 @@ does. An entry that can break a caller opens with **Breaking:**.
     Leica's and Pentax's monochrome cameras write it.
   - A few phones write samples above the depth that the file states. Each is
     limited to it, and `RawImage::damage` counts them.
+  - Samples stored in another order come back in rows: rows or columns in
+    interleaved fields (RowInterleaveFactor, ColumnInterleaveFactor), the pixels of
+    a tile in blocks (SubTileBlockSize), and a plane for each color. No measured
+    file has any of these, so they are checked on built files alone. Blocks that
+    the specification does not describe are refused.
   - The samples are those of the file's LinearizationTable, where it has one.
     `Mosaic::bit_depth` is theirs, and can be below or above
     `CameraSettings::raw_bit_depth`.

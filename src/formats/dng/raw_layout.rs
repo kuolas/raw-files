@@ -14,9 +14,10 @@ use super::{JPEG, LOSSY_JPEG};
 use crate::containers::tiff::{FieldType, Held, Ifd, Rule, tags};
 use crate::error::Result;
 use crate::formats::preview_finder::{CFA, LINEAR_RAW};
+use crate::formats::raw_decoder::dng_pieces::places::Order;
 use crate::formats::raw_decoder::dng_pieces::{Coding, DngLayout, Kind};
 use crate::formats::raw_decoder::{Layout, RawDirectory, UNCOMPRESSED, rules};
-use crate::geometry::Point;
+use crate::geometry::{Point, Size};
 use crate::io::Source;
 use crate::raw_image::cfa_layout::CfaLayout;
 
@@ -48,8 +49,8 @@ const PLANAR_CONFIGURATION: Held<[u32; 1]> = Held::new(tags::PLANAR_CONFIGURATIO
 const TOGETHER: u32 = 1;
 const IN_PLANES: u32 = 2;
 
-/// The tags that put the samples in another order than row by row. Every one is 1
-/// where it does not, and where it is missing.
+/// The tags that put the samples in another order than row by row ([`Order`]).
+/// Every one is 1 where it does not, and where it is missing.
 const ROW_INTERLEAVE_FACTOR: Held<[u32; 1]> = Held::new(tags::ROW_INTERLEAVE_FACTOR, NUMBER);
 const COLUMN_INTERLEAVE_FACTOR: Held<[u32; 1]> = Held::new(tags::COLUMN_INTERLEAVE_FACTOR, NUMBER);
 const SUB_TILE_BLOCK_SIZE: Rule<[u32; 2]> = Rule::new(tags::SUB_TILE_BLOCK_SIZE, NUMBER);
@@ -110,28 +111,44 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
         (Some(LINEAR_RAW), Some(3)) => Kind::LinearRaw,
         _ => return Ok(Layout::Unknown),
     };
-    let interleaved = [ROW_INTERLEAVE_FACTOR, COLUMN_INTERLEAVE_FACTOR]
-        .into_iter()
-        .any(|factor| number(factor) != Some(1));
-    let in_blocks = records(SUB_TILE_BLOCK_SIZE.tag())
-        && raw.ifd.get(src, SUB_TILE_BLOCK_SIZE)? != Some([1, 1]);
-    if interleaved || in_blocks {
-        return Ok(Layout::DngReordered);
+    // From any corner: a number that names no layout names none.
+    if kind == Kind::Mosaic && cfa_layout(&raw.ifd, Point { x: 0, y: 0 }).is_none() {
+        return Ok(Layout::Unknown);
     }
-    match kind {
-        // From any corner: a number that names no layout names none.
-        Kind::Mosaic if cfa_layout(&raw.ifd, Point { x: 0, y: 0 }).is_none() => {
-            return Ok(Layout::Unknown);
-        }
+    let in_planes = match (kind, number(PLANAR_CONFIGURATION)) {
         // One plane is the same in either configuration.
-        Kind::LinearRaw => match number(PLANAR_CONFIGURATION) {
-            Some(TOGETHER) => {}
-            Some(IN_PLANES) => return Ok(Layout::DngPlanes),
-            _ => return Ok(Layout::Unknown),
-        },
-        _ => {}
-    }
-    Ok(Layout::Dng(DngLayout { kind, coding, bits }))
+        (Kind::Mosaic | Kind::Monochrome, _) | (_, Some(TOGETHER)) => false,
+        (Kind::LinearRaw, Some(IN_PLANES)) => true,
+        _ => return Ok(Layout::Unknown),
+    };
+    let [height, width] = if records(SUB_TILE_BLOCK_SIZE.tag()) {
+        let sides = raw.ifd.get(src, SUB_TILE_BLOCK_SIZE)?;
+        // Zero is no size, as for a tag that cannot be read.
+        sides.unwrap_or_default()
+    } else {
+        [1, 1]
+    };
+    let block = Size { width, height };
+    let fields = |factor| number(factor).filter(|&fields| fields > 0);
+    let (Some(row_fields), Some(column_fields), 1..) = (
+        fields(ROW_INTERLEAVE_FACTOR),
+        fields(COLUMN_INTERLEAVE_FACTOR),
+        block.area(),
+    ) else {
+        return Ok(Layout::Unknown);
+    };
+    let order = Order {
+        row_fields,
+        column_fields,
+        block: Some(block).filter(|block| block.area() > 1),
+        in_planes,
+    };
+    Ok(Layout::Dng(DngLayout {
+        kind,
+        coding,
+        bits,
+        order,
+    }))
 }
 
 /// BitsPerSample of `raw`, when it gives the same number of bits for each sample

@@ -16,6 +16,7 @@ use super::super::lossless_jpeg::rows::{Buffers, Rows};
 use super::super::lossless_jpeg::{HighestCategory, Refusal};
 use super::super::{Damage, RawDirectory, sample_buffer, unsupported};
 use super::curve::Curve;
+use super::places::Places;
 use super::{Decoded, Piece, Pieces};
 use crate::error::{Error, Result};
 use crate::io::Source;
@@ -74,13 +75,14 @@ pub(super) fn decode<R: Read + Seek>(
     }
     // No code is shorter than a bit. So the samples take at most 16 bytes of
     // memory for each byte of the file, whatever the directory says.
-    let count = pieces.image.area();
+    let count = pieces.arrangement.image().area();
     pieces.check_bytes(raw, count.div_ceil(8))?;
     let mut samples = sample_buffer(count, limits, pieces.first().offset)?;
     // The buffer has room for them all. What is not decoded stays zero.
     samples.resize(count as usize, 0);
     for piece in pieces.iter() {
-        decoder.decode(src, &piece, &mut samples, pieces.image.width as usize)?;
+        let places = pieces.places(&piece, &mut samples);
+        decoder.decode(src, &piece, places)?;
     }
     Ok(Decoded {
         samples,
@@ -106,8 +108,7 @@ fn another_kind() -> Error {
 }
 
 impl Decoder<'_> {
-    /// Decodes `piece` from `src` into its places in `image`, whose rows are
-    /// `width` samples long.
+    /// Decodes `piece` from `src` into its `places`.
     ///
     /// # Errors
     ///
@@ -116,22 +117,20 @@ impl Decoder<'_> {
         &mut self,
         src: &mut Source<R>,
         piece: &Piece,
-        image: &mut [u16],
-        width: usize,
+        mut places: Places<'_>,
     ) -> Result<()> {
         let start = piece.bytes.offset;
-        let mut places = piece.places(image, width);
         let mut rows = match Rows::read(src, piece.bytes, self.highest, &mut self.buffers)? {
             Ok(rows) => rows,
             Err(Refusal::AnotherKind) => return Err(another_kind()),
             Err(Refusal::Broken(at)) => {
-                self.damage.missing(places.in_image(), start + at as u64);
+                self.damage.missing(places.missing(), start + at as u64);
                 return Ok(());
             }
         };
         let header = rows.header();
         let area = u64::from(header.width) * u64::from(header.height);
-        if area * header.components.len() as u64 != piece.stored() {
+        if area * header.components.len() as u64 != piece.part.size.area() {
             return Err(Error::malformed(
                 "a JPEG of the raw data holds another number of samples than its strip or tile",
                 start,

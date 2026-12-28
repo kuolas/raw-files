@@ -584,23 +584,19 @@ fn another_layout_is_refused_by_its_name() {
             "a DNG's, of a depth other than 8 to 16 bits"
         );
     }
-    let reordered = "a DNG's, in interleaved rows, columns or blocks";
-    assert_eq!(short(0xC71F, &[2]), reordered);
-    assert_eq!(short(0xCD43, &[2]), reordered);
-    assert_eq!(short(0xC71E, &[2, 1]), reordered);
     let unreadable = |tag: u16, typ: u16, count| {
         refusal(&dng.build_with(replace(tag, |builder, ifd| {
             builder.raw(ifd, tag, typ, count, RawValue::Offset(0xFFFF_0000));
         })))
     };
-    assert_eq!(unreadable(0xC71E, 4, 2), reordered);
-    assert_eq!(unreadable(0xC71F, 4, 2), reordered);
     let unknown = "in a layout raw-files does not know";
     assert_eq!(short(0x0103, &[8]), unknown);
     assert_eq!(short(0x0115, &[2]), unknown);
     assert_eq!(short(0x0153, &[2]), unknown, "numbers with a sign");
     assert_eq!(unreadable(0x0153, 3, 3), unknown);
     assert_eq!(unreadable(0x0115, 4, 2), unknown);
+    assert_eq!(unreadable(0xC71E, 4, 2), unknown);
+    assert_eq!(unreadable(0xC71F, 4, 2), unknown);
     // Another process than the lossless one, in a tile that is not the first.
     let mut lossy = dng.clone();
     let piece = &samples_of_pieces(&samples, WIDTH, TILES, 0)[4];
