@@ -763,14 +763,62 @@ fn seed_opcodes() -> [Opcode; 2] {
     ]
 }
 
+/// An opcode of each kind whose parameters are read.
+fn seed_opcodes_of_each_kind() -> [Opcode; 6] {
+    let longs = |numbers: &[u32]| -> Vec<u8> {
+        numbers.iter().copied().flat_map(u32::to_be_bytes).collect()
+    };
+    let doubles = |numbers: &[f64]| -> Vec<u8> {
+        numbers.iter().copied().flat_map(f64::to_be_bytes).collect()
+    };
+    let area = [0, 0, 6, 8, 0, 1, 1, 1];
+    [
+        (
+            1,
+            [
+                longs(&[1]),
+                doubles(&[1.0, 0.1, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5]),
+            ]
+            .concat(),
+        ),
+        (3, doubles(&[0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5])),
+        (4, longs(&[0, 1])),
+        (5, longs(&[0, 1, 1, 2, 3, 4, 4, 5, 6])),
+        (7, [longs(&area), longs(&[2]), vec![0, 1, 0, 9]].concat()),
+        (
+            9,
+            [
+                longs(&area),
+                longs(&[1, 2]),
+                doubles(&[1.0, 1.0, 0.0, 0.0]),
+                longs(&[1]),
+                [1.0_f32, 2.0]
+                    .into_iter()
+                    .flat_map(f32::to_be_bytes)
+                    .collect(),
+            ]
+            .concat(),
+        ),
+    ]
+    .map(|(id, parameters)| Opcode::new(id, [1, 3, 0, 0], 0, parameters))
+}
+
 /// The inputs of the `opcode_list` target: a whole list, the same cut inside its
-/// second opcode, and a list of none.
+/// second opcode, a list of none, and one with an opcode of each kind whose
+/// parameters are read.
 fn opcode_list_seeds() -> Vec<(String, Vec<u8>)> {
     let whole = opcode_list(&seed_opcodes());
     let cut = whole[..whole.len() - 5].to_vec();
-    [("whole", whole), ("cut", cut), ("empty", vec![0; 4])]
-        .map(|(name, bytes)| (name.to_owned(), bytes))
-        .to_vec()
+    let opcodes = seed_opcodes_of_each_kind();
+    assert!(opcodes.iter().all(|opcode| opcode.parameters().is_some()));
+    [
+        ("whole", whole),
+        ("cut", cut),
+        ("empty", vec![0; 4]),
+        ("parameters", opcode_list(&opcodes)),
+    ]
+    .map(|(name, bytes)| (name.to_owned(), bytes))
+    .to_vec()
 }
 
 /// The inputs of the `lossless_jpeg` target: a first byte that says whether 16

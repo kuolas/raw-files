@@ -415,6 +415,59 @@ raw-files gives the lists with each opcode's number, version, flags and bytes,
 and does none of the steps. Where a list ends inside an opcode, it says how many
 are missing. No file has such a list.
 
+### Where an opcode's places count from
+
+The specification does not say whether they count from the corner of the stored
+grid or from that of the active area.
+
+- **In lists 2 and 3, from the active area's corner.** **[F]** Six files have an
+  area in these lists and an active area smaller than the grid (1110, 1265, 1372,
+  2206, 3009 and 5140). On each, the area has the size of the active area, to
+  within one row and one column, and not that of the grid. The active area starts
+  away from the grid's corner on four of them.
+- **The samples agree**, on files 1265 and 3009. **[F]** An area that counted
+  from the grid's corner would end inside the picture, about 74 and 96 columns
+  before its right edge. The gain there is about 3 and 1.8, so the picture would
+  step down at that column. The samples themselves have no step there that would
+  make up for it.
+- **In list 1, no file shows it.** The files whose list has an area or a place
+  have no border. File 1955 has a vignette there and a wide border, and nothing
+  says of which of the two its optical center is the middle.
+
+### What the parameters hold
+
+I read the parameters of every opcode of the public files, by a script written
+apart from raw-files. Each opcode's parameters fill its bytes exactly, and every
+floating-point number is finite. **[F]**
+
+- **Gain maps** have 1 × 1 to 100 × 60 points, and 1 × 1 on 20 files. Those of
+  list 3 have a gain for each of three planes.
+- **The end of a map's area.** The specification does not say whether Bottom and
+  Right are the last row and column, or the first past them. In its example of
+  ActiveArea they are the first past them. [1] (p. 72) **[P]** Of the 80 files with
+  a map:
+  - 18 record the size of the image, which is that reading;
+  - 35 record one less, so the last row and column get no gain by it;
+  - 8, of Sigma bodies, leave out a margin;
+  - 16 reach past the image, and 3 end thousands of rows before its end. All 19
+    are of phones.
+- **The place of a sample in the map** is its center, half a pixel from its corner.
+  The specification says so of ProfileGainTableMap, whose fields it calls
+  consistent with a gain map's. [1] (pp. 72 and 73) **[P]**
+- **Bad pixels** are marked by the number 0 on all 41 files with a constant. The
+  three lists have 878, 2,169 and 5,182 points, and no rectangle.
+- **BayerPhase**, the color of the top-left sample, is another than CFAPattern
+  gives on 9 of the 44 files that have it. Every active area of theirs starts at an
+  even row and column, so the border does not explain it.
+- **Warps** have one set of coefficients on 7 files and three on 25. The
+  tangential ones are zero on all.
+- **The table** of file 612 is four, of 1,024 entries each, one for each place of
+  a 2 by 2 tile.
+
+raw-files reads the parameters of the six kinds that files with lossless raw data
+hold. MapPolynomial, the seventh in the table of this section, is only on the two
+lossy files.
+
 ## 11. Color
 
 ColorMatrix1 (0xC621) turns a standard color into the camera's, under the

@@ -5,6 +5,9 @@ Facts still to establish. Back to [the DNG overview](README.md).
 - **Why phones write samples above the precision of their own JPEG**, as files
   6697, 6734 and 7150 do
   ([raw-data.md, section 4](raw-data.md#4-lossless-jpeg)).
+- **Where the places in OpcodeList1 count from**: the corner of the grid or that of
+  the active area. A file with a border and a list of bad pixels would show it
+  ([raw-data.md, section 10](raw-data.md#where-an-opcodes-places-count-from)).
 - **Whether a block of odd length is padded** in the private data of Adobe's
   converters. No file has one
   ([container-and-metadata.md, section 6](container-and-metadata.md#what-adobes-converters-keep)).

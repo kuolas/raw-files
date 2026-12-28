@@ -235,7 +235,7 @@ There are fourteen targets:
 | `menu_block` | The input as a Z body's decrypted menu block: a first byte that picks the layout and which plain values the file records, seven bytes of plain values, then the block, checked and read | `fuzz/seeds/menu_block` |
 | `raw_image` | The raw data of the input, opened as a camera file under a lower cap on a raw image: the layout, the pattern and every sample, with the image checked against what its docs promise, and balanced | `fuzz/seeds/raw_image` |
 | `lossless_jpeg` | The input as a lossless JPEG, after a first byte that picks which kind: its headers, then every row of its samples, with the rows and their places in the file checked against what the decoder's docs promise | `fuzz/seeds/lossless_jpeg` |
-| `opcode_list` | The input as an opcode list of a DNG: the count and each opcode, written again and checked against the bytes they were read from | `fuzz/seeds/opcode_list` |
+| `opcode_list` | The input as an opcode list of a DNG: the count and each opcode, written again and checked against the bytes they were read from; and the parameters of each, checked against what their docs say | `fuzz/seeds/opcode_list` |
 | `raw_image_values` | No file: the input as the numbers a program builds a raw image from, each value that is accepted read back, and checked against the main rules of its docs, and a mosaic balanced | none, since any bytes build values |
 
 The seeds are a few valid files, committed in

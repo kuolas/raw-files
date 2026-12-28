@@ -316,7 +316,8 @@ their files are measured. It decodes these layouts:
 itself: the black level removed, scaled to white, and the colors balanced.
 
 A DNG can ask a reader for further steps, such as evening out shading.
-`Mosaic::opcode_list` gives them, and raw-files does none.
+`Mosaic::opcode_list` gives them, with the parameters of the kinds that files
+hold, and raw-files does none.
 
 It does not decode these:
 
