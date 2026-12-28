@@ -197,8 +197,8 @@ pub(crate) fn dng_crop<R: Read + Seek>(
 /// The part of a DNG's raw data that light reaches, by the ActiveArea of
 /// `ifd`, whose raw size is `raw`: four numbers, its top, left, bottom and
 /// right. Without the tag it is the whole of the raw data (1.7.1.0, p. 44).
-/// `None` when the tag holds anything else, and when the area is empty or
-/// does not lie inside the raw data.
+/// `None` when the tag holds anything else or cannot be read, and when the area
+/// is empty or does not lie inside the raw data.
 ///
 /// # Errors
 ///
@@ -208,8 +208,9 @@ fn active_area<R: Read + Seek>(
     ifd: &Ifd,
     raw: Size,
 ) -> Result<Option<Rectangle>> {
-    if ifd.entry(rules::ACTIVE_AREA.tag()).is_none() {
-        return Ok(Some(whole_area(raw)));
+    let tag = rules::ACTIVE_AREA.tag();
+    if ifd.entry(tag).is_none() {
+        return Ok((!ifd.has_only_invalid(tag)).then_some(whole_area(raw)));
     }
     let Some([top, left, bottom, right]) = ifd.get(src, rules::ACTIVE_AREA)? else {
         return Ok(None);

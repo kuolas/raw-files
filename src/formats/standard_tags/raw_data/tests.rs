@@ -262,6 +262,11 @@ fn an_active_area_that_cannot_be_used_leaves_a_dng_no_crop() {
         builder.rational(ifd, ACTIVE_AREA, &[(0, 1), (0, 1), (4000, 1), (6000, 1)]);
     });
     assert_eq!(of_fractions, None);
+    // An entry that cannot be read is not a missing one.
+    let past_the_file = dng_crop(crop, |builder, ifd| {
+        builder.raw(ifd, ACTIVE_AREA, LONG, 4, RawValue::Offset(0xFFFF_0000));
+    });
+    assert_eq!(past_the_file, None);
 }
 
 #[test]

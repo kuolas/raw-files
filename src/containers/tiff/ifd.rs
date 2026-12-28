@@ -60,8 +60,8 @@ use crate::error::{Error, ErrorKind, Result, damage_kind, skip_damage};
 use crate::io::{ByteOrder, Source, within};
 use crate::limits::Limits;
 
-/// An IFD read by [`parse_ifd`]: the entries that can be read, and how many
-/// could not.
+/// An IFD read by [`parse_ifd`]: the entries that can be read, and the tags
+/// of those that cannot.
 ///
 /// Entries keep the order of the file, which need not be sorted by tag. A
 /// tag that appears more than once is kept each time in
@@ -77,7 +77,8 @@ pub(crate) struct Ifd {
     block: Block,
     order: ByteOrder,
     entries: Vec<Entry>,
-    invalid_entries: u32,
+    /// The tag of each entry that could not be read, in the order of the file.
+    invalid_tags: Vec<u16>,
     /// The most bytes one accessor reads for one value: the
     /// [`Limits::max_value_bytes`] of the limits given to [`parse_ifd`].
     value_cap: u64,
@@ -209,12 +210,11 @@ pub(crate) fn parse_ifd<R: Read + Seek>(
     };
 
     let mut entries = Vec::new();
-    let mut invalid_entries: u32 = 0;
+    let mut invalid_tags = Vec::new();
     for raw in raw_entries {
         match parse_entry(raw, &inside, order) {
             Some(entry) => entries.push(entry),
-            // At most 65,535 entries: this cannot overflow.
-            None => invalid_entries += 1,
+            None => invalid_tags.push(order.u16([raw[0], raw[1]])),
         }
     }
 
@@ -223,7 +223,7 @@ pub(crate) fn parse_ifd<R: Read + Seek>(
         block: block.clone(),
         order,
         entries,
-        invalid_entries,
+        invalid_tags,
         value_cap: limits.max_value_bytes(),
     };
     Ok((ifd, next))
@@ -362,7 +362,15 @@ impl Ifd {
     /// The number of entries that [`parse_ifd`] skipped: 0 when it kept
     /// them all.
     pub(crate) fn invalid_entries(&self) -> u32 {
-        self.invalid_entries
+        // An IFD has at most 65,535 entries.
+        self.invalid_tags.len() as u32
+    }
+
+    /// Whether [`parse_ifd`] skipped an entry of tag `tag`, and kept none. The
+    /// file then records something there that cannot be read, where a missing
+    /// tag records nothing.
+    pub(crate) fn has_only_invalid(&self, tag: u16) -> bool {
+        self.entry(tag).is_none() && self.invalid_tags.contains(&tag)
     }
 
     /// The entries that can be read, in the order of the file.
