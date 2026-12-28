@@ -469,6 +469,11 @@ pub(crate) const ACTIVE_AREA: u16 = crate::tags::tiff::ACTIVE_AREA;
 /// 1, or in one of the staggered ones (CFALayout): 1 when the tag is missing.
 pub(crate) const CFA_LAYOUT: u16 = crate::tags::tiff::CFA_LAYOUT;
 
+/// The color of each plane of a DNG's colors, by the numbers of CFAPattern
+/// (CFAPlaneColor): red, green and blue when the tag is missing. In the IFD of
+/// the raw data.
+pub(crate) const CFA_PLANE_COLOR: u16 = crate::tags::tiff::CFA_PLANE_COLOR;
+
 /// How many rows and columns the tile of a DNG's black level has
 /// (BlackLevelRepeatDim): one of each when the tag is missing. In the IFD of the
 /// raw data, as the four tags below.
@@ -487,6 +492,10 @@ pub(crate) const BLACK_LEVEL_DELTA_V: u16 = crate::tags::tiff::BLACK_LEVEL_DELTA
 
 /// The number at which a sample is saturated (WhiteLevel).
 pub(crate) const WHITE_LEVEL: u16 = crate::tags::tiff::WHITE_LEVEL;
+
+/// The color that a neutral gray has in a DNG's samples, under the light of the
+/// shot (AsShotNeutral): a number for each plane of color. In IFD0.
+pub(crate) const AS_SHOT_NEUTRAL: u16 = crate::tags::tiff::AS_SHOT_NEUTRAL;
 
 /// The sample that each stored number stands for, in a DNG whose raw data is
 /// stored on another scale than a linear one (LinearizationTable). In the IFD

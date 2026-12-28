@@ -579,7 +579,8 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
 
 /// The DNG files among the [`raw_image_seeds`]: a mosaic of 10 by 8 as lossless
 /// JPEG, in tiles and strips, whose streams have each shape that files show, with
-/// a table, with restarts, of DNG 1.0, and damaged.
+/// a table, with restarts, of DNG 1.0, and damaged. The last also has every tag
+/// that develops its raw data.
 fn dng_seeds() -> Vec<(String, Vec<u8>)> {
     let mut samples: Vec<u16> = (0..80).map(|i: u16| 300 + i * 641 % 3000).collect();
     let stream = |components, width| LosslessJpeg {
@@ -620,6 +621,7 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
         ..dng(Order::Little, &far_apart, tiles, &sixteen_bits)
     };
     let sound = dng(Order::Little, &samples, tiles, &stream(2, 3));
+    let with_levels = sound.clone();
     samples[7] = 20_000;
     let mut damaged = dng(Order::Little, &samples, tiles, &stream(2, 3));
     let len = damaged.pieces[2].len();
@@ -638,12 +640,25 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
             dng(Order::Big, &of_8_bits, Cut::Strips(8), &restarts),
         ),
         ("dng-version-1-0.dng", first_version),
+        ("dng-levels.dng", with_levels),
     ]
     .map(|(name, dng)| {
         let bytes = dng.build_with(|builder, ifd| {
             builder
                 .long(ifd, 0xC61F, &[1, 1])
                 .long(ifd, 0xC620, &[7, 5]);
+            if name == "dng-levels.dng" {
+                // As many differences as the active area has columns and rows.
+                builder
+                    .byte(ifd, 0xC616, &[0, 1, 2])
+                    .short(ifd, 0xC617, &[6])
+                    .short(ifd, 0xC619, &[2, 2])
+                    .rational(ifd, 0xC61A, &[(64, 1), (257, 4), (63, 1), (64, 1)])
+                    .srational(ifd, 0xC61B, &[(-1, 2); 9])
+                    .srational(ifd, 0xC61C, &[(1, 4); 7])
+                    .short(ifd, 0xC61D, &[4000])
+                    .rational(ifd, 0xC628, &[(1, 2), (1, 1), (4, 5)]);
+            }
         });
         (name.to_owned(), bytes)
     })

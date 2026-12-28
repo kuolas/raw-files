@@ -171,6 +171,8 @@ pub(super) enum Maker {
         /// What follows a code of the highest category in its lossless JPEG,
         /// which its version decides ([`dng::highest_category`]).
         highest: HighestCategory,
+        /// Its first directory, which records the white balance as shot.
+        first: Ifd,
     },
 }
 
@@ -236,12 +238,12 @@ impl Maker {
                 key,
             } => makernote.set_levels(src, *key, model, mosaic),
             Self::Nikon { .. } => Ok(()),
-            Self::Dng { .. } => {
+            Self::Dng { first, .. } => {
                 let table = match curve {
                     Some(AppliedCurve::Dng(table)) => Some(table),
                     _ => None,
                 };
-                dng::raw_levels::set_levels(src, raw, table, mosaic)
+                dng::raw_levels::set_levels(src, raw, first, table, mosaic)
             }
             Self::Sony { encrypted } => {
                 let curve = match curve {

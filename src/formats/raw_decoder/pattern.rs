@@ -73,13 +73,26 @@ pub(in crate::formats) fn places_in_tile(size: Size, corner: Point) -> impl Iter
     })
 }
 
+/// The color that `code` numbers, as Exif numbers those of its own CFAPattern
+/// (CIPA DC-008-2026, Table 13): 0 red, 1 green, 2 blue, 3 cyan, 4 magenta and
+/// 5 yellow. `None` for 6, white, and for a number of no color.
+pub(in crate::formats) fn color(code: u8) -> Option<CfaColor> {
+    match code {
+        0 => Some(CfaColor::Red),
+        1 => Some(CfaColor::Green),
+        2 => Some(CfaColor::Blue),
+        3 => Some(CfaColor::Cyan),
+        4 => Some(CfaColor::Magenta),
+        5 => Some(CfaColor::Yellow),
+        _ => None,
+    }
+}
+
 /// The pattern that CFARepeatPatternDim and CFAPattern of `raw` give: a tile
 /// of so many rows and columns, and the color of each of its places, in
 /// rows from the top. The tile starts at the grid's top-left sample.
 ///
-/// The colors are numbered as Exif numbers those of its own CFAPattern
-/// (CIPA DC-008-2026, Table 13): 0 red, 1 green, 2 blue, 3 cyan, 4 magenta,
-/// 5 yellow and 6 white.
+/// [`color`] says which color each number is. 6 is white.
 ///
 /// # Errors
 ///
@@ -111,14 +124,9 @@ pub(in crate::formats) fn read<R: Read + Seek>(
     }
     let colors: Vec<CfaColor> = codes
         .into_iter()
-        .map(|code| match code {
-            0 => Ok(CfaColor::Red),
-            1 => Ok(CfaColor::Green),
-            2 => Ok(CfaColor::Blue),
-            3 => Ok(CfaColor::Cyan),
-            4 => Ok(CfaColor::Magenta),
-            5 => Ok(CfaColor::Yellow),
-            6 => Err(Error::unsupported(
+        .map(|code| match (color(code), code) {
+            (Some(color), _) => Ok(color),
+            (None, 6) => Err(Error::unsupported(
                 "the raw data's color filter pattern has a white filter, \
                  which this version does not read",
             )),

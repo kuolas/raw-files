@@ -149,11 +149,12 @@ me, Alvaro Kuolas, who maintains raw-files, as
     sample above 15 bits and a tile cut short, and a small raw of Nikon's. The
     same writer makes the tiles;
   - two of the raw data of Sony's first ARW files, whole and damaged;
-  - six DNG files, built by
+  - seven DNG files, built by
     [`tests/support/raw_dng.rs`](../../tests/support/raw_dng.rs), of a mosaic as
     lossless JPEG: in tiles, the same damaged, in strips, in strips with restart
-    markers, in tiles whose streams have rows of two of theirs with a table, and
-    one of DNG 1.0;
+    markers, in tiles whose streams have rows of two of theirs with a table, one
+    of DNG 1.0, and one with every tag that the reader of the levels and the gains
+    reads;
   - three of 14-bit words with what develops them, so that the readers of
     the levels and the gains are reached: a Nikon file with a black level
     and an encrypted ColorBalance, one with WB_RBLevels, and a Sony file

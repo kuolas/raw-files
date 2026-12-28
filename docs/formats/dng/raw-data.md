@@ -329,7 +329,14 @@ image size is the size of the stored image.
 - **AsShotNeutral** (0xC628) is the color of a neutral gray in the camera's
   own colors, after the levels are applied. [1] (p. 36) **[P]** 252 files
   have it, with three fractions. **[F]** The gain of a color is one over its
-  number. **[I]**
+  number. **[I]** raw-files gives the gains with green's at 1.0. On 56 files, the
+  number of green is not 1. **[F]**
+- **Its numbers are in the order of the planes of color**, which CFAPlaneColor
+  names: red, green and blue where the tag is absent. [1] (pp. 26 and 36) **[P]**
+  raw-files reads any order. It gives no gains without a number for green, or
+  where a color of the pattern has none.
+- **The first directory holds it on every file that has it.** So it is one for
+  all the raw images of a file. **[F]**
 - **AsShotWhiteXY** (0xC629) gives the same as a chromaticity. A file has
   one of the two, not both. [1] (p. 36) **[P]** Three files have it (3721,
   5098 and 7751). Turning it into gains takes the color matrices. **[F]**

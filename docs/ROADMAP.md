@@ -310,7 +310,7 @@ their files are measured. It decodes these layouts:
   D810. The camera has already demosaiced them, so they come as a plane of luma
   and two of chroma;
 - the mosaics of DNG files stored as lossless JPEG, with their linearization
-  table applied, and without their gains yet.
+  table applied.
 
 `Mosaic::balanced` makes the samples ready for a program that demosaics for
 itself: the black level removed, scaled to white, and the colors balanced.
