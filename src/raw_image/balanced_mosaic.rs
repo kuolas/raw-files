@@ -50,6 +50,9 @@ const PERIOD: usize = 60;
 /// [`default_crop`](Self::default_crop) are the mosaic's too, and count from
 /// the same top-left sample.
 ///
+/// **What is left to do.** It gives no opcode list. The steps that a DNG asks
+/// for are in [`Mosaic::opcode_list`], and none of them is done here.
+///
 /// There is no constructor and no `Default`: a program's test builds a
 /// [`Mosaic`] and balances it. There is no `Eq` and no `Hash`, since the
 /// samples are floating-point numbers. [`Debug`](fmt::Debug) prints no
