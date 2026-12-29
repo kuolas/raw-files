@@ -223,15 +223,12 @@ impl BlackLevels {
     /// # Examples
     ///
     /// ```
-    /// use raw_files::{BlackLevels, Point, Rectangle, Size};
+    /// use raw_files::{BlackLevels, Rectangle, Size};
     ///
     /// # fn main() -> Result<(), raw_files::ValueError> {
     /// let tile = Size { width: 2, height: 1 };
     /// let black = BlackLevels::new(tile, &[512.0, 514.0])?.with_row_deltas(&[-1.0, -3.0])?;
-    /// let grid = Rectangle {
-    ///     top_left: Point { x: 0, y: 0 },
-    ///     size: Size { width: 6, height: 2 },
-    /// };
+    /// let grid = Rectangle::from_size(Size { width: 6, height: 2 });
     /// assert_eq!(black.largest_level_in(grid), Some(513.0));
     /// # Ok(())
     /// # }

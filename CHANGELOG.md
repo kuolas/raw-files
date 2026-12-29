@@ -140,6 +140,9 @@ does. An entry that can break a caller opens with **Breaking:**.
     the scale of development starts from.
   - `ValueError::BlackLevelDeltaOutOfRange` refuses a difference that leaves a
     place without a finite level.
+- `Rectangle::from_size` gives the rectangle that covers a whole image, for a
+  method that asks for a part of one, such as `BlackLevels::largest_level_in`
+  ([#395](https://github.com/kuolas/raw-files/issues/395)).
 - `Make` has the makers of the still cameras that write DNG: `Fujifilm`, `Leica`,
   `Light`, `Panasonic`, `Pentax`, `Ricoh`, `RicohImaging`, `Samsung` and `Yi`
   ([#395](https://github.com/kuolas/raw-files/issues/395)).

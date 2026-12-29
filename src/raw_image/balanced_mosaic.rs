@@ -7,7 +7,7 @@ use std::fmt;
 
 use super::black_levels::level;
 use crate::{
-    CfaColor, CfaLayout, CfaPattern, Limits, Mosaic, Point, RawDamage, Rectangle, Samples, Size,
+    CfaColor, CfaLayout, CfaPattern, Limits, Mosaic, RawDamage, Rectangle, Samples, Size,
     ValueError, WhiteBalanceGains,
 };
 
@@ -124,10 +124,7 @@ impl BalancedMosaic {
         let black = mosaic.black_levels().ok_or(ValueError::NoBlackLevels)?;
         let white_level = mosaic.white_level().ok_or(ValueError::NoWhiteLevel)?;
         let size = mosaic.size();
-        let grid = Rectangle {
-            top_left: Point { x: 0, y: 0 },
-            size,
-        };
+        let grid = Rectangle::from_size(size);
         // A grid always has a place.
         let largest_black = black
             .largest_level_in(grid)
