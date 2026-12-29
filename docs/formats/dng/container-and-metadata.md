@@ -32,10 +32,10 @@ otherwise.
 - **The versions in the files** run from 1.0 to 1.7. The oldest version for
   a reader is 1.4 at most, and 21 files do not give it. **[F]**
 - **The extension is `.DNG`**, and `.TIF` is allowed. [1] (p. 13) **[P]**
-- **GoPro's `.gpr` files are DNG files by their content.** The copy of
-  raw.pixls.us has 17, and two more DNG files under Canon's extensions
-  (941 and 4811). None is in the counts of these pages. raw-files opens
-  each as a DNG. **[F]**
+- **Other extensions hold DNG files too.** The copy of raw.pixls.us has 17
+  `.gpr` files, [GoPro's](#gopros-gpr-files), and two DNG files under Canon's
+  extensions (941 and 4811). None is in the counts of these pages, unless a
+  sentence says so. raw-files opens each as a DNG. **[F]**
 - **A 64-bit form exists**, for files over 4 GiB. Its header has 43 in place
   of 42, and its offsets and counts take 64 bits. [1] (pp. 18 and 19) **[P]** No
   public file has it, nor one of mine. **[F]** raw-files reads it, as the next
@@ -74,6 +74,30 @@ points into the text: **[I]**
 
 The reader is checked on built files alone, some with everything but the header
 past 4 GiB.
+
+### GoPro's GPR files
+
+GoPro calls GPR "an extension of DNG" that holds VC-5 compression [9]. **[P]**
+The 17 public files are of eight cameras: the HERO5 to HERO11 Black, and the
+FUSION. All that follows is what they hold. **[F]**
+
+- **DNGVersion is 1.3.0.0, and DNGBackwardVersion 1.1.0.0.** Yet the DNG
+  specification has no code for their compression. So a file's version does not
+  tell a reader that it cannot read the raw data.
+- **The first directory describes the raw data itself**, a mosaic of 16-bit
+  samples. There is no SubIFD and no second directory.
+- **No file holds a preview.** So a viewer has nothing to show of a GPR file.
+- **All have an Exif directory**, and seven a GPS directory. None has a
+  MakerNote.
+- **ImageDescription is the file's path on the camera's card**, such as
+  `C:\DCIM\100GOPRO\GOPR0055.GPR`. It says nothing of the picture. raw-files
+  gives it as the description all the same.
+- **Orientation is 2, a mirror image, on 13 files**: those of the HERO5 to HERO8
+  Black and the FUSION. It is 1 on the other four. raw-files gives it as
+  recorded.
+
+How the raw data is stored is in
+[raw-data.md, section 12](raw-data.md#vc-5-in-gopros-gpr-files).
 
 ### Files that are not what their name says
 

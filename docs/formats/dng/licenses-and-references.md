@@ -47,3 +47,6 @@ Neither is run by the tests or by CI.
    <https://libtiff.gitlab.io/libtiff/specification/bigtiff.html>, read 28
    December 2026. It describes the 64-bit form of TIFF and names its types. Of
    LibTIFF, this page alone was read, and not its source.
+9. GoPro, the README of its GPR project, <https://github.com/gopro/gpr>, read 29
+   December 2026. It says what GPR and VC-5 are. Of the project, this page alone
+   was read, and not its source.

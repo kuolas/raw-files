@@ -93,3 +93,5 @@ by counts. My own files are cited by counts, and marked as mine.
   white levels, the picture's place and the white as shot. No table of
   camera bodies is needed. [P]
 - **Seventy files describe no preview at all.** [F]
+- **GoPro's GPR files are DNG files** whose raw data is VC-5, which raw-files does
+  not decode. They are counted apart. [F]
