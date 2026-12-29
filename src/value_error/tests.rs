@@ -56,7 +56,7 @@ const ALL: [ValueError; 49] = [
     ValueError::BalancedMosaicAboveLimit,
     ValueError::BalancedMosaicTooLargeForPlatform,
     ValueError::BlackLevelDeltaOutOfRange,
-    ValueError::ColorCountOutOfRange,
+    ValueError::ColorsPerPixelOutOfRange,
     ValueError::LevelsPerPixelMismatch,
 ];
 

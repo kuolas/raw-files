@@ -36,8 +36,8 @@ fn dng(order: Order) -> RawDng {
 /// A list of two opcodes, the first of number `id`.
 fn opcodes(id: u32) -> Vec<Opcode> {
     vec![
-        Opcode::new(id, [1, 3, 0, 0], 1, vec![1, 2, 3, 4, 5]),
-        Opcode::new(9, [1, 4, 0, 0], 2, vec![6; 40]),
+        Opcode::new(id, [1, 3, 0, 0], vec![1, 2, 3, 4, 5]).with_flags(1),
+        Opcode::new(9, [1, 4, 0, 0], vec![6; 40]).with_flags(2),
     ]
 }
 
@@ -234,9 +234,8 @@ fn the_lists_change_no_sample_and_no_level() {
     let plain = dng(Order::Little);
     // One that marks every sample of 5 as bad, and no reader may leave out.
     let constant = Opcode::new(
-        OpcodeKind::FixBadPixelsConstant.id(),
+        OpcodeKind::FixBadPixelsConstant.to_id(),
         [1, 3, 0, 0],
-        0,
         vec![0, 0, 0, 5, 0, 0, 0, 0],
     );
     let with_list = plain.build_with(|builder, ifd| {

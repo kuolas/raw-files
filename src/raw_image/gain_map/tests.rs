@@ -16,7 +16,7 @@ fn map(area: [u32; 8], points: [u32; 2], places: [f64; 4], gains: &[f32]) -> Gai
     bytes.extend(places.into_iter().flat_map(f64::to_be_bytes));
     bytes.extend(planes.to_be_bytes());
     bytes.extend(gains.iter().copied().flat_map(f32::to_be_bytes));
-    let opcode = Opcode::new(OpcodeKind::GainMap.id(), [1, 3, 0, 0], 0, bytes);
+    let opcode = Opcode::new(OpcodeKind::GainMap.to_id(), [1, 3, 0, 0], bytes);
     let Some(OpcodeParameters::GainMap(map)) = opcode.parameters() else {
         panic!("not a gain map");
     };
@@ -70,10 +70,10 @@ fn a_map_gives_back_the_files_numbers() {
         width: 4,
         height: 3,
     };
-    assert_eq!(map.points(), expected);
+    assert_eq!(map.size(), expected);
     assert_eq!((map.spacing_x(), map.spacing_y()), (0.25, 0.375));
     assert_eq!((map.origin_x(), map.origin_y()), (0.125, 0.0625));
-    assert_eq!(map.map_plane_count(), 2);
+    assert_eq!(map.gains_per_point(), 2);
     assert_eq!(map.gains().len(), 24);
     assert_eq!(map.gains()[..3], [1.0, 1.5, 1.25]);
 }

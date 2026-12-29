@@ -15,8 +15,8 @@ fn list(count: u32) -> Vec<u8> {
 /// The two opcodes of [`list`].
 fn opcodes() -> [Opcode; 2] {
     [
-        Opcode::new(9, [1, 3, 0, 0], 1, vec![10, 11, 12, 13, 14]),
-        Opcode::new(1, [1, 4, 0, 0], 2, Vec::new()),
+        Opcode::new(9, [1, 3, 0, 0], vec![10, 11, 12, 13, 14]).with_flags(1),
+        Opcode::new(1, [1, 4, 0, 0], Vec::new()).with_flags(2),
     ]
 }
 

@@ -165,10 +165,10 @@ pub enum ValueError {
     /// platform can give.
     BalancedMosaicTooLargeForPlatform,
     /// A difference of the black level, by column or by row, is infinite or
-    /// not a number, or so large that the level of some place would be.
+    /// not a number, or so large that the level of some place could be.
     BlackLevelDeltaOutOfRange,
     /// The number of colors of a pixel is not 1 to 4.
-    ColorCountOutOfRange,
+    ColorsPerPixelOutOfRange,
     /// The number of black levels, or of white ones, is not the number of
     /// samples a pixel has.
     LevelsPerPixelMismatch,
@@ -243,7 +243,7 @@ impl fmt::Display for ValueError {
             Self::BlackLevelDeltaOutOfRange => {
                 "a black level difference does not leave every place a finite level"
             }
-            Self::ColorCountOutOfRange => "the number of colors of a pixel is not 1 to 4",
+            Self::ColorsPerPixelOutOfRange => "the number of colors of a pixel is not 1 to 4",
             Self::LevelsPerPixelMismatch => {
                 "the number of levels is not the number of samples a pixel has"
             }
