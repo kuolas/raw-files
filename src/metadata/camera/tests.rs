@@ -169,7 +169,22 @@ fn every_make_name_is_the_one_documented_and_display_writes_it() {
     assert_names(
         &all_makes(),
         Make::name,
-        &["Nikon", "Sony", "Hasselblad", "Canon", "Sigma"],
+        &[
+            "Nikon",
+            "Sony",
+            "Hasselblad",
+            "Canon",
+            "Sigma",
+            "Fujifilm",
+            "Leica",
+            "Light",
+            "Panasonic",
+            "PENTAX",
+            "Ricoh",
+            "RICOH IMAGING",
+            "Samsung",
+            "YI",
+        ],
     );
 }
 
@@ -189,7 +204,21 @@ fn every_make_text_of_the_notes_gives_its_maker() {
         ("NIKON", Make::Nikon),
         ("SONY", Make::Sony),
         ("HASSELBLAD", Make::Hasselblad),
+        ("Hasselblad", Make::Hasselblad),
         ("Canon", Make::Canon),
+        ("SIGMA", Make::Sigma),
+        ("FUJIFILM", Make::Fujifilm),
+        ("Leica Camera AG", Make::Leica),
+        ("LEICA CAMERA AG", Make::Leica),
+        ("Light", Make::Light),
+        ("Panasonic", Make::Panasonic),
+        ("PENTAX", Make::Pentax),
+        ("PENTAX Corporation", Make::Pentax),
+        ("RICOH", Make::Ricoh),
+        ("RICOH IMAGING COMPANY, LTD.", Make::RicohImaging),
+        ("PENTAX RICOH IMAGING", Make::RicohImaging),
+        ("SAMSUNG TECHWIN Co.", Make::Samsung),
+        ("YI TECHNOLOGY", Make::Yi),
     ];
     for (text, make) in cases {
         let camera = Camera::default().with_recorded_make(text);
@@ -214,8 +243,17 @@ fn any_other_make_text_gives_no_maker() {
         "SONY ",
         "",
         "CANON",
-        "Hasselblad",
+        "hasselblad",
         "NIKON Z 9",
+        "Sigma",
+        "Leica",
+        "Pentax",
+        "RICOH IMAGING",
+        "RICOH IMAGING COMPANY, LTD",
+        "SAMSUNG",
+        "samsung",
+        "YI",
+        "XIAOYI",
     ];
     for text in texts {
         let camera = Camera::default().with_recorded_make(text);
@@ -633,6 +671,19 @@ fn the_make_texts_are_the_ones_the_notes_list_in_their_order() {
         .map(|&(text, make)| (text.to_owned(), make.name().to_owned()))
         .collect();
     assert_eq!(texts, rows_under(&notes, "2. Makers"));
+}
+
+#[test]
+fn every_make_text_the_notes_list_without_a_maker_gives_none() {
+    let Some(notes) = notes() else {
+        return;
+    };
+    let listed = cells_under(&notes, "7. Make texts that name no maker");
+    assert!(!listed.is_empty(), "the notes list no text");
+    for (text, _) in listed {
+        let camera = Camera::default().with_recorded_make(text.as_str());
+        assert_eq!(camera.make(), None, "{text:?}");
+    }
 }
 
 #[test]

@@ -40,12 +40,20 @@ own files of the D300S, D3200, D3300 and D7100 were read on 20 November
 2026 by raw-files alone, and the public files of the same bodies on 24
 November 2026, by raw-files alone too.
 
+The texts that only DNG files write were read on 29 December 2026 by
+raw-files, from every public file that is a DNG. The tests check two of the
+makers' texts on a sample file: `SIGMA` and `Leica Camera AG`. The samples also
+hold seven of the texts in §7. The other texts of DNG files are checked against
+this page alone.
+
 **The names.** Every name was read from the maker's own published
 documents. A product page or manual page on the maker's website was
 fetched and read as text, with the name checked in the page's title.
 In a manual in PDF, the name was checked on the page given. The names
-of the D300S, D3200, D3300 and D7100 were read on 20 November 2026, the
-others on 30 October 2026. Where a maker's documents spell a name
+of the D300S, D3200, D3300 and D7100 were read on 20 November 2026, those
+of the makers that only DNG files name on 29 December 2026, and the others
+on 30 October 2026. A page that its maker no longer serves was read from the
+Internet Archive, and its row gives the date of the capture. Where a maker's documents spell a name
 differently, the name its product pages give is the one taken, and the other spellings are
 recorded beside it (ADR022). No name is taken from another reader's
 table, a retailer, a review or an encyclopedia.
@@ -63,21 +71,22 @@ as on the pages read. Sony's α is the Greek small letter alpha, U+03B1.
 
 ## 2. Makers
 
-A maker with no Make text, such as Sigma, whose cameras' files raw-files
-has not read, is on the page of [lens names](lens-names.md#2-makers).
-
 A maker is recognized from its whole Make text, case included; any
 other text, such as `Sony` or `NIKON` followed by more words, names no
 maker.
 
+A text enters the table once a still camera writes it. Every file with that
+text then has the maker, whatever device wrote it. A text that only phones,
+drones, action, 360 or video cameras, scanners or boards write names no maker.
+Those of the DNG files are in [§7](#7-make-texts-that-name-no-maker).
+
 Which maker's reader opens a file is decided by a looser test: a Make
 that starts with `NIKON` or `SONY`, in any case, once trimmed, or, in a
 raw file that holds Sony's private pointer, `HASSELBLAD`. A file whose
-Make is, say, `Nikon` is read as a Nikon file and has no maker here. None of the samples, the fixtures or my own files read for this
-page writes such a text. The local corpus test counts, in each format's
-section, the files whose recorded Make names no maker, so such a file
-shows there; its text enters this table from that file, by the rule of
-this page.
+Make is `Nikon` is read as a Nikon file and has no maker here. Nikon's film
+scanners write it, in two public NEF files (4269 and 4282) and a DNG (3721).
+The local corpus test counts, in each format's section, the files whose
+recorded Make names no maker, so a new text shows there.
 
 | Make text | Files | Name | Maker's document |
 |---|---|---|---|
@@ -85,7 +94,40 @@ this page.
 | `NIKON` | files 4456 (Coolpix E5700), 2082 (Coolpix E8400) and 1425 (Coolpix P7800) | Nikon | as above |
 | `SONY` | the Sony raw samples from the DSC-F828 to the ILCE-7M5, the five Sony camera JPEGs | Sony | [sony.net](https://www.sony.net/), title "Sony Corporation - Home" |
 | `HASSELBLAD` | file 4051 (Lunar) | Hasselblad | [hasselblad.com](https://www.hasselblad.com/), title "Hasselblad" |
-| `Canon` | `canon-powershot-g7x.jpg` | Canon | [global.canon](https://global.canon/en/), title "Canon Global" |
+| `Hasselblad` | DNG files 3009 (L1D-20c) and 5140 (L2D-20c), of the cameras on two DJI drones; the still cameras' files are below | Hasselblad | as above |
+| `Canon` | `canon-powershot-g7x.jpg`; 61 DNG files | Canon | [global.canon](https://global.canon/en/), title "Canon Global" |
+| `SIGMA` | files 7273 and 7278 to 7283 (fp), 6949 (fp L) and 6757 (sd Quattro) | Sigma | [sigma-global.com](https://www.sigma-global.com/en/), title "Sigma" |
+| `FUJIFILM` | file 2644 (X100S) | Fujifilm | [global.fujifilm.com](https://global.fujifilm.com/en), title "Fujifilm [Global]" |
+| `Leica Camera AG` | files 2988 (M8), 752 and 753 (M9), 974 (M Monochrom), 1087 (M Monochrom Typ 246), 2317 and 2318 (M Typ 240), 1603 (M10) and 7853 (M10-R) | Leica | [leica-camera.com](https://leica-camera.com/en-int), title "Leica Camera – Official \| International" |
+| `LEICA CAMERA AG` | files 882 (X2), 1797 (Q), 1951 (SL), 2489 (CL), 3204 (Q2) and 7872 (SL2) | Leica | as above |
+| `Light` | file 2153 (L16) | Light | [light.co/camera](https://web.archive.org/web/20171227204240/https://light.co/camera), captured on 27 December 2017, title "Light \| Camera" |
+| `Panasonic` | file 2640 (DMC-LX1) | Panasonic | [its support for digital cameras](https://av.jpn.support.panasonic.com/support/global/cs/dsc/), title "Digital Camera \| Digital AV \| Support \| Panasonic Global" |
+| `PENTAX` | files 827 (K-7), 830 (K-x), 873 (K-5 II), 1008 (K-01), 1143 (K20D), 1184 (K-5 II s), 1458 (K-500), 1479 (K-5), 1610 (Q), 1760 (Q7), 2235 (K-50), 2401 (645D), 3094 (K-30), 5246 (K200D) and 8172 (K-r) | PENTAX | [pentax.jp](https://web.archive.org/web/20081108120242/http://www.pentax.jp/english/), captured on 8 November 2008, title "PENTAX : Home" |
+| `PENTAX Corporation` | file 2768 (K10D) | PENTAX | as above |
+| `RICOH` | files 667 (GR DIGITAL 2), 2589 (GX200) and 2756 (GXR) | Ricoh | [ricoh.com](https://www.ricoh.com/), title "Ricoh Global \| Fulfillment through Work" |
+| `RICOH IMAGING COMPANY, LTD.` | 19 files of 11 Pentax bodies, such as 2470 (K-1), 1074 (K-3) and 2403 (645Z); files 996 (GR), 1955 (GR II), 3115 (GR III) and 5818 (GR IIIx) | RICOH IMAGING | [ricoh-imaging.co.jp](https://www.ricoh-imaging.co.jp/english/), title "HOME \| RICOH IMAGING" |
+| `PENTAX RICOH IMAGING` | file 1731 (MX-1) | RICOH IMAGING | as above, and the [notice of its new name](https://www.ricoh-imaging.co.jp/english/news/2013/20130702.html), title "COMPANY NAME CHANGE" |
+| `SAMSUNG TECHWIN Co.` | files 1165 (GX10) and 1537 (GX20) | Samsung | [samsungcamera.com](https://web.archive.org/web/20080528065829/http://www.samsungcamera.com/), captured on 28 May 2008, title "Samsung Digital Camera" |
+| `YI TECHNOLOGY` | file 2055 (M1) | YI | [the M1's page](https://web.archive.org/web/20170627201728/https://www.yitechnology.com/yi-m1-mirrorless-camera), captured on 27 June 2017, title "YI M1 Mirrorless Camera \| YI Technology" |
+
+**Ricoh Imaging.** One company makes the later bodies of two brands, so one
+text is on both. Its product pages say so: "PENTAX K-1 | RICOH IMAGING" and
+"RICOH GR III/GR IIIx | RICOH IMAGING" are the titles of two. The text names
+the company, and the Model tells the brand. Its notice of 2 July 2013 says
+that PENTAX RICOH IMAGING COMPANY, LTD., formed on 1 October 2011, is RICOH
+IMAGING COMPANY, LTD. from 1 August 2013. So both texts name one maker.
+
+**Hasselblad.** The two DNG files come from drones, but Hasselblad's still
+cameras write the same text. ExifTool 13.68, run as a reader on 29 December
+2026, shows it on the 22 public 3FR and FFF files, such as 2058 (X1D).
+raw-files does not read those formats.
+
+**Other spellings.** The makers also write these names otherwise:
+
+- Fujifilm's page of its cameras has FUJIFILM, in capitals.
+- Ricoh Imaging's pages describe their site as "Ricoh Imaging web site".
+- YI's own pages name the company YI Technology.
+- Samsung's page is by Samsung Techwin, the company that made the GX bodies.
 
 ## 3. Nikon bodies
 
@@ -185,4 +227,51 @@ The other bodies the samples show wait for an entry of their own:
 - Sony's SLT-A55V and SLT-A99V;
 - three more mirrorless bodies, Nikon's 1 J1, Sony's NEX-5 and
   Hasselblad's Lunar;
-- Canon's PowerShot G7 X.
+- Canon's PowerShot G7 X;
+- the bodies of the makers that only DNG files show, such as Leica's and
+  Pentax's.
+
+## 7. Make texts that name no maker
+
+The public DNG files hold 50 Make texts, and another 12 files record none. §2
+has 16 of the texts. The 34 below name no maker. No still camera writes them in
+a file read for this page, but for `Eyedeas`, which lacks a document of its
+maker (ADR022). The last column says what wrote the files, as their Model text tells it. No maker's document was read for
+it, except where a row links one.
+
+| Make text | Files | Written by |
+|---|---|---|
+| `Apple` | 915, 939, 1207, 2835, 3372 and 4264 | iPhones |
+| `Arashi Vision` | 4177 | a 360 camera, the Insta360 One2 |
+| `asus` | 2915 and 3418 | phones |
+| `Autel` | 1529 | a drone |
+| `Autel Robotics` | 3876 | a drone |
+| `bq` | 3489 | a phone |
+| `DJI` | 1052, 2155, 4741, 4785, 4898, 7823 and 8041; 3214 | drones; an action camera |
+| `Eyedeas` | 2824 | the E1, which [Z CAM's page](https://www.z-cam.com/support/about/) calls its own; no document of a maker named Eyedeas was found |
+| `FIMI` | 2989 | a drone |
+| `Google` | 2206, 3496, 3502, 4176, 5961, 6168 and 7751 | Pixel phones |
+| `google` | 3662 | a phone of another maker, Xiaomi's MI 8 |
+| `GoPro` | 17 files, such as 936 and 4883 | action cameras, and a 360 camera (7370 and 7371) |
+| `HMD Global` | 3232 | a Nokia phone |
+| `HTC` | 1265 | a phone |
+| `HUAWEI` | 18 files, such as 1093 and 4099 | phones |
+| `KanDao` | 3023 to 3025 | a 360 camera |
+| `Kandao` | 4709 | a 360 camera |
+| `LG Mobile` | 1043, 1193, 1950 and 2685 | phones |
+| `LGE` | 1110, 1607, 1677, 3600 and 3864 | phones |
+| `MADV` | 3045 | a 360 camera |
+| `Make` | 2916 | a phone, the Lumia 930; the text is the tag's name |
+| `Microsoft` | 1564 | a phone |
+| `motorola` | 1103, 2456 and 3554 | phones |
+| `Nikon` | 3721 | a film scanner, the LS-5000 |
+| `Nokia` | 612 | a phone |
+| `OnePlus` | 1328, 1372, 2130 and 4128 | phones |
+| `PARROT` | 1027 and 1287 | drones |
+| `Plustek` | 3215 and 4272 | film scanners |
+| `RaspberryPi` | 4169, 4171 and 4172 | a camera module for a board |
+| `Realme` | 3466 | a phone |
+| `samsung` | 21 files, such as 1188 and 6734 | phones |
+| `Xiaomi` | 3228, 3816, 3973, 3974, 4003 and 4233 | phones |
+| `XIAOYI` | 2061, 2599 and 3229 | action cameras |
+| `Yuneec` | 1383 and 1421 | cameras of drones |

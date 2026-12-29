@@ -132,17 +132,39 @@ pub(crate) fn format_notes(page: &str) -> Option<String> {
 /// no wildcard arm, so a variant added later does not compile until it is
 /// listed here too, and the test of the makers' names then fails until its
 /// name is listed there.
-pub(crate) fn all_makes() -> [Make; 5] {
+pub(crate) fn all_makes() -> [Make; 14] {
     let all = [
         Make::Nikon,
         Make::Sony,
         Make::Hasselblad,
         Make::Canon,
         Make::Sigma,
+        Make::Fujifilm,
+        Make::Leica,
+        Make::Light,
+        Make::Panasonic,
+        Make::Pentax,
+        Make::Ricoh,
+        Make::RicohImaging,
+        Make::Samsung,
+        Make::Yi,
     ];
     for make in all {
         match make {
-            Make::Nikon | Make::Sony | Make::Hasselblad | Make::Canon | Make::Sigma => {}
+            Make::Nikon
+            | Make::Sony
+            | Make::Hasselblad
+            | Make::Canon
+            | Make::Sigma
+            | Make::Fujifilm
+            | Make::Leica
+            | Make::Light
+            | Make::Panasonic
+            | Make::Pentax
+            | Make::Ricoh
+            | Make::RicohImaging
+            | Make::Samsung
+            | Make::Yi => {}
         }
     }
     all

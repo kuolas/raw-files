@@ -198,7 +198,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     // raw.pixls.us 7280: no preview
     SampleMetadata {
         file: "sigma-fp-8bit.dng",
-        make: None,
+        make: Some(Make::Sigma),
         model: None,
         recorded_make: Some("SIGMA"),
         recorded_model: Some("SIGMA fp"),
@@ -676,7 +676,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     // raw.pixls.us 2988: the date in the first directory, beside an Exif directory that holds the rest
     SampleMetadata {
         file: "leica-m8.dng",
-        make: None,
+        make: Some(Make::Leica),
         model: None,
         recorded_make: Some("Leica Camera AG"),
         recorded_model: Some("M8 Digital Camera"),

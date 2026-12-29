@@ -334,9 +334,8 @@ impl Lens {
     /// or [`identifier`](Self::identifier).
     ///
     /// It is the maker the table gives, not the text the file records,
-    /// which [`recorded_make`](Self::recorded_make) gives. So a lens of a
-    /// maker that makes no camera raw-files has read has its maker too,
-    /// such as [`Make::Sigma`].
+    /// which [`recorded_make`](Self::recorded_make) gives. It need not be the
+    /// camera's maker: a lens by [`Make::Sigma`] can be on a Nikon body.
     ///
     /// `None` when [`model`](Self::model) is: see there.
     ///

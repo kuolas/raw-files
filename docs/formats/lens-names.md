@@ -69,14 +69,10 @@ table, a retailer, a review or an encyclopedia.
 
 ## 2. Makers
 
-A lens's maker is the company, and its name is its maker's. Nikon's and
-Sony's are in the [camera names](camera-names.md#2-makers). Sigma makes
-no camera in the files raw-files has read, so it has no Make text. Its
-name is here:
-
-| Name | Maker's document |
-|---|---|
-| Sigma | [sigma-global.com](https://www.sigma-global.com/en/), title "Sigma" |
+A lens's maker is the company, and its name is its maker's. Every maker of the
+lenses here makes cameras too, so their names and documents are in the
+[camera names](camera-names.md#2-makers). A maker of lenses alone would have
+its row here.
 
 ## 3. F-mount lenses on Nikon bodies
 
