@@ -495,6 +495,28 @@ lossless JPEG. **[F]**
 HDRMerge also wrote the three uncompressed files of floating-point numbers
 (4178, 4181 and 4183). The six hold 16, 24 or 32 bits a number. **[F]**
 
+### VC-5, in GoPro's GPR files
+
+The 17 public [GPR files](container-and-metadata.md#gopros-gpr-files) store
+their raw data under Compression 9. The DNG specification has no such code. [1]
+(pp. 20 and 21) **[P]** No other DNG file of the same copy has it. **[F]**
+
+- **The data is VC-5**, a wavelet codec that is a SMPTE standard, by GoPro's own
+  page [9]. **[P]** On every file it starts with the four bytes `VC-5`. **[F]**
+- **It is one tile, as large as the image.** **[F]**
+- **The tags do not say whether the coding lost anything.** So raw-files gives no
+  raw compression for these files.
+
+| Width and height | Files |
+|---|---|
+| 4000 × 3000 | 11 |
+| 5568 × 4176 | 3 |
+| 3104 × 3000 | 2 |
+| 5568 × 4872 | 1 |
+
+raw-files does not decode it. It refuses the data as "VC-5, the compression of
+GoPro's GPR files", by the Compression alone.
+
 ## 13. What the specification has and no file shows
 
 None of the 260 public files, nor of my 973, holds these in a sound

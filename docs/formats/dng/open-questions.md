@@ -13,6 +13,10 @@ Facts still to establish. Back to [the DNG overview](README.md).
   ([container-and-metadata.md, section 6](container-and-metadata.md#what-adobes-converters-keep)).
 - **What a converted Sony file of another body keeps.** Mine are all of the
   ILCE-7M2, and no public file was converted from a Sony raw file.
+- **Whether the samples of a GPR file with Orientation 2 are a mirror image.**
+  The tag says so on 13 files. raw-files does not decode their samples, and
+  LibRaw 0.22.3, as packaged, gives none
+  ([container-and-metadata.md, section 1](container-and-metadata.md#gopros-gpr-files)).
 - **How long each field is** where the number of interleaved fields does not divide
   the rows or the columns
   ([raw-data.md, section 13](raw-data.md#the-order-of-the-samples)).

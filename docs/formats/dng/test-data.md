@@ -16,7 +16,10 @@ its own. Among the CC0 ones:
 | Another Creative Commons license | 1 |
 | Some other text | 18 |
 
-The table below names only CC0 files with no notice of their own. How a
+raw.pixls.us lists its 17 GPR files as CC0 too, and none carries a notice of its
+own.
+
+The tables below name only CC0 files with no notice of their own. How a
 sample comes in is in [sample-files.md](../sample-files.md).
 
 ## The sample files
