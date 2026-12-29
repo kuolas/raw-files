@@ -12,6 +12,7 @@
 pub mod arw;
 pub mod built_raw;
 pub mod dng;
+pub mod far;
 pub mod fixtures;
 pub mod iim_blocks;
 pub mod jpeg_builder;

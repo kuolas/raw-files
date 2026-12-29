@@ -38,7 +38,44 @@ otherwise.
   each as a DNG. **[F]**
 - **A 64-bit form exists**, for files over 4 GiB. Its header has 43 in place
   of 42, and its offsets and counts take 64 bits. [1] (pp. 18 and 19) **[P]** No
-  public file has it, nor one of mine. **[F]** raw-files does not open it yet.
+  public file has it, nor one of mine. **[F]** raw-files reads it, as the next
+  section says.
+
+### The 64-bit form
+
+The specification lists what differs from the 32-bit form. [1] (pp. 18 and 19)
+**[P]**
+
+| | 32-bit | 64-bit |
+|---|---|---|
+| The number after the byte-order mark | 42 | 43 |
+| What follows it | the offset of the first directory | the numbers 8 and 0, of 16 bits each, then that offset |
+| The header | 8 bytes | 16 bytes |
+| The count of a directory's entries | 16 bits | 64 bits |
+| An entry | 12 bytes | 20 bytes |
+| The count of an entry's values, and its value field | 32 bits each | 64 bits each |
+| The offset of the next directory | 32 bits | 64 bits |
+
+It adds three types, 16 to 18
+([the tag names, section 2](../tag-names.md#2-field-types)). The specification
+says that the form does not depend on the version of DNG. raw-files reads these
+points into the text: **[I]**
+
+- **A value of up to 8 bytes lies in its entry**, since that is what the value
+  field holds. The BigTIFF design says so [8].
+- **The new types stand where a number is an offset or a length**: the lists of
+  strips and tiles, the offset and length of a JPEG preview, and the pointers to
+  other directories. The BigTIFF design names the lists and the SubIFDs tag [8].
+  Any other number, such as ImageWidth, keeps the types its tag has. SHORT and LONG
+  stay valid for offsets too.
+- **A file of the 32-bit form does not have the new types.** An entry of one is
+  left out there, as one of any unknown type.
+- **A block inside the file has the 32-bit form**, such as a converted MakerNote.
+
+The reader is checked on built files alone, some with everything but the header
+past 4 GiB.
+
+### Files that are not what their name says
 
 **Two of the 262 public files named `.dng` are JPEG files.** File 3978 is a
 plain one. File 3839 is a JPEG whose Exif segment holds what a DNG's first

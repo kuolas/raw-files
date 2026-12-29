@@ -50,7 +50,7 @@ pub(in crate::formats) fn set_opcode_lists<R: Read + Seek>(
 ) -> Result<()> {
     for (tag, stage) in LISTS {
         // The whole value, cut at the cap on one.
-        let value = raw.head(src, tag, u32::MAX)?;
+        let value = raw.head(src, tag, u64::MAX)?;
         let Some(list) = value.as_deref().and_then(parse) else {
             continue;
         };

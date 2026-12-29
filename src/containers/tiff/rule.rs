@@ -5,7 +5,7 @@
 //! A [`Rule`] names a tag and the field types its value may have. It is
 //! declared once, beside the tag's number, and
 //! [`Ifd::get`](super::Ifd::get) reads every rule the same way (ADR011). A
-//! [`Held`] is a rule whose value always fits in the entry's four bytes,
+//! [`Held`] is a rule whose value always fits in the entry's own field,
 //! which [`Ifd::held`](super::Ifd::held) reads with no source and no error.
 //!
 //! A rule's type parameter is its shape: how many values it takes, and what
@@ -24,6 +24,7 @@
 //! |---|---|
 //! | `u8` | BYTE, UNDEFINED |
 //! | `u32` | SHORT, LONG, IFD, a SHORT widened |
+//! | `u64` | SHORT, LONG, IFD, LONG8, IFD8, each widened: an offset or a length |
 //! | `i16` | SSHORT |
 //! | `i32` | SLONG |
 //! | [`Rational`] | RATIONAL |
@@ -35,7 +36,7 @@
 //!
 //! A rule may name only types its shape is read from: a rule of `u32`s
 //! cannot name RATIONAL. [`Rule::new`] checks this, and [`Held::new`] also
-//! checks that the value fits in four bytes. Both are `const fn`, and every
+//! checks that the value fits in its entry. Both are `const fn`, and every
 //! reader declares its rules as `const` items, so a reader's rule that
 //! fails a check stops the build. The checks, [`decodes_to`] and
 //! [`fits_in_entry`], are functions of their own so that the tests can
@@ -59,8 +60,9 @@ pub(crate) struct Rule<S: Shape> {
     shape: PhantomData<fn() -> S>,
 }
 
-/// The rule of a tag whose value always fits in the entry's own four bytes,
-/// such as one SHORT or four BYTEs.
+/// The rule of a tag whose value always fits in the entry's own field, such
+/// as one SHORT or four BYTEs. The field takes four bytes, and eight in the
+/// 64-bit form of TIFF, so one LONG8, which only that form has, fits too.
 ///
 /// Such a value is never stored elsewhere in the file, so reading it needs
 /// no source and cannot fail. Read by [`Ifd::held`](super::Ifd::held).
@@ -121,7 +123,7 @@ impl<S: Shape> Held<S> {
     /// # Panics
     ///
     /// As [`Rule::new`], and when a value of the shape and of one of `types`
-    /// could be longer than four bytes ([`fits_in_entry`]). In a `const`
+    /// could be longer than the entry's field ([`fits_in_entry`]). In a `const`
     /// item, as every reader's rule is, that panic stops the build.
     pub(crate) const fn new(tag: u16, types: &'static [FieldType]) -> Self {
         let rule = Rule::new(tag, types);
@@ -168,16 +170,18 @@ const fn decodes_to(types: &[FieldType], family: &[FieldType]) -> bool {
 }
 
 /// Whether a value of at most `max_count` values, each of one of `types`,
-/// always fits in an entry's four bytes: the check [`Held::new`] adds.
+/// always fits in an entry's field: the check [`Held::new`] adds. The field
+/// takes four bytes, or eight for a type that only the 64-bit form has.
 /// `None` for `max_count` is a shape of any count, which never fits.
-const fn fits_in_entry(types: &[FieldType], max_count: Option<u32>) -> bool {
+const fn fits_in_entry(types: &[FieldType], max_count: Option<u64>) -> bool {
     let Some(count) = max_count else {
         return false;
     };
     let mut i = 0;
     while i < types.len() {
-        match count.checked_mul(types[i].size()) {
-            Some(len) if len <= 4 => {}
+        let field = if types[i].is_64_bit() { 8 } else { 4 };
+        match count.checked_mul(types[i].size() as u64) {
+            Some(len) if len <= field => {}
             _ => return false,
         }
         i += 1;
@@ -201,13 +205,13 @@ pub(crate) trait Shape: sealed::Sealed {
     const TYPES: &'static [FieldType];
 
     /// The most values the shape takes; `None` when it takes any count.
-    const MAX_COUNT: Option<u32>;
+    const MAX_COUNT: Option<u64>;
 
     /// Whether only the first value is read, whatever the count.
     const FIRST_ONLY: bool;
 
     /// Whether an entry of `count` values has this shape.
-    fn takes(count: u32) -> bool;
+    fn takes(count: u64) -> bool;
 
     /// The value that `bytes`, values of `field_type` in byte order `order`,
     /// hold: all of them, or the first alone when
@@ -219,8 +223,8 @@ pub(crate) trait Shape: sealed::Sealed {
 }
 
 /// The value of a rule's element, one of the numbers or fractions a field
-/// type holds. Implemented for `u8`, `u32`, `i16`, `i32`, [`Rational`] and
-/// [`SignedRational`] only.
+/// type holds. Implemented for `u8`, `u32`, `u64`, `i16`, `i32`, [`Rational`]
+/// and [`SignedRational`] only.
 pub(crate) trait Element: sealed::Sealed + Sized {
     /// The field types the element is read from.
     const TYPES: &'static [FieldType];
@@ -262,15 +266,10 @@ impl<T: Element, const N: usize> sealed::Sealed for [T; N] {}
 impl<T: Element, const N: usize> Shape for [T; N] {
     type Output = Self;
     const TYPES: &'static [FieldType] = T::TYPES;
-    // An array of more than 2^32 values could match no entry's count.
-    const MAX_COUNT: Option<u32> = Some(if N > u32::MAX as usize {
-        u32::MAX
-    } else {
-        N as u32
-    });
+    const MAX_COUNT: Option<u64> = Some(N as u64);
     const FIRST_ONLY: bool = false;
 
-    fn takes(count: u32) -> bool {
+    fn takes(count: u64) -> bool {
         usize::try_from(count).is_ok_and(|count| count == N)
     }
 
@@ -284,10 +283,10 @@ impl<T: Element> sealed::Sealed for Vec<T> {}
 impl<T: Element> Shape for Vec<T> {
     type Output = Self;
     const TYPES: &'static [FieldType] = T::TYPES;
-    const MAX_COUNT: Option<u32> = None;
+    const MAX_COUNT: Option<u64> = None;
     const FIRST_ONLY: bool = false;
 
-    fn takes(_count: u32) -> bool {
+    fn takes(_count: u64) -> bool {
         true
     }
 
@@ -301,10 +300,10 @@ impl<T: Element> sealed::Sealed for First<T> {}
 impl<T: Element> Shape for First<T> {
     type Output = T;
     const TYPES: &'static [FieldType] = T::TYPES;
-    const MAX_COUNT: Option<u32> = None;
+    const MAX_COUNT: Option<u64> = None;
     const FIRST_ONLY: bool = true;
 
-    fn takes(count: u32) -> bool {
+    fn takes(count: u64) -> bool {
         count > 0
     }
 
@@ -319,10 +318,10 @@ impl sealed::Sealed for Text {}
 impl Shape for Text {
     type Output = Vec<u8>;
     const TYPES: &'static [FieldType] = &[FieldType::Ascii, FieldType::Utf8];
-    const MAX_COUNT: Option<u32> = None;
+    const MAX_COUNT: Option<u64> = None;
     const FIRST_ONLY: bool = false;
 
-    fn takes(_count: u32) -> bool {
+    fn takes(_count: u64) -> bool {
         true
     }
 
@@ -362,6 +361,28 @@ impl Element for u32 {
             Some(u32::from(order.u16(bytes.try_into().ok()?)))
         } else {
             Some(order.u32(bytes.try_into().ok()?))
+        }
+    }
+}
+
+impl sealed::Sealed for u64 {}
+
+/// An offset or a length, which the 64-bit form of TIFF writes in 64 bits, or
+/// in fewer.
+impl Element for u64 {
+    const TYPES: &'static [FieldType] = &[
+        FieldType::Short,
+        FieldType::Long,
+        FieldType::Ifd,
+        FieldType::Long8,
+        FieldType::Ifd8,
+    ];
+
+    fn decode(field_type: FieldType, bytes: &[u8], order: ByteOrder) -> Option<Self> {
+        if field_type.is_64_bit() {
+            Some(order.u64(bytes.try_into().ok()?))
+        } else {
+            u32::decode(field_type, bytes, order).map(u64::from)
         }
     }
 }

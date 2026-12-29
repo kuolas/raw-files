@@ -26,7 +26,7 @@ pub(crate) mod tiff;
 use std::io::{Read, Seek};
 
 use self::jpeg::Segments;
-use self::tiff::{Block, Tree, walk};
+use self::tiff::{Tree, walk_file};
 use crate::error::{Error, Result};
 use crate::io::Source;
 use crate::limits::Limits;
@@ -57,7 +57,7 @@ impl Structure {
     ///
     /// `UnknownFormat`, with no offset, when the file starts neither way, a
     /// file shorter than 2 bytes included. For a file that starts with a
-    /// byte-order mark, whatever [`walk`] returns. `Io` if the reader fails.
+    /// byte-order mark, whatever [`walk_file`] returns. `Io` if the reader fails.
     pub(crate) fn read<R: Read + Seek>(src: &mut Source<R>, limits: &Limits) -> Result<Self> {
         if let Some(segments) = jpeg::segments(src, limits)? {
             return Ok(Self::Jpeg(segments));
@@ -65,8 +65,7 @@ impl Structure {
         // Checked before reading, so that a file of 0 or 1 byte is of no
         // container rather than the `Malformed` of a read past the end.
         if src.len() >= 2 && matches!(src.bytes(0, 2)?.as_slice(), b"II" | b"MM") {
-            let tree = walk(src, &Block::file(src.len()), limits)?;
-            return Ok(Self::Tiff(tree));
+            return Ok(Self::Tiff(walk_file(src, limits)?));
         }
         Err(Error::unknown_format(
             "the file does not start as a TIFF or a JPEG file does",

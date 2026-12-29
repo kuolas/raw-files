@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::ErrorKind;
-use crate::containers::tiff::{Block, parse_ifd, walk};
+use crate::containers::tiff::{Block, Form, parse_ifd, walk, walk_file};
 use crate::limits::Limits;
 use crate::testing::assert_ordered;
 use crate::testing::{fraction, signed_fraction};
@@ -98,6 +98,8 @@ fn encode(value: &Value, order: Order) -> Vec<u8> {
             .collect(),
         Value::Float(v) => v.iter().flat_map(|&n| u32s(n.to_bits())).collect(),
         Value::Double(v) => v.iter().flat_map(|&n| u64s(n.to_bits())).collect(),
+        Value::Long8(v) | Value::Ifd8(v) => v.iter().flat_map(|&n| u64s(n)).collect(),
+        Value::SLong8(v) => v.iter().flat_map(|&n| u64s(n.cast_unsigned())).collect(),
     }
 }
 
@@ -158,6 +160,41 @@ fn file_of(values: &[Value], order: Order) -> (Built, IfdId) {
     (builder.build(), ifd)
 }
 
+/// Values of the types that only the 64-bit form has, one held in the entry and
+/// one stored out of line.
+fn values_of_64_bits() -> Vec<Value> {
+    vec![
+        Value::Long8(vec![0x0102_0304_0506_0708]),
+        Value::Long8(vec![1, u64::MAX]),
+        Value::SLong8(vec![-5]),
+        Value::SLong8(vec![-1, i64::MIN]),
+        Value::Ifd8(vec![0x0102_0304_0506_0708]),
+        Value::Ifd8(vec![16, u64::MAX]),
+    ]
+}
+
+/// [`file_of`] in the 64-bit form.
+fn big_file_of(values: &[Value], order: Order) -> Vec<u8> {
+    let mut builder = TiffBuilder::big(order);
+    let ifd = builder.ifd();
+    for (i, value) in (1..).zip(values) {
+        let bytes = encode(value, order);
+        let count = value.len() as u64;
+        let code = value.field_type().to_code();
+        let field = if bytes.len() <= 8 {
+            let mut field = [0; 8];
+            field[..bytes.len()].copy_from_slice(&bytes);
+            RawValue::Inline8(field)
+        } else {
+            let at = 1024 + 64 * u64::from(i);
+            builder.blob_at(at, &bytes);
+            RawValue::Offset8(at)
+        };
+        builder.raw8(ifd, i, code, count, field);
+    }
+    builder.build().bytes
+}
+
 fn source(bytes: &[u8]) -> Source<Cursor<Vec<u8>>> {
     Source::new(Cursor::new(bytes.to_vec())).unwrap()
 }
@@ -171,7 +208,15 @@ fn entries_of(built: &Built, ifd: IfdId, directory: Directory, order: Order) -> 
     };
     let block = Block::file(src.len());
     let at = built.ifd_offset(ifd);
-    let (parsed, _) = parse_ifd(&mut src, &block, at, order, &Limits::default()).unwrap();
+    let (parsed, _) = parse_ifd(
+        &mut src,
+        &block,
+        at,
+        order,
+        Form::Bits32,
+        &Limits::default(),
+    )
+    .unwrap();
     let mut entries = Entries::new();
     entries.push(directory, &parsed);
     entries
@@ -188,12 +233,52 @@ fn values_of_every_type_in_both_byte_orders_in_and_out_of_the_entry() {
         for (entry, value) in entries.iter().zip(&expected) {
             let what = format!("{value:?} ({order:?})");
             assert_eq!(entry.field_type(), value.field_type(), "{what}");
-            assert_eq!(entry.count(), u32::try_from(value.len()).unwrap(), "{what}");
-            let len = u32::try_from(encode(value, order).len()).unwrap();
+            assert_eq!(entry.count(), value.len() as u64, "{what}");
+            let len = encode(value, order).len() as u64;
             assert_eq!(entry.value_len(), len, "{what}");
             assert_eq!(entry.byte_range().is_none(), len <= 4, "{what}");
             assert_eq!(&entry.read(&mut src, 1024).unwrap(), value, "{what}");
         }
+    }
+}
+
+#[test]
+fn values_of_every_type_in_the_64_bit_form() {
+    let mut expected = values();
+    expected.extend(values_of_64_bits());
+    for order in ORDERS {
+        let mut src = source(&big_file_of(&expected, order));
+        let entries = Entries::of_tree(&walk_file(&mut src, &Limits::default()).unwrap());
+        assert_eq!(entries.len(), expected.len(), "{order:?}");
+        assert_eq!(entries.skipped_entries(Directory::Ifd(0)), 0, "{order:?}");
+        for (entry, value) in entries.iter().zip(&expected) {
+            let what = format!("{value:?} ({order:?})");
+            let len = encode(value, order).len() as u64;
+            assert_eq!(entry.field_type(), value.field_type(), "{what}");
+            assert_eq!(entry.count(), value.len() as u64, "{what}");
+            assert_eq!(entry.value_len(), len, "{what}");
+            // An entry holds a value of up to eight bytes.
+            assert_eq!(entry.byte_range().is_none(), len <= 8, "{what}");
+            let held = (len <= 8).then_some(value);
+            assert_eq!(entry.held_value().as_ref(), held, "{what}");
+            assert_eq!(&entry.read(&mut src, 1024).unwrap(), value, "{what}");
+        }
+    }
+}
+
+#[test]
+fn a_type_of_the_64_bit_form_is_unknown_in_the_32_bit_form() {
+    for order in ORDERS {
+        let mut values = values_of_64_bits();
+        values.push(Value::Double(vec![3.25]));
+        let (built, ifd) = file_of(&values, order);
+        let entries = entries_of(&built, ifd, Directory::Ifd(0), order);
+        assert_eq!(entries.len(), 1, "{order:?}");
+        assert_eq!(
+            entries.iter().next().unwrap().field_type(),
+            FieldType::Double
+        );
+        assert_eq!(entries.skipped_entries(Directory::Ifd(0)), 6, "{order:?}");
     }
 }
 
@@ -339,7 +424,11 @@ fn bytes_are_given_for_the_types_made_of_bytes() {
 
 #[test]
 fn every_value_has_its_type() {
-    let types: Vec<FieldType> = values().iter().map(Value::field_type).collect();
+    let types: Vec<FieldType> = values()
+        .iter()
+        .chain(&values_of_64_bits())
+        .map(Value::field_type)
+        .collect();
     for field_type in (0..=u16::MAX).filter_map(FieldType::from_code) {
         assert!(types.contains(&field_type), "{field_type:?}");
     }
@@ -379,8 +468,15 @@ fn entries_keep_the_directories_in_order_with_their_skipped_counts() {
         };
         for (ifd, directory) in [(second, Directory::Gps), (third, Directory::SubIfd(0))] {
             let at = built.ifd_offset(ifd);
-            let (parsed, _) =
-                parse_ifd(&mut src, &block, at, byte_order, &Limits::default()).unwrap();
+            let (parsed, _) = parse_ifd(
+                &mut src,
+                &block,
+                at,
+                byte_order,
+                Form::Bits32,
+                &Limits::default(),
+            )
+            .unwrap();
             entries.push(directory, &parsed);
         }
 
@@ -542,7 +638,15 @@ fn a_directory_at_a_position_already_listed_is_not_listed_again() {
     let mut src = source(&built.bytes);
     let block = Block::file(src.len());
     let at = built.ifd_offset(ifd);
-    let (same, _) = parse_ifd(&mut src, &block, at, ByteOrder::Little, &Limits::default()).unwrap();
+    let (same, _) = parse_ifd(
+        &mut src,
+        &block,
+        at,
+        ByteOrder::Little,
+        Form::Bits32,
+        &Limits::default(),
+    )
+    .unwrap();
     assert!(!entries.push(Directory::MakerNote, &same));
     assert_eq!(entries.directories(), [Directory::Exif]);
     assert_eq!(entries.len(), 1);
@@ -556,8 +660,15 @@ fn a_directory_at_a_position_already_listed_is_not_listed_again() {
     let mut src = source(&built.bytes);
     let block = Block::file(src.len());
     let at = built.ifd_offset(second);
-    let (other, _) =
-        parse_ifd(&mut src, &block, at, ByteOrder::Little, &Limits::default()).unwrap();
+    let (other, _) = parse_ifd(
+        &mut src,
+        &block,
+        at,
+        ByteOrder::Little,
+        Form::Bits32,
+        &Limits::default(),
+    )
+    .unwrap();
     assert!(entries.push(Directory::MakerNote, &other));
     assert_eq!(
         entries.directories(),
@@ -607,9 +718,16 @@ fn the_directories_and_their_entries_are_slices_in_the_files_order() {
         };
         let parsed = |src: &mut Source<Cursor<Vec<u8>>>, ifd| {
             let at = built.ifd_offset(ifd);
-            parse_ifd(src, &block, at, byte_order, &Limits::default())
-                .unwrap()
-                .0
+            parse_ifd(
+                src,
+                &block,
+                at,
+                byte_order,
+                Form::Bits32,
+                &Limits::default(),
+            )
+            .unwrap()
+            .0
         };
         assert!(entries.push(Directory::Gps, &parsed(&mut src, second)));
         assert!(entries.push(Directory::SubIfd(0), &parsed(&mut src, third)));

@@ -16,7 +16,7 @@ use crate::error::ErrorKind;
 /// [`tag`](Self::tag), [`offset`](Self::offset) and [`kind`](Self::kind):
 ///
 /// - **A link into the TIFF header, or past the largest offset.** No
-///   directory can start in the header's 8 bytes. [`Malformed`]; the offset
+///   directory can start in the header. [`Malformed`]; the offset
 ///   is where the link leads, or `None` for a position past the largest
 ///   offset, which no `u64` holds.
 /// - **Bytes that are not a directory.** The link leads to bytes that
@@ -33,7 +33,8 @@ use crate::error::ErrorKind;
 ///   SubIFDs value longer than
 ///   [`Limits::max_value_bytes`](crate::Limits::max_value_bytes) is
 ///   [`LimitExceeded`]. An Exif, GPS or Interoperability IFD tag that is not
-///   one SHORT, LONG or IFD is [`Malformed`]: raw-files reads each only so.
+///   one SHORT, LONG or IFD, or one LONG8 or IFD8 in the 64-bit form of TIFF,
+///   is [`Malformed`]: raw-files reads each only so.
 ///   So is a Nikon MakerNote's PreviewIFD tag (0x0011) that is not one
 ///   LONG, the one shape Nikon writes it in. An entry that cannot be read
 ///   at all, of a type TIFF does not define or with its value outside the

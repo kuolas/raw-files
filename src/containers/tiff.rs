@@ -7,7 +7,7 @@
 //! file is read:
 //!
 //! - [`header`] reads the TIFF header at the block's base: the byte order
-//!   of the structure, and where IFD0 starts;
+//!   of the structure, how wide its offsets are, and where IFD0 starts;
 //! - [`mod@walk`] finds the directories: IFD0, and the IFDs it leads to;
 //! - [`ifd`] reads one directory, and a value of it by tag or by rule;
 //! - [`rule`] declares the type and count a tag must have to be read;
@@ -30,10 +30,10 @@ mod walk;
 
 pub(crate) use block::Block;
 pub use field_type::FieldType;
-pub(crate) use header::parse_header;
+pub(crate) use header::{Form, parse_header};
 pub(crate) use ifd::{Entry, Ifd, ifd_in, parse_ifd};
 pub(crate) use rule::{First, Held, Rule, Shape, Text, fraction};
-pub(crate) use walk::{Link, Tree, walk};
+pub(crate) use walk::{Link, Tree, walk, walk_file};
 
 #[cfg(test)]
 mod tests;

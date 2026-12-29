@@ -164,14 +164,14 @@ const FOCUS_MODE_AT: usize = 22;
 
 /// How many bytes of 0x9402 are read: through its copy of the focus
 /// mode. Every measured record holds 400 bytes.
-const HEAD_9402: u32 = 23;
+const HEAD_9402: u64 = 23;
 
 /// Where 0x9403 holds the camera's temperature, a signed byte.
 const CAMERA_AT: usize = 5;
 
 /// How many bytes of 0x9403 are read: through the camera's temperature.
 /// Every measured record of the ILCE-7M2 holds 1,000 bytes.
-const HEAD_9403: u32 = 6;
+const HEAD_9403: u64 = 6;
 
 /// The first byte of the ILCE-7M2's 0x9406, as its measured files store
 /// it, at firmware 1.21, 2.00 and 4.01. The newest bodies' other layout
@@ -183,7 +183,7 @@ const BATTERY_AT: usize = 7;
 
 /// How many bytes of 0x9406 are read: through the battery level. Every
 /// measured record holds 64 bytes.
-const HEAD_9406: u32 = 8;
+const HEAD_9406: u64 = 8;
 
 /// The first byte of the ILCE-7M2's 0x9400, as its measured files store
 /// it, at firmware 1.21, 2.00 and 4.01. The ILCE-7S and ILCE-7RM2 store
@@ -196,7 +196,7 @@ const POWER_UP_AT: usize = 10;
 
 /// How many bytes of 0x9400 are read: through the shots since power-up.
 /// Every measured record of the ILCE-7M2 holds 556 bytes.
-const HEAD_9400: u32 = 14;
+const HEAD_9400: u64 = 14;
 
 /// The values read from a file's records, each `None` where the file
 /// gives none.
@@ -251,7 +251,7 @@ fn record<R: Read + Seek>(
     src: &mut Source<R>,
     ifd: &Ifd,
     tag: u16,
-    len: u32,
+    len: u64,
     first: u8,
     cipher: Cipher,
 ) -> Result<Option<Vec<u8>>> {

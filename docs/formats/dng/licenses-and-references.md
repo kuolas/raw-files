@@ -43,3 +43,7 @@ Neither is run by the tests or by CI.
    2026.
 7. Adobe, *TIFF Technical Note 3*, 8 April 2005, on floating-point TIFF
    files and their predictor.
+8. LibTIFF, *BigTIFF Design*,
+   <https://libtiff.gitlab.io/libtiff/specification/bigtiff.html>, read 28
+   December 2026. It describes the 64-bit form of TIFF and names its types. Of
+   LibTIFF, this page alone was read, and not its source.

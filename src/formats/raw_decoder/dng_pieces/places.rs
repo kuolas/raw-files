@@ -114,7 +114,7 @@ impl Arrangement {
 }
 
 /// A strip or tile as it lies in its plane, in samples.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Part {
     /// The number of its plane, 0 where all colors share one.
     pub(super) plane: u32,
@@ -123,6 +123,35 @@ pub(super) struct Part {
     pub(super) top: u32,
     /// How many samples it stores across and down, those past the image included.
     pub(super) size: Size,
+}
+
+impl Part {
+    /// What the strip or tile of number `at` covers, of those that cover planes of
+    /// `plane` samples in rows from the top, plane after plane. Each has `piece`
+    /// samples, but for the last strips of a plane, which hold the rows left. There
+    /// must be a piece of that number, and `piece` must not be empty.
+    ///
+    /// The numbers are `u64`, since the 64-bit form of TIFF can list more tiles than
+    /// a `u32` counts.
+    pub(super) fn of_piece(plane: Size, piece: Size, tiled: bool, at: u64) -> Self {
+        let across = u64::from(plane.width.div_ceil(piece.width));
+        let of_a_plane = across * u64::from(plane.height.div_ceil(piece.height));
+        let (number, at) = (at / of_a_plane, at % of_a_plane);
+        // Each is a place inside the plane, or the number of a plane, of which there
+        // are at most as many as a pixel has samples.
+        let top = (at / across) as u32 * piece.height;
+        let height = if tiled {
+            piece.height
+        } else {
+            piece.height.min(plane.height - top)
+        };
+        Self {
+            plane: number as u32,
+            left: (at % across) as u32 * piece.width,
+            top,
+            size: Size { height, ..piece },
+        }
+    }
 }
 
 /// The part of the image that a strip or tile fills, which takes its samples in the

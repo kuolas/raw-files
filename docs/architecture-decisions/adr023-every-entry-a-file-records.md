@@ -9,7 +9,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-03
-- Revision: 5, 2026-12-24
+- Revision: 6, 2026-12-28
 - Issue: #50; the names of the SubIFDs tag and of field type 13 #90;
   the directories left out #92; the short-header Nikon MakerNote #42;
   the MakerNote of a converted DNG and the 64-bit field types #395
@@ -227,8 +227,11 @@ handle, with each value read only when it is asked for.
   given as an ASCII value's are.
 - **So are the three types of TIFF's 64-bit form**, 16, 17 and 18: an
   unsigned number, a signed one and the offset of an IFD, each of 64 bits.
-  The DNG specification defines them. An entry's count and length are 64-bit
-  numbers for every file, as that form has them.
+  The DNG specification defines them, and names none, so their names are
+  those of BigTIFF's own design: LONG8, SLONG8 and IFD8. A file of the 32-bit
+  form does not have them, so an entry of one is left out there, as one of an
+  unknown type is. An entry's count and length are 64-bit numbers for every
+  file, as the 64-bit form has them.
 
 Rejected:
 

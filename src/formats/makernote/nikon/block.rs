@@ -253,7 +253,7 @@ impl Reader for MakerNote {
         let [offset] = preview.held(rules::JPEG_INTERCHANGE_FORMAT)?;
         let [length] = preview.held(rules::JPEG_INTERCHANGE_FORMAT_LENGTH)?;
         // An empty JPEG is passed on: the finder drops it with the others.
-        preview_finder::candidate(preview.block(), offset, length)
+        preview_finder::candidate(preview.block(), offset.into(), length.into())
     }
 
     /// Adds the MakerNote's directories to `entries`: the MakerNote IFD,
@@ -331,12 +331,12 @@ fn preview_ifd<R: Read + Seek>(
         )));
     };
     Ok(
-        match ifd_in(src, ifd.block(), pointer, ifd.order(), limits)? {
+        match ifd_in(src, ifd.block(), pointer.into(), ifd.order(), limits)? {
             Ok(preview) => Lookup::Found(preview),
             Err(kind) => Lookup::Skipped(SkippedDirectory::new(
                 Directory::MakerNote,
                 Some(PREVIEW_IFD),
-                ifd.block().at(pointer),
+                ifd.block().at(pointer.into()),
                 kind,
             )),
         },

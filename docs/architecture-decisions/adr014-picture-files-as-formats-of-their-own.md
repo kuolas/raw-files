@@ -6,7 +6,7 @@
   from the standard tags; [ADR012](adr012-focus-points-as-the-camera-records-them.md),
   focus points as the camera records them
 - Date: 2026-10-21
-- Revision: 7, 2026-12-24
+- Revision: 8, 2026-12-28
 - Issue: #35; the handle's name #107; the MPF previews #53; TIFF
   pictures #302; editors' TIFF exports #303; their other shapes #314;
   DNG files and the 64-bit form of TIFF #395
@@ -272,7 +272,11 @@ about its own picture.
   42, and that of the 64-bit form, BigTIFF, holds 43. The DNG specification
   allows both. TIFF 6.0 does not have the second, and no file of another
   format shows it. So a BigTIFF file that is no DNG is refused with the
-  `UnknownFormat` error, as is a file with any other number.
+  `UnknownFormat` error, as is a file with any other number. Its directories
+  are read first, since one of them says whether it is a DNG. A file whose
+  directories cannot be read, or pass a cap, fails as one with a 42 does. A
+  structure inside a file, such as a JPEG file's Exif segment or a MakerNote,
+  never has the form.
 - **Whether a format holds raw data is said by the format.** `Format::Jpeg`
   and `Format::Tiff` are listed by `Format::all` and found by
   `Format::from_extension` (`jpg`, `jpeg`; `tif`, `tiff`).

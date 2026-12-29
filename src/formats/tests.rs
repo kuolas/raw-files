@@ -3,12 +3,13 @@
 use super::testing::{self, Src};
 use super::*;
 use crate::containers::tiff::tags::{
-    BITS_PER_SAMPLE, COMPRESSION, IMAGE_WIDTH, NEW_SUBFILE_TYPE, PHOTOMETRIC_INTERPRETATION,
-    PIXEL_X_DIMENSION, PIXEL_Y_DIMENSION, SAMPLES_PER_PIXEL, TILE_WIDTH,
+    BITS_PER_SAMPLE, COMPRESSION, IMAGE_LENGTH, IMAGE_WIDTH, NEW_SUBFILE_TYPE,
+    PHOTOMETRIC_INTERPRETATION, PIXEL_X_DIMENSION, PIXEL_Y_DIMENSION, SAMPLES_PER_PIXEL,
+    STRIP_OFFSETS, TILE_WIDTH,
 };
 use crate::containers::tiff::tags::{DNG_PRIVATE_DATA, MAKER_NOTE, MODEL, ORIENTATION};
 use crate::containers::tiff::tags::{JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH};
-use crate::containers::tiff::{Block, walk};
+use crate::containers::tiff::{Block, walk, walk_file};
 use crate::error::{Error, ErrorKind};
 use crate::formats::makernote::sony;
 use crate::geometry::{Point, Size};
@@ -19,7 +20,7 @@ use crate::metadata::focus::FocusLayout;
 use crate::orientation::Orientation;
 use crate::preview::PreviewFormat;
 use crate::testing::{FAR, FailsFar};
-use crate::tiff_builder::{ASCII, IfdId, Order, RawValue, SHORT, TiffBuilder};
+use crate::tiff_builder::{ASCII, IfdId, ORDERS, Order, RawValue, SHORT, TiffBuilder};
 use crate::tiff_picture::{self, Sample};
 use std::cell::RefCell;
 use std::io::{Cursor, SeekFrom};
@@ -154,6 +155,46 @@ fn a_tiff_file_no_format_claims_is_of_unknown_format() {
         err.to_string(),
         "the file is a TIFF file, but not of a format this version recognizes"
     );
+}
+
+#[test]
+fn a_tiff_file_of_the_64_bit_form_is_a_dng_or_of_unknown_format() {
+    // The Exif standard's sample picture and each vendor's Make, which would be
+    // claimed in the 32-bit form.
+    for make in ["SONY", "NIKON CORPORATION", "Canon"] {
+        for order in ORDERS {
+            for version in [None, Some([1, 4, 0, 0])] {
+                let mut builder = TiffBuilder::big(order);
+                let ifd = builder.ifd();
+                builder
+                    .ascii(ifd, MAKE, make)
+                    .long(ifd, IMAGE_WIDTH, &[1])
+                    .long(ifd, IMAGE_LENGTH, &[1])
+                    .short(ifd, BITS_PER_SAMPLE, &[8, 8, 8])
+                    .short(ifd, PHOTOMETRIC_INTERPRETATION, &[2])
+                    .short(ifd, SAMPLES_PER_PIXEL, &[3])
+                    .long8(ifd, STRIP_OFFSETS, &[16]);
+                if let Some(version) = version {
+                    builder.byte(ifd, DNG_VERSION, &version);
+                }
+                let bytes = builder.build().bytes;
+                let mut src = Source::new(Cursor::new(bytes)).unwrap();
+                let tree = walk_file(&mut src, &Limits::default()).unwrap();
+                let is_picture = is_picture(&mut src, &tree).unwrap();
+                assert_eq!(is_picture, version.is_none(), "a picture but for its form");
+                let found = detect(&mut src, &Structure::Tiff(tree), &Limits::default());
+                if version.is_some() {
+                    assert_eq!(found.unwrap().0, Format::Dng, "{make} {order:?}");
+                    continue;
+                }
+                let Err(err) = found else {
+                    panic!("no format has the form but DNG: {make} {order:?}");
+                };
+                assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{err:?}");
+                assert!(err.to_string().contains("BigTIFF"), "{err}");
+            }
+        }
+    }
 }
 
 #[test]

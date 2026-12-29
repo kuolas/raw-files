@@ -11,6 +11,11 @@
 //! values themselves, left-justified, when they fit in four bytes, and
 //! otherwise the offset where they are stored.
 //!
+//! In the 64-bit form of TIFF ([`Form`]), the count of entries, the count of an
+//! entry, its field and the offset of the next IFD take 8 bytes each. An entry
+//! then takes 20, and holds a value of up to 8 bytes. Three field types more hold
+//! numbers of 64 bits.
+//!
 //! The parts, in the order a file is read:
 //!
 //! - [`parse_ifd`] reads an IFD inside a [`Block`], and checks each entry
@@ -37,7 +42,7 @@
 //!   `None`, and a failure of the reader is the only error.
 //! - **By tag number**, as the walk and the preview finder read an array,
 //!   such as the SubIFDs, and format detection reads the Make: the
-//!   accessors such as [`Ifd::u32s`]. These pass damage
+//!   accessors such as [`Ifd::u64s`]. These pass damage
 //!   up as an error, `LimitExceeded` for a value over the cap, since their
 //!   callers skip a whole IFD on it, or decide a file's format by it.
 //!
@@ -52,10 +57,8 @@
 use std::io::{Read, Seek};
 use std::ops::Range;
 
-#[cfg(any(test, fuzzing))]
-use super::rule::Element;
-use super::rule::{Held, Rule, Shape};
-use super::{Block, FieldType};
+use super::rule::{Element, Held, Rule, Shape};
+use super::{Block, FieldType, Form};
 use crate::error::{Error, ErrorKind, Result, damage_kind, skip_damage};
 use crate::io::{ByteOrder, Source, within};
 use crate::limits::Limits;
@@ -90,10 +93,10 @@ pub(crate) struct Ifd {
 pub(crate) struct Entry {
     tag: u16,
     field_type: FieldType,
-    count: u32,
+    count: u64,
     /// The length of the value in bytes: `count` values of the size of
     /// `field_type`.
-    len: u32,
+    len: u64,
     value: Value,
 }
 
@@ -101,15 +104,16 @@ pub(crate) struct Entry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Value {
     /// In the entry's value field, as written: the first `len` bytes are the
-    /// value, and `len` is at most 4.
-    Inline([u8; 4]),
+    /// value. `len` is at most the field's own length, 4 bytes in the 32-bit form
+    /// of TIFF, whose other 4 bytes here are zero, and 8 in the 64-bit form.
+    Inline([u8; 8]),
     /// At this absolute offset, with its `len` bytes inside the block and
     /// the file.
     At(u64),
 }
 
 /// Reads the IFD at byte `offset` of `src`, inside `block`, in byte order
-/// `order`. `offset` is a position in the file.
+/// `order`, laid out as `form` has it. `offset` is a position in the file.
 ///
 /// Returns the IFD and its next-IFD pointer **as written**: relative to
 /// the base, and not checked against anything. 0 means there is no next
@@ -122,8 +126,10 @@ enum Value {
 /// An entry that cannot be read is skipped and counted in
 /// [`Ifd::invalid_entries`]:
 ///
-/// - one whose field type is unknown;
-/// - one whose length, count times type size, overflows 32 bits;
+/// - one whose field type is unknown. In the 32-bit form, the types of the 64-bit
+///   form are too, since only that form defines them;
+/// - one whose length, count times type size, overflows the numbers of the form,
+///   32 or 64 bits;
 /// - one whose value is stored out of line and overflows, or does not lie
 ///   inside the block and the file.
 ///
@@ -144,8 +150,9 @@ pub(crate) fn parse_ifd<R: Read + Seek>(
     block: &Block,
     offset: u64,
     order: ByteOrder,
+    form: Form,
     limits: &Limits,
-) -> Result<(Ifd, u32)> {
+) -> Result<(Ifd, u64)> {
     // Nothing is read before its bounds are checked, once, against the
     // block cut at the end of the file. What passes can be read, whatever
     // bounds the caller gave, and what does not is never read. A range that
@@ -159,16 +166,19 @@ pub(crate) fn parse_ifd<R: Read + Seek>(
         &inside,
         file_len,
         offset,
-        2,
+        form.entry_count_len(),
         offset,
         "data runs past the end of the file",
         "an IFD lies outside its block",
     )?;
-    let count = src.u16_at(offset, order)?;
+    let count = match form {
+        Form::Bits32 => u64::from(src.u16_at(offset, order)?),
+        Form::Bits64 => src.u64_at(offset, order)?,
+    };
     if count == 0 {
         return Err(Error::malformed("an IFD with no entries", offset));
     }
-    if u32::from(count) > limits.max_ifd_entries() {
+    if count > u64::from(limits.max_ifd_entries()) {
         return Err(Error::limit(
             "an IFD has more entries than the limit allows",
             offset,
@@ -177,13 +187,14 @@ pub(crate) fn parse_ifd<R: Read + Seek>(
 
     // The entries, in one read: one bounds check for all of them, so a
     // truncated IFD fails before any entry is read, and the entries are then
-    // cut from memory with no offset arithmetic. The 16-bit count bounds the
-    // read to 12 * 65,535 = 786,420 bytes: the product cannot overflow, and
-    // the allocation is never larger than that.
+    // cut from memory with no offset arithmetic. The count is a `u32` at most,
+    // as the cap on it is, so the product cannot overflow. The 16-bit count of
+    // the 32-bit form bounds the read to 12 * 65,535 = 786,420 bytes. In the
+    // 64-bit form, the cap bounds it, and so does the length of the file.
     let past_the_file = "an IFD runs past the end of the file";
-    let table_len = 12 * u64::from(count);
+    let table_len = form.entry_len() * count;
     let table_at = offset
-        .checked_add(2)
+        .checked_add(form.entry_count_len())
         .ok_or_else(|| Error::malformed(past_the_file, offset))?;
     check_inside(
         &inside,
@@ -195,26 +206,45 @@ pub(crate) fn parse_ifd<R: Read + Seek>(
         "an IFD runs past the end of its block",
     )?;
     let table = src.bytes(table_at, table_len)?;
-    // The table is exactly 12 × count bytes, so there is no remainder.
-    let (raw_entries, _) = table.as_chunks::<12>();
+    // The table is a whole number of entries, so there is no remainder in the
+    // chunks of its form.
+    let raw_entries: Vec<RawEntry> = match form {
+        Form::Bits32 => {
+            let (entries, _) = table.as_chunks::<12>();
+            entries
+                .iter()
+                .map(|raw| RawEntry::of_12(raw, order))
+                .collect()
+        }
+        Form::Bits64 => {
+            let (entries, _) = table.as_chunks::<20>();
+            entries
+                .iter()
+                .map(|raw| RawEntry::of_20(raw, order))
+                .collect()
+        }
+    };
 
     // The next-IFD pointer follows the entries. One cut off by the end of the
     // block or the file is read as 0, no next IFD, as other readers do at
     // the end of the file.
     let next = match table_at
         .checked_add(table_len)
-        .filter(|&pointer_at| inside.fits(pointer_at, 4))
+        .filter(|&pointer_at| inside.fits(pointer_at, form.offset_len()))
     {
-        Some(pointer_at) => src.u32_at(pointer_at, order)?,
+        Some(pointer_at) => match form {
+            Form::Bits32 => src.u32_at(pointer_at, order)?.into(),
+            Form::Bits64 => src.u64_at(pointer_at, order)?,
+        },
         None => 0,
     };
 
     let mut entries = Vec::new();
     let mut invalid_tags = Vec::new();
     for raw in raw_entries {
-        match parse_entry(raw, &inside, order) {
+        match parse_entry(&raw, &inside, form) {
             Some(entry) => entries.push(entry),
-            None => invalid_tags.push(order.u16([raw[0], raw[1]])),
+            None => invalid_tags.push(raw.tag),
         }
     }
 
@@ -265,11 +295,11 @@ fn check_inside(
 /// position would pass the largest offset or the IFD is damaged,
 /// `LimitExceeded` when a cap of `limits` refuses it.
 ///
-/// For the IFDs a reader finds by offsets of its own rather than by the
-/// walk, such as a MakerNote's. Where its offsets count from and the byte
-/// order of its numbers differ from maker to maker, so the caller gives
-/// both. [`parse_ifd`] reads the IFD inside the block, so every value read
-/// from it lies inside the block.
+/// For the IFDs a reader finds by offsets of its own rather than by the walk,
+/// such as a MakerNote's. Where its offsets count from and the byte order of
+/// its numbers differ from maker to maker, so the caller gives both. Such an
+/// IFD always has the 32-bit form. [`parse_ifd`] reads the IFD inside the
+/// block, so every value read from it lies inside the block.
 ///
 /// The IFD's next-IFD pointer is not used, and not required: the D200
 /// writes none in its MakerNote
@@ -281,42 +311,80 @@ fn check_inside(
 pub(crate) fn ifd_in<R: Read + Seek>(
     src: &mut Source<R>,
     block: &Block,
-    offset: u32,
+    offset: u64,
     order: ByteOrder,
     limits: &Limits,
 ) -> Result<std::result::Result<Ifd, ErrorKind>> {
     let Some(at) = block.at(offset) else {
         return Ok(Err(ErrorKind::Malformed));
     };
-    let parsed = damage_kind(parse_ifd(src, block, at, order, limits))?;
+    let parsed = damage_kind(parse_ifd(src, block, at, order, Form::Bits32, limits))?;
     Ok(parsed.map(|(ifd, _)| ifd))
 }
 
-/// Reads one 12-byte entry. `None` if its field type is unknown, if its
-/// length overflows 32 bits, or if its value is out of line and does not
-/// fit `inside` once the base is added to its offset. `inside` is the
-/// block cut at the end of the file.
-fn parse_entry(raw: &[u8; 12], inside: &Block, order: ByteOrder) -> Option<Entry> {
-    let [t0, t1, y0, y1, c0, c1, c2, c3, f0, f1, f2, f3] = *raw;
-    let tag = order.u16([t0, t1]);
-    let field_type = FieldType::from_code(order.u16([y0, y1]))?;
-    let count = order.u32([c0, c1, c2, c3]);
-    let field = [f0, f1, f2, f3];
+/// The numbers of an entry as the file writes them, whichever its form.
+struct RawEntry {
+    tag: u16,
+    /// The code of its field type.
+    code: u16,
+    count: u64,
+    /// The value field, which starts with the value when it fits. The 32-bit form
+    /// has the first four bytes alone.
+    field: [u8; 8],
+    /// The same field as an offset.
+    offset: u64,
+}
 
-    let len = count.checked_mul(field_type.size())?;
-    let value = if len <= 4 {
-        Value::Inline(field)
+impl RawEntry {
+    /// The 12 bytes of an entry of the 32-bit form.
+    fn of_12(raw: &[u8; 12], order: ByteOrder) -> Self {
+        let [t0, t1, y0, y1, c0, c1, c2, c3, f0, f1, f2, f3] = *raw;
+        Self {
+            tag: order.u16([t0, t1]),
+            code: order.u16([y0, y1]),
+            count: order.u32([c0, c1, c2, c3]).into(),
+            field: [f0, f1, f2, f3, 0, 0, 0, 0],
+            offset: order.u32([f0, f1, f2, f3]).into(),
+        }
+    }
+
+    /// The 20 bytes of an entry of the 64-bit form.
+    fn of_20(raw: &[u8; 20], order: ByteOrder) -> Self {
+        let [t0, t1, y0, y1, c0, c1, c2, c3, c4, c5, c6, c7, field @ ..] = *raw;
+        Self {
+            tag: order.u16([t0, t1]),
+            code: order.u16([y0, y1]),
+            count: order.u64([c0, c1, c2, c3, c4, c5, c6, c7]),
+            field,
+            offset: order.u64(field),
+        }
+    }
+}
+
+/// The entry that `raw` writes in an IFD of the form `form`. `None` if that
+/// form does not have its field type, if its length overflows its numbers, or if its
+/// value is out of line and does not fit `inside` once the base is added to its
+/// offset. `inside` is the block cut at the end of the file.
+fn parse_entry(raw: &RawEntry, inside: &Block, form: Form) -> Option<Entry> {
+    let field_type = FieldType::from_code(raw.code)
+        .filter(|field_type| form == Form::Bits64 || !field_type.is_64_bit())?;
+    let len = raw.count.checked_mul(field_type.size().into())?;
+    if form == Form::Bits32 && len > u32::MAX.into() {
+        return None;
+    }
+    let value = if len <= form.offset_len() {
+        Value::Inline(raw.field)
     } else {
-        let at = inside.at(order.u32(field))?;
-        if !inside.fits(at, u64::from(len)) {
+        let at = inside.at(raw.offset)?;
+        if !inside.fits(at, len) {
             return None;
         }
         Value::At(at)
     };
     Some(Entry {
-        tag,
+        tag: raw.tag,
         field_type,
-        count,
+        count: raw.count,
         len,
         value,
     })
@@ -328,6 +396,10 @@ impl Ifd {
     /// it asks the same types.
     pub(crate) const U32S_TYPES: &[FieldType] =
         &[FieldType::Short, FieldType::Long, FieldType::Ifd];
+
+    /// The field types whose values [`u64s`](Self::u64s) reads: those of
+    /// [`U32S_TYPES`](Self::U32S_TYPES), LONG8 and IFD8.
+    pub(crate) const U64S_TYPES: &[FieldType] = u64::TYPES;
 
     /// The absolute offset of the IFD: where its entry count is.
     pub(crate) fn offset(&self) -> u64 {
@@ -362,7 +434,7 @@ impl Ifd {
     /// The number of entries that [`parse_ifd`] skipped: 0 when it kept
     /// them all.
     pub(crate) fn invalid_entries(&self) -> u32 {
-        // An IFD has at most 65,535 entries.
+        // The cap on an IFD's entries is a `u32`.
         self.invalid_tags.len() as u32
     }
 
@@ -448,6 +520,42 @@ impl Ifd {
         } else {
             let (longs, _) = bytes.as_chunks::<4>();
             longs.iter().map(|&v| order.u32(v)).collect()
+        };
+        Ok(Some(values))
+    }
+
+    /// The values of tag `tag`, widened to 64 bits, when its type is SHORT,
+    /// LONG, IFD, LONG8 or IFD8: a list of offsets, or of lengths, which the
+    /// 64-bit form of TIFF may write in 64 bits. `None` when the tag is missing
+    /// or has another type.
+    ///
+    /// # Errors
+    ///
+    /// As for [`u32s`](Self::u32s).
+    pub(crate) fn u64s<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        tag: u16,
+    ) -> Result<Option<Vec<u64>>> {
+        let Some((entry, bytes)) = self.value(src, tag, Self::U64S_TYPES)? else {
+            return Ok(None);
+        };
+        let order = self.order;
+        // Each iterator knows its length, so the vector takes no more than its
+        // numbers do.
+        let values = match entry.field_type() {
+            FieldType::Short => {
+                let (shorts, _) = bytes.as_chunks::<2>();
+                shorts.iter().map(|&v| order.u16(v).into()).collect()
+            }
+            FieldType::Long | FieldType::Ifd => {
+                let (longs, _) = bytes.as_chunks::<4>();
+                longs.iter().map(|&v| order.u32(v).into()).collect()
+            }
+            _ => {
+                let (long8s, _) = bytes.as_chunks::<8>();
+                long8s.iter().map(|&v| order.u64(v)).collect()
+            }
         };
         Ok(Some(values))
     }
@@ -580,13 +688,12 @@ impl Ifd {
         &self,
         src: &mut Source<R>,
         tag: u16,
-        len: u32,
+        len: u64,
     ) -> Result<Option<Vec<u8>>> {
         let Some(entry) = self.entry_of_type(tag, &[FieldType::Undefined, FieldType::Byte]) else {
             return Ok(None);
         };
-        let cap = u32::try_from(self.value_cap).unwrap_or(u32::MAX);
-        skip_damage(entry.read_head(src, len.min(cap)))
+        skip_damage(entry.read_head(src, len.min(self.value_cap)))
     }
 
     /// The `len` bytes of tag `tag`'s value from its byte `at` on, when
@@ -609,14 +716,14 @@ impl Ifd {
         &self,
         src: &mut Source<R>,
         tag: u16,
-        at: u32,
-        len: u32,
+        at: u64,
+        len: u64,
     ) -> Result<Option<Vec<u8>>> {
         let Some(entry) = self.entry_of_type(tag, &[FieldType::Undefined, FieldType::Byte]) else {
             return Ok(None);
         };
         let within_value = at.checked_add(len).is_some_and(|end| end <= entry.len);
-        if !within_value || u64::from(len) > self.value_cap {
+        if !within_value || len > self.value_cap {
             return Ok(None);
         }
         skip_damage(entry.read_part(src, at, len))
@@ -665,9 +772,9 @@ impl Ifd {
     /// entry has one of the rule's types and a count the shape takes.
     /// `None` when the tag is missing or has another type or count.
     ///
-    /// A [`Held`] rule's value is never longer than four bytes, which
-    /// [`Held::new`] checks when the rule is declared. The entry holds such
-    /// a value in its own field. So this reads nothing from the file, takes
+    /// A [`Held`] rule's value is never longer than the field of an entry,
+    /// which [`Held::new`] checks when the rule is declared. The entry holds
+    /// such a value itself. So this reads nothing from the file, takes
     /// no source and cannot fail.
     pub(crate) fn held<S: Shape>(&self, rule: Held<S>) -> Option<S::Output> {
         let entry = self.entry_of_type(rule.tag(), rule.types())?;
@@ -709,12 +816,13 @@ impl Entry {
     }
 
     /// The number of values, as written.
-    pub(crate) fn count(&self) -> u32 {
+    pub(crate) fn count(&self) -> u64 {
         self.count
     }
 
-    /// The absolute offset of the value, when it is longer than four bytes
-    /// and so stored out of line; `None` when it is in the entry.
+    /// The absolute offset of the value, when it is longer than the entry's
+    /// value field and so stored out of line; `None` when it is in the entry.
+    /// The field takes four bytes, or eight in the 64-bit form of TIFF.
     ///
     /// The value's bytes, from this offset, lie inside the IFD's block and
     /// the file.
@@ -727,15 +835,15 @@ impl Entry {
 
     /// The length of the value in bytes: its count times the size of its
     /// type, which the entry was checked not to overflow when it was read.
-    pub(crate) fn value_len(&self) -> u32 {
+    pub(crate) fn value_len(&self) -> u64 {
         self.len
     }
 
     /// Where the bytes of the entry's value lie in the file, from the
     /// value's offset to its end, when the value is made of bytes, such as
     /// a MakerNote. `None` unless the entry's type is UNDEFINED or BYTE and
-    /// its value is stored out of line, as one longer than four bytes
-    /// always is.
+    /// its value is stored out of line, as one longer than eight bytes
+    /// always is, and one longer than four in the 32-bit form of TIFF.
     ///
     /// The value of a kept entry lies inside its IFD's block and the file,
     /// so the range does too.
@@ -744,7 +852,7 @@ impl Entry {
             return None;
         }
         let start = self.value_offset()?;
-        let end = start.checked_add(u64::from(self.value_len()))?;
+        let end = start.checked_add(self.value_len())?;
         Some(start..end)
     }
 
@@ -752,10 +860,10 @@ impl Entry {
     /// the source its IFD was read from: what every value reader of an
     /// [`Ifd`] reads, and the raw view's values too.
     ///
-    /// A value held in the entry itself, at most four bytes, is served from
+    /// A value held in the entry itself, at most eight bytes, is served from
     /// the entry without touching `src`, and never refused. A value stored
     /// out of line is read only when its length is at most `cap` bytes, so
-    /// the most this allocates is `cap` bytes, or four.
+    /// the most this allocates is `cap` bytes, or eight.
     ///
     /// # Errors
     ///
@@ -769,13 +877,13 @@ impl Entry {
         match self.value {
             Value::Inline(field) => Ok(held(field, self.len)),
             Value::At(at) => {
-                if u64::from(self.len) > cap {
+                if self.len > cap {
                     return Err(Error::limit(
                         "a tag value is longer than the limit allows",
                         at,
                     ));
                 }
-                src.bytes(at, u64::from(self.len))
+                src.bytes(at, self.len)
             }
         }
     }
@@ -788,10 +896,10 @@ impl Entry {
     ///
     /// As for [`read`](Self::read), but never `LimitExceeded`.
     fn read_first<R: Read + Seek>(&self, src: &mut Source<R>) -> Result<Vec<u8>> {
-        let len = self.field_type.size().min(self.len);
+        let len = u64::from(self.field_type.size()).min(self.len);
         match self.value {
             Value::Inline(field) => Ok(held(field, len)),
-            Value::At(at) => src.bytes(at, u64::from(len)),
+            Value::At(at) => src.bytes(at, len),
         }
     }
 
@@ -802,11 +910,11 @@ impl Entry {
     /// # Errors
     ///
     /// As for [`read`](Self::read), but never `LimitExceeded`.
-    fn read_head<R: Read + Seek>(&self, src: &mut Source<R>, len: u32) -> Result<Vec<u8>> {
+    fn read_head<R: Read + Seek>(&self, src: &mut Source<R>, len: u64) -> Result<Vec<u8>> {
         let len = len.min(self.len);
         match self.value {
             Value::Inline(field) => Ok(held(field, len)),
-            Value::At(at) => src.bytes(at, u64::from(len)),
+            Value::At(at) => src.bytes(at, len),
         }
     }
 
@@ -817,19 +925,19 @@ impl Entry {
     /// # Errors
     ///
     /// As for [`read`](Self::read), but never `LimitExceeded`.
-    fn read_part<R: Read + Seek>(&self, src: &mut Source<R>, at: u32, len: u32) -> Result<Vec<u8>> {
+    fn read_part<R: Read + Seek>(&self, src: &mut Source<R>, at: u64, len: u64) -> Result<Vec<u8>> {
         match self.value {
             Value::Inline(field) => {
                 let mut bytes = held(field, at.saturating_add(len));
-                // At most 4 for an inline value, so this only shortens.
+                // At most 8 for an inline value, so this only shortens.
                 bytes.drain(..usize::try_from(at).unwrap_or(usize::MAX).min(bytes.len()));
                 Ok(bytes)
             }
-            Value::At(start) => src.bytes(start + u64::from(at), u64::from(len)),
+            Value::At(start) => src.bytes(start + at, len),
         }
     }
 
-    /// The bytes of the value the entry holds itself, at most four, with
+    /// The bytes of the value the entry holds itself, at most eight, with
     /// no source to read from; `None` when the value is stored out of
     /// line.
     ///
@@ -843,11 +951,11 @@ impl Entry {
     }
 }
 
-/// The first `len` bytes of `field`, the four bytes of an entry that
+/// The first `len` bytes of `field`, the value field of an entry that
 /// holds its value itself.
-fn held(field: [u8; 4], len: u32) -> Vec<u8> {
+fn held(field: [u8; 8], len: u64) -> Vec<u8> {
     let mut bytes = field.to_vec();
-    // At most 4 for an inline value, so this only shortens.
+    // At most 8 for an inline value, so this only shortens.
     bytes.truncate(usize::try_from(len).unwrap_or(usize::MAX));
     bytes
 }

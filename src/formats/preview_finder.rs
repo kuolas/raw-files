@@ -100,7 +100,7 @@ const PREVIEW_BITS: u32 = 8;
 /// The most values a BitsPerSample of raw data is read with: one value for
 /// each sample of a pixel. The raw data of the public files measured has
 /// one to three, and an RGB image with an alpha channel four.
-const MAX_RAW_SAMPLES: u32 = 4;
+const MAX_RAW_SAMPLES: u64 = 4;
 
 /// The NewSubfileType value of the full-resolution image, which in a RAW
 /// file is the raw data.
@@ -213,21 +213,23 @@ mod rules {
 
     /// One unsigned number, a SHORT or a LONG.
     const NUMBER: &[FieldType] = &[FieldType::Short, FieldType::Long];
+    /// An offset or a length, which the 64-bit form of TIFF may write as a LONG8.
+    const OFFSET: &[FieldType] = &[FieldType::Short, FieldType::Long, FieldType::Long8];
 
     pub(super) const NEW_SUBFILE_TYPE: Held<[u32; 1]> = Held::new(tags::NEW_SUBFILE_TYPE, NUMBER);
     pub(super) const COMPRESSION: Held<[u32; 1]> = Held::new(tags::COMPRESSION, NUMBER);
     pub(super) const PHOTOMETRIC_INTERPRETATION: Held<[u32; 1]> =
         Held::new(tags::PHOTOMETRIC_INTERPRETATION, NUMBER);
     pub(super) const ORIENTATION: Held<[u32; 1]> = Held::new(tags::ORIENTATION, NUMBER);
-    pub(super) const JPEG_INTERCHANGE_FORMAT: Held<[u32; 1]> =
-        Held::new(tags::JPEG_INTERCHANGE_FORMAT, NUMBER);
-    pub(super) const JPEG_INTERCHANGE_FORMAT_LENGTH: Held<[u32; 1]> =
-        Held::new(tags::JPEG_INTERCHANGE_FORMAT_LENGTH, NUMBER);
+    pub(super) const JPEG_INTERCHANGE_FORMAT: Held<[u64; 1]> =
+        Held::new(tags::JPEG_INTERCHANGE_FORMAT, OFFSET);
+    pub(super) const JPEG_INTERCHANGE_FORMAT_LENGTH: Held<[u64; 1]> =
+        Held::new(tags::JPEG_INTERCHANGE_FORMAT_LENGTH, OFFSET);
     /// The StripOffsets and StripByteCounts of an image stored as one
     /// strip, such as a JPEG stream.
-    pub(super) const ONE_STRIP_OFFSET: Held<[u32; 1]> = Held::new(tags::STRIP_OFFSETS, NUMBER);
-    pub(super) const ONE_STRIP_BYTE_COUNT: Held<[u32; 1]> =
-        Held::new(tags::STRIP_BYTE_COUNTS, NUMBER);
+    pub(super) const ONE_STRIP_OFFSET: Held<[u64; 1]> = Held::new(tags::STRIP_OFFSETS, OFFSET);
+    pub(super) const ONE_STRIP_BYTE_COUNT: Held<[u64; 1]> =
+        Held::new(tags::STRIP_BYTE_COUNTS, OFFSET);
 
     // The test for a picture.
     pub(super) const IMAGE_WIDTH: Held<[u32; 1]> = Held::new(tags::IMAGE_WIDTH, NUMBER);
@@ -631,7 +633,7 @@ pub(super) fn picture<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<
         return Ok(None);
     }
     // As many values as samples, which the count is asked for first.
-    if ifd.entry(BITS_PER_SAMPLE).map(Entry::count) != Some(samples) {
+    if ifd.entry(BITS_PER_SAMPLE).map(Entry::count) != Some(samples.into()) {
         return Ok(None);
     }
     let Some(bits) = ifd.get(src, rules::BITS_PER_SAMPLE_OF_ANY)? else {
@@ -695,7 +697,7 @@ fn missing_or(ifd: &Ifd, rule: Held<[u32; 1]>, fits: impl FnOnce(u32) -> bool) -
 /// another type or count makes no preview. Nothing is read from the file
 /// but BitsPerSample's three values and the two lists of strips, and only
 /// once every tag held in its entry fits. A list longer than the cap on
-/// one value the IFD was read under ([`Ifd::u32s`]) costs the preview,
+/// one value the IFD was read under ([`Ifd::u64s`]) costs the preview,
 /// and every sum is checked, so no list or size makes the finder panic or
 /// overflow. A list past what `budget` lets one open read costs the
 /// preview too ([`ListBudget`]).
@@ -820,17 +822,17 @@ fn run<R: Read + Seek>(
         return Ok(None);
     }
     // Where the run would go on: the end of the strips so far.
-    let mut end = u64::from(first);
+    let mut end = first;
     for (&offset, &strip) in offsets.iter().zip(&lengths) {
-        if u64::from(offset) != end {
+        if offset != end {
             return Ok(None);
         }
-        let Some(next) = end.checked_add(u64::from(strip)) else {
+        let Some(next) = end.checked_add(strip) else {
             return Ok(None);
         };
         end = next;
     }
-    if end - u64::from(first) != length {
+    if end - first != length {
         return Ok(None);
     }
     let block = ifd.block().within_file(src.len());
@@ -889,7 +891,7 @@ pub(crate) struct ListBudget {
 }
 
 impl ListBudget {
-    /// The values of tag `tag` of `ifd`, as [`Ifd::u32s`] reads them, when
+    /// The values of tag `tag` of `ifd`, as [`Ifd::u64s`] reads them, when
     /// the budget holds them. `None` when the tag is missing, of another
     /// type, or cannot be read, such as one longer than the cap on one
     /// value, or one that would take the bytes asked for past the file's
@@ -903,21 +905,21 @@ impl ListBudget {
         src: &mut Source<R>,
         ifd: &Ifd,
         tag: u16,
-    ) -> Result<Option<Vec<u32>>> {
+    ) -> Result<Option<Vec<u64>>> {
         let Some(entry) = ifd
             .entry(tag)
-            .filter(|entry| Ifd::U32S_TYPES.contains(&entry.field_type()))
+            .filter(|entry| Ifd::U64S_TYPES.contains(&entry.field_type()))
         else {
             return Ok(None);
         };
         if entry.value_offset().is_some() {
-            let spent = self.spent.saturating_add(u64::from(entry.value_len()));
+            let spent = self.spent.saturating_add(entry.value_len());
             if spent > src.len() {
                 return Ok(None);
             }
             self.spent = spent;
         }
-        Ok(skip_damage(ifd.u32s(src, tag))?.flatten())
+        Ok(skip_damage(ifd.u64s(src, tag))?.flatten())
     }
 }
 
@@ -986,9 +988,8 @@ fn declared(src: &Source<impl Read + Seek>, ifd: &Ifd) -> Option<Candidate> {
 /// end of the file cuts them at it first ([`Block::within_file`]), as
 /// [`declared`] does. One whose bounds lie inside the file, such as a
 /// MakerNote's, passes its block as it is.
-pub(crate) fn candidate(block: &Block, offset: u32, length: u32) -> Option<Candidate> {
+pub(crate) fn candidate(block: &Block, offset: u64, length: u64) -> Option<Candidate> {
     let offset = block.at(offset)?;
-    let length = u64::from(length);
     block
         .fits(offset, length)
         .then_some(Candidate { offset, length })

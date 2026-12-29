@@ -72,7 +72,7 @@ use crate::containers::Structure;
 use crate::containers::jpeg::Segments;
 use crate::containers::photoshop;
 use crate::containers::tiff::tags::{DNG_VERSION, IPTC, MAKE, PHOTOSHOP, XMP};
-use crate::containers::tiff::{Entry as TiffEntry, FieldType, Ifd, Link, Tree};
+use crate::containers::tiff::{Entry as TiffEntry, FieldType, Form, Ifd, Link, Tree};
 use crate::entries::{Directory, Entries, Lookup};
 use crate::error::{Error, Result, skip_damage};
 use crate::format::Format;
@@ -144,6 +144,10 @@ fn jpeg_specs<R: Read + Seek>() -> Vec<FormatSpec<R, Segments>> {
 /// TIFF reader's `parse` says too of a file its claim refuses.
 const TIFF_UNCLAIMED: &str = "the file is a TIFF file, but not of a format this version recognizes";
 
+/// What detection says of a TIFF file of the 64-bit form that is no DNG.
+const BIGTIFF_UNCLAIMED: &str =
+    "the file is a BigTIFF file, which this version reads for DNG alone";
+
 /// What detection says of a JPEG file that no format claims, which the
 /// JPEG reader's `parse` says too of a file its claim refuses.
 const JPEG_UNCLAIMED: &str = "the file is a JPEG file, but holds no frame header that gives \
@@ -214,8 +218,9 @@ pub(super) fn is_dng(tree: &Tree) -> bool {
 /// the files each point was measured on
 /// (`docs/formats/tiff/container-and-metadata.md`, section 2).
 ///
-/// Only a file whose TIFF header holds the number 42 reaches this test.
-/// Most Olympus ORF files hold one 16-bit grayscale sample to a pixel,
+/// Only a file whose TIFF header holds the number 42 passes this test: a file
+/// of the 64-bit form, whose header holds 43, is a DNG, or [`detect`] refuses it
+/// before it asks. Most Olympus ORF files hold one 16-bit grayscale sample to a pixel,
 /// in strips, in IFD0, and would pass all four points; their header's
 /// other number keeps them out. A container that accepts that number
 /// would have this test ask for 42.
@@ -405,7 +410,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
 /// The XMP packet of a TIFF-based file whose IFD0 is `ifd0`: the value of its
 /// tag 0x02BC, when that is of type BYTE or UNDEFINED, read and parsed within
 /// `limits` ([`embedded_xmp`]). An entry of another type is damage, and so is
-/// a value of four bytes or fewer, held in the entry itself, too short for a
+/// a value held in the entry itself, of eight bytes at most, too short for a
 /// packet: neither gives a packet.
 ///
 /// # Errors
@@ -461,8 +466,9 @@ fn embedded_xmp<R: Read + Seek>(
 /// its tag 0x8649 ([`resource_iim`]). XMP Part 3 names the two tags but not
 /// their types (Table 12, p. 19); the one measured file with 0x83BB writes
 /// it as LONG. So each is read as its bytes when it is of type UNDEFINED,
-/// BYTE or LONG, and is otherwise taken to be absent, as a value of four
-/// bytes or fewer, held in the entry itself, is: too short for a dataset.
+/// BYTE or LONG, and is otherwise taken to be absent. So is a value held in the
+/// entry itself: one of four bytes or fewer is too short for a dataset, and one of
+/// five to eight, in the 64-bit form of TIFF, holds three characters at most.
 /// A 0x83BB of one of the three types is read even when it is damaged,
 /// without looking at 0x8649. `None` when neither gives a block, and when
 /// the bytes are damage:
@@ -495,11 +501,11 @@ fn tiff_iim<R: Read + Seek>(
     }
 }
 
-/// Where the bytes of `entry`'s value lie, when it is of type UNDEFINED,
-/// BYTE or LONG and is stored out of line, as one longer than four bytes
-/// always is. A LONG value's bytes are taken as the file stores them, in
-/// either byte order: they are a block of bytes that the writer called
-/// numbers.
+/// Where the bytes of `entry`'s value lie, when it is of type UNDEFINED, BYTE
+/// or LONG and is stored out of line, as one longer than eight bytes always
+/// is, and one longer than four in the 32-bit form of TIFF. A LONG value's
+/// bytes are taken as the file stores them, in either byte order: they are a
+/// block of bytes that the writer called numbers.
 fn block_range(entry: &TiffEntry) -> Option<Range<u64>> {
     if !matches!(
         entry.field_type(),
@@ -508,7 +514,7 @@ fn block_range(entry: &TiffEntry) -> Option<Range<u64>> {
         return None;
     }
     let start = entry.value_offset()?;
-    Some(start..start.checked_add(u64::from(entry.value_len()))?)
+    Some(start..start.checked_add(entry.value_len())?)
 }
 
 /// The IIM block of the resource list that `parts` hold, joined in their
@@ -591,6 +597,10 @@ fn joined<R: Read + Seek>(
 /// structure `structure`, and reads the file with the first format of that
 /// container's list that claims it.
 ///
+/// A TIFF file of the 64-bit form is a DNG's or no format's: the DNG
+/// specification allows the form, and no file of another format shows it. No
+/// format is asked about one that is no DNG.
+///
 /// Returns the format and what its reader found, with the layout of the
 /// autofocus points of the body the Model names ([`points::layout`]). Every
 /// body with a table has one layout, so the layout depends on the Model
@@ -613,6 +623,9 @@ pub(crate) fn detect<R: Read + Seek>(
     // The claim of the container's list, and what to say when there is
     // none.
     let (found, unclaimed) = match structure {
+        Structure::Tiff(tree) if tree.form() == Form::Bits64 && !is_dng(tree) => {
+            (None, BIGTIFF_UNCLAIMED)
+        }
         Structure::Tiff(tree) => (
             first_claim(&tiff_specs(), src, tree, limits)?,
             TIFF_UNCLAIMED,

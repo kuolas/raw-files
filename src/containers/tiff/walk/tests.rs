@@ -94,6 +94,115 @@ fn assert_error<T>(result: Result<T>, kind: ErrorKind, offset: u64) {
     assert_eq!(err.offset(), Some(offset), "{err:?}");
 }
 
+/// Walks the file `built` as a file's own structure, of either form.
+fn walked_file(built: &Built) -> Result<(Source<Cursor<Vec<u8>>>, Tree)> {
+    let mut src = open(&built.bytes);
+    let tree = walk_file(&mut src, &Limits::default())?;
+    assert_bounded(&tree, &Limits::default());
+    Ok((src, tree))
+}
+
+/// A file with an IFD of each kind of link, whose ids count from 0 in the order
+/// of the tree, built on `builder`.
+fn every_link(mut builder: TiffBuilder) -> TiffBuilder {
+    let ifds: Vec<IfdId> = (0..8).map(|id| ifd(&mut builder, id)).collect();
+    let &[ifd0, a, below_a, b, exif, ifd1, interop, gps] = &ifds[..] else {
+        unreachable!("eight IFDs");
+    };
+    builder
+        .subifds(ifd0, &[a, b])
+        .subifds(a, &[below_a])
+        .exif(ifd0, exif)
+        .next(ifd0, Some(ifd1))
+        .interop(exif, interop)
+        .gps(ifd0, gps);
+    builder
+}
+
+#[test]
+fn a_file_of_the_64_bit_form_gives_the_tree_that_one_of_the_32_bit_form_does() {
+    for order in ORDERS {
+        let (mut src, small) = walked_file(&every_link(TiffBuilder::new(order)).build()).unwrap();
+        assert_eq!(small.form(), Form::Bits32);
+        assert_eq!(ids(&mut src, &small), (0..8).collect::<Vec<_>>());
+
+        let built = every_link(TiffBuilder::big(order)).build();
+        let (mut src, tree) = walked_file(&built).unwrap();
+        assert_eq!(tree.form(), Form::Bits64);
+        assert_eq!(links(&tree), links(&small), "{order:?}");
+        assert_eq!(ids(&mut src, &tree), ids(&mut open(&built.bytes), &tree));
+        assert_eq!(ids(&mut src, &tree), (0..8).collect::<Vec<_>>());
+        assert_eq!(tree.skipped(), [], "{order:?}");
+        assert!(tree.interop().is_some() && tree.gps().is_some());
+
+        // Only a file's own structure has the form.
+        let len = built.bytes.len() as u64;
+        let err = walk(
+            &mut open(&built.bytes),
+            &Block::file(len),
+            &Limits::default(),
+        );
+        assert_eq!(err.unwrap_err().kind(), ErrorKind::UnknownFormat);
+    }
+}
+
+#[test]
+fn the_64_bit_form_takes_links_of_32_bits_too() {
+    for order in ORDERS {
+        let mut builder = TiffBuilder::big(order);
+        let ifd0 = ifd(&mut builder, 0);
+        let (sub, exif) = (ifd(&mut builder, 1), ifd(&mut builder, 2));
+        let built = builder.build();
+        // The IFDs stay where they are: a pointer takes an entry either way.
+        let places = |builder: &TiffBuilder| {
+            let built = builder.build();
+            [sub, exif].map(|ifd| u32::try_from(built.ifd_offset(ifd)).unwrap())
+        };
+        builder.subifds(ifd0, &[sub]).exif(ifd0, exif);
+        let [sub_at, exif_at] = places(&builder);
+        builder.remove(ifd0, SUB_IFDS).remove(ifd0, EXIF_IFD);
+        builder.long(ifd0, SUB_IFDS, &[sub_at]).raw(
+            ifd0,
+            EXIF_IFD,
+            IFD,
+            1,
+            RawValue::Inline(order.u32(exif_at)),
+        );
+        drop(built);
+        let (mut src, tree) = walked_file(&builder.build()).unwrap();
+        assert_eq!(ids(&mut src, &tree), [0, 1, 2], "{order:?}");
+    }
+}
+
+#[test]
+fn no_ifd_starts_in_the_16_bytes_of_a_64_bit_header() {
+    for order in ORDERS {
+        for offset in [0, 8, 15] {
+            let mut builder = TiffBuilder::big(order);
+            ifd(&mut builder, 0);
+            builder.ifd0_offset8(offset);
+            assert_error(walked_file(&builder.build()), ErrorKind::Malformed, offset);
+        }
+        // A link there is listed, as is one past the largest offset of the file.
+        let mut builder = TiffBuilder::big(order);
+        let ifd0 = ifd(&mut builder, 0);
+        builder
+            .long8(ifd0, SUB_IFDS, &[8, u64::MAX, 1 << 32])
+            .next_raw8(ifd0, 15);
+        let (_, tree) = walked_file(&builder.build()).unwrap();
+        assert_eq!(
+            tree.skipped(),
+            [
+                skip(0, Some(SUB_IFDS), Some(8), ErrorKind::Malformed),
+                skip(0, Some(SUB_IFDS), Some(u64::MAX), ErrorKind::Malformed),
+                skip(0, Some(SUB_IFDS), Some(1 << 32), ErrorKind::Malformed),
+                skip(0, None, Some(15), ErrorKind::Malformed),
+            ],
+            "{order:?}"
+        );
+    }
+}
+
 #[test]
 fn ifd0_its_subifds_and_its_exif_ifd() {
     for order in ORDERS {

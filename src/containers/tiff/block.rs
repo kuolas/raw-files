@@ -75,8 +75,8 @@ impl Block {
     /// The position in the file of `offset`, an offset written inside the
     /// block: the base plus the offset; `None` if that would pass the
     /// largest offset. The position need not lie inside the bounds.
-    pub(crate) fn at(&self, offset: u32) -> Option<u64> {
-        self.base.checked_add(u64::from(offset))
+    pub(crate) fn at(&self, offset: u64) -> Option<u64> {
+        self.base.checked_add(offset)
     }
 }
 

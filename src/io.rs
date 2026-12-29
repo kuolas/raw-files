@@ -242,6 +242,18 @@ impl<R: Read + Seek> Source<R> {
         Ok(order.u32(bytes))
     }
 
+    /// Returns the 64-bit value at `offset` in byte order `order`, through
+    /// the block cache.
+    ///
+    /// # Errors
+    ///
+    /// As for [`read_into`](Self::read_into).
+    pub(crate) fn u64_at(&mut self, offset: u64, order: ByteOrder) -> Result<u64> {
+        let mut bytes = [0; 8];
+        self.read_cached(offset, &mut bytes)?;
+        Ok(order.u64(bytes))
+    }
+
     /// Checks that the `len` bytes at `offset` lie inside the file.
     fn check(&self, offset: u64, len: u64) -> Result<()> {
         match offset.checked_add(len) {

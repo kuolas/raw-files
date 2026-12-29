@@ -7,7 +7,7 @@
 //!
 //! The raw data is a mosaic, as lossless JPEG or uncompressed.
 //! [`RawDng::linear`] makes linear raw of it, and [`RawDng::stored_as`] stores it in
-//! another order than rows.
+//! another order than rows. [`RawDng::big`] gives it the 64-bit form of TIFF.
 //!
 //! IFD0 describes the raw data itself, as in the files of many cameras. Its
 //! strips or tiles lie in the file last one first, with a gap between them, so
@@ -71,6 +71,10 @@ impl Default for Stored {
 #[derive(Clone)]
 pub struct RawDng {
     pub order: Order,
+    /// `None` for the 32-bit form of TIFF. For the 64-bit form, how many bytes lie
+    /// after the header, which [`build`](Self::build) leaves out
+    /// ([`TiffBuilder::hole`]).
+    pub big: Option<u64>,
     /// DNGVersion.
     pub version: [u8; 4],
     /// Compression: 1 is uncompressed, and 7 is JPEG.
@@ -153,6 +157,7 @@ impl RawDng {
         };
         Self {
             order,
+            big: None,
             version: [1, 4, 0, 0],
             compression,
             size,
@@ -216,7 +221,8 @@ impl RawDng {
         self
     }
 
-    /// Where the piece at `at` is in the file.
+    /// Where the piece at `at` is in the file, without the hole of
+    /// [`big`](Self::big).
     pub fn offset_of(&self, at: usize) -> u64 {
         let after = self.pieces[at + 1..].iter();
         PIECES_AT + after.map(|piece| piece.len() as u64 + GAP).sum::<u64>()
@@ -229,18 +235,29 @@ impl RawDng {
 
     /// The bytes of the file, once `change` has changed the tags of its IFD.
     pub fn build_with(&self, change: impl FnOnce(&mut TiffBuilder, IfdId)) -> Vec<u8> {
-        let mut builder = TiffBuilder::new(self.order);
+        let mut builder = match self.big {
+            None => TiffBuilder::new(self.order),
+            Some(hole) => {
+                let mut builder = TiffBuilder::big(self.order);
+                builder.hole(hole);
+                builder
+            }
+        };
         let ifd = builder.ifd();
         let mut offsets = vec![0; self.pieces.len()];
         for (at, (offset, piece)) in offsets.iter_mut().zip(&self.pieces).enumerate() {
             builder.blob_at(self.offset_of(at), piece);
-            *offset = u32::try_from(self.offset_of(at)).unwrap();
+            *offset = self.offset_of(at) + self.big.unwrap_or(0);
         }
-        let lengths: Vec<u32> = self
-            .pieces
-            .iter()
-            .map(|piece| u32::try_from(piece.len()).unwrap())
-            .collect();
+        let lengths: Vec<u64> = self.pieces.iter().map(|piece| piece.len() as u64).collect();
+        let list = |builder: &mut TiffBuilder, tag, numbers: &[u64]| {
+            if self.big.is_some() {
+                builder.long8(ifd, tag, numbers);
+            } else {
+                let longs = numbers.iter().map(|&n| u32::try_from(n).unwrap());
+                builder.long(ifd, tag, &longs.collect::<Vec<_>>());
+            }
+        };
         builder
             .long(ifd, 0x00FE, &[0])
             .long(ifd, 0x0100, &[self.size.0])
@@ -260,16 +277,19 @@ impl RawDng {
                 .short(ifd, 0x0115, &[count]),
         };
         match self.cut {
-            Cut::Strips(rows) => builder
-                .long(ifd, 0x0116, &[rows])
-                .long(ifd, 0x0111, &offsets)
-                .long(ifd, 0x0117, &lengths),
-            Cut::Tiles(width, height) => builder
-                .long(ifd, 0x0142, &[width])
-                .long(ifd, 0x0143, &[height])
-                .long(ifd, 0x0144, &offsets)
-                .long(ifd, 0x0145, &lengths),
-        };
+            Cut::Strips(rows) => {
+                builder.long(ifd, 0x0116, &[rows]);
+                list(&mut builder, 0x0111, &offsets);
+                list(&mut builder, 0x0117, &lengths);
+            }
+            Cut::Tiles(width, height) => {
+                builder
+                    .long(ifd, 0x0142, &[width])
+                    .long(ifd, 0x0143, &[height]);
+                list(&mut builder, 0x0144, &offsets);
+                list(&mut builder, 0x0145, &lengths);
+            }
+        }
         if let Some(area) = &self.active_area {
             builder.long(ifd, 0xC68D, area);
         }

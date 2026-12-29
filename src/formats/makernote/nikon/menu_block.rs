@@ -347,7 +347,7 @@ pub(super) fn read<R: Read + Seek>(
         return Ok(None);
     };
     // The head, through the most offsets it is read with.
-    let Ok(head_len) = u32::try_from(OFFSETS_AT + 4 * MAX_OFFSETS) else {
+    let Ok(head_len) = u64::try_from(OFFSETS_AT + 4 * MAX_OFFSETS) else {
         return Ok(None);
     };
     let Some(mut head) = ifd.head(src, SHOT_INFO, head_len)? else {
@@ -366,7 +366,7 @@ pub(super) fn read<R: Read + Seek>(
     if len != layout.len {
         return Ok(None);
     }
-    let (Ok(at), Ok(len)) = (u32::try_from(offset), u32::try_from(len)) else {
+    let (Ok(at), Ok(len)) = (u64::try_from(offset), u64::try_from(len)) else {
         return Ok(None);
     };
     let Some(mut block) = ifd.part(src, SHOT_INFO, at, len)? else {
@@ -400,7 +400,7 @@ pub(super) fn diffraction_compensation(settings: &MenuSettings) -> Option<bool> 
 /// more than [`MAX_OFFSETS`]; when it does not count the block's offset;
 /// and when the offset points into the offsets the head counts, where no
 /// block lies, or at or past ShotInfo's end.
-fn block_place(head: &[u8], offset_at: usize, shot_info_len: u32) -> Option<(usize, usize)> {
+fn block_place(head: &[u8], offset_at: usize, shot_info_len: u64) -> Option<(usize, usize)> {
     let count = usize::try_from(le_u32(head, COUNT_AT)?).ok()?;
     if count > MAX_OFFSETS {
         return None;
@@ -1580,7 +1580,7 @@ const ROLES: &[Role] = &[
 /// field's width, and a block's place that lies inside ShotInfo.
 #[cfg(any(test, fuzzing))]
 pub(in crate::formats) fn fuzz(data: &[u8]) {
-    let shot_info_len = u32::try_from(data.len()).unwrap_or(u32::MAX);
+    let shot_info_len = data.len() as u64;
     for layout in LAYOUTS {
         if let Some((offset, len)) = block_place(data, layout.offset_at, shot_info_len) {
             let end = offset.checked_add(len).expect("an end that fits");

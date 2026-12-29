@@ -60,7 +60,7 @@ const ONE_LEVEL: Size = Size {
 const HIGHEST_OF_12_BITS: u16 = 4095;
 
 /// How much of ColorBalance holds the levels, at the versions read here.
-const COLOR_BALANCE_HEAD: u32 = 80;
+const COLOR_BALANCE_HEAD: u64 = 80;
 
 impl MakerNote {
     /// Sets the black level and the gains of `mosaic`, the raw data of this

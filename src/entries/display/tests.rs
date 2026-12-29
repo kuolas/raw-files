@@ -17,6 +17,9 @@ fn each_type_prints_its_form() {
         (Value::Long(vec![0, u32::MAX]), "0 4294967295"),
         (Value::SLong(vec![i32::MIN, 7]), "-2147483648 7"),
         (Value::Ifd(vec![2368]), "2368"),
+        (Value::Long8(vec![u64::MAX, 0]), "18446744073709551615 0"),
+        (Value::SLong8(vec![-5]), "-5"),
+        (Value::Ifd8(vec![2368]), "2368"),
         (Value::Float(vec![0.5, -1.0, f32::NAN]), "0.5 -1 NaN"),
         (Value::Double(vec![2.25, f64::INFINITY]), "2.25 inf"),
         (

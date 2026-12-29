@@ -32,6 +32,12 @@
 //! bytes or fewer sits in the entry's value field, left-justified, and the
 //! rest of the field is zero.
 //!
+//! [`TiffBuilder::big`] builds a file in the 64-bit form of TIFF instead
+//! (DNG 1.7.1.0, pp. 18 and 19). Its header takes 16 bytes and holds 43, the
+//! entry count and the next offset take 8 bytes each, and an entry takes 20,
+//! whose value field holds up to 8. The offsets the builder resolves are of the
+//! types LONG8 and IFD8. [`TiffBuilder::hole`] puts them past 4 GiB.
+//!
 //! The field type codes it writes are its own constants, the standards'
 //! numbers, so that a fixture never depends on the `FieldType` it tests.
 //!
@@ -89,6 +95,14 @@ impl Order {
             Order::Big => value.to_be_bytes(),
         }
     }
+
+    /// `value` in this order.
+    pub fn u64(self, value: u64) -> [u8; 8] {
+        match self {
+            Order::Little => value.to_le_bytes(),
+            Order::Big => value.to_be_bytes(),
+        }
+    }
 }
 
 /// The TIFF field type BYTE: 8-bit unsigned integers.
@@ -113,6 +127,12 @@ pub const SRATIONAL: u16 = 10;
 /// The TIFF field type IFD: the offsets of IFDs, as LONGs (TIFF Technical
 /// Note 1).
 pub const IFD: u16 = 13;
+/// The field type LONG8 of the 64-bit form: 64-bit unsigned integers.
+pub const LONG8: u16 = 16;
+/// The field type SLONG8 of the 64-bit form: 64-bit signed integers.
+pub const SLONG8: u16 = 17;
+/// The field type IFD8 of the 64-bit form: the offsets of IFDs, in 64 bits.
+pub const IFD8: u16 = 18;
 /// The Exif field type UTF-8: text in UTF-8 ending in a NUL.
 pub const UTF8: u16 = 129;
 
@@ -146,6 +166,10 @@ pub enum RawValue {
     Inline([u8; 4]),
     /// This offset, in the file's byte order.
     Offset(u32),
+    /// These eight bytes, as they are, in the 64-bit form.
+    Inline8([u8; 8]),
+    /// This offset, in the file's byte order, in the 64-bit form.
+    Offset8(u64),
 }
 
 /// What an entry's value is, before the layout gives offsets to IFDs and
@@ -156,11 +180,11 @@ enum Value {
     Bytes(Vec<u8>),
     /// The value field, as given.
     Raw(RawValue),
-    /// The offsets of these IFDs, as LONGs.
+    /// The offsets of these IFDs, as LONGs, or as IFD8s in the 64-bit form.
     Ifds(Vec<IfdId>),
-    /// The offset of this blob, as a LONG.
+    /// The offset of this blob, as a LONG, or as a LONG8 in the 64-bit form.
     BlobOffset(BlobId),
-    /// The length of this blob, as a LONG.
+    /// The length of this blob, as a LONG, or as a LONG8 in the 64-bit form.
     BlobLen(BlobId),
     /// The offset of this IFD's block, as the field of an UNDEFINED value
     /// whose count is the block's length; see [`Built::ifd_block`].
@@ -172,22 +196,24 @@ enum Value {
 }
 
 impl Value {
-    /// The length of the value's bytes, or `None` for a raw value field.
-    fn len(&self) -> Option<usize> {
+    /// The length of the value's bytes, or `None` for a raw value field, in a
+    /// file whose offsets take `offset` bytes.
+    fn len(&self, offset: usize) -> Option<usize> {
         match self {
             Value::Bytes(bytes) => Some(bytes.len()),
             Value::Raw(_) => None,
-            Value::Ifds(ids) => Some(4 * ids.len()),
+            Value::Ifds(ids) => Some(offset * ids.len()),
             Value::BlobOffset(_)
             | Value::BlobLen(_)
             | Value::IfdBlock(_)
-            | Value::IfdBlockOffset(_) => Some(4),
+            | Value::IfdBlockOffset(_) => Some(offset),
         }
     }
 
-    /// Whether the value lives outside its entry.
-    fn out_of_line(&self) -> bool {
-        self.len().is_some_and(|len| len > 4)
+    /// Whether the value lives outside its entry, whose value field is as long
+    /// as an offset.
+    fn out_of_line(&self, offset: usize) -> bool {
+        self.len(offset).is_some_and(|len| len > offset)
     }
 }
 
@@ -195,7 +221,7 @@ impl Value {
 struct Entry {
     tag: u16,
     typ: u16,
-    count: u32,
+    count: u64,
     value: Value,
 }
 
@@ -204,7 +230,7 @@ struct Entry {
 enum Next {
     None,
     Ifd(IfdId),
-    Raw(u32),
+    Raw(u64),
 }
 
 #[derive(Clone, Debug)]
@@ -232,8 +258,13 @@ impl Ifd {
     }
 
     /// The bytes of the IFD itself, without its out-of-line values.
-    fn len(&self) -> u64 {
-        2 + 12 * to_u64(self.entries.len()) + 4
+    fn len(&self, big: bool) -> u64 {
+        let entries = to_u64(self.entries.len());
+        if big {
+            8 + 20 * entries + 8
+        } else {
+            2 + 12 * entries + 4
+        }
     }
 }
 
@@ -253,9 +284,15 @@ struct Blob {
 #[derive(Clone, Debug)]
 pub struct TiffBuilder {
     order: Order,
+    /// Whether the file has the 64-bit form.
+    big: bool,
+    /// How much every offset is larger than its place in [`Built::bytes`].
+    hole: u64,
     mark: Option<[u8; 2]>,
     magic: u16,
-    ifd0_offset: Option<u32>,
+    /// The two numbers that follow 43 in the 64-bit form.
+    offset_size: [u16; 2],
+    ifd0_offset: Option<u64>,
     ifds: Vec<Ifd>,
     blobs: Vec<Blob>,
     min_len: u64,
@@ -267,13 +304,42 @@ impl TiffBuilder {
     pub fn new(order: Order) -> Self {
         Self {
             order,
+            big: false,
+            hole: 0,
             mark: None,
             magic: 42,
+            offset_size: [8, 0],
             ifd0_offset: None,
             ifds: Vec::new(),
             blobs: Vec::new(),
             min_len: 0,
         }
+    }
+
+    /// An empty file in byte order `order`, in the 64-bit form of TIFF.
+    pub fn big(order: Order) -> Self {
+        Self {
+            big: true,
+            magic: 43,
+            ..Self::new(order)
+        }
+    }
+
+    /// Makes every offset written `len` larger than the place in
+    /// [`Built::bytes`] that it leads to, as if `len` bytes lay after the header
+    /// of a file in the 64-bit form. A test reads the file through a reader that
+    /// makes up those bytes, so that it need not hold them.
+    pub fn hole(&mut self, len: u64) -> &mut Self {
+        assert!(self.big, "only the 64-bit form has offsets past 4 GiB");
+        self.hole = len;
+        self
+    }
+
+    /// Writes these two numbers after the 43 of the 64-bit form, in place of the
+    /// size of an offset, 8, and of 0.
+    pub fn offset_size(&mut self, numbers: [u16; 2]) -> &mut Self {
+        self.offset_size = numbers;
+        self
     }
 
     /// Writes `mark` as the byte-order mark, instead of the one for the
@@ -292,7 +358,13 @@ impl TiffBuilder {
     /// Writes `offset` as the offset of IFD0, or, with `None`, the offset of
     /// the first IFD created (0 when there is none), which is the default.
     pub fn ifd0_offset(&mut self, offset: Option<u32>) -> &mut Self {
-        self.ifd0_offset = offset;
+        self.ifd0_offset = offset.map(u64::from);
+        self
+    }
+
+    /// Writes `offset` as the offset of IFD0 in the 64-bit form.
+    pub fn ifd0_offset8(&mut self, offset: u64) -> &mut Self {
+        self.ifd0_offset = Some(offset);
         self
     }
 
@@ -328,6 +400,11 @@ impl TiffBuilder {
 
     /// Writes `offset` as the next-IFD pointer of `ifd`.
     pub fn next_raw(&mut self, ifd: IfdId, offset: u32) -> &mut Self {
+        self.next_raw8(ifd, offset.into())
+    }
+
+    /// Writes `offset` as the next-IFD pointer of `ifd` in the 64-bit form.
+    pub fn next_raw8(&mut self, ifd: IfdId, offset: u64) -> &mut Self {
         self.ifd_mut(ifd).next = Next::Raw(offset);
         self
     }
@@ -371,6 +448,13 @@ impl TiffBuilder {
         let order = self.order;
         let bytes = values.iter().flat_map(|&v| order.u32(v)).collect();
         self.entry(ifd, tag, LONG, values.len(), Value::Bytes(bytes))
+    }
+
+    /// Adds a LONG8 entry, a type of the 64-bit form.
+    pub fn long8(&mut self, ifd: IfdId, tag: u16, values: &[u64]) -> &mut Self {
+        let order = self.order;
+        let bytes = values.iter().flat_map(|&v| order.u64(v)).collect();
+        self.entry(ifd, tag, LONG8, values.len(), Value::Bytes(bytes))
     }
 
     /// Adds an SLONG entry.
@@ -432,6 +516,18 @@ impl TiffBuilder {
         count: u32,
         value: RawValue,
     ) -> &mut Self {
+        self.raw8(ifd, tag, typ, count.into(), value)
+    }
+
+    /// [`raw`](Self::raw) with a count of the 64-bit form.
+    pub fn raw8(
+        &mut self,
+        ifd: IfdId,
+        tag: u16,
+        typ: u16,
+        count: u64,
+        value: RawValue,
+    ) -> &mut Self {
         self.ifd_mut(ifd).entries.push(Entry {
             tag,
             typ,
@@ -450,12 +546,23 @@ impl TiffBuilder {
         self
     }
 
-    /// Adds a SubIFDs entry (0x014A), a LONG for each child's offset.
+    /// The type of an entry that holds the offsets of IFDs.
+    fn ifd_type(&self) -> u16 {
+        if self.big { IFD8 } else { LONG }
+    }
+
+    /// The type of an entry that holds another offset, or a length.
+    fn offset_type(&self) -> u16 {
+        if self.big { LONG8 } else { LONG }
+    }
+
+    /// Adds a SubIFDs entry (0x014A), a LONG for each child's offset, or an IFD8
+    /// in the 64-bit form.
     pub fn subifds(&mut self, ifd: IfdId, children: &[IfdId]) -> &mut Self {
         self.entry(
             ifd,
             SUB_IFDS,
-            LONG,
+            self.ifd_type(),
             children.len(),
             Value::Ifds(children.to_vec()),
         )
@@ -471,7 +578,7 @@ impl TiffBuilder {
     /// the offset of `child`, as the Exif IFD tag does in IFD0, or the
     /// PreviewIFD tag in a Nikon MakerNote.
     pub fn ifd_pointer(&mut self, ifd: IfdId, tag: u16, child: IfdId) -> &mut Self {
-        self.entry(ifd, tag, LONG, 1, Value::Ifds(vec![child]))
+        self.entry(ifd, tag, self.ifd_type(), 1, Value::Ifds(vec![child]))
     }
 
     /// Adds an Exif IFD entry (0x8769), a LONG for the offset of `child`.
@@ -506,12 +613,12 @@ impl TiffBuilder {
 
     /// Adds a LONG entry holding the offset of `blob`.
     pub fn long_blob(&mut self, ifd: IfdId, tag: u16, blob: BlobId) -> &mut Self {
-        self.entry(ifd, tag, LONG, 1, Value::BlobOffset(blob))
+        self.entry(ifd, tag, self.offset_type(), 1, Value::BlobOffset(blob))
     }
 
     /// Adds a LONG entry holding the length of `blob`.
     pub fn long_blob_len(&mut self, ifd: IfdId, tag: u16, blob: BlobId) -> &mut Self {
-        self.entry(ifd, tag, LONG, 1, Value::BlobLen(blob))
+        self.entry(ifd, tag, self.offset_type(), 1, Value::BlobLen(blob))
     }
 
     /// Adds the JPEG stream `bytes` as a blob, and points `ifd` at it with
@@ -532,7 +639,10 @@ impl TiffBuilder {
     /// its bytes would belong in the field itself.
     pub fn undefined_blob(&mut self, ifd: IfdId, tag: u16, blob: BlobId) -> &mut Self {
         let len = self.blobs[blob.0].bytes.len();
-        assert!(len > 4, "a blob of {len} bytes would be an inline value");
+        assert!(
+            len > self.offset_len(),
+            "a blob of {len} bytes would be an inline value"
+        );
         // The value field is the blob's offset in four bytes, exactly what
         // `long_blob` writes, so the two share `Value::BlobOffset` on
         // purpose: there the four bytes are the value, here they say where
@@ -570,7 +680,7 @@ impl TiffBuilder {
         self.ifd_mut(ifd).entries.push(Entry {
             tag,
             typ: UNDEFINED,
-            count,
+            count: count.into(),
             value: Value::IfdBlockOffset(block_ifd),
         });
         self
@@ -603,52 +713,71 @@ impl TiffBuilder {
 
         let ifd0 = match (self.ifd0_offset, layout.ifds.first()) {
             (Some(offset), _) => offset,
-            (None, Some(&offset)) => to_u32(offset),
+            (None, Some(&offset)) => offset + self.hole,
             (None, None) => 0,
         };
         put(&mut bytes, 0, &self.mark.unwrap_or(order.mark()));
         put(&mut bytes, 2, &order.u16(self.magic));
-        put(&mut bytes, 4, &order.u32(ifd0));
+        if self.big {
+            put(&mut bytes, 4, &order.u16(self.offset_size[0]));
+            put(&mut bytes, 6, &order.u16(self.offset_size[1]));
+        }
+        put(
+            &mut bytes,
+            self.header_len() - to_u64(self.offset_len()),
+            &self.offset(ifd0),
+        );
 
         for (ifd, (&at, values)) in self.ifds.iter().zip(layout.ifds.iter().zip(&layout.values)) {
             put(&mut bytes, at - to_u64(ifd.prefix.len()), &ifd.prefix);
             let count = u16::try_from(ifd.entries.len()).expect("at most 65,535 entries in an IFD");
-            put(&mut bytes, at, &order.u16(count));
-            let mut pos = at + 2;
+            let count = if self.big {
+                order.u64(count.into()).to_vec()
+            } else {
+                order.u16(count).to_vec()
+            };
+            put(&mut bytes, at, &count);
+            let mut pos = at + to_u64(count.len());
             for (entry, value_at) in ifd.written().into_iter().zip(values) {
                 let count = match entry.value {
                     Value::IfdBlock(block) => {
                         let range = &layout.blocks[block.0];
-                        to_u32(range.end - range.start)
+                        range.end - range.start
                     }
                     _ => entry.count,
                 };
                 put(&mut bytes, pos, &order.u16(entry.tag));
                 put(&mut bytes, pos + 2, &order.u16(entry.typ));
-                put(&mut bytes, pos + 4, &order.u32(count));
+                put(&mut bytes, pos + 4, &self.offset(count));
                 let field = match (&entry.value, value_at) {
-                    (Value::Raw(RawValue::Inline(field)), _) => *field,
-                    (Value::Raw(RawValue::Offset(offset)), _) => order.u32(*offset),
+                    (Value::Raw(RawValue::Inline(field)), _) => {
+                        let mut field = field.to_vec();
+                        field.resize(self.offset_len(), 0);
+                        field
+                    }
+                    (Value::Raw(RawValue::Offset(offset)), _) => self.offset((*offset).into()),
+                    (Value::Raw(RawValue::Inline8(field)), _) => field.to_vec(),
+                    (Value::Raw(RawValue::Offset8(offset)), _) => self.offset(*offset),
                     (value, Some(value_at)) => {
                         put(&mut bytes, *value_at, &self.resolve(value, &layout));
-                        order.u32(to_u32(*value_at))
+                        self.offset(*value_at + self.hole)
                     }
                     (value, None) => {
-                        let mut field = [0; 4];
-                        let data = self.resolve(value, &layout);
-                        field[..data.len()].copy_from_slice(&data);
+                        let mut field = self.resolve(value, &layout);
+                        field.resize(self.offset_len(), 0);
                         field
                     }
                 };
-                put(&mut bytes, pos + 8, &field);
-                pos += 12;
+                let field_at = pos + 4 + to_u64(self.offset_len());
+                put(&mut bytes, field_at, &field);
+                pos = field_at + to_u64(self.offset_len());
             }
             let next = match ifd.next {
                 Next::None => 0,
-                Next::Ifd(next) => to_u32(layout.ifd(next)),
+                Next::Ifd(next) => layout.ifd(next) + self.hole,
                 Next::Raw(offset) => offset,
             };
-            put(&mut bytes, pos, &order.u32(next));
+            put(&mut bytes, pos, &self.offset(next));
         }
 
         for (blob, &at) in self.blobs.iter().zip(&layout.blobs) {
@@ -661,9 +790,29 @@ impl TiffBuilder {
 
         Built {
             bytes,
+            hole: self.hole,
             ifds: layout.ifds,
             blobs: layout.blobs,
             blocks: layout.blocks,
+        }
+    }
+
+    /// The bytes of an offset, of a count and of an entry's value field.
+    fn offset_len(&self) -> usize {
+        if self.big { 8 } else { 4 }
+    }
+
+    /// The bytes of the header.
+    fn header_len(&self) -> u64 {
+        if self.big { 16 } else { 8 }
+    }
+
+    /// `number`, an offset, a count or a length, as the file's form writes it.
+    fn offset(&self, number: u64) -> Vec<u8> {
+        if self.big {
+            self.order.u64(number).to_vec()
+        } else {
+            self.order.u32(to_u32(number)).to_vec()
         }
     }
 
@@ -672,7 +821,7 @@ impl TiffBuilder {
     }
 
     fn entry(&mut self, ifd: IfdId, tag: u16, typ: u16, count: usize, value: Value) -> &mut Self {
-        let count = u32::try_from(count).expect("a TIFF count fits in 32 bits");
+        let count = to_u64(count);
         self.ifd_mut(ifd).entries.push(Entry {
             tag,
             typ,
@@ -692,7 +841,7 @@ impl TiffBuilder {
 
     /// Places every IFD, out-of-line value and blob.
     fn layout(&self) -> Layout {
-        let mut pos = 8;
+        let mut pos = self.header_len();
         let mut ifds = Vec::new();
         let mut values = Vec::new();
         let mut blocks = Vec::new();
@@ -703,13 +852,13 @@ impl TiffBuilder {
             pos = even(pos + prefix);
             ifds.push(pos);
             let start = pos - prefix;
-            pos += ifd.len();
+            pos += ifd.len(self.big);
             let mut placed = Vec::new();
             for entry in ifd.written() {
-                if entry.value.out_of_line() {
+                if entry.value.out_of_line(self.offset_len()) {
                     pos = even(pos);
                     placed.push(Some(pos));
-                    pos += to_u64(entry.value.len().unwrap_or(0));
+                    pos += to_u64(entry.value.len(self.offset_len()).unwrap_or(0));
                 } else {
                     placed.push(None);
                 }
@@ -763,20 +912,17 @@ impl TiffBuilder {
 
     /// The bytes of `value`, with the offsets and lengths it refers to.
     fn resolve(&self, value: &Value, layout: &Layout) -> Vec<u8> {
-        let order = self.order;
         match value {
             Value::Bytes(bytes) => bytes.clone(),
             Value::Raw(_) => unreachable!("a raw value is its own field"),
             Value::Ifds(ids) => ids
                 .iter()
-                .flat_map(|&id| order.u32(to_u32(layout.ifd(id))))
+                .flat_map(|&id| self.offset(layout.ifd(id) + self.hole))
                 .collect(),
-            Value::BlobOffset(blob) => order.u32(to_u32(layout.blobs[blob.0])).to_vec(),
-            Value::BlobLen(blob) => order
-                .u32(to_u32(to_u64(self.blobs[blob.0].bytes.len())))
-                .to_vec(),
+            Value::BlobOffset(blob) => self.offset(layout.blobs[blob.0] + self.hole),
+            Value::BlobLen(blob) => self.offset(to_u64(self.blobs[blob.0].bytes.len())),
             Value::IfdBlock(ifd) | Value::IfdBlockOffset(ifd) => {
-                order.u32(to_u32(layout.blocks[ifd.0].start)).to_vec()
+                self.offset(layout.blocks[ifd.0].start + self.hole)
             }
         }
     }
@@ -806,8 +952,9 @@ impl Layout {
 /// A file written by [`TiffBuilder::build`], and where things are in it.
 #[derive(Clone, Debug)]
 pub struct Built {
-    /// The file.
+    /// The file, without the bytes of [`TiffBuilder::hole`].
     pub bytes: Vec<u8>,
+    hole: u64,
     ifds: Vec<u64>,
     blobs: Vec<u64>,
     blocks: Vec<Range<u64>>,
@@ -816,7 +963,7 @@ pub struct Built {
 impl Built {
     /// The offset of `ifd` in the file.
     pub fn ifd_offset(&self, ifd: IfdId) -> u64 {
-        self.ifds[ifd.0]
+        self.ifds[ifd.0] + self.hole
     }
 
     /// Where the block of `ifd` is in the file: from the start of its
@@ -825,12 +972,13 @@ impl Built {
     /// to the end of the blob set with [`TiffBuilder::block_through`]. The
     /// value of an entry added with [`TiffBuilder::undefined_ifd`].
     pub fn ifd_block(&self, ifd: IfdId) -> Range<u64> {
-        self.blocks[ifd.0].clone()
+        let block = &self.blocks[ifd.0];
+        block.start + self.hole..block.end + self.hole
     }
 
     /// The offset of `blob` in the file.
     pub fn blob_offset(&self, blob: BlobId) -> u64 {
-        self.blobs[blob.0]
+        self.blobs[blob.0] + self.hole
     }
 
     /// The first `len` bytes of the file, which must be at most its length.

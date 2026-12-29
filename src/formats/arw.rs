@@ -219,7 +219,7 @@ fn private_ifd<R: Read + Seek>(
     };
     let ifd0 = tree.ifd0();
     let order = ifd0.order();
-    let offset = order.u32(pointer);
+    let offset = u64::from(order.u32(pointer));
     let kind = match ifd_in(src, ifd0.block(), offset, order, limits)? {
         Ok(ifd) if ifd.invalid_entries() == 0 => return Ok(Lookup::Found(ifd)),
         Ok(_) => ErrorKind::Malformed,

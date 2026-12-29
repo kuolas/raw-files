@@ -52,7 +52,7 @@ impl EntriesTally {
                 .types
                 .entry(entry.field_type().to_string())
                 .or_default() += 1;
-            let over_cap = u64::from(entry.value_len()) > Limits::default().max_value_bytes();
+            let over_cap = entry.value_len() > Limits::default().max_value_bytes();
             match file.read_value(entry) {
                 Ok(_) => {}
                 Err(error) if over_cap && error.kind() == ErrorKind::LimitExceeded => {

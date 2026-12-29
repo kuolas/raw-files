@@ -73,7 +73,7 @@ fn an_offset_counts_from_the_base() {
     let block = Block::new(1000, 0..2000);
     assert_eq!(block.at(0), Some(1000));
     assert_eq!(block.at(24), Some(1024));
-    assert_eq!(block.at(u32::MAX), Some(1000 + u64::from(u32::MAX)));
+    assert_eq!(block.at(u32::MAX.into()), Some(1000 + u64::from(u32::MAX)));
     // The position need not lie inside the bounds.
     assert_eq!(Block::new(1000, 0..10).at(5000), Some(6000));
 }
@@ -83,7 +83,7 @@ fn an_offset_whose_position_would_pass_the_largest_offset_has_none() {
     let block = Block::new(u64::MAX - 10, 0..u64::MAX);
     assert_eq!(block.at(10), Some(u64::MAX));
     assert_eq!(block.at(11), None);
-    assert_eq!(block.at(u32::MAX), None);
+    assert_eq!(block.at(u64::MAX), None);
 }
 
 #[test]

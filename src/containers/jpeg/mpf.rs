@@ -222,7 +222,7 @@ fn range(mpf: &Block, order: ByteOrder, entry: &[u8; ENTRY_LEN]) -> Option<Range
     if offset == 0 {
         return None;
     }
-    let start = mpf.at(offset)?;
+    let start = mpf.at(offset.into())?;
     let end = start.checked_add(u64::from(size))?;
     Some(start..end)
 }

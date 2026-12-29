@@ -219,7 +219,7 @@ fn a_block_that_holds_no_sony_directory_gives_none() {
             // purpose.
             let block = Block::new(0, at..at + LEN);
             let limits = Limits::unlimited();
-            let sound = ifd_in(&mut src, &block, offset, byte_order(order), &limits);
+            let sound = ifd_in(&mut src, &block, offset.into(), byte_order(order), &limits);
             assert_eq!(
                 sound.unwrap().ok().map(|ifd| ifd.len()),
                 Some(2),

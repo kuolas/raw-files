@@ -428,9 +428,10 @@ impl<R: Read + Seek> CameraFile<R> {
     /// hidden; [`read_deciphered_value`](Self::read_deciphered_value) gives
     /// it deciphered.
     ///
-    /// A value the entry holds itself, of four bytes or fewer, is read from
-    /// the entry, without touching the reader, so without waiting for
-    /// another thread's read. Any other is read from the
+    /// A value the entry holds itself, of four bytes or fewer, or of up to
+    /// eight in the 64-bit form of TIFF, is read from the entry, without
+    /// touching the reader, so without waiting for another thread's read. Any
+    /// other is read from the
     /// file each time it is asked for: at most [`Limits::max_value_bytes`]
     /// bytes are read into memory, and a value of numbers, such as SHORTs or
     /// RATIONALs, is decoded into a vector of as many bytes again, so the
