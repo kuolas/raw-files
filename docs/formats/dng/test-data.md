@@ -24,14 +24,16 @@ sample comes in is in [sample-files.md](../sample-files.md).
 
 ## The sample files
 
-The tests read fourteen of the public files, all CC0 with no notice of their
-own. `scripts/fetch-samples.sh dng` downloads them, and the rows of what they
-must give are in [`tests/dng/`](../../../tests/dng/).
+The tests read fifteen of the public files, all CC0 with no notice of their
+own. One of them is a GPR file. `scripts/fetch-samples.sh dng` downloads them,
+and the rows of what they must give are in
+[`tests/dng/`](../../../tests/dng/).
 
 | File | What it shows | MiB |
 |---|---|---|
 | 2671 | One directory: a mosaic as lossless JPEG, and no preview | 0.4 |
 | 2649 | A preview in pixels and one as JPEG; the raw data in tiles | 1.7 |
+| 2908 | A GPR file, of a GoPro HERO7 Black: raw data in VC-5, and no preview | 2.9 |
 | 7317 | Compression 7 as JPEG with loss | 1.2 |
 | 7316 | Compression 7 as lossless JPEG, from the same camera, with a table | 2.2 |
 | 7280 | 8-bit samples with a table, and no preview | 2.1 |

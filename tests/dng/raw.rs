@@ -7,7 +7,7 @@
 
 use raw_files::OpcodeStage;
 
-use crate::support::samples::refusals::DNG_OTHER_JPEG;
+use crate::support::samples::refusals::{DNG_OTHER_JPEG, DNG_VC5};
 use crate::support::samples::{Raw, SampleLinear, SampleMosaic, SampleRaw};
 
 /// The raw data of every DNG sample. The hashes are those of the samples that
@@ -215,6 +215,10 @@ pub(crate) const RAW: &[SampleRaw] = &[
             hash: 0xde4a_2522_1841_ddd9,
             damage: None,
         }),
+    },
+    SampleRaw {
+        file: "gopro-hero7-black.gpr",
+        raw: Raw::Unsupported(DNG_VC5),
     },
 ];
 
