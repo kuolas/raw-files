@@ -145,4 +145,31 @@ pub(crate) const SAMPLES: &[Sample] = &[
         orientation: Orientation::FlipHorizontal,
         previews: &[],
     },
+    // raw.pixls.us 1988: converted from a NEF, whose MakerNote keeps the
+    // camera's own preview
+    Sample {
+        file: "nikon-d80-converted.dng",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Rgb8 {
+                width: 256,
+                height: 171,
+                offset: 141_958,
+            },
+            Jpeg {
+                width: 570,
+                height: 375,
+                offset: 29_304,
+                len: 108_088,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1024,
+                height: 683,
+                offset: 273_286,
+                len: 72_837,
+                after_eoi: 0,
+            },
+        ],
+    },
 ];
