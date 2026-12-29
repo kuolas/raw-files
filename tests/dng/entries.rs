@@ -107,4 +107,17 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         directories: &[("IFD0", 57, 0), ("Exif", 27, 0)],
         deciphered: (0, 0),
     },
+    SampleEntries {
+        file: "nikon-d80-converted.dng",
+        directories: &[
+            ("IFD0", 52, 0),
+            ("SubIFD0", 27, 0),
+            ("SubIFD1", 20, 0),
+            ("Exif", 36, 0),
+            ("MakerNote", 54, 0),
+            ("MakerNote 0x0011", 7, 0),
+        ],
+        // ShotInfo, ColorBalance and LensData, by the key the MakerNote gives.
+        deciphered: (3, 0),
+    },
 ];

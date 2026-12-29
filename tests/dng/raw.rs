@@ -220,6 +220,22 @@ pub(crate) const RAW: &[SampleRaw] = &[
         file: "gopro-hero7-black.gpr",
         raw: Raw::Unsupported(DNG_VC5),
     },
+    SampleRaw {
+        file: "nikon-d80-converted.dng",
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (3900, 2611),
+            bit_depth: 12,
+            pattern: "GBRG",
+            default_crop: Some([14, 9, 3872, 2592]),
+            black_levels: Some(([0.0; 4], [0.0; 4])),
+            // The largest number of the table up to the level recorded is 3879.
+            white_level: Some((3879.0, 3880.0)),
+            measured: None,
+            gains: Some([1.656_248_8, 1.0, 1.570_312_3]),
+            hash: 0x0f79_2821_2660_abae,
+            damage: None,
+        }),
+    },
 ];
 
 /// The active area of every DNG sample with a mosaic: its left, top, width and
@@ -237,6 +253,7 @@ pub(crate) const ACTIVE_AREAS: &[(&str, Option<[u32; 4]>)] = &[
     ("raspberry-pi-imx477.dng", None),
     ("blackmagic-micro-cinema-camera-lossless.dng", None),
     ("yi-yiac-3-dng-1.0.dng", None),
+    ("nikon-d80-converted.dng", Some([0, 0, 3900, 2611])),
 ];
 
 /// The opcodes of a list as a row states them: the number, the version, the flags

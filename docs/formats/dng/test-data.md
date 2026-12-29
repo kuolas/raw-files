@@ -24,7 +24,7 @@ sample comes in is in [sample-files.md](../sample-files.md).
 
 ## The sample files
 
-The tests read fifteen of the public files, all CC0 with no notice of their
+The tests read sixteen of the public files, all CC0 with no notice of their
 own. One of them is a GPR file. `scripts/fetch-samples.sh dng` downloads them,
 and the rows of what they must give are in
 [`tests/dng/`](../../../tests/dng/).
@@ -37,6 +37,7 @@ and the rows of what they must give are in
 | 7317 | Compression 7 as JPEG with loss | 1.2 |
 | 7316 | Compression 7 as lossless JPEG, from the same camera, with a table | 2.2 |
 | 7280 | 8-bit samples with a table, and no preview | 2.1 |
+| 1988 | Converted from a NEF of a D80: a big-endian MakerNote in the private data of a little-endian file | 7.9 |
 | 6584 | Linear raw of three samples, with a preview in pixels | 2.6 |
 | 3215 | A big-endian file: linear raw of one sample, beside a 16-bit grayscale thumbnail | 9.2 |
 | 2988 | The date in the first directory, beside an Exif directory; 8-bit samples with a table | 10.1 |
