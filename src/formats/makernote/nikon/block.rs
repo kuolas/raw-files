@@ -58,9 +58,13 @@ use std::io::{Read, Seek};
 
 use super::metadata::crop_area;
 use super::{PREVIEW_IFD, cipher, rules};
-use crate::containers::tiff::{Block, Ifd, Tree, ifd_in, parse_header};
+#[cfg(test)]
+use crate::containers::tiff::Tree;
+use crate::containers::tiff::{Block, Ifd, ifd_in, parse_header};
 use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
 use crate::error::{ErrorKind, Result, skip_damage};
+#[cfg(test)]
+use crate::formats::makernote;
 use crate::formats::makernote::{Cipher, MakerNoteBlock, Picture, Reader};
 use crate::formats::preview_finder::{self, Candidate};
 use crate::formats::standard_tags::Standard;
@@ -158,11 +162,10 @@ impl Reader for MakerNote {
     /// before they take a file for a Nikon one.
     const MAKE: &'static [u8] = b"NIKON";
 
-    /// The Nikon MakerNote of the file in `src`, whose IFDs are `tree`,
+    /// The Nikon MakerNote of the file in `src` whose bytes are `block`,
     /// read within `limits`, with its PreviewIFD when it has one.
     ///
-    /// [`Lookup::Absent`] when the file has no Exif IFD or no MakerNote,
-    /// when the MakerNote's inner header does not hold together
+    /// [`Lookup::Absent`] when the MakerNote's inner header does not hold together
     /// ([`embedded_ifd`]), or when it is of the short-header layout in a
     /// big-endian structure ([`short_header_ifd`]). [`Lookup::Skipped`]
     /// when the MakerNote IFD does not hold together: the raw view lists it
@@ -173,17 +176,14 @@ impl Reader for MakerNote {
     /// `Io` when the reader fails.
     fn lookup<R: Read + Seek>(
         src: &mut Source<R>,
-        tree: &Tree,
+        block: &MakerNoteBlock,
         limits: &Limits,
     ) -> Result<Lookup<MakerNote>> {
-        let Some(block) = MakerNoteBlock::find(tree) else {
-            return Ok(Lookup::Absent);
-        };
         let head = block.first_bytes(src, SHORT_HEADER_LEN)?;
         let (layout, ifd) = if head.as_slice() == SHORT_HEADER {
-            (Layout::ShortHeader, short_header_ifd(src, &block, limits)?)
+            (Layout::ShortHeader, short_header_ifd(src, block, limits)?)
         } else if head.starts_with(SIGNATURE) {
-            (Layout::Embedded, embedded_ifd(src, &block, limits)?)
+            (Layout::Embedded, embedded_ifd(src, block, limits)?)
         } else {
             // A bare IFD at the block's first byte.
             (Layout::Headerless, block.makernote_ifd_at(src, 0, limits)?)
@@ -297,7 +297,7 @@ pub(in crate::formats) fn read<R: Read + Seek>(
     tree: &Tree,
     limits: &Limits,
 ) -> Result<Option<MakerNote>> {
-    Ok(MakerNote::lookup(src, tree, limits)?.found())
+    Ok(makernote::lookup::<MakerNote, R>(src, tree, limits)?.found())
 }
 
 /// The PreviewIFD of the MakerNote whose IFD is `ifd`, read within
@@ -358,7 +358,7 @@ fn preview_ifd<R: Read + Seek>(
 /// `Io` when the reader fails.
 fn embedded_ifd<R: Read + Seek>(
     src: &mut Source<R>,
-    makernote: &MakerNoteBlock<'_>,
+    makernote: &MakerNoteBlock,
     limits: &Limits,
 ) -> Result<Lookup<Ifd>> {
     let range = makernote.range();
@@ -396,7 +396,7 @@ fn embedded_ifd<R: Read + Seek>(
 /// `Io` when the reader fails.
 fn short_header_ifd<R: Read + Seek>(
     src: &mut Source<R>,
-    makernote: &MakerNoteBlock<'_>,
+    makernote: &MakerNoteBlock,
     limits: &Limits,
 ) -> Result<Lookup<Ifd>> {
     if makernote.order() != ByteOrder::Little {

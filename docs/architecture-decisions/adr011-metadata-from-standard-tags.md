@@ -185,10 +185,12 @@ block records is read where the files check it, as
   ([DNG notes](../formats/dng/container-and-metadata.md#4-the-exif-tags)).
   They are read there where the Exif IFD does not give them.
 - **The MakerNote that a converter kept in a DNG**, of a Nikon or a Sony raw
-  file ([ADR023](adr023-every-entry-a-file-records.md)), is read as a JPEG's
-  is ([ADR014](adr014-picture-files-as-formats-of-their-own.md)). Its focus
-  point is given only where its frame fits the picture. Its CropArea does not
-  change the image size, which the DNG's own tags give.
+  file ([ADR023](adr023-every-entry-a-file-records.md)), is read as in
+  that raw file. A code that means something else in a JPEG means here what it
+  means in a raw file. How the raw data is stored and how large the picture is are
+  what the DNG's own tags say, so CropArea does not change the image size. The
+  focus point is given only where its frame fits the picture, as a JPEG's is
+  ([ADR014](adr014-picture-files-as-formats-of-their-own.md)).
 - **The capture time is DateTimeOriginal**, with SubSecTimeOriginal and
   OffsetTimeOriginal. When OffsetTimeOriginal gives no offset, a NEF's
   offset is its WorldTime zone, plus an hour under daylight saving

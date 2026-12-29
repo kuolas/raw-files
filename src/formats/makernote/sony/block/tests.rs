@@ -456,7 +456,8 @@ fn a_makernote_ifd_that_cannot_be_read_is_listed_as_skipped() {
             let (built, ifd) = sound_file(order, prefix);
             let (mut src, tree) = opened(built.bytes.clone());
             let limits = Limits::default().with_max_ifd_entries(1);
-            let Lookup::Skipped(skipped) = MakerNote::lookup(&mut src, &tree, &limits).unwrap()
+            let Lookup::Skipped(skipped) =
+                makernote::lookup::<MakerNote, _>(&mut src, &tree, &limits).unwrap()
             else {
                 panic!("{order:?}, {prefix:?}: the IFD holds two entries");
             };

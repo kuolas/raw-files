@@ -76,7 +76,7 @@ fn the_block_is_the_value_of_the_exif_ifds_makernote() {
                 &(pos + range.start..pos + range.end),
                 "{label}"
             );
-            assert!(std::ptr::eq(block.exif, tree.exif().unwrap()), "{label}");
+            assert_eq!(block.link, (Directory::Exif, MAKER_NOTE), "{label}");
             assert_eq!(block.first_bytes(&mut src, 12).unwrap(), HEADER, "{label}");
             assert_eq!(block.first_bytes(&mut src, 4).unwrap(), b"SONY");
         }
@@ -213,6 +213,8 @@ fn an_ifd_that_does_not_hold_together_inside_the_block_gives_none() {
 #[test]
 fn a_makernote_ifd_before_the_base_has_no_offset() {
     // An offset as a TIFF offset is written, counted from the base.
+    let ifd_offset =
+        |base, start, skip| super::ifd_offset(&Block::new(base, start..u64::MAX), skip);
     assert_eq!(ifd_offset(0, 600, 12), Some(612));
     assert_eq!(ifd_offset(1000, 1000, 0), Some(0));
     assert_eq!(ifd_offset(1000, 1600, 12), Some(612));
@@ -227,4 +229,65 @@ fn a_makernote_ifd_before_the_base_has_no_offset() {
     assert_eq!(ifd_offset(1000, top, 0), Some(u32::MAX));
     assert_eq!(ifd_offset(1000, top, 1), None);
     assert_eq!(ifd_offset(0, u64::MAX, 12), None);
+}
+
+/// The bytes of the MakerNote of [`with_makernote`], and the offset it had in the
+/// file it was written in.
+fn cut_out(order: Order, prefix: &[u8]) -> (Vec<u8>, u32) {
+    let (built, ifd) = with_makernote(order, prefix);
+    let range = built.ifd_block(ifd);
+    let [start, end] = [range.start, range.end].map(|at| usize::try_from(at).unwrap());
+    (
+        built.bytes[start..end].to_vec(),
+        u32::try_from(start).unwrap(),
+    )
+}
+
+#[test]
+fn a_converted_block_counts_from_where_the_makernote_was() {
+    // Moved to a place before and after its own, the MakerNote keeps the
+    // offsets it was written with.
+    for order in ORDERS {
+        for prefix in [&b""[..], HEADER] {
+            let (bytes, first) = cut_out(order, prefix);
+            for pos in [1, first, 5000] {
+                let mut file = vec![0; usize::try_from(pos).unwrap()];
+                file.extend_from_slice(&bytes);
+                // What follows is not the MakerNote's.
+                let range = u64::from(pos)..u64::try_from(file.len()).unwrap();
+                file.extend_from_slice(&[0xFF; 64]);
+                let mut src = Source::new(Cursor::new(file)).unwrap();
+                let block = MakerNoteBlock::converted(range.clone(), first, byte_order(order));
+                let skip = u64::try_from(prefix.len()).unwrap();
+                let label = format!("{order:?}, {pos}, {skip}");
+                let found = block.makernote_ifd_at(&mut src, skip, &Limits::default());
+                let found = found.unwrap().found().expect(&label);
+                assert_eq!(found.offset(), range.start + skip, "{label}");
+                assert_eq!(found.invalid_entries(), 0, "{label}");
+                assert_eq!(
+                    found.u32s(&mut src, SECOND).unwrap(),
+                    Some(SHORTS.map(u32::from).to_vec()),
+                    "{label}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_converted_makernote_that_cannot_be_read_is_skipped_under_ifd0() {
+    for order in ORDERS {
+        let (bytes, first) = cut_out(order, b"");
+        let len = u64::try_from(bytes.len()).unwrap();
+        let mut src = Source::new(Cursor::new(bytes)).unwrap();
+        let block = MakerNoteBlock::converted(0..len, first, byte_order(order));
+        let limits = Limits::default().with_max_ifd_entries(1);
+        let Lookup::Skipped(skipped) = block.makernote_ifd_at(&mut src, 0, &limits).unwrap() else {
+            panic!("{order:?}: the IFD holds two entries");
+        };
+        assert_eq!(skipped.parent(), Directory::Ifd(0), "{order:?}");
+        assert_eq!(skipped.tag(), Some(DNG_PRIVATE_DATA), "{order:?}");
+        assert_eq!(skipped.offset(), Some(0), "{order:?}");
+        assert_eq!(skipped.kind(), ErrorKind::LimitExceeded, "{order:?}");
+    }
 }

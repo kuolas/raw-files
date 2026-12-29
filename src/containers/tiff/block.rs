@@ -27,9 +27,15 @@ use crate::io::within;
 /// or inverted range is a block that no byte fits in. The bounds may also
 /// run past the end of the file: whoever reads inside them checks the file
 /// as well.
+///
+/// A structure that a program moved into another file keeps the offsets it
+/// was written with, which count from a place that the new file may not have.
+/// Its block says which offset stands at the base ([`moved`](Self::moved)).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Block {
     base: u64,
+    /// The offset that stands at the base: 0, but in a moved structure.
+    first: u64,
     bounds: Range<u64>,
 }
 
@@ -43,17 +49,31 @@ impl Block {
     /// The block whose offsets count from `base` and whose bytes are
     /// `bounds`.
     pub(crate) fn new(base: u64, bounds: Range<u64>) -> Self {
-        Self { base, bounds }
+        Self {
+            base,
+            first: 0,
+            bounds,
+        }
+    }
+
+    /// The block of a structure whose bytes are now `bounds`, and began at the
+    /// offset `first` where they were written. An offset before `first` leads
+    /// to what was not moved, and has no position here ([`at`](Self::at)).
+    pub(crate) fn moved(first: u64, bounds: Range<u64>) -> Self {
+        Self {
+            base: bounds.start,
+            first,
+            bounds,
+        }
     }
 
     /// The position in the file that the offsets inside the block count
-    /// from.
+    /// from; in a moved structure, the position of its first byte.
     pub(crate) fn base(&self) -> u64 {
         self.base
     }
 
     /// The range of the file the block may use.
-    #[cfg(test)]
     pub(crate) fn bounds(&self) -> &Range<u64> {
         &self.bounds
     }
@@ -61,7 +81,10 @@ impl Block {
     /// The same block with its bounds cut at `len`, the end of a file of
     /// `len` bytes: what fits it lies inside both the bounds and the file.
     pub(crate) fn within_file(&self, len: u64) -> Self {
-        Self::new(self.base, self.bounds.start..self.bounds.end.min(len))
+        Self {
+            bounds: self.bounds.start..self.bounds.end.min(len),
+            ..self.clone()
+        }
     }
 
     /// Whether the `len` bytes at position `at` lie inside the bounds.
@@ -73,10 +96,18 @@ impl Block {
     }
 
     /// The position in the file of `offset`, an offset written inside the
-    /// block: the base plus the offset; `None` if that would pass the
-    /// largest offset. The position need not lie inside the bounds.
+    /// block: the base plus the offset, less the offset that stands at the
+    /// base. `None` for an offset before that one, and if the position would
+    /// pass the largest offset. The position need not lie inside the bounds.
     pub(crate) fn at(&self, offset: u64) -> Option<u64> {
-        self.base.checked_add(offset)
+        self.base.checked_add(offset.checked_sub(self.first)?)
+    }
+
+    /// The offset by which the block's own offsets would name the position
+    /// `at` in the file, the other way round from [`at`](Self::at). `None` for
+    /// a position before the base, and if the offset would pass the largest.
+    pub(crate) fn offset_of(&self, at: u64) -> Option<u64> {
+        self.first.checked_add(at.checked_sub(self.base)?)
     }
 }
 

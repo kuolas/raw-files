@@ -86,6 +86,11 @@ tables are not reproduced here; cite them by location. [S][I]
 ## 1. Finding the MakerNote
 
 The MakerNote is Exif tag 0x927C (type UNDEFINED) in the Exif IFD. [S][4]
+A DNG that Adobe's software made from an ARW keeps the MakerNote in a block of its
+own, and not under Exif's tag
+([DNG notes](../dng/container-and-metadata.md#what-adobes-converters-keep)).
+There, its offsets still count from the start of the ARW.
+
 Sony has used many shapes, mostly in JPEGs from compacts. Projects name them
 differently (ExifTool: MakerNoteSony to MakerNoteSony5 plus
 MakerNoteSonySRF; exiv2: Sony1 and Sony2), so this page names them by shape

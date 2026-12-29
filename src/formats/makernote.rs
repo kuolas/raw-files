@@ -21,9 +21,12 @@
 //! Every maker's reader has the same shape, the trait [`Reader`], so that
 //! a format reads any maker's MakerNote in the same steps:
 //!
-//! - the file's Make chooses the reader ([`Reader::MAKE`]);
-//! - the reader's [`lookup`](Reader::lookup) starts from the block as the
-//!   Exif IFD records it, a [`MakerNoteBlock`]. It tells its maker's layout
+//! - the file's Make chooses the reader ([`Reader::MAKE`]). A NEF or an ARW
+//!   is claimed by it, so its reader is known. Any other file's is found in a
+//!   list ([`lookup_by_make`]);
+//! - the reader's [`lookup`](Reader::lookup) starts from the MakerNote's
+//!   block, a [`MakerNoteBlock`], as the Exif IFD records it or as a converter
+//!   moved it into a DNG. It tells its maker's layout
 //!   by the block's first bytes. Then it reads the IFD that holds the
 //!   maker's tags, inside the block, so that every value read from it lies
 //!   inside the MakerNote;
@@ -34,7 +37,7 @@
 //!
 //! Nothing the block holds is an error. Damage costs the MakerNote, or
 //! the one value it touches, never the file
-//! ([`skip_damage`](crate::error::skip_damage)).
+//! ([`skip_damage`]).
 //!
 //! Every color temperature a MakerNote gives is held to one bound,
 //! whatever its maker ([`checked_color_temperature`]).
@@ -46,10 +49,11 @@
 use std::io::{Read, Seek};
 use std::ops::Range;
 
-use crate::containers::tiff::tags::MAKER_NOTE;
+use crate::containers::tiff::tags::{DNG_PRIVATE_DATA, MAKER_NOTE};
 use crate::containers::tiff::{Block, Entry, Ifd, Tree, ifd_in};
 use crate::entries::{Directory, Entries, Lookup, SkippedDirectory};
-use crate::error::{Error, ErrorKind, Result};
+use crate::error::{Error, ErrorKind, Result, skip_damage};
+use crate::formats::make_starts_with;
 use crate::formats::preview_finder::Candidate;
 use crate::formats::standard_tags::Standard;
 use crate::geometry::Rectangle;
@@ -76,7 +80,7 @@ use nikon::cipher::Encryption;
 pub(in crate::formats) trait Reader: Sized {
     /// The name that the maker's cameras write at the start of IFD0's
     /// Make, compared without regard to case
-    /// ([`make_starts_with`](crate::formats::make_starts_with)).
+    /// ([`make_starts_with`]).
     ///
     /// Make decides which maker's reader reads a file's MakerNote, never
     /// what the MakerNote looks like. Nikon's editing software writes
@@ -85,11 +89,11 @@ pub(in crate::formats) trait Reader: Sized {
     /// ARW's is, holds nothing that names Sony.
     const MAKE: &'static [u8];
 
-    /// The MakerNote of the file in `src`, whose IFDs are `tree`, read
+    /// The MakerNote of the file in `src` whose bytes are `block`, read
     /// within `limits`.
     ///
-    /// [`Lookup::Absent`] when the file has no MakerNote of a layout this
-    /// reader reads. [`Lookup::Skipped`] when the IFD that holds the
+    /// [`Lookup::Absent`] when the block is of no layout this reader
+    /// reads. [`Lookup::Skipped`] when the IFD that holds the
     /// maker's tags does not hold together: the raw view lists it as
     /// skipped.
     ///
@@ -98,7 +102,7 @@ pub(in crate::formats) trait Reader: Sized {
     /// `Io` when the reader fails.
     fn lookup<R: Read + Seek>(
         src: &mut Source<R>,
-        tree: &Tree,
+        block: &MakerNoteBlock,
         limits: &Limits,
     ) -> Result<Lookup<Self>>;
 
@@ -159,6 +163,24 @@ pub(in crate::formats) trait Reader: Sized {
     fn cipher<R: Read + Seek>(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher>;
 }
 
+/// The MakerNote that the Exif IFD of `tree` records, looked up by the reader
+/// `M` within `limits` ([`MakerNoteBlock::find`], [`Reader::lookup`]).
+/// [`Lookup::Absent`] when the Exif IFD records none.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(in crate::formats) fn lookup<M: Reader, R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &Tree,
+    limits: &Limits,
+) -> Result<Lookup<M>> {
+    match MakerNoteBlock::find(tree) {
+        Some(block) => M::lookup(src, &block, limits),
+        None => Ok(Lookup::Absent),
+    }
+}
+
 /// Adds to `entries` what the MakerNote that `M` looked up gives the raw
 /// view: its directories ([`Reader::add_entries`]), or the MakerNote IFD
 /// listed as skipped in their place. A file without a MakerNote adds
@@ -168,6 +190,154 @@ pub(in crate::formats) fn add_entries_of<M: Reader>(makernote: &Lookup<M>, entri
         Lookup::Found(makernote) => makernote.add_entries(entries),
         Lookup::Skipped(skipped) => entries.skip(*skipped),
         Lookup::Absent => {}
+    }
+}
+
+/// A MakerNote whose maker shows only in the file's Make, read once by that
+/// maker's reader, which every use of it starts from: the MakerNote readers'
+/// trait ([`Reader`]), for the one source type `R`. It lets a format hold any
+/// maker's MakerNote as one value: a picture file's, and that of a DNG made
+/// from a raw file. `Reader` itself cannot be held so, since its methods are
+/// generic over the source.
+pub(in crate::formats) trait MakerNote<R> {
+    /// `standard`, with the values the MakerNote adds, read from `src` by
+    /// its maker's reader for the kind of picture that `picture` says, with
+    /// the records it hides read back by `cipher` ([`Reader::metadata`]).
+    ///
+    /// # Errors
+    ///
+    /// `Io` when the reader fails.
+    fn metadata(
+        &self,
+        src: &mut Source<R>,
+        standard: Standard,
+        picture: Picture,
+        cipher: Cipher,
+    ) -> Result<Metadata>;
+
+    /// Where the MakerNote's preview is, as a candidate for the shared
+    /// finder ([`Reader::preview_candidate`]).
+    fn preview_candidate(&self) -> Option<Candidate>;
+
+    /// Adds the MakerNote's directories to `entries`
+    /// ([`Reader::add_entries`]).
+    fn add_entries(&self, entries: &mut Entries);
+
+    /// How the records the MakerNote hides are read back, with what the
+    /// file gives to decipher them, read from `src` and from `standard`
+    /// ([`Reader::cipher`]).
+    ///
+    /// # Errors
+    ///
+    /// `Io` when the reader fails.
+    fn cipher(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher>;
+}
+
+impl<M: Reader, R: Read + Seek> MakerNote<R> for M {
+    fn metadata(
+        &self,
+        src: &mut Source<R>,
+        standard: Standard,
+        picture: Picture,
+        cipher: Cipher,
+    ) -> Result<Metadata> {
+        Reader::metadata(self, src, standard, picture, cipher)
+    }
+
+    fn preview_candidate(&self) -> Option<Candidate> {
+        Reader::preview_candidate(self)
+    }
+
+    fn add_entries(&self, entries: &mut Entries) {
+        Reader::add_entries(self, entries);
+    }
+
+    fn cipher(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher> {
+        Reader::cipher(self, src, standard)
+    }
+}
+
+/// A maker of the list of [`makers`]: the name its Make
+/// starts with, and how its reader looks the MakerNote up.
+struct Maker<R> {
+    /// The name the maker's Make starts with ([`Reader::MAKE`]).
+    make: &'static [u8],
+    /// The maker's reader's [`Reader::lookup`], giving a [`MakerNote`].
+    lookup: ReadMakerNote<R>,
+}
+
+/// How a maker's reader looks up a MakerNote, as [`Reader::lookup`] does.
+type ReadMakerNote<R> =
+    fn(&mut Source<R>, &MakerNoteBlock, &Limits) -> Result<Lookup<Box<dyn MakerNote<R>>>>;
+
+impl<R: Read + Seek> Maker<R> {
+    /// The maker whose MakerNote `M` reads.
+    fn read_by<M: Reader + 'static>() -> Self {
+        Self {
+            make: M::MAKE,
+            lookup: |src, block, limits| {
+                Ok(M::lookup(src, block, limits)?
+                    .map(|makernote| Box::new(makernote) as Box<dyn MakerNote<R>>))
+            },
+        }
+    }
+}
+
+/// Every maker whose MakerNote is read by the Make alone, one line each.
+/// IFD0's Make is compared with each maker's name in this order, as the
+/// raw formats' claims compare it ([`make_starts_with`]). No Make starts
+/// with two of their names, so the order does not matter.
+///
+/// The test of Sony's Make is the ARW claim's first. The claim's second
+/// test, a Hasselblad Make with Sony's private pointer, is a raw file's
+/// structure, which a picture file and a DNG lack.
+fn makers<R: Read + Seek>() -> [Maker<R>; 2] {
+    [
+        Maker::read_by::<nikon::MakerNote>(),
+        Maker::read_by::<sony::MakerNote>(),
+    ]
+}
+
+/// The maker that the IFD0 of `tree` names in its Make ([`makers`]).
+/// `None` for any other Make, or none.
+///
+/// # Errors
+///
+/// As for [`make_starts_with`].
+fn maker<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<Option<Maker<R>>> {
+    for maker in makers() {
+        if make_starts_with(src, tree, maker.make)? {
+            return Ok(Some(maker));
+        }
+    }
+    Ok(None)
+}
+
+/// The MakerNote of the file in `src`, whose TIFF structure is `tree`, read
+/// within `limits` by the reader of the maker that IFD0's Make names
+/// ([`maker`]). Make decides, as in a raw file ([`Reader::MAKE`]). `find` gives
+/// the MakerNote's block, and is asked only once the maker is known.
+///
+/// [`Lookup::Absent`] when there is no block, and under any other Make: no other
+/// maker's MakerNote is read. A Make that cannot be read is taken for another
+/// maker's, so that it costs only the MakerNote. [`Lookup::Skipped`] when the
+/// maker's reader lists its IFD as skipped.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(in crate::formats) fn lookup_by_make<R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &Tree,
+    limits: &Limits,
+    find: impl FnOnce(&mut Source<R>) -> Result<Option<MakerNoteBlock>>,
+) -> Result<Lookup<Box<dyn MakerNote<R>>>> {
+    let Some(maker) = skip_damage(maker(src, tree))?.flatten() else {
+        return Ok(Lookup::Absent);
+    };
+    match find(src)? {
+        Some(block) => (maker.lookup)(src, &block, limits),
+        None => Ok(Lookup::Absent),
     }
 }
 
@@ -187,6 +357,12 @@ pub(in crate::formats) enum Picture {
     /// crop that the MakerNote does not locate is placed on those pixels
     /// (ADR015).
     Rendered,
+    /// A DNG's that a converter made from a raw file, whose MakerNote it kept.
+    /// What the MakerNote says is read as in that raw file, so a code that means
+    /// something else there than in a picture file means what it does there. How
+    /// the raw data is compressed and how large the picture is are the DNG's own
+    /// to say, since the converter may have changed both (ADR011).
+    Converted,
 }
 
 /// How the records that a file's MakerNote hides are read back: whose
@@ -290,8 +466,8 @@ pub(crate) fn fuzz_menu_block(data: &[u8]) {
     nikon::fuzz_menu_block(data);
 }
 
-/// A MakerNote's block as the Exif IFD records it: where the block's bytes
-/// lie, and the Exif IFD whose MakerNote it is.
+/// A MakerNote's block: where its bytes lie in the file, where its offsets
+/// count from, and what led to it.
 ///
 /// A layout with a TIFF header of its own, such as Nikon's embedded
 /// layout, takes only where the bytes lie ([`range`](Self::range)), and
@@ -300,37 +476,64 @@ pub(crate) fn fuzz_menu_block(data: &[u8]) {
 /// Nikon's headerless layout do, reads its IFD through the block
 /// ([`ifd_at`](Self::ifd_at)).
 #[derive(Debug)]
-struct MakerNoteBlock<'a> {
-    /// The Exif IFD whose MakerNote entry holds the block. Its base is the
-    /// header of the TIFF structure that holds the MakerNote: the start of
-    /// a RAW file, or the TIFF header inside a JPEG file's Exif segment.
-    /// Its byte order is that structure's.
-    exif: &'a Ifd,
-    /// Where the block's bytes lie in the file: the MakerNote entry's
-    /// value. It lies inside the file, and its end is not before its start.
-    range: Range<u64>,
+pub(in crate::formats) struct MakerNoteBlock {
+    /// The bytes, and where their offsets count from. The bounds lie inside
+    /// the file, and their end is not before their start.
+    block: Block,
+    /// The byte order of the TIFF structure the camera wrote the MakerNote
+    /// in.
+    order: ByteOrder,
+    /// The directory and the tag of the entry that holds the MakerNote.
+    link: (Directory, u16),
 }
 
-impl<'a> MakerNoteBlock<'a> {
-    /// The MakerNote's block of the file whose IFDs are `tree`. `None` when
-    /// the file has no Exif IFD or no MakerNote, or when the MakerNote is
-    /// not bytes stored out of line ([`Entry::byte_range`]).
-    fn find(tree: &'a Tree) -> Option<Self> {
+impl MakerNoteBlock {
+    /// The MakerNote's block of the file whose IFDs are `tree`, as its Exif
+    /// IFD records it. `None` when the file has no Exif IFD or no MakerNote,
+    /// or when the MakerNote is not bytes stored out of line
+    /// ([`Entry::byte_range`]).
+    ///
+    /// Its offsets count from the Exif IFD's base, the header of the TIFF
+    /// structure that holds the MakerNote: the start of a RAW file, or the
+    /// TIFF header inside a JPEG file's Exif segment. Its byte order is that
+    /// structure's.
+    pub(in crate::formats) fn find(tree: &Tree) -> Option<Self> {
         let exif = tree.exif()?;
         let range = exif.entry(MAKER_NOTE).and_then(Entry::byte_range)?;
-        Some(Self { exif, range })
+        Some(Self {
+            block: Block::new(exif.block().base(), range),
+            order: exif.order(),
+            link: (Directory::Exif, MAKER_NOTE),
+        })
+    }
+
+    /// The block of a MakerNote that a converter moved out of a raw file and
+    /// into the DNGPrivateData of IFD0, where its bytes are now `range`. It
+    /// began at the offset `first` of the raw file, whose byte order was
+    /// `order`.
+    pub(in crate::formats) fn converted(range: Range<u64>, first: u32, order: ByteOrder) -> Self {
+        Self {
+            block: Block::moved(first.into(), range),
+            order,
+            link: (Directory::Ifd(0), DNG_PRIVATE_DATA),
+        }
     }
 
     /// Where the block's bytes lie in the file.
-    fn range(&self) -> &Range<u64> {
-        &self.range
+    pub(in crate::formats) fn range(&self) -> &Range<u64> {
+        self.block.bounds()
     }
 
-    /// The byte order of the TIFF structure that holds the MakerNote, the
-    /// Exif IFD's: the order [`ifd_at`](Self::ifd_at) reads a layout's
-    /// numbers in.
-    fn order(&self) -> ByteOrder {
-        self.exif.order()
+    /// The byte order of the TIFF structure the camera wrote the MakerNote
+    /// in: the order [`ifd_at`](Self::ifd_at) reads a layout's numbers in.
+    pub(in crate::formats) fn order(&self) -> ByteOrder {
+        self.order
+    }
+
+    /// The offset at which the block began in the file it was written in.
+    #[cfg(test)]
+    pub(in crate::formats) fn first(&self) -> u64 {
+        self.block.offset_of(self.range().start).unwrap()
     }
 
     /// The block's first `max` bytes, or all of them when the block is
@@ -341,14 +544,15 @@ impl<'a> MakerNoteBlock<'a> {
     ///
     /// `Io` when the reader fails.
     fn first_bytes<R: Read + Seek>(&self, src: &mut Source<R>, max: u64) -> Result<Vec<u8>> {
-        let len = self.range.end.saturating_sub(self.range.start);
-        src.bytes(self.range.start, len.min(max))
+        let range = self.range();
+        let len = range.end.saturating_sub(range.start);
+        src.bytes(range.start, len.min(max))
     }
 
     /// The IFD `skip` bytes into the block, read within `limits` as the
-    /// structure that holds the MakerNote reads its own IFDs. Its offsets
+    /// structure that held the MakerNote reads its own IFDs: its offsets
     /// count from that structure's header, and its numbers are in that
-    /// structure's byte order, both the Exif IFD's.
+    /// structure's byte order.
     ///
     /// The IFD is read inside the block ([`ifd_in`]), so every value read
     /// from it lies inside the MakerNote. In its place, the kind of what
@@ -366,17 +570,15 @@ impl<'a> MakerNoteBlock<'a> {
         skip: u64,
         limits: &Limits,
     ) -> Result<std::result::Result<Ifd, ErrorKind>> {
-        let base = self.exif.block().base();
-        let Some(offset) = ifd_offset(base, self.range.start, skip) else {
+        let Some(offset) = ifd_offset(&self.block, skip) else {
             return Ok(Err(ErrorKind::Malformed));
         };
-        let block = Block::new(base, self.range.clone());
-        ifd_in(src, &block, offset.into(), self.order(), limits)
+        ifd_in(src, &self.block, offset.into(), self.order, limits)
     }
 
     /// The MakerNote IFD `skip` bytes into the block, as [`ifd_at`]
     /// reads it, or the directory the raw view lists as skipped in its
-    /// place: held by the Exif IFD's MakerNote entry, at the position of
+    /// place: held by the entry that led to the MakerNote, at the position of
     /// the IFD in the file.
     ///
     /// # Errors
@@ -391,38 +593,31 @@ impl<'a> MakerNoteBlock<'a> {
         limits: &Limits,
     ) -> Result<Lookup<Ifd>> {
         let found = self.ifd_at(src, skip, limits)?;
-        Ok(self.looked(found, self.range.start.checked_add(skip)))
+        Ok(self.looked(found, self.range().start.checked_add(skip)))
     }
 
     /// `found`, the MakerNote IFD read at position `at` in the file, or the
     /// directory the raw view lists as skipped in its place.
     fn looked(&self, found: std::result::Result<Ifd, ErrorKind>, at: Option<u64>) -> Lookup<Ifd> {
+        let (directory, tag) = self.link;
         match found {
             Ok(ifd) => Lookup::Found(ifd),
-            Err(kind) => Lookup::Skipped(SkippedDirectory::new(
-                Directory::Exif,
-                Some(MAKER_NOTE),
-                at,
-                kind,
-            )),
+            Err(kind) => Lookup::Skipped(SkippedDirectory::new(directory, Some(tag), at, kind)),
         }
     }
 }
 
-/// The offset of an IFD `skip` bytes into a MakerNote that starts at
-/// `start`, as a TIFF offset is written: counted from `base`, the header of
-/// the structure that holds the MakerNote. `None` when the IFD lies before
-/// the base, or more than the 32-bit range past it.
+/// The offset of an IFD `skip` bytes into the MakerNote whose block is
+/// `block`, as a TIFF offset of 32 bits is written ([`Block::offset_of`]).
+/// `None` when the IFD lies before the header its offsets count from, or more
+/// than the 32-bit range past it.
 ///
 /// No offset in the structure counts back from its header, so an IFD
 /// before the header is one no offset could reach. The Exif IFD's entry
-/// counts from the same base, so a MakerNote never starts before it: that
-/// check only keeps the subtraction from wrapping.
-fn ifd_offset(base: u64, start: u64, skip: u64) -> Option<u32> {
-    start
-        .checked_add(skip)
-        .and_then(|at| at.checked_sub(base))
-        .and_then(|offset| u32::try_from(offset).ok())
+/// counts from the same base, so a MakerNote never starts before it.
+fn ifd_offset(block: &Block, skip: u64) -> Option<u32> {
+    let at = block.bounds().start.checked_add(skip)?;
+    u32::try_from(block.offset_of(at)?).ok()
 }
 
 /// The highest color temperature, in kelvin, that a MakerNote's value

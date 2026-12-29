@@ -171,7 +171,7 @@ const NIKON_COMPRESSED: u32 = 34713;
 ///   crop or a movie crop, and a setting of "off" whose cropped size is
 ///   smaller than its original, which no measured file holds.
 /// - **The raw image size** is ImageSizeRAW's code ([`raw_image_size`]),
-///   for a raw file's picture alone. Where the MakerNote holds no
+///   for a raw file's picture, or that of a DNG made from one. Where the MakerNote holds no
 ///   ImageSizeRAW, it is large when `standard.body` says the body offers
 ///   no raw sizes (ADR011), in a file that holds raw data
 ///   (`standard.holds_raw_data`): a TIFF image holds none, whatever its
@@ -313,27 +313,31 @@ pub(super) fn camera_settings<R: Read + Seek>(
     settings.raw_image_size = match picture {
         // A body that offers no raw sizes writes every raw file at its
         // large one.
-        Picture::Raw if holds_no(ifd, super::IMAGE_SIZE_RAW) => body
+        Picture::Raw | Picture::Converted if holds_no(ifd, super::IMAGE_SIZE_RAW) => body
             .filter(|facts| holds_raw_data && !facts.offers_raw_sizes)
             .map(|_| RawImageSize::Large),
-        Picture::Raw => ifd
+        Picture::Raw | Picture::Converted => ifd
             .held(rules::IMAGE_SIZE_RAW)
             .and_then(|[code]| raw_image_size(code)),
         Picture::Rendered => None,
     };
-    if picture == Picture::Raw && raw_compression == Some(NIKON_COMPRESSED) {
-        settings.raw_compression = nef_compression_code(src, ifd)?.and_then(nef_compression);
+    match picture {
+        Picture::Raw if raw_compression == Some(NIKON_COMPRESSED) => {
+            settings.raw_compression = nef_compression_code(src, ifd)?.and_then(nef_compression);
+        }
+        // A DNG says its own, and a picture file has none.
+        Picture::Raw | Picture::Rendered | Picture::Converted => {}
     }
     settings.jpeg_quality = match picture {
         Picture::Rendered => standard_tags::text(src, ifd, rules::QUALITY)?
             .and_then(|text| jpeg_quality_of_text(&text)),
-        Picture::Raw => None,
+        Picture::Raw | Picture::Converted => None,
     };
     settings.jpeg_compression = match picture {
         Picture::Rendered => ifd
             .held(rules::JPG_COMPRESSION)
             .and_then(|[code]| jpeg_compression(code)),
-        Picture::Raw => None,
+        Picture::Raw | Picture::Converted => None,
     };
     if !exif_records_color_space {
         settings.color_space = ifd

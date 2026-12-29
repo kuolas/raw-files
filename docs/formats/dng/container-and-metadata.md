@@ -258,8 +258,8 @@ on my 973. **[F]**
 | 4 | The length of the block's data, big-endian |
 | that many | The data |
 
-The blocks fill DNGPrivateData to its last byte on every file. No block has
-an odd length, so the files do not show whether one would be padded.
+The blocks fill DNGPrivateData to its last byte on every file. `MakN` is the
+first of them on every file that has it. No block has an odd length, so the files do not show whether one would be padded.
 
 A `MakN` block's data starts with six bytes:
 
@@ -285,3 +285,45 @@ A `MakN` block's data starts with six bytes:
 ExifTool's documentation warns that a converter can lose what a MakerNote
 points at outside itself. It names Sony and Olympus. [4] **[S]** My files
 show no such loss, for the 35 tags whose values lie at an offset. **[F]**
+
+### What raw-files reads of it
+
+raw-files reads the MakerNote when IFD0's Make names Nikon or Sony, as it reads
+that of a NEF or an ARW.
+
+- **The settings, the lens and the camera's state** are read as in the original
+  file, but for [what needs Nikon's firmware](#what-needs-nikons-firmware). A code that means one thing in a raw file and another in a JPEG has its
+  meaning in a raw file.
+- **The picture's size, the depth and the compression** are those the DNG's own
+  tags give. Nikon's CropArea does not change the size.
+- **The focus points** are given when their frame has the shape of the DNG's
+  picture, to within one pixel of rounding.
+- **The small JPEG of a Nikon MakerNote** is one of the previews. It lies whole
+  inside the block on the 24 Nikon files. **[F]**
+- **The entries** are listed as those of any MakerNote.
+
+I have the original raw file of each of my 973 files. The two give the same
+value for everything that only the MakerNote records. **[F]** They are 950 files of an
+ILCE-7M2, 20 of a D7200 and 3 of a D600. What differs is what the converter
+writes:
+
+| Value | Files that differ |
+|---|---|
+| The software, the depth of the samples, the size of the picture | 973 |
+| The compression of the raw data | 950 |
+| The exposure time or the f-number, as another fraction of the same value | 443 |
+| The lens's name, which these NEF files do not record | 23 |
+| The width of the raw data, 46 pixels less on a D600 | 3 |
+| The orientation | 1 |
+
+#### What needs Nikon's firmware
+
+A converter puts its own name in IFD0's Software, where a Nikon body writes its
+firmware. raw-files uses that text for two things, which a converted file would lack:
+
+- the menu settings of some Z bodies, such as the Z 8 and the Z 9, whose place
+  depends on the firmware. The diffraction compensation is one of them;
+- the key of Nikon's encrypted records, on the few files where nothing else gives
+  it. The lens's identifier and the camera's angles come from those records.
+
+No file at hand shows either. The key is found on all 24 Nikon files.

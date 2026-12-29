@@ -520,7 +520,7 @@ fn raw_crop(default_crop: Option<Rectangle>, crop_area: CropArea) -> Option<Rect
 ///   IFD records no default crop, which comes first, and when there is a
 ///   raw size for the crop area to lie inside. A JPEG's reader passes no
 ///   raw size, so a JPEG keeps the image size `standard` gives, its
-///   picture's.
+///   picture's. A converted DNG keeps the size its own tags give.
 /// - **The serial number, the ISO, the lens's range and the offset from
 ///   UTC**, each only when the standard tags gave none ([`serial_number`],
 ///   [`iso`], [`lens_range`], [`world_time`]). A range fills a lens whose
@@ -622,9 +622,23 @@ fn metadata<R: Read + Seek>(
     // Read once, for the image size and the focus point. Without a raw
     // size, as in a JPEG or a TIFF picture, CropArea is never a size
     // (ADR014).
-    let crop = crop_area(src, makernote, metadata.raw_size)?;
-    if let Some(picture) = raw_crop(default_crop, crop) {
-        metadata.image_size = Some(picture.size);
+    let raw_size = match picture {
+        Picture::Raw | Picture::Rendered => metadata.raw_size,
+        // CropArea lies in the original's raw data, whose size a DNG does not
+        // record. A converter may cut its border, so any rectangle fits.
+        Picture::Converted => Some(Size {
+            width: u32::MAX,
+            height: u32::MAX,
+        }),
+    };
+    let crop = crop_area(src, makernote, raw_size)?;
+    let recorded = match picture {
+        Picture::Raw | Picture::Rendered => raw_crop(default_crop, crop),
+        // The crop counts pixels of the original's raw data.
+        Picture::Converted => None,
+    };
+    if let Some(recorded) = recorded {
+        metadata.image_size = Some(recorded.size);
     }
     if metadata.camera.serial_number.is_none() {
         metadata.camera.serial_number = serial_number(src, makernote)?;
@@ -715,10 +729,10 @@ fn metadata<R: Read + Seek>(
     // Set once the settings are rebuilt, which would else have to keep it.
     metadata.camera_settings.diffraction_compensation = diffraction_compensation;
     // What a crop without a CropArea is placed on: a raw file has no
-    // pixels of its own for it, a picture file, a JPEG or a TIFF picture,
+    // pixels of its own for it, nor has a DNG made from one, a picture file, a JPEG or a TIFF picture,
     // has the image size its reader gave.
     let pixels = match picture {
-        Picture::Raw => None,
+        Picture::Raw | Picture::Converted => None,
         Picture::Rendered => metadata.image_size,
     };
     // The table that places the points a viewfinder shot names.

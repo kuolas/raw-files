@@ -96,3 +96,31 @@ fn the_base_may_lie_outside_the_bounds() {
     assert_eq!(block.at(600), Some(600));
     assert!(block.fits(block.at(600).unwrap(), 8));
 }
+
+#[test]
+fn a_moved_structure_keeps_the_offsets_it_was_written_with() {
+    // Written at 700, and now at 50 to 150.
+    let block = Block::moved(700, 50..150);
+    assert_eq!(block.base(), 50);
+    assert_eq!(block.at(700), Some(50));
+    assert_eq!(block.at(749), Some(99));
+    // What was before it did not move with it.
+    assert_eq!(block.at(699), None);
+    assert_eq!(block.at(0), None);
+    // Cut at the end of the file, it still counts the same way.
+    let cut = block.within_file(120);
+    assert_eq!(cut.bounds(), &(50..120));
+    assert_eq!(cut.at(700), Some(50));
+}
+
+#[test]
+fn a_position_has_the_offset_that_leads_to_it() {
+    for block in [Block::new(1000, 0..5000), Block::moved(700, 1000..5000)] {
+        for at in [1000, 1001, 4999, 9000] {
+            let offset = block.offset_of(at).unwrap();
+            assert_eq!(block.at(offset), Some(at), "{block:?}");
+        }
+        assert_eq!(block.offset_of(999), None, "{block:?}");
+    }
+    assert_eq!(Block::moved(1, 0..10).offset_of(u64::MAX), None);
+}

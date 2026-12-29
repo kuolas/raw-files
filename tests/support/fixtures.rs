@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Where the integration tests find the files committed in
-//! `tests/fixtures/`: real files of my own Z 9 and D600, stripped of their
-//! pixels and personal fields, which `tests/fixtures/README.md` lists.
+//! `tests/fixtures/`: real files of my own Z 9, D600 and ILCE-7M2, stripped of
+//! their pixels and personal fields, which `tests/fixtures/README.md` lists.
 //! Unlike the downloaded samples, they are in the repository, so a test
 //! never skips one: a missing fixture is a failure.
 
@@ -70,6 +70,10 @@ pub const D600_7856_MEDIUM_JPEG: &str = "nikon-d600-jpeg-sizes/frame-7856-medium
 /// whose point the reader places from the D600's table in the table's
 /// frame.
 pub const D600_7858_SMALL_JPEG: &str = "nikon-d600-jpeg-sizes/frame-7858-small.jpg";
+
+/// A DNG that Adobe's software made from an ARW of an ILCE-7M2, whose private data
+/// keeps the camera's MakerNote.
+pub const ILCE_7M2_CONVERTED: &str = "sony-ilce-7m2-converted.dng";
 
 /// The path of the committed fixture `name`, in `tests/fixtures/` under
 /// the crate's root.

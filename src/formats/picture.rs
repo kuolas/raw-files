@@ -5,32 +5,21 @@
 //!
 //! A picture file records what a raw file records about the picture, in
 //! the same standard tags and MakerNotes, and raw-files reads it into the
-//! same types (ADR014). Two things set it apart from a raw file, and each
-//! picture format takes them from here:
+//! same types (ADR014). Two things set it apart from a raw file:
 //!
-//! - [`lookup`] reads the MakerNote with the reader of the maker that
-//!   IFD0's Make names, one of the list of [`makers`]. A raw format knows
-//!   its maker from its claim; a picture format learns it from the Make,
-//!   and holds the MakerNote as one value whatever its maker
-//!   ([`MakerNote`]).
+//! - its maker is not known from the format's claim, only from IFD0's Make, so
+//!   its MakerNote is read by [`lookup_by_make`](super::makernote::lookup_by_make).
 //! - [`metadata`] gives the metadata the picture's own size, clears every
 //!   value of raw data, and keeps the focus points only when their frame
 //!   has the picture's shape.
 
 use std::io::{Read, Seek};
 
-use super::make_starts_with;
-use super::makernote::nikon;
-use super::makernote::sony;
-use super::makernote::{Cipher, Picture, Reader};
-use super::preview_finder::Candidate;
+use super::makernote::{Cipher, MakerNote, Picture};
 use super::standard_tags::{RawStorage, Standard};
-use crate::containers::tiff::Tree;
-use crate::entries::{Entries, Lookup};
-use crate::error::{Result, skip_damage};
+use crate::error::Result;
 use crate::geometry::Size;
 use crate::io::Source;
-use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::metadata::camera_settings::CameraSettings;
 
@@ -105,153 +94,22 @@ pub(super) fn metadata<R: Read + Seek>(
         ..standard
     };
     let mut metadata = match makernote {
-        Some(makernote) => makernote.metadata(src, standard, cipher)?,
+        Some(makernote) => makernote.metadata(src, standard, Picture::Rendered, cipher)?,
         None => standard.metadata,
     };
-    metadata.focus_points = metadata
-        .focus_points
-        .filter(|points| points.frame().same_shape(size));
-    metadata.placed_focus_layout = metadata
-        .placed_focus_layout
-        .filter(|layout| layout.frame().same_shape(size));
+    keep_points_that_fit(&mut metadata, Some(size));
     Ok(metadata)
 }
 
-/// The MakerNote of a picture file, read once by its maker's reader, which
-/// every use of it starts from: the MakerNote readers' trait ([`Reader`]),
-/// for a picture file's picture and the one source type `R`. It lets a
-/// picture format hold any maker's MakerNote as one value, since which
-/// maker's it is shows only in the file's Make. `Reader` itself cannot be
-/// held so, since its methods are generic over the source.
-pub(super) trait MakerNote<R> {
-    /// `standard`, with the values the MakerNote adds, read from `src` by
-    /// its maker's reader for a picture file's picture, with the records
-    /// it hides read back by `cipher` ([`Reader::metadata`],
-    /// [`Picture::Rendered`]).
-    ///
-    /// # Errors
-    ///
-    /// `Io` when the reader fails.
-    fn metadata(&self, src: &mut Source<R>, standard: Standard, cipher: Cipher)
-    -> Result<Metadata>;
-
-    /// Where the MakerNote's preview is, as a candidate for the shared
-    /// finder ([`Reader::preview_candidate`]).
-    fn preview_candidate(&self) -> Option<Candidate>;
-
-    /// Adds the MakerNote's directories to `entries`
-    /// ([`Reader::add_entries`]).
-    fn add_entries(&self, entries: &mut Entries);
-
-    /// How the records the MakerNote hides are read back, with what the
-    /// file gives to decipher them, read from `src` and from `standard`
-    /// ([`Reader::cipher`]).
-    ///
-    /// # Errors
-    ///
-    /// `Io` when the reader fails.
-    fn cipher(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher>;
-}
-
-impl<M: Reader, R: Read + Seek> MakerNote<R> for M {
-    fn metadata(
-        &self,
-        src: &mut Source<R>,
-        standard: Standard,
-        cipher: Cipher,
-    ) -> Result<Metadata> {
-        Reader::metadata(self, src, standard, Picture::Rendered, cipher)
-    }
-
-    fn preview_candidate(&self) -> Option<Candidate> {
-        Reader::preview_candidate(self)
-    }
-
-    fn add_entries(&self, entries: &mut Entries) {
-        Reader::add_entries(self, entries);
-    }
-
-    fn cipher(&self, src: &mut Source<R>, standard: &Metadata) -> Result<Cipher> {
-        Reader::cipher(self, src, standard)
-    }
-}
-
-/// A maker whose MakerNote a picture format reads: the name its Make
-/// starts with, and how its reader looks the MakerNote up.
-struct Maker<R> {
-    /// The name the maker's Make starts with ([`Reader::MAKE`]).
-    make: &'static [u8],
-    /// The maker's reader's [`Reader::lookup`], giving a [`MakerNote`].
-    lookup: ReadMakerNote<R>,
-}
-
-/// How a maker's reader looks up the MakerNote of a picture file, as
-/// [`Reader::lookup`] does.
-type ReadMakerNote<R> = fn(&mut Source<R>, &Tree, &Limits) -> Result<Lookup<Box<dyn MakerNote<R>>>>;
-
-impl<R: Read + Seek> Maker<R> {
-    /// The maker whose MakerNote `M` reads.
-    fn read_by<M: Reader + 'static>() -> Self {
-        Self {
-            make: M::MAKE,
-            lookup: |src, tree, limits| {
-                Ok(M::lookup(src, tree, limits)?
-                    .map(|makernote| Box::new(makernote) as Box<dyn MakerNote<R>>))
-            },
-        }
-    }
-}
-
-/// Every maker whose MakerNote a picture format reads, one line each.
-/// IFD0's Make is compared with each maker's name in this order, as the
-/// raw formats' claims compare it ([`make_starts_with`]). No Make starts
-/// with two of their names, so the order does not matter.
-///
-/// The test of Sony's Make is the ARW claim's first. The claim's second
-/// test, a Hasselblad Make with Sony's private pointer, is a raw file's
-/// structure, which a picture file lacks.
-fn makers<R: Read + Seek>() -> [Maker<R>; 2] {
-    [
-        Maker::read_by::<nikon::MakerNote>(),
-        Maker::read_by::<sony::MakerNote>(),
-    ]
-}
-
-/// The maker that the IFD0 of `tree` names in its Make ([`makers`]).
-/// `None` for any other Make, or none.
-///
-/// # Errors
-///
-/// As for [`make_starts_with`].
-fn maker<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<Option<Maker<R>>> {
-    for maker in makers() {
-        if make_starts_with(src, tree, maker.make)? {
-            return Ok(Some(maker));
-        }
-    }
-    Ok(None)
-}
-
-/// The MakerNote of the picture file in `src`, whose TIFF structure is
-/// `tree`, read within `limits` by the reader of the maker that IFD0's
-/// Make names ([`maker`]). Make decides, as in a raw file
-/// ([`Reader::MAKE`]).
-///
-/// [`Lookup::Absent`] under any other Make: no other maker's MakerNote is
-/// read. A Make that cannot be read is taken for another maker's, so that
-/// it costs only the MakerNote. [`Lookup::Skipped`] when the maker's
-/// reader lists its IFD as skipped.
-///
-/// # Errors
-///
-/// `Io` when the reader fails.
-pub(super) fn lookup<R: Read + Seek>(
-    src: &mut Source<R>,
-    tree: &Tree,
-    limits: &Limits,
-) -> Result<Lookup<Box<dyn MakerNote<R>>>> {
-    Ok(match skip_damage(maker(src, tree))?.flatten() {
-        Some(maker) => (maker.lookup)(src, tree, limits)?,
-        None => Lookup::Absent,
-    })
+/// Keeps the focus points of `metadata`, and the layout placed on the picture,
+/// each only when its frame has the shape of the picture, whose size is `size`
+/// ([`Size::same_shape`], ADR014). Neither is kept for a picture of no known size.
+pub(super) fn keep_points_that_fit(metadata: &mut Metadata, size: Option<Size>) {
+    let fits = |frame: Size| size.is_some_and(|size| frame.same_shape(size));
+    metadata
+        .focus_points
+        .take_if(|points| !fits(points.frame()));
+    metadata
+        .placed_focus_layout
+        .take_if(|layout| !fits(layout.frame()));
 }

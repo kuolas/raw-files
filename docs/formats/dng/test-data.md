@@ -51,6 +51,11 @@ builds files whose raw data is lossless JPEG of any shape or uncompressed sample
 of any depth, in strips or tiles, as a mosaic or as linear raw. It can store the
 samples in every order that the specification has. Both can have the 64-bit form.
 
+One file of my own is committed: a DNG that Adobe's software made from an ARW of my
+ILCE-7M2, stripped of its pixels
+([the fixtures' page](../../../tests/fixtures/README.md#the-converted-ilce-7m2-file)).
+No public file was converted from a Sony one.
+
 The hashes of the samples in the rows are of what LibRaw 0.22.3 gives, run on
 each file by hand. That of 6734 is of the same samples, with those above 12 bits
 limited to 4095. No file shows what follows, which is checked on built files

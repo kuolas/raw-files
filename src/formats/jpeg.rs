@@ -18,7 +18,7 @@
 //! - [`parse`] walks the Exif segment's TIFF structure, and reads its
 //!   standard metadata with the shared reader. Then it reads the MakerNote
 //!   with the reader of the maker that IFD0's Make names
-//!   ([`picture::lookup`]), as every picture format does.
+//!   ([`makernote::lookup_by_make`]), as every picture format does.
 //! - [`picture::metadata`] sets the picture's own size, the frame header's,
 //!   and keeps the focus points only when their frame has the picture's
 //!   shape. `parse` then reads the first XMP segment's packet.
@@ -41,7 +41,7 @@
 
 use std::io::{Read, Seek};
 
-use super::makernote::Cipher;
+use super::makernote::{self, Cipher, MakerNoteBlock};
 use super::picture;
 use super::preview_finder::{self, Candidate};
 use super::standard_tags::{self, Standard};
@@ -101,14 +101,14 @@ fn claims<R: Read + Seek>(_: &mut Source<R>, segments: &Segments) -> Result<bool
 /// `limits`, and the shared reader reads its standard metadata. Then:
 ///
 /// - **The MakerNote** is read once, within `limits`, by the reader of the
-///   maker that IFD0's Make names ([`picture::lookup`]). It gives the values
+///   maker that IFD0's Make names ([`makernote::lookup_by_make`]). It gives the values
 ///   the standard tags lack, as in a raw file.
 /// - **The previews' candidates** are three kinds:
 ///   - the JPEG thumbnail in IFD1 of the Exif segment's structure, which
 ///     the shared finder gathers as in a raw file (CIPA DC-008 4.5.8, pp.
 ///     25 to 26);
 ///   - the JPEG of the Nikon MakerNote's PreviewIFD, as a Nikon D70's JPEG
-///     holds one ([`picture::MakerNote::preview_candidate`]);
+///     holds one ([`makernote::MakerNote::preview_candidate`]);
 ///   - the large thumbnails of the MPF list, the first of each class, read
 ///     within `limits` ([`mpf::index`]).
 /// - **The previews of pixels** are those the Exif segment's IFDs store,
@@ -117,10 +117,10 @@ fn claims<R: Read + Seek>(_: &mut Source<R>, segments: &Segments) -> Result<bool
 ///   raw file ([`preview_finder::pixel_previews`]). The tree is read
 ///   in the segment's block, so the pixels must lie inside the segment.
 /// - **The entries** are those of the Exif segment's tree, then those of the
-///   MakerNote's directories ([`picture::MakerNote::add_entries`]), then the
+///   MakerNote's directories ([`makernote::MakerNote::add_entries`]), then the
 ///   MP Index IFD's.
 /// - **The cipher** of the records the MakerNote hides is its maker's, with
-///   Nikon's key found from the file ([`picture::MakerNote::cipher`]), read
+///   Nikon's key found from the file ([`makernote::MakerNote::cipher`]), read
 ///   from the standard tags' values as in a raw file.
 ///
 /// [`picture::metadata`] sets the picture's size, the frame header's, and
@@ -169,7 +169,7 @@ fn parse<R: Read + Seek>(
                     orientation,
                     &mut preview_finder::ListBudget::default(),
                 )?,
-                picture::lookup(src, tree, limits)?,
+                makernote::lookup_by_make(src, tree, limits, |_| Ok(MakerNoteBlock::find(tree)))?,
             )
         }
         None => (Standard::default(), Vec::new(), Vec::new(), Lookup::Absent),

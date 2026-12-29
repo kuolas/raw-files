@@ -480,10 +480,13 @@ fn metadata<R: Read + Seek>(
             metadata.camera_settings.electronic_front_curtain_setting,
         )
     });
-    if picture == Picture::Raw
-        && let Some(compression) = raw_compression(standard.raw_storage, metadata.raw_size)
-    {
-        metadata.camera_settings.raw_compression = Some(compression);
+    let compression = match picture {
+        Picture::Raw => raw_compression(standard.raw_storage, metadata.raw_size),
+        // A picture file has none, and a DNG says its own.
+        Picture::Rendered | Picture::Converted => None,
+    };
+    if compression.is_some() {
+        metadata.camera_settings.raw_compression = compression;
     }
     let manual = metadata.camera_settings.focus_mode == Some(FocusMode::Manual);
     metadata.focus_points = focus(src, makernote, manual)?.map(FocusPoints::from);

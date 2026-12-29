@@ -365,7 +365,10 @@ fn auto_hdr(code: u32) -> Option<AutoHdr> {
 /// "n/a", among them.
 fn high_iso_noise_reduction(code: u32, picture: Picture) -> Option<HighIsoNoiseReduction> {
     Some(match code {
-        0 if picture == Picture::Rendered => HighIsoNoiseReduction::Off,
+        0 => match picture {
+            Picture::Rendered => HighIsoNoiseReduction::Off,
+            Picture::Raw | Picture::Converted => return None,
+        },
         1 => HighIsoNoiseReduction::Low,
         2 => HighIsoNoiseReduction::Normal,
         3 => HighIsoNoiseReduction::High,
@@ -494,18 +497,21 @@ fn scene_selection(code: u32) -> Option<SceneSelection> {
 /// JPEGQuality of 65535, so it gives none: which plain tag, if any, records
 /// its step is not known.
 fn jpeg_quality(ifd: &Ifd, picture: Picture) -> Option<JpegQuality> {
+    // The camera wrote the MakerNote into a raw file.
+    let raw = match picture {
+        Picture::Raw | Picture::Converted => true,
+        Picture::Rendered => false,
+    };
     if let Some([_, code]) = ifd.held(rules::QUALITY2) {
         if let Some(step) = quality2_step(code) {
             return Some(step);
         }
-        if code == NO_JPEG && picture == Picture::Raw {
+        if code == NO_JPEG && raw {
             return None;
         }
     }
     let quality = ifd.held(rules::QUALITY).map(|[code]| code);
-    if picture == Picture::Rendered
-        && let Some(step) = quality.and_then(quality_step)
-    {
+    if !raw && let Some(step) = quality.and_then(quality_step) {
         return Some(step);
     }
     if quality.is_some_and(|code| matches!(code, RAW | COMPRESSED_RAW)) {
