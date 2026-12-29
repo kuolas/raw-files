@@ -30,6 +30,7 @@
 //! | A preview's bytes, a JPEG stream or pixels | [`CameraFile::read_preview`], [`CameraFile::read_preview_into`] | bytes, as [`PreviewFormat`] says |
 //! | The raw data, decoded and not developed | [`CameraFile::read_raw_image`] | [`RawImage`]: a [`Mosaic`], a [`YCbCr`], a [`LinearRaw`] or a [`Monochrome`] |
 //! | The raw images of a file with several, such as a pixel shift shot | [`CameraFile::raw_frames`], [`CameraFile::read_raw_frame`] | [`RawFrame`], [`RawImage`] |
+//! | The steps of processing a DNG asks for | [`RawImage::opcode_list`] | [`OpcodeList`] of [`Opcode`] |
 //! | A mosaic ready for a demosaic algorithm | [`Mosaic::balanced`] | [`BalancedMosaic`] |
 //! | What the camera recorded about the picture | [`CameraFile::metadata`] | [`Metadata`] |
 //! | Every entry of the file's TIFF directories | [`CameraFile::entries`] | [`Entries`] of [`Entry`] |
@@ -124,9 +125,9 @@
 //!   [`Metadata::raw_size`], and [`RawImage::default_crop`] says where the
 //!   picture lies in it.
 //! - **A DNG can ask for further steps of processing**, such as evening out
-//!   shading, and say which may be left out. raw-files does none of them. [`Mosaic::opcode_list`] and
-//!   its like on the other kinds give each [`OpcodeList`], and [`Opcode::parameters`] says how to
-//!   do a step.
+//!   shading, and say which may be left out. raw-files does none of them.
+//!   [`RawImage::opcode_list`] gives each [`OpcodeList`], and
+//!   [`Opcode::parameters`] says how to do a step.
 //! - **A damaged file can still give an image.** [`RawImage::damage`] says
 //!   how many samples the decoder knows to be lost. [`RawDamage`] says what
 //!   damage cannot be told.
@@ -176,7 +177,9 @@
 //! [`Mosaic::new`], [`LinearRaw::new`], [`Monochrome::new`] and
 //! [`YCbCr::new`] build the four kinds of raw image, and
 //! each converts into a [`RawImage`] with `From`. A [`BalancedMosaic`] comes
-//! only from [`Mosaic::balanced`], and an [`Entry`] only from a file. A
+//! only from [`Mosaic::balanced`], and an [`Entry`] and a [`RawFrame`] only from
+//! a file. [`Opcode::new`] takes the bytes of an opcode's parameters, and
+//! [`Opcode::parameters`] reads them. A
 //! constructor that refuses its arguments returns a [`ValueError`] that
 //! names the rule they broke.
 //!

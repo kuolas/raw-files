@@ -229,8 +229,12 @@ impl OpcodeArea {
         self.rectangle
     }
 
-    /// The first plane worked on, counted from 0. A plane is one color of a
-    /// demosaiced picture, and a mosaic has one.
+    /// The first plane worked on, counted from 0. A mosaic has one plane, and a
+    /// picture with every color at each pixel has one for each color. Of a
+    /// [`LinearRaw`](crate::LinearRaw), they are in the order of its
+    /// [`colors`](crate::LinearRaw::colors). Of a demosaiced mosaic, they are red,
+    /// green and blue on every file measured, and the entry CFAPlaneColor can say
+    /// otherwise.
     #[must_use]
     pub fn first_plane(&self) -> u32 {
         self.first_plane
@@ -345,7 +349,7 @@ impl WarpRectilinear {
     }
 
     /// The coefficients: one set for every plane of the image, or a set for each,
-    /// in their order. There is always one.
+    /// in the order that [`OpcodeArea::first_plane`] tells. There is always one.
     #[must_use]
     pub fn coefficients(&self) -> &[WarpRectilinearCoefficients] {
         &self.coefficients
@@ -531,7 +535,11 @@ impl FixBadPixelsConstant {
 
     /// The number that a bad pixel holds, as the file stores it. In a file with a
     /// linearization table it is a number before the table, and the samples of an
-    /// image are after it.
+    /// image are after it. [`OpcodeStage::Stored`](crate::OpcodeStage::Stored) shows
+    /// how to tell.
+    ///
+    /// It is often 0, which is also what a sample that could not be decoded holds
+    /// ([`RawDamage::missing_samples`](crate::RawDamage::missing_samples)).
     #[must_use]
     pub fn constant(&self) -> u32 {
         self.constant

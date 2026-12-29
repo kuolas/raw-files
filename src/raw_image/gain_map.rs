@@ -165,7 +165,7 @@ impl GainMap {
     /// the image's, such as [`Mosaic::active_area`](crate::Mosaic::active_area). For
     /// an image that has none, it is the whole image. A sample outside it has no
     /// gain. `plane` is 0 for a mosaic, and the number of the color for a
-    /// demosaiced picture.
+    /// picture with every color at each pixel, as [`OpcodeArea::first_plane`] counts.
     ///
     /// Between four points the gain is interpolated in both directions. Past the
     /// edge of the grid it is that of the edge. A sample's place is its center, half

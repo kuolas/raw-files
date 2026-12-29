@@ -271,10 +271,14 @@ Before a release, go through four things.
        says: it may hold a NaN, its types have no order between them, and
        `Value::display` gives its text;
      - `RawImage`, `Mosaic`, `BalancedMosaic`, `LinearRaw`, `Monochrome`,
-       `YCbCr`, `Plane`, `Samples`, `BlackLevels` and `WhiteBalanceGains` have no `Eq` and no `Hash`:
-       they hold floating-point numbers, or may, as their docs say. They have
-       no `Display` and no `Ord` either: samples, levels and gains have
-       neither one text form nor a rank;
+       `YCbCr`, `Plane`, `Samples`, `BlackLevels` and `WhiteBalanceGains`
+       have no `Eq` and no `Hash`: they hold floating-point numbers, or may,
+       as their docs say. They have no `Display` and no `Ord` either:
+       samples, levels and gains have neither one text form nor a rank;
+     - `OpcodeParameters`, `GainMap`, `WarpRectilinear`,
+       `WarpRectilinearCoefficients` and `FixVignetteRadial` have no `Eq` and
+       no `Hash` for the same reason, as their docs say. An `Opcode`, which
+       holds the bytes they are read from, has both;
      - `CfaPattern` and `BlackLevels` are `Clone` and not `Copy`: a larger
        tile may follow, as the decision on raw sensor data says (ADR026), and
        the levels hold lists;
@@ -288,19 +292,24 @@ Before a release, go through four things.
    - an enum whose variants hold records of raw-files' own, such as
      `PictureStyle` or `RawImage`, has a `From` for each record. A variant that
      holds a number, a text or a vector, such as those of `Samples` and
-     `Value`, has none, since its name says what the value is
-     (C-CONV-TRAITS);
+     `Value`, has none, since its name says what the value is.
+     `OpcodeParameters` has none either: its records come only from
+     `Opcode::parameters`, which gives the enum (C-CONV-TRAITS);
    - `Entries` has no `FromIterator` or `Extend`: an `Entry` comes only
      from a file, as the crate docs say (C-COLLECT);
    - `Xmp`, `Iim` and `MenuSettings` have no `FromIterator` or `Extend`
      either: each is a record, built from `default()` with its `with_…`
      methods, as their docs say;
+   - `OpcodeList` has neither, since it also says how many opcodes are
+     missing, which an iterator does not. It has a `new()` beside its
+     `default()`, since its opcodes are what it is made of (C-COLLECT,
+     C-CTOR);
    - `LanguageAlternative` has neither: it is never empty, as its docs
      say, and an iterator may be;
    - there is no serde feature, because the crate has no dependencies,
      and the crate docs say so (C-SERDE);
    - a record that may be empty starts from `default()` and has no
-     `new()`, except `Options`, as
+     `new()`, except `Options` and `OpcodeList`, as
      [Code style and checks](#code-style-and-checks) says (C-CTOR);
    - `Options::from_bytes` and `Options::from_reader` take `&self`, though
      a `from_…` function is usually a constructor. The same section says
