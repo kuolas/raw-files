@@ -354,8 +354,8 @@ raw-files reads five formats, and refuses any other file with the
   ([ADR014](architecture-decisions/adr014-picture-files-as-formats-of-their-own.md),
   [format notes](formats/tiff/README.md)).
 - **DNG**, Adobe's published raw format, which cameras, phones, drones,
-  scanners and converters write: its previews, its standard metadata, its
-  entries, and the mosaics and linear raw it stores as whole numbers without loss
+  scanners and converters write: its previews, its standard metadata, the
+  MakerNote kept of a Nikon or a Sony raw file, its entries, and the mosaics and linear raw it stores as whole numbers without loss
   ([#395](https://github.com/kuolas/raw-files/issues/395),
   [ADR028](architecture-decisions/adr028-reading-a-published-format.md),
   [format notes](formats/dng/README.md)).

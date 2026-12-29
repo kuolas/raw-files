@@ -367,10 +367,11 @@ impl<R: Read + Seek> CameraFile<R> {
     /// and where its value lies, beneath the values
     /// [`metadata`](Self::metadata) reads from them.
     ///
-    /// The directories are those of a NEF's or an ARW's TIFF structure, or
+    /// The directories are those of a raw file's or a TIFF picture's TIFF structure, or
     /// of a JPEG's Exif segment: IFD0 and the directories chained after it,
     /// the SubIFDs, and the Exif, GPS and Interoperability IFDs; then a
-    /// Nikon or Sony MakerNote's IFD, with Nikon's preview IFD, and an ARW's
+    /// Nikon or Sony MakerNote's IFD, with Nikon's preview IFD, also where a
+    /// converter keeps it in a DNG; and an ARW's
     /// private directory, SR2Private; and a JPEG's Multi-Picture Format
     /// index. Records a maker enciphers are entries like any other, whose
     /// bytes are given as stored. Each entry was checked when the

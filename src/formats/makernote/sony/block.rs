@@ -9,9 +9,13 @@
 
 use std::io::{Read, Seek};
 
-use crate::containers::tiff::{Ifd, Tree};
+use crate::containers::tiff::Ifd;
+#[cfg(test)]
+use crate::containers::tiff::Tree;
 use crate::entries::{Directory, Entries, Lookup};
 use crate::error::Result;
+#[cfg(test)]
+use crate::formats::makernote;
 use crate::formats::makernote::{Cipher, MakerNoteBlock, Picture, Reader};
 use crate::formats::standard_tags::Standard;
 use crate::io::Source;
@@ -71,8 +75,9 @@ pub(in crate::formats) struct MakerNote {
     /// 12 bytes in after a header. It was read inside the block, so every
     /// value read from it lies inside the block.
     ///
-    /// Its block, [`Ifd::block`], has the MakerNote's bytes as bounds, and
-    /// the Exif IFD's base.
+    /// Its block, [`Ifd::block`], is the MakerNote's: its bytes as bounds,
+    /// and offsets that count from the header of the TIFF structure the camera
+    /// wrote it in.
     pub(super) ifd: Ifd,
 }
 
@@ -85,30 +90,26 @@ impl Reader for MakerNote {
     /// before they take a file for a Sony one.
     const MAKE: &'static [u8] = b"SONY";
 
-    /// The Sony MakerNote of the file in `src`, whose IFDs are `tree`, read
+    /// The Sony MakerNote of the file in `src` whose bytes are `block`, read
     /// within `limits`.
     ///
-    /// [`Lookup::Absent`] when the file has no Exif IFD or no MakerNote, or
-    /// when the MakerNote is not bytes stored out of line or holds no Sony
-    /// directory. [`Lookup::Skipped`] when its IFD does not hold together
-    /// inside the block: the raw view lists it as skipped.
+    /// [`Lookup::Absent`] when the block holds no Sony directory.
+    /// [`Lookup::Skipped`] when its IFD does not hold together inside the
+    /// block: the raw view lists it as skipped.
     ///
     /// # Errors
     ///
     /// `Io` when the reader fails.
     fn lookup<R: Read + Seek>(
         src: &mut Source<R>,
-        tree: &Tree,
+        block: &MakerNoteBlock,
         limits: &Limits,
     ) -> Result<Lookup<MakerNote>> {
-        let Some(block) = MakerNoteBlock::find(tree) else {
-            return Ok(Lookup::Absent);
-        };
         let head = block.first_bytes(src, HEADER_LEN)?;
         let Some(skip) = ifd_start(&head) else {
             return Ok(Lookup::Absent);
         };
-        // The Exif IFD's base and byte order.
+        // The base and the byte order of the structure that held the block.
         let ifd = block.makernote_ifd_at(src, skip, limits)?;
         Ok(ifd.map(|ifd| MakerNote { ifd }))
     }
@@ -158,7 +159,7 @@ pub(in crate::formats) fn read<R: Read + Seek>(
     tree: &Tree,
     limits: &Limits,
 ) -> Result<Option<MakerNote>> {
-    Ok(MakerNote::lookup(src, tree, limits)?.found())
+    Ok(makernote::lookup::<MakerNote, R>(src, tree, limits)?.found())
 }
 
 /// How far into the block the MakerNote IFD starts, from `head`, the

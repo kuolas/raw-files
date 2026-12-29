@@ -30,7 +30,13 @@ does. An entry that can break a caller opens with **Breaking:**.
     both can have one code.
   - `Metadata::xmp` and `Metadata::iim` give the XMP packet and the IPTC block
     of the first directory.
-  - The metadata lacks what the MakerNote records, such as the focus point.
+  - Of a file that Adobe's software made from a Nikon or a Sony raw file, the
+    camera's MakerNote is read too. It gives the settings, the lens, the camera's
+    state, its entries, and the preview a Nikon camera keeps in it, as in the
+    original file. The focus point is given where its frame has the shape of the
+    DNG's picture. The menu settings and the diffraction compensation of some
+    Nikon Z bodies are lost, since the software overwrites the firmware version
+    they are found by. No other DNG gives what a MakerNote records.
   - `Format::from_extension("dng")` gives the format, and `Format::all` ends
     with it.
 - `CameraFile::read_raw_image` decodes the mosaics and the linear raw of DNG

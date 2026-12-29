@@ -16,6 +16,10 @@
 
 use super::jpeg_stub::{jpeg_stub, stub};
 use super::tiff_builder::{IfdId, Order, TiffBuilder};
+use raw_files::{CameraFile, Directory};
+
+/// The Exif tag of the MakerNote.
+const MAKER_NOTE: u16 = 0x927C;
 
 /// The size of the preview in pixels.
 pub const PREVIEW_SIZE: (u32, u32) = (8, 6);
@@ -115,4 +119,70 @@ pub fn dng_file_in(mut builder: TiffBuilder, make: &str) -> DngFile {
         jpeg: built.blob_offset(jpeg),
         bytes: built.bytes,
     }
+}
+
+/// The DNGPrivateData in which Adobe's converter keeps the MakerNote `note`, which
+/// began at the offset `first` of a raw file in the byte order `order`: the block
+/// of the MakerNote, then one of another name.
+pub fn adobe_private_data(order: Order, first: u32, note: &[u8]) -> Vec<u8> {
+    let block = |name: &[u8; 4], data: &[u8]| {
+        let len = u32::try_from(data.len()).unwrap();
+        [&name[..], &len.to_be_bytes(), data].concat()
+    };
+    let makernote = block(
+        b"MakN",
+        &[&order.mark()[..], &first.to_be_bytes(), note].concat(),
+    );
+    [&b"Adobe\0"[..], &makernote, &block(b"SR2 ", &[0; 20])].concat()
+}
+
+/// The DNG, in byte order `order`, that a converter makes from the NEF or ARW file
+/// `original`, with what a test of its MakerNote needs: the Make and the Model, the
+/// raw size, a crop of the size of `original`'s picture, and the MakerNote in the
+/// private data. `change` may add to IFD0, or to the raw data's directory, the
+/// second it is given, or take from them.
+pub fn converted_file(
+    order: Order,
+    original: &[u8],
+    change: impl FnOnce(&mut TiffBuilder, IfdId, IfdId),
+) -> Vec<u8> {
+    let file = CameraFile::from_bytes(original).unwrap();
+    let note = file.entries().entry(Directory::Exif, MAKER_NOTE).unwrap();
+    let range = note.byte_range().unwrap();
+    let first = u32::try_from(range.start).unwrap();
+    let [start, end] = [range.start, range.end].map(|at| usize::try_from(at).unwrap());
+    let written_in = match &original[..2] {
+        b"II" => Order::Little,
+        _ => Order::Big,
+    };
+    let private = adobe_private_data(written_in, first, &original[start..end]);
+    let metadata = file.metadata();
+    let (raw_size, picture) = (metadata.raw_size().unwrap(), metadata.image_size().unwrap());
+
+    let mut builder = TiffBuilder::new(order);
+    let (ifd0, raw) = (builder.ifd(), builder.ifd());
+    builder
+        .ascii(ifd0, 0x010F, metadata.camera().recorded_make().unwrap())
+        .ascii(ifd0, 0x0110, metadata.camera().recorded_model().unwrap())
+        .ascii(ifd0, 0x0131, "Adobe DNG Converter")
+        .byte(ifd0, 0xC612, &[1, 4, 0, 0])
+        .byte(ifd0, 0xC634, &private)
+        .subifds(ifd0, &[raw]);
+    image(
+        &mut builder,
+        raw,
+        0,
+        (raw_size.width, raw_size.height),
+        &[16],
+        [7, 32803],
+    );
+    builder
+        .long(raw, 0xC61F, &[0, 0])
+        .long(raw, 0xC620, &[picture.width, picture.height]);
+    let strip = builder.blob(&jpeg_stub(24, 16, 0xC3));
+    builder
+        .long_blob(raw, 0x0111, strip)
+        .long_blob_len(raw, 0x0117, strip);
+    change(&mut builder, ifd0, raw);
+    builder.build().bytes
 }

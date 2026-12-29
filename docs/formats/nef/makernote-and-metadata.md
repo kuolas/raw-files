@@ -82,6 +82,10 @@ those projects into raw-files. [P]
 ## 1. Finding the MakerNote
 
 The MakerNote is Exif tag 0x927C (type UNDEFINED) in the Exif IFD. [S][5]
+A DNG that Adobe's software made from a NEF keeps the MakerNote in a block of its
+own, and not under Exif's tag
+([DNG notes](../dng/container-and-metadata.md#what-adobes-converters-keep)).
+
 Nikon has used three layouts. Projects number them differently (exiv2 calls
 them Nikon1, Nikon2, Nikon3; one older write-up swaps the first two; ExifTool
 uses yet other names), so this page names them by shape and raw-files should

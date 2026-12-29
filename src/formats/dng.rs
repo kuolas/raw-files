@@ -18,6 +18,8 @@
 //! - [`parse`] finds the previews among the directories that hold one, and
 //!   reads the metadata from the standard tags, with the sizes of the first
 //!   directory that holds raw data and gives its width and height.
+//! - [`private_data`] finds the MakerNote that a converter kept of the original
+//!   raw file, for the reader of its maker.
 //! - [`raw_bit_depth`] and [`raw_compression`] say how that directory's data
 //!   is stored.
 //! - [`newer_version`] says whether the raw data takes a reader of a newer
@@ -40,12 +42,14 @@
 //! (`docs/formats/dng/container-and-metadata.md`, sections 1 to 3).
 
 pub(crate) mod opcode_lists;
+mod private_data;
 pub(super) mod raw_layout;
 pub(super) mod raw_levels;
 
 use std::io::{Read, Seek};
 
-use super::makernote::Cipher;
+use super::makernote::{self, Cipher, Picture};
+use super::picture;
 use super::preview_finder::{self, BLACK_IS_ZERO, CFA, LINEAR_RAW, ListBudget, RGB, YCBCR};
 use super::raw_decoder::lossless_jpeg::HighestCategory;
 use super::raw_decoder::{Maker, RawDirectories, UNCOMPRESSED};
@@ -53,7 +57,7 @@ use super::standard_tags;
 use super::{FormatSpec, Parsed, is_dng, tiff_iim, tiff_xmp};
 use crate::containers::jpeg::{self, Frame};
 use crate::containers::tiff::{Ifd, Link, Tree};
-use crate::entries::Entries;
+use crate::entries::{Entries, Lookup};
 use crate::error::{Error, Result, skip_damage};
 use crate::format::Format;
 use crate::io::Source;
@@ -195,17 +199,27 @@ fn with_role(tree: &Tree, wanted: Role) -> impl Iterator<Item = (Link, &Ifd)> {
 ///   the JPEGs, each probed within `limits`
 ///   ([`preview_finder::declared_candidates`], [`preview_finder::check`]),
 ///   then the uncompressed 8-bit RGB pixels
-///   ([`preview_finder::dng_pixel_preview`]).
+///   ([`preview_finder::dng_pixel_preview`]). The JPEG of a MakerNote that a
+///   converter kept is one of them
+///   ([`preview_candidate`](makernote::MakerNote::preview_candidate)).
 /// - **The metadata** is what the shared reader reads from the standard tags,
 ///   with the sizes of the first directory that holds raw data and gives its
 ///   width and height. Exif's tags are read from the first directory too
 ///   ([`standard_tags::read_dng`]). The raw data's depth and compression are
 ///   read here, by the specification's rules ([`raw_bit_depth`],
-///   [`raw_compression`]). Neither the MakerNote nor the private data is read.
+///   [`raw_compression`]). The MakerNote that a converter kept in the private data
+///   ([`private_data::makernote`]) adds what it adds in the raw file it came from
+///   ([`Picture::Converted`]), but for what is found by the firmware in IFD0's
+///   Software, which a converter overwrites. Its focus points are kept when they fit the picture
+///   ([`picture::keep_points_that_fit`]). Exif's own MakerNote tag is not read: no
+///   measured file of a Nikon or a Sony camera has it.
 /// - **The XMP packet** and **the IIM block** are IFD0's, as in the other
 ///   formats on TIFF ([`tiff_xmp`], [`tiff_iim`]). A packet in another
 ///   directory is an entry alone: the one measured describes a mask (4264).
-/// - **The entries** are those of every directory of the tree.
+/// - **The entries** are those of every directory of the tree, then the
+///   MakerNote's.
+/// - **The cipher** of the records the MakerNote hides is its maker's
+///   ([`cipher`](makernote::MakerNote::cipher)).
 /// - **What reading the raw data needs** is every directory that holds raw
 ///   data and gives its width and height, a raw frame each, and the version
 ///   of the specification it takes when that is too new ([`newer_version`]).
@@ -216,7 +230,12 @@ fn with_role(tree: &Tree, wanted: Role) -> impl Iterator<Item = (Link, &Ifd)> {
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
     let orientation = preview_finder::orientation(tree);
     let ifds: Vec<&Ifd> = with_role(tree, Role::Preview).map(|(_, ifd)| ifd).collect();
-    let candidates = preview_finder::declared_candidates(src, &ifds);
+    let makernote = makernote::lookup_by_make(src, tree, limits, |src| {
+        private_data::makernote(src, tree.ifd0())
+    })?;
+    let mut candidates = preview_finder::declared_candidates(src, &ifds);
+    let own = makernote.as_ref().found();
+    candidates.extend(own.and_then(|makernote| makernote.preview_candidate()));
     let mut previews = preview_finder::check(src, &candidates, orientation, limits)?;
     let mut budget = ListBudget::default();
     for ifd in ifds {
@@ -229,26 +248,43 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         settings.raw_bit_depth = raw_bit_depth(src, &raw.ifd)?;
         settings.raw_compression = raw_compression(src, &raw.ifd, limits)?;
     }
-    standard.metadata.xmp = tiff_xmp(src, tree.ifd0(), limits)?;
-    standard.metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
-    let entries = Entries::of_tree(tree);
+    let raw_directories = std::mem::take(&mut standard.raw_directories);
+    let raw_crop = standard.default_crop;
+    let mut entries = Entries::of_tree(tree);
+    let (mut metadata, cipher) = match &makernote {
+        Lookup::Found(makernote) => {
+            makernote.add_entries(&mut entries);
+            let cipher = makernote.cipher(src, &standard.metadata)?;
+            let mut metadata = makernote.metadata(src, standard, Picture::Converted, cipher)?;
+            let size = metadata.image_size;
+            picture::keep_points_that_fit(&mut metadata, size);
+            (metadata, cipher)
+        }
+        Lookup::Skipped(skipped) => {
+            entries.skip(*skipped);
+            (standard.metadata, Cipher::None)
+        }
+        Lookup::Absent => (standard.metadata, Cipher::None),
+    };
+    metadata.xmp = tiff_xmp(src, tree.ifd0(), limits)?;
+    metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
     let raw = RawDirectories::new(
         Maker::Dng {
             newer: newer_version(tree.ifd0()),
             highest: highest_category(tree.ifd0()),
             first: tree.ifd0().clone(),
         },
-        standard.raw_directories,
-        standard.default_crop,
+        raw_directories,
+        raw_crop,
         tree,
         &entries,
-        &standard.metadata,
+        &metadata,
     );
     Ok(Parsed {
         previews,
-        metadata: standard.metadata,
+        metadata,
         entries,
-        cipher: Cipher::None,
+        cipher,
         raw: Some(raw),
     })
 }

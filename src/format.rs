@@ -141,8 +141,13 @@ pub enum Format {
     /// tags, such as the exposure, in its first directory. A tag is read there
     /// where the Exif directory does not hold it. Its raw size is that of
     /// the first directory that says it holds the raw data at its full size
-    /// and gives its width and height. The MakerNote is not read yet, so a DNG
-    /// gives no focus point.
+    /// and gives its width and height. Of a file that Adobe's software
+    /// made from a Nikon or a Sony raw file, the camera's MakerNote is read too:
+    /// the settings and the lens as in the original file, and the focus point where
+    /// its frame has the shape of the DNG's picture. The settings that raw-files
+    /// finds by Nikon's firmware version are not given, since the software
+    /// overwrites it: the menu settings and the diffraction compensation of some Z
+    /// bodies. No other DNG gives a focus point.
     ///
     /// A file in the 64-bit form of TIFF, BigTIFF, which the specification has
     /// for files over 4 GiB, opens too. No measured file has that form, so it is

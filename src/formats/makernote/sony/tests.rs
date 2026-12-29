@@ -8,6 +8,7 @@ use super::*;
 use crate::formats::makernote::Reader;
 use crate::formats::testing::Src;
 use crate::metadata::camera::Camera;
+use crate::metadata::camera_settings::image_quality::RawCompression;
 use crate::metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
 use crate::metadata::focus::FocusOrigin;
 use crate::tiff_builder::{IfdId, ORDERS, Order, TiffBuilder};
@@ -129,5 +130,37 @@ fn a_sequence_number_of_another_shape_gives_none() {
         ] {
             assert_eq!(sequence_number_of(order, tags), None, "{order:?}, {what}");
         }
+    }
+}
+
+#[test]
+fn a_converted_files_codes_mean_what_they_mean_in_a_raw_file() {
+    for order in ORDERS {
+        let read = |picture| {
+            // Quality 2 is a JPEG's step, fine, and no raw file's. 0 is off as a
+            // JPEG's noise reduction, and says nothing in a raw file.
+            let (mut src, makernote) = focus_file(order, b"", |builder, ifd| {
+                builder
+                    .long(ifd, QUALITY, &[2])
+                    .short(ifd, HIGH_ISO_NOISE_REDUCTION, &[0]);
+            });
+            // Lossy JPEG under 7, which in Sony's own files is lossless.
+            let mut standard = Standard::default();
+            standard.metadata.camera_settings.raw_compression = Some(RawCompression::Lossy);
+            standard.raw_storage.compression = Some(7);
+            let metadata = makernote.metadata(&mut src, standard, picture, Cipher::Sony);
+            metadata.unwrap().camera_settings
+        };
+        let converted = read(Picture::Converted);
+        assert_eq!(converted.jpeg_quality, None, "{order:?}");
+        assert_eq!(converted.high_iso_noise_reduction, None, "{order:?}");
+        assert_eq!(converted.raw_compression, Some(RawCompression::Lossy));
+        // The controls: what the same tags give in the other two kinds of file.
+        let raw = read(Picture::Raw);
+        assert_eq!(raw.jpeg_quality, None, "{order:?}");
+        assert_eq!(raw.raw_compression, Some(RawCompression::Lossless));
+        let rendered = read(Picture::Rendered);
+        assert!(rendered.jpeg_quality.is_some(), "{order:?}");
+        assert!(rendered.high_iso_noise_reduction.is_some(), "{order:?}");
     }
 }

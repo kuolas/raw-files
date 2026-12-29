@@ -18,7 +18,7 @@
 //!   that tell one from a raw file ([`is_picture`]). The Make does not
 //!   decide: a picture of any maker is claimed.
 //! - [`parse`] reads the MakerNote with the reader of the maker that
-//!   IFD0's Make names ([`picture::lookup`]), as every picture format
+//!   IFD0's Make names ([`makernote::lookup_by_make`]), as every picture format
 //!   does, and the standard tags with the shared reader. Then
 //!   [`picture::metadata`] sets the picture's own size, IFD0's, and keeps
 //!   the focus points only when their frame has the picture's shape.
@@ -46,7 +46,7 @@
 
 use std::io::{Read, Seek};
 
-use super::makernote::Cipher;
+use super::makernote::{self, Cipher, MakerNoteBlock};
 use super::picture;
 use super::preview_finder::{self, ListBudget};
 use super::standard_tags;
@@ -85,7 +85,7 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// [`claims`] accepted, whose IFDs are `tree`.
 ///
 /// The MakerNote is read once, within `limits`, by the reader of the maker
-/// that IFD0's Make names ([`picture::lookup`]), and the standard tags by
+/// that IFD0's Make names ([`makernote::lookup_by_make`]), and the standard tags by
 /// the shared reader. Then:
 ///
 /// - **The metadata** is the standard tags', with what the MakerNote adds
@@ -98,7 +98,7 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 ///   ([`tiff_xmp`]), and **the IIM block** IFD0's tag 0x83BB, else
 ///   resource 1028 of its tag 0x8649 ([`tiff_iim`]).
 /// - **The previews** are the JPEGs the tree's IFDs declare and the
-///   MakerNote's own ([`picture::MakerNote::preview_candidate`]), checked
+///   MakerNote's own ([`makernote::MakerNote::preview_candidate`]), checked
 ///   as in a raw file ([`preview_finder::declared_candidates`],
 ///   [`preview_finder::check`]). IFD0 is asked first, whatever its
 ///   NewSubfileType says, so a picture stored as one JPEG stream is a
@@ -113,7 +113,7 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// - **The entries** are those of every directory of the tree, then the
 ///   MakerNote's, or the MakerNote IFD listed as skipped.
 /// - **The cipher** of the records the MakerNote hides is its maker's,
-///   with Nikon's key found from the file ([`picture::MakerNote::cipher`]).
+///   with Nikon's key found from the file ([`makernote::MakerNote::cipher`]).
 ///
 /// # Errors
 ///
@@ -125,7 +125,8 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
     let Some(size) = preview_finder::picture_size(src, tree.ifd0())? else {
         return Err(Error::unknown_format(TIFF_UNCLAIMED));
     };
-    let makernote = picture::lookup(src, tree, limits)?;
+    let makernote =
+        makernote::lookup_by_make(src, tree, limits, |_| Ok(MakerNoteBlock::find(tree)))?;
     let standard = standard_tags::read(src, tree)?;
     let cipher = match &makernote {
         Lookup::Found(makernote) => makernote.cipher(src, &standard.metadata)?,

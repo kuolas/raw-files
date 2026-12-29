@@ -53,7 +53,8 @@
 //! recorded only in a maker's own tags, its MakerNote, or in a maker's own
 //! codes:
 //!
-//! - Nikon's MakerNote, in NEF files and in the JPEGs of Nikon cameras,
+//! - Nikon's MakerNote, in NEF files, in the JPEGs of Nikon cameras and in the
+//!   DNG files that Adobe's software makes from NEF files,
 //!   gives the white balance setting, finer than Exif's, in place of
 //!   Exif's, with its color temperature, fine-tuning and preset slot; the
 //!   shutter, the image area, the focus mode, the AF-area mode, AF
@@ -69,8 +70,8 @@
 //!   control; auto distortion control; the scene mode; and the
 //!   diffraction compensation, from the menu block of a record Nikon
 //!   encrypts, on the Z bodies and firmware whose block checks.
-//! - Sony's MakerNote, in ARW files and their family and in the JPEGs of
-//!   Sony cameras, gives the white balance setting in place of Exif's, with
+//! - Sony's MakerNote, in ARW files and their family, in the JPEGs of
+//!   Sony cameras and in the DNG files made from ARW files, gives the white balance setting in place of Exif's, with
 //!   its fine-tuning and the color temperature of a chosen color
 //!   temperature or a custom white balance; the electronic front curtain
 //!   setting, which only Sony records; the shutter used, from a record Sony

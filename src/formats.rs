@@ -356,7 +356,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
     raw_size: Option<RawSize<R>>,
     maker: fn(Lookup<M>, Cipher, Lookup<Ifd>) -> Maker,
 ) -> Result<Parsed> {
-    let makernote = M::lookup(src, tree, limits)?;
+    let makernote = makernote::lookup::<M, R>(src, tree, limits)?;
     let private = match private {
         Some(read) => read(src, tree, limits)?,
         None => Lookup::Absent,

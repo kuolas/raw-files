@@ -316,7 +316,7 @@ fn walked_at(bytes: &[u8], pos: u64) -> (Source<Cursor<Vec<u8>>>, Tree) {
 /// in the file `bytes`, walked as [`walked_at`] walks it.
 fn looked_up_at(bytes: &[u8], pos: u64) -> Lookup<MakerNote> {
     let (mut src, tree) = walked_at(bytes, pos);
-    MakerNote::lookup(&mut src, &tree, &Limits::default()).unwrap()
+    makernote::lookup(&mut src, &tree, &Limits::default()).unwrap()
 }
 
 #[test]
@@ -614,7 +614,7 @@ fn looked_up(bytes: Vec<u8>, limits: &Limits) -> Lookup<MakerNote> {
     let mut src = Source::new(Cursor::new(bytes)).unwrap();
     let file_block = tiff::Block::file(src.len());
     let tree = walk(&mut src, &file_block, &Limits::default()).unwrap();
-    MakerNote::lookup(&mut src, &tree, limits).unwrap()
+    makernote::lookup(&mut src, &tree, limits).unwrap()
 }
 
 #[test]

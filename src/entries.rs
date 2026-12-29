@@ -107,7 +107,8 @@ pub enum Directory {
     Interop,
     /// The MakerNote IFD, the directory of a camera maker's own tags that
     /// the Exif IFD's MakerNote entry (0x927C) holds, in the layouts
-    /// raw-files reads: Nikon's and Sony's. Whose it is, the file's
+    /// raw-files reads: Nikon's and Sony's. In a DNG that Adobe's software made from
+    /// a raw file, IFD0's DNGPrivateData entry (0xC634) holds it. Whose it is, the file's
     /// [`Camera::make`](crate::Camera::make) says. No standard names its
     /// tags, so its entries have no [`name`](Entry::name).
     MakerNote,

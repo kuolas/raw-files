@@ -7,7 +7,8 @@ Nikon D600 with the JPEG of one of its frames, in
 [`nikon-d600/`](nikon-d600/README.md), which lists them; and a NEF
 file and two JPEG files of the same D600 at its smaller JPEG sizes, in
 [`nikon-d600-jpeg-sizes/`](nikon-d600-jpeg-sizes/README.md), which
-lists them. Every other fixture is built in code.
+lists them; and a [DNG converted from an ARW](#the-converted-ilce-7m2-file) of
+a Sony ILCE-7M2. Every other fixture is built in code.
 
 | File | Crop mode | Frame | SHA-256 |
 |---|---|---|---|
@@ -391,6 +392,31 @@ at (3008, 2007) in the 6016 by 4016 frame; each with its box of 164 by
 the AF-area mode `Tracking` as a camera setting, and with the layout of the D600's 39 points,
 placed on each picture in the frame or the window its point takes.
 
+## The converted ILCE-7M2 file
+
+`sony-ilce-7m2-converted.dng` is a DNG that Adobe's software made from an ARW I took
+with my own ILCE-7M2. It has 37,965 bytes, and its SHA-256 is
+`8d3b355ab7241eeadb20795637236fafd0670ce8e34a2768967a4eca70709d02`.
+
+It tests that a Sony MakerNote is read where the converter put it. Its offsets still
+count from the start of the ARW, which is not there. No public DNG was converted from a
+Sony file ([the DNG notes](../../docs/formats/dng/container-and-metadata.md#what-adobes-converters-keep)).
+
+The file is built anew, and holds only this:
+
+- **IFD0:** Make, Model, Orientation, the two versions of DNG, and the private data
+  with the MakerNote's block alone.
+- **The Exif IFD:** the exposure, the capture times and the lens's name and range.
+- **The raw data's directory:** its sizes and its crop. A JPEG frame header
+  stands for the raw data.
+- **The MakerNote:** its length, its 94 entries and its offsets, as the camera wrote them.
+  28 tags that raw-files reads keep their values.
+
+Every other byte of the MakerNote is zero. That covers the records Sony enciphers,
+one of which holds a serial number of the camera, and each value that raw-files does
+not read. I checked that nothing of that serial number is left, as stored or
+deciphered, and nothing distinctive of the other values.
+
 ## License and changes
 
 I, who took the photographs, publish these files under the
@@ -399,7 +425,8 @@ repository was under MIT OR Apache-2.0 keep those terms.
 
 The Z 9's NEF files were made on 2026-10-20, its JPEG files on
 2026-10-22, the D600's NEF files on 2026-10-27, its JPEG on
-2026-10-28, and the files of `nikon-d600-jpeg-sizes/` on 2026-11-03.
+2026-10-28, the files of `nikon-d600-jpeg-sizes/` on 2026-11-03,
+and the ILCE-7M2's on 2026-12-29.
 Only I can
 regenerate them, from the camera's original files, which are not
 public; that is why this page records how they were made and what was
