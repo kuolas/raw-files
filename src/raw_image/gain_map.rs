@@ -17,8 +17,8 @@ use crate::{Rectangle, Size};
 /// The other values are the file's own, and count as [`OpcodeArea`] says.
 ///
 /// [`Debug`](fmt::Debug) prints how many gains there are, which can be thousands,
-/// and not the gains. There is no `Eq`, since they are floating-point numbers. There
-/// is no `Default`: a grid of no gains is none.
+/// and not the gains. There is no `Eq` and no `Hash`, since they are floating-point
+/// numbers. There is no `Default`: a grid of no gains is none.
 ///
 /// # Examples
 ///
@@ -28,6 +28,7 @@ use crate::{Rectangle, Size};
 /// ```
 /// use raw_files::{Opcode, OpcodeKind, OpcodeParameters, Point, Rectangle, Size};
 ///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// // An area of 4 × 1 samples of plane 0, then a grid of 1 row and 2 columns.
 /// let mut bytes: Vec<u8> = [0_u32, 0, 1, 4, 0, 1, 1, 1, 1, 2]
 ///     .into_iter()
@@ -39,9 +40,9 @@ use crate::{Rectangle, Size};
 /// bytes.extend(1_u32.to_be_bytes());
 /// bytes.extend([1.0_f32, 2.0].into_iter().flat_map(f32::to_be_bytes));
 ///
-/// let opcode = Opcode::new(OpcodeKind::GainMap.id(), [1, 3, 0, 0], 0, bytes);
+/// let opcode = Opcode::new(OpcodeKind::GainMap.to_id(), [1, 3, 0, 0], bytes);
 /// let Some(OpcodeParameters::GainMap(map)) = opcode.parameters() else {
-///     panic!("not a gain map");
+///     return Err("not a gain map".into());
 /// };
 ///
 /// let active_area = Rectangle {
@@ -52,16 +53,18 @@ use crate::{Rectangle, Size};
 /// assert_eq!(gains, [Some(1.0), Some(1.5), Some(2.0), Some(2.0)]);
 /// // A sample of the border.
 /// assert_eq!(map.gain_at(7, 10, 0, active_area), None);
+/// # Ok(())
+/// # }
 /// ```
 #[derive(Clone, PartialEq)]
 pub struct GainMap {
     area: OpcodeArea,
-    points: Size,
+    size: Size,
     spacing_x: f64,
     spacing_y: f64,
     origin_x: f64,
     origin_y: f64,
-    map_plane_count: u32,
+    gains_per_point: u32,
     /// As many as the points times the planes, and never none.
     gains: Vec<f32>,
 }
@@ -75,23 +78,23 @@ impl GainMap {
     pub(super) fn read(fields: &mut Fields<'_>) -> Option<Self> {
         let area = OpcodeArea::read(fields)?;
         let (height, width) = (fields.long()?, fields.long()?);
-        let points = Size { width, height };
+        let size = Size { width, height };
         let (spacing_y, spacing_x) = (fields.double()?, fields.double()?);
         let (origin_y, origin_x) = (fields.double()?, fields.double()?);
-        let map_plane_count = fields.long()?;
-        let count = points.area().checked_mul(u64::from(map_plane_count))?;
+        let gains_per_point = fields.long()?;
+        let count = size.area().checked_mul(u64::from(gains_per_point))?;
         if count == 0 || !fields.holds(count, Self::GAIN) || spacing_x <= 0.0 || spacing_y <= 0.0 {
             return None;
         }
         let gains = fields.rest(f32::from_be_bytes);
         gains.iter().all(|gain| gain.is_finite()).then_some(Self {
             area,
-            points,
+            size,
             spacing_x,
             spacing_y,
             origin_x,
             origin_y,
-            map_plane_count,
+            gains_per_point,
             gains,
         })
     }
@@ -102,10 +105,12 @@ impl GainMap {
         self.area
     }
 
-    /// How many columns and rows of points the grid has. Neither is 0.
+    /// How many columns and rows of points the map has: the size of the grid that
+    /// [`gains`](Self::gains) fills, not of the [`area`](Self::area) it works on.
+    /// Neither is 0.
     #[must_use]
-    pub fn points(&self) -> Size {
-        self.points
+    pub fn size(&self) -> Size {
+        self.size
     }
 
     /// How far each column of points is from the next, as a fraction of the width
@@ -138,10 +143,11 @@ impl GainMap {
 
     /// How many gains each point has, one for each plane. It is never 0. Where the
     /// [`area`](Self::area) has more planes, the last gain is that of the others
-    /// too.
+    /// too. A damaged file can also record more gains than planes.
+    #[doc(alias = "MapPlanes")]
     #[must_use]
-    pub fn map_plane_count(&self) -> u32 {
-        self.map_plane_count
+    pub fn gains_per_point(&self) -> u32 {
+        self.gains_per_point
     }
 
     /// The gains, in rows of points from the top, each row from the left. The gains
@@ -173,16 +179,16 @@ impl GainMap {
         let plane = self
             .area
             .plane_at(x, y, plane)?
-            .min(self.map_plane_count - 1);
+            .min(self.gains_per_point - 1);
 
         let across = (center(x, size.width) - self.origin_x) / self.spacing_x;
         let down = (center(y, size.height) - self.origin_y) / self.spacing_y;
-        let (left, right, across) = around(across, self.points.width);
-        let (top, bottom, down) = around(down, self.points.height);
+        let (left, right, across) = around(across, self.size.width);
+        let (top, bottom, down) = around(down, self.size.height);
         let gain = |column: u32, row: u32| {
             // Below the count of the gains, which a `usize` holds.
-            let point = row as usize * self.points.width as usize + column as usize;
-            f64::from(self.gains[point * self.map_plane_count as usize + plane as usize])
+            let point = row as usize * self.size.width as usize + column as usize;
+            f64::from(self.gains[point * self.gains_per_point as usize + plane as usize])
         };
         let in_row = |row| between(gain(left, row), gain(right, row), across);
         Some(between(in_row(top), in_row(bottom), down) as f32)
@@ -216,12 +222,12 @@ impl fmt::Debug for GainMap {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("GainMap")
             .field("area", &self.area)
-            .field("points", &self.points)
+            .field("size", &self.size)
             .field("spacing_x", &self.spacing_x)
             .field("spacing_y", &self.spacing_y)
             .field("origin_x", &self.origin_x)
             .field("origin_y", &self.origin_y)
-            .field("map_plane_count", &self.map_plane_count)
+            .field("gains_per_point", &self.gains_per_point)
             .field("gains", &self.gains.len())
             .finish()
     }

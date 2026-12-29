@@ -91,7 +91,10 @@ fn opcode(bytes: &[u8]) -> Option<(Opcode, &[u8])> {
     let (flags, rest) = number(rest)?;
     let (len, rest) = number(rest)?;
     let (parameters, rest) = rest.split_at_checked(usize::try_from(len).ok()?)?;
-    Some((Opcode::new(id, version, flags, parameters.to_vec()), rest))
+    Some((
+        Opcode::new(id, version, parameters.to_vec()).with_flags(flags),
+        rest,
+    ))
 }
 
 /// The big-endian number at the start of `bytes`, and the bytes after it.

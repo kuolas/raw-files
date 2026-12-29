@@ -66,24 +66,20 @@ fn an_image_gives_what_its_kind_gives() {
 
 #[test]
 fn each_kind_with_opcode_lists_gives_the_one_of_each_stage() {
-    let list = |id| OpcodeList::new(vec![Opcode::new(id, [1, 3, 0, 0], 0, Vec::new())]);
+    let list = |id| OpcodeList::new(vec![Opcode::new(id, [1, 3, 0, 0], Vec::new())]);
     /// Checks the lists of `$image`, which has none yet.
     macro_rules! check {
         ($image:expr) => {
             let mut image = $image;
-            let stages = [
-                OpcodeStage::Stored,
-                OpcodeStage::Linearized,
-                OpcodeStage::Demosaiced,
-            ];
-            for stage in stages {
+            let stages = OpcodeStage::all();
+            for &stage in stages {
                 assert_eq!(image.opcode_list(stage), None);
             }
             // The later ones first, and the first one twice.
             for (id, stage) in [(3, 2), (2, 1), (9, 0), (1, 0)] {
                 image.set_opcode_list(stages[stage], list(id));
             }
-            for (id, stage) in (1..).zip(stages) {
+            for (id, &stage) in (1..).zip(stages) {
                 assert_eq!(image.opcode_list(stage), Some(&list(id)), "{stage:?}");
             }
         };

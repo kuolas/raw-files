@@ -808,8 +808,8 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
 /// list.
 fn seed_opcodes() -> [Opcode; 2] {
     [
-        Opcode::new(4, [1, 3, 0, 0], 1, vec![0, 0, 0, 5, 0, 0, 0, 0]),
-        Opcode::new(6, [1, 3, 0, 0], 0, vec![0; 16]),
+        Opcode::new(4, [1, 3, 0, 0], vec![0, 0, 0, 5, 0, 0, 0, 0]).with_flags(1),
+        Opcode::new(6, [1, 3, 0, 0], vec![0; 16]),
     ]
 }
 
@@ -850,7 +850,7 @@ fn seed_opcodes_of_each_kind() -> [Opcode; 6] {
             .concat(),
         ),
     ]
-    .map(|(id, parameters)| Opcode::new(id, [1, 3, 0, 0], 0, parameters))
+    .map(|(id, parameters)| Opcode::new(id, [1, 3, 0, 0], parameters))
 }
 
 /// The inputs of the `opcode_list` target: a whole list, the same cut inside its

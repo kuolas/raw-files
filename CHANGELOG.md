@@ -103,9 +103,11 @@ does. An entry that can break a caller opens with **Breaking:**.
   of them, and the samples stay those of the file.
   - An `OpcodeStage` picks one of the three lists: for the numbers as stored, for
     the samples that the levels have scaled, or for the demosaiced picture.
+    `OpcodeStage::all` gives the three in order.
   - An `OpcodeList` holds each step as an `Opcode`: its number, version, flags and
     the bytes of its parameters. `Opcode::kind` names the 14 of the DNG
-    specification, as an `OpcodeKind`.
+    specification, as an `OpcodeKind`, which `OpcodeKind::from_id` and `to_id`
+    turn from and into its number.
   - `Opcode::parameters` reads those bytes, as an `OpcodeParameters`, for the six
     kinds that the files decoded hold: `WarpRectilinear`, `FixVignetteRadial`,
     `FixBadPixelsConstant`, `FixBadPixelsList`, `MapTable` and `GainMap`.
@@ -114,7 +116,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `Opcode::is_optional` says whether a reader may leave the step out.
   - `OpcodeList::missing_opcodes` counts the opcodes of a list that is cut short,
     or longer than `Limits::max_value_bytes`.
-  - `set_opcode_list` sets a list on an image that a program builds.
+  - `set_opcode_list` sets a list on an image that a program builds, from opcodes
+    that `Opcode::new` and `Opcode::with_flags` make.
 - `CameraFile::raw_frames` lists the raw images a file holds of one scene, and
   `CameraFile::read_raw_frame` decodes one
   ([#395](https://github.com/kuolas/raw-files/issues/395)). A pixel shift shot

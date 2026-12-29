@@ -28,7 +28,7 @@ fn doubles(numbers: &[f64]) -> Vec<u8> {
 }
 
 fn read(kind: OpcodeKind, bytes: &[u8]) -> Option<OpcodeParameters> {
-    Opcode::new(kind.id(), [1, 3, 0, 0], 0, bytes.to_vec()).parameters()
+    Opcode::new(kind.to_id(), [1, 3, 0, 0], bytes.to_vec()).parameters()
 }
 
 /// A whole value of each kind that is read, with no number twice where the layout
@@ -172,11 +172,11 @@ fn an_area_takes_every_row_and_column_of_its_pitch_and_its_planes() {
 
 #[test]
 fn a_kind_with_no_variant_has_no_parameters() {
-    let read_ones: Vec<_> = whole().into_iter().map(|(kind, _)| kind.id()).collect();
+    let read_ones: Vec<_> = whole().into_iter().map(|(kind, _)| kind.to_id()).collect();
     for id in (0..=15).filter(|id| !read_ones.contains(id)) {
         for len in [0, 8, 16, 32, 56] {
             assert_eq!(
-                Opcode::new(id, [1, 3, 0, 0], 0, vec![0; len]).parameters(),
+                Opcode::new(id, [1, 3, 0, 0], vec![0; len]).parameters(),
                 None
             );
         }
@@ -188,7 +188,7 @@ fn the_version_and_the_flags_change_no_parameters() {
     for (kind, bytes) in whole() {
         let expected = read(kind, &bytes);
         assert!(expected.is_some(), "{kind}");
-        let opcode = Opcode::new(kind.id(), [0; 4], 3, bytes);
+        let opcode = Opcode::new(kind.to_id(), [0; 4], bytes).with_flags(3);
         assert_eq!(opcode.parameters(), expected, "{kind}");
     }
 }
@@ -298,7 +298,7 @@ fn the_debug_text_counts_the_long_lists() {
     );
     assert!(text(OpcodeKind::MapTable).ends_with(", table: 3 }"));
     assert!(text(OpcodeKind::GainMap).ends_with(
-        ", points: Size { width: 2, height: 1 }, spacing_x: 0.25, spacing_y: 0.5, \
-         origin_x: 0.125, origin_y: 0.0, map_plane_count: 1, gains: 2 }"
+        ", size: Size { width: 2, height: 1 }, spacing_x: 0.25, spacing_y: 0.5, \
+         origin_x: 0.125, origin_y: 0.0, gains_per_point: 1, gains: 2 }"
     ));
 }

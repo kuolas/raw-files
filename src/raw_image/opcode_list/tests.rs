@@ -14,7 +14,7 @@ const _: () = {
 
 /// An opcode of number `id` and `flags`, with parameters of three bytes.
 fn opcode(id: u32, flags: u32) -> Opcode {
-    Opcode::new(id, [1, 3, 0, 0], flags, vec![7, 8, 9])
+    Opcode::new(id, [1, 3, 0, 0], vec![7, 8, 9]).with_flags(flags)
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn every_kind_has_the_specifications_name_and_number() {
     assert_ordered(&OpcodeKind::ALL);
     // The specification numbers them from 1, in this order.
     for (id, kind) in (1..).zip(OpcodeKind::ALL) {
-        assert_eq!(kind.id(), id, "{kind}");
+        assert_eq!(kind.to_id(), id, "{kind}");
         assert_eq!(opcode(id, 0).kind(), Some(kind));
     }
     for id in [0, 15, u32::MAX] {
@@ -51,17 +51,26 @@ fn every_kind_has_the_specifications_name_and_number() {
 }
 
 #[test]
-fn the_stages_order_as_a_reader_comes_to_them() {
-    assert_ordered(&[
+fn the_stages_have_names_and_order_as_a_reader_comes_to_them() {
+    let stages = [
         OpcodeStage::Stored,
         OpcodeStage::Linearized,
         OpcodeStage::Demosaiced,
-    ]);
+    ];
+    assert_eq!(OpcodeStage::all(), stages);
+    assert_names(
+        &stages,
+        OpcodeStage::name,
+        &["Stored", "Linearized", "Demosaiced"],
+    );
+    assert_ordered(&stages);
 }
 
 #[test]
 fn an_opcode_gives_back_its_values() {
-    let opcode = Opcode::new(0x0102_0304, [1, 6, 2, 9], 0x8000_0000, vec![7, 8, 9]);
+    let opcode = Opcode::new(0x0102_0304, [1, 6, 2, 9], vec![7, 8, 9]);
+    assert_eq!(opcode.flags(), 0);
+    let opcode = opcode.with_flags(3).with_flags(0x8000_0000);
     assert_eq!(opcode.id(), 0x0102_0304);
     assert_eq!(opcode.version(), [1, 6, 2, 9]);
     assert_eq!(opcode.flags(), 0x8000_0000);

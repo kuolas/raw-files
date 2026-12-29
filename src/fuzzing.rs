@@ -567,7 +567,7 @@ pub fn opcode_list(data: &[u8]) {
         written.extend(opcode.flags().to_be_bytes());
         written.extend((parameters.len() as u32).to_be_bytes());
         written.extend(parameters);
-        assert!(opcode.kind().is_none_or(|kind| kind.id() == opcode.id()));
+        assert!(opcode.kind().is_none_or(|kind| kind.to_id() == opcode.id()));
         check_opcode_parameters(opcode);
     }
     let rest = data.strip_prefix(&written[..]).unwrap();

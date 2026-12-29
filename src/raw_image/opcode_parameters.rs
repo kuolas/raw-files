@@ -25,21 +25,25 @@ use crate::{Point, Rectangle, Size};
 ///
 /// `OpcodeParameters` is `#[non_exhaustive]`, so match on it with a wildcard arm.
 /// There is no `Eq` and no `Hash`, since most parameters are floating-point
-/// numbers. An [`Opcode`](crate::Opcode) has both.
+/// numbers. An [`Opcode`](crate::Opcode) has both. There is no `Default`: no step
+/// is the usual one.
 ///
 /// # Examples
 ///
 /// ```
 /// use raw_files::{Opcode, OpcodeKind, OpcodeParameters};
 ///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// // A constant of 0 and a Bayer phase of 1, big-endian.
 /// let bytes = vec![0, 0, 0, 0, 0, 0, 0, 1];
-/// let opcode = Opcode::new(OpcodeKind::FixBadPixelsConstant.id(), [1, 3, 0, 0], 1, bytes);
+/// let opcode = Opcode::new(OpcodeKind::FixBadPixelsConstant.to_id(), [1, 3, 0, 0], bytes);
 ///
-/// match opcode.parameters() {
-///     Some(OpcodeParameters::FixBadPixelsConstant(fix)) => assert_eq!(fix.constant(), 0),
-///     other => panic!("not the parameters of that kind: {other:?}"),
-/// }
+/// let Some(OpcodeParameters::FixBadPixelsConstant(fix)) = opcode.parameters() else {
+///     return Err("not a constant".into());
+/// };
+/// assert_eq!(fix.constant(), 0);
+/// # Ok(())
+/// # }
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -171,6 +175,7 @@ impl Fields<'_> {
 /// ```
 /// use raw_files::{Opcode, OpcodeKind, OpcodeParameters};
 ///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// // Top 1, left 0, bottom 6, right 4; from plane 0, 1 plane; every second row and
 /// // column. Then a table of 2 numbers.
 /// let mut bytes: Vec<u8> = [1_u32, 0, 6, 4, 0, 1, 2, 2, 2]
@@ -178,15 +183,17 @@ impl Fields<'_> {
 ///     .flat_map(u32::to_be_bytes)
 ///     .collect();
 /// bytes.extend([0, 0, 0, 9]);
-/// let opcode = Opcode::new(OpcodeKind::MapTable.id(), [1, 3, 0, 0], 0, bytes);
+/// let opcode = Opcode::new(OpcodeKind::MapTable.to_id(), [1, 3, 0, 0], bytes);
 /// let Some(OpcodeParameters::MapTable(map)) = opcode.parameters() else {
-///     panic!("not a table");
+///     return Err("not a table".into());
 /// };
 ///
 /// let area = map.area();
 /// let (top, height) = (area.rectangle().top_left.y, area.rectangle().size.height);
 /// let rows: Vec<u32> = (top..top + height).step_by(area.row_pitch() as usize).collect();
 /// assert_eq!(rows, [1, 3, 5]);
+/// # Ok(())
+/// # }
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct OpcodeArea {
@@ -280,24 +287,28 @@ impl OpcodeArea {
 /// area, as an [`OpcodeArea`] counts. No file measured shows whether it is in the
 /// list of [`OpcodeStage::Stored`](crate::OpcodeStage::Stored).
 ///
-/// There is no `Eq`, since the numbers are floating-point.
+/// There is no `Eq` and no `Hash`, since the numbers are floating-point. There is
+/// no `Default`: a warp always has coefficients.
 ///
 /// # Examples
 ///
 /// ```
 /// use raw_files::{Opcode, OpcodeKind, OpcodeParameters};
 ///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// // One set, which moves nothing, around the middle of the image.
 /// let mut bytes = 1_u32.to_be_bytes().to_vec();
 /// for number in [1.0_f64, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5] {
 ///     bytes.extend(number.to_be_bytes());
 /// }
-/// let opcode = Opcode::new(OpcodeKind::WarpRectilinear.id(), [1, 3, 0, 0], 0, bytes);
+/// let opcode = Opcode::new(OpcodeKind::WarpRectilinear.to_id(), [1, 3, 0, 0], bytes);
 /// let Some(OpcodeParameters::WarpRectilinear(warp)) = opcode.parameters() else {
-///     panic!("not a warp");
+///     return Err("not a warp".into());
 /// };
 /// assert_eq!(warp.coefficients()[0].radial(), [1.0, 0.0, 0.0, 0.0]);
 /// assert_eq!((warp.center_x(), warp.center_y()), (0.5, 0.5));
+/// # Ok(())
+/// # }
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct WarpRectilinear {
@@ -357,7 +368,8 @@ impl WarpRectilinear {
 
 /// The coefficients of a [`WarpRectilinear`] for one plane, or for all of them.
 ///
-/// It is `Copy`. There is no `Default`: coefficients of zero would bring every
+/// It is `Copy`. There is no `Eq` and no `Hash`, since the numbers are
+/// floating-point. There is no `Default`: coefficients of zero would bring every
 /// pixel to the center.
 ///
 /// # Examples
@@ -409,7 +421,8 @@ impl WarpRectilinearCoefficients {
 /// area, as an [`OpcodeArea`] counts. No file measured shows whether it is in the
 /// list of [`OpcodeStage::Stored`](crate::OpcodeStage::Stored).
 ///
-/// It is `Copy`. There is no `Eq`, since the numbers are floating-point.
+/// It is `Copy`. There is no `Eq` and no `Hash`, since the numbers are
+/// floating-point. There is no `Default`: no lens is the usual one.
 ///
 /// # Examples
 ///
@@ -418,14 +431,15 @@ impl WarpRectilinearCoefficients {
 /// ```
 /// use raw_files::{Opcode, OpcodeKind, OpcodeParameters};
 ///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// // The gain rises by half towards the furthest corner.
 /// let bytes = [0.5_f64, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5]
 ///     .into_iter()
 ///     .flat_map(f64::to_be_bytes)
 ///     .collect();
-/// let opcode = Opcode::new(OpcodeKind::FixVignetteRadial.id(), [1, 3, 0, 0], 0, bytes);
+/// let opcode = Opcode::new(OpcodeKind::FixVignetteRadial.to_id(), [1, 3, 0, 0], bytes);
 /// let Some(OpcodeParameters::FixVignetteRadial(vignette)) = opcode.parameters() else {
-///     panic!("not a vignette");
+///     return Err("not a vignette".into());
 /// };
 ///
 /// let gain = |distance: f64| {
@@ -435,6 +449,8 @@ impl WarpRectilinearCoefficients {
 /// };
 /// assert_eq!(gain(0.0), 1.0);
 /// assert_eq!(gain(1.0), 1.5);
+/// # Ok(())
+/// # }
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FixVignetteRadial {
@@ -488,13 +504,16 @@ impl FixVignetteRadial {
 /// ```
 /// use raw_files::{Opcode, OpcodeKind, OpcodeParameters};
 ///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let samples = [812_u16, 0, 790, 805];
-/// let opcode = Opcode::new(OpcodeKind::FixBadPixelsConstant.id(), [1, 3, 0, 0], 1, vec![0; 8]);
+/// let opcode = Opcode::new(OpcodeKind::FixBadPixelsConstant.to_id(), [1, 3, 0, 0], vec![0; 8]);
 /// let Some(OpcodeParameters::FixBadPixelsConstant(fix)) = opcode.parameters() else {
-///     panic!("not a constant");
+///     return Err("not a constant".into());
 /// };
 /// let bad = samples.iter().filter(|&&sample| u32::from(sample) == fix.constant());
 /// assert_eq!(bad.count(), 1);
+/// # Ok(())
+/// # }
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FixBadPixelsConstant {
@@ -548,14 +567,17 @@ impl FixBadPixelsConstant {
 /// ```
 /// use raw_files::{Opcode, OpcodeKind, OpcodeParameters, Point};
 ///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// // Phase 0, one point and no rectangle; the point's row, then its column.
 /// let bytes = [0_u32, 1, 0, 20, 31].into_iter().flat_map(u32::to_be_bytes).collect();
-/// let opcode = Opcode::new(OpcodeKind::FixBadPixelsList.id(), [1, 3, 0, 0], 0, bytes);
+/// let opcode = Opcode::new(OpcodeKind::FixBadPixelsList.to_id(), [1, 3, 0, 0], bytes);
 /// let Some(OpcodeParameters::FixBadPixelsList(fix)) = opcode.parameters() else {
-///     panic!("not a list");
+///     return Err("not a list".into());
 /// };
 /// assert_eq!(fix.points(), [Point { x: 31, y: 20 }]);
 /// assert!(fix.rectangles().is_empty());
+/// # Ok(())
+/// # }
 /// ```
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct FixBadPixelsList {
@@ -633,17 +655,20 @@ impl fmt::Debug for FixBadPixelsList {
 /// ```
 /// use raw_files::{Opcode, OpcodeKind, OpcodeParameters};
 ///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// // An area of 4 × 2 samples of plane 0, and a table of 3 entries.
 /// let mut bytes: Vec<u8> = [0_u32, 0, 2, 4, 0, 1, 1, 1, 3]
 ///     .into_iter()
 ///     .flat_map(u32::to_be_bytes)
 ///     .collect();
 /// bytes.extend([0_u16, 10, 40].into_iter().flat_map(u16::to_be_bytes));
-/// let opcode = Opcode::new(OpcodeKind::MapTable.id(), [1, 3, 0, 0], 0, bytes);
+/// let opcode = Opcode::new(OpcodeKind::MapTable.to_id(), [1, 3, 0, 0], bytes);
 /// let Some(OpcodeParameters::MapTable(map)) = opcode.parameters() else {
-///     panic!("not a table");
+///     return Err("not a table".into());
 /// };
 /// assert_eq!(map.table().get(2), Some(&40));
+/// # Ok(())
+/// # }
 /// ```
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct MapTable {

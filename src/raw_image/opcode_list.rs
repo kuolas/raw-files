@@ -10,9 +10,32 @@ use super::opcode_parameters::OpcodeParameters;
 /// of three stages.
 ///
 /// `OpcodeStage` is `#[non_exhaustive]`, so match on it with a wildcard arm. It
-/// orders as its variants are listed, which is the order of the stages.
+/// orders as its variants are listed, which is the order of the stages. As text
+/// ([`Display`](fmt::Display)), a stage is its [`name`](Self::name).
 ///
 /// There is no `Default`: none of the stages is the usual one.
+///
+/// # Examples
+///
+/// The steps that an image asks for, in the order to do them:
+///
+/// ```
+/// use raw_files::{Mosaic, OpcodeStage};
+///
+/// fn print_steps(mosaic: &Mosaic) {
+///     for &stage in OpcodeStage::all() {
+///         let Some(list) = mosaic.opcode_list(stage) else {
+///             continue;
+///         };
+///         for opcode in list.opcodes() {
+///             match opcode.kind() {
+///                 Some(kind) => println!("{stage}: {kind}"),
+///                 None => println!("{stage}: number {}", opcode.id()),
+///             }
+///         }
+///     }
+/// }
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum OpcodeStage {
@@ -32,6 +55,32 @@ pub enum OpcodeStage {
     /// calls this list OpcodeList3.
     #[doc(alias = "OpcodeList3")]
     Demosaiced,
+}
+
+impl OpcodeStage {
+    /// Every stage, in the order a reader comes to them.
+    #[must_use]
+    pub fn all() -> &'static [Self] {
+        &[Self::Stored, Self::Linearized, Self::Demosaiced]
+    }
+
+    /// The stage in one word, such as "Linearized". [`Display`](fmt::Display)
+    /// writes the same. The specification numbers its lists and names no stage.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Stored => "Stored",
+            Self::Linearized => "Linearized",
+            Self::Demosaiced => "Demosaiced",
+        }
+    }
+}
+
+impl fmt::Display for OpcodeStage {
+    /// Writes [`name`](OpcodeStage::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
 }
 
 /// The steps of processing that a file asks a reader to do at one
@@ -72,9 +121,10 @@ pub enum OpcodeStage {
 /// }
 ///
 /// let version = [1, 3, 0, 0];
-/// let shading = Opcode::new(OpcodeKind::GainMap.id(), version, 0, vec![0; 80]);
-/// let optional = Opcode::new(OpcodeKind::FixBadPixelsConstant.id(), version, 1, vec![0; 8]);
-/// let distortion = Opcode::new(OpcodeKind::WarpRectilinear.id(), version, 0, vec![0; 68]);
+/// let shading = Opcode::new(OpcodeKind::GainMap.to_id(), version, vec![0; 80]);
+/// let optional = Opcode::new(OpcodeKind::FixBadPixelsConstant.to_id(), version, vec![0; 8])
+///     .with_flags(Opcode::OPTIONAL);
+/// let distortion = Opcode::new(OpcodeKind::WarpRectilinear.to_id(), version, vec![0; 68]);
 ///
 /// assert!(can_show(&OpcodeList::new(vec![shading.clone(), optional])));
 /// assert!(!can_show(&OpcodeList::new(vec![shading.clone(), distortion])));
@@ -143,12 +193,12 @@ impl OpcodeList {
 /// ```
 /// use raw_files::{Opcode, OpcodeKind};
 ///
-/// let opcode = Opcode::new(4, [1, 3, 0, 0], 1, vec![0; 8]);
+/// let opcode = Opcode::new(4, [1, 3, 0, 0], vec![0; 8]).with_flags(Opcode::OPTIONAL);
 /// assert_eq!(opcode.kind(), Some(OpcodeKind::FixBadPixelsConstant));
 /// assert!(opcode.is_optional());
 ///
 /// // A number the specification does not name.
-/// assert_eq!(Opcode::new(1000, [1, 8, 0, 0], 0, Vec::new()).kind(), None);
+/// assert_eq!(Opcode::new(1000, [1, 8, 0, 0], Vec::new()).kind(), None);
 /// ```
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Opcode {
@@ -159,24 +209,39 @@ pub struct Opcode {
 }
 
 impl Opcode {
-    /// The bit of the flags that marks an opcode as optional.
-    const OPTIONAL: u32 = 1;
-    /// The bit of the flags that marks one a preview can do without.
-    const SKIPPABLE_FOR_PREVIEW: u32 = 2;
+    /// The bit of the [`flags`](Self::flags) that marks an opcode as optional,
+    /// which [`is_optional`](Self::is_optional) reads.
+    pub const OPTIONAL: u32 = 1;
+    /// The bit of the [`flags`](Self::flags) that marks one a preview can do
+    /// without, which [`is_skippable_for_preview`](Self::is_skippable_for_preview)
+    /// reads.
+    pub const SKIPPABLE_FOR_PREVIEW: u32 = 2;
 
     /// The opcode of number `id`, defined in `version` of the DNG specification,
-    /// with its `flags` and `parameters` as a file stores them.
+    /// with its `parameters` as a file stores them. No flag is set, so a reader
+    /// may not leave it out. [`with_flags`](Self::with_flags) sets them.
     ///
     /// Nothing is checked: a file can hold an opcode of any number, with any
     /// parameters.
     #[must_use]
-    pub fn new(id: u32, version: [u8; 4], flags: u32, parameters: Vec<u8>) -> Self {
+    pub fn new(id: u32, version: [u8; 4], parameters: Vec<u8>) -> Self {
         Self {
             id,
             version,
-            flags,
+            flags: 0,
             parameters,
         }
+    }
+
+    /// The opcode with `flags`, in place of those it had: any of
+    /// [`OPTIONAL`](Self::OPTIONAL) and
+    /// [`SKIPPABLE_FOR_PREVIEW`](Self::SKIPPABLE_FOR_PREVIEW), joined by `|`. A
+    /// bit that the specification does not define is kept, as a file can hold
+    /// one.
+    #[must_use]
+    pub fn with_flags(mut self, flags: u32) -> Self {
+        self.flags = flags;
+        self
     }
 
     /// The number that says what to do.
@@ -271,7 +336,7 @@ impl fmt::Debug for Opcode {
 /// names in its chapter 7.
 ///
 /// `OpcodeKind` is `#[non_exhaustive]`, so match on it with a wildcard arm. It
-/// orders as its variants are listed, by [`id`](Self::id). Its
+/// orders as its variants are listed, by their number ([`to_id`](Self::to_id)). Its
 /// [`name`](Self::name)s, which [`Display`](fmt::Display) writes too, are the
 /// specification's.
 ///
@@ -282,7 +347,7 @@ impl fmt::Debug for Opcode {
 /// ```
 /// use raw_files::OpcodeKind;
 ///
-/// assert_eq!(OpcodeKind::GainMap.id(), 9);
+/// assert_eq!(OpcodeKind::GainMap.to_id(), 9);
 /// assert_eq!(OpcodeKind::GainMap.to_string(), "GainMap");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -343,14 +408,35 @@ impl OpcodeKind {
         Self::WarpRectilinear2,
     ];
 
-    /// The kind of the opcodes of number `id`, if the specification names it.
-    fn from_id(id: u32) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.id() == id)
+    /// The kind of the opcodes of number `id`. `None` for a number that the
+    /// specification does not name. [`to_id`](Self::to_id) gives a kind's number
+    /// back.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::OpcodeKind;
+    ///
+    /// assert_eq!(OpcodeKind::from_id(9), Some(OpcodeKind::GainMap));
+    /// assert_eq!(OpcodeKind::from_id(1000), None);
+    /// ```
+    #[must_use]
+    pub fn from_id(id: u32) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.to_id() == id)
     }
 
-    /// The number a file stores for it, [`Opcode::id`].
+    /// The number that a file stores for the kind, as [`Opcode::id`] gives it:
+    /// the one that [`from_id`](Self::from_id) takes.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::OpcodeKind;
+    ///
+    /// assert_eq!(OpcodeKind::GainMap.to_id(), 9);
+    /// ```
     #[must_use]
-    pub fn id(self) -> u32 {
+    pub fn to_id(self) -> u32 {
         match self {
             Self::WarpRectilinear => 1,
             Self::WarpFisheye => 2,

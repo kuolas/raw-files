@@ -140,14 +140,14 @@ fn an_image_is_refused_by_its_first_broken_rule() {
             vec![9],
             0,
             &[],
-            ValueError::ColorCountOutOfRange,
+            ValueError::ColorsPerPixelOutOfRange,
         ),
         (
             size(1, 1),
             vec![9],
             0,
             &[Red; 5],
-            ValueError::ColorCountOutOfRange,
+            ValueError::ColorsPerPixelOutOfRange,
         ),
         // One sample a pixel, where there are three colors.
         (

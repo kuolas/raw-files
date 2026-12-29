@@ -113,7 +113,7 @@ impl LinearRaw {
     /// Checked in this order:
     ///
     /// - [`ValueError::ZeroGridSide`]: a side of `size` is zero.
-    /// - [`ValueError::ColorCountOutOfRange`]: the number of `colors` is not
+    /// - [`ValueError::ColorsPerPixelOutOfRange`]: the number of `colors` is not
     ///   1 to 4.
     /// - [`ValueError::SampleCountMismatch`]: the number of samples is not
     ///   the width of `size` times its height times the number of colors.
@@ -128,7 +128,7 @@ impl LinearRaw {
     ) -> Result<Self, ValueError> {
         check_sides(size)?;
         if !(1..=MAX_COLORS).contains(&colors.len()) {
-            return Err(ValueError::ColorCountOutOfRange);
+            return Err(ValueError::ColorsPerPixelOutOfRange);
         }
         samples.check_count(size, colors.len())?;
         samples.check_bit_depth(bit_depth)?;

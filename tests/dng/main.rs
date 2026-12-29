@@ -269,7 +269,7 @@ fn the_dng_samples_opcodes_give_their_parameters() {
             },
         };
         assert_eq!(map.area().rectangle(), area);
-        assert_eq!(map.map_plane_count(), 3);
+        assert_eq!(map.gains_per_point(), 3);
         assert_eq!(map.gains().len(), 32 * 32 * 3);
         assert_eq!((map.spacing_x(), map.spacing_y()), (1.0 / 31.0, 1.0 / 31.0));
         assert_eq!(
