@@ -1126,8 +1126,9 @@ impl CameraSettings {
     ///   measured file holds;
     /// - Sony's 32767 comes without a SonyRawFileType of 3, and with data of
     ///   any other size or in more than one strip;
-    /// - a DNG's code is 52546, JPEG XL, which codes with loss or without, or
-    ///   its JPEG has no frame header that can be read;
+    /// - a DNG's code is 52546, JPEG XL, which codes with loss or without, or 9,
+    ///   the VC-5 of GoPro's GPR files, whose tags do not say whether it lost
+    ///   anything, or its JPEG has no frame header that can be read;
     /// - the Compression is another code, or another type or count, or the
     ///   maker's MakerNote cannot be read.
     ///

@@ -159,7 +159,8 @@ pub enum Format {
     /// [`Jpeg`](Self::Jpeg).
     ///
     /// The raw files of GoPro's cameras, named `.gpr`, are DNG files by their
-    /// content. No measured one holds a preview.
+    /// content. No measured one holds a preview. Their raw data is compressed as
+    /// VC-5, which raw-files does not decode.
     Dng,
 }
 

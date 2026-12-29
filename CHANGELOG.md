@@ -20,6 +20,13 @@ does. An entry that can break a caller opens with **Breaking:**.
   their metadata and their entries. No measured one holds a preview, and their
   raw data is not decoded.
 
+### Changed
+
+- `CameraFile::read_raw_image` refuses the raw data of a GPR file by its name:
+  "VC-5, the compression of GoPro's GPR files"
+  ([#398](https://github.com/kuolas/raw-files/issues/398)). The error said that
+  raw-files does not know the layout. Its kind is `Unsupported`, as before.
+
 ## [0.13.0] - 2026-12-29
 
 The thirteenth release opens DNG files, as a fifth format
