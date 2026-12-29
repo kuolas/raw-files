@@ -63,7 +63,7 @@ const DEGREE: u32 = 65_536;
 const FULL_TURN: u32 = 360 * DEGREE;
 
 /// How many bytes the orientation record holds: three 32-bit numbers.
-const RECORD_LEN: u32 = 12;
+const RECORD_LEN: u64 = 12;
 
 /// The camera's angles as a ShotInfo records them, each in degrees, the
 /// stored number over 2^16, and `None` where the file gives none.
@@ -116,7 +116,7 @@ fn angles<R: Read + Seek>(
         return Ok(None);
     };
     // The head, through the offset.
-    let Ok(head_len) = u32::try_from(place + 4) else {
+    let Ok(head_len) = u64::try_from(place + 4) else {
         return Ok(None);
     };
     let Some(mut head) = ifd.head(src, SHOT_INFO, head_len)? else {
@@ -131,7 +131,10 @@ fn angles<R: Read + Seek>(
     key.apply(&mut head, from);
     // An offset into the head points at no record: 0, as a ShotInfo
     // without the record holds, among them.
-    let Some(offset) = le_u32(&head, place).filter(|&offset| offset >= head_len) else {
+    let Some(offset) = le_u32(&head, place)
+        .map(u64::from)
+        .filter(|&offset| offset >= head_len)
+    else {
         return Ok(None);
     };
     let Some(mut record) = ifd.part(src, SHOT_INFO, offset, RECORD_LEN)? else {

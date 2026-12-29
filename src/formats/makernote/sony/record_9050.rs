@@ -218,7 +218,7 @@ const E_MOUNT: u8 = 2;
 /// How many bytes of the record are read: up to the end of the latest
 /// field read, the APS-C capture setting. Every measured record of a
 /// body of layout a or b holds 944 bytes or more.
-const HEAD: u32 = 277;
+const HEAD: u64 = 277;
 
 /// Whether `stored`, an exposure time as 0x9050 stores it, agrees with
 /// `exif`, Exif's ExposureTime, within a third of a stop.

@@ -291,30 +291,9 @@ impl Pieces {
     /// The pieces, in rows from the top, plane after plane.
     fn iter(&self) -> impl Iterator<Item = Piece> {
         let plane = self.arrangement.plane();
-        let across = plane.width.div_ceil(self.piece.width);
-        // No more than there are pieces, whose count was checked.
-        let of_a_plane = across * plane.height.div_ceil(self.piece.height);
-        (0_u32..).zip(self.strips.iter()).map(move |(at, bytes)| {
-            let (number, at) = (at / of_a_plane, at % of_a_plane);
-            // Both lie inside the plane, for the same reason.
-            let top = at / across * self.piece.height;
-            let height = if self.tiled {
-                self.piece.height
-            } else {
-                self.piece.height.min(plane.height - top)
-            };
-            Piece {
-                bytes,
-                part: Part {
-                    plane: number,
-                    left: at % across * self.piece.width,
-                    top,
-                    size: Size {
-                        width: self.piece.width,
-                        height,
-                    },
-                },
-            }
+        (0_u64..).zip(self.strips.iter()).map(move |(at, bytes)| {
+            let part = Part::of_piece(plane, self.piece, self.tiled, at);
+            Piece { bytes, part }
         })
     }
 

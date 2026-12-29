@@ -86,6 +86,8 @@ mod rules {
 
     /// One unsigned number, a SHORT or a LONG.
     const NUMBER: &[FieldType] = &[FieldType::Short, FieldType::Long];
+    /// An offset or a length, which the 64-bit form of TIFF may write as a LONG8.
+    const OFFSET: &[FieldType] = &[FieldType::Short, FieldType::Long, FieldType::Long8];
     /// Four numbers, a version of the specification.
     const VERSION: &[FieldType] = &[FieldType::Byte];
 
@@ -105,11 +107,11 @@ mod rules {
         Rule::new(tags::BITS_PER_SAMPLE, &[FieldType::Short]);
     pub(super) const COMPRESSION: Held<[u32; 1]> = Held::new(tags::COMPRESSION, NUMBER);
     // Where its first piece lies: the first number of each list.
-    pub(super) const STRIP_OFFSET: Rule<First<u32>> = Rule::new(tags::STRIP_OFFSETS, NUMBER);
-    pub(super) const STRIP_BYTE_COUNT: Rule<First<u32>> =
-        Rule::new(tags::STRIP_BYTE_COUNTS, NUMBER);
-    pub(super) const TILE_OFFSET: Rule<First<u32>> = Rule::new(tags::TILE_OFFSETS, NUMBER);
-    pub(super) const TILE_BYTE_COUNT: Rule<First<u32>> = Rule::new(tags::TILE_BYTE_COUNTS, NUMBER);
+    pub(super) const STRIP_OFFSET: Rule<First<u64>> = Rule::new(tags::STRIP_OFFSETS, OFFSET);
+    pub(super) const STRIP_BYTE_COUNT: Rule<First<u64>> =
+        Rule::new(tags::STRIP_BYTE_COUNTS, OFFSET);
+    pub(super) const TILE_OFFSET: Rule<First<u64>> = Rule::new(tags::TILE_OFFSETS, OFFSET);
+    pub(super) const TILE_BYTE_COUNT: Rule<First<u64>> = Rule::new(tags::TILE_BYTE_COUNTS, OFFSET);
 }
 
 /// The DNG format's entry in the TIFF container's list of formats.
@@ -335,7 +337,7 @@ fn first_frame<R: Read + Seek>(
         return Ok(None);
     };
     // A range that runs past the end of the file is damage.
-    Ok(skip_damage(jpeg::probe(src, offset, len.into(), limits))?.flatten())
+    Ok(skip_damage(jpeg::probe(src, offset, len, limits))?.flatten())
 }
 
 /// The oldest version of the specification that a reader of the DNG whose

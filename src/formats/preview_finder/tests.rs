@@ -5,7 +5,7 @@ use crate::containers::tiff::tags::{
     COMPRESSION, JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, NEW_SUBFILE_TYPE,
     ORIENTATION, PHOTOMETRIC_INTERPRETATION, PLANAR_CONFIGURATION, SAMPLES_PER_PIXEL,
 };
-use crate::containers::tiff::{parse_ifd, walk};
+use crate::containers::tiff::{Form, parse_ifd, walk};
 use crate::error::ErrorKind;
 use crate::formats::testing::{byte_order, read};
 use crate::jpeg_stub::{jpeg_stub, stub, stub_len};
@@ -1438,6 +1438,7 @@ fn an_offset_whose_position_would_overflow_gives_no_candidate() {
                 &block,
                 built.ifd_offset(ifd0),
                 byte_order(order),
+                Form::Bits32,
                 &Limits::default(),
             )
             .unwrap();

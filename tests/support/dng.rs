@@ -70,7 +70,12 @@ fn image(
 /// The DNG of the module's layout, in byte order `order`, whose Make is
 /// `make`.
 pub fn dng_file(order: Order, make: &str) -> DngFile {
-    let mut builder = TiffBuilder::new(order);
+    dng_file_in(TiffBuilder::new(order), make)
+}
+
+/// The DNG of the module's layout, whose Make is `make`, in the file that `builder`
+/// starts: of either byte order, and of either form of TIFF.
+pub fn dng_file_in(mut builder: TiffBuilder, make: &str) -> DngFile {
     let (ifd0, raw, preview, enhanced) =
         (builder.ifd(), builder.ifd(), builder.ifd(), builder.ifd());
     builder

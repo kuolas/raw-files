@@ -9,7 +9,7 @@ use super::*;
 use crate::containers::tiff::tags::{
     JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE, MAKER_NOTE,
 };
-use crate::containers::tiff::{self, parse_ifd, walk};
+use crate::containers::tiff::{self, Form, parse_ifd, walk};
 use crate::entries::Value;
 use crate::formats::standard_tags;
 use crate::formats::testing::byte_order;
@@ -822,8 +822,15 @@ fn a_preview_ifd_entry_whose_value_lies_past_the_block_is_dropped() {
             .expect("a MakerNote");
         let at = AT + block.preview;
         let whole_file = tiff::Block::new(makernote.ifd.block().base(), 0..src.len());
-        let (table, _) = parse_ifd(&mut src, &whole_file, at, makernote.ifd.order(), &limits)
-            .expect("the PreviewIFD");
+        let (table, _) = parse_ifd(
+            &mut src,
+            &whole_file,
+            at,
+            makernote.ifd.order(),
+            Form::Bits32,
+            &limits,
+        )
+        .expect("the PreviewIFD");
         let first = &table.entries()[0];
         assert_eq!(first.tag(), JPEG_INTERCHANGE_FORMAT, "{order:?}");
         assert_eq!(first.value_offset(), Some(AT + block.len()), "{order:?}");

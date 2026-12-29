@@ -218,14 +218,14 @@ impl Entry {
     /// How many values the entry holds, as recorded: for text, its bytes,
     /// the NUL included.
     #[must_use]
-    pub fn count(&self) -> u32 {
+    pub fn count(&self) -> u64 {
         self.entry.count()
     }
 
     /// The length of the value in bytes: the count times the size of one
     /// value of the type.
     #[must_use]
-    pub fn value_len(&self) -> u32 {
+    pub fn value_len(&self) -> u64 {
         self.entry.value_len()
     }
 
@@ -248,7 +248,8 @@ impl Entry {
     }
 
     /// Where the value's bytes lie in the file; `None` when the entry holds
-    /// its value itself, as it does a value of four bytes or fewer.
+    /// its value itself, as it does a value of four bytes or fewer, and one of
+    /// up to eight in the 64-bit form of TIFF.
     ///
     /// A caller that holds the file in memory can borrow the bytes of a
     /// value from it by this range rather than read them.
@@ -256,7 +257,7 @@ impl Entry {
     pub fn byte_range(&self) -> Option<Range<u64>> {
         let start = self.entry.value_offset()?;
         // Checked when the file was opened: the value lies inside it.
-        Some(start..start.saturating_add(u64::from(self.value_len())))
+        Some(start..start.saturating_add(self.value_len()))
     }
 
     /// The entry's value, read from `src` under a cap of `cap` bytes, in
@@ -271,9 +272,9 @@ impl Entry {
     }
 
     /// The value the entry holds itself, as it holds one of four bytes or
-    /// fewer, decoded with no source to read from; `None` when the value
-    /// lies elsewhere in the file. The same value [`read`](Self::read)
-    /// gives.
+    /// fewer, or eight in the 64-bit form of TIFF, decoded with no source to
+    /// read from; `None` when the value lies elsewhere in the file. The same
+    /// value [`read`](Self::read) gives.
     pub(crate) fn held_value(&self) -> Option<Value> {
         let bytes = self.entry.held_bytes()?;
         Some(Value::decode(self.field_type(), self.order, bytes))
@@ -347,6 +348,13 @@ pub enum Value {
     Double(Vec<f64>),
     /// IFD values: the offsets of directories, as written.
     Ifd(Vec<u32>),
+    /// LONG8 values, which only the 64-bit form of TIFF has.
+    Long8(Vec<u64>),
+    /// SLONG8 values, which only the 64-bit form of TIFF has.
+    SLong8(Vec<i64>),
+    /// IFD8 values, which only the 64-bit form of TIFF has: the offsets of
+    /// directories, as written.
+    Ifd8(Vec<u64>),
     /// UTF-8 text, as its bytes.
     Utf8(Vec<u8>),
 }
@@ -367,6 +375,10 @@ impl Value {
         let longs = |bytes: &[u8]| -> Vec<u32> {
             let (chunks, _) = bytes.as_chunks::<4>();
             chunks.iter().map(|&v| order.u32(v)).collect()
+        };
+        let long8s = |bytes: &[u8]| -> Vec<u64> {
+            let (chunks, _) = bytes.as_chunks::<8>();
+            chunks.iter().map(|&v| order.u64(v)).collect()
         };
         // A fraction's two numbers, numerator first, as the file stores
         // them. The fractions are built by struct literal: `new` refuses a
@@ -397,6 +409,12 @@ impl Value {
             }
             FieldType::Long => Self::Long(longs(&bytes)),
             FieldType::Ifd => Self::Ifd(longs(&bytes)),
+            FieldType::Long8 => Self::Long8(long8s(&bytes)),
+            FieldType::Ifd8 => Self::Ifd8(long8s(&bytes)),
+            FieldType::SLong8 => {
+                let (chunks, _) = bytes.as_chunks::<8>();
+                Self::SLong8(chunks.iter().map(|&v| order.u64(v).cast_signed()).collect())
+            }
             FieldType::SLong => {
                 let (chunks, _) = bytes.as_chunks::<4>();
                 Self::SLong(chunks.iter().map(|&v| order.u32(v).cast_signed()).collect())
@@ -462,6 +480,9 @@ impl Value {
             Self::Float(_) => FieldType::Float,
             Self::Double(_) => FieldType::Double,
             Self::Ifd(_) => FieldType::Ifd,
+            Self::Long8(_) => FieldType::Long8,
+            Self::SLong8(_) => FieldType::SLong8,
+            Self::Ifd8(_) => FieldType::Ifd8,
             Self::Utf8(_) => FieldType::Utf8,
         }
     }
@@ -480,6 +501,8 @@ impl Value {
             Self::SRational(v) => v.len(),
             Self::Float(v) => v.len(),
             Self::Double(v) => v.len(),
+            Self::Long8(v) | Self::Ifd8(v) => v.len(),
+            Self::SLong8(v) => v.len(),
         }
     }
 

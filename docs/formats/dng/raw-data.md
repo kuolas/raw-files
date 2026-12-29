@@ -511,8 +511,9 @@ directory. **[F]** File 3974's chain leads to bytes that are none
 | Each sample of a pixel in a plane of its own | PlanarConfiguration 2 | – |
 | The 64-bit form of the file | 43 in the header | pp. 18 and 19 |
 
-raw-files reads all of them but the last. What follows is how it reads the
-first three and the planes. Each is checked on built files alone.
+raw-files reads all of them. What follows is how it reads the first three and the
+planes. [The notes on the container](container-and-metadata.md#the-64-bit-form) tell
+of the last. Each is checked on built files alone.
 
 ### The order of the samples
 

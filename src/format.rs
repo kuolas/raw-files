@@ -144,8 +144,10 @@ pub enum Format {
     /// and gives its width and height. The MakerNote is not read yet, so a DNG
     /// gives no focus point.
     ///
-    /// A file in the 64-bit form that the specification has for files over
-    /// 4 GiB does not open yet.
+    /// A file in the 64-bit form of TIFF, BigTIFF, which the specification has
+    /// for files over 4 GiB, opens too. No measured file has that form, so it is
+    /// checked on built files alone. A BigTIFF file that is no DNG is of no format
+    /// raw-files reads.
     ///
     /// A JPEG file named `.dng`, as some phones write, is of the format
     /// [`Jpeg`](Self::Jpeg). A GPR file, GoPro's raw file, is a DNG by its

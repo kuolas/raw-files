@@ -32,26 +32,34 @@ fn try_read(
     base: u64,
     offset: u64,
     limits: &Limits,
-) -> Result<(Ifd, u32)> {
+) -> Result<(Ifd, u64)> {
     let block = Block::new(base, 0..u64::try_from(bytes.len()).unwrap());
-    parse_ifd(&mut open(bytes), &block, offset, byte_order(order), limits)
+    parse_ifd(
+        &mut open(bytes),
+        &block,
+        offset,
+        byte_order(order),
+        Form::Bits32,
+        limits,
+    )
 }
 
 /// Reads the IFD at `offset` of `bytes` in `block`, with the default
 /// limits.
-fn try_read_in(order: Order, bytes: &[u8], block: &Block, offset: u64) -> Result<(Ifd, u32)> {
+fn try_read_in(order: Order, bytes: &[u8], block: &Block, offset: u64) -> Result<(Ifd, u64)> {
     parse_ifd(
         &mut open(bytes),
         block,
         offset,
         byte_order(order),
+        Form::Bits32,
         &Limits::default(),
     )
 }
 
 /// Reads `ifd` of `built` with the default limits, which must succeed,
 /// and returns the source to read its values through.
-fn read(order: Order, built: &Built, ifd: IfdId) -> (Source<Cursor<Vec<u8>>>, Ifd, u32) {
+fn read(order: Order, built: &Built, ifd: IfdId) -> (Source<Cursor<Vec<u8>>>, Ifd, u64) {
     read_with(order, built, ifd, &Limits::default())
 }
 
@@ -62,7 +70,7 @@ fn read_with(
     built: &Built,
     ifd: IfdId,
     limits: &Limits,
-) -> (Source<Cursor<Vec<u8>>>, Ifd, u32) {
+) -> (Source<Cursor<Vec<u8>>>, Ifd, u64) {
     let mut src = open(&built.bytes);
     let block = Block::file(src.len());
     let (parsed, next) = parse_ifd(
@@ -70,13 +78,14 @@ fn read_with(
         &block,
         built.ifd_offset(ifd),
         byte_order(order),
+        Form::Bits32,
         limits,
     )
     .unwrap();
     (src, parsed, next)
 }
 
-fn assert_error(result: Result<(Ifd, u32)>, kind: ErrorKind, offset: u64) {
+fn assert_error(result: Result<(Ifd, u64)>, kind: ErrorKind, offset: u64) {
     let err = result.expect_err("the IFD cannot be read");
     assert_eq!(err.kind(), kind, "{err:?}");
     assert_eq!(err.offset(), Some(offset), "{err:?}");
@@ -696,7 +705,7 @@ fn the_next_pointer_is_returned_as_written() {
         let built = builder.build();
 
         let (_, ifd, next) = read(order, &built, a);
-        assert_eq!(u64::from(next), built.ifd_offset(b));
+        assert_eq!(next, built.ifd_offset(b));
         assert_eq!(ifd.offset(), built.ifd_offset(a));
         let len = u64::try_from(built.bytes.len()).unwrap();
         assert_eq!(ifd.block(), &Block::file(len));
@@ -750,7 +759,7 @@ fn an_ifd_that_runs_past_the_end_is_malformed() {
 }
 
 /// Asserts that `result` is the `Malformed` error `message` at `at`.
-fn assert_malformed(result: Result<(Ifd, u32)>, message: &str, at: u64) {
+fn assert_malformed(result: Result<(Ifd, u64)>, message: &str, at: u64) {
     let err = result.expect_err("the IFD cannot be read");
     assert_eq!(err.kind(), ErrorKind::Malformed, "{err:?}");
     assert_eq!(err.offset(), Some(at), "{err:?}");
@@ -800,7 +809,14 @@ fn an_ifd_outside_its_block_is_refused_before_it_is_read() {
     let bytes = vec![0; usize::try_from(at).unwrap() + 100];
     let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
     let block = Block::new(0, 0..FAR);
-    let result = parse_ifd(&mut src, &block, at, ByteOrder::Little, &Limits::default());
+    let result = parse_ifd(
+        &mut src,
+        &block,
+        at,
+        ByteOrder::Little,
+        Form::Bits32,
+        &Limits::default(),
+    );
     assert_malformed(result, "an IFD lies outside its block", at);
 
     // The count, 1, lies in the block, at its last 2 bytes, and its one
@@ -810,7 +826,14 @@ fn an_ifd_outside_its_block_is_refused_before_it_is_read() {
     let mut bytes = vec![0; usize::try_from(FAR).unwrap() + 100];
     bytes[usize::try_from(at).unwrap()] = 1;
     let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
-    let result = parse_ifd(&mut src, &block, at, ByteOrder::Little, &Limits::default());
+    let result = parse_ifd(
+        &mut src,
+        &block,
+        at,
+        ByteOrder::Little,
+        Form::Bits32,
+        &Limits::default(),
+    );
     assert_malformed(result, "an IFD runs past the end of its block", at);
 }
 
@@ -868,6 +891,7 @@ fn offsets_are_relative_to_the_base() {
             &block,
             offset,
             byte_order(order),
+            Form::Bits32,
             &Limits::default(),
         )
         .unwrap();
@@ -1006,8 +1030,15 @@ fn the_first_value_is_read_without_the_bytes_after_it() {
         let mut src = Source::new(FailsFar(Cursor::new(built.bytes.clone()))).unwrap();
         let block = Block::file(src.len());
         let at = built.ifd_offset(ifd);
-        let (ifd, _) =
-            parse_ifd(&mut src, &block, at, byte_order(order), &Limits::default()).unwrap();
+        let (ifd, _) = parse_ifd(
+            &mut src,
+            &block,
+            at,
+            byte_order(order),
+            Form::Bits32,
+            &Limits::default(),
+        )
+        .unwrap();
         assert_eq!(ifd.invalid_entries(), 0, "{order:?}");
 
         assert_eq!(ifd.u32(&mut src, 0x0001).unwrap(), Some(0x0102_0304));
@@ -1250,7 +1281,7 @@ fn read_ifd_in(
     let ifd = ifd_in(
         &mut src,
         &block,
-        offset,
+        offset.into(),
         byte_order(order),
         &Limits::default(),
     )
@@ -1290,7 +1321,15 @@ fn entry_of(builder: &TiffBuilder, ifd0: IfdId, order: Order, tag: u16) -> Optio
     let at = built.ifd_offset(ifd0);
     let mut src = open(&built.bytes);
     let block = Block::file(src.len());
-    let (ifd, _) = parse_ifd(&mut src, &block, at, byte_order(order), &Limits::default()).unwrap();
+    let (ifd, _) = parse_ifd(
+        &mut src,
+        &block,
+        at,
+        byte_order(order),
+        Form::Bits32,
+        &Limits::default(),
+    )
+    .unwrap();
     ifd.entry(tag).copied()
 }
 
@@ -1544,7 +1583,7 @@ fn held_rule<S: Shape>(tag: u16, types: &'static [FieldType]) -> Held<S> {
 
 /// The field types a rule can name, each alone, for the rules the tests
 /// build: a rule's types live as long as the program.
-static NAMED: [FieldType; 11] = [
+static NAMED: [FieldType; 13] = [
     FieldType::Byte,
     FieldType::Undefined,
     FieldType::Short,
@@ -1556,6 +1595,8 @@ static NAMED: [FieldType; 11] = [
     FieldType::SRational,
     FieldType::Ascii,
     FieldType::Utf8,
+    FieldType::Long8,
+    FieldType::Ifd8,
 ];
 
 /// `field_type` alone, as a rule's types.
@@ -1906,11 +1947,11 @@ fn part_reads_the_bytes_asked_for_alone_wherever_they_lie() {
         );
         assert_eq!(ifd.part(src, 0x0001, 1000, 0).unwrap(), Some(vec![]));
         // A part that ends after the value, or starts after it, and
-        // one whose end does not fit in 32 bits: none.
+        // one whose end does not fit in 64 bits: none.
         assert_eq!(ifd.part(src, 0x0001, 989, 12).unwrap(), None, "{order:?}");
         assert_eq!(ifd.part(src, 0x0001, 1001, 0).unwrap(), None, "{order:?}");
         assert_eq!(
-            ifd.part(src, 0x0001, u32::MAX, 12).unwrap(),
+            ifd.part(src, 0x0001, u64::MAX, 12).unwrap(),
             None,
             "{order:?}"
         );
@@ -2014,7 +2055,15 @@ fn failing_far(order: Order) -> (Source<FailsFar>, Ifd) {
     let mut src = Source::new(FailsFar(Cursor::new(built.bytes.clone()))).unwrap();
     let block = Block::file(src.len());
     let at = built.ifd_offset(ifd);
-    let (ifd, _) = parse_ifd(&mut src, &block, at, byte_order(order), &Limits::default()).unwrap();
+    let (ifd, _) = parse_ifd(
+        &mut src,
+        &block,
+        at,
+        byte_order(order),
+        Form::Bits32,
+        &Limits::default(),
+    )
+    .unwrap();
     assert_eq!(ifd.invalid_entries(), 0, "{order:?}");
     (src, ifd)
 }
@@ -2149,4 +2198,182 @@ fn held_reads_what_the_entry_holds_of_the_rules_shape_and_nothing_else() {
         // A missing tag.
         assert_eq!(one(0x0099, any), None, "{order:?}");
     }
+}
+
+/// A built file and what reading one of its IFDs gave.
+type Parsed = (Source<Cursor<Vec<u8>>>, Result<(Ifd, u64)>);
+
+/// Reads the IFD `ifd` of `built`, a file of the 64-bit form.
+fn read_big(order: Order, built: &Built, ifd: IfdId, limits: &Limits) -> Parsed {
+    let mut src = open(&built.bytes);
+    let block = Block::file(src.len());
+    let at = built.ifd_offset(ifd);
+    let parsed = parse_ifd(
+        &mut src,
+        &block,
+        at,
+        byte_order(order),
+        Form::Bits64,
+        limits,
+    );
+    (src, parsed)
+}
+
+#[test]
+fn the_accessors_read_the_values_of_the_64_bit_form() {
+    for order in ORDERS {
+        let mut builder = TiffBuilder::big(order);
+        let ifd = builder.ifd();
+        builder
+            .long8(ifd, 0x0001, &[1 << 40])
+            .long8(ifd, 0x0002, &[1, u64::MAX, 3])
+            .long(ifd, 0x0003, &[4, 5])
+            .short(ifd, 0x0004, &[6, 7, 8, 9])
+            .raw8(ifd, 0x0005, 17, 1, RawValue::Inline8(order.u64(10)))
+            .raw8(ifd, 0x0006, 18, 1, RawValue::Inline8(order.u64(11)))
+            .rational(ifd, 0x0007, &[(1, 3)])
+            .undefined(ifd, 0x0008, &[1, 2, 3, 4, 5, 6, 7, 8])
+            .undefined(ifd, 0x0009, &[1, 2, 3, 4, 5, 6, 7, 8, 9])
+            .next_raw8(ifd, 1 << 40);
+        let built = builder.build();
+        let (mut src, parsed) = read_big(order, &built, ifd, &Limits::default());
+        let (ifd, next) = parsed.unwrap();
+        let src = &mut src;
+        assert_eq!(next, 1 << 40, "{order:?}");
+        assert_eq!(ifd.invalid_entries(), 0, "{order:?}");
+
+        assert_eq!(ifd.u64s(src, 0x0001).unwrap(), Some(vec![1 << 40]));
+        assert_eq!(ifd.u64s(src, 0x0002).unwrap(), Some(vec![1, u64::MAX, 3]));
+        assert_eq!(ifd.u64s(src, 0x0003).unwrap(), Some(vec![4, 5]));
+        assert_eq!(ifd.u64s(src, 0x0004).unwrap(), Some(vec![6, 7, 8, 9]));
+        assert_eq!(ifd.u64s(src, 0x0005).unwrap(), None, "a signed number");
+        assert_eq!(ifd.u64s(src, 0x0006).unwrap(), Some(vec![11]));
+        // A number that is no offset has no type of 64 bits.
+        assert_eq!(ifd.u32s(src, 0x0001).unwrap(), None);
+        assert_eq!(ifd.u32s(src, 0x0004).unwrap(), Some(vec![6, 7, 8, 9]));
+
+        // One LONG8 is held in its entry, and so is a fraction.
+        let long8 = held_rule::<[u64; 1]>(0x0001, only(FieldType::Long8));
+        assert_eq!(ifd.held(long8), Some([1 << 40]));
+        let fraction_rule = rule::<[Rational; 1]>(0x0007, only(FieldType::Rational));
+        assert_eq!(ifd.get(src, fraction_rule).unwrap(), Some([fraction(1, 3)]));
+        let first = rule::<First<u64>>(0x0002, only(FieldType::Long8));
+        assert_eq!(ifd.get(src, first).unwrap(), Some(1));
+
+        // Eight bytes lie in the entry, and nine do not.
+        assert_eq!(ifd.entry(0x0008).unwrap().byte_range(), None);
+        assert!(ifd.entry(0x0009).unwrap().byte_range().is_some());
+        assert_eq!(
+            ifd.head(src, 0x0008, 6).unwrap(),
+            Some(vec![1, 2, 3, 4, 5, 6])
+        );
+        assert_eq!(ifd.part(src, 0x0008, 5, 3).unwrap(), Some(vec![6, 7, 8]));
+        assert_eq!(ifd.part(src, 0x0009, 5, 4).unwrap(), Some(vec![6, 7, 8, 9]));
+    }
+}
+
+#[test]
+fn an_entry_of_the_64_bit_form_that_cannot_be_read_is_skipped() {
+    for order in ORDERS {
+        let mut builder = TiffBuilder::big(order);
+        let ifd = builder.ifd();
+        builder
+            // Eight times the count passes 64 bits, and comes to 8.
+            .raw8(ifd, 0x0001, 16, (1 << 61) + 1, RawValue::Offset8(16))
+            // A length past the file, whose low 32 bits are 1.
+            .raw8(ifd, 0x0002, BYTE, (1 << 32) + 1, RawValue::Offset8(16))
+            // An offset past the file, whose low 32 bits are 16.
+            .raw8(ifd, 0x0003, BYTE, 9, RawValue::Offset8((1 << 32) + 16))
+            .raw8(ifd, 0x0004, BYTE, 9, RawValue::Offset8(u64::MAX))
+            .raw8(ifd, 0x0005, 19, 1, RawValue::Inline8([0; 8]))
+            .raw8(ifd, 0x0006, BYTE, 9, RawValue::Offset8(16));
+        let built = builder.build();
+        let (_, parsed) = read_big(order, &built, ifd, &Limits::default());
+        let (ifd, _) = parsed.unwrap();
+        assert_eq!(ifd.tags().collect::<Vec<_>>(), [0x0006], "{order:?}");
+        assert_eq!(ifd.invalid_entries(), 5, "{order:?}");
+        assert!(ifd.has_only_invalid(0x0004));
+    }
+}
+
+#[test]
+fn the_entry_count_of_the_64_bit_form_is_limited() {
+    for order in ORDERS {
+        let mut builder = TiffBuilder::big(order);
+        let ifd = builder.ifd();
+        builder.short(ifd, 0x0001, &[1]).short(ifd, 0x0002, &[2]);
+        let mut built = builder.build();
+        let at = built.ifd_offset(ifd);
+        let place = usize::try_from(at).unwrap();
+        let limits = Limits::default();
+        read_big(order, &built, ifd, &limits.with_max_ifd_entries(2))
+            .1
+            .unwrap();
+        let over = read_big(order, &built, ifd, &limits.with_max_ifd_entries(1)).1;
+        assert_error(over, ErrorKind::LimitExceeded, at);
+        // Counts whose low 16 and 32 bits are 2, and one that times 20 is 40 in
+        // 64 bits. Without a cap, the length of the file refuses what it can.
+        for count in [(1 << 16) + 2, (1 << 32) + 2, (1 << 62) + 2, u64::MAX] {
+            built.bytes[place..place + 8].copy_from_slice(&order.u64(count));
+            let capped = read_big(order, &built, ifd, &limits).1;
+            assert_error(capped, ErrorKind::LimitExceeded, at);
+            let kind = if count > u32::MAX.into() {
+                ErrorKind::LimitExceeded
+            } else {
+                ErrorKind::Malformed
+            };
+            let uncapped = read_big(order, &built, ifd, &Limits::unlimited()).1;
+            assert_error(uncapped, kind, at);
+        }
+        built.bytes[place..place + 8].fill(0);
+        assert_error(
+            read_big(order, &built, ifd, &limits).1,
+            ErrorKind::Malformed,
+            at,
+        );
+    }
+}
+
+#[test]
+fn an_ifd_of_the_64_bit_form_must_be_whole_but_for_its_next_pointer() {
+    for order in ORDERS {
+        let mut builder = TiffBuilder::big(order);
+        let ifd = builder.ifd();
+        builder.short(ifd, 0x0001, &[1]).next_raw8(ifd, 0x0101_0101);
+        let whole = builder.build();
+        let at = whole.ifd_offset(ifd);
+        let len = whole.bytes.len();
+        assert_eq!(len, 16 + 8 + 20 + 8);
+        let next = |len: usize| {
+            let mut built = whole.clone();
+            built.bytes.truncate(len);
+            read_big(order, &built, ifd, &Limits::default()).1
+        };
+        assert_eq!(next(len).unwrap().1, 0x0101_0101);
+        for cut in [len - 1, len - 4, len - 8] {
+            assert_eq!(next(cut).unwrap().1, 0, "{cut} {order:?}");
+        }
+        for cut in [len - 9, 16 + 8, 16 + 7, 16 + 2] {
+            assert_error(next(cut), ErrorKind::Malformed, at);
+        }
+    }
+}
+
+#[test]
+fn a_length_that_passes_32_bits_makes_an_entry_of_the_32_bit_form_invalid() {
+    // Half as many LONGs again as a file of 4 GiB holds, in a file of 16 GiB.
+    let mut entry = RawEntry {
+        tag: 0x0001,
+        code: LONG,
+        count: 0x6000_0000,
+        field: [0; 8],
+        offset: 16,
+    };
+    let block = Block::file(1 << 34);
+    assert_eq!(parse_entry(&entry, &block, Form::Bits32), None);
+    let whole = parse_entry(&entry, &block, Form::Bits64).unwrap();
+    assert_eq!(whole.value_len(), 0x1_8000_0000);
+    entry.count = 0x3FFF_FFFF;
+    let whole = parse_entry(&entry, &block, Form::Bits32).unwrap();
+    assert_eq!(whole.value_len(), 0xFFFF_FFFC);
 }

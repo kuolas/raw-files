@@ -66,8 +66,8 @@ pub(super) fn raw_data<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Resu
         return Ok(None);
     };
     let (Some(offset), Some(block)) = (
-        ifd0.block().at(data),
-        ifd0.block().at(ifd0.order().u32(pointer)),
+        ifd0.block().at(data.into()),
+        ifd0.block().at(ifd0.order().u32(pointer).into()),
     ) else {
         return Ok(None);
     };

@@ -73,7 +73,7 @@ use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
 };
 use support::built_raw::{MadeBy, RawFile, words};
-use support::dng::dng_file;
+use support::dng::{dng_file, dng_file_in};
 use support::fixtures::{
     D600_FRAME_4_JPEG, Z9_1X1, Z9_16X9_JPEG, Z9_DX, Z9_DX_JPEG, Z9_FX_JPEG, Z9_PINPOINT,
     Z9_PINPOINT_JPEG, d600_frame, read_fixture,
@@ -150,6 +150,9 @@ fn open_seeds() -> Vec<(String, Vec<u8>)> {
         ("sony-a100", "arw", |order| a100_file(order).0.bytes),
         ("nikon-z9-menu-block", "nef", z9_menu_block_file),
         ("dng", "dng", |order| dng_file(order, "SONY").bytes),
+        ("dng-64-bit", "dng", |order| {
+            dng_file_in(TiffBuilder::big(order), "SONY").bytes
+        }),
     ]);
     // A TIFF picture, laid out as the Exif standard's sample, which is
     // big-endian, so in one byte order only. Its picture is small, so that
@@ -592,7 +595,7 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
 /// with restarts and one damaged, and uncompressed with levels of its own for each
 /// sample; and of one sample a pixel. Last, the orders that no measured file has: a
 /// mosaic in fields and blocks, in tiles of lossless JPEG, and linear raw in fields
-/// and planes, uncompressed.
+/// and planes, uncompressed; and the 64-bit form of TIFF, of the first mosaic.
 fn dng_seeds() -> Vec<(String, Vec<u8>)> {
     let mut samples: Vec<u16> = (0..80).map(|i: u16| 300 + i * 641 % 3000).collect();
     let stream = |components, width| LosslessJpeg {
@@ -634,6 +637,10 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
     };
     let sound = dng(Order::Little, &samples, tiles, &stream(2, 3));
     let with_levels = sound.clone();
+    let of_64_bits = RawDng {
+        big: Some(0),
+        ..sound.clone()
+    };
     samples[7] = 20_000;
     let mut damaged = dng(Order::Little, &samples, tiles, &stream(2, 3));
     let len = damaged.pieces[2].len();
@@ -697,6 +704,7 @@ fn dng_seeds() -> Vec<(String, Vec<u8>)> {
     );
     [
         ("dng-tiles.dng", sound),
+        ("dng-64-bit.dng", of_64_bits),
         ("dng-fields-and-blocks.dng", mosaic_in_blocks),
         ("dng-fields-and-planes.dng", linear_in_planes),
         ("dng-tiles-damaged.dng", damaged),

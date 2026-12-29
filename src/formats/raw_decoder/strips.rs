@@ -11,6 +11,9 @@ use crate::containers::tiff::tags::{
 use crate::error::{Error, Result};
 use crate::io::{Source, within};
 
+/// What an error says of parts that take more bytes than the file has.
+const OVERLAP: &str = "the parts of the raw data overlap: they take more bytes than the file has";
+
 /// One strip or one tile: some of the raw data's bytes, in one piece.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Strip {
@@ -42,10 +45,10 @@ impl Strips {
     ///
     /// # Errors
     ///
-    /// - `Malformed` when either list is missing, is not of SHORTs or LONGs,
+    /// - `Malformed` when either list is missing, is not of whole numbers,
     ///   is empty or is not as long as the other, at the directory's
     ///   offset; and when a strip does not lie inside the file, at the
-    ///   strip's;
+    ///   strip's; and when they take more bytes together than a `u64` counts;
     /// - `LimitExceeded` when a list is longer than the cap on one value;
     /// - `Io` when the reader fails.
     pub(in crate::formats) fn read<R: Read + Seek>(
@@ -87,15 +90,14 @@ impl Strips {
             )));
         }
         let missing = || malformed(format!("the raw data has no list of {part}s"));
-        let offsets = ifd.u32s(src, offsets)?.ok_or_else(missing)?;
-        let lengths = ifd.u32s(src, lengths)?.ok_or_else(missing)?;
+        let offsets = ifd.u64s(src, offsets)?.ok_or_else(missing)?;
+        let lengths = ifd.u64s(src, lengths)?.ok_or_else(missing)?;
         if offsets.is_empty() {
             return Err(missing());
         }
         let mut strips = Vec::with_capacity(offsets.len());
         let mut total: u64 = 0;
         for (offset, len) in offsets.into_iter().zip(lengths) {
-            let len = u64::from(len);
             let strip = ifd
                 .block()
                 .at(offset)
@@ -107,8 +109,11 @@ impl Strips {
                     ifd.block().at(offset).unwrap_or(ifd.offset()),
                 )
             })?);
-            // At most 2^32 strips of under 2^32 bytes: the sum fits.
-            total += len;
+            // Each lies inside the file, so only parts that overlap could pass
+            // 2^64 bytes together.
+            total = total
+                .checked_add(len)
+                .ok_or_else(|| malformed(OVERLAP.to_owned()))?;
         }
         Ok(Self { strips, len: total })
     }
@@ -148,10 +153,7 @@ impl Strips {
         raw: &RawDirectory,
     ) -> Result<()> {
         if self.len > src.len() {
-            return Err(Error::malformed(
-                "the parts of the raw data overlap: they take more bytes than the file has",
-                raw.ifd.offset(),
-            ));
+            return Err(Error::malformed(OVERLAP, raw.ifd.offset()));
         }
         Ok(())
     }

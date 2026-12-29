@@ -49,7 +49,7 @@ written apart from raw-files. A small file built in code,
 converted one. [`tests/support/raw_dng.rs`](../../../tests/support/raw_dng.rs)
 builds files whose raw data is lossless JPEG of any shape or uncompressed samples
 of any depth, in strips or tiles, as a mosaic or as linear raw. It can store the
-samples in every order that the specification has.
+samples in every order that the specification has. Both can have the 64-bit form.
 
 The hashes of the samples in the rows are of what LibRaw 0.22.3 gives, run on
 each file by hand. That of 6734 is of the same samples, with those above 12 bits
@@ -65,6 +65,7 @@ alone:
 - an opcode list that ends inside an opcode;
 - rows or columns in interleaved fields, the pixels of a tile in blocks, or a plane
   for each color;
+- the 64-bit form of TIFF;
 - uncompressed samples of 9, 11, 13 or 15 bits, or rows whose bits do not fill
   whole bytes.
 

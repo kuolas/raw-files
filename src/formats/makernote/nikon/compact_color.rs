@@ -34,7 +34,7 @@ use crate::io::{ByteOrder, Source};
 const NRW: &[u8] = b"NRW ";
 
 /// How many bytes the form with no mark takes, which is all that tells it.
-const UNMARKED_LEN: u32 = 2560;
+const UNMARKED_LEN: u64 = 2560;
 
 /// The levels of the white balance as shot in the record of `ifd`, red, green
 /// and blue, read from `src`. `None` when there is no record, and for a form or a

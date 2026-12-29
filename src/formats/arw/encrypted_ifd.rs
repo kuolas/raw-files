@@ -94,7 +94,7 @@ impl EncryptedIfd {
         keystream::apply(self.key, &mut bytes);
         let block = Block::new(0, start..start + len);
         let mut decrypted = Source::new(Placed::new(start, bytes))?;
-        let ifd = ifd_in(&mut decrypted, &block, self.offset, self.order, limits)?;
+        let ifd = ifd_in(&mut decrypted, &block, start, self.order, limits)?;
         Ok(ifd
             .ok()
             .filter(|ifd| ifd.invalid_entries() == 0)

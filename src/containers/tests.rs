@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::ErrorKind;
+use crate::containers::tiff::Form;
 use crate::jpeg_builder::JpegBuilder;
 use crate::testing::{FAR, FailsFar};
 use crate::tiff_builder::{ORDERS, Order, TiffBuilder};
@@ -53,18 +54,26 @@ fn a_jpeg_file_is_read_as_its_segments() {
 fn a_tiff_file_in_either_byte_order_is_read_as_its_tree() {
     for order in ORDERS {
         match read(&tiff_file(order).build().bytes).unwrap() {
-            Structure::Tiff(tree) => assert_eq!(tree.len(), 1, "{order:?}"),
+            Structure::Tiff(tree) => {
+                assert_eq!(tree.len(), 1, "{order:?}");
+                assert_eq!(tree.form(), Form::Bits32, "{order:?}");
+            }
             Structure::Jpeg(_) => panic!("a TIFF file read as JPEG"),
         }
     }
 }
 
 #[test]
-fn a_bigtiff_file_is_refused_by_the_tiff_header() {
-    let mut builder = tiff_file(Order::Little);
-    builder.magic(43);
-    let text = unknown(&builder.build().bytes);
-    assert!(text.contains("BigTIFF"), "{text}");
+fn a_tiff_file_of_the_64_bit_form_is_read_as_its_tree() {
+    for order in ORDERS {
+        let mut builder = TiffBuilder::big(order);
+        let ifd = builder.ifd();
+        builder.short(ifd, 0x0112, &[1]);
+        match read(&builder.build().bytes).unwrap() {
+            Structure::Tiff(tree) => assert_eq!(tree.form(), Form::Bits64, "{order:?}"),
+            Structure::Jpeg(_) => panic!("a TIFF file read as JPEG"),
+        }
+    }
 }
 
 #[test]

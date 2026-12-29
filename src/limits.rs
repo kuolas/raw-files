@@ -266,11 +266,13 @@ impl Limits {
     /// file, and those a caller reads with
     /// [`CameraFile::read_value`](crate::CameraFile::read_value) or
     /// [`CameraFile::read_deciphered_value`](crate::CameraFile::read_deciphered_value).
-    /// It is the most one read takes into memory; decoding a value of
-    /// numbers holds up to twice as much again while it runs. A value of
-    /// four bytes or fewer, which its entry holds itself, is read under any
-    /// cap. A MakerNote is not read whole: raw-files reads its directory in
-    /// place, and each of that directory's values under the cap.
+    /// It is the most one read takes into memory; decoding a value of numbers
+    /// holds up to twice as much again while it runs, or four times for a
+    /// list of offsets in 16-bit numbers. A value of four bytes or fewer,
+    /// which its entry holds itself, is read under any cap, and so is one of
+    /// up to eight in the 64-bit form of TIFF. A MakerNote is not read whole:
+    /// raw-files reads its directory in place, and each of that directory's
+    /// values under the cap.
     ///
     /// A longer value costs what raw-files would have read from it:
     ///

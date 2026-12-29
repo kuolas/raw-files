@@ -209,6 +209,24 @@ pp. 4 to 5) [7]:
 - **No file writes it.** None of those 18,464 files has an entry of
   type 13.
 
+The 64-bit form of TIFF, BigTIFF, adds three. The DNG specification allows the
+form and describes the types, without a name (pp. 18 and 19) [5]. The names are
+those of the BigTIFF design [9]:
+
+| Code | Name | One value |
+|---|---|---|
+| 16 | LONG8 | a 64-bit unsigned integer |
+| 17 | SLONG8 | a 64-bit signed integer |
+| 18 | IFD8 | the 64-bit offset of another IFD |
+
+- **raw-files takes them for offsets and lengths alone**: LONG8 for where strips,
+  tiles, JPEG previews and other IFDs lie, and IFD8 for other IFDs. It reads no
+  other number from either type.
+- **They count in the 64-bit form alone.** In a file of the 32-bit form, an entry
+  of one is left out and counted, as one of an unknown type.
+- **No file writes them**, since no file measured has the form
+  ([the DNG notes](dng/container-and-metadata.md#the-64-bit-form)).
+
 ## 3. The IFD chain and the SubIFDs
 
 IFD0, the IFDs chained after it (IFD1, IFD2) and the SubIFDs that IFD0
@@ -685,7 +703,8 @@ that editing software wrote again: 0x4746, and 0x9003 in the IFD chain.
 ## Sources
 
 Documents 1 to 6 were downloaded and read on 9 November 2026,
-document 7 on 16 November 2026, and document 8 on 19 November 2026.
+document 7 on 16 November 2026, document 8 on 19 November 2026, and
+document 9 on 28 December 2026.
 
 [1] Adobe Systems, "TIFF, Revision 6.0", Final, June 3, 1992; the
     copy Adobe published. **[P]**
@@ -720,3 +739,7 @@ document 7 on 16 November 2026, and document 8 on 19 November 2026.
     October 2004,
     https://web.archive.org/web/20041023142121/http://www.libtiff.org:80/TIFFTechNote2.html.
     **[P]**
+[9] LibTIFF, "BigTIFF Design", the design of the 64-bit form after a proposal
+    by Steve Carlsen of Adobe,
+    https://libtiff.gitlab.io/libtiff/specification/bigtiff.html. Of LibTIFF,
+    this page alone was read, and not its source. **[P]**

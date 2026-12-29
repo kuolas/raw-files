@@ -104,7 +104,7 @@ const UPPER_BOUND: usize = 4;
 
 /// How many bytes of the record are read: up to the upper bound of the
 /// latest place. Every measured record holds 4,096 bytes or more.
-const HEAD: u32 = 1767 + UPPER_BOUND as u32 + 1;
+const HEAD: u64 = 1767 + UPPER_BOUND as u64 + 1;
 
 /// The place of the setting byte in a record of `version` from the body
 /// whose Model is `model`; `None` for a version [`PLACES`] does not list

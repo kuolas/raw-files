@@ -64,6 +64,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   - `Mosaic::active_area` and `Mosaic::layout` are the file's.
   - `LinearRaw` and `Monochrome` have the same but a layout, by the same rules. A
     `LinearRaw` has a level for each sample of a pixel.
+- A DNG in the 64-bit form of TIFF, BigTIFF, opens and decodes as any other
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). The specification has
+  the form for files over 4 GiB. No measured file has it, so it is checked on built
+  files alone. A BigTIFF file that is no DNG is refused, as before.
+  - `FieldType` and `Value` have the three types of the form, `Long8`, `SLong8` and
+    `Ifd8`. An entry of one is still left out in a file of the 32-bit form.
 - `tags::tiff` has a constant for each of the 118 tags that chapter 4 of the
   DNG specification defines, such as `WHITE_LEVEL`. `Entry::name` gives their
   names ([#395](https://github.com/kuolas/raw-files/issues/395)). It had four
@@ -131,6 +137,9 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ### Changed
 
+- **Breaking:** `Entry::count` and `Entry::value_len` are `u64`, where they were
+  `u32` ([#395](https://github.com/kuolas/raw-files/issues/395)). The 64-bit form
+  of TIFF counts in 64 bits.
 - **Breaking:** `ValueError::ZeroCropSide` is now `ZeroRectangleSide`, and
   `ValueError::CropOffGrid` is `RectangleOffGrid`
   ([#395](https://github.com/kuolas/raw-files/issues/395)). One rule holds the

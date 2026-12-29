@@ -5,8 +5,8 @@
 //!
 //! A reader names the types it takes as [`FieldType`]s, not as codes, so
 //! that a type cannot stand where a tag is wanted. The types are those of
-//! TIFF 6.0 (codes 1 to 12), TIFF Technical Note 1 (13) and Exif 3.0 (129,
-//! text in UTF-8).
+//! TIFF 6.0 (codes 1 to 12), TIFF Technical Note 1 (13), the 64-bit form of
+//! TIFF (16 to 18) and Exif 3.0 (129, text in UTF-8).
 //!
 //! `FieldType` is public: the raw view gives every entry's type as one,
 //! and `entries` and the crate's root re-export it from here.
@@ -19,17 +19,23 @@ use std::fmt;
 /// TIFF 6.0 defines the first twelve; [`Ifd`](Self::Ifd) is the type
 /// Adobe's PageMaker 6.0 TIFF Technical Notes define for the offsets of
 /// other directories, and [`Utf8`](Self::Utf8) is Exif's type for text in
-/// UTF-8.
+/// UTF-8. [`Long8`](Self::Long8), [`SLong8`](Self::SLong8) and
+/// [`Ifd8`](Self::Ifd8) are those that the 64-bit form of TIFF, BigTIFF, adds. Only
+/// a DNG file in that form has them: an entry of one in another file is left out,
+/// as one of an unknown type is.
 ///
 /// New variants may be added if a standard defines more types.
 ///
 /// `Display` writes the type's [`name`](Self::name) as the specification
-/// that defines it writes it, such as "SHORT", "IFD" or "UTF-8".
+/// that defines it writes it, such as "SHORT", "IFD" or "UTF-8". The DNG
+/// specification, which allows the 64-bit form, describes its three types and
+/// does not name them. Their names are those of BigTIFF's own design.
 ///
 /// # Examples
 ///
 /// An entry's type and count give the length of its value, and whether it
-/// fits in the entry itself, four bytes, or lies elsewhere in the file:
+/// fits in the entry itself, which holds four bytes, or eight in the 64-bit form
+/// of TIFF, or lies elsewhere in the file:
 ///
 /// ```
 /// use raw_files::FieldType;
@@ -73,13 +79,20 @@ pub enum FieldType {
     /// the SubIFDs tag: "otherwise identical to LONG, but is only used to
     /// point to other valid IFDs".
     Ifd,
+    /// LONG8, code 16: 64-bit unsigned integers.
+    Long8,
+    /// SLONG8, code 17: 64-bit signed integers.
+    SLong8,
+    /// IFD8, code 18: the offsets of directories, as 64-bit unsigned integers.
+    Ifd8,
     /// UTF-8, code 129: text in UTF-8, ending in a NUL, with no byte order
     /// mark; its count is in bytes, not characters.
     Utf8,
 }
 
 impl FieldType {
-    /// The type that an entry's type code `code` names: 1 to 13, or 129.
+    /// The type that an entry's type code `code` names: 1 to 13, 16 to 18,
+    /// or 129.
     /// `None` for any other code, which raw-files cannot read.
     /// [`to_code`](Self::to_code) gives a type's code back.
     ///
@@ -108,6 +121,9 @@ impl FieldType {
             11 => Self::Float,
             12 => Self::Double,
             13 => Self::Ifd,
+            16 => Self::Long8,
+            17 => Self::SLong8,
+            18 => Self::Ifd8,
             129 => Self::Utf8,
             _ => return None,
         })
@@ -140,6 +156,9 @@ impl FieldType {
             Self::Float => 11,
             Self::Double => 12,
             Self::Ifd => 13,
+            Self::Long8 => 16,
+            Self::SLong8 => 17,
+            Self::Ifd8 => 18,
             Self::Utf8 => 129,
         }
     }
@@ -151,8 +170,18 @@ impl FieldType {
             Self::Byte | Self::Ascii | Self::SByte | Self::Undefined | Self::Utf8 => 1,
             Self::Short | Self::SShort => 2,
             Self::Long | Self::SLong | Self::Float | Self::Ifd => 4,
-            Self::Rational | Self::SRational | Self::Double => 8,
+            Self::Rational
+            | Self::SRational
+            | Self::Double
+            | Self::Long8
+            | Self::SLong8
+            | Self::Ifd8 => 8,
         }
+    }
+
+    /// Whether only the 64-bit form of TIFF has the type.
+    pub(crate) const fn is_64_bit(self) -> bool {
+        matches!(self, Self::Long8 | Self::SLong8 | Self::Ifd8)
     }
 
     /// The type's name as the specification that defines it writes it, for
@@ -183,6 +212,9 @@ impl FieldType {
             Self::Float => "FLOAT",
             Self::Double => "DOUBLE",
             Self::Ifd => "IFD",
+            Self::Long8 => "LONG8",
+            Self::SLong8 => "SLONG8",
+            Self::Ifd8 => "IFD8",
             Self::Utf8 => "UTF-8",
         }
     }

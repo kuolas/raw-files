@@ -371,7 +371,7 @@ impl<'a> MakerNoteBlock<'a> {
             return Ok(Err(ErrorKind::Malformed));
         };
         let block = Block::new(base, self.range.clone());
-        ifd_in(src, &block, offset, self.order(), limits)
+        ifd_in(src, &block, offset.into(), self.order(), limits)
     }
 
     /// The MakerNote IFD `skip` bytes into the block, as [`ifd_at`]

@@ -47,6 +47,7 @@ fn reads_both_byte_orders() {
             header,
             Header {
                 order: expected,
+                form: Form::Bits32,
                 ifd0: 0x0102_0304
             }
         );
@@ -73,6 +74,7 @@ fn reads_a_header_at_an_offset_in_both_byte_orders() {
             header,
             Header {
                 order: expected,
+                form: Form::Bits32,
                 ifd0: 0x0102_0304
             },
             "{order:?}"
@@ -124,13 +126,16 @@ fn ifd0_is_where_the_header_says() {
     for order in ORDERS {
         let (mut builder, ifd) = one_ifd(order);
         let built = builder.build();
-        let ifd0 = u32::try_from(built.ifd_offset(ifd)).unwrap();
+        let ifd0 = built.ifd_offset(ifd);
         assert_eq!(parse(&built.bytes).unwrap().ifd0, ifd0);
 
         // Not validated here: zero and past the end come back as they are.
         for offset in [0, u32::MAX] {
             builder.ifd0_offset(Some(offset));
-            assert_eq!(parse(&builder.build().bytes).unwrap().ifd0, offset);
+            assert_eq!(
+                parse(&builder.build().bytes).unwrap().ifd0,
+                u64::from(offset)
+            );
         }
     }
 }
@@ -155,13 +160,67 @@ fn a_magic_other_than_42_is_not_a_tiff_file() {
     }
 }
 
+/// The file of [`one_ifd`] in the 64-bit form.
+fn one_big_ifd(order: Order) -> TiffBuilder {
+    let mut builder = TiffBuilder::big(order);
+    let ifd = builder.ifd();
+    builder.short(ifd, 0x0112, &[1]);
+    builder
+}
+
+/// The header of a whole file, of either form.
+fn parse_file(bytes: &[u8]) -> Result<Header> {
+    let mut src = Source::new(Cursor::new(bytes)).unwrap();
+    let block = Block::file(src.len());
+    parse_file_header(&mut src, &block)
+}
+
 #[test]
-fn bigtiff_is_not_a_tiff_file() {
+fn a_structure_inside_a_file_has_no_64_bit_form() {
     for order in ORDERS {
-        let (mut builder, _) = one_ifd(order);
-        builder.magic(43);
-        let err = assert_unknown_format(&builder.build().bytes);
+        let err = assert_unknown_format(&one_big_ifd(order).build().bytes);
         assert!(err.to_string().contains("BigTIFF"), "{err}");
+    }
+}
+
+#[test]
+fn a_files_own_header_has_either_form() {
+    for (order, expected) in [
+        (Order::Little, ByteOrder::Little),
+        (Order::Big, ByteOrder::Big),
+    ] {
+        // Eight bytes that all differ, so that another order or width shows.
+        let mut builder = one_big_ifd(order);
+        builder.ifd0_offset8(0x0102_0304_0506_0708);
+        assert_eq!(
+            parse_file(&builder.build().bytes).unwrap(),
+            Header {
+                order: expected,
+                form: Form::Bits64,
+                ifd0: 0x0102_0304_0506_0708
+            }
+        );
+        let small = one_ifd(order).0.build().bytes;
+        assert_eq!(parse_file(&small).unwrap(), parse(&small).unwrap());
+    }
+}
+
+#[test]
+fn a_64_bit_header_says_that_offsets_take_eight_bytes() {
+    for order in ORDERS {
+        for numbers in [[4, 0], [16, 0], [0, 8], [8, 1], [0x0800, 0]] {
+            let mut builder = one_big_ifd(order);
+            builder.offset_size(numbers);
+            let err = parse_file(&builder.build().bytes).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{numbers:?} {err}");
+        }
+        // Its 16 bytes are enough, and must all be there.
+        let built = one_big_ifd(order).build();
+        for len in 0..16 {
+            let err = parse_file(&built.truncated(len)).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::UnknownFormat, "{len} {err}");
+        }
+        parse_file(&built.truncated(16)).unwrap();
     }
 }
 

@@ -171,7 +171,7 @@ fn deciphered<R: Read + Seek>(
     tag: u16,
     len: usize,
 ) -> Result<Option<Vec<u8>>> {
-    let len = u32::try_from(len).expect("a record's head is short");
+    let len = u64::try_from(len).expect("a record's head is short");
     let Some(mut record) = ifd.head(src, tag, len)? else {
         return Ok(None);
     };

@@ -9,7 +9,8 @@ me, Alvaro Kuolas, who maintains raw-files, as
 [`tests/fixtures/README.md`](../../tests/fixtures/README.md) says.
 
 - `tiff_walk/` seeds the `tiff_walk` target with the test fixtures of the
-  TIFF reader, three layouts in both byte orders.
+  TIFF reader, three layouts in both byte orders and in both forms of TIFF,
+  the 32-bit one and the 64-bit one.
 - `jpeg_probe/` seeds the `jpeg_probe` target with stub JPEG streams: a
   baseline, a progressive and a lossless frame header, application segments
   before the frame header, and a frame header straight after SOI, as in a
@@ -64,6 +65,8 @@ me, Alvaro Kuolas, who maintains raw-files, as
     [`tests/support/dng.rs`](../../tests/support/dng.rs), with previews as
     pixels and as JPEG beside its raw data and an enhanced image. The raw
     data is a stream of lossless JPEG, whose header opening the file reads.
+    `dng-64-bit-le.dng` and `dng-64-bit-be.dng` are the same in the 64-bit form
+    of TIFF.
 
   Beside them are six real files committed in
   [`tests/fixtures/`](../../tests/fixtures/README.md), copied as they
@@ -167,6 +170,8 @@ me, Alvaro Kuolas, who maintains raw-files, as
   - two that store their samples in another order than rows, from the same place: a
     mosaic in interleaved fields and blocks, and linear raw in interleaved fields
     with a plane for each color;
+  - one in the 64-bit form of TIFF, from the same place: the first of the
+    mosaics as lossless JPEG;
   - three of 14-bit words with what develops them, so that the readers of
     the levels and the gains are reached: a Nikon file with a black level
     and an encrypted ColorBalance, one with WB_RBLevels, and a Sony file

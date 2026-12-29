@@ -27,7 +27,7 @@ const CHARACTERS: usize = 80;
 /// | Type | Form |
 /// |---|---|
 /// | ASCII, UTF-8 | the text as [`Value::to_text`] cleans it, each control character as [`char::escape_debug`] writes it, such as `\n`; nothing when it cleans to nothing |
-/// | BYTE, SBYTE, SHORT, SSHORT, LONG, SLONG, IFD | each number in decimal |
+/// | BYTE, SBYTE, SHORT, SSHORT, LONG, SLONG, IFD, LONG8, SLONG8, IFD8 | each number in decimal |
 /// | FLOAT, DOUBLE | each number as Rust's `{}` writes it |
 /// | RATIONAL, SRATIONAL | each fraction as its own `Display` writes it, such as `28/10` |
 /// | UNDEFINED | each byte as two lowercase hexadecimal digits |
@@ -84,6 +84,8 @@ impl fmt::Display for ValueDisplay<'_> {
             Value::Short(v) => numbers(f, v, values),
             Value::SShort(v) => numbers(f, v, values),
             Value::Long(v) | Value::Ifd(v) => numbers(f, v, values),
+            Value::Long8(v) | Value::Ifd8(v) => numbers(f, v, values),
+            Value::SLong8(v) => numbers(f, v, values),
             Value::SLong(v) => numbers(f, v, values),
             Value::Float(v) => numbers(f, v, values),
             Value::Double(v) => numbers(f, v, values),

@@ -36,6 +36,11 @@
 //! IFD tried after the chain can neither take an IFD's place in it nor
 //! move a preview.
 //!
+//! [`walk_file`] walks a file's own structure, whose header may be that of the
+//! 64-bit form of TIFF ([`Form`]): every offset and count is then of 64 bits, and
+//! the tree says so ([`Tree::form`]). [`walk`] walks a structure inside a file,
+//! such as a JPEG file's Exif segment, which has the 32-bit form.
+//!
 //! The walk reads inside a [`Block`]: every link counts from its base, and
 //! an IFD outside its bounds is treated as one outside the file.
 //!
@@ -67,10 +72,10 @@
 //! - an IFD that cannot be parsed, one outside the bounds among them, ends
 //!   the chain if it is a chain IFD, and is left out otherwise;
 //! - a link whose value cannot be read is not followed. The Exif, GPS and
-//!   Interoperability IFD tags are read only as one SHORT, LONG or IFD
-//!   ([`rules`]): a tag of another type or count is not read, and is such
+//!   Interoperability IFD tags are read only as one SHORT, LONG, IFD, LONG8
+//!   or IFD8 ([`rules`]): a tag of another type or count is not read, and is such
 //!   a link;
-//! - a link into the 8-byte header, where no IFD can start, or one whose
+//! - a link into the header, where no IFD can start, or one whose
 //!   position would pass the largest offset, is not tried, and a chain
 //!   that reaches it ends;
 //! - a SubIFD must also be wholly sound, with every entry of a known type
@@ -100,9 +105,9 @@ use std::io::{Read, Seek};
 use std::mem;
 use std::vec;
 
-use super::header::HEADER_LEN;
+use super::header::{Header, parse_file_header};
 use super::tags::SUB_IFDS;
-use super::{Block, Held, Ifd, parse_header, parse_ifd};
+use super::{Block, Form, Held, Ifd, parse_header, parse_ifd};
 use crate::error::{Error, ErrorKind, Result, damage_kind};
 use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
@@ -125,7 +130,7 @@ pub(crate) enum Link {
         parent: usize,
         /// The position of this IFD's offset in the parent's SubIFDs array,
         /// from 0.
-        index: u32,
+        index: usize,
     },
     /// IFD0's Exif IFD, through its Exif IFD tag (0x8769).
     Exif,
@@ -190,6 +195,8 @@ pub(crate) struct Skipped {
 /// 5. the Exif IFD's Interoperability IFD, then IFD0's GPS IFD.
 #[derive(Clone, Debug)]
 pub(crate) struct Tree {
+    /// How wide the structure's offsets and counts are.
+    form: Form,
     /// Never empty: IFD0 is always the first.
     ifds: Vec<(Link, Ifd)>,
     /// The position in `ifds` of the IFD that IFD0's GPS IFD tag leads to,
@@ -208,6 +215,11 @@ pub(crate) struct Tree {
 // leads to; only the tests read the number of IFDs or an IFD by its
 // position.
 impl Tree {
+    /// How wide the structure's offsets and counts are, as its header says.
+    pub(crate) fn form(&self) -> Form {
+        self.form
+    }
+
     /// IFD0, the IFD the header points to.
     pub(crate) fn ifd0(&self) -> &Ifd {
         // `walk` returns a tree only once IFD0 is in it.
@@ -278,10 +290,10 @@ impl Tree {
     }
 }
 
-/// Walks the IFDs of the TIFF structure in `src` that `block` holds, from
-/// its header at the block's base. The [module documentation](self) says
-/// which links it follows and what it leaves out, and [`Tree`] gives the
-/// order of the IFDs.
+/// Walks the IFDs of the TIFF structure inside the file in `src` that `block`
+/// holds, from its header at the block's base, which is that of the 32-bit
+/// form. The [module documentation](self) says which links it follows and
+/// what it leaves out, and [`Tree`] gives the order of the IFDs.
 ///
 /// # Errors
 ///
@@ -306,19 +318,44 @@ pub(crate) fn walk<R: Read + Seek>(
     limits: &Limits,
 ) -> Result<Tree> {
     let header = parse_header(src, block)?;
+    walk_from(src, block, header, limits)
+}
+
+/// Walks the IFDs of the TIFF structure of the file in `src` itself, from its
+/// header at byte 0, as [`walk`] does. The structure may have either form, which
+/// [`Tree::form`] gives.
+///
+/// # Errors
+///
+/// As for [`walk`], but for the header, which is [`parse_file_header`]'s.
+pub(crate) fn walk_file<R: Read + Seek>(src: &mut Source<R>, limits: &Limits) -> Result<Tree> {
+    let block = Block::file(src.len());
+    let header = parse_file_header(src, &block)?;
+    walk_from(src, &block, header, limits)
+}
+
+/// [`walk`], once `header`, the structure's, has been read.
+fn walk_from<R: Read + Seek>(
+    src: &mut Source<R>,
+    block: &Block,
+    header: Header,
+    limits: &Limits,
+) -> Result<Tree> {
+    let form = header.form;
     let Some(at) = block.at(header.ifd0) else {
         return Err(Error::malformed(
             "IFD0 lies past the largest offset",
             block.base(),
         ));
     };
-    if u64::from(header.ifd0) < HEADER_LEN {
+    if header.ifd0 < form.header_len() {
         return Err(Error::malformed("IFD0 lies inside the TIFF header", at));
     }
     let mut walker = Walker {
         src,
         block,
         order: header.order,
+        form,
         limits,
         visited: BTreeMap::new(),
         attempts: 0,
@@ -331,7 +368,7 @@ pub(crate) fn walk<R: Read + Seek>(
 
     // IFD0 is the one IFD whose failure is the walk's.
     walker.claim(at)?;
-    let (ifd0, mut next) = parse_ifd(walker.src, block, at, header.order, limits)?;
+    let (ifd0, mut next) = parse_ifd(walker.src, block, at, header.order, form, limits)?;
     walker.place(Link::Ifd0, ifd0)?;
 
     if let Some(link) = walker.pointer(0, rules::EXIF_IFD)? {
@@ -413,6 +450,7 @@ pub(crate) fn walk<R: Read + Seek>(
     (walker.skipped).retain(|skipped| skipped.offset.is_none_or(|at| !positions.contains_key(&at)));
 
     Ok(Tree {
+        form,
         ifds: walker.ifds,
         gps,
         interop,
@@ -424,21 +462,27 @@ pub(crate) fn walk<R: Read + Seek>(
 /// Exif IFD and GPS IFD tags, and the Exif IFD's Interoperability IFD tag.
 /// [`Ifd::held`] reads them. The SubIFDs tag, an array, is read whole.
 ///
-/// Exif gives each pointer as one LONG (section 4.6.3). Each is read as
-/// one value of type SHORT, LONG or IFD: TIFF 6.0 asks a reader to accept
-/// a SHORT for any unsigned integer, and IFD is a LONG that points to an
-/// IFD (Adobe's TIFF notes). The notes record the shapes measured
-/// (`docs/formats/tag-names.md`, section 2).
+/// Exif gives each pointer as one LONG (section 4.6.3). Each is read as one
+/// value of type SHORT, LONG or IFD: TIFF 6.0 asks a reader to accept a SHORT
+/// for any unsigned integer, and IFD is a LONG that points to an IFD (Adobe's
+/// TIFF notes). LONG8 and IFD8 are the same in the 64-bit form. The notes
+/// record the shapes measured (`docs/formats/tag-names.md`, section 2).
 mod rules {
     use super::super::tags;
     use super::super::{FieldType, Held};
 
-    /// One offset: a SHORT, a LONG, or an IFD.
-    const POINTER: &[FieldType] = &[FieldType::Short, FieldType::Long, FieldType::Ifd];
+    /// One offset: a SHORT, a LONG, an IFD, a LONG8 or an IFD8.
+    const POINTER: &[FieldType] = &[
+        FieldType::Short,
+        FieldType::Long,
+        FieldType::Ifd,
+        FieldType::Long8,
+        FieldType::Ifd8,
+    ];
 
-    pub(super) const EXIF_IFD: Held<[u32; 1]> = Held::new(tags::EXIF_IFD, POINTER);
-    pub(super) const GPS_IFD: Held<[u32; 1]> = Held::new(tags::GPS_IFD, POINTER);
-    pub(super) const INTEROP_IFD: Held<[u32; 1]> = Held::new(tags::INTEROP_IFD, POINTER);
+    pub(super) const EXIF_IFD: Held<[u64; 1]> = Held::new(tags::EXIF_IFD, POINTER);
+    pub(super) const GPS_IFD: Held<[u64; 1]> = Held::new(tags::GPS_IFD, POINTER);
+    pub(super) const INTEROP_IFD: Held<[u64; 1]> = Held::new(tags::INTEROP_IFD, POINTER);
 }
 
 /// The state of one walk.
@@ -447,6 +491,7 @@ struct Walker<'a, R> {
     /// The block the structure is read in: every link counts from its base.
     block: &'a Block,
     order: ByteOrder,
+    form: Form,
     limits: &'a Limits,
     /// The position in the file of every IFD the walk has tried to parse,
     /// whether or not it could. With it, the next-IFD pointer read there
@@ -461,7 +506,7 @@ struct Walker<'a, R> {
     /// - for the GPS and Interoperability IFDs, tried once the chain has
     ///   ended;
     /// - once the chain has gone on from the IFD.
-    visited: BTreeMap<u64, u32>,
+    visited: BTreeMap<u64, u64>,
     /// How many IFDs the walk has tried to parse, the size of `visited`,
     /// and how many links it has listed without trying them: at least the
     /// sizes of `ifds` and `skipped` together, and at most
@@ -498,7 +543,7 @@ struct Children {
     depth: u32,
     /// The children's offsets, as written, from the base, each with its
     /// position in the parent's SubIFDs array.
-    offsets: std::iter::Zip<vec::IntoIter<u32>, std::ops::RangeFrom<u32>>,
+    offsets: std::iter::Enumerate<vec::IntoIter<u64>>,
 }
 
 impl<R: Read + Seek> Walker<'_, R> {
@@ -515,7 +560,7 @@ impl<R: Read + Seek> Walker<'_, R> {
     /// # Errors
     ///
     /// As for [`skip`](Self::skip).
-    fn target(&mut self, link: u32, origin: Origin) -> Result<Option<u64>> {
+    fn target(&mut self, link: u64, origin: Origin) -> Result<Option<u64>> {
         match self.position_of(link) {
             Ok(at) => Ok(Some(at)),
             Err(at) => {
@@ -536,7 +581,7 @@ impl<R: Read + Seek> Walker<'_, R> {
     /// # Errors
     ///
     /// As for [`skip`](Self::skip).
-    fn pointer(&mut self, parent: usize, rule: Held<[u32; 1]>) -> Result<Option<u32>> {
+    fn pointer(&mut self, parent: usize, rule: Held<[u64; 1]>) -> Result<Option<u64>> {
         let Some((_, ifd)) = self.ifds.get(parent) else {
             return Ok(None);
         };
@@ -556,9 +601,9 @@ impl<R: Read + Seek> Walker<'_, R> {
     /// The position in the file a link as written leads to, if an IFD can
     /// start there; otherwise, in the error, the position inside the header
     /// it leads to, or `None` past the largest offset.
-    fn position_of(&self, link: u32) -> std::result::Result<u64, Option<u64>> {
+    fn position_of(&self, link: u64) -> std::result::Result<u64, Option<u64>> {
         match self.block.at(link) {
-            Some(at) if u64::from(link) >= HEADER_LEN => Ok(at),
+            Some(at) if link >= self.form.header_len() => Ok(at),
             at => Err(at),
         }
     }
@@ -666,11 +711,18 @@ impl<R: Read + Seek> Walker<'_, R> {
     /// # Errors
     ///
     /// As for [`claim`](Self::claim); `Io` if the reader fails.
-    fn candidate(&mut self, at: u64, origin: Origin) -> Result<Option<(Ifd, u32)>> {
+    fn candidate(&mut self, at: u64, origin: Origin) -> Result<Option<(Ifd, u64)>> {
         if !self.claim(at)? {
             return Ok(None);
         }
-        match damage_kind(parse_ifd(self.src, self.block, at, self.order, self.limits))? {
+        match damage_kind(parse_ifd(
+            self.src,
+            self.block,
+            at,
+            self.order,
+            self.form,
+            self.limits,
+        ))? {
             Ok(found) => Ok(Some(found)),
             Err(kind) => {
                 self.record(origin, Some(at), kind);
@@ -689,7 +741,7 @@ impl<R: Read + Seek> Walker<'_, R> {
     /// # Errors
     ///
     /// As for [`candidate`](Self::candidate) and [`target`](Self::target).
-    fn last(&mut self, offset: Option<u32>, link: Link, origin: Origin) -> Result<Option<usize>> {
+    fn last(&mut self, offset: Option<u64>, link: Link, origin: Origin) -> Result<Option<usize>> {
         let Some(offset) = offset else {
             return Ok(None);
         };
@@ -722,7 +774,7 @@ impl<R: Read + Seek> Walker<'_, R> {
         // One element per IFD on the path from `ifd` down to the IFD being
         // tried, so the depth cap bounds the stack.
         while let Some(children) = stack.last_mut() {
-            let Some((offset, index)) = children.offsets.next() else {
+            let Some((index, offset)) = children.offsets.next() else {
                 stack.pop();
                 continue;
             };
@@ -772,7 +824,7 @@ impl<R: Read + Seek> Walker<'_, R> {
             parent,
             tag: Some(SUB_IFDS),
         };
-        let offsets = match damage_kind(ifd.u32s(self.src, SUB_IFDS))? {
+        let offsets = match damage_kind(ifd.u64s(self.src, SUB_IFDS))? {
             Ok(offsets) => offsets,
             Err(kind) => {
                 self.skip(origin, None, kind)?;
@@ -793,10 +845,7 @@ impl<R: Read + Seek> Walker<'_, R> {
             parent,
             // Below the cap, which is a `u32`: this cannot overflow.
             depth: depth + 1,
-            // A value's length is a `u32`, so the array holds fewer than
-            // 2^31 offsets, even as SHORTs of two bytes each, whatever the
-            // cap on one value. The positions cannot run out.
-            offsets: offsets.into_iter().zip(0..),
+            offsets: offsets.into_iter().enumerate(),
         }))
     }
 }

@@ -18,7 +18,7 @@ use std::io::{Cursor, Read, Seek};
 
 use crate::containers::jpeg::{mpf, probe, segments};
 use crate::containers::photoshop;
-use crate::containers::tiff::{Block, FieldType, First, Held, Rule, Text, Tree, walk};
+use crate::containers::tiff::{FieldType, First, Held, Ifd, Rule, Text, Tree, walk, walk_file};
 use crate::datetime::DateTime;
 use crate::entries::{Entries, Entry, Value};
 use crate::formats::dng::opcode_lists;
@@ -673,9 +673,9 @@ pub fn lossless_jpeg(data: &[u8]) {
     assert!(count <= height && last <= data.len() as u64);
 }
 
-/// Reads `data` as a TIFF file: the walk with the default limits, header
-/// first, then every value of every IFD the walk found, through each
-/// accessor.
+/// Reads `data` as a TIFF file of either form: the walk with the default
+/// limits, header first, then every value of every IFD the walk found,
+/// through each accessor.
 ///
 /// Whatever `data` holds, this must return, never panic, and do so in
 /// bounded time and memory. What it reads is thrown away: an error is an
@@ -684,9 +684,8 @@ pub fn tiff_walk(data: &[u8]) {
     let Ok(mut src) = Source::new(Cursor::new(data)) else {
         return;
     };
-    let block = Block::file(src.len());
     let limits = Limits::default();
-    let Ok(tree) = walk(&mut src, &block, &limits) else {
+    let Ok(tree) = walk_file(&mut src, &limits) else {
         return;
     };
     // The tree and the links it lists keep to the total cap together.
@@ -709,6 +708,7 @@ pub fn tiff_walk(data: &[u8]) {
 /// value under the default cap.
 fn read_values<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) {
     const NUMBERS: &[FieldType] = &[FieldType::Short, FieldType::Long, FieldType::Ifd];
+    const OFFSETS: &[FieldType] = Ifd::U64S_TYPES;
     const SSHORT: &[FieldType] = &[FieldType::SShort];
     const SLONG: &[FieldType] = &[FieldType::SLong];
     const RATIONAL: &[FieldType] = &[FieldType::Rational];
@@ -724,6 +724,9 @@ fn read_values<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) {
             let _ = ifd.get(src, Rule::<First<u32>>::new(tag, NUMBERS));
             let _ = ifd.get(src, Rule::<[u32; 4]>::new(tag, NUMBERS));
             let _ = ifd.held(Held::<[u32; 1]>::new(tag, NUMBERS));
+            let _ = ifd.get(src, Rule::<Vec<u64>>::new(tag, OFFSETS));
+            let _ = ifd.get(src, Rule::<First<u64>>::new(tag, OFFSETS));
+            let _ = ifd.held(Held::<[u64; 1]>::new(tag, OFFSETS));
             let _ = ifd.get(src, Rule::<Vec<i16>>::new(tag, SSHORT));
             let _ = ifd.get(src, Rule::<First<i16>>::new(tag, SSHORT));
             let _ = ifd.held(Held::<[i16; 2]>::new(tag, SSHORT));
@@ -743,6 +746,7 @@ fn read_values<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) {
             let _ = ifd.get(src, Rule::<Text>::new(tag, TEXT));
 
             let _ = ifd.u32s(src, tag);
+            let _ = ifd.u64s(src, tag);
             let _ = ifd.u32(src, tag);
             let _ = ifd.text_bytes(src, tag);
         }

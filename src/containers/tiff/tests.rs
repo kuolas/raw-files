@@ -4,15 +4,16 @@
 //! code of the reader itself.
 //!
 //! A RAW parser meets truncated and corrupted files as a matter of course,
-//! and must answer each with a result, never a panic (ADR008). The tests
-//! here hold the reader to that on a few small files built in code, in both
-//! byte orders: they cut each file at every length, overwrite each byte in
-//! turn with 0x00, 0xFF and its complement, and set the fields that steer
-//! the reader (the offset of IFD0, the entry counts, each entry's tag, type,
-//! count and value field, the next-IFD pointers) to extreme values. Each
-//! damaged file is read as a caller would read it: the header, the walk,
-//! then every value of every IFD the walk found. Tests run with debug
-//! assertions, so an arithmetic overflow panics too, and is caught.
+//! and must answer each with a result, never a panic (ADR008). The tests here
+//! hold the reader to that on a few small files built in code, in both byte
+//! orders and in both forms of TIFF: they cut each file at every length,
+//! overwrite each byte in turn with 0x00, 0xFF and its complement, and set
+//! the fields that steer the reader (the offset of IFD0, the entry counts,
+//! each entry's tag, type, count and value field, the next-IFD pointers) to
+//! extreme values. Each damaged file is read as a caller would read it: the
+//! header, the walk, then every value of every IFD the walk found. Tests run
+//! with debug assertions, so an arithmetic overflow panics too, and is
+//! caught.
 //!
 //! Reading a damaged file may fail; when it does not, what it returns must
 //! still keep the promises of the reader: no more IFDs than
@@ -25,7 +26,7 @@
 //!
 //! The fixtures also seed the fuzzer. A fuzzer finds a valid header only by
 //! luck, and from an empty corpus it never builds a big-endian one, so the
-//! fuzz target starts from the six fixtures, committed as files in
+//! fuzz target starts from the twelve fixtures, committed as files in
 //! `fuzz/seeds/tiff_walk/`. [`seeds`] lists them; the ignored test
 //! `write_fuzz_seeds` regenerates the files after a fixture changes
 //! (`cargo test write_fuzz_seeds -- --ignored`), and
@@ -42,8 +43,8 @@ use std::io::Cursor;
 use std::panic;
 use std::path::{Path, PathBuf};
 
-use super::walk::{Link, Tree, walk};
-use super::{Block, FieldType, First, Held, Rule, Text};
+use super::walk::{Link, Tree, walk_file};
+use super::{FieldType, First, Form, Held, Rule, Text};
 use crate::error::{Error, Result};
 use crate::io::Source;
 use crate::limits::Limits;
@@ -64,13 +65,14 @@ const DATE_TIME_ORIGINAL: u16 = 0x9003;
 
 /// The longest fixture, in bytes: each sweep reads every fixture a few
 /// times per byte, and this keeps them fast.
-const MAX_FIXTURE_LEN: usize = 400;
+const MAX_FIXTURE_LEN: usize = 800;
 
 /// A small valid file to damage, and the IFDs a walk of it finds.
 struct Fixture {
     /// What the file is, for failure messages.
     name: String,
     order: Order,
+    form: Form,
     built: Built,
     /// Every IFD the builder wrote. The walk finds each of them.
     ifds: Vec<IfdId>,
@@ -79,9 +81,15 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(name: &str, order: Order, builder: &TiffBuilder, ifds: Vec<IfdId>, depth: u32) -> Self {
+    fn new(
+        name: &str,
+        (order, form): (Order, Form),
+        builder: &TiffBuilder,
+        ifds: Vec<IfdId>,
+        depth: u32,
+    ) -> Self {
         let built = builder.build();
-        let name = format!("{name} ({order:?})");
+        let name = format!("{name} ({order:?}, {form:?})");
         assert!(
             built.bytes.len() <= MAX_FIXTURE_LEN,
             "{name} is {} bytes long",
@@ -90,6 +98,7 @@ impl Fixture {
         Self {
             name,
             order,
+            form,
             built,
             ifds,
             depth,
@@ -116,16 +125,32 @@ impl Fixture {
     fn entry_counts(&self) -> Vec<u16> {
         self.ifd_offsets()
             .into_iter()
-            .map(|at| u16_at(self.bytes(), self.order, usize::try_from(at).unwrap()))
+            .map(|at| {
+                let at = usize::try_from(at).unwrap();
+                // The low 16 bits of the count, whichever its width.
+                let at = match (self.form, self.order) {
+                    (Form::Bits64, Order::Big) => at + 6,
+                    _ => at,
+                };
+                u16_at(self.bytes(), self.order, at)
+            })
             .collect()
+    }
+}
+
+/// A builder of a file in byte order `order` and of the form `form`.
+fn builder((order, form): (Order, Form)) -> TiffBuilder {
+    match form {
+        Form::Bits32 => TiffBuilder::new(order),
+        Form::Bits64 => TiffBuilder::big(order),
     }
 }
 
 /// IFD0 alone, as a thumbnail IFD looks: Make and Model, out of line;
 /// Orientation, inline; and a JPEG of a few bytes, through its offset and
 /// length.
-fn small(order: Order) -> Fixture {
-    let mut builder = TiffBuilder::new(order);
+fn small(kind: (Order, Form)) -> Fixture {
+    let mut builder = builder(kind);
     let ifd0 = builder.ifd();
     let jpeg = builder.blob(&[0xFF, 0xD8, 0xFF, 0xD9]);
     builder
@@ -134,13 +159,13 @@ fn small(order: Order) -> Fixture {
         .short(ifd0, ORIENTATION, &[1])
         .long_blob(ifd0, JPEG_OFFSET, jpeg)
         .long_blob_len(ifd0, JPEG_LENGTH, jpeg);
-    Fixture::new("small", order, &builder, vec![ifd0], 0)
+    Fixture::new("small", kind, &builder, vec![ifd0], 0)
 }
 
 /// IFD0 with two SubIFDs, the first with a SubIFD of its own, and an Exif
 /// IFD; each IFD with an out-of-line text and an array of LONGs.
-fn with_subifds(order: Order) -> Fixture {
-    let mut builder = TiffBuilder::new(order);
+fn with_subifds(kind: (Order, Form)) -> Fixture {
+    let mut builder = builder(kind);
     let ifd0 = builder.ifd();
     let [sub, nested, sub2, exif] = [(); 4].map(|()| builder.ifd());
     builder
@@ -162,7 +187,7 @@ fn with_subifds(order: Order) -> Fixture {
         .ascii(exif, DATE_TIME_ORIGINAL, "2026:10:12 10:00:00");
     Fixture::new(
         "with SubIFDs",
-        order,
+        kind,
         &builder,
         vec![ifd0, sub, nested, sub2, exif],
         2,
@@ -170,8 +195,8 @@ fn with_subifds(order: Order) -> Fixture {
 }
 
 /// IFD0, IFD1 and IFD2 along the chain, IFD1 with one SubIFD.
-fn with_chain(order: Order) -> Fixture {
-    let mut builder = TiffBuilder::new(order);
+fn with_chain(kind: (Order, Form)) -> Fixture {
+    let mut builder = builder(kind);
     let [ifd0, ifd1, sub, ifd2] = [(); 4].map(|()| builder.ifd());
     builder.next(ifd0, Some(ifd1)).next(ifd1, Some(ifd2));
     builder
@@ -190,7 +215,7 @@ fn with_chain(order: Order) -> Fixture {
         .long(ifd2, STRIP_BYTE_COUNTS, &[1, 2, 3]);
     Fixture::new(
         "with a chain",
-        order,
+        kind,
         &builder,
         vec![ifd0, ifd1, sub, ifd2],
         1,
@@ -200,30 +225,31 @@ fn with_chain(order: Order) -> Fixture {
 fn fixtures() -> Vec<Fixture> {
     ORDERS
         .into_iter()
-        .flat_map(|order| [small(order), with_subifds(order), with_chain(order)])
+        .flat_map(|order| [(order, Form::Bits32), (order, Form::Bits64)])
+        .flat_map(|kind| [small(kind), with_subifds(kind), with_chain(kind)])
         .collect()
 }
 
 /// The fixtures as starting inputs for the fuzzer: each file name with the
 /// bytes of the fixture it holds.
-fn seeds() -> Vec<(&'static str, Vec<u8>)> {
-    vec![
-        ("small-le.tif", small(Order::Little).bytes().to_vec()),
-        ("small-be.tif", small(Order::Big).bytes().to_vec()),
-        (
-            "with-subifds-le.tif",
-            with_subifds(Order::Little).bytes().to_vec(),
-        ),
-        (
-            "with-subifds-be.tif",
-            with_subifds(Order::Big).bytes().to_vec(),
-        ),
-        (
-            "with-chain-le.tif",
-            with_chain(Order::Little).bytes().to_vec(),
-        ),
-        ("with-chain-be.tif", with_chain(Order::Big).bytes().to_vec()),
-    ]
+fn seeds() -> Vec<(String, Vec<u8>)> {
+    let mut seeds = Vec::new();
+    for (form, name) in [(Form::Bits32, ""), (Form::Bits64, "-64-bit")] {
+        for (order, suffix) in [(Order::Little, "le"), (Order::Big, "be")] {
+            let kind = (order, form);
+            for (stem, fixture) in [
+                ("small", small(kind)),
+                ("with-subifds", with_subifds(kind)),
+                ("with-chain", with_chain(kind)),
+            ] {
+                seeds.push((
+                    format!("{stem}{name}-{suffix}.tif"),
+                    fixture.bytes().to_vec(),
+                ));
+            }
+        }
+    }
+    seeds
 }
 
 /// Where the seed files live, under the crate's root.
@@ -287,12 +313,12 @@ fn read(bytes: &[u8], limits: &Limits) -> Result<(Tree, Vec<Error>)> {
     const BYTES: &[FieldType] = &[FieldType::Byte, FieldType::Undefined];
     const TEXT: &[FieldType] = &[FieldType::Ascii, FieldType::Utf8];
     let mut src = Source::new(Cursor::new(bytes))?;
-    let block = Block::file(src.len());
-    let tree = walk(&mut src, &block, limits)?;
+    let tree = walk_file(&mut src, limits)?;
     let mut errors = Vec::new();
     for (_, ifd) in tree.iter() {
         for tag in ifd.tags() {
             errors.extend(ifd.u32s(&mut src, tag).err());
+            errors.extend(ifd.u64s(&mut src, tag).err());
             errors.extend(ifd.ascii(&mut src, tag).err());
             errors.extend(ifd.text_bytes(&mut src, tag).err());
         }
@@ -376,11 +402,12 @@ fn assert_within(tree: &Tree, limits: &Limits, what: &impl Fn() -> String) {
 
 /// `file` with the `width` bytes at `at` set to `value` in byte order
 /// `order`.
-fn with_field(file: &[u8], order: Order, at: usize, width: usize, value: u32) -> Vec<u8> {
+fn with_field(file: &[u8], order: Order, at: usize, width: usize, value: u64) -> Vec<u8> {
     let mut file = file.to_vec();
     let bytes = match width {
         2 => order.u16(u16::try_from(value).unwrap()).to_vec(),
-        _ => order.u32(value).to_vec(),
+        4 => order.u32(u32::try_from(value).unwrap()).to_vec(),
+        _ => order.u64(value).to_vec(),
     };
     file[at..at + width].copy_from_slice(&bytes);
     file
@@ -401,9 +428,9 @@ struct Field {
     /// What the field is, for failure messages.
     name: String,
     at: usize,
-    /// 2 or 4 bytes.
+    /// 2, 4 or 8 bytes.
     width: usize,
-    values: Vec<u32>,
+    values: Vec<u64>,
 }
 
 /// The fields of `fixture` that steer the reader: the offset of IFD0 in
@@ -411,7 +438,14 @@ struct Field {
 /// count and value field, and the next-IFD pointer.
 fn structural_fields(fixture: &Fixture) -> Vec<Field> {
     let file = fixture.bytes();
-    let len = u32::try_from(file.len()).unwrap();
+    let len = u64::try_from(file.len()).unwrap();
+    // The offset of IFD0, and the widths of an IFD's count of entries and of an
+    // offset.
+    let (ifd0_at, count_width, width) = match fixture.form {
+        Form::Bits32 => (4, 2, 4),
+        Form::Bits64 => (8, 8, 8),
+    };
+    let widest = u64::MAX >> (64 - 8 * width);
     // Offsets: at, into and past the header and the end of the file, at
     // the limits of the types, and every IFD of the file, so links can
     // repeat and loop.
@@ -426,45 +460,59 @@ fn structural_fields(fixture: &Fixture) -> Vec<Field> {
         len - 1,
         len,
         len + 1,
-        u32::MAX,
+        u32::MAX.into(),
+        widest,
     ];
-    offsets.extend(
-        fixture
-            .ifd_offsets()
-            .into_iter()
-            .map(|at| u32::try_from(at).unwrap()),
-    );
-    // Counts: none, one, many, and those whose length overflows 32 bits for
-    // a wider type.
-    let counts = vec![0, 1, 0x7FFF, 0xFFFF, 0x4000_0001, 0x8000_0000, u32::MAX];
+    offsets.extend(fixture.ifd_offsets());
+    // Counts: none, one, many, and those whose length overflows the numbers of
+    // the form for a wider type.
+    let counts = vec![
+        0,
+        1,
+        0x7FFF,
+        0xFFFF,
+        0x4000_0001,
+        0x8000_0000,
+        u32::MAX.into(),
+        widest / 4 + 2,
+        widest / 2 + 1,
+        widest,
+    ];
     // Types: every one TIFF defines, and some it does not.
-    let mut types: Vec<u32> = (0..=14).collect();
+    let mut types: Vec<u64> = (0..=19).collect();
     types.push(0xFFFF);
     // Tags: the links the walk follows, and two it ignores.
-    let tags = vec![u32::from(SUB_IFDS), u32::from(EXIF_IFD), 0, 0xFFFF];
+    let tags = vec![u64::from(SUB_IFDS), u64::from(EXIF_IFD), 0, 0xFFFF];
 
     let mut fields = vec![Field {
         name: "the offset of IFD0".to_owned(),
-        at: 4,
-        width: 4,
+        at: ifd0_at,
+        width,
         values: offsets.clone(),
     }];
-    for at in fixture.ifd_offsets() {
+    for (at, count) in fixture
+        .ifd_offsets()
+        .into_iter()
+        .zip(fixture.entry_counts())
+    {
         let at = usize::try_from(at).unwrap();
-        let count = u16_at(file, fixture.order, at);
+        let mut values = vec![0, 1, u64::from(count) + 1, 0x7FFF, 0xFFFF];
+        if count_width == 8 {
+            values.extend([0x1_0000, 1 << 32 | u64::from(count), u64::MAX]);
+        }
         fields.push(Field {
             name: format!("the entry count of the IFD at {at}"),
             at,
-            width: 2,
-            values: vec![0, 1, u32::from(count) + 1, 0x7FFF, 0xFFFF],
+            width: count_width,
+            values,
         });
         for i in 0..usize::from(count) {
-            let entry = at + 2 + 12 * i;
+            let entry = at + count_width + (4 + 2 * width) * i;
             for (what, offset, width, values) in [
                 ("tag", 0, 2, &tags),
                 ("type", 2, 2, &types),
-                ("count", 4, 4, &counts),
-                ("value field", 8, 4, &offsets),
+                ("count", 4, width, &counts),
+                ("value field", 4 + width, width, &offsets),
             ] {
                 fields.push(Field {
                     name: format!("the {what} of entry {i} of the IFD at {at}"),
@@ -476,8 +524,8 @@ fn structural_fields(fixture: &Fixture) -> Vec<Field> {
         }
         fields.push(Field {
             name: format!("the next-IFD pointer of the IFD at {at}"),
-            at: at + 2 + 12 * usize::from(count),
-            width: 4,
+            at: at + count_width + (4 + 2 * width) * usize::from(count),
+            width,
             values: offsets.clone(),
         });
     }
@@ -660,7 +708,7 @@ fn the_fuzz_seeds_match_the_fixtures() {
     }
     let dir = seeds_dir();
     for (name, bytes) in seeds() {
-        let path = dir.join(name);
+        let path = dir.join(&name);
         let committed = std::fs::read(&path).ok();
         assert!(
             committed.as_deref() == Some(&bytes[..]),

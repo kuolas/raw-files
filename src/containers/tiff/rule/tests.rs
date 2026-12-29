@@ -25,11 +25,18 @@ const _: () = {
     ));
     assert!(!fits_in_entry(&[FieldType::Rational], Some(1)));
     assert!(!fits_in_entry(&[FieldType::Byte], None));
-    assert!(!fits_in_entry(&[FieldType::Byte], Some(u32::MAX)));
+    assert!(!fits_in_entry(&[FieldType::Byte], Some(u64::MAX)));
+    // A type of the 64-bit form lies only in entries that hold eight bytes.
+    assert!(fits_in_entry(&[FieldType::Long, FieldType::Long8], Some(1)));
+    assert!(!fits_in_entry(&[FieldType::Long8], Some(2)));
+    assert!(!fits_in_entry(
+        &[FieldType::Long8, FieldType::Double],
+        Some(1)
+    ));
 };
 
 /// Every field type there is.
-const ALL: [FieldType; 14] = [
+const ALL: [FieldType; 17] = [
     FieldType::Byte,
     FieldType::Ascii,
     FieldType::Short,
@@ -43,6 +50,9 @@ const ALL: [FieldType; 14] = [
     FieldType::Float,
     FieldType::Double,
     FieldType::Ifd,
+    FieldType::Long8,
+    FieldType::SLong8,
+    FieldType::Ifd8,
     FieldType::Utf8,
 ];
 
@@ -50,12 +60,23 @@ const ALL: [FieldType; 14] = [
 fn each_shape_is_read_from_its_elements_types_alone() {
     // Each family, and the types of each, as the module's table gives
     // them; every other type is outside it.
-    let families: [(&str, &[FieldType], &[FieldType]); 7] = [
+    let families: [(&str, &[FieldType], &[FieldType]); 8] = [
         ("u8", u8::TYPES, &[FieldType::Byte, FieldType::Undefined]),
         (
             "u32",
             u32::TYPES,
             &[FieldType::Short, FieldType::Long, FieldType::Ifd],
+        ),
+        (
+            "u64",
+            u64::TYPES,
+            &[
+                FieldType::Short,
+                FieldType::Long,
+                FieldType::Ifd,
+                FieldType::Long8,
+                FieldType::Ifd8,
+            ],
         ),
         ("i16", i16::TYPES, &[FieldType::SShort]),
         ("i32", i32::TYPES, &[FieldType::SLong]),
@@ -83,12 +104,16 @@ fn each_shape_is_read_from_its_elements_types_alone() {
 }
 
 #[test]
-fn a_held_rule_fits_four_bytes_whatever_type_it_names() {
+fn a_held_rule_fits_its_entry_whatever_type_it_names() {
     // A shape of exactly `count` values fits when `count` values of its
     // largest type do.
     for field_type in ALL {
+        let field = match field_type {
+            FieldType::Long8 | FieldType::SLong8 | FieldType::Ifd8 => 8,
+            _ => 4,
+        };
         for count in 0..=5 {
-            let fits = count * field_type.size() <= 4;
+            let fits = count * u64::from(field_type.size()) <= field;
             assert_eq!(
                 fits_in_entry(&[field_type], Some(count)),
                 fits,
@@ -155,6 +180,23 @@ fn values_decode_in_both_byte_orders() {
     assert_eq!(
         u32::decode(FieldType::Short, &[0x01, 0x02], Big),
         Some(0x0102)
+    );
+    let long8 = [1, 2, 3, 4, 5, 6, 7, 8];
+    for field_type in [FieldType::Long8, FieldType::Ifd8] {
+        let decoded = [Little, Big].map(|order| u64::decode(field_type, &long8, order));
+        assert_eq!(
+            decoded,
+            [Some(0x0807_0605_0403_0201), Some(0x0102_0304_0506_0708)]
+        );
+    }
+    assert_eq!(u64::decode(FieldType::Long, &long8, Big), None);
+    assert_eq!(
+        u64::decode(FieldType::Long, &long8[..4], Big),
+        Some(0x0102_0304)
+    );
+    assert_eq!(
+        u64::decode(FieldType::Short, &long8[..2], Little),
+        Some(0x0201)
     );
     let long = [0x01, 0x02, 0x03, 0x04];
     assert_eq!(u32::decode(FieldType::Long, &long, Big), Some(0x0102_0304));
