@@ -31,10 +31,9 @@ its NEF and from a JPEG developed from it.
 [docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
 **Status: early.** raw-files decodes raw sensor data, and does not develop it
-into a picture. Of DNG files, it decodes the mosaics and the linear raw of whole
-numbers of up to 16 bits stored without loss. A few layouts of the others are not decoded, Nikon's High
-Efficiency and Sony's ARW 6.0 among them.
-Such a file still gives its previews and its metadata.
+into a picture. A few layouts are not decoded, such as Nikon's High
+Efficiency, Sony's ARW 6.0 and the lossy JPEG of some DNG files. Such a file
+still gives its previews and its metadata.
 The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
 
 ## What it does
@@ -44,12 +43,15 @@ The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) s
   pixels where the file stores them as they are, such as a TIFF
   picture's own picture or the small thumbnail of most NEF files.
 - **Raw data.** The sensor's samples, decoded and not developed: Nikon's and
-  Sony's compressed raws, lossless and lossy, their uncompressed ones, and
-  those of Nikon's compact cameras. With them come the color filter pattern,
-  and the levels and white balance gains the file records. A program that
+  Sony's compressed raws, lossless and lossy, their uncompressed ones, those
+  of Nikon's compact cameras, and the raw data a DNG stores without loss as
+  whole numbers. With them come the color filter pattern, and the levels and
+  white balance gains the file records. A program that
   demosaics for itself can get the samples balanced: black removed, scaled to
   white, and each color multiplied by its gain. The small raws that a camera
   has already demosaiced come as luma and chroma, as the file stores them.
+  The steps of processing that a DNG asks for come as values, and raw-files
+  does none.
 - **Metadata.** When and where the picture was taken, the camera and
   the lens, the exposure, and how the camera was set. Each maker's
   settings keep its own names, such as Nikon's Picture Control or
@@ -83,9 +85,11 @@ and which files give it.
   the file stores, when they are uncompressed 8-bit RGB with each
   pixel's samples together, in one run of strips, and so are the JPEGs
   it holds.
-- **DNG**, Adobe's published raw format, as cameras, phones and converters
-  write it: its previews, its standard metadata and its entries. Its raw
-  data is not decoded yet.
+- **DNG**, Adobe's published raw format, as cameras, phones, drones and
+  converters write it: its previews, its standard metadata, its entries, and
+  its raw data, when that is whole numbers of 8 to 16 bits, uncompressed or as
+  lossless JPEG. Of a file that Adobe's software made from a Nikon or a Sony
+  raw file, the camera's own MakerNote is read too.
 
 Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is
@@ -166,7 +170,7 @@ Everyone taking part is expected to follow the
   examples and the guarantees.
 - [Roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md): what raw-files aims for and what comes
   next.
-- [Format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md): what NEF, ARW, camera JPEG
+- [Format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md): what NEF, ARW, DNG, camera JPEG
   and TIFF files hold, and where each fact comes from.
 - [CHANGELOG.md](https://github.com/kuolas/raw-files/blob/master/CHANGELOG.md): what changed in each release.
 - For working on raw-files: [CONTRIBUTING.md](https://github.com/kuolas/raw-files/blob/master/CONTRIBUTING.md),

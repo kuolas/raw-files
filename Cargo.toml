@@ -4,14 +4,14 @@ version = "0.13.0"
 authors = ["Alvaro Kuolas <kuolas@gmail.com>"]
 edition = "2024"
 rust-version = "1.95"
-description = "Pure-Rust camera RAW library: decodes the raw sensor data of Nikon NEF and Sony ARW files, and reads their previews, metadata and focus point, and those of camera JPEGs and TIFFs"
+description = "Pure-Rust camera RAW library: decodes the raw sensor data of Nikon NEF, Sony ARW and Adobe DNG files, and reads their previews, metadata and focus point, and those of camera JPEGs and TIFFs"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/kuolas/raw-files"
 # Where the API documentation is read; docs.rs builds it from each release.
 # No `homepage`: the repository is the project's home page.
 documentation = "https://docs.rs/raw-files"
 readme = "README.md"
-keywords = ["raw", "nef", "arw", "exif", "photography"]
+keywords = ["raw", "dng", "nef", "arw", "exif"]
 categories = ["multimedia::images", "parser-implementations"]
 # What a crates.io package holds: the code, what the license requires and
 # what docs.rs shows. Repository tooling and contributor docs stay in git.

@@ -4,11 +4,10 @@
 //!
 //! raw-files reads Nikon NEF, Sony ARW and Adobe DNG raw files, and the JPEG
 //! and TIFF pictures cameras write. It gives their previews, their metadata
-//! and where the camera focused. It decodes the raw sensor data of NEF, NRW
-//! and ARW files, and does not develop it into a picture. Of DNG files, it
-//! decodes the mosaics and the linear raw of whole numbers of up to 16 bits
-//! stored without loss. A few layouts of the others are not decoded, Nikon's High Efficiency and Sony's
-//! ARW 6.0 among them. Such a file still gives its previews and its metadata.
+//! and where the camera focused. It decodes the raw sensor data, and does not
+//! develop it into a picture. A few layouts are not decoded, such as Nikon's
+//! High Efficiency, Sony's ARW 6.0 and the lossy JPEG of some DNG files. Such a
+//! file still gives its previews and its metadata.
 //! [`CameraFile::read_raw_image`] lists the layouts it decodes. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
@@ -29,7 +28,7 @@
 //! |---|---|---|
 //! | The previews | [`CameraFile::previews`], [`CameraFile::largest_preview`], [`CameraFile::preview_at_least`] | [`Preview`] |
 //! | A preview's bytes, a JPEG stream or pixels | [`CameraFile::read_preview`], [`CameraFile::read_preview_into`] | bytes, as [`PreviewFormat`] says |
-//! | The raw data, decoded and not developed | [`CameraFile::read_raw_image`] | [`RawImage`], a [`Mosaic`] or a [`YCbCr`] |
+//! | The raw data, decoded and not developed | [`CameraFile::read_raw_image`] | [`RawImage`]: a [`Mosaic`], a [`YCbCr`], a [`LinearRaw`] or a [`Monochrome`] |
 //! | The raw images of a file with several, such as a pixel shift shot | [`CameraFile::raw_frames`], [`CameraFile::read_raw_frame`] | [`RawFrame`], [`RawImage`] |
 //! | A mosaic ready for a demosaic algorithm | [`Mosaic::balanced`] | [`BalancedMosaic`] |
 //! | What the camera recorded about the picture | [`CameraFile::metadata`] | [`Metadata`] |

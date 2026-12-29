@@ -29,6 +29,7 @@ says so.
 | Which files are DNG files, and where their directories lie | The 262 public files, and my own | [container-and-metadata.md](container-and-metadata.md) |
 | The previews, the Exif tags and the private data | The same files | [container-and-metadata.md, section 3](container-and-metadata.md#3-previews) and the sections after it |
 | What raw-files gives of a file: its previews, its raw size and its entries | The 260 public files, by a walk written apart from raw-files | [container-and-metadata.md, section 3](container-and-metadata.md#what-raw-files-gives) |
+| The MakerNote that Adobe's converters keep | The 10 public files that have one, a Nikon D80's among them. My 973 files, compared with the raw files they were made from | [container-and-metadata.md, section 6](container-and-metadata.md#what-raw-files-reads-of-it) |
 | How the raw data is stored | The same files, by their tags, their sizes and the headers of their JPEG streams | [raw-data.md](raw-data.md) |
 | The samples of a mosaic in lossless JPEG | All 69 public files that have one, and 30 of my own, against the samples LibRaw gives | [raw-data.md, section 14](raw-data.md#14-what-libraw-gives) |
 | The samples of an uncompressed mosaic | All 159 public files that have one, against the same | [raw-data.md, section 14](raw-data.md#14-what-libraw-gives) |

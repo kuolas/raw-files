@@ -50,8 +50,9 @@ thumbnail of most NEF files.
 one. Each format's notes say where its previews lie:
 [NEF](formats/nef/container-and-previews.md),
 [ARW](formats/arw/container-and-previews.md),
-[JPEG](formats/jpeg/container-and-metadata.md) and
-[TIFF](formats/tiff/container-and-metadata.md#4-pixels-as-previews).
+[JPEG](formats/jpeg/container-and-metadata.md),
+[TIFF](formats/tiff/container-and-metadata.md#4-pixels-as-previews) and
+[DNG](formats/dng/container-and-metadata.md#3-previews).
 
 ### Metadata
 
@@ -284,8 +285,9 @@ sends RAW + JPEG frames of it to measure.
 ### Raw sensor data
 
 The samples the sensor recorded, decoded and not demosaiced, with what
-a program needs to develop them, for NEF, NRW and ARW files
-([#364](https://github.com/kuolas/raw-files/issues/364)).
+a program needs to develop them, for NEF, NRW, ARW and DNG files
+([#364](https://github.com/kuolas/raw-files/issues/364),
+[#395](https://github.com/kuolas/raw-files/issues/395)).
 
 `CameraFile::read_raw_image` gives the samples as the file stores them,
 the border around the picture included, with their color filter pattern
@@ -325,7 +327,8 @@ It does not decode these:
 - Sony's ARW 6.0;
 - the encrypted raw of SRF files, and the four samples a pixel of ARQ files;
 - the RGB pixels of a film scanner's NEF;
-- any other layout of a DNG, for now.
+- any other layout of a DNG, such as lossy JPEG, JPEG XL or floating-point
+  numbers.
 
 Such a file still gives its previews and metadata, and its raw data is
 refused with an error that names the layout
@@ -355,7 +358,8 @@ raw-files reads five formats, and refuses any other file with the
   [format notes](formats/tiff/README.md)).
 - **DNG**, Adobe's published raw format, which cameras, phones, drones,
   scanners and converters write: its previews, its standard metadata, the
-  MakerNote kept of a Nikon or a Sony raw file, its entries, and the mosaics and linear raw it stores as whole numbers without loss
+  MakerNote kept of a Nikon or a Sony raw file, its entries, and the mosaics
+  and linear raw it stores as whole numbers without loss
   ([#395](https://github.com/kuolas/raw-files/issues/395),
   [ADR028](architecture-decisions/adr028-reading-a-published-format.md),
   [format notes](formats/dng/README.md)).
