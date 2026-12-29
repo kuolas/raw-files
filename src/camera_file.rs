@@ -685,7 +685,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   scanners do, and it comes as a [`Monochrome`](crate::Monochrome).
     ///
     /// A table that a DNG has for its samples is applied. No other layout of a DNG
-    /// is decoded yet.
+    /// is decoded.
     ///
     /// For the raws the camera has demosaiced, the image is a
     /// [`YCbCr`](crate::YCbCr): three planes, the place of the picture and the
