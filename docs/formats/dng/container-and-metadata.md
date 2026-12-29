@@ -225,9 +225,11 @@ Exif directory does not hold it.
 
 ## 5. Names of the camera
 
-- **Make and Model** are TIFF's own tags. The files write 52 texts of
-  the Make, and some makers have several, such as `LGE` and `LG Mobile`. 11
-  files write none. **[F]**
+- **Make and Model** are TIFF's own tags. The files write 49 texts of
+  the Make, once the spaces that pad some are trimmed. Some makers have
+  several, such as `LGE` and `LG Mobile`. 11 files write none. **[F]** Which
+  texts name a maker is on the page of
+  [camera names](../camera-names.md#2-makers).
 - **UniqueCameraModel** (0xC614) is a name for the camera that is the same
   in every market, with its maker's name in it. The specification requires
   it. [1] (p. 25) **[P]** Three files leave it out (2061, 2599 and 3229).

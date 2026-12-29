@@ -379,29 +379,33 @@ impl Camera {
 /// Make text a file records, such as [`Nikon`](Self::Nikon) from
 /// `NIKON CORPORATION`, and [`Camera::make`] gives it. A lens's comes from
 /// raw-files' table of lenses, and [`Lens::make`](crate::Lens::make) gives
-/// it. A maker such as [`Sigma`](Self::Sigma), whose cameras' files
-/// raw-files has not read, has no Make text.
+/// it.
 ///
 /// Each maker's name is spelled as the maker writes its own name in its
 /// own published documents, as the
 /// [decision to take names as their makers write them](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr022-names-as-their-makers-write-them.md)
-/// sets out. Its [`name`](Self::name)s, which `Display` writes too, are
-/// "Nikon", "Sony", "Hasselblad", "Canon" and "Sigma".
+/// sets out, such as "Nikon" and "PENTAX". [`name`](Self::name) gives it,
+/// and `Display` writes it.
 ///
-/// A maker is recognized only from a Make text a file has been seen to
-/// write, matched whole and with its case, so any other text, such as
-/// `Sony` or `nikon`, gives none. Each variant names its texts; the
+/// A maker is recognized only from a Make text that a still camera has been
+/// seen to write, matched whole and with its case, so any other text, such as
+/// `Sony` or `nikon`, gives none. A text that only phones, drones, action
+/// cameras or scanners write gives none either, such as `Apple` or `DJI`.
+/// Each variant names its texts; the
 /// [notes on camera names](https://github.com/kuolas/raw-files/blob/master/docs/formats/camera-names.md)
-/// list the files that show each text and the maker's documents behind
-/// each name. A maker with no Make text has its name and its document in the
-/// [notes on lens names](https://github.com/kuolas/raw-files/blob/master/docs/formats/lens-names.md).
+/// list the files that show each text, the maker's documents behind each
+/// name, and the texts of DNG files that name no maker.
+///
+/// The maker is the company the text names, not the brand on the body.
+/// [`RicohImaging`](Self::RicohImaging) makes both the Pentax K-1 and the
+/// Ricoh GR III, and the recorded model tells the two brands apart.
 ///
 /// Which maker's reader opens a file is decided otherwise, by a looser
 /// test of the same text: a Make that starts with `NIKON` or `SONY`,
 /// whatever its case, once trimmed, or, in a raw file that holds Sony's
-/// private pointer, `HASSELBLAD`. So a file whose Make is `Nikon` is read
-/// as a Nikon file, with the values Nikon's MakerNote records, and still
-/// gives no maker here.
+/// private pointer, `HASSELBLAD`. So a file whose Make is `Nikon`, as Nikon's
+/// film scanners write it, is read as a Nikon file, with the values Nikon's
+/// MakerNote records, and still gives no maker here.
 ///
 /// `Make` is `#[non_exhaustive]`, so match on it with a wildcard arm: more
 /// makers are added as files show their Make texts or their lenses. It
@@ -431,18 +435,47 @@ pub enum Make {
     Nikon,
     /// Sony: the Make text `SONY`, which every Sony body checked writes.
     Sony,
-    /// Hasselblad: the Make text `HASSELBLAD`, which its Lunar writes.
+    /// Hasselblad: the Make text `HASSELBLAD`, which its Lunar writes, and
+    /// `Hasselblad`, which its other cameras write, those on DJI's drones
+    /// among them.
     Hasselblad,
-    /// Canon: the Make text `Canon`, which its PowerShot G7 X writes.
+    /// Canon: the Make text `Canon`, which every Canon body checked writes.
     Canon,
-    /// Sigma: no Make text, since no file raw-files has read is from a Sigma
-    /// camera, so [`Camera::make`] never gives it.
+    /// Sigma: the Make text `SIGMA`, which its fp, fp L and sd Quattro write.
     Sigma,
+    /// Fujifilm: the Make text `FUJIFILM`, which its X100S writes.
+    Fujifilm,
+    /// Leica: the Make text `Leica Camera AG`, which its M bodies write, and
+    /// `LEICA CAMERA AG`, which others write, such as the Q2 and the SL2.
+    Leica,
+    /// Light: the Make text `Light`, which its L16 writes.
+    Light,
+    /// Panasonic: the Make text `Panasonic`, which its DMC-LX1 writes.
+    Panasonic,
+    /// Pentax: the Make text `PENTAX`, which bodies such as the K-5 and the
+    /// K-50 write, and `PENTAX Corporation`, which the K10D writes. Later
+    /// bodies are by [`RicohImaging`](Self::RicohImaging).
+    Pentax,
+    /// Ricoh: the Make text `RICOH`, which its GR DIGITAL 2, GX200 and GXR
+    /// write. Later bodies are by [`RicohImaging`](Self::RicohImaging).
+    Ricoh,
+    /// Ricoh Imaging, the company that makes the later cameras of the Pentax
+    /// and the Ricoh brands: the Make text `RICOH IMAGING COMPANY, LTD.`,
+    /// which bodies of both write, such as the Pentax K-1 and the Ricoh
+    /// GR III, and `PENTAX RICOH IMAGING`, its earlier name, which the Pentax
+    /// MX-1 writes.
+    RicohImaging,
+    /// Samsung: the Make text `SAMSUNG TECHWIN Co.`, which its GX10 and GX20
+    /// write. Its phones write `samsung`, which gives no maker.
+    Samsung,
+    /// YI: the Make text `YI TECHNOLOGY`, which its M1 writes.
+    Yi,
 }
 
 impl Make {
     /// The maker's name, for an information panel: "Nikon", "Sony",
-    /// "Hasselblad", "Canon" or "Sigma".
+    /// "Hasselblad", "Canon", "Sigma", "Fujifilm", "Leica", "Light",
+    /// "Panasonic", "PENTAX", "Ricoh", "RICOH IMAGING", "Samsung" or "YI".
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -451,6 +484,15 @@ impl Make {
             Make::Hasselblad => "Hasselblad",
             Make::Canon => "Canon",
             Make::Sigma => "Sigma",
+            Make::Fujifilm => "Fujifilm",
+            Make::Leica => "Leica",
+            Make::Light => "Light",
+            Make::Panasonic => "Panasonic",
+            Make::Pentax => "PENTAX",
+            Make::Ricoh => "Ricoh",
+            Make::RicohImaging => "RICOH IMAGING",
+            Make::Samsung => "Samsung",
+            Make::Yi => "YI",
         }
     }
 
@@ -467,12 +509,26 @@ impl Make {
 /// Every Make text a maker is recognized from, with its maker, in the
 /// order the notes on camera names (`docs/formats/camera-names.md`,
 /// section 2) list them, each one a text a file the notes name records.
-static MAKE_TEXTS: [(&str, Make); 5] = [
+static MAKE_TEXTS: [(&str, Make); 19] = [
     ("NIKON CORPORATION", Make::Nikon),
     ("NIKON", Make::Nikon),
     ("SONY", Make::Sony),
     ("HASSELBLAD", Make::Hasselblad),
+    ("Hasselblad", Make::Hasselblad),
     ("Canon", Make::Canon),
+    ("SIGMA", Make::Sigma),
+    ("FUJIFILM", Make::Fujifilm),
+    ("Leica Camera AG", Make::Leica),
+    ("LEICA CAMERA AG", Make::Leica),
+    ("Light", Make::Light),
+    ("Panasonic", Make::Panasonic),
+    ("PENTAX", Make::Pentax),
+    ("PENTAX Corporation", Make::Pentax),
+    ("RICOH", Make::Ricoh),
+    ("RICOH IMAGING COMPANY, LTD.", Make::RicohImaging),
+    ("PENTAX RICOH IMAGING", Make::RicohImaging),
+    ("SAMSUNG TECHWIN Co.", Make::Samsung),
+    ("YI TECHNOLOGY", Make::Yi),
 ];
 
 impl fmt::Display for Make {

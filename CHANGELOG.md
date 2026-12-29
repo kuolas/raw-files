@@ -140,6 +140,15 @@ does. An entry that can break a caller opens with **Breaking:**.
     the scale of development starts from.
   - `ValueError::BlackLevelDeltaOutOfRange` refuses a difference that leaves a
     place without a finite level.
+- `Make` has the makers of the still cameras that write DNG: `Fujifilm`, `Leica`,
+  `Light`, `Panasonic`, `Pentax`, `Ricoh`, `RicohImaging`, `Samsung` and `Yi`
+  ([#395](https://github.com/kuolas/raw-files/issues/395)).
+  - `RicohImaging` is the maker of the later Pentax and Ricoh bodies, which write
+    one Make text.
+  - `Camera::make` gives `Sigma` now, from the text `SIGMA`, and `Hasselblad` from
+    `Hasselblad` too.
+  - The Make text of a phone, a drone, an action camera or a scanner gives none.
+    The notes on camera names list those texts.
 
 ### Changed
 

@@ -7,10 +7,11 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-02
-- Revision: 7, 2026-12-04
+- Revision: 8, 2026-12-29
 - Issue: #49; a body's published facts #214; the lens by name #263;
   Nikon's menu settings #247; whose words name a menu setting #271; a
-  sign printed for an icon, an icon with no one word #270
+  sign printed for an icon, an icon with no one word #270; the makers of
+  still cameras alone #395
 
 ## Context
 
@@ -126,6 +127,17 @@ all three, on a page of their own too
   ([ADR011](adr011-metadata-from-standard-tags.md)); its name, such as
   Nikon or Sony, comes from the maker's own documents, as a body's
   does.
+- **The makers of still cameras.** A Make text enters the table once a
+  still camera writes it. A text that only phones, drones, action, 360 or
+  video cameras, scanners or boards write names no maker. The rule is on
+  texts: a file of any device with a text of the table has its maker.
+  Another reader may show that a still camera writes the text, in a format
+  raw-files does not read. The notes list the texts left out, with what
+  writes them.
+- **The company, not the brand.** A text names the company in it. Where one
+  company sells two brands under one text, such as Ricoh Imaging's Pentax
+  and Ricoh bodies, both have that one maker. A company that changed its
+  name is one maker, where a document of its own says so.
 - **The body by its maker and its text.** A name is looked up by the
   maker and the recorded Model text together, exactly, so that a Model
   text two makers might both write cannot give the other's name.
@@ -190,6 +202,13 @@ Rejected:
   against the maker by a reader of the notes.
 - **Names from retailers, reviews or encyclopedias.** They are not the
   maker's, and differ from one another.
+- **Every Make text a file shows.** Phones do not always name their own
+  maker: a Xiaomi phone writes `google`, and a Lumia the word `Make`.
+- **Every text of a maker that also makes still cameras.** A phone would
+  then have the maker Samsung, whose cameras write another text.
+- **The maker read from the Model text**, to tell a Pentax from a Ricoh
+  body. The Make names the company that makes both, and the Model already
+  tells the brand.
 - **One spelling for a maker's whole line**, such as every Nikon Z name
   without a space. The line would read evenly, but some of its names
   would be ones the maker does not use.
@@ -263,7 +282,8 @@ Rejected:
   MakerNote. The formats decide it by a looser test of the Make, one
   that starts with a maker's name in any case, so a file whose Make is
   `Nikon` is read as a Nikon file and has no maker here; such a text
-  becomes a maker's only when a file shows it, under the rule above.
+  becomes a maker's only when a still camera writes it, under the rule
+  above.
 
 ## Consequences
 
