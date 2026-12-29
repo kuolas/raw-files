@@ -415,6 +415,60 @@ impl Mosaic {
         BalancedMosaic::new(self, white, limits)
     }
 
+    /// Sets the samples and their depth, in place of those the mosaic had. The size
+    /// stays, and so does everything else it holds. None of it is checked against
+    /// the new samples:
+    ///
+    /// - the levels, which are to be on the new samples' scale;
+    /// - the damage, which stays what decoding met;
+    /// - the opcode lists. A program that has done the steps of a stage sets an
+    ///   empty list there, since none is left to do.
+    ///
+    /// So a program can fill in the bad pixels of a file, or do the steps of
+    /// [`OpcodeStage::Stored`], and keep what the file says of the image.
+    ///
+    /// # Errors
+    ///
+    /// Checked in this order. A refused value leaves the mosaic as it was, and
+    /// drops `samples`:
+    ///
+    /// - [`ValueError::SampleCountMismatch`]: the number of samples is not
+    ///   the width of the grid times its height.
+    /// - [`ValueError::BitDepthOutOfRange`]: `bit_depth` is not 1 to 16.
+    /// - [`ValueError::SampleAboveBitDepth`]: a sample does not fit in
+    ///   `bit_depth` bits.
+    ///
+    /// # Examples
+    ///
+    /// Fill in a bad pixel, and keep the white level:
+    ///
+    /// ```
+    /// use raw_files::{CfaColor, CfaPattern, Mosaic, Samples, Size};
+    ///
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let one = Size { width: 1, height: 1 };
+    /// let pattern = CfaPattern::new(one, &[CfaColor::Green])?;
+    /// let samples = Samples::U16(vec![700, 0, 900]);
+    /// let mut mosaic = Mosaic::new(Size { width: 3, height: 1 }, samples, 12, pattern)?;
+    /// mosaic.set_white_level(4095.0)?;
+    ///
+    /// let mut fixed = mosaic.samples().as_u16().ok_or("not 16 bits")?.to_vec();
+    /// fixed[1] = (fixed[0] + fixed[2]) / 2;
+    /// mosaic.set_samples(Samples::U16(fixed), mosaic.bit_depth())?;
+    ///
+    /// assert_eq!(mosaic.samples().as_u16(), Some(&[700, 800, 900][..]));
+    /// assert_eq!(mosaic.white_level(), Some(4095.0));
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn set_samples(&mut self, samples: Samples, bit_depth: u32) -> Result<(), ValueError> {
+        samples.check_grid(self.size)?;
+        samples.check_bit_depth(bit_depth)?;
+        self.samples = samples;
+        self.bit_depth = bit_depth;
+        Ok(())
+    }
+
     /// Sets how the places lie on the sensor.
     pub fn set_layout(&mut self, layout: CfaLayout) {
         self.layout = layout;

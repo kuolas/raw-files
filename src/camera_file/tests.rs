@@ -111,6 +111,13 @@ fn preview_at_least_gives_the_smallest_that_fits_or_the_largest() {
 }
 
 #[test]
+fn limits_are_those_the_file_is_read_under() {
+    let limits = Limits::default().with_max_preview_bytes(7);
+    let file = handle(Cursor::new(Vec::new()), Vec::new(), limits);
+    assert_eq!(file.limits(), limits);
+}
+
+#[test]
 fn format_is_the_one_detected() {
     let (bytes, _) = file_with_blob();
     let file = handle(Cursor::new(bytes), Vec::new(), Limits::default());

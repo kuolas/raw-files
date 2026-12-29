@@ -143,6 +143,17 @@ does. An entry that can break a caller opens with **Breaking:**.
     the scale of development starts from.
   - `ValueError::BlackLevelDeltaOutOfRange` refuses a difference that leaves a
     place without a finite level.
+- `RawImage::active_area` and `RawImage::opcode_list` give what `Mosaic`,
+  `LinearRaw` and `Monochrome` hold, with no match on the kind
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). A `YCbCr` has
+  neither.
+- `Mosaic::set_samples` puts other samples in a mosaic and leaves the rest as it
+  was, so that a program can fill in bad pixels and then balance it
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). `LinearRaw` and
+  `Monochrome` have it too.
+- `CameraFile::limits` gives the limits a file is read under, which
+  `Mosaic::balanced` can be given
+  ([#395](https://github.com/kuolas/raw-files/issues/395)).
 - `Rectangle::from_size` gives the rectangle that covers a whole image, for a
   method that asks for a part of one, such as `BlackLevels::largest_level_in`
   ([#395](https://github.com/kuolas/raw-files/issues/395)).

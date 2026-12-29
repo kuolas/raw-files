@@ -259,6 +259,16 @@ impl<R: Read + Seek> CameraFile<R> {
         self.format
     }
 
+    /// The limits that the file is read under: those of the [`Options`] that
+    /// opened it, or [`Limits::default`].
+    ///
+    /// [`Mosaic::balanced`](crate::Mosaic::balanced) takes limits of its own. A
+    /// program passes these to hold its samples to the same cap.
+    #[must_use]
+    pub fn limits(&self) -> Limits {
+        self.limits
+    }
+
     /// The file's previews, smallest first: by pixel area, then by byte
     /// length.
     ///
