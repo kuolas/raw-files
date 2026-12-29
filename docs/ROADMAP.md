@@ -371,14 +371,28 @@ them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-i
 [TIFF](formats/tiff/test-data.md#2-the-built-files) and
 [DNG](formats/dng/test-data.md#the-sample-files).
 
-Other formats come in this order:
+Other formats come in this order. Formats that are alike are together, so
+that one makes the next easier to read:
 
 1. **Canon**: CR3, then CR2.
-2. **Fujifilm**: RAF.
+2. **Metadata in an embedded JPEG**: Fujifilm's RAF, then Panasonic's RW2,
+   with Leica's RWL and the older `.raw` files of both.
+3. **TIFF with a MakerNote of its own**: the ORF of Olympus and OM System,
+   with ORI, then Pentax's PEF.
+4. **Medium format**: Phase One's IIQ, then Hasselblad's 3FR and FFF.
+5. **Other TIFF formats**: Samsung's SRW, then KDC, DCR, MOS, ERF and MEF.
+6. **Formats with a container of their own**: CRW, MRW and X3F.
+7. **HEIF**, the pictures some cameras write in place of a JPEG.
+
+GoPro's GPR is a DNG under another name, and opens as one. Listing its
+extension is a small step of its own
+([#398](https://github.com/kuolas/raw-files/issues/398)).
 
 Here too the work aims first at mirrorless bodies. So Canon's CR3, the
-format of its EOS R bodies, comes before CR2. The order is a plan, not a promise. A
-change of direction is recorded in the architecture decisions.
+format of its EOS R bodies, comes before CR2. What the formats share was
+seen in how their files are laid out. How each stores its raw data is not
+measured yet, and may change the order. The order is a plan, not a promise.
+A change of direction is recorded in the architecture decisions.
 
 ## Releases
 
@@ -430,17 +444,18 @@ release's changes.
 - **0.12.0**: the raw sensor data of NEF, NRW and ARW files, decoded, and a
   mosaic balanced for a program's own demosaic algorithm
   ([#364](https://github.com/kuolas/raw-files/issues/364)).
-- **Next**: DNG as a fifth format, with the raw data it stores as whole
-  numbers, uncompressed or as lossless JPEG
-  ([#395](https://github.com/kuolas/raw-files/issues/395)). After it comes
-  the raw data of Nikon's High Efficiency files, decoded behind a Cargo
-  feature, so that a build can leave it out. Then comes the developed image,
-  the next capability in the order above. It is a plan, not a promise.
+- **0.13.0**: DNG as a fifth format, with the raw data it stores as whole
+  numbers without loss, and the steps of processing it asks for
+  ([#395](https://github.com/kuolas/raw-files/issues/395)).
+- **Next**: Canon's CR3, its previews and its metadata. After it comes the raw
+  data of Nikon's High Efficiency files, decoded behind a Cargo feature, so
+  that a build can leave it out. Then come the other [formats](#formats), as
+  many as possible before the developed image. It is a plan, not a promise.
 
 ## Open questions
 
-- **Which formats after Fujifilm.** Pentax PEF, Olympus ORF, Panasonic
-  RW2, …, and in what order.
+- **Where Canon's raw data goes.** CR3's previews and metadata come before
+  High Efficiency. Its raw data may come before or after it.
 
 Ideas and camera support requests are welcome as
 [feature requests](https://github.com/kuolas/raw-files/issues/new/choose).
