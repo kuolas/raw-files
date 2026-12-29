@@ -30,6 +30,7 @@ use std::fmt;
 /// assert_eq!(Format::from_extension("jpg"), Some(Format::Jpeg));
 /// assert_eq!(Format::from_extension("TIF"), Some(Format::Tiff));
 /// assert_eq!(Format::from_extension("dng"), Some(Format::Dng));
+/// assert_eq!(Format::from_extension("gpr"), Some(Format::Dng));
 /// assert_eq!(Format::Nef.to_string(), "Nikon NEF");
 /// assert_eq!(Format::Arw.to_string(), "Sony ARW");
 /// assert_eq!(Format::Jpeg.to_string(), "JPEG");
@@ -155,8 +156,10 @@ pub enum Format {
     /// raw-files reads.
     ///
     /// A JPEG file named `.dng`, as some phones write, is of the format
-    /// [`Jpeg`](Self::Jpeg). A GPR file, GoPro's raw file, is a DNG by its
-    /// content, though its extension `gpr` names no format.
+    /// [`Jpeg`](Self::Jpeg).
+    ///
+    /// The raw files of GoPro's cameras, named `.gpr`, are DNG files by their
+    /// content. No measured one holds a preview.
     Dng,
 }
 
@@ -198,7 +201,7 @@ impl Format {
             Format::Arw => &["arw", "srf", "sr2", "arq"],
             Format::Jpeg => &["jpg", "jpeg"],
             Format::Tiff => &["tif", "tiff"],
-            Format::Dng => &["dng"],
+            Format::Dng => &["dng", "gpr"],
         }
     }
 
@@ -238,8 +241,9 @@ impl Format {
     ///
     /// The comparison ignores case, and the extension may be given with or
     /// without its leading dot: `"NEF"`, `".nef"` and `"nef"` all name the
-    /// same format. Anything else, including the empty string and a lone dot,
-    /// gives `None`.
+    /// same format. A format can have several extensions: `"gpr"`, of GoPro's
+    /// cameras, names [`Dng`](Self::Dng), as `"dng"` does. Anything else,
+    /// including the empty string and a lone dot, gives `None`.
     #[must_use]
     pub fn from_extension(ext: &str) -> Option<Format> {
         let ext = ext.strip_prefix('.').unwrap_or(ext);

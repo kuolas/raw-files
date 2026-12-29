@@ -50,7 +50,14 @@ fn extensions_are_those_of_each_formats_files() {
     assert_eq!(Format::Arw.extensions(), &["arw", "srf", "sr2", "arq"]);
     assert_eq!(Format::Jpeg.extensions(), &["jpg", "jpeg"]);
     assert_eq!(Format::Tiff.extensions(), &["tif", "tiff"]);
-    assert_eq!(Format::Dng.extensions(), &["dng"]);
+    assert_eq!(Format::Dng.extensions(), &["dng", "gpr"]);
+}
+
+#[test]
+fn the_extension_of_gopros_raw_files_names_dng() {
+    for ext in ["gpr", "GPR", "Gpr", ".gpr", ".GPR"] {
+        assert_eq!(Format::from_extension(ext), Some(Format::Dng), "{ext:?}");
+    }
 }
 
 #[test]
@@ -77,7 +84,7 @@ fn from_extension_round_trips_every_listed_extension() {
 fn from_extension_rejects_everything_else() {
     for ext in [
         "", ".", "jp", "jpgx", ".jpe", "nef ", "..nef", "arw ", "..arw", "jpg ", "..jpg", "ti",
-        "tifff", "tif ", "..tif",
+        "tifff", "tif ", "..tif", "gp", "gprs", "gpr ", "..gpr",
     ] {
         assert_eq!(Format::from_extension(ext), None, "{ext:?}");
     }

@@ -89,7 +89,8 @@ and which files give it.
   converters write it: its previews, its standard metadata, its entries, and
   its raw data, when that is whole numbers of 8 to 16 bits, uncompressed or as
   lossless JPEG. Of a file that Adobe's software made from a Nikon or a Sony
-  raw file, the camera's own MakerNote is read too.
+  raw file, the camera's own MakerNote is read too. The GPR files of GoPro's
+  cameras are DNG files, whose raw data is not decoded.
 
 Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is

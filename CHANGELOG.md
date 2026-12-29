@@ -10,6 +10,16 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ## [Unreleased]
 
+### Added
+
+- `Format::from_extension("gpr")` gives `Format::Dng`, and
+  `Format::Dng.extensions()` lists `gpr` beside `dng`
+  ([#398](https://github.com/kuolas/raw-files/issues/398)). The raw files of
+  GoPro's cameras are DNG files by their content, and 0.13.0 opened them. A
+  program that chooses files by their extension passed over them. They give
+  their metadata and their entries. No measured one holds a preview, and their
+  raw data is not decoded.
+
 ## [0.13.0] - 2026-12-29
 
 The thirteenth release opens DNG files, as a fifth format
