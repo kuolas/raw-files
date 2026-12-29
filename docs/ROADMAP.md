@@ -327,8 +327,8 @@ It does not decode these:
 - Sony's ARW 6.0;
 - the encrypted raw of SRF files, and the four samples a pixel of ARQ files;
 - the RGB pixels of a film scanner's NEF;
-- any other layout of a DNG, such as lossy JPEG, JPEG XL or floating-point
-  numbers.
+- any other layout of a DNG, such as lossy JPEG, JPEG XL, floating-point
+  numbers or VC-5, the compression of GoPro's GPR files.
 
 Such a file still gives its previews and metadata, and its raw data is
 refused with an error that names the layout

@@ -820,6 +820,8 @@ pub(super) enum Layout {
     DngLossyJpeg,
     /// JPEG XL, in a DNG.
     DngJpegXl,
+    /// VC-5, in a DNG of a GoPro camera: a GPR file.
+    DngVc5,
     /// The floating-point numbers of a DNG.
     DngFloatingPoint,
     /// The whole numbers of a DNG that fit in no 16 bits, or have fewer than the
@@ -860,6 +862,7 @@ impl Layout {
             Self::DngBlocks => "a DNG's, in blocks that its specification does not describe",
             Self::DngLossyJpeg => "a DNG's, compressed as JPEG with loss",
             Self::DngJpegXl => "a DNG's, compressed as JPEG XL",
+            Self::DngVc5 => "VC-5, the compression of GoPro's GPR files",
             Self::DngFloatingPoint => "a DNG's, in floating-point numbers",
             Self::DngOtherDepth => "a DNG's, of a depth other than 8 to 16 bits",
             Self::Several => "of a size that fits more than one known layout",

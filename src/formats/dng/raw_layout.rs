@@ -21,6 +21,10 @@ use crate::geometry::{Point, Size};
 use crate::io::Source;
 use crate::raw_image::cfa_layout::CfaLayout;
 
+/// The Compression of VC-5 in the files of GoPro's cameras. The specification
+/// has no such code.
+const VC5: u32 = 9;
+
 /// The Compression of JPEG XL.
 const JPEG_XL: u32 = 52546;
 
@@ -74,6 +78,7 @@ pub(in crate::formats) fn layout<R: Read + Seek>(
     match compression {
         Some(LOSSY_JPEG) => return Ok(Layout::DngLossyJpeg),
         Some(JPEG_XL) => return Ok(Layout::DngJpegXl),
+        Some(VC5) => return Ok(Layout::DngVc5),
         _ => {}
     }
     let records = |tag| raw.ifd.records(tag);

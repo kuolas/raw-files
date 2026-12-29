@@ -319,7 +319,8 @@ fn raw_bit_depth<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Optio
 /// - 34892 is JPEG with loss.
 ///
 /// Every other code gives `None`. JPEG XL, 52546, codes with loss or without,
-/// and the one public file that has it does not say which (7783).
+/// and the one public file that has it does not say which (7783). Nor do the tags
+/// of the GPR files, whose code is 9, VC-5.
 ///
 /// # Errors
 ///

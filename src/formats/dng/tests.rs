@@ -445,8 +445,8 @@ fn a_compression_of_one_meaning_gives_it() {
     assert_eq!(compression(1), Some(RawCompression::Uncompressed));
     assert_eq!(compression(8), Some(RawCompression::Lossless));
     assert_eq!(compression(34892), Some(RawCompression::Lossy));
-    // JPEG XL, and Nikon's and Sony's own codes.
-    for code in [52546, 34713, 32767] {
+    // VC-5, JPEG XL, and Nikon's and Sony's own codes.
+    for code in [9, 52546, 34713, 32767] {
         assert_eq!(compression(code), None, "{code}");
     }
     assert_eq!(raw_settings(|_, _| {}).raw_compression, None);

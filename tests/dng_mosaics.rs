@@ -577,6 +577,11 @@ fn another_layout_is_refused_by_its_name() {
         "a DNG's, compressed as JPEG with loss"
     );
     assert_eq!(short(0x0103, &[52546]), "a DNG's, compressed as JPEG XL");
+    // In a file of any maker, since the code alone tells it.
+    assert_eq!(
+        short(0x0103, &[9]),
+        "VC-5, the compression of GoPro's GPR files"
+    );
     assert_eq!(short(0x0153, &[3]), "a DNG's, in floating-point numbers");
     for bits in [&[7], &[17], &[32]] {
         assert_eq!(
@@ -590,7 +595,10 @@ fn another_layout_is_refused_by_its_name() {
         })))
     };
     let unknown = "in a layout raw-files does not know";
-    assert_eq!(short(0x0103, &[8]), unknown);
+    // Deflate, and codes that the specification does not have.
+    for code in [&[8], &[10], &[34713]] {
+        assert_eq!(short(0x0103, code), unknown);
+    }
     assert_eq!(short(0x0115, &[2]), unknown);
     assert_eq!(short(0x0153, &[2]), unknown, "numbers with a sign");
     assert_eq!(unreadable(0x0153, 3, 3), unknown);

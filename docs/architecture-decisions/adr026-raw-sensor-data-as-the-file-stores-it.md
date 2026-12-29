@@ -385,8 +385,8 @@ them**: their size, pattern, levels, crop and white balance.
     until a decoder reads them, and SRF, until its layout is confirmed on a
     file;
   - a DNG's floating-point numbers, whole numbers of more than 16 bits, JPEG
-    with loss and JPEG XL. Nor is a DNG decoded with another count of samples
-    a pixel than one or three;
+    with loss, JPEG XL, and VC-5, the compression of GoPro's GPR files. Nor is
+    a DNG decoded with another count of samples a pixel than one or three;
   - a layout that only another program's source describes, until a file
     shows it ([ADR013](adr013-clean-room-and-third-party-code.md)).
 
