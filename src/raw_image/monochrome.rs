@@ -41,10 +41,11 @@ use crate::{
 ///
 /// # Examples
 ///
-/// The samples between black, 0.0, and white, 1.0:
+/// The samples between black, 0.0, and white, 1.0. The image has one scale, from
+/// its largest black level to the white level:
 ///
 /// ```
-/// use raw_files::{BlackLevels, Monochrome, Samples, Size};
+/// use raw_files::{BlackLevels, Monochrome, Rectangle, Samples, Size};
 ///
 /// # fn main() -> Result<(), raw_files::ValueError> {
 /// let size = Size { width: 3, height: 1 };
@@ -55,12 +56,15 @@ use crate::{
 /// if let (Some(samples), Some(black), Some(white)) =
 ///     (image.samples().as_u16(), image.black_levels(), image.white_level())
 /// {
-///     let row: Vec<f32> = (0..)
-///         .zip(samples)
-///         .map(|(x, &sample)| (f32::from(sample), black.level_at(x, 0)))
-///         .map(|(sample, black)| (sample - black) / (white - black))
-///         .collect();
-///     assert_eq!(row, [0.0, 0.5, 1.0]);
+///     let largest = black.largest_level_in(Rectangle::from_size(size));
+///     let range = largest.map(|largest| white - largest);
+///     if let Some(range) = range {
+///         let row: Vec<f32> = (0..)
+///             .zip(samples)
+///             .map(|(x, &sample)| (f32::from(sample) - black.level_at(x, 0)) / range)
+///             .collect();
+///         assert_eq!(row, [0.0, 0.5, 1.0]);
+///     }
 /// }
 /// # Ok(())
 /// # }

@@ -52,10 +52,11 @@ const MAX_COLORS: usize = 4;
 /// # Examples
 ///
 /// Two pixels of red, green and blue, and how bright each color of the second
-/// is between black and white:
+/// is between black and white. Each color has one scale, from its largest black
+/// level to its white level:
 ///
 /// ```
-/// use raw_files::{BlackLevels, CfaColor, LinearRaw, Samples, Size};
+/// use raw_files::{BlackLevels, CfaColor, LinearRaw, Rectangle, Samples, Size};
 ///
 /// # fn main() -> Result<(), raw_files::ValueError> {
 /// use CfaColor::{Blue, Green, Red};
@@ -74,11 +75,13 @@ const MAX_COLORS: usize = 4;
 /// if let (Some(pixel), Some(black), Some(white)) =
 ///     (pixel, image.black_levels(), image.white_levels())
 /// {
+///     let grid = Rectangle::from_size(size);
 ///     let brightness = |n: usize| {
-///         let black = black[n].level_at(x, y);
-///         (f32::from(pixel[n]) - black) / (white[n] - black)
+///         let largest = black[n].largest_level_in(grid)?;
+///         let above_black = f32::from(pixel[n]) - black[n].level_at(x, y);
+///         Some(above_black / (white[n] - largest))
 ///     };
-///     assert_eq!([0, 1, 2].map(brightness), [0.5, 1.0, 0.25]);
+///     assert_eq!([0, 1, 2].map(brightness), [Some(0.5), Some(1.0), Some(0.25)]);
 /// }
 /// # Ok(())
 /// # }

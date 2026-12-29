@@ -743,6 +743,10 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   its place gives none.
     /// - **The active area and the layout of the places** of a DNG.
     ///
+    /// A DNG can ask for steps of processing that must not be left out.
+    /// [`RawImage::opcode_list`] gives them, and shows how to ask whether there is
+    /// one.
+    ///
     /// Some things that the DNG specification defines are in no measured file, and
     /// are checked on files built in the tests alone:
     ///

@@ -106,7 +106,9 @@ impl BlackLevels {
     /// # Errors
     ///
     /// [`ValueError::BlackLevelDeltaOutOfRange`]: a difference is infinite or
-    /// not a number, or the level of some place would be.
+    /// not a number, or the level of some place could be. The largest numbers of
+    /// the tile and of both lists are added up for it, and so are the smallest,
+    /// whether or not one place has all three.
     ///
     /// # Examples
     ///
@@ -135,7 +137,7 @@ impl BlackLevels {
     /// # Errors
     ///
     /// [`ValueError::BlackLevelDeltaOutOfRange`]: a difference is infinite or
-    /// not a number, or the level of some place would be.
+    /// not a number, or the level of some place could be.
     pub fn with_row_deltas(mut self, deltas: &[f32]) -> Result<Self, ValueError> {
         self.row_deltas = deltas.to_vec();
         self.check_deltas()

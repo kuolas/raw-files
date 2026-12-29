@@ -54,7 +54,9 @@ use crate::{
 /// # Examples
 ///
 /// A small mosaic, with the levels and the crop of a real one, and the
-/// brightness of one of its samples between black and white:
+/// brightness of one of its samples between black and white. Each place has its
+/// own black level, and the scale is one for the grid, from its largest black
+/// level to the white level, as in [`balanced`](Self::balanced):
 ///
 /// ```
 /// use raw_files::{
@@ -70,7 +72,7 @@ use crate::{
 /// let samples = Samples::U16(vec![512, 600, 8448, 700, 513, 512, 900, 512]);
 ///
 /// let mut mosaic = Mosaic::new(size, samples, 14, pattern)?;
-/// mosaic.set_black_levels(BlackLevels::new(Size { width: 1, height: 1 }, &[512.0])?);
+/// mosaic.set_black_levels(BlackLevels::new(tile, &[512.0, 508.0, 508.0, 512.0])?);
 /// mosaic.set_white_level(16384.0)?;
 /// mosaic.set_default_crop(Rectangle { top_left: Point { x: 2, y: 0 }, size: tile })?;
 ///
@@ -80,9 +82,10 @@ use crate::{
 /// if let (Some(samples), Some(black), Some(white)) =
 ///     (mosaic.samples().as_u16(), mosaic.black_levels(), mosaic.white_level())
 /// {
-///     let black = black.level_at(x, y);
-///     let brightness = (f32::from(samples[index]) - black) / (white - black);
-///     assert_eq!(brightness, 0.5);
+///     let grid = Rectangle::from_size(size);
+///     let largest = black.largest_level_in(grid).ok_or("an empty grid")?;
+///     let above_black = f32::from(samples[index]) - black.level_at(x, y);
+///     assert_eq!(above_black / (white - largest), 0.5);
 /// }
 /// # Ok(())
 /// # }
@@ -333,12 +336,15 @@ impl Mosaic {
     /// - Those of [`Stored`](OpcodeStage::Stored) come before the levels. A program
     ///   does them first, and balances a mosaic of the samples they give.
     /// - Those of [`Linearized`](OpcodeStage::Linearized) come after the levels and
-    ///   before the gains. A program that does them scales the samples itself.
+    ///   before the gains. Balanced with a gain of 1.0 for each color, the samples
+    ///   are the ones they work on, but for the clipping. A program does the steps on
+    ///   those, and multiplies by the gains itself.
     /// - Those of [`Demosaiced`](OpcodeStage::Demosaiced) come later.
     ///
     /// The balanced samples take 4 bytes each, beside the mosaic's own. They
     /// are held to [`Limits::max_raw_image_bytes`] of `limits`: pass those
-    /// the file was opened with.
+    /// the file was opened with, which
+    /// [`CameraFile::limits`](crate::CameraFile::limits) gives.
     ///
     /// # Errors
     ///
@@ -361,21 +367,45 @@ impl Mosaic {
     /// Read a file, and balance it with the camera's white:
     ///
     /// ```no_run
-    /// use raw_files::{Limits, Options, RawImage};
+    /// use raw_files::{CameraFile, RawImage};
     ///
     /// fn main() -> Result<(), Box<dyn std::error::Error>> {
-    ///     let limits = Limits::default();
-    ///     let file = Options::new().with_limits(limits).open("DSC00001.ARW")?;
+    ///     let file = CameraFile::open("DSC00001.ARW")?;
     ///     let Some(RawImage::Mosaic(mosaic)) = file.read_raw_image()? else {
     ///         return Err("the file holds no mosaic".into());
     ///     };
     ///     let white = mosaic
     ///         .white_balance_gains()
     ///         .ok_or("the file records no white balance")?;
-    ///     let balanced = mosaic.balanced(&white, &limits)?;
+    ///     let balanced = mosaic.balanced(&white, &file.limits())?;
     ///     println!("{} samples, {}", balanced.size(), balanced.pattern());
     ///     Ok(())
     /// }
+    /// ```
+    ///
+    /// The samples that the steps of [`Linearized`](OpcodeStage::Linearized) work
+    /// on, with a gain of 1.0 for each color:
+    ///
+    /// ```
+    /// use raw_files::{BalancedMosaic, Limits, Mosaic, ValueError, WhiteBalanceGains};
+    ///
+    /// fn linearized(mosaic: &Mosaic, limits: &Limits) -> Result<BalancedMosaic, ValueError> {
+    ///     let mut ones = WhiteBalanceGains::default();
+    ///     for &color in mosaic.pattern().colors() {
+    ///         ones = ones.with_gain(color, 1.0)?;
+    ///     }
+    ///     mosaic.balanced(&ones, limits)
+    /// }
+    /// # use raw_files::{BlackLevels, CfaColor, CfaPattern, Samples, Size};
+    /// # fn main() -> Result<(), ValueError> {
+    /// # let one = Size { width: 1, height: 1 };
+    /// # let pattern = CfaPattern::new(one, &[CfaColor::Green])?;
+    /// # let mut mosaic = Mosaic::new(one, Samples::U16(vec![300]), 12, pattern)?;
+    /// # mosaic.set_black_levels(BlackLevels::new(one, &[100.0])?);
+    /// # mosaic.set_white_level(500.0)?;
+    /// # assert_eq!(linearized(&mosaic, &Limits::default())?.samples(), [0.5]);
+    /// # Ok(())
+    /// # }
     /// ```
     ///
     /// A mosaic with levels the program knows:

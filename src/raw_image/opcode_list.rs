@@ -45,14 +45,40 @@ pub enum OpcodeStage {
     /// They are before the file's linearization table, if it has one. The samples
     /// of an image come after that table. So a number in the parameters, such as
     /// the one that marks a bad pixel, is then not on the samples' scale.
+    ///
+    /// The directory of the raw image tells whether the file has a table:
+    ///
+    /// ```no_run
+    /// use raw_files::{CameraFile, tags};
+    ///
+    /// # fn main() -> raw_files::Result<()> {
+    /// let file = CameraFile::open("photo.dng")?;
+    /// for frame in file.raw_frames() {
+    ///     let has_table = frame.directory().is_some_and(|directory| {
+    ///         let table = tags::tiff::LINEARIZATION_TABLE;
+    ///         file.entries().entry(directory, table).is_some()
+    ///     });
+    ///     println!("{}, a table: {has_table}", frame.size());
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
     #[doc(alias = "OpcodeList1")]
     Stored,
     /// On the samples once the levels have scaled them from 0.0 to 1.0. The
     /// specification calls this list OpcodeList2.
+    ///
+    /// Of a [`Mosaic`](crate::Mosaic), those are the samples that
+    /// [`balanced`](crate::Mosaic::balanced) gives with a gain of 1.0 for each
+    /// color.
     #[doc(alias = "OpcodeList2")]
     Linearized,
     /// On the picture once it has every color at each pixel. The specification
     /// calls this list OpcodeList3.
+    ///
+    /// A [`LinearRaw`](crate::LinearRaw) and a [`Monochrome`](crate::Monochrome)
+    /// need no demosaic algorithm. These steps then come right after those of
+    /// [`Linearized`](Self::Linearized).
     #[doc(alias = "OpcodeList3")]
     Demosaiced,
 }

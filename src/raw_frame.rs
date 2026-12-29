@@ -16,7 +16,7 @@ use crate::{Directory, Size};
 /// A `RawFrame` describes the image and does not hold its samples.
 /// [`CameraFile::read_raw_frame`](crate::CameraFile::read_raw_frame) reads and
 /// decodes them. It is a small `Copy` value, kept after the handle is gone. It
-/// has no public constructor: only a file gives one.
+/// has no public constructor and no `Default`: only a file gives one.
 ///
 /// It has nothing to do with the frame of a focus point
 /// ([`Focus::frame`](crate::Focus::frame)), which is the size of the picture
