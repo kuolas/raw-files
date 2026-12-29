@@ -374,7 +374,8 @@ them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-i
 Other formats come in this order. Formats that are alike are together, so
 that one makes the next easier to read:
 
-1. **Canon**: CR3, then CR2.
+1. **Canon**: CR3 ([#420](https://github.com/kuolas/raw-files/issues/420),
+   [format notes](formats/cr3/README.md)), then CR2.
 2. **Metadata in an embedded JPEG**: Fujifilm's RAF, then Panasonic's RW2,
    with Leica's RWL and the older `.raw` files of both.
 3. **TIFF with a MakerNote of its own**: the ORF of Olympus and OM System,
