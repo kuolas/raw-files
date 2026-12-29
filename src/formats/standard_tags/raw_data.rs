@@ -127,7 +127,7 @@ pub(super) fn raw_data<R: Read + Seek>(
     };
     match size {
         Some(size) => {
-            let default_crop = default_crop(src, ifd, whole_area(size))?;
+            let default_crop = default_crop(src, ifd, Rectangle::from_size(size))?;
             Ok(Some(described(link, ifd, stored, size, default_crop)))
         }
         None => Ok(None),
@@ -210,21 +210,13 @@ pub(crate) fn active_area<R: Read + Seek>(
 ) -> Result<Option<Rectangle>> {
     let tag = rules::ACTIVE_AREA.tag();
     if !ifd.records(tag) {
-        return Ok(Some(whole_area(raw)));
+        return Ok(Some(Rectangle::from_size(raw)));
     }
     let Some([top, left, bottom, right]) = ifd.get(src, rules::ACTIVE_AREA)? else {
         return Ok(None);
     };
     let sides = right.checked_sub(left).zip(bottom.checked_sub(top));
     Ok(sides.and_then(|(width, height)| crop([left, top], [width, height], raw)))
-}
-
-/// The whole of raw data of size `raw`, as a rectangle.
-fn whole_area(raw: Size) -> Rectangle {
-    Rectangle {
-        top_left: Point { x: 0, y: 0 },
-        size: raw,
-    }
 }
 
 /// What `ifd`, which the walk reached by `link`, records of the raw data,

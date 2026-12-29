@@ -141,6 +141,13 @@ fn rectangles_order_by_corner_then_by_size() {
 }
 
 #[test]
+fn a_rectangle_from_a_size_covers_the_whole_image() {
+    let whole = size(6048, 4024);
+    assert_eq!(Rectangle::from_size(whole), rectangle(0, 0, 6048, 4024));
+    assert!(Rectangle::from_size(whole).fits_inside(whole));
+}
+
+#[test]
 fn a_rectangle_prints_its_size_and_its_corner() {
     assert_eq!(
         rectangle(12, 8, 7008, 4672).to_string(),

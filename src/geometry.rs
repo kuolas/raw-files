@@ -167,8 +167,8 @@ impl fmt::Display for Point {
 /// As text ([`Display`](fmt::Display)), a rectangle is its size and its
 /// corner, `8640x5760 at (12, 12)`.
 ///
-/// Its fields are public. There is no `Default`: a rectangle of 0 × 0
-/// covers nothing.
+/// Its fields are public, and [`from_size`](Self::from_size) covers a whole
+/// image. There is no `Default`: a rectangle of 0 × 0 covers nothing.
 ///
 /// # Examples
 ///
@@ -195,6 +195,29 @@ pub struct Rectangle {
 }
 
 impl Rectangle {
+    /// The rectangle that covers the whole of an image of `size`: its corner is
+    /// the image's own.
+    ///
+    /// It serves where a method asks for a part of an image and the image has none,
+    /// such as [`GainMap::gain_at`](crate::GainMap::gain_at) for an image with no
+    /// active area.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use raw_files::{Rectangle, Size};
+    ///
+    /// let whole = Rectangle::from_size(Size { width: 6048, height: 4024 });
+    /// assert_eq!(whole.to_string(), "6048x4024 at (0, 0)");
+    /// ```
+    #[must_use]
+    pub fn from_size(size: Size) -> Self {
+        Self {
+            top_left: Point { x: 0, y: 0 },
+            size,
+        }
+    }
+
     /// Whether every place of this rectangle lies in a grid of `grid`,
     /// whose own top-left corner is at (0, 0).
     ///

@@ -604,13 +604,10 @@ fn check_opcode_parameters(opcode: &Opcode) {
             assert_eq!(len, 76 + 4 * map.gains().len());
             check_area(map.area());
             let Rectangle { top_left, size } = map.area().rectangle();
-            let whole = Rectangle {
-                top_left: Point { x: 0, y: 0 },
-                size: Size {
-                    width: u32::MAX,
-                    height: u32::MAX,
-                },
-            };
+            let whole = Rectangle::from_size(Size {
+                width: u32::MAX,
+                height: u32::MAX,
+            });
             // The number of the last row or column that a step from `start` meets.
             let last = |start: u32, count: u32, pitch: u32| start + (count - 1) / pitch * pitch;
             if size.area() > 0 && map.area().plane_count() > 0 {
