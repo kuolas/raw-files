@@ -102,4 +102,9 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
         ],
         deciphered: (0, 0),
     },
+    SampleEntries {
+        file: "gopro-hero7-black.gpr",
+        directories: &[("IFD0", 57, 0), ("Exif", 27, 0)],
+        deciphered: (0, 0),
+    },
 ];

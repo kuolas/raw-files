@@ -139,4 +139,10 @@ pub(crate) const SAMPLES: &[Sample] = &[
             after_eoi: 0,
         }],
     },
+    // raw.pixls.us 2908: a GPR file, whose raw data is VC-5
+    Sample {
+        file: "gopro-hero7-black.gpr",
+        orientation: Orientation::FlipHorizontal,
+        previews: &[],
+    },
 ];

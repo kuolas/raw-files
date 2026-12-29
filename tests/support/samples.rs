@@ -384,6 +384,7 @@ pub mod refusals {
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";
     pub const DNG_OTHER_JPEG: &str =
         "a DNG's, in JPEG of another kind than the lossless one with Huffman codes";
+    pub const DNG_VC5: &str = "VC-5, the compression of GoPro's GPR files";
 }
 
 /// The 64-bit FNV-1a hash of `samples`, each as two bytes, the low one
