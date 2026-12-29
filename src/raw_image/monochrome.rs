@@ -213,6 +213,36 @@ impl Monochrome {
         self.damage.as_ref()
     }
 
+    /// Sets the samples and their depth, in place of those the image had. The size
+    /// stays, and so does everything else it holds. None of it is checked against
+    /// the new samples:
+    ///
+    /// - the levels, which are to be on the new samples' scale;
+    /// - the damage, which stays what decoding met;
+    /// - the opcode lists. A program that has done the steps of a stage sets an
+    ///   empty list there, since none is left to do.
+    ///
+    /// So a program can fill in the bad pixels of a file, or do the steps of
+    /// [`OpcodeStage::Stored`], and keep what the file says of the image.
+    ///
+    /// # Errors
+    ///
+    /// Checked in this order. A refused value leaves the image as it was, and
+    /// drops `samples`:
+    ///
+    /// - [`ValueError::SampleCountMismatch`]: the number of samples is not
+    ///   the width of the grid times its height.
+    /// - [`ValueError::BitDepthOutOfRange`]: `bit_depth` is not 1 to 16.
+    /// - [`ValueError::SampleAboveBitDepth`]: a sample does not fit in
+    ///   `bit_depth` bits.
+    pub fn set_samples(&mut self, samples: Samples, bit_depth: u32) -> Result<(), ValueError> {
+        samples.check_grid(self.size)?;
+        samples.check_bit_depth(bit_depth)?;
+        self.samples = samples;
+        self.bit_depth = bit_depth;
+        Ok(())
+    }
+
     /// Sets which part of the grid light reached.
     ///
     /// # Errors

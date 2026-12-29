@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 16, 2026-12-28
+- Revision: 17, 2026-12-29
 - Issue: #364; linear raw, several frames, the active area and opcode
   lists, for DNG #395
 
@@ -169,8 +169,10 @@ them**: their size, pattern, levels, crop and white balance.
     balance is applied, and it is not linear.
 
   Each has the getters that are true of it. What a caller needs before it
-  reads a sample, the size, the crop and the damage, is also a method of
-  `RawImage`.
+  reads a sample is also a method of `RawImage`: the size, the active area, the
+  crop, the opcode lists and the damage. A program that had to match on the
+  kind for a list would need an arm for kinds added later, and that arm could
+  only say that there is none.
 - **Linear raw keeps a pixel's samples together**, as every file stores
   them. `LinearRaw` takes one to four colors a pixel, and its `colors` says
   which color each sample is. A DNG has red, green and blue. The DNG
@@ -257,6 +259,11 @@ them**: their size, pattern, levels, crop and white balance.
   take the record and lose it with a refused value. Such a record is a few
   numbers. A decoded image is up to hundreds of MiB, and a program sets a
   level on one that a file gave.
+- **The samples are set in place too.** `set_samples` puts others in a
+  `Mosaic`, a `LinearRaw` or a `Monochrome`, and leaves the rest as it was. The
+  first opcode list comes before the levels, so a program that does it has to
+  balance the samples it gives. Built again by hand, the image would lose any
+  value that a later version of raw-files adds.
 - **What a white level means.** From it on, a sample may be clipped. The
   colors of an image do not all clip at one value, nor do all files of a
   body. So a measured white level is the lowest value at which any color of
@@ -405,7 +412,13 @@ Rejected:
 - **`Rgb` as its name.** ARQ has four samples a pixel, and
   `PreviewFormat::Rgb8` already means a rendered picture's pixels.
 - **A balanced `LinearRaw`.** It would be nearly the developed image, in a
-  second shape.
+  second shape. A scaled `Monochrome` would be it, since nothing is left to
+  demosaic or to balance.
+- **The samples lent as `&mut`.** A program could write one that does not fit in
+  the image's bit depth, and the slice would hold it to one kind of `Samples`.
+- **The levels, the gains and the bit depth on `RawImage`.** The levels have two
+  shapes. No gains would mean "unknown" for a mosaic and "nothing to balance"
+  for a `Monochrome`. A floating-point image would have no bit depth.
 - **A count of frames, and a read by number.** Each fact about a frame, such
   as its size, would take a getter with a number of its own. A number past
   the end would need an answer.

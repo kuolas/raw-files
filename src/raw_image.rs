@@ -7,8 +7,8 @@
 //! built, so that a program can build one without a file.
 
 use crate::{
-    CfaColor, LinearRaw, Monochrome, Mosaic, RawDamage, Rectangle, Size, ValueError,
-    WhiteBalanceGains, YCbCr,
+    CfaColor, LinearRaw, Monochrome, Mosaic, OpcodeList, OpcodeStage, RawDamage, Rectangle, Size,
+    ValueError, WhiteBalanceGains, YCbCr,
 };
 
 pub(crate) mod balanced_mosaic;
@@ -45,12 +45,12 @@ pub(crate) mod ycbcr;
 /// Only a DNG file gives a `LinearRaw` or a `Monochrome`: they are what its
 /// specification calls linear raw. A DNG can also ask a reader for further steps
 /// of processing, such as evening out shading. raw-files does none of them, and
-/// the `opcode_list` of each kind but `YCbCr` gives them
-/// ([`Mosaic::opcode_list`]).
+/// [`opcode_list`](Self::opcode_list) gives them.
 ///
 /// `RawImage` is `#[non_exhaustive]`, so match on it with a wildcard arm.
 /// What a caller needs before it reads a sample is also a method here: the
-/// size, the place of the picture and the damage. What says how to read the
+/// size, the active area, the place of the picture, the steps left to do and the
+/// damage. What says how to read the
 /// samples, such as the bit depth, is on each kind. Each kind converts into a
 /// `RawImage` with `From`.
 ///
@@ -121,6 +121,21 @@ impl RawImage {
         }
     }
 
+    /// The part of the image that light reached. The samples outside it were
+    /// masked, and are no picture.
+    ///
+    /// `None` when the image has none: the file records none, or the image is a
+    /// [`YCbCr`], which never has one.
+    #[must_use]
+    pub fn active_area(&self) -> Option<Rectangle> {
+        match self {
+            Self::Mosaic(mosaic) => mosaic.active_area(),
+            Self::YCbCr(_) => None,
+            Self::LinearRaw(image) => image.active_area(),
+            Self::Monochrome(image) => image.active_area(),
+        }
+    }
+
     /// Where the picture lies in the image, without the border, before any
     /// [`Orientation`](crate::Orientation) is applied. `None` when the file
     /// records no such rectangle.
@@ -131,6 +146,52 @@ impl RawImage {
             Self::YCbCr(image) => image.default_crop(),
             Self::LinearRaw(image) => image.default_crop(),
             Self::Monochrome(image) => image.default_crop(),
+        }
+    }
+
+    /// The steps of processing that the file asks a reader to do at `stage`, none
+    /// of which raw-files does. Only a DNG records them.
+    ///
+    /// `None` when the image has no list for it: the file records none that can be
+    /// read, as [`Mosaic::opcode_list`] says, or the image is a [`YCbCr`], which
+    /// never has one.
+    ///
+    /// # Examples
+    ///
+    /// Whether a program that does none of the steps shows the picture that the
+    /// file describes. A damaged file can hold a list that cannot be read, which
+    /// gives `None` too, so this does not find a step in one.
+    /// [`Mosaic::opcode_list`] says what the file's entries tell of such a list:
+    ///
+    /// ```
+    /// use raw_files::{Opcode, OpcodeList, OpcodeStage, RawImage};
+    ///
+    /// fn needs_no_step(image: &RawImage) -> bool {
+    ///     OpcodeStage::all()
+    ///         .iter()
+    ///         .filter_map(|&stage| image.opcode_list(stage))
+    ///         .all(|list| {
+    ///             list.missing_opcodes() == 0 && list.opcodes().iter().all(Opcode::is_optional)
+    ///         })
+    /// }
+    /// # use raw_files::{Monochrome, Samples, Size};
+    /// # fn main() -> Result<(), raw_files::ValueError> {
+    /// # let samples = Samples::U16(vec![0]);
+    /// # let mut image = Monochrome::new(Size { width: 1, height: 1 }, samples, 12)?;
+    /// # assert!(needs_no_step(&image.clone().into()));
+    /// # let step = Opcode::new(9, [1, 3, 0, 0], Vec::new());
+    /// # image.set_opcode_list(OpcodeStage::Demosaiced, OpcodeList::new(vec![step]));
+    /// # assert!(!needs_no_step(&image.into()));
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn opcode_list(&self, stage: OpcodeStage) -> Option<&OpcodeList> {
+        match self {
+            Self::Mosaic(mosaic) => mosaic.opcode_list(stage),
+            Self::YCbCr(_) => None,
+            Self::LinearRaw(image) => image.opcode_list(stage),
+            Self::Monochrome(image) => image.opcode_list(stage),
         }
     }
 
