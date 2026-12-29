@@ -10,6 +10,37 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-29
+
+The thirteenth release opens DNG files, as a fifth format
+([#395](https://github.com/kuolas/raw-files/issues/395)). It gives their
+previews, their metadata and their entries, and decodes the raw data they
+store without loss as whole numbers of 8 to 16 bits. That comes as a mosaic,
+or as one of two new kinds of raw image: `LinearRaw`, with every color at each
+pixel, and `Monochrome`, with no color filter. A DNG can also ask a reader for
+steps of processing, such as evening out shading. raw-files gives them as
+values, and does none.
+
+`CameraFile::read_raw_image` refuses any other raw data of a DNG, such as
+lossy JPEG, JPEG XL, floating-point numbers or that of a GoPro's GPR file. The
+file's previews and metadata still read.
+
+Three entries under Changed are marked **Breaking**. Two change a signature,
+and the third what an enum is as an integer:
+
+- `Entry::count` and `Entry::value_len` are `u64`. A program that kept them as
+  `u32` converts them.
+- `ValueError::ZeroCropSide` is `ZeroRectangleSide`, and `CropOffGrid` is
+  `RectangleOffGrid`. A program that names them takes the new names.
+- `FieldType::Utf8 as u8` is another number. A program that stored it uses
+  `FieldType::to_code`, the code the file stores, which stays.
+
+A program that matches on `RawImage`, `Format` or `Make` meets new variants in
+its wildcard arm. One that opens every file it is given gets DNG files too.
+
+The [API docs of 0.13.0](https://docs.rs/raw-files/0.13.0/raw_files/)
+hold the rules of each item named below.
+
 ### Added
 
 - DNG files open, as `Format::Dng`, with their previews, their standard
@@ -176,6 +207,10 @@ does. An entry that can break a caller opens with **Breaking:**.
   `ValueError::CropOffGrid` is `RectangleOffGrid`
   ([#395](https://github.com/kuolas/raw-files/issues/395)). One rule holds the
   crop and the active area of a raw image, and their texts say "the rectangle".
+- **Breaking:** `FieldType::Utf8` cast to an integer gives 16, where it gave 13,
+  since three types of the 64-bit form of TIFF come before it
+  ([#395](https://github.com/kuolas/raw-files/issues/395)). The order of the
+  types stays, and so do their codes.
 - `Mosaic::balanced` takes the largest black level of the places the grid has.
   Until now it took that of the tile, which differs for a mosaic smaller than
   its tile alone.
@@ -2826,7 +2861,8 @@ the rules of each item named below.
 - A DNG is of no known format, whatever camera maker its Make names.
   Converters and the phones that write DNG keep the maker's name.
 
-[Unreleased]: https://github.com/kuolas/raw-files/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/kuolas/raw-files/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/kuolas/raw-files/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/kuolas/raw-files/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/kuolas/raw-files/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/kuolas/raw-files/compare/v0.9.0...v0.10.0
