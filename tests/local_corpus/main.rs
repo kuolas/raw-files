@@ -52,7 +52,7 @@
 //!   cap on a value, which is counted;
 //! - the camera's text to show follows its rules (below);
 //! - the lens's text built from its range equals the lens model the file
-//!   records, on every file with an F-mount identifier (below);
+//!   records, on every file but a DNG with an F-mount identifier (below);
 //! - the diffraction compensation is the one the list of menu settings
 //!   gives as its item: off for 0, on for 1, else none;
 //! - every raw image has the metadata's raw size, and its crop the image
@@ -121,6 +121,11 @@
 //! and a whole range the two must be equal. The test builds the text from
 //! the four values and the lens type byte alone, the identifier's other
 //! bytes set to 0, so that a lens the library names is compared too.
+//!
+//! A DNG made from a NEF has the identifier too, and a lens model that the
+//! program that made it wrote. Lightroom writes `70.0-300.0 mm f/4.5-5.6` for
+//! a lens of which the D7200 records no model. So on a DNG the two are
+//! compared and counted, and may differ.
 //!
 //! ## A whole JPEG
 //!
@@ -1556,10 +1561,13 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
             tally.metadata.display_name_not_by_rule, 0,
             "some {format} files' camera's text to show breaks its rules"
         );
-        assert_eq!(
-            tally.metadata.lens_built_text_differs, 0,
-            "some {format} files' lens's built text differs from the lens model they record"
-        );
+        // The program that made a DNG from a NEF writes a lens model of its own.
+        if *format != Format::Dng {
+            assert_eq!(
+                tally.metadata.lens_built_text_differs, 0,
+                "some {format} files' lens's built text differs from the lens model they record"
+            );
+        }
         assert_eq!(
             tally.metadata.menu_settings.diffraction_disagrees, 0,
             "some {format} files' diffraction compensation differs from their menu settings' item"
