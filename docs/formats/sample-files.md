@@ -28,7 +28,7 @@ it. A test whose file has not been downloaded says so and passes.
 
 The list of the files is [`tests/samples.tsv`](../../tests/samples.tsv):
 a header line, then one line per file, its columns separated by tabs.
-It names 132 files: 121 RAW files from raw.pixls.us and 11 camera JPEGs
+It names 139 files: 121 RAW files from raw.pixls.us and 18 camera JPEGs
 from Wikimedia Commons. 86 of the RAW files have a mirror on
 [RawDB](https://rawdb.dnglab.org/), the sample site of the dnglab project.
 Its columns:

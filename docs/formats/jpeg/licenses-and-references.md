@@ -54,7 +54,7 @@ exiv2's code or printed text is copied into the repository. [I]
 
 ## 3. The sample files' licenses
 
-The eleven Commons files ([test-data.md](test-data.md#2-the-sample-files))
+The eighteen Commons files ([test-data.md](test-data.md#2-the-sample-files))
 are under CC0, a public-domain dedication, the public domain of a work of
 the US government, CC BY 2.0, CC BY 2.5, CC BY 3.0 or CC BY 4.0. [P][6]
 

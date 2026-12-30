@@ -4,7 +4,7 @@ The JPEG tests combine small fixtures built in code, small fixtures
 stripped from my own camera JPEGs, and camera-original JPEGs published
 on Wikimedia Commons, which `scripts/fetch-samples.sh` downloads and
 checks against a hash, in CI as on a contributor's machine. This page
-lists the sources, the eleven Commons files, how they were chosen and
+lists the sources, the eighteen Commons files, how they were chosen and
 how they are downloaded, the fixtures, and the early Coolpix files
 that were checked by hand, three of which joined the samples, and Canon
 files checked the same way. Back to
@@ -29,10 +29,10 @@ The repository never holds a file whose license is unclear, however small.
 
 ## 2. The sample files
 
-Eleven camera-original JPEGs, one per body. The first eight were chosen
+Eighteen camera-original JPEGs, of seventeen bodies. The first eight were chosen
 to cover the Sony and Nikon MakerNotes, a Multi-Picture Format segment
 with one image and with two, a file with none, Sony's padding after the
-last image, and a maker whose MakerNote raw-files does not read. Each
+last image, and a Canon MakerNote. Each
 was downloaded from its original upload and walked byte by byte on 21
 October 2026 (section 3). Licenses and authors are as shown on each
 file's page, read when the files were chosen, on 21 October 2026, and
@@ -52,12 +52,23 @@ downloaded set. [P]
 | Nikon E800 (v984-75) | [`MIKI-eki.jpg`](https://commons.wikimedia.org/wiki/File:MIKI-eki.jpg) | public domain, released by its author, Deer in alcove | 415,571 | `3a9c59bc9b0a8bed98302661a751d4001e6631fbde3055b93077862c78878882` |
 | Nikon E900 (v88-74) | [`Petro_Star_refinery.jpg`](https://commons.wikimedia.org/wiki/File:Petro_Star_refinery.jpg) | public domain, a work of the US Department of Energy | 153,026 | `d9a248163d093cb34d04745ad76e3d81d3198fe57a24a35e108fa5a9cadb8189` |
 | Nikon E950 (v981-79) | [`Starr_020628-0045_Prosopis_pallida.jpg`](https://commons.wikimedia.org/wiki/File:Starr_020628-0045_Prosopis_pallida.jpg) | CC BY 3.0, Forest & Kim Starr | 429,450 | `326864e25fc315b930e0ab17008420e6421f4520d094f26ae215d74376f6f604` |
+| Canon EOS 350D DIGITAL | [`"Gefion"_-_norse_mythology_-_panoramio.jpg`](https://commons.wikimedia.org/wiki/File:%22Gefion%22_-_norse_mythology_-_panoramio.jpg) | CC BY 3.0, Flemming Ubbesen | 3,603,192 | `37c312a3e3bd306897f00d6a21e9ad3a5b5c87e73764e241a99a6c27a31ab9ec` |
+| Canon PowerShot A620 | [`0499Pieniny.jpg`](https://commons.wikimedia.org/wiki/File:0499Pieniny.jpg) | public domain, released by its author, Rj1979 | 963,732 | `2db129f8d3803dfddb35a76b474eb3ad319bbb7a2c1a47a8b2b8677c5da9cab7` |
+| Canon PowerShot SX260 HS | [`2012_Holden_Captiva_5_(CG_II_MY12)_2WD_wagon_(2012-10-26)_02.jpg`](https://commons.wikimedia.org/wiki/File:2012_Holden_Captiva_5_%28CG_II_MY12%29_2WD_wagon_%282012-10-26%29_02.jpg) | public domain, released by its author, OSX | 1,879,573 | `e1eeb0487312329965b663cae531deed43edfe5851d6136301081ae9f7f082e5` |
+| Canon PowerShot SX260 HS | [`2012_Jaguar_XJ_(X351_MY12)_Supersport_LWB_sedan_(2012-10-26)_01.jpg`](https://commons.wikimedia.org/wiki/File:2012_Jaguar_XJ_%28X351_MY12%29_Supersport_LWB_sedan_%282012-10-26%29_01.jpg) | public domain, released by its author, OSX | 1,906,400 | `a9573d0a77dce174a710db48af554d72042af60beb7e0d88917eeca8f289faee` |
+| Canon EOS M10 | [`43560085034_derevnya_fedorovka_tver_oblast_august_2018.jpg`](https://commons.wikimedia.org/wiki/File:43560085034_derevnya_fedorovka_tver_oblast_august_2018.jpg) | CC BY 2.0, Александр Бруква | 8,903,602 | `e5b8e5fb18975fb2593d197fa73ecb81ed8ae94701817273c943b657169f455f` |
+| Canon EOS 250D | [`Dubrovnik_(48820040601).jpg`](https://commons.wikimedia.org/wiki/File:Dubrovnik_%2848820040601%29.jpg) | CC BY 2.0, Rico van Manen | 6,407,203 | `377881d451e48987b7918070cef5d7886bc15eb123dd1d3a6e135615ef53d5a4` |
+| Canon EOS R6 | [`Anúncios_do_Governo_em_São_Bernardo_do_Campo_-_52119538441.jpg`](https://commons.wikimedia.org/wiki/File:An%C3%BAncios_do_Governo_em_S%C3%A3o_Bernardo_do_Campo_-_52119538441.jpg) | CC BY 2.0, Governo do Estado de São Paulo | 6,000,844 | `989f2fbad143955ce10390ac105bd55f11c4c94ded1f09f8ce9327f70d783883` |
 
-The last three joined on 19 November 2026, from the early Coolpix files
+The three early Coolpix files joined on 19 November 2026, from those
 of section 6, one for each body of the short-header MakerNote where a
 license allows it. No E700 file joined, since every one found is under
 CC BY-SA. Their licenses and authors are as their file pages gave them
 that day. [P]
+
+The seven after them joined on 30 December 2026, from the Canon files of
+[section 7](#7-canon-files-checked-by-hand). Their licenses and authors are as their
+file pages gave them that day. [P]
 
 What each covers [F]:
 
@@ -70,10 +81,17 @@ What each covers [F]:
 | DSLR-A100 | The `SONY DSC` header before an IFD of 28 entries in an older layout; big-endian; no MPF |
 | D5300 | Nikon MakerNote with its embedded TIFF header; AFInfo2 version 0100 with a zero frame, shot through the viewfinder: no focus point; the Exif segment one byte short of its maximum length; MPF with two images, 640×424 and 1620×1080 |
 | D70 | Nikon MakerNote version 0210 with a PreviewIFD JPEG of 564×372; a 128×85 thumbnail; IFD1 shared with the Interoperability IFD; two DQT and four DHT segments; no MPF |
-| G7 X | A MakerNote no reader reads; MPF 1620×1080 after 12 bytes that are not zeros |
+| G7 X | A Canon MakerNote of a compact, with no number for its fixed lens; MPF 1620×1080 after 12 bytes that are not zeros |
 | E800 | Nikon's short-header MakerNote, an IFD of 11 entries after `Nikon\0\1\0`, its offsets counted from the Exif segment's TIFF header; Exif 2.1; an Interoperability IFD; no MPF |
 | E900 | The short-header MakerNote's IFD of 5 entries; an unset clock; no ExposureProgram and no ISO; ColorSpace "uncalibrated" with no Interoperability IFD, so no color space |
 | E950 | The short-header MakerNote of 11 entries beside an Exif ISO of 80; an unset clock |
+| 350D | AFInfo of a DSLR, with two of seven areas in focus |
+| A620 | AFInfo of a compact: a frame of 1,536 × 230, two areas in focus, and Y that points down. It has neither FileInfo nor ProcessingInfo |
+| SX260 HS, `canon-powershot-sx260-hs-one-area.jpg` | AFInfo2 of a compact, in a frame of the picture's size, with one area off the middle |
+| SX260 HS, `canon-powershot-sx260-hs-nine-areas.jpg` | The same body with a frame of 100 × 100, and one of nine areas in focus |
+| M10 | AFInfo3, in a frame of 100 × 1,000. The picture is 16:9, and AspectInfo's rectangle is the whole of it |
+| 250D | The records of a body that writes CR3, in a JPEG. Manual focus, and no area in focus |
+| R6 | The same, of an EOS R body: room for 1,053 areas, one valid and none in focus |
 
 What the file pages say of the licenses, as checked on 22 October 2026
 [P]:
@@ -105,11 +123,11 @@ What the file pages say of the licenses, as checked on 22 October 2026
 ### 2.1 How they are downloaded and checked
 
 [`tests/samples.tsv`](../../../tests/samples.tsv), the list of every
-downloaded sample, names each of the eleven with the source `commons`,
+downloaded sample, names each of the eighteen with the source `commons`,
 its Commons file name as its id, the format `jpeg`, the name it is saved
 under, its SHA-256, its license, with the author for CC BY, and the URL
 of its original upload. `scripts/fetch-samples.sh jpeg` downloads them,
-about 60 MiB, into `raw-samples/`, or the directory `RAW_FILES_SAMPLES`
+about 89 MiB, into `raw-samples/`, or the directory `RAW_FILES_SAMPLES`
 names, with the other samples; CI does the same. It sends Commons a
 User-Agent that names the script and the project, as Wikimedia asks of
 a script, and waits a moment between downloads, since quick successive
@@ -129,6 +147,13 @@ deleted, and the script fails. [F] The files are saved as:
 | Nikon E800 | `nikon-e800.jpg` |
 | Nikon E900 | `nikon-e900.jpg` |
 | Nikon E950 | `nikon-e950.jpg` |
+| Canon EOS 350D DIGITAL | `canon-eos-350d.jpg` |
+| Canon PowerShot A620 | `canon-powershot-a620.jpg` |
+| Canon PowerShot SX260 HS, one area off the middle | `canon-powershot-sx260-hs-one-area.jpg` |
+| Canon PowerShot SX260 HS, one of nine areas in focus | `canon-powershot-sx260-hs-nine-areas.jpg` |
+| Canon EOS M10 | `canon-eos-m10.jpg` |
+| Canon EOS 250D | `canon-eos-250d.jpg` |
+| Canon EOS R6 | `canon-eos-r6.jpg` |
 
 `tests/jpeg/` opens each and checks every preview the reader gives,
 its size, place, format and orientation, read whole, the file's own
@@ -283,7 +308,7 @@ fixtures, in `fuzz/seeds/jpeg_segments/` (see
 - **Canon focus data.** [Section 7](#7-canon-files-checked-by-hand) lists
   files that have it. [F]
 - **Some camera settings.** The first eight files are sRGB, and the
-  E900 file records no color space. None of the eleven had its flash
+  E900 file records no color space. None of the eighteen had its flash
   fire; my Z 9 fixtures add a Nikon JPEG at a smaller image size
   ([container-and-metadata.md](container-and-metadata.md#10-makernotes-in-a-jpeg)). [F]
 
@@ -444,8 +469,7 @@ repository.
 
 ## 7. Canon files checked by hand
 
-raw-files does not read Canon's MakerNote yet. For the
-[notes on it](../cr3/makernote-and-metadata.md#6-canons-makernote-the-files-measured) I
+For the [notes on Canon's MakerNote](../cr3/makernote-and-metadata.md#6-canons-makernote-the-files-measured) I
 looked for camera-original Canon JPEGs on Wikimedia Commons, on 30 December 2026. The
 raw files leave open which way the focus record of some compact cameras counts, and what a
 JPEG keeps of the records.
@@ -466,20 +490,8 @@ A620, SX50 HS and SX260 HS, and the EOS 20D, 250D, 350D, M10 and R6. [F] Six are
 - an EOS 20D and an EOS 40D file have a color profile. Canon's manual of the EOS R6 Mark
   II says that the camera appends none. [F] [I]
 
-**Seven of the nineteen can be sample files.** They join the list with the code that reads
-Canon's MakerNote
-([#420](https://github.com/kuolas/raw-files/issues/420)). Licenses and authors are as the
-file pages gave them that day. [P]
-
-| Body | File on Wikimedia Commons | License, author | Bytes | SHA-256 | What it shows [F] |
-|---|---|---|---|---|---|
-| Canon EOS 350D DIGITAL | [`"Gefion"_-_norse_mythology_-_panoramio.jpg`](https://commons.wikimedia.org/wiki/File:%22Gefion%22_-_norse_mythology_-_panoramio.jpg) | CC BY 3.0, Flemming Ubbesen | 3,603,192 | `37c312a3e3bd306897f00d6a21e9ad3a5b5c87e73764e241a99a6c27a31ab9ec` | AFInfo of a DSLR, with two of seven areas in focus |
-| Canon PowerShot A620 | [`0499Pieniny.jpg`](https://commons.wikimedia.org/wiki/File:0499Pieniny.jpg) | public domain, released by its author, Rj1979 | 963,732 | `2db129f8d3803dfddb35a76b474eb3ad319bbb7a2c1a47a8b2b8677c5da9cab7` | AFInfo of a compact: a frame of 1,536 × 230, two areas in focus, and Y that points down. It has neither FileInfo nor ProcessingInfo |
-| Canon PowerShot SX260 HS | [`2012_Holden_Captiva_5_(CG_II_MY12)_2WD_wagon_(2012-10-26)_02.jpg`](https://commons.wikimedia.org/wiki/File:2012_Holden_Captiva_5_%28CG_II_MY12%29_2WD_wagon_%282012-10-26%29_02.jpg) | public domain, released by its author, OSX | 1,879,573 | `e1eeb0487312329965b663cae531deed43edfe5851d6136301081ae9f7f082e5` | AFInfo2 of a compact, in a frame of the picture's size, with one area off the middle |
-| Canon PowerShot SX260 HS | [`2012_Jaguar_XJ_(X351_MY12)_Supersport_LWB_sedan_(2012-10-26)_01.jpg`](https://commons.wikimedia.org/wiki/File:2012_Jaguar_XJ_%28X351_MY12%29_Supersport_LWB_sedan_%282012-10-26%29_01.jpg) | public domain, released by its author, OSX | 1,906,400 | `a9573d0a77dce174a710db48af554d72042af60beb7e0d88917eeca8f289faee` | The same body with a frame of 100 × 100, and one of nine areas in focus |
-| Canon EOS M10 | [`43560085034_derevnya_fedorovka_tver_oblast_august_2018.jpg`](https://commons.wikimedia.org/wiki/File:43560085034_derevnya_fedorovka_tver_oblast_august_2018.jpg) | CC BY 2.0, Александр Бруква | 8,903,602 | `e5b8e5fb18975fb2593d197fa73ecb81ed8ae94701817273c943b657169f455f` | AFInfo3, in a frame of 100 × 1,000. The picture is 16:9, and AspectInfo's rectangle is the whole of it |
-| Canon EOS 250D | [`Dubrovnik_(48820040601).jpg`](https://commons.wikimedia.org/wiki/File:Dubrovnik_%2848820040601%29.jpg) | CC BY 2.0, Rico van Manen | 6,407,203 | `377881d451e48987b7918070cef5d7886bc15eb123dd1d3a6e135615ef53d5a4` | The records of a body that writes CR3, in a JPEG. Manual focus, and no area in focus |
-| Canon EOS R6 | [`Anúncios_do_Governo_em_São_Bernardo_do_Campo_-_52119538441.jpg`](https://commons.wikimedia.org/wiki/File:An%C3%BAncios_do_Governo_em_S%C3%A3o_Bernardo_do_Campo_-_52119538441.jpg) | CC BY 2.0, Governo do Estado de São Paulo | 6,000,844 | `989f2fbad143955ce10390ac105bd55f11c4c94ded1f09f8ce9327f70d783883` | The same, of an EOS R body: room for 1,053 areas, one valid and none in focus |
+**Seven of the nineteen are sample files.** [Section 2](#2-the-sample-files) lists
+them.
 
 What the nineteen show of the MakerNote in a JPEG: [F]
 
