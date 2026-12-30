@@ -215,6 +215,9 @@ Everyone taking part is expected to follow the
 - [**raw.pixls.us**](https://raw.pixls.us/) and the photographers who
   gave their raw files to it under CC0. The public samples that CI
   downloads, and that the format notes cite file by file, are theirs.
+- [**RawDB**](https://rawdb.dnglab.org/), the sample site of the dnglab
+  project. CI takes many of those samples from it when raw.pixls.us is
+  down.
 - **Wikimedia Commons** and the photographers whose camera JPEGs check
   the JPEG reader, under CC0, public-domain dedications and CC BY
   licenses. [`tests/samples.tsv`](https://github.com/kuolas/raw-files/blob/master/tests/samples.tsv) names each author

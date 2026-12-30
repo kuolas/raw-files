@@ -159,22 +159,23 @@ pub fn missing_fails(tier: Tier, require: bool, large: bool) -> bool {
 const LIST: &str = include_str!("../samples.tsv");
 
 /// The columns of `tests/samples.tsv`, in order: the site a file comes
-/// from, `raw.pixls.us` or `commons`; its id there, a number on
-/// raw.pixls.us and the file's name on Wikimedia Commons; its format, the
-/// name of the file in `raw-samples/`, its tier, `normal` or `large`; its
-/// SHA-256; its license, with the author for a license that asks for
-/// credit; and its URL.
-const COLUMNS: [&str; 8] = [
-    "source", "id", "format", "file", "tier", "sha256", "license", "url",
+/// from, `raw.pixls.us`, `rawdb` or `commons`; its id there, a number on
+/// raw.pixls.us, the file's path on RawDB and its name on Wikimedia
+/// Commons; its format, the name of the file in `raw-samples/`, its tier,
+/// `normal` or `large`; its SHA-256; its license, with the author for a
+/// license that asks for credit; its URL; and its mirror, the file's URL on
+/// RawDB, or `-` when it has none.
+const COLUMNS: [&str; 9] = [
+    "source", "id", "format", "file", "tier", "sha256", "license", "url", "mirror",
 ];
 
 /// The files `tests/samples.tsv` lists of `format`, as its format column
 /// names it (`nef`, `arw`, `jpeg`, `dng` or `cr3`), each with its tier, for the
 /// tests that check that the list and the tables of a format name the same
 /// files. Checks that the list starts with the header line of [`COLUMNS`],
-/// that every line has as many columns, from one of the two sources, and
-/// that no file name is listed twice anywhere in the list, whatever its
-/// format or tier: every file is saved under its name in one folder,
+/// that every line has as many columns, from one of the three sources, that
+/// a mirror is on RawDB, and that no file name is listed twice anywhere in
+/// the list, whatever its format or tier: every file is saved under its name in one folder,
 /// `raw-samples/` or the one `RAW_FILES_SAMPLES` names ([`path`]), so two
 /// lines with one name would be one local file.
 pub fn listed(format: &str) -> BTreeSet<(&'static str, &'static str)> {
@@ -187,8 +188,12 @@ pub fn listed(format: &str) -> BTreeSet<(&'static str, &'static str)> {
         let fields: Vec<&str> = line.split('\t').collect();
         assert_eq!(fields.len(), COLUMNS.len(), "{line}");
         assert!(
-            matches!(fields[0], "raw.pixls.us" | "commons"),
+            matches!(fields[0], "raw.pixls.us" | "rawdb" | "commons"),
             "{line}: an unknown source"
+        );
+        assert!(
+            fields[8] == "-" || fields[8].starts_with("https://rawdb.dnglab.org/api/download/"),
+            "{line}: a mirror that is not on RawDB"
         );
         assert!(names.insert(fields[3]), "{line}: listed twice");
         if fields[2] == format {

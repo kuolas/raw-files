@@ -15,8 +15,10 @@
 # that one included, once a week and on request. It is not a required
 # check, so a failure there is a bug to fix, not a blocked pull request.
 #
-# When a site cannot be reached, a job warns and goes on with the files it has,
-# as ci.yml does, and saves no cache.
+# When raw.pixls.us cannot be reached, the script takes the files that have a
+# mirror from RawDB. When files are still missing, a job warns and goes on with
+# the files it has, as ci.yml does, and saves no cache. So until the site
+# answers, each run downloads again what the newest cache lacks.
 #
 # Actions are pinned to commits and must be node24-generation majors; see
 # ci.yml.
