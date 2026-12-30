@@ -44,6 +44,9 @@ the 53 files whose mode it names. **[F]**
 | The `CRAW` description's width and height | The raw size on 63 files, the picture's size on 47 |
 
 - **A reader has to take the size from `CMP1`.** **[I]**
+- **The full-size image is in the third track on every file**, and its `CMP1` size
+  holds the whole picture. The small image of the second track is always smaller
+  than the picture. **[F]**
 - **The raw size is larger than the picture's** on every file. A border of the
   sensor is part of it. **[F]**
 - **There are 21 raw sizes**, from 3584x2386 to 8480x5650. **[F]**

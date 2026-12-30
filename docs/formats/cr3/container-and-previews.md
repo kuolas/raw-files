@@ -149,6 +149,9 @@ The boxes from `trak` down to the data are those of the standard: **[P]** **[F]*
 
 - **Every track has one description and one sample.** That holds for all 456
   tracks. **[F]**
+- **Every track's data lies in the same file, in one chunk.** The standard also lets
+  a track name another file, in `dref`, and split its samples into several chunks,
+  in `stsc`. [1] (8.7.2, 8.7.4) **[P]** No track does either. **[F]**
 - **The size stands in either form of `stsz`.** Its first number after the version and
   flags is the size of every sample, or 0 when a table of sizes follows the count.
   [1] (8.7.3) **[P]** 306 tracks have the table, and 150 the one size. **[F]**

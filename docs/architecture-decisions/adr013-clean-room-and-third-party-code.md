@@ -5,18 +5,20 @@
   [ADR006](adr006-ai-assisted-contributions.md), who is accountable for
   a contribution; [ADR007](adr007-pure-rust-cross-platform.md), pure Rust
 - Date: 2026-10-20
-- Revision: 3, 2026-12-22
-- Issue: the lists of NEF's compression #364
+- Revision: 4, 2026-12-29
+- Issue: the lists of NEF's compression #364; the published description of
+  CR3, and the standard of its container #420
 
 This record states how the project reads the licenses it meets. It is not
 legal advice.
 
 ## Context
 
-Camera RAW formats are not published by their makers. What is known of
+Most camera RAW formats are not published by their makers. What is known of
 them lives in two kinds of place: documentation written by people who
-studied the files, such as ExifTool's tag tables, exiv2's MakerNote pages
-and the community notes on NEF; and the source code of the programs that
+studied the files, such as ExifTool's tag tables, exiv2's MakerNote pages,
+the community notes on NEF and Laurent Clévy's description of CR3; and the
+source code of the programs that
 read them, such as dcraw, LibRaw, rawspeed, rawler, ExifTool and exiv2.
 Most of that source code is under a copyleft license, the GPL or the LGPL,
 some under two licenses at the reader's choice, some under terms of its
@@ -88,6 +90,16 @@ We will build raw-files as a clean-room implementation.
   A fact learned from documentation may be coded before a file confirms it,
   and the notes say so; a fact learned only from another project's source
   code is coded once a file confirms it.
+- **A published description is documentation, whatever its license.** Clévy's
+  description of CR3 is published under GPL-3.0, beside scripts that read the
+  format. We read the description for its facts, and confirmed on files what the
+  notes mark as measured. No text or table of it is copied. We read neither the
+  scripts nor its sections on the compression
+  ([CR3 notes](../formats/cr3/licenses-and-references.md#how-other-work-was-used)).
+- **A standard is cited by the place in it**, a clause, a page or a table. The
+  notes state its facts in our own words. No copy of a standard enters the
+  repository, since most are under their publisher's copyright, as ISO/IEC
+  14496-12 is.
 - **No code, comment or table is copied or translated from another
   project's source code**, whatever its license: copyleft, dual, custom or
   none. Such source is read only to learn a fact or to settle a
