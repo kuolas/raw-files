@@ -14,15 +14,20 @@ large to commit. [The sample files page](formats/sample-files.md) says
 what they are for and how a sample comes in. They are listed in
 [`tests/samples.tsv`](../tests/samples.tsv): RAW files from
 raw.pixls.us and camera JPEGs from Wikimedia Commons, as its source
-column says.
+column says. Some RAW files have a mirror on RawDB.
 
 `scripts/fetch-samples.sh` downloads the pinned set, about 2 GB, and
 checks each file's SHA-256. It saves them into `raw-samples/` at the
 repository's root, a folder that git ignores and that `cargo clean`
-leaves alone. It tries a download four times. When a site cannot be reached, it
-goes on without that site's files and ends with exit code 3. `cargo test` then
-runs those tests too. When the files are
+leaves alone. `cargo test` then runs those tests too. When the files are
 absent, those tests print a note and pass, so the suite runs offline.
+
+The script tries a download four times. When a site cannot be reached, it
+takes that site's files from their mirrors. It goes on without the files that
+have none, or whose mirror fails too, and ends with exit code 3. RawDB gave
+one address about 20 files in ten minutes on 30 December 2026. To get more
+than that, run the script again later: it keeps the files it has.
+
 Seven of the committed fixtures have rows of the same kinds, in tables of
 their own, which are checked either way.
 `scripts/fetch-samples.sh nef` (or `arw`, `jpeg`, `dng` or `cr3`) fetches the

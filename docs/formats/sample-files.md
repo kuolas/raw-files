@@ -29,18 +29,28 @@ it. A test whose file has not been downloaded says so and passes.
 The list of the files is [`tests/samples.tsv`](../../tests/samples.tsv):
 a header line, then one line per file, its columns separated by tabs.
 It names 132 files: 121 RAW files from raw.pixls.us and 11 camera JPEGs
-from Wikimedia Commons. Its columns:
+from Wikimedia Commons. 86 of the RAW files have a mirror on
+[RawDB](https://rawdb.dnglab.org/), the sample site of the dnglab project.
+Its columns:
 
 | Column | What it holds |
 |---|---|
-| `source` | Where the file is published: `raw.pixls.us` or `commons` |
-| `id` | The file's id there: a number on raw.pixls.us, the file's name on Wikimedia Commons |
+| `source` | Where the file is published: `raw.pixls.us`, `rawdb` or `commons` |
+| `id` | The file's id there: a number on raw.pixls.us, the file's path on RawDB, its name on Wikimedia Commons |
 | `format` | `nef`, `arw`, `jpeg`, `dng` or `cr3` |
 | `file` | The name the file is saved under, in `raw-samples/` |
 | `tier` | `normal`, or `large` for a file fetched only with `RAW_FILES_LARGE=1` |
 | `sha256` | The SHA-256 the download must have |
 | `license` | The file's license, with its author where the license asks for credit |
 | `url` | Where the file is downloaded from |
+| `mirror` | The same file's URL on RawDB, used when the source does not answer, or `-` |
+
+A mirror is the same file, byte for byte: its SHA-256 is the one RawDB
+gives. Only a file that RawDB marks CC0 is used. Its other sets are
+CC BY-NC-SA 4.0, the license it gives for its imports from rawsamples.ch.
+A file on RawDB has no number, and its folder can be renamed. A mirror that
+no longer works is found only when the source is down. The file is then
+missing, and the run does not fail.
 
 ## 2. How a sample comes in
 

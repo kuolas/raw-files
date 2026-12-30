@@ -167,10 +167,12 @@ jobs:
           path: ${{ runner.temp }}/raw-samples
           key: raw-samples-${{ hashFiles('tests/samples.tsv') }}
           restore-keys: raw-samples-
-      # The script tries each download four times. When a site still does not
+      # The script tries each download four times, then the file's mirror if
+      # it has one. When files are still missing because a site does not
       # answer, it ends with 3, and the job goes on with the files it has:
       # an outage of raw.pixls.us can last days, and is no fault of a pull
-      # request. A wrong hash or URL fails the job as before.
+      # request. A wrong hash or URL fails the job as before,
+      # but for a mirror's.
       - if: matrix.os == 'ubuntu-latest'
         id: samples
         run: |
