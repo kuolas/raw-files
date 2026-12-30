@@ -20,7 +20,7 @@ of a CR3.**
 - `CameraFile::raw_frames` lists the full-size raw image. Its raw data is refused
   by the name of its compression.
 
-The values of Canon's MakerNote are planned in
+raw-files does not read the values of Canon's MakerNote yet. They are planned in
 [#420](https://github.com/kuolas/raw-files/issues/420). The code is written from
 these pages
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
@@ -30,7 +30,9 @@ these pages
 I measured all 110 CR3 files in a copy of
 [raw.pixls.us](https://raw.pixls.us/) made on 3 November 2026. The
 measurement read boxes, tags, sizes and the headers of the JPEG pictures. It
-decoded no picture and no raw sample.
+decoded no raw sample. Pictures were decoded for one question alone: which way
+the focus record counts
+([makernote-and-metadata.md, section 13](makernote-and-metadata.md#which-way-y-points)).
 
 | Topic | Checked against files | Where |
 |---|---|---|
@@ -40,7 +42,7 @@ decoded no picture and no raw sample.
 | The timed metadata | The same | [makernote-and-metadata.md, section 4](makernote-and-metadata.md#4-the-timed-metadata) |
 | The picture's size, and the crop of an aspect ratio | The same | [makernote-and-metadata.md, section 5](makernote-and-metadata.md#5-the-pictures-size-and-the-aspect-ratio) |
 | What the raw tracks say of themselves | The 110 files, by one walker and a separate recount. Their compressed data was not read | [raw-data.md](raw-data.md) |
-| The values of Canon's MakerNote | Not yet | None yet |
+| The values of Canon's MakerNote | The 110 files, 138 CR2 files and 13 DNG files, by one walker. ExifTool, run beside it, gives the same numbers | [makernote-and-metadata.md, sections 6 to 14](makernote-and-metadata.md#6-canons-makernote-the-files-measured) |
 
 [open-questions.md](open-questions.md) lists what is still unknown.
 
@@ -49,7 +51,7 @@ decoded no picture and no raw sample.
 | Page | Read it for |
 |---|---|
 | [container-and-previews.md](container-and-previews.md) | How a CR3 is recognized, its boxes and tracks, and where its pictures lie |
-| [makernote-and-metadata.md](makernote-and-metadata.md) | The TIFF blocks, the XMP packet, the timed metadata, the sizes and the crop |
+| [makernote-and-metadata.md](makernote-and-metadata.md) | The TIFF blocks, the XMP packet, the timed metadata, the sizes and the crop. What Canon's MakerNote records, in a CR3, a CR2, a DNG and a JPEG |
 | [raw-data.md](raw-data.md) | What the raw tracks store, and why they are refused |
 | [test-data.md](test-data.md) | The public files, their terms, and which can be sample files |
 | [security.md](security.md) | What a damaged or hostile file can claim, and what a reader has to check |

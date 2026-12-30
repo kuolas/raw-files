@@ -75,7 +75,9 @@ describes the files.
   Sony's camera tags is unchecked on any file; phones are outside what
   the JPEG reader is for. [I]
 - **Other makers.** No camera-original Fujifilm, Panasonic or phone JPEG
-  with a usable license was found; Canon's MakerNote is not read. [S]
+  with a usable license was found. [S] Canon's MakerNote is not read yet.
+  Files that hold it are in
+  [test-data.md, section 7](test-data.md#7-canon-files-checked-by-hand). [F]
 - **ImageSizeRAW in a camera JPEG.** On the four stripped Z 9 JPEGs it
   is 1 on the full-size files and 2 on the middle-size one, so it follows
   either the JPEG's size or the raw size set beside it. A JPEG-only shot

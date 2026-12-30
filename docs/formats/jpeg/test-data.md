@@ -6,7 +6,8 @@ on Wikimedia Commons, which `scripts/fetch-samples.sh` downloads and
 checks against a hash, in CI as on a contributor's machine. This page
 lists the sources, the eleven Commons files, how they were chosen and
 how they are downloaded, the fixtures, and the early Coolpix files
-that were checked by hand, three of which joined the samples. Back to
+that were checked by hand, three of which joined the samples, and Canon
+files checked the same way. Back to
 [the JPEG overview](README.md).
 
 Claims carry the confidence tags of the JPEG notes
@@ -278,7 +279,9 @@ fixtures, in `fuzz/seeds/jpeg_segments/` (see
   with a focus position: the D5300 shot through the viewfinder, and the
   D70 writes no AFInfo2. [F] My own Z 9 shots show the crop modes
   ([ADR015](../../architecture-decisions/adr015-the-focus-point-of-a-crop-mode-jpeg.md)).
-- **Fujifilm, Panasonic, Canon focus data and phones.** [S]
+- **Fujifilm, Panasonic and phones.** [S]
+- **Canon focus data.** [Section 7](#7-canon-files-checked-by-hand) lists
+  files that have it. [F]
 - **Some camera settings.** The first eight files are sRGB, and the
   E900 file records no color space. None of the eleven had its flash
   fire; my Z 9 fixtures add a Nikon JPEG at a smaller image size
@@ -439,9 +442,57 @@ header, and listed the same entries. [S] The facts above come from the
 files' bytes; none of ExifTool's code or printed text is copied into the
 repository.
 
+## 7. Canon files checked by hand
+
+raw-files does not read Canon's MakerNote yet. For the
+[notes on it](../cr3/makernote-and-metadata.md#6-canons-makernote-the-files-measured) I
+looked for camera-original Canon JPEGs on Wikimedia Commons, on 30 December 2026. The
+raw files leave open which way the focus record of some compact cameras counts, and what a
+JPEG keeps of the records.
+
+I downloaded 25 files from their original uploads. The SHA-1 of each equals the one
+Commons reports. I read them with my own script, by the rules of
+[section 3](#3-how-the-files-were-chosen). [F] One rule does not hold for Canon: **its
+cameras write no Software tag.** The firmware stands in the MakerNote, in tag 0x0007.
+[F]
+
+Nineteen files are as the camera wrote them. They come from eight models: the PowerShot
+A620, SX50 HS and SX260 HS, and the EOS 20D, 250D, 350D, M10 and R6. [F] Six are not:
+
+- two EOS 400D files have no MakerNote any more; [F]
+- an EOS 300D file has a JFIF segment first, and most values of its MakerNote are not where
+  their offsets lead; [F]
+- an EOS RP file has a Photoshop segment and one of content credentials; [F]
+- an EOS 20D and an EOS 40D file have a color profile. Canon's manual of the EOS R6 Mark
+  II says that the camera appends none. [F] [I]
+
+**Seven of the nineteen can be sample files.** They join the list with the code that reads
+Canon's MakerNote
+([#420](https://github.com/kuolas/raw-files/issues/420)). Licenses and authors are as the
+file pages gave them that day. [P]
+
+| Body | File on Wikimedia Commons | License, author | Bytes | SHA-256 | What it shows [F] |
+|---|---|---|---|---|---|
+| Canon EOS 350D DIGITAL | [`"Gefion"_-_norse_mythology_-_panoramio.jpg`](https://commons.wikimedia.org/wiki/File:%22Gefion%22_-_norse_mythology_-_panoramio.jpg) | CC BY 3.0, Flemming Ubbesen | 3,603,192 | `37c312a3e3bd306897f00d6a21e9ad3a5b5c87e73764e241a99a6c27a31ab9ec` | AFInfo of a DSLR, with two of seven areas in focus |
+| Canon PowerShot A620 | [`0499Pieniny.jpg`](https://commons.wikimedia.org/wiki/File:0499Pieniny.jpg) | public domain, released by its author, Rj1979 | 963,732 | `2db129f8d3803dfddb35a76b474eb3ad319bbb7a2c1a47a8b2b8677c5da9cab7` | AFInfo of a compact: a frame of 1,536 × 230, two areas in focus, and Y that points down. It has neither FileInfo nor ProcessingInfo |
+| Canon PowerShot SX260 HS | [`2012_Holden_Captiva_5_(CG_II_MY12)_2WD_wagon_(2012-10-26)_02.jpg`](https://commons.wikimedia.org/wiki/File:2012_Holden_Captiva_5_%28CG_II_MY12%29_2WD_wagon_%282012-10-26%29_02.jpg) | public domain, released by its author, OSX | 1,879,573 | `e1eeb0487312329965b663cae531deed43edfe5851d6136301081ae9f7f082e5` | AFInfo2 of a compact, in a frame of the picture's size, with one area off the middle |
+| Canon PowerShot SX260 HS | [`2012_Jaguar_XJ_(X351_MY12)_Supersport_LWB_sedan_(2012-10-26)_01.jpg`](https://commons.wikimedia.org/wiki/File:2012_Jaguar_XJ_%28X351_MY12%29_Supersport_LWB_sedan_%282012-10-26%29_01.jpg) | public domain, released by its author, OSX | 1,906,400 | `a9573d0a77dce174a710db48af554d72042af60beb7e0d88917eeca8f289faee` | The same body with a frame of 100 × 100, and one of nine areas in focus |
+| Canon EOS M10 | [`43560085034_derevnya_fedorovka_tver_oblast_august_2018.jpg`](https://commons.wikimedia.org/wiki/File:43560085034_derevnya_fedorovka_tver_oblast_august_2018.jpg) | CC BY 2.0, Александр Бруква | 8,903,602 | `e5b8e5fb18975fb2593d197fa73ecb81ed8ae94701817273c943b657169f455f` | AFInfo3, in a frame of 100 × 1,000. The picture is 16:9, and AspectInfo's rectangle is the whole of it |
+| Canon EOS 250D | [`Dubrovnik_(48820040601).jpg`](https://commons.wikimedia.org/wiki/File:Dubrovnik_%2848820040601%29.jpg) | CC BY 2.0, Rico van Manen | 6,407,203 | `377881d451e48987b7918070cef5d7886bc15eb123dd1d3a6e135615ef53d5a4` | The records of a body that writes CR3, in a JPEG. Manual focus, and no area in focus |
+| Canon EOS R6 | [`Anúncios_do_Governo_em_São_Bernardo_do_Campo_-_52119538441.jpg`](https://commons.wikimedia.org/wiki/File:An%C3%BAncios_do_Governo_em_S%C3%A3o_Bernardo_do_Campo_-_52119538441.jpg) | CC BY 2.0, Governo do Estado de São Paulo | 6,000,844 | `989f2fbad143955ce10390ac105bd55f11c4c94ded1f09f8ce9327f70d783883` | The same, of an EOS R body: room for 1,053 areas, one valid and none in focus |
+
+What the nineteen show of the MakerNote in a JPEG: [F]
+
+- It lies in Exif's MakerNote tag. Its offsets count from the TIFF header of the Exif
+  segment, as they count from the start of a CR2.
+- Every value lies inside the MakerNote.
+- It ends with its own offset on all but the two EOS 20D files.
+- One JPEG of the A620 marks an area as in focus in a frame of 0 × 0, with no valid area.
+  A reader has to give no focus point for it.
+
 ## Sources
 
-[1] Wikimedia Commons, the file pages linked in section 2, and
+[1] Wikimedia Commons, the file pages linked in sections 2 and 7, and
     "Commons:Reusing content outside Wikimedia",
     https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia
     **[P]**

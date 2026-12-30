@@ -22,8 +22,9 @@ It says nothing of Canon's own boxes. Canon has not published what they hold.
 - **ExifTool's documentation** [3] was read for the names and places of Canon's
   tags. ExifTool 13.68 and exiv2 0.28.9 were run on the files as readers, to compare
   with. ExifTool's source was not read.
-- **Canon's manual of the EOS R6 Mark II** [7] [8] was read for what Canon says of its
-  settings.
+- **ExifTool's lists of lenses and of model numbers** were not read.
+- **Canon's manuals** [7] to [13] were read for what Canon says of its settings, and
+  for what it calls them.
 
 The measurement was made with scripts of my own, kept outside the repository. No
 program is run by the tests or by CI.
@@ -47,3 +48,16 @@ program is run by the tests or by CI.
 8. The same, the page *Dual Pixel RAW*,
    <https://cam.start.canon/en/C012/manual/html/UG-04_Shooting-1_0040.html>, read 29
    December 2026.
+9. Canon, *EOS-1D X Mark III: Advanced User Guide*,
+   <https://cam.start.canon/en/C001/manual/html/index.html>, read 30 December 2026. The
+   pages on the shooting settings, the AF settings and the drive mode.
+10. Canon, *EOS R: Advanced User Guide*, for firmware 1.7.0 or later,
+    <https://asia.canon/en/support/0303945201>, read 30 December 2026. Pages are the
+    printed ones.
+11. Canon, *PowerShot V1: Advanced User Guide*,
+    <https://cam.start.canon/en/C016/manual/html/index.html>, read 30 December 2026. The
+    pages on the shutter mode, Clarity and the AF area.
+12. Canon, *PowerShot G5 X Mark II: Advanced User Guide*,
+    <https://asia.canon/en/support/0303743601>, read 30 December 2026.
+13. Canon, the contents pages of its online manuals, <https://cam.start.canon/en/>, read 30
+    December 2026.
