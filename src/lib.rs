@@ -725,7 +725,8 @@ pub use metadata::authorship::Authorship;
 pub use metadata::camera::{Camera, Make};
 pub use metadata::camera_settings::CameraSettings;
 pub use metadata::camera_settings::dynamic_range_optimization::{
-    ActiveDLighting, DRangeOptimizer, DynamicRangeOptimization,
+    ActiveDLighting, AutoLightingOptimizer, DRangeOptimizer, DynamicRangeOptimization,
+    HighlightTonePriority,
 };
 pub use metadata::camera_settings::exif_processing::{
     Contrast, GainControl, Saturation, SceneCaptureType, Sharpness,
@@ -736,8 +737,8 @@ pub use metadata::camera_settings::flash::{
 };
 pub use metadata::camera_settings::focusing::{AfFineTune, FocusAreaMode, FocusMode};
 pub use metadata::camera_settings::high_dynamic_range::{
-    AutoHdr, AutoHdrExposureDifference, Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength,
-    HighDynamicRange,
+    AutoHdr, AutoHdrExposureDifference, CanonHdrMode, Hdr, HdrExposureDifferential, HdrSmoothing,
+    HdrStrength, HighDynamicRange,
 };
 pub use metadata::camera_settings::image_area::{ApsCCapture, ImageArea};
 pub use metadata::camera_settings::image_quality::{

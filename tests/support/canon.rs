@@ -30,6 +30,7 @@ pub const COLOR_SPACE: u16 = 0x00B4;
 pub const AF_MICRO_ADJ: u16 = 0x4013;
 pub const USER_PICTURE_STYLES: u16 = 0x4008;
 pub const LIGHTING_OPT: u16 = 0x4018;
+pub const HDR_INFO: u16 = 0x4025;
 pub const FOCUS_BRACKETING_INFO: u16 = 0x4053;
 
 /// The number of the RF lens of [`rf`].
@@ -104,6 +105,8 @@ pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
 /// - AF Microadjustment by lens, by +2, daylight saving time, and a ratio of 1:1;
 /// - the second Picture Style of the photographer's own, made from Landscape, with a
 ///   sharpness of 4, 2 and 3, a contrast of -1 and a saturation of +2;
+/// - the Auto Lighting Optimizer high, Highlight tone priority, HDR shooting (PQ), and
+///   no HDR Mode;
 /// - high ISO noise reduction high, and long exposure noise reduction auto.
 pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
     let camera = with(
@@ -115,6 +118,7 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
             (14, 2),
             (29, 0x4008),
             (34, 257),
+            (52, 1),
         ],
     );
     let [left, top, width, height] = SQUARE;
@@ -146,7 +150,12 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
         .short(ifd, COLOR_SPACE, &[2])
         .long(ifd, TIME_INFO, &[16, 60, 20, 60])
         .long(ifd, AF_MICRO_ADJ, &[20, 2, 20, 10, u32::MAX])
-        .long(ifd, LIGHTING_OPT, &long_record(14, &[(4, 1), (5, 2)]))
+        .long(
+            ifd,
+            LIGHTING_OPT,
+            &long_record(14, &[(2, 2), (3, 1), (4, 1), (5, 2)]),
+        )
+        .long(ifd, HDR_INFO, &long_record(9, &[]))
         .long(ifd, FOCUS_BRACKETING_INFO, &[36, 0, 0, 0, 0, 0, 0, 0, 0])
         .long(ifd, ASPECT_INFO, &[1, width, height, left, top])
         .ascii(ifd, OWNER_NAME, &padded("", 32))

@@ -9,10 +9,11 @@
 mod support;
 
 use raw_files::{
-    AfFineTune, Bracketing, CameraFile, CameraSettings, CanonPictureStyle, CanonPictureStyleKind,
-    ColorSpace, Directory, Flash, FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode,
-    Format, HighIsoNoiseReduction, Lens, LensIdentifier, LongExposureNoiseReduction, Metadata,
-    ReleaseMode, Shutter, SignedRational, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune,
+    AfFineTune, AutoLightingOptimizer, Bracketing, CameraFile, CameraSettings, CanonHdrMode,
+    CanonPictureStyle, CanonPictureStyleKind, ColorSpace, Directory, Flash, FlashControl,
+    FlashMode, FlashSource, FocusAreaMode, FocusMode, Format, HighIsoNoiseReduction,
+    HighlightTonePriority, Lens, LensIdentifier, LongExposureNoiseReduction, Metadata, ReleaseMode,
+    Shutter, SignedRational, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune,
     WhiteBalanceMode,
 };
 use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, SQUARE, older, rf};
@@ -56,6 +57,9 @@ fn settings_of(metadata: &Metadata) -> CameraSettings {
         af_fine_tune with_af_fine_tune, stabilization with_stabilization,
         release_mode with_release_mode, bracketing with_bracketing,
         daylight_saving_time with_daylight_saving_time, auto_iso with_auto_iso,
+        dynamic_range_optimization with_dynamic_range_optimization,
+        highlight_tone_priority with_highlight_tone_priority,
+        high_dynamic_range with_high_dynamic_range, hdr_pq with_hdr_pq,
         high_iso_noise_reduction with_high_iso_noise_reduction,
         long_exposure_noise_reduction with_long_exposure_noise_reduction,
         jpeg_quality with_jpeg_quality, raw_image_size with_raw_image_size
@@ -158,6 +162,10 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_release_mode(ReleaseMode::Continuous)
             .with_bracketing(Bracketing::Off)
             .with_daylight_saving_time(true)
+            .with_dynamic_range_optimization(AutoLightingOptimizer::High.into())
+            .with_highlight_tone_priority(HighlightTonePriority::On)
+            .with_high_dynamic_range(CanonHdrMode::off().into())
+            .with_hdr_pq(true)
             .with_high_iso_noise_reduction(HighIsoNoiseReduction::High)
             .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Auto)
             .with_flash(flash);

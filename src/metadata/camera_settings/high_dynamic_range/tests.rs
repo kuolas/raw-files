@@ -54,6 +54,13 @@ fn on_and_off_build_an_auto_hdr_that_says_so_with_no_difference() {
 
 #[test]
 fn a_high_dynamic_range_gives_its_makers_word_and_whether_it_was_on() {
+    for (hdr_mode, on) in [(CanonHdrMode::on(), true), (CanonHdrMode::off(), false)] {
+        assert_eq!(hdr_mode.is_on(), on);
+        let setting = HighDynamicRange::from(hdr_mode);
+        assert_eq!(setting, HighDynamicRange::Canon(hdr_mode));
+        assert_eq!(setting.setting_name(), "HDR Mode");
+        assert_eq!(setting.is_on(), on);
+    }
     for hdr in [Hdr::on(), Hdr::off(), full_hdr()] {
         let setting = HighDynamicRange::from(hdr);
         assert_eq!(setting, HighDynamicRange::Nikon(hdr));

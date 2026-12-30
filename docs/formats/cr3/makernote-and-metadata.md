@@ -763,6 +763,9 @@ alone. **[I]**
   - The older bodies' codes give none, and their contrast and saturation are lost with
     them.
   - PictureStylePC (0x4009) and CustomPictureStyleFileName (0x4010) are not read.
+- **The Auto Lighting Optimizer, Highlight tone priority, HDR Mode and HDR shooting**,
+  each by its codes. Code 1 of HDRInfo, auto, is read as on: the menu's Auto is a dynamic
+  range that the camera chooses under HDR Mode. [9] **[P]** **[I]**
 - **The noise reductions** from LightingOpt. Where a body has no such record, or one that
   ends before the number, the long exposure noise reduction is FileInfo 8, whose 0 gives
   none.

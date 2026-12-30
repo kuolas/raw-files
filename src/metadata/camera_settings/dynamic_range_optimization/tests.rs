@@ -17,6 +17,12 @@ fn a_dynamic_range_optimization_gives_its_makers_word_and_its_step() {
         assert_eq!(optimization.setting_name(), "D-Range Optimizer");
         assert_eq!(optimization.name(), step.name());
     }
+    for step in all_auto_lighting_optimizers() {
+        let optimization = DynamicRangeOptimization::from(step);
+        assert_eq!(optimization, DynamicRangeOptimization::Canon(step));
+        assert_eq!(optimization.setting_name(), "Auto Lighting Optimizer");
+        assert_eq!(optimization.name(), step.name());
+    }
 }
 
 // Every variant of each enum, in the order of its declaration. Each
@@ -69,6 +75,28 @@ fn all_d_range_optimizers() -> [DRangeOptimizer; 17] {
     all
 }
 
+fn all_auto_lighting_optimizers() -> [AutoLightingOptimizer; 4] {
+    use AutoLightingOptimizer::*;
+    let all = [Off, Low, Standard, High];
+    for step in all {
+        match step {
+            Off | Low | Standard | High => {}
+        }
+    }
+    all
+}
+
+fn all_highlight_tone_priorities() -> [HighlightTonePriority; 3] {
+    use HighlightTonePriority::*;
+    let all = [Off, On, Enhanced];
+    for step in all {
+        match step {
+            Off | On | Enhanced => {}
+        }
+    }
+    all
+}
+
 #[test]
 fn every_name_is_the_one_documented_and_display_writes_it() {
     // The names are stable once released: a program may show or store
@@ -112,6 +140,16 @@ fn every_name_is_the_one_documented_and_display_writes_it() {
             "Level 8",
         ],
     );
+    assert_names(
+        &all_auto_lighting_optimizers(),
+        AutoLightingOptimizer::name,
+        &["Disable", "Low", "Standard", "High"],
+    );
+    assert_names(
+        &all_highlight_tone_priorities(),
+        HighlightTonePriority::name,
+        &["Disable", "Enable", "Enhanced"],
+    );
 }
 
 #[test]
@@ -120,4 +158,6 @@ fn every_enum_orders_as_its_variants_are_listed() {
     // a promise: a variant moved, or added before the others, fails.
     assert_ordered(&all_active_d_lightings());
     assert_ordered(&all_d_range_optimizers());
+    assert_ordered(&all_auto_lighting_optimizers());
+    assert_ordered(&all_highlight_tone_priorities());
 }

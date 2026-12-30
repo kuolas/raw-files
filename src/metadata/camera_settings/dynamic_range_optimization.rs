@@ -2,10 +2,14 @@
 
 //! The dynamic range optimization, which keeps detail in a picture's
 //! highlights and shadows: [`DynamicRangeOptimization`] holds Nikon's
-//! [`ActiveDLighting`] or Sony's [`DRangeOptimizer`].
+//! [`ActiveDLighting`], Sony's [`DRangeOptimizer`] or Canon's
+//! [`AutoLightingOptimizer`]. Canon's [`HighlightTonePriority`] is a setting
+//! of its own beside it.
 //!
 //! [`CameraSettings::dynamic_range_optimization`](crate::CameraSettings::dynamic_range_optimization)
-//! gives it for a file.
+//! and
+//! [`CameraSettings::highlight_tone_priority`](crate::CameraSettings::highlight_tone_priority)
+//! give them for a file.
 
 use std::fmt;
 
@@ -19,7 +23,9 @@ use std::fmt;
 /// - [`Nikon`](Self::Nikon) holds an [`ActiveDLighting`], Nikon's Active
 ///   D-Lighting;
 /// - [`Sony`](Self::Sony) holds a [`DRangeOptimizer`], Sony's D-Range
-///   Optimizer.
+///   Optimizer;
+/// - [`Canon`](Self::Canon) holds an [`AutoLightingOptimizer`], Canon's
+///   Auto Lighting Optimizer.
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`name`](Self::name) the step's
@@ -64,27 +70,31 @@ pub enum DynamicRangeOptimization {
     Nikon(ActiveDLighting),
     /// Sony's D-Range Optimizer.
     Sony(DRangeOptimizer),
+    /// Canon's Auto Lighting Optimizer.
+    Canon(AutoLightingOptimizer),
 }
 
 impl DynamicRangeOptimization {
     /// The maker's word for the setting, for a viewer's label: "Active
-    /// D-Lighting" or "D-Range Optimizer".
+    /// D-Lighting", "D-Range Optimizer" or "Auto Lighting Optimizer".
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             DynamicRangeOptimization::Nikon(_) => "Active D-Lighting",
             DynamicRangeOptimization::Sony(_) => "D-Range Optimizer",
+            DynamicRangeOptimization::Canon(_) => "Auto Lighting Optimizer",
         }
     }
 
     /// The step's name, whichever maker's setting it is, such as "Auto":
-    /// the `name` of the variant's own type, [`ActiveDLighting::name`] or
-    /// [`DRangeOptimizer::name`].
+    /// the `name` of the variant's own type, [`ActiveDLighting::name`],
+    /// [`DRangeOptimizer::name`] or [`AutoLightingOptimizer::name`].
     #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
             DynamicRangeOptimization::Nikon(step) => step.name(),
             DynamicRangeOptimization::Sony(step) => step.name(),
+            DynamicRangeOptimization::Canon(step) => step.name(),
         }
     }
 }
@@ -288,6 +298,130 @@ impl DRangeOptimizer {
 
 impl fmt::Display for DRangeOptimizer {
     /// Writes [`name`](DRangeOptimizer::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl From<AutoLightingOptimizer> for DynamicRangeOptimization {
+    /// The Auto Lighting Optimizer's step as a dynamic range optimization,
+    /// its [`Canon`](DynamicRangeOptimization::Canon) variant.
+    fn from(step: AutoLightingOptimizer) -> Self {
+        DynamicRangeOptimization::Canon(step)
+    }
+}
+
+/// Canon's Auto Lighting Optimizer: how strongly the camera corrected the
+/// brightness and the contrast of a dark picture, or of one with too
+/// little or too much contrast, or that it was off.
+///
+/// The steps are those of Canon's menus, and so are their names. That the
+/// optimizer is Canon's counterpart of Active D-Lighting and of the
+/// D-Range Optimizer is a reading of the makers' manuals.
+/// [`HighlightTonePriority`] is a setting beside it.
+///
+/// `AutoLightingOptimizer` is `#[non_exhaustive]`, so match on it with a
+/// wildcard arm. The steps are listed from the weakest to the strongest,
+/// and `AutoLightingOptimizer` orders as they are listed. A new step is
+/// added where the ladder puts it, between the existing ones if need be,
+/// so two steps keep the order once observed between them. Its
+/// [`name`](Self::name)s, which `Display` writes too, are "Disable",
+/// "Low", "Standard" and "High".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::AutoLightingOptimizer;
+///
+/// assert_eq!(AutoLightingOptimizer::Off.name(), "Disable");
+/// assert_eq!(AutoLightingOptimizer::High.to_string(), "High");
+/// assert!(AutoLightingOptimizer::Low < AutoLightingOptimizer::High);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum AutoLightingOptimizer {
+    /// The optimizer off, Disable in the menu.
+    Off,
+    /// The low step.
+    Low,
+    /// The standard step, the default.
+    Standard,
+    /// The high step, the documentation's Strong.
+    High,
+}
+
+impl AutoLightingOptimizer {
+    /// The step's name, for an information panel, such as "Standard"; the
+    /// type's docs list them all.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            AutoLightingOptimizer::Off => "Disable",
+            AutoLightingOptimizer::Low => "Low",
+            AutoLightingOptimizer::Standard => "Standard",
+            AutoLightingOptimizer::High => "High",
+        }
+    }
+}
+
+impl fmt::Display for AutoLightingOptimizer {
+    /// Writes [`name`](AutoLightingOptimizer::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Canon's Highlight tone priority: whether the camera kept more gradation
+/// in the picture's highlights, at the cost of a little noise in its
+/// shadows.
+///
+/// The names are those of Canon's menus. A body has this setting beside
+/// its [`AutoLightingOptimizer`].
+///
+/// `HighlightTonePriority` is `#[non_exhaustive]`, so match on it with a
+/// wildcard arm. The steps are listed from the weakest to the strongest,
+/// and `HighlightTonePriority` orders as they are listed. A new step is
+/// added where the ladder puts it, between the existing ones if need be,
+/// so two steps keep the order once observed between them. Its
+/// [`name`](Self::name)s, which `Display` writes too, are "Disable",
+/// "Enable" and "Enhanced".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::HighlightTonePriority;
+///
+/// assert_eq!(HighlightTonePriority::Off.name(), "Disable");
+/// assert_eq!(HighlightTonePriority::Enhanced.to_string(), "Enhanced");
+/// assert!(HighlightTonePriority::On < HighlightTonePriority::Enhanced);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum HighlightTonePriority {
+    /// Highlight tone priority off, Disable in the menu.
+    Off,
+    /// Highlight tone priority on, Enable in the menu.
+    On,
+    /// The enhanced step, which some later bodies offer: it keeps still
+    /// more of the highlights.
+    Enhanced,
+}
+
+impl HighlightTonePriority {
+    /// The step's name, for an information panel, such as "Enhanced"; the
+    /// type's docs list them all.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            HighlightTonePriority::Off => "Disable",
+            HighlightTonePriority::On => "Enable",
+            HighlightTonePriority::Enhanced => "Enhanced",
+        }
+    }
+}
+
+impl fmt::Display for HighlightTonePriority {
+    /// Writes [`name`](HighlightTonePriority::name).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }

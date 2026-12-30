@@ -176,6 +176,9 @@ pub(super) fn camera_settings<R: Read + Seek>(
         // Only a maker's MakerNote records the scene in the maker's own
         // words; Exif's scene capture type is a value of its own.
         scene: None,
+        // Only Canon's MakerNote records these.
+        hdr_pq: None,
+        highlight_tone_priority: None,
     })
 }
 

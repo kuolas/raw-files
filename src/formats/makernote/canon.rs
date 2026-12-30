@@ -138,9 +138,12 @@ const USER_PICTURE_STYLES: u16 = 0x4008;
 const AF_MICRO_ADJ: u16 = 0x4013;
 
 /// The Canon MakerNote tag of the record of the light and the noise (LightingOpt):
-/// LONGs, 3 to 16 of them. EOS bodies write it since the 7D, and it has the noise
-/// reductions.
+/// LONGs, 3 to 16 of them. EOS bodies write it since the 7D. It has the Auto Lighting
+/// Optimizer, Highlight tone priority and the noise reductions.
 const LIGHTING_OPT: u16 = 0x4018;
+
+/// The Canon MakerNote tag of HDR Mode (HDRInfo): LONGs, 9 to 12 of them.
+const HDR_INFO: u16 = 0x4025;
 
 /// The Canon MakerNote tag of focus bracketing (FocusBracketingInfo): nine LONGs. Only
 /// bodies that offer it write it.
@@ -178,6 +181,7 @@ mod rules {
         Rule::new(super::USER_PICTURE_STYLES, SHORT);
     pub(super) const AF_MICRO_ADJ: Rule<Vec<u32>> = Rule::new(super::AF_MICRO_ADJ, LONG);
     pub(super) const LIGHTING_OPT: Rule<Vec<u32>> = Rule::new(super::LIGHTING_OPT, LONG);
+    pub(super) const HDR_INFO: Rule<Vec<u32>> = Rule::new(super::HDR_INFO, LONG);
     pub(super) const FOCUS_BRACKETING_INFO: Rule<Vec<u32>> =
         Rule::new(super::FOCUS_BRACKETING_INFO, LONG);
     pub(super) const OWNER_NAME: Rule<Text> = Rule::new(super::OWNER_NAME, ASCII);

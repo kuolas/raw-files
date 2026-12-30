@@ -54,6 +54,12 @@ does. An entry that can break a caller opens with **Breaking:**.
     - its Picture Style, as `PictureStyle::Canon`. It holds a `CanonPictureStyle`: the
       style, such as Landscape, with its sharpness, contrast, saturation and color
       tone, the effects of a monochrome style, and the base of a user-defined one;
+    - its Auto Lighting Optimizer, as `DynamicRangeOptimization::Canon`, which holds an
+      `AutoLightingOptimizer`, and its HDR Mode, as `HighDynamicRange::Canon`, which
+      holds a `CanonHdrMode`;
+    - two settings that Canon alone has, each with its `with_…` method:
+      `CameraSettings::highlight_tone_priority` gives a `HighlightTonePriority`, and
+      `hdr_pq` whether HDR shooting (PQ) was on;
     - the high ISO and long exposure noise reductions. `HighIsoNoiseReduction` gains
       `Standard`, a step of Canon's.
 - `Metadata::aspect_crop` gives the part of a CR3's picture that the camera's aspect

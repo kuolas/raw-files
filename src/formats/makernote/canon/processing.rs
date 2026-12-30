@@ -18,6 +18,10 @@ use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::io::Source;
 use crate::metadata::camera_settings::CameraSettings;
+use crate::metadata::camera_settings::dynamic_range_optimization::{
+    AutoLightingOptimizer, DynamicRangeOptimization, HighlightTonePriority,
+};
+use crate::metadata::camera_settings::high_dynamic_range::{CanonHdrMode, HighDynamicRange};
 use crate::metadata::camera_settings::noise_reduction::{
     HighIsoNoiseReduction, LongExposureNoiseReduction,
 };
@@ -34,6 +38,8 @@ mod camera_settings_places {
     pub(super) const SATURATION: usize = 14;
     /// Its color tone.
     pub(super) const COLOR_TONE: usize = 42;
+    /// HDR shooting (PQ).
+    pub(super) const HDR_PQ: usize = 52;
 }
 
 /// The places in ProcessingInfo that this file reads.
@@ -61,11 +67,18 @@ mod file_info_places {
 
 /// The places in LightingOpt that this file reads.
 mod lighting_places {
+    /// The Auto Lighting Optimizer.
+    pub(super) const AUTO_LIGHTING_OPTIMIZER: usize = 2;
+    /// Highlight tone priority.
+    pub(super) const HIGHLIGHT_TONE_PRIORITY: usize = 3;
     /// The long exposure noise reduction.
     pub(super) const LONG_EXPOSURE_NOISE_REDUCTION: usize = 4;
     /// The high ISO speed noise reduction.
     pub(super) const HIGH_ISO_NOISE_REDUCTION: usize = 5;
 }
+
+/// The place in HDRInfo of HDR Mode.
+const HDR_MODE: usize = 1;
 
 /// What CameraSettings holds for a value that the camera does not record, read as
 /// signed.
@@ -77,6 +90,11 @@ const NO_VALUE: i32 = 32_767;
 ///
 /// - **the picture style** is the Picture Style that ProcessingInfo names, with the
 ///   values of four records ([`picture_style`]);
+/// - **the dynamic range optimization** is the Auto Lighting Optimizer of LightingOpt
+///   ([`auto_lighting_optimizer`]), and **Highlight tone priority** the number after it
+///   ([`highlight_tone_priority`]);
+/// - **the high dynamic range setting** is the HDR Mode of HDRInfo ([`hdr_mode`]), and
+///   **HDR shooting (PQ)** is CameraSettings' ([`on_or_off`]);
 /// - **the long exposure noise reduction** is LightingOpt's ([`long_exposure`]), or
 ///   FileInfo's where LightingOpt is missing or ends before it, as on many EOS bodies
 ///   ([`older_long_exposure`]);
@@ -100,6 +118,18 @@ pub(super) fn processing<R: Read + Seek>(
     let lighting = Record::read(src, ifd, rules::LIGHTING_OPT)?;
     let lighting = |place| lighting.as_ref().and_then(|record| record.number(place));
     let file_info = |place| file_info.and_then(|record| record.number(place));
+    settings.dynamic_range_optimization = lighting(lighting_places::AUTO_LIGHTING_OPTIMIZER)
+        .and_then(auto_lighting_optimizer)
+        .map(DynamicRangeOptimization::Canon);
+    settings.highlight_tone_priority =
+        lighting(lighting_places::HIGHLIGHT_TONE_PRIORITY).and_then(highlight_tone_priority);
+    settings.high_dynamic_range = Record::read(src, ifd, rules::HDR_INFO)?
+        .and_then(|record| record.number(HDR_MODE))
+        .and_then(hdr_mode)
+        .map(HighDynamicRange::Canon);
+    settings.hdr_pq = camera_settings
+        .number(camera_settings_places::HDR_PQ)
+        .and_then(on_or_off);
     settings.high_iso_noise_reduction =
         lighting(lighting_places::HIGH_ISO_NOISE_REDUCTION).and_then(high_iso);
     settings.long_exposure_noise_reduction =
@@ -211,6 +241,57 @@ fn toning_effect(code: u32) -> Option<CanonPictureStyleToningEffect> {
         4 => CanonPictureStyleToningEffect::Green,
         _ => return None,
     })
+}
+
+/// The step of the Auto Lighting Optimizer that a `code` of LightingOpt names: 0
+/// [`Standard`](AutoLightingOptimizer::Standard), 1 [`Low`](AutoLightingOptimizer::Low),
+/// 2 [`High`](AutoLightingOptimizer::High), which the documentation calls strong, and 3
+/// [`Off`](AutoLightingOptimizer::Off), each on files. `None` for every other code.
+fn auto_lighting_optimizer(code: u32) -> Option<AutoLightingOptimizer> {
+    Some(match code {
+        0 => AutoLightingOptimizer::Standard,
+        1 => AutoLightingOptimizer::Low,
+        2 => AutoLightingOptimizer::High,
+        3 => AutoLightingOptimizer::Off,
+        _ => return None,
+    })
+}
+
+/// Highlight tone priority, as a `code` of LightingOpt names it: 0
+/// [`Off`](HighlightTonePriority::Off) and 1 [`On`](HighlightTonePriority::On), each on
+/// files, and 2 [`Enhanced`](HighlightTonePriority::Enhanced), documented only. `None`
+/// for every other code.
+fn highlight_tone_priority(code: u32) -> Option<HighlightTonePriority> {
+    Some(match code {
+        0 => HighlightTonePriority::Off,
+        1 => HighlightTonePriority::On,
+        2 => HighlightTonePriority::Enhanced,
+        _ => return None,
+    })
+}
+
+/// HDR Mode, as a `code` of HDRInfo names it: 0 [`off`](CanonHdrMode::off), which every
+/// file holds, and 1 and 2 [`on`](CanonHdrMode::on), documented only.
+///
+/// The documentation calls 1 auto. The menu's Auto is a dynamic range that the camera
+/// chooses, under an HDR Mode that is on, so 1 is read as on. `None` for every other
+/// code.
+fn hdr_mode(code: u32) -> Option<CanonHdrMode> {
+    match code {
+        0 => Some(CanonHdrMode::off()),
+        1 | 2 => Some(CanonHdrMode::on()),
+        _ => None,
+    }
+}
+
+/// Whether a setting was on, from a `code` that is 0 for off and 1 for on. `None` for
+/// every other code, the 65535 of a body without the setting among them.
+fn on_or_off(code: u32) -> Option<bool> {
+    match code {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    }
 }
 
 /// The high ISO noise reduction that a `code` of LightingOpt names: 0

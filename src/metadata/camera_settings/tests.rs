@@ -67,7 +67,9 @@ fn full_settings() -> CameraSettings {
         gain_control: Some(GainControl::HighGainUp),
         picture_style: Some(PictureStyle::Nikon(full_control())),
         dynamic_range_optimization: Some(DynamicRangeOptimization::Nikon(ActiveDLighting::High)),
+        highlight_tone_priority: Some(HighlightTonePriority::Enhanced),
         high_dynamic_range: Some(HighDynamicRange::Nikon(full_hdr())),
+        hdr_pq: Some(true),
         high_iso_noise_reduction: Some(HighIsoNoiseReduction::MediumHigh),
         long_exposure_noise_reduction: Some(LongExposureNoiseReduction::On),
         multi_frame_noise_reduction: Some(false),
@@ -116,7 +118,9 @@ fn the_empty_record_has_no_value() {
     assert_eq!(settings.gain_control(), None);
     assert_eq!(settings.picture_style(), None);
     assert_eq!(settings.dynamic_range_optimization(), None);
+    assert_eq!(settings.highlight_tone_priority(), None);
     assert_eq!(settings.high_dynamic_range(), None);
+    assert_eq!(settings.hdr_pq(), None);
     assert_eq!(settings.high_iso_noise_reduction(), None);
     assert_eq!(settings.long_exposure_noise_reduction(), None);
     assert_eq!(settings.multi_frame_noise_reduction(), None);
@@ -210,9 +214,14 @@ fn getters_return_what_was_set() {
         Some(DynamicRangeOptimization::Nikon(ActiveDLighting::High))
     );
     assert_eq!(
+        settings.highlight_tone_priority(),
+        Some(HighlightTonePriority::Enhanced)
+    );
+    assert_eq!(
         settings.high_dynamic_range(),
         Some(HighDynamicRange::Nikon(full_hdr()))
     );
+    assert_eq!(settings.hdr_pq(), Some(true));
     assert_eq!(
         settings.high_iso_noise_reduction(),
         Some(HighIsoNoiseReduction::MediumHigh)
@@ -503,9 +512,25 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                 },
             ),
             (
+                start
+                    .clone()
+                    .with_highlight_tone_priority(HighlightTonePriority::On),
+                CameraSettings {
+                    highlight_tone_priority: Some(HighlightTonePriority::On),
+                    ..start.clone()
+                },
+            ),
+            (
                 start.clone().with_high_dynamic_range(Hdr::off().into()),
                 CameraSettings {
                     high_dynamic_range: Some(HighDynamicRange::Nikon(Hdr::off())),
+                    ..start.clone()
+                },
+            ),
+            (
+                start.clone().with_hdr_pq(false),
+                CameraSettings {
+                    hdr_pq: Some(false),
                     ..start.clone()
                 },
             ),
@@ -658,6 +683,7 @@ fn every_builder_in_a_chain_equals_the_value_built_field_by_field() {
                 .with_toning_saturation(steps(5, 4)),
         ))
         .with_dynamic_range_optimization(DynamicRangeOptimization::from(ActiveDLighting::High))
+        .with_highlight_tone_priority(HighlightTonePriority::Enhanced)
         .with_high_dynamic_range(HighDynamicRange::from(
             Hdr::on()
                 .with_strength(HdrStrength::ExtraHigh)
@@ -667,6 +693,7 @@ fn every_builder_in_a_chain_equals_the_value_built_field_by_field() {
                 }))
                 .with_smoothing(HdrSmoothing::High),
         ))
+        .with_hdr_pq(true)
         .with_high_iso_noise_reduction(HighIsoNoiseReduction::MediumHigh)
         .with_long_exposure_noise_reduction(LongExposureNoiseReduction::On)
         .with_multi_frame_noise_reduction(false)
@@ -714,7 +741,9 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_gain_control(GainControl::LowGainDown)
         .with_picture_style(PictureControl::default().with_name("FLAT").into())
         .with_dynamic_range_optimization(ActiveDLighting::Low.into())
+        .with_highlight_tone_priority(HighlightTonePriority::On)
         .with_high_dynamic_range(Hdr::off().into())
+        .with_hdr_pq(false)
         .with_high_iso_noise_reduction(HighIsoNoiseReduction::Off)
         .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Off)
         .with_multi_frame_noise_reduction(true)
@@ -758,7 +787,9 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_gain_control(GainControl::HighGainUp)
         .with_picture_style(full_control().into())
         .with_dynamic_range_optimization(ActiveDLighting::High.into())
+        .with_highlight_tone_priority(HighlightTonePriority::Enhanced)
         .with_high_dynamic_range(full_hdr().into())
+        .with_hdr_pq(true)
         .with_high_iso_noise_reduction(HighIsoNoiseReduction::MediumHigh)
         .with_long_exposure_noise_reduction(LongExposureNoiseReduction::On)
         .with_multi_frame_noise_reduction(false)

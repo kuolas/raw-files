@@ -527,6 +527,9 @@ block records is read where the files check it, as
   - raw-files has taken the word, as for `CanonPictureStyle`;
   - the word would read as a part of another maker's type. `HdrStrength` is a
     part of Nikon's `Hdr`, so Canon's type for its HDR Mode names Canon.
+- **A setting that is off is `Off`**, whatever its maker calls that, so that a caller
+  asks it alike of every maker. `name()` gives the maker's word. Canon's menus say
+  Disable and Enable, so `HighlightTonePriority::Off` is "Disable".
 - **Two settings of one maker for one thing** go two ways:
   - Where later bodies have one in the other's place, the maker's variant holds
     either. Sony's holds a `SonyPictureStyle`, which is a `CreativeStyle` or a
@@ -536,7 +539,8 @@ block records is read where the files check it, as
     `highlight_tone_priority` gives the other. That the first is the counterpart
     of Active D-Lighting is our reading of the makers' manuals. No file says it.
 - **A plain getter where one maker alone has the setting**, such as Sony's
-  multi-frame noise reduction and Canon's Highlight tone priority.
+  multi-frame noise reduction and Canon's Highlight tone priority and HDR
+  shooting (PQ).
 - **One getter where the makers use the same words.** Nikon and Sony both call
   them High ISO NR and Long exposure NR. Canon's words are nearly the same: High
   ISO speed NR and Long exp. noise reduction. The makers' high ISO steps
@@ -590,10 +594,10 @@ block records is read where the files check it, as
     the look's five further values. Their presence marks the look, and
     the values themselves are not given;
   - Canon's ProcessingInfo, with values from three more records.
-- **Dynamic range optimization** is Nikon's ActiveD-Lighting or Sony's
-  0xB025. Sony's 0xB04F, which repeats it in three steps, is not read.
-- **High dynamic range** is Nikon's HDRInfo record or the first half of
-  Sony's 0x200A: on or off, with the parts each maker records.
+- **Dynamic range optimization** is Nikon's ActiveD-Lighting, Sony's
+  0xB025 or a number of Canon's LightingOpt. Sony's 0xB04F, which repeats it in three steps, is not read.
+- **High dynamic range** is Nikon's HDRInfo record, the first half of
+  Sony's 0x200A or a number of Canon's HDRInfo: on or off, with the parts each maker records.
   - Nikon's are the strength, or the exposure differential and the
     smoothing, by the record's version.
   - Sony's is the exposure difference.
