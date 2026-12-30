@@ -4,7 +4,7 @@
 - Builds on: [ADR011](adr011-metadata-from-standard-tags.md), metadata
   from the standard tags
 - Date: 2026-10-19
-- Revision: 4, 2026-12-29
+- Revision: 5, 2026-12-30
 - Issue: #25; the points named by number and the points used #57;
   every documented AFInfo2 version and the area mode as a setting #214;
   Canon's focus records #420
@@ -143,7 +143,7 @@ those of ExifTool's documentation.
 - **On every CR3 file the frame is the picture's size.** One area is in focus on
   44 files, several on 49, and none on 17.
 - **The CR2 files have three kinds of record**: AFInfo2 on 113, AFInfo (0x0012)
-  on 11, and a third (0x003C) on 14. On 27 of the 113 the frame is not the
+  on 11, and a third (0x003C) on 14. On 41 of the 113 the frame is not the
   picture's size.
 
 ## Decision
@@ -309,10 +309,14 @@ file that records no focus point (for example, take the point of the
 next frame of a burst) are separate decisions. They build on this one
 and do not change it.
 
-Two questions wait for the format notes on Canon's records:
+Two questions about Canon's records are open. The
+[notes](../formats/cr3/makernote-and-metadata.md#13-the-focus) have the facts for
+them:
 
-- which area is the primary point, where a file has several in focus;
-- what a shot in manual focus gives.
+- which area is the primary point, where a file has several in focus. Only compact
+  cameras name one;
+- what a shot in manual focus gives. No area is marked as in focus on any of the
+  21 such files measured.
 
 ## Consequences
 
