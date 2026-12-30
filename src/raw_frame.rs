@@ -6,7 +6,7 @@
 use crate::{Directory, Size};
 
 /// One of the raw images a file holds of one scene: its size, and the
-/// directory that describes it.
+/// directory that describes it, if one does.
 ///
 /// Most raw files hold one. A pixel shift shot can hold several: the camera
 /// moves its sensor a little between exposures, and a Pentax K-1 writes four of
@@ -69,8 +69,8 @@ impl RawFrame {
     /// The directory that describes the frame, whose entries say more of it
     /// ([`Entries::in_directory`](crate::Entries::in_directory)).
     ///
-    /// `None` in a DSLR-A100's file, the one body whose raw data no directory
-    /// describes.
+    /// `None` where no directory describes the raw data: in a DSLR-A100's file, and
+    /// in a CR3, whose boxes describe it.
     #[must_use]
     pub fn directory(&self) -> Option<Directory> {
         self.directory

@@ -15,7 +15,7 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `Format::Cr3`, for the raw files of Canon's cameras since 2018
   ([#420](https://github.com/kuolas/raw-files/issues/420)). 0.13.0 refused them
   with `UnknownFormat`. Its raw data is refused by the name of its compression,
-  CRX. `Format::from_extension("cr3")` gives `Format::Cr3`. A CR3
+  CRX, lossless or lossy. `Format::from_extension("cr3")` gives `Format::Cr3`. A CR3
   gives:
   - its previews, up to three JPEGs: a thumbnail, a preview and the full-size
     picture. A file taken with HDR PQ on holds HEVC pictures, and gives none;
@@ -25,7 +25,10 @@ does. An entry that can break a caller opens with **Breaking:**.
     who made the picture and the orientation. A position is read too, though no
     measured file has one. The values of Canon's MakerNote are not read;
   - its XMP packet, with the rating;
-  - the size of the picture;
+  - the size of the picture and that of its raw data, which `CameraFile::raw_frames`
+    lists as one raw frame;
+  - whether that raw data is compressed with loss, as
+    `CameraSettings::raw_compression`;
   - the boxes it is built from.
 - `CameraFile::boxes` lists the boxes of a file, each a `FileBox`, and
   `CameraFile::read_box` reads one.

@@ -15,29 +15,35 @@
 //!   record. The handle gives the file's boxes, which it takes from the container.
 //! - [`tracks`] says where the data of a track lies, such as the full-size
 //!   picture.
-//! - [`undecoded`] is what reading the raw data says.
+//! - [`raw_track`] gives the size of the raw data, and refuses to decode it.
 //!
 //! What the boxes hold is in the CR3 notes
-//! (`docs/formats/cr3/container-and-previews.md` and
-//! `docs/formats/cr3/makernote-and-metadata.md`).
+//! (`docs/formats/cr3/container-and-previews.md`,
+//! `docs/formats/cr3/makernote-and-metadata.md` and
+//! `docs/formats/cr3/raw-data.md`).
 
 mod pictures;
+mod raw_track;
 mod tracks;
 
 use std::io::{Read, Seek};
 
+pub(crate) use raw_track::RawTrack;
+
 use super::makernote::Cipher;
+use super::raw_source::RawSource;
 use super::standard_tags::{self, Directories};
-use super::{FormatSpec, Parsed, embedded_xmp, preview_finder, raw_decoder};
+use super::{FormatSpec, Parsed, embedded_xmp, preview_finder};
 use crate::box_types::{canon, extended, iso};
 use crate::containers::boxes::{Boxes, Brand, Holder};
 use crate::containers::tiff::{Block, Ifd, ifd_in, parse_header};
 use crate::entries::{Directory, Entries};
-use crate::error::{Error, Result, skip_damage};
+use crate::error::{Result, skip_damage};
 use crate::file_box::{BoxType, FileBox};
 use crate::format::Format;
 use crate::io::Source;
 use crate::limits::Limits;
+use crate::raw_frame::RawFrame;
 use crate::xmp::Xmp;
 
 /// The brand of a CR3, with Canon's boxes that hold boxes.
@@ -136,8 +142,10 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes) -> Result<bool> {
 /// - **The metadata** that the shared reader reads from the standard tags of
 ///   those directories, and the XMP packet ([`xmp`]). The MakerNote's values are
 ///   not read.
-/// - **The image size**, which is Exif's: that of the full-size picture on every
-///   measured file (ADR011).
+/// - **The sizes.** The image size is Exif's, which is the full-size picture's on
+///   every measured file. The raw size is that of the full-size raw image, where
+///   it holds the whole picture ([`RawTrack`], ADR011). Its track says how it is
+///   compressed too.
 ///
 /// # Errors
 ///
@@ -175,13 +183,16 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) ->
     metadata.image_size = exif
         .and_then(standard_tags::exif_pixel_dimensions)
         .filter(|size| size.width > 0 && size.height > 0);
+    let raw = RawTrack::read(src, &boxes.list, metadata.image_size)?;
+    metadata.raw_size = raw.frames().first().map(RawFrame::size);
+    metadata.camera_settings.raw_compression = raw.compression();
     let candidates = pictures::candidates(src, &boxes.list)?;
     Ok(Parsed {
         previews: preview_finder::check(src, &candidates, metadata.orientation, limits)?,
         metadata,
         entries,
         cipher: Cipher::None,
-        raw: None,
+        raw: Some(RawSource::Track(raw)),
     })
 }
 
@@ -229,12 +240,6 @@ fn directory<R: Read + Seek>(
         return Ok(None);
     };
     Ok(ifd_in(src, &block, header.ifd0, header.order, limits)?.ok())
-}
-
-/// The error of reading the raw data of a CR3, which is in a compression of
-/// Canon's own (the CR3 notes on the raw data).
-pub(crate) fn undecoded() -> Error {
-    raw_decoder::unsupported("CRX, the compression of Canon's CR3 files")
 }
 
 #[cfg(test)]

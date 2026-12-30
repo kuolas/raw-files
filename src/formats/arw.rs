@@ -88,6 +88,7 @@ use crate::error::Result;
 use crate::format::Format;
 use crate::formats::makernote::{Reader, sony};
 use crate::formats::raw_decoder::{Maker, sony_arw1};
+use crate::formats::raw_source::RawSource;
 use crate::io::Source;
 use crate::limits::Limits;
 use crate::metadata::camera_settings::image_quality::RawCompression;
@@ -253,11 +254,8 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         Some(raw_layout::raw_size),
         Maker::sony,
     )?;
-    let lacking = parsed
-        .raw
-        .as_mut()
-        .filter(|raw| raw.is_dslr_a100_without_directory());
-    if let Some(raw) = lacking
+    if let Some(RawSource::Directories(raw)) = &mut parsed.raw
+        && raw.is_dslr_a100_without_directory()
         && let Some(stream) = dslr_a100::raw_data(src, tree)?
     {
         // It records no place of the picture.

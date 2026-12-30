@@ -95,6 +95,7 @@ box_types! {
     canon {
         b"CCTP" CCTP "`CCTP`, a box for each track, with the track's number.",
         b"CDI1" CDI1 "`CDI1`, inside `CRAW`, the rectangles of a raw image.",
+        b"CMP1" CMP1 "`CMP1`, inside `CRAW`, the size of a raw image and how it is compressed.",
         b"CMT1" CMT1 "`CMT1`, a TIFF structure with what a TIFF file keeps in IFD0.",
         b"CMT2" CMT2 "`CMT2`, a TIFF structure with what a TIFF file keeps in the Exif IFD.",
         b"CMT3" CMT3 "`CMT3`, a TIFF structure with Canon's MakerNote.",

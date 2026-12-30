@@ -15,7 +15,7 @@ use crate::entries::{Directory, Entries, Entry, FieldType, Value};
 use crate::error::{Error, Result};
 use crate::file_box::{self, FileBox};
 use crate::format::Format;
-use crate::formats::{self, Cipher, RawDirectories};
+use crate::formats::{self, Cipher, RawSource};
 use crate::geometry::Size;
 use crate::io::Source;
 use crate::limits::Limits;
@@ -110,9 +110,9 @@ pub struct CameraFile<R> {
     /// [`read_deciphered_value`](Self::read_deciphered_value).
     cipher: Cipher,
     /// What reading the raw data needs, found when the file was opened;
-    /// `None` when the file is a picture, or a CR3, whose raw data is not
-    /// decoded. See [`read_raw_image`](Self::read_raw_image).
-    raw: Option<RawDirectories>,
+    /// `None` when the file is a picture. See
+    /// [`read_raw_image`](Self::read_raw_image).
+    raw: Option<RawSource>,
     /// The boxes of the file itself, each with those inside it; empty when
     /// the file is not built from boxes.
     boxes: Vec<FileBox>,
@@ -675,7 +675,10 @@ impl<R: Read + Seek> CameraFile<R> {
     /// costs nothing else: the previews and the metadata were read when the
     /// file was opened.
     ///
-    /// The raw data of a Canon CR3 is not decoded, whatever the camera.
+    /// The raw data of a Canon CR3 is not decoded, whatever the camera. The error
+    /// names its compression, CRX, and says whether it is lossless or lossy where
+    /// [`CameraSettings::raw_compression`](crate::CameraSettings::raw_compression)
+    /// does.
     ///
     /// This version decodes these layouts:
     ///
@@ -805,7 +808,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - [`Unsupported`](crate::ErrorKind::Unsupported) if the raw data is
     ///   stored in a way this version does not decode. The error's text
     ///   names the way. That of a DNG that takes a reader of a newer version of
-    ///   its specification names the version.
+    ///   its specification names the version. A CR3 always gives this error, also
+    ///   when a cap or damage leaves it without a raw size.
     /// - [`Malformed`](crate::ErrorKind::Malformed) if what the file says
     ///   of its raw data is wrong:
     ///   - it has no width or height, or a pattern that contradicts itself, or
@@ -860,8 +864,6 @@ impl<R: Read + Seek> CameraFile<R> {
     pub fn read_raw_image(&self) -> Result<Option<RawImage>> {
         match &self.raw {
             Some(raw) => raw.read(&mut self.source(), &self.limits).map(Some),
-            // A CR3 has raw data, which no directory describes.
-            None if self.format == Format::Cr3 => Err(formats::cr3::undecoded()),
             None => Ok(None),
         }
     }
@@ -877,16 +879,19 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   enhanced image, which a program made from the raw data, is no raw
     ///   frame.
     /// - A JPEG file or a TIFF picture has none.
-    /// - A CR3 has raw data, and lists none.
+    /// - A CR3 has one, its full-size raw image, which no directory describes. The
+    ///   smaller copy beside it is no raw frame. The second image of a Dual Pixel RAW
+    ///   file is not listed, since what it holds is not known.
     ///
     /// The first is the one [`read_raw_image`](Self::read_raw_image) decodes,
     /// and [`Metadata::raw_size`] is its size.
     ///
     /// Listing a raw frame reads nothing from the file, and does not promise
     /// that this version decodes it. The list is also empty for a raw file
-    /// whose raw data no sound directory describes.
-    /// [`Format::is_raw`] tells such a file from a picture, and
-    /// [`read_raw_image`](Self::read_raw_image) gives the error that says why.
+    /// whose raw data no sound directory describes, and for a CR3 with no
+    /// [`Metadata::raw_size`]. [`Format::is_raw`] tells such a file from a picture.
+    /// [`read_raw_image`](Self::read_raw_image) gives the error that says why, but
+    /// for a CR3, whose raw data is refused by its compression in any case.
     ///
     /// # Examples
     ///
@@ -907,7 +912,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// ```
     #[must_use]
     pub fn raw_frames(&self) -> &[RawFrame] {
-        self.raw.as_ref().map_or(&[], RawDirectories::frames)
+        self.raw.as_ref().map_or(&[], RawSource::frames)
     }
 
     /// Decodes `frame`, one of this file's [`raw_frames`](Self::raw_frames),

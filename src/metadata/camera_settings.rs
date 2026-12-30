@@ -1067,6 +1067,8 @@ impl CameraSettings {
     /// `None` when:
     ///
     /// - the file holds no raw data, as a JPEG;
+    /// - it is a CR3. The byte that may give the depth is 14 on every measured file,
+    ///   which cannot confirm what it means;
     /// - BitsPerSample holds several values, as Sony's medium and small
     ///   raws in YCbCr do, which record three, one a sample, or in a DNG
     ///   values that differ;
@@ -1116,6 +1118,10 @@ impl CameraSettings {
     /// compression. It gives lossless where the file's block describes the raw
     /// data, since that data has one coding, which loses nothing.
     ///
+    /// Nor has a CR3 such an IFD. The box of its full-size raw image says how many
+    /// wavelet levels the compression has: none is lossless, Canon's RAW, and three
+    /// are lossy, its C-RAW.
+    ///
     /// `None` when:
     ///
     /// - the file is a JPEG, which holds no raw data;
@@ -1130,7 +1136,9 @@ impl CameraSettings {
     ///   the VC-5 of GoPro's GPR files, whose tags do not say whether it lost
     ///   anything, or its JPEG has no frame header that can be read;
     /// - the Compression is another code, or another type or count, or the
-    ///   maker's MakerNote cannot be read.
+    ///   maker's MakerNote cannot be read;
+    /// - a CR3 has another number of wavelet levels, or no
+    ///   [`Metadata::raw_size`](crate::Metadata::raw_size).
     ///
     /// What each maker's files record is in the notes on
     /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings)

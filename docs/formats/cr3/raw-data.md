@@ -14,7 +14,8 @@ The raw data has a compression of Canon's own. The published description calls i
 CRX. [2] **[S]** No standard describes it.
 
 raw-files does not decode it. Reading the raw data gives an `Unsupported` error
-that names the compression. The previews and the metadata do not depend on it.
+that names the compression, and says whether it is lossless or lossy. The previews
+and the metadata do not depend on it.
 **[I]**
 
 Canon has two kinds of it: **[F]**

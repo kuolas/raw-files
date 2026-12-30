@@ -13,11 +13,12 @@ of a CR3.**
 
 - `CameraFile::previews` lists the JPEGs.
 - `CameraFile::metadata` has what the standard tags of the TIFF blocks record, the
-  size of the picture and the XMP packet.
+  two sizes and the XMP packet.
 - `CameraFile::entries` lists the entries of the four TIFF blocks.
 - `CameraFile::boxes` lists the boxes.
+- `CameraFile::raw_frames` lists the full-size raw image. Its raw data is refused
+  by the name of its compression.
 
-The raw data is refused by the name of its compression.
 The values of Canon's MakerNote, and the timed metadata, are planned in
 [#420](https://github.com/kuolas/raw-files/issues/420). The code is written from
 these pages

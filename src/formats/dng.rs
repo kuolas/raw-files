@@ -53,6 +53,7 @@ use super::picture;
 use super::preview_finder::{self, BLACK_IS_ZERO, CFA, LINEAR_RAW, ListBudget, RGB, YCBCR};
 use super::raw_decoder::lossless_jpeg::HighestCategory;
 use super::raw_decoder::{Maker, RawDirectories, UNCOMPRESSED};
+use super::raw_source::RawSource;
 use super::standard_tags;
 use super::{FormatSpec, Parsed, is_dng, tiff_iim, tiff_xmp};
 use crate::containers::jpeg::{self, Frame};
@@ -285,7 +286,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         metadata,
         entries,
         cipher,
-        raw: Some(raw),
+        raw: Some(RawSource::Directories(Box::new(raw))),
     })
 }
 

@@ -8,7 +8,7 @@ use crate::cr3_builder;
 #[test]
 fn every_constant_is_the_four_characters_it_is_named_after() {
     // Pinned, so that a type added or lost is seen.
-    assert_eq!((iso::ALL.len(), canon::ALL.len()), (14, 12));
+    assert_eq!((iso::ALL.len(), canon::ALL.len()), (14, 13));
     let mut seen = BTreeSet::new();
     for (name, box_type) in iso::ALL {
         // The standard's types raw-files reads are in small letters.
