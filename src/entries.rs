@@ -4,8 +4,9 @@
 //! file records it, beneath the values raw-files reads from them.
 //!
 //! The files raw-files reads, camera JPEGs among them, are built from
-//! TIFF directories, each a table of entries: a tag number, a field type, a
-//! count of values and the values themselves, or where they lie. Opening a
+//! TIFF directories, or hold some in boxes, as a CR3 does. Each is a table of
+//! entries: a tag number, a field type, a count of values and the values
+//! themselves, or where they lie. Opening a
 //! file keeps every entry of every directory it walks, as an [`Entry`] of
 //! an [`Entries`]; an entry's [`Value`] is read only when asked for, as a
 //! preview's bytes are. A [`Directory`] names which directory an entry lies
@@ -55,6 +56,12 @@ use crate::text::clean_lossy;
 /// Interoperability and GPS IFDs, and those before the MakerNote's
 /// directories and the private one.
 ///
+/// A Canon CR3 is built from boxes. Four of them hold one directory each, and no
+/// directory points to another. Each has the name of the directory that a TIFF
+/// file keeps the same tags in: [`Ifd(0)`](Self::Ifd), [`Exif`](Self::Exif),
+/// [`Gps`](Self::Gps) and [`MakerNote`](Self::MakerNote). So a program finds a tag
+/// in a CR3 as in a NEF.
+///
 /// New variants may be added as raw-files reads more kinds of directory.
 ///
 /// `Display` writes the name a viewer shows: "IFD0", "SubIFD0", "Exif",
@@ -88,7 +95,8 @@ use crate::text::clean_lossy;
 pub enum Directory {
     /// A directory of the chain that starts at the file's first: `Ifd(0)`
     /// is IFD0, which every TIFF structure has, and `Ifd(1)` the directory
-    /// IFD0 points to as the next, often a thumbnail's.
+    /// IFD0 points to as the next, often a thumbnail's. A CR3 has `Ifd(0)`
+    /// alone, in its `CMT1` box.
     Ifd(u32),
     /// A SubIFD, a directory that the SubIFDs tag (0x014A) of a directory
     /// of the chain or of another SubIFD points to, numbered from 0 in the
@@ -97,10 +105,10 @@ pub enum Directory {
     /// previews in them.
     SubIfd(u32),
     /// The Exif IFD, which IFD0's tag 0x8769 points to: how the picture was
-    /// taken.
+    /// taken. In a CR3, the directory in the `CMT2` box.
     Exif,
     /// The GPS IFD, which IFD0's tag 0x8825 points to: where the picture
-    /// was taken.
+    /// was taken. In a CR3, the directory in the `CMT4` box.
     Gps,
     /// The Interoperability IFD, which the Exif IFD's tag 0xA005 points
     /// to: the rule the file follows.
@@ -108,7 +116,8 @@ pub enum Directory {
     /// The MakerNote IFD, the directory of a camera maker's own tags that
     /// the Exif IFD's MakerNote entry (0x927C) holds, in the layouts
     /// raw-files reads: Nikon's and Sony's. In a DNG that Adobe's software made from
-    /// a raw file, IFD0's DNGPrivateData entry (0xC634) holds it. Whose it is, the file's
+    /// a raw file, IFD0's DNGPrivateData entry (0xC634) holds it. In a CR3 it is
+    /// Canon's, the directory in the `CMT3` box. Whose it is, the file's
     /// [`Camera::make`](crate::Camera::make) says. No standard names its
     /// tags, so its entries have no [`name`](Entry::name).
     MakerNote,
@@ -834,7 +843,10 @@ impl Entries {
     /// that led to it and the cause, in the order they were met: those the
     /// TIFF structure links to, then those of the MakerNote and of Sony's
     /// private directory. Empty when none was left out.
-    /// [`SkippedDirectory`] says what each looks like.
+    /// [`SkippedDirectory`] says what each looks like. Empty for a CR3 too, whose
+    /// directories lie in boxes: no directory links to one of them.
+    /// [`CameraFile::boxes`](crate::CameraFile::boxes) shows that the box of one
+    /// that could not be read is there.
     ///
     /// Never more than [`Limits::max_ifds`](crate::Limits::max_ifds), so a
     /// file cannot make the list long. Each one the TIFF structure links to

@@ -2,15 +2,15 @@
 
 //! The CR3 reader from outside the crate, on small files built in code: how a
 //! CR3 is told from other files built from boxes, which boxes it lists, which
-//! previews it gives, and what reading its raw data says.
+//! previews and entries it gives, and what reading its raw data says.
 
 #[path = "../support/mod.rs"]
 mod support;
 
 use raw_files::box_types::{canon, extended, iso};
 use raw_files::{
-    BoxType, CameraFile, ErrorKind, FileBox, Format, Limits, Metadata, Options, Orientation,
-    PreviewFormat,
+    BoxType, CameraFile, Directory, ErrorKind, FileBox, Format, Limits, Metadata, Options,
+    Orientation, PreviewFormat, Value, tags,
 };
 use support::cr3::{
     BoxBuilder, FULL_SIZE, PREVIEW_SIZE, SizeForm, THUMBNAIL_SIZE, VERSION, at_mut, cr3, file,
@@ -191,6 +191,109 @@ fn a_cr3_whose_pictures_are_hevc_opens_and_gives_no_preview() {
     assert_eq!(opened.format(), Format::Cr3);
     assert!(opened.previews().is_empty());
     assert_eq!(opened.metadata().orientation(), Orientation::Rotate270);
+}
+
+/// Every entry of the file `bytes`: its directory, its tag and its value, read
+/// from the file.
+fn entries(bytes: &[u8]) -> Vec<(Directory, u16, Value)> {
+    let opened = CameraFile::from_bytes(bytes).unwrap();
+    let read = |entry| opened.read_value(entry).unwrap();
+    let listed = opened.entries().iter();
+    listed
+        .map(|entry| (entry.directory(), entry.tag(), read(entry)))
+        .collect()
+}
+
+/// The directories have the names and the order that a NEF's have, though the
+/// MakerNote's box comes before the GPS one. Each lists its entries as the file
+/// does.
+#[test]
+fn a_cr3_lists_the_entries_of_its_four_directories() {
+    let bytes = file(&cr3());
+    let text = |text: &[u8]| Value::Ascii(text.to_vec());
+    let exposure = support::fraction(1, 250);
+    let expected = [
+        (Directory::Ifd(0), 0x010F, text(b"Canon\0")),
+        (Directory::Ifd(0), 0x0110, text(b"Canon EOS R8\0")),
+        (Directory::Ifd(0), 0x0112, Value::Short(vec![8])),
+        (Directory::Exif, 0x829A, Value::Rational(vec![exposure])),
+        (Directory::Exif, 0x9003, text(b"2026:12:29 10:20:30\0")),
+        (Directory::Gps, 0x0000, Value::Byte(vec![2, 3, 0, 0])),
+        (Directory::MakerNote, 0x0026, Value::Short(vec![8, 0, 1, 1])),
+        (Directory::MakerNote, 0x0010, Value::Long(vec![0x8000_0487])),
+        (Directory::MakerNote, 0x0001, Value::Short(vec![6, 0, 0])),
+    ];
+    assert_eq!(entries(&bytes), expected);
+
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let listed = opened.entries();
+    let names = ["IFD0", "Exif", "GPS", "MakerNote"];
+    let shown: Vec<_> = listed
+        .directories()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(shown, names);
+    assert!(listed.skipped_directories().is_empty());
+    let taken = listed.entry(Directory::Exif, tags::exif::DATE_TIME_ORIGINAL);
+    let taken = taken.unwrap();
+    assert_eq!(taken.name(), Some("DateTimeOriginal"));
+    // The range is one of the file, not of the box.
+    let range = taken.byte_range().unwrap();
+    let range = usize::try_from(range.start).unwrap()..usize::try_from(range.end).unwrap();
+    assert_eq!(&bytes[range], b"2026:12:29 10:20:30\0");
+    // No standard names the tags of a MakerNote.
+    let makernote = listed.in_directory(Directory::MakerNote);
+    assert!(makernote.iter().all(|entry| entry.name().is_none()));
+}
+
+/// Each block costs its own directory, and nothing says that one was skipped: no
+/// directory leads to it.
+#[test]
+fn a_damaged_block_costs_its_directory_alone() {
+    let four = [
+        (b"CMT1", Directory::Ifd(0)),
+        (b"CMT2", Directory::Exif),
+        (b"CMT4", Directory::Gps),
+        (b"CMT3", Directory::MakerNote),
+    ];
+    for (kind, lost) in four {
+        let left = four.map(|(_, name)| name);
+        let left: Vec<_> = left.into_iter().filter(|&name| name != lost).collect();
+        // No header, a directory past the box, one inside the header, which would
+        // have entries, and one cut short.
+        for damage in [
+            |block: &mut Vec<u8>| block[0] = b'X',
+            |block: &mut Vec<u8>| block[4] = 0xFF,
+            |block: &mut Vec<u8>| block[4] = 4,
+            |block: &mut Vec<u8>| block.truncate(12),
+        ] {
+            let mut boxes = cr3();
+            damage(&mut at_mut(&mut boxes, &[b"moov", b"uuid", kind]).before);
+            place(&mut boxes);
+            let bytes = file(&boxes);
+            let opened = CameraFile::from_bytes(&bytes).unwrap();
+            assert_eq!(opened.entries().directories(), left);
+            assert!(opened.entries().skipped_directories().is_empty());
+            assert_eq!(opened.previews().len(), 3);
+        }
+    }
+}
+
+/// A value past the end of its box is left out, though the file goes on.
+#[test]
+fn a_value_lies_inside_the_box_of_its_directory() {
+    let mut boxes = cr3();
+    at_mut(&mut boxes, &[b"moov", b"uuid", b"CMT2"])
+        .before
+        .pop();
+    place(&mut boxes);
+    let bytes = file(&boxes);
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let exif: Vec<_> = opened.entries().in_directory(Directory::Exif).to_vec();
+    assert_eq!(exif.len(), 1);
+    assert_eq!(exif[0].tag(), tags::exif::EXPOSURE_TIME);
+    assert_eq!(opened.entries().skipped_entries(Directory::Exif), 1);
 }
 
 /// The raw data is there, so no answer says that there is none.

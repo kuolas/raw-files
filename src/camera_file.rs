@@ -32,8 +32,8 @@ use crate::raw_image::RawImage;
 /// It opens the camera files raw-files reads: RAW files, Nikon's NEF, Sony's
 /// ARW and Adobe's DNG, and the JPEG and TIFF pictures cameras write beside
 /// them or instead of them. Of a Canon CR3 it gives the
-/// previews and the [boxes](Self::boxes). [`format`](Self::format) says which a file is,
-/// and [`Format::is_raw`] whether it holds raw data. A JPEG file is one of
+/// previews, the entries and the [boxes](Self::boxes).
+/// [`format`](Self::format) says which a file is, and [`Format::is_raw`] whether it holds raw data. A JPEG file is one of
 /// its own previews, its whole byte range. A preview may also be pixels,
 /// as the file stores them: a TIFF picture's picture, or the small
 /// thumbnail most NEF files keep ([`PreviewFormat`](crate::PreviewFormat)).
@@ -398,8 +398,9 @@ impl<R: Read + Seek> CameraFile<R> {
     /// Nikon or Sony MakerNote's IFD, with Nikon's preview IFD, also where a
     /// converter keeps it in a DNG; and an ARW's
     /// private directory, SR2Private; and a JPEG's Multi-Picture Format
-    /// index. Records a maker enciphers are entries like any other, whose
-    /// bytes are given as stored. Each entry was checked when the
+    /// index. Those of a CR3 are the four that boxes hold: IFD0, the Exif and
+    /// the GPS IFD, and Canon's MakerNote. Records a maker enciphers are
+    /// entries like any other, whose bytes are given as stored. Each entry was checked when the
     /// file was opened; one that could not be is left out, and counted by
     /// [`Entries::skipped_entries`]. A directory that could not be read is
     /// left out whole, and listed by [`Entries::skipped_directories`].

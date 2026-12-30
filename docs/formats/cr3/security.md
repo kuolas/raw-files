@@ -27,6 +27,10 @@ fuzz target `open` run them on damaged files.
   `Limits::max_preview_bytes` caps what is read of it later, and
   `Limits::max_box_bytes` what `CameraFile::read_box` reads of any box.
 
+The TIFF blocks are read as the MakerNote of a NEF is, each inside its box. A
+directory past `Limits::max_ifds`, or with more entries than
+`Limits::max_ifd_entries`, is not listed.
+
 The timed metadata, and the rectangles and sizes, are not read yet.
 
 ## What a box can claim
