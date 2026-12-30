@@ -169,8 +169,8 @@ const COLUMNS: [&str; 8] = [
 ];
 
 /// The files `tests/samples.tsv` lists of `format`, as its format column
-/// names it (`nef`, `arw`, `jpeg` or `dng`), each with its tier, for the tests
-/// that check that the list and the tables of a format name the same
+/// names it (`nef`, `arw`, `jpeg`, `dng` or `cr3`), each with its tier, for the
+/// tests that check that the list and the tables of a format name the same
 /// files. Checks that the list starts with the header line of [`COLUMNS`],
 /// that every line has as many columns, from one of the two sources, and
 /// that no file name is listed twice anywhere in the list, whatever its

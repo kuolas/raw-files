@@ -25,8 +25,8 @@ runs those tests too. When the files are
 absent, those tests print a note and pass, so the suite runs offline.
 Seven of the committed fixtures have rows of the same kinds, in tables of
 their own, which are checked either way.
-`scripts/fetch-samples.sh nef` (or `arw`, `jpeg` or `dng`) fetches the files
-of one format only.
+`scripts/fetch-samples.sh nef` (or `arw`, `jpeg`, `dng` or `cr3`) fetches the
+files of one format only.
 
 Three environment variables change what the script and the tests do:
 

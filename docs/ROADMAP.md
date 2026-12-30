@@ -378,8 +378,9 @@ Each format's test data lists the files it is checked on, and which of
 them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [ARW](formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [JPEG](formats/jpeg/test-data.md#2-the-sample-files),
-[TIFF](formats/tiff/test-data.md#2-the-built-files) and
-[DNG](formats/dng/test-data.md#the-sample-files).
+[TIFF](formats/tiff/test-data.md#2-the-built-files),
+[DNG](formats/dng/test-data.md#the-sample-files) and
+[CR3](formats/cr3/test-data.md#which-files-are-samples).
 
 Other formats come in this order. Formats that are alike are together, so
 that one makes the next easier to read:

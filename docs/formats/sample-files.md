@@ -28,14 +28,14 @@ it. A test whose file has not been downloaded says so and passes.
 
 The list of the files is [`tests/samples.tsv`](../../tests/samples.tsv):
 a header line, then one line per file, its columns separated by tabs.
-It names 114 files: 103 RAW files from raw.pixls.us and 11 camera JPEGs
+It names 130 files: 119 RAW files from raw.pixls.us and 11 camera JPEGs
 from Wikimedia Commons. Its columns:
 
 | Column | What it holds |
 |---|---|
 | `source` | Where the file is published: `raw.pixls.us` or `commons` |
 | `id` | The file's id there: a number on raw.pixls.us, the file's name on Wikimedia Commons |
-| `format` | `nef`, `arw`, `jpeg` or `dng` |
+| `format` | `nef`, `arw`, `jpeg`, `dng` or `cr3` |
 | `file` | The name the file is saved under, in `raw-samples/` |
 | `tier` | `normal`, or `large` for a file fetched only with `RAW_FILES_LARGE=1` |
 | `sha256` | The SHA-256 the download must have |
@@ -56,7 +56,8 @@ Which licenses may enter is each format's rule, in section 1 of its
 test-data page: [NEF](nef/test-data.md#1-sources-and-their-license-status),
 [ARW](arw/test-data.md#1-sources-and-their-license-status) and
 [JPEG](jpeg/test-data.md#1-sources-and-their-license-status). A DNG's is
-on [its page](dng/test-data.md#the-files-terms).
+on [its page](dng/test-data.md#the-files-terms), and so is a CR3's
+([CR3](cr3/test-data.md#the-files-terms)).
 
 I add the file's line to the list and its rows to the tables.
 
@@ -81,6 +82,10 @@ list and each table name the same files, each in its tier. So a sample
 without a row fails, even when no file has been downloaded. A `large`
 file's previews and metadata have tables of their own, apart from the
 `normal` files'. The one such file is an ARQ, in `tests/arw/`.
+
+A CR3's boxes and the counts of its entries are in the table of its previews,
+[`tests/cr3/samples.rs`](../../tests/cr3/samples.rs). Its raw data is not
+decoded, so it has no table of that.
 
 The committed files of [`tests/fixtures/`](../../tests/fixtures/README.md)
 that have rows are in tables of the same types, `FIXTURES` and
