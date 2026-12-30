@@ -51,8 +51,11 @@ one. Each format's notes say where its previews lie:
 [NEF](formats/nef/container-and-previews.md),
 [ARW](formats/arw/container-and-previews.md),
 [JPEG](formats/jpeg/container-and-metadata.md),
-[TIFF](formats/tiff/container-and-metadata.md#4-pixels-as-previews) and
-[DNG](formats/dng/container-and-metadata.md#3-previews).
+[TIFF](formats/tiff/container-and-metadata.md#4-pixels-as-previews),
+[DNG](formats/dng/container-and-metadata.md#3-previews) and
+[CR3](formats/cr3/container-and-previews.md#5-the-three-pictures). A picture
+stored as HEVC, as some CR3 files hold theirs, is not given yet. It comes with
+HEIF.
 
 ### Metadata
 
@@ -364,8 +367,8 @@ raw-files opens six formats, and refuses any other file with the
   ([#395](https://github.com/kuolas/raw-files/issues/395),
   [ADR028](architecture-decisions/adr028-reading-a-published-format.md),
   [format notes](formats/dng/README.md)).
-- **CR3**, the raw format of Canon's newer cameras: the boxes it is built from.
-  Its previews and its metadata come next
+- **CR3**, the raw format of Canon's newer cameras: its previews and the boxes it
+  is built from. Its metadata comes next
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
 

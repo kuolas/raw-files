@@ -172,11 +172,16 @@ pub enum Format {
     /// version text in Canon's own box starts with `CanonCR3`. Another movie or
     /// picture built from boxes is of no format raw-files reads.
     ///
+    /// It gives its previews, up to three JPEGs: a thumbnail, a preview and the
+    /// full-size picture. A file taken with HDR PQ on holds these pictures as HEVC,
+    /// and gives none. What decodes such a picture lies in another box, so its
+    /// bytes alone are no picture.
+    ///
+    /// Of its metadata, the orientation alone is read. Its raw data is in a
+    /// compression of Canon's own, CRX, which raw-files does not decode.
+    ///
     /// [`CameraFile::boxes`](crate::CameraFile::boxes) lists its boxes, and
-    /// [`CameraFile::read_box`](crate::CameraFile::read_box) reads one. raw-files
-    /// gives no more of such a file: no preview, no metadata and no entry. Its
-    /// raw data is in a compression of Canon's own, CRX, which raw-files does not
-    /// decode.
+    /// [`CameraFile::read_box`](crate::CameraFile::read_box) reads one.
     Cr3,
 }
 

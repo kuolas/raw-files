@@ -32,7 +32,7 @@ use crate::raw_image::RawImage;
 /// It opens the camera files raw-files reads: RAW files, Nikon's NEF, Sony's
 /// ARW and Adobe's DNG, and the JPEG and TIFF pictures cameras write beside
 /// them or instead of them. Of a Canon CR3 it gives the
-/// [boxes](Self::boxes) alone. [`format`](Self::format) says which a file is,
+/// previews and the [boxes](Self::boxes). [`format`](Self::format) says which a file is,
 /// and [`Format::is_raw`] whether it holds raw data. A JPEG file is one of
 /// its own previews, its whole byte range. A preview may also be pixels,
 /// as the file stores them: a TIFF picture's picture, or the small
@@ -289,7 +289,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// A RAW file's are the JPEG images the camera embedded in it, and the
     /// small thumbnail most NEF files and many DNG files keep as pixels
     /// ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)). A DNG may hold
-    /// none, and [`Format::Dng`] says which of its images are none. A TIFF
+    /// none, and [`Format::Dng`] says which of its images are none. A CR3 has
+    /// three, or none when its pictures are HEVC. A TIFF
     /// picture's are its picture and its thumbnail, each when the file
     /// stores it as one run of uncompressed 8-bit RGB pixels, and the JPEGs
     /// it holds, such as the preview in a Nikon MakerNote. A JPEG file's

@@ -9,7 +9,7 @@
 //! High Efficiency, Sony's ARW 6.0 and the lossy JPEG of some DNG files. Such a
 //! file still gives its previews and its metadata.
 //! [`CameraFile::read_raw_image`] lists the layouts it decodes. Of a Canon CR3
-//! raw-files gives the boxes it is built from, and no more. The
+//! raw-files gives the previews and the boxes it is built from. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
 //! [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md)
@@ -587,7 +587,7 @@
 //! # Formats
 //!
 //! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and DNG. It
-//! opens Canon CR3 too, and gives its boxes alone.
+//! opens Canon CR3 too, and gives its previews and its boxes.
 //! [`Format`] says which files each includes. Any other file is refused
 //! with [`UnknownFormat`](ErrorKind::UnknownFormat). A
 //! TIFF of another form, such as an editor's bilevel or palette export,

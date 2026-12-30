@@ -1,15 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The CR3 reader from outside the crate, on small files built in code: how a
-//! CR3 is told from other files built from boxes, which boxes it lists, and
-//! what reading one gives.
+//! CR3 is told from other files built from boxes, which boxes it lists, which
+//! previews it gives, and what reading its raw data says.
 
 #[path = "../support/mod.rs"]
 mod support;
 
 use raw_files::box_types::{canon, extended, iso};
-use raw_files::{BoxType, CameraFile, ErrorKind, FileBox, Format, Limits, Metadata, Options};
-use support::cr3::{BoxBuilder, SizeForm, VERSION, cr3, file, first_mut, ftyp, hevc_cr3};
+use raw_files::{
+    BoxType, CameraFile, ErrorKind, FileBox, Format, Limits, Metadata, Options, Orientation,
+    PreviewFormat,
+};
+use support::cr3::{
+    BoxBuilder, FULL_SIZE, PREVIEW_SIZE, SizeForm, THUMBNAIL_SIZE, VERSION, at_mut, cr3, file,
+    first_mut, ftyp, hevc_cr3, place, preview_mut,
+};
+use support::jpeg_stub::{jpeg_stub, stub};
+use support::size_of;
 
 /// `boxes` as lines: the type of each, below the one that holds it.
 fn lines(boxes: &[FileBox], depth: usize, out: &mut Vec<String>) {
@@ -107,14 +115,89 @@ fn a_cr3_whose_pictures_are_hevc_lists_the_boxes_inside_them() {
     );
 }
 
-/// The raw data is there, so no answer says that there is none.
+/// The sizes of the previews of the file `bytes`.
+fn preview_sizes(bytes: &[u8]) -> Vec<raw_files::Size> {
+    let opened = CameraFile::from_bytes(bytes).unwrap();
+    opened.previews().iter().map(|found| found.size()).collect()
+}
+
 #[test]
-fn a_cr3_gives_nothing_beside_its_boxes_and_says_what_its_raw_data_is() {
+fn a_cr3_gives_its_three_jpegs_smallest_first_and_upright() {
     let bytes = file(&cr3());
     let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let sizes = [THUMBNAIL_SIZE, PREVIEW_SIZE, FULL_SIZE];
+    assert_eq!(opened.previews().len(), 3);
+    for (preview, size) in opened.previews().iter().zip(sizes) {
+        assert_eq!(preview.size(), size_of(size));
+        assert_eq!(preview.format(), PreviewFormat::Jpeg);
+        assert_eq!(preview.orientation(), Orientation::Rotate270);
+        assert_eq!(opened.read_preview(preview).unwrap(), stub(size));
+    }
+    // The metadata says the same, so that the two never disagree.
+    assert_eq!(opened.metadata().orientation(), Orientation::Rotate270);
+}
+
+/// The size is the frame header's, whatever the box says, and bytes that hold no
+/// picture are no preview.
+#[test]
+fn a_preview_is_measured_from_its_own_bytes() {
+    let mut boxes = cr3();
+    let thumbnail = at_mut(&mut boxes, &[b"moov", b"uuid", b"THMB"]);
+    *thumbnail = support::cr3::thumbnail((320, 240), &stub(THUMBNAIL_SIZE));
+    let holder = preview_mut(&mut boxes);
+    *holder.child_mut(b"PRVW") = support::cr3::preview(PREVIEW_SIZE, &[0; 200]);
+    place(&mut boxes);
+    let expected = [THUMBNAIL_SIZE, FULL_SIZE].map(size_of);
+    assert_eq!(preview_sizes(&file(&boxes)), expected);
+    // A lossless frame is raw data.
+    first_mut(&mut boxes, b"mdat").before = jpeg_stub(6000, 4000, 0xC3);
+    place(&mut boxes);
+    assert_eq!(preview_sizes(&file(&boxes)), [size_of(THUMBNAIL_SIZE)]);
+}
+
+/// The picture data is last in the file, so a file cut there loses the full-size
+/// picture alone.
+#[test]
+fn a_cr3_cut_in_its_picture_data_keeps_the_other_previews() {
+    let mut bytes = file(&cr3());
+    bytes.pop();
+    let expected = [THUMBNAIL_SIZE, PREVIEW_SIZE].map(size_of);
+    assert_eq!(preview_sizes(&bytes), expected);
+}
+
+#[test]
+fn a_cr3_without_a_sound_first_directory_shows_its_previews_as_stored() {
+    let mut damaged = cr3();
+    at_mut(&mut damaged, &[b"moov", b"uuid", b"CMT1"]).before = vec![0; 4];
+    place(&mut damaged);
+    let mut missing = cr3();
+    at_mut(&mut missing, &[b"moov", b"uuid", b"CMT1"]).kind = *b"free";
+    for boxes in [damaged, missing] {
+        let bytes = file(&boxes);
+        let opened = CameraFile::from_bytes(&bytes).unwrap();
+        assert_eq!(opened.previews().len(), 3);
+        for preview in opened.previews() {
+            assert_eq!(preview.orientation(), Orientation::NoTransforms);
+        }
+        assert_eq!(*opened.metadata(), Metadata::default());
+    }
+}
+
+/// The decoder's configuration of an HEVC picture lies in another box.
+#[test]
+fn a_cr3_whose_pictures_are_hevc_opens_and_gives_no_preview() {
+    let bytes = file(&hevc_cr3());
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    assert_eq!(opened.format(), Format::Cr3);
     assert!(opened.previews().is_empty());
-    assert!(opened.entries().is_empty());
-    assert_eq!(*opened.metadata(), Metadata::default());
+    assert_eq!(opened.metadata().orientation(), Orientation::Rotate270);
+}
+
+/// The raw data is there, so no answer says that there is none.
+#[test]
+fn a_cr3_says_what_its_raw_data_is() {
+    let bytes = file(&cr3());
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
     assert!(opened.format().is_raw());
     assert!(opened.raw_frames().is_empty());
     let err = opened.read_raw_image().unwrap_err();
@@ -142,13 +225,14 @@ fn a_box_is_found_by_its_type_and_read() {
     assert_eq!(opened.read_box(version).unwrap(), VERSION);
 
     // `mdat` has its size in 64 bits, which its payload leaves out.
+    let picture = stub(FULL_SIZE);
     let data = of_file(BoxType::new(*b"mdat"));
-    assert_eq!(opened.read_box(data).unwrap(), [0xAA; 32]);
+    assert_eq!(opened.read_box(data).unwrap(), picture);
     let (whole, payload) = (data.byte_range(), data.payload_range());
     assert_eq!(payload.start - whole.start, 16);
     assert_eq!(whole.end, u64::try_from(bytes.len()).unwrap());
     let range = usize::try_from(payload.start).unwrap()..usize::try_from(payload.end).unwrap();
-    assert_eq!(bytes[range], [0xAA; 32]);
+    assert_eq!(bytes[range], picture);
 }
 
 #[test]
@@ -161,11 +245,13 @@ fn a_box_is_read_up_to_the_cap_and_refused_past_it() {
             .from_bytes(&bytes)
             .unwrap()
     };
-    let opened = open(32);
+    let len = stub(FULL_SIZE).len();
+    let cap = u64::try_from(len).unwrap();
+    let opened = open(cap);
     let data = opened.boxes().last().unwrap();
-    assert_eq!(opened.read_box(data).unwrap().len(), 32);
+    assert_eq!(opened.read_box(data).unwrap().len(), len);
     // The box is listed under any cap, and its error says where the bytes are.
-    let opened = open(31);
+    let opened = open(cap - 1);
     let data = opened.boxes().last().unwrap();
     let err = opened.read_box(data).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::LimitExceeded);

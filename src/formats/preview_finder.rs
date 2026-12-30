@@ -415,8 +415,14 @@ pub(crate) fn check<R: Read + Seek>(
 /// The metadata reader (`standard_tags`) gives the file's metadata this
 /// orientation too, so that the metadata and the previews never disagree.
 pub(crate) fn orientation(tree: &Tree) -> Orientation {
-    tree.ifd0()
-        .held(rules::ORIENTATION)
+    orientation_of(tree.ifd0())
+}
+
+/// The orientation of every preview of a file whose IFD0 is `ifd0`, as
+/// [`orientation`] gives it for a tree. A CR3 has an IFD0 in a box of its own,
+/// and no tree.
+pub(crate) fn orientation_of(ifd0: &Ifd) -> Orientation {
+    ifd0.held(rules::ORIENTATION)
         .and_then(|[value]| u16::try_from(value).ok())
         .and_then(Orientation::from_exif)
         .unwrap_or(Orientation::NoTransforms)

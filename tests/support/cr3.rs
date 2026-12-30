@@ -6,9 +6,15 @@
 //! A [`BoxBuilder`] writes one box, with any of its rules broken: its size in
 //! each of the standard's three forms or a size of the test's own, any bytes
 //! before and after the boxes inside it. [`cr3`] gives the boxes of the small
-//! CR3, which a test changes before [`file()`] writes them.
+//! CR3, which a test changes before [`file()`] writes them. The tables of its
+//! first track say where `mdat` holds the full-size picture. A test that moves
+//! `mdat` calls [`place`] again.
 //!
-//! It uses `std` alone, since the unit tests compile it too.
+//! It uses `std` and two files beside it alone, since the unit tests compile it
+//! too.
+
+use super::jpeg_stub::stub;
+use super::tiff_builder::{Order, TiffBuilder};
 
 /// The 16 bytes of the `uuid` box that is Canon's, inside `moov`.
 pub const CANON: [u8; 16] = [
@@ -27,6 +33,15 @@ pub const PREVIEW: [u8; 16] = [
 
 /// The version text of most measured files.
 pub const VERSION: &[u8; 30] = b"CanonCR3_001/00.09.00/00.00.00";
+
+/// The width and height of each picture of the small CR3, those of an EOS R8.
+pub const THUMBNAIL_SIZE: (u16, u16) = (160, 120);
+pub const PREVIEW_SIZE: (u16, u16) = (1620, 1080);
+pub const FULL_SIZE: (u16, u16) = (6000, 4000);
+
+/// The Orientation of the small CR3, in `CMT1`: a quarter turn, as on file 5907
+/// of raw.pixls.us.
+pub const ORIENTATION: u16 = 8;
 
 /// How the size of a box is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -161,6 +176,96 @@ pub fn ftyp(brand: &[u8; 4]) -> BoxBuilder {
     BoxBuilder::new(b"ftyp").with(&payload)
 }
 
+/// The boxes at `path`, each inside the one before it, to change the last.
+///
+/// Panics when one is not there: a mistake in the test.
+pub fn at_mut<'a>(boxes: &'a mut [BoxBuilder], path: &[&[u8; 4]]) -> &'a mut BoxBuilder {
+    let (first, rest) = path.split_first().expect("a path");
+    rest.iter()
+        .fold(first_mut(boxes, first), |found, kind| found.child_mut(kind))
+}
+
+/// The box with the tables of the first track of `boxes`, to change.
+pub fn tables_mut(boxes: &mut [BoxBuilder]) -> &mut BoxBuilder {
+    at_mut(boxes, &[b"moov", b"trak", b"mdia", b"minf", b"stbl"])
+}
+
+/// The box that holds the preview of `boxes`, to change.
+pub fn preview_mut(boxes: &mut [BoxBuilder]) -> &mut BoxBuilder {
+    boxes
+        .iter_mut()
+        .find(|found| found.extended == Some(PREVIEW))
+        .expect("the preview's box")
+}
+
+/// Where the payload of the box `kind` of the file starts, when `boxes` are
+/// written.
+pub fn payload_at(boxes: &[BoxBuilder], kind: &[u8; 4]) -> u64 {
+    let index = boxes.iter().position(|found| found.kind == *kind).unwrap();
+    let header = boxes[index].bytes().len() - boxes[index].before.len();
+    u64::try_from(file(&boxes[..index]).len() + header).unwrap()
+}
+
+/// Makes the tables of the first track say that its one sample is the payload of
+/// `mdat`.
+pub fn place(boxes: &mut [BoxBuilder]) {
+    let offset = payload_at(boxes, b"mdat");
+    let len = first_mut(boxes, b"mdat").before.len();
+    let tables = tables_mut(boxes);
+    *tables.child_mut(b"stsz") = sizes(u32::try_from(len).unwrap());
+    *tables.child_mut(b"co64") = offsets(offset);
+}
+
+/// `stsz` with a list of one size.
+fn sizes(len: u32) -> BoxBuilder {
+    BoxBuilder::new(b"stsz").with(&words(&[0, 0, 1, len]))
+}
+
+/// `co64` with one offset.
+fn offsets(offset: u64) -> BoxBuilder {
+    BoxBuilder::new(b"co64").with(&[words(&[0, 1]), offset.to_be_bytes().to_vec()].concat())
+}
+
+/// `values` as a box stores numbers of 32 bits.
+pub fn words(values: &[u32]) -> Vec<u8> {
+    values
+        .iter()
+        .flat_map(|value| value.to_be_bytes())
+        .collect()
+}
+
+/// `THMB` of version 0, with the JPEG `jpeg` of the size `size`.
+pub fn thumbnail(size: (u16, u16), jpeg: &[u8]) -> BoxBuilder {
+    let mut payload = vec![0; 4];
+    payload.extend(size.0.to_be_bytes());
+    payload.extend(size.1.to_be_bytes());
+    payload.extend(u32::try_from(jpeg.len()).unwrap().to_be_bytes());
+    payload.extend([0, 1, 0, 0]);
+    payload.extend(jpeg);
+    BoxBuilder::new(b"THMB").with(&payload)
+}
+
+/// `PRVW` of version 0, with the JPEG `jpeg` of the size `size`.
+pub fn preview(size: (u16, u16), jpeg: &[u8]) -> BoxBuilder {
+    let mut payload = vec![0, 0, 0, 0, 0, 1];
+    payload.extend(size.0.to_be_bytes());
+    payload.extend(size.1.to_be_bytes());
+    payload.extend([0, 1]);
+    payload.extend(u32::try_from(jpeg.len()).unwrap().to_be_bytes());
+    payload.extend(jpeg);
+    BoxBuilder::new(b"PRVW").with(&payload)
+}
+
+/// The TIFF structure of `CMT1`, which stands for IFD0.
+pub fn cmt1() -> Vec<u8> {
+    let mut tiff = TiffBuilder::new(Order::Little);
+    let ifd = tiff.ifd();
+    tiff.ascii(ifd, 0x010F, "Canon")
+        .ascii(ifd, 0x0110, "Canon EOS R8")
+        .short(ifd, 0x0112, &[ORIENTATION]);
+    tiff.build().bytes
+}
+
 /// The boxes of a small CR3: those of the 104 measured files whose pictures
 /// are JPEGs, in their order, with four tracks.
 ///
@@ -176,11 +281,11 @@ pub fn cr3() -> Vec<BoxBuilder> {
         ]),
         zeros(b"CTBO"),
         zeros(b"free"),
-        zeros(b"CMT1"),
+        BoxBuilder::new(b"CMT1").with(&cmt1()),
         zeros(b"CMT2"),
         zeros(b"CMT3"),
         zeros(b"CMT4"),
-        BoxBuilder::new(b"THMB").with(&[0; 16]),
+        thumbnail(THUMBNAIL_SIZE, &stub(THUMBNAIL_SIZE)),
     ]);
     let raw = || [zeros(b"CMP1"), rectangles()];
     let movie = BoxBuilder::new(b"moov").holding([
@@ -189,24 +294,26 @@ pub fn cr3() -> Vec<BoxBuilder> {
         track(craw([zeros(b"JPEG")])),
         track(craw(raw())),
         track(craw(raw())),
-        track(zeros(b"CTMD")),
+        track(BoxBuilder::new(b"CTMD").with(&DESCRIPTION)),
     ]);
-    vec![
+    let mut boxes = vec![
         ftyp(b"crx "),
         movie,
         BoxBuilder::uuid(XMP).with(b"<x/>"),
         BoxBuilder::uuid(PREVIEW)
             .with(&[0, 0, 0, 0, 0, 0, 0, 1])
-            .holding([BoxBuilder::new(b"PRVW").with(&[0; 16])]),
+            .holding([preview(PREVIEW_SIZE, &stub(PREVIEW_SIZE))]),
         BoxBuilder::new(b"mdat")
             .sized(SizeForm::Bits64)
-            .with(&[0xAA; 32]),
-    ]
+            .with(&stub(FULL_SIZE)),
+    ];
+    place(&mut boxes);
+    boxes
 }
 
 /// The boxes of a small CR3 whose pictures are HEVC, as on six measured files:
 /// `THMB` and `PRVW` are of version 1 and hold boxes, and so does the `HEVC`
-/// box of the first track.
+/// box of the first track. The coded pictures are a few bytes in their place.
 pub fn hevc_cr3() -> Vec<BoxBuilder> {
     let mut boxes = cr3();
     let picture = |kind: &[u8; 4]| {
@@ -218,23 +325,14 @@ pub fn hevc_cr3() -> Vec<BoxBuilder> {
             BoxBuilder::new(b"IMGD").with(&[0; 4]),
         ])
     };
-    let movie = first_mut(&mut boxes, b"moov");
-    *movie.child_mut(b"uuid").child_mut(b"THMB") = picture(b"THMB");
-    *movie
-        .child_mut(b"trak")
-        .child_mut(b"mdia")
-        .child_mut(b"minf")
-        .child_mut(b"stbl")
-        .child_mut(b"stsd")
-        .child_mut(b"CRAW")
-        .child_mut(b"JPEG") = BoxBuilder::new(b"HEVC")
+    *at_mut(&mut boxes, &[b"moov", b"uuid", b"THMB"]) = picture(b"THMB");
+    *preview_mut(&mut boxes).child_mut(b"PRVW") = picture(b"PRVW");
+    let coded = tables_mut(&mut boxes).child_mut(b"stsd").child_mut(b"CRAW");
+    *coded.child_mut(b"JPEG") = BoxBuilder::new(b"HEVC")
         .with(&[0; 4])
         .holding([BoxBuilder::new(b"GRID").with(&[0; 16])]);
-    let preview = boxes
-        .iter_mut()
-        .find(|found| found.extended == Some(PREVIEW))
-        .expect("the preview's box");
-    *preview.child_mut(b"PRVW") = picture(b"PRVW");
+    first_mut(&mut boxes, b"mdat").before = vec![0xAA; 32];
+    place(&mut boxes);
     boxes
 }
 
@@ -245,12 +343,18 @@ fn rectangles() -> BoxBuilder {
         .holding([BoxBuilder::new(b"IAD1").with(&[0; 4])])
 }
 
+/// The first bytes of every description of a track: six reserved, then the number
+/// of the entry of `dref` that says where the data is.
+const DESCRIPTION: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 1];
+
 /// The description of a picture's track, which holds `boxes`.
 fn craw(boxes: impl IntoIterator<Item = BoxBuilder>) -> BoxBuilder {
-    BoxBuilder::new(b"CRAW").with(&[0; 82]).holding(boxes)
+    let mut fields = DESCRIPTION.to_vec();
+    fields.resize(82, 0);
+    BoxBuilder::new(b"CRAW").with(&fields).holding(boxes)
 }
 
-/// A track whose data `description` describes.
+/// A track whose data `description` describes, with one empty sample.
 fn track(description: BoxBuilder) -> BoxBuilder {
     let zeros = |kind: &[u8; 4]| BoxBuilder::new(kind).with(&[0; 4]);
     let one = [0, 0, 0, 0, 0, 0, 0, 1];
@@ -261,9 +365,9 @@ fn track(description: BoxBuilder) -> BoxBuilder {
         BoxBuilder::new(b"stsd").with(&one).holding([description]),
         zeros(b"stts"),
         zeros(b"stsc"),
-        zeros(b"stsz"),
+        sizes(0),
         zeros(b"free"),
-        zeros(b"co64"),
+        offsets(0),
     ]);
     BoxBuilder::new(b"trak").holding([
         zeros(b"tkhd"),
