@@ -142,11 +142,12 @@ a frame, observed on files, or documented only.
 Exif's contrast, saturation, sharpness, scene capture type, custom
 rendering and gain control are read for any maker, from Exif alone. The
 picture style is read from each maker's MakerNote: a `PictureStyle`
-holds Nikon's Picture Control, or Sony's Creative Style or Creative
-Look, with its values. So are five more values, each holding either
-maker's setting. A `DynamicRangeOptimization` holds Nikon's Active
-D-Lighting or Sony's D-Range Optimizer. A `HighDynamicRange` holds
-Nikon's HDR or Sony's Auto HDR. The noise reductions are read as well:
+holds Nikon's Picture Control in its `Nikon` variant, or Sony's Creative
+Style or Creative Look in its `Sony` one, with its values. So are five
+more values, each holding either maker's setting. A
+`DynamicRangeOptimization` holds Nikon's Active D-Lighting or Sony's
+D-Range Optimizer. A `HighDynamicRange` holds Nikon's HDR or Sony's Auto
+HDR. The noise reductions are read as well:
 the high ISO one, in one list of both makers' steps, the long exposure
 one, and Sony's multi-frame one. A `VignettingCorrection` holds Nikon's
 vignette control or Sony's shading compensation, and a

@@ -379,16 +379,16 @@ pub(super) fn camera_settings<R: Read + Seek>(
     settings.picture_style = picture_control_record(src, ifd)?
         .as_deref()
         .and_then(picture_control)
-        .map(PictureStyle::PictureControl);
+        .map(PictureStyle::Nikon);
     settings.dynamic_range_optimization = ifd
         .held(rules::ACTIVE_D_LIGHTING)
         .and_then(|[code]| active_d_lighting(code))
-        .map(DynamicRangeOptimization::ActiveDLighting);
+        .map(DynamicRangeOptimization::Nikon);
     settings.high_dynamic_range = ifd
         .get(src, rules::HDR_INFO)?
         .as_deref()
         .and_then(hdr)
-        .map(HighDynamicRange::Hdr);
+        .map(HighDynamicRange::Nikon);
     settings.high_iso_noise_reduction = ifd
         .held(rules::HIGH_ISO_NOISE_REDUCTION)
         .and_then(|[code]| high_iso_noise_reduction(code));
@@ -397,13 +397,13 @@ pub(super) fn camera_settings<R: Read + Seek>(
     settings.vignetting_correction = ifd
         .held(rules::VIGNETTE_CONTROL)
         .and_then(|[code]| vignette_control(code))
-        .map(VignettingCorrection::VignetteControl);
+        .map(VignettingCorrection::Nikon);
     settings.distortion_correction = ifd
         .get(src, rules::DISTORT_INFO)?
         .as_deref()
         .and_then(auto_distortion_control)
-        .map(DistortionCorrection::AutoDistortionControl);
-    settings.scene = scene_mode(src, ifd)?.map(Scene::SceneMode);
+        .map(DistortionCorrection::Nikon);
+    settings.scene = scene_mode(src, ifd)?.map(Scene::Nikon);
     Ok(settings)
 }
 

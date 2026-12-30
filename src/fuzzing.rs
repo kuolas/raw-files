@@ -41,7 +41,9 @@ use crate::metadata::camera_settings::high_dynamic_range::{
 use crate::metadata::camera_settings::lens_corrections::{
     DistortionCorrection, VignettingCorrection,
 };
-use crate::metadata::camera_settings::picture_style::{PictureControlValue, PictureStyle};
+use crate::metadata::camera_settings::picture_style::{
+    PictureControlValue, PictureStyle, SonyPictureStyle,
+};
 use crate::metadata::camera_settings::scene::Scene;
 use crate::metadata::exposure::SubjectDistance;
 use crate::metadata::focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
@@ -1651,7 +1653,7 @@ fn read_placed_focus_layout(layout: &PlacedFocusLayout) {
 fn read_picture_style(style: &PictureStyle) {
     let _ = (style.setting_name(), style.name());
     match style {
-        PictureStyle::PictureControl(control) => {
+        PictureStyle::Nikon(control) => {
             let _ = (control.name(), control.base());
             let _ = control
                 .adjustment()
@@ -1676,7 +1678,16 @@ fn read_picture_style(style: &PictureStyle) {
                 }
             }
         }
-        PictureStyle::CreativeStyle(style) => {
+        PictureStyle::Sony(style) => read_sony_picture_style(style),
+    }
+}
+
+/// Calls every getter of Sony's picture style `style`, whichever of its two
+/// settings it is.
+fn read_sony_picture_style(style: &SonyPictureStyle) {
+    let _ = (style.setting_name(), style.name());
+    match style {
+        SonyPictureStyle::CreativeStyle(style) => {
             let _ = (
                 style.name(),
                 style.contrast(),
@@ -1684,7 +1695,7 @@ fn read_picture_style(style: &PictureStyle) {
                 style.sharpness(),
             );
         }
-        PictureStyle::CreativeLook(look) => {
+        SonyPictureStyle::CreativeLook(look) => {
             let _ = (
                 look.name(),
                 look.contrast(),
@@ -1700,10 +1711,10 @@ fn read_picture_style(style: &PictureStyle) {
 fn read_dynamic_range_optimization(optimization: DynamicRangeOptimization) {
     let _ = (optimization.setting_name(), optimization.name());
     match optimization {
-        DynamicRangeOptimization::ActiveDLighting(step) => {
+        DynamicRangeOptimization::Nikon(step) => {
             let _ = step.to_string();
         }
-        DynamicRangeOptimization::DRangeOptimizer(step) => {
+        DynamicRangeOptimization::Sony(step) => {
             let _ = step.to_string();
         }
     }
@@ -1714,10 +1725,10 @@ fn read_dynamic_range_optimization(optimization: DynamicRangeOptimization) {
 fn read_vignetting_correction(correction: VignettingCorrection) {
     let _ = (correction.setting_name(), correction.name());
     match correction {
-        VignettingCorrection::VignetteControl(step) => {
+        VignettingCorrection::Nikon(step) => {
             let _ = step.to_string();
         }
-        VignettingCorrection::ShadingCompensation(compensation) => {
+        VignettingCorrection::Sony(compensation) => {
             let _ = compensation.to_string();
         }
     }
@@ -1728,10 +1739,10 @@ fn read_vignetting_correction(correction: VignettingCorrection) {
 fn read_distortion_correction(correction: DistortionCorrection) {
     let _ = (correction.setting_name(), correction.name());
     match correction {
-        DistortionCorrection::AutoDistortionControl(control) => {
+        DistortionCorrection::Nikon(control) => {
             let _ = control.to_string();
         }
-        DistortionCorrection::DistortionCompensation(compensation) => {
+        DistortionCorrection::Sony(compensation) => {
             let _ = compensation.to_string();
         }
     }
@@ -1741,10 +1752,10 @@ fn read_distortion_correction(correction: DistortionCorrection) {
 fn read_scene(scene: &Scene) {
     let _ = (scene.setting_name(), scene.name());
     match scene {
-        Scene::SceneMode(text) => {
+        Scene::Nikon(text) => {
             let _ = text.len();
         }
-        Scene::SceneSelection(selection) => {
+        Scene::Sony(selection) => {
             let _ = selection.to_string();
         }
     }
@@ -1755,7 +1766,7 @@ fn read_scene(scene: &Scene) {
 fn read_high_dynamic_range(setting: HighDynamicRange) {
     let _ = (setting.setting_name(), setting.is_on());
     match setting {
-        HighDynamicRange::Hdr(hdr) => {
+        HighDynamicRange::Nikon(hdr) => {
             let _ = hdr.is_on();
             let _ = hdr.strength().map(|strength| strength.to_string());
             let _ = hdr.smoothing().map(|smoothing| smoothing.to_string());
@@ -1763,7 +1774,7 @@ fn read_high_dynamic_range(setting: HighDynamicRange) {
                 read_fraction(ev);
             }
         }
-        HighDynamicRange::AutoHdr(auto_hdr) => {
+        HighDynamicRange::Sony(auto_hdr) => {
             let _ = auto_hdr.is_on();
             if let Some(AutoHdrExposureDifference::Ev(ev)) = auto_hdr.exposure_difference() {
                 read_fraction(ev);

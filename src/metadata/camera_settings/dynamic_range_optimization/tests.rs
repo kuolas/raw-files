@@ -7,19 +7,13 @@ use crate::testing::{assert_names, assert_ordered};
 fn a_dynamic_range_optimization_gives_its_makers_word_and_its_step() {
     for step in all_active_d_lightings() {
         let optimization = DynamicRangeOptimization::from(step);
-        assert_eq!(
-            optimization,
-            DynamicRangeOptimization::ActiveDLighting(step)
-        );
+        assert_eq!(optimization, DynamicRangeOptimization::Nikon(step));
         assert_eq!(optimization.setting_name(), "Active D-Lighting");
         assert_eq!(optimization.name(), step.name());
     }
     for step in all_d_range_optimizers() {
         let optimization = DynamicRangeOptimization::from(step);
-        assert_eq!(
-            optimization,
-            DynamicRangeOptimization::DRangeOptimizer(step)
-        );
+        assert_eq!(optimization, DynamicRangeOptimization::Sony(step));
         assert_eq!(optimization.setting_name(), "D-Range Optimizer");
         assert_eq!(optimization.name(), step.name());
     }

@@ -22,11 +22,14 @@
 //! [`AfFineTune`], [`Stabilization`], [`Hdr`](crate::Hdr) and
 //! [`AutoHdr`](crate::AutoHdr) hold the settings made of several parts; each
 //! enum, such as [`ExposureProgram`], names one setting's choices in words that
-//! fit any maker, with a [`name`](ExposureProgram::name) to show. The picture
-//! style keeps each maker's own words instead: [`PictureStyle`] holds Nikon's
-//! [`PictureControl`](crate::PictureControl), Sony's
-//! [`CreativeStyle`](crate::CreativeStyle) or its
-//! [`CreativeLook`](crate::CreativeLook), each under its own name,
+//! fit any maker, with a [`name`](ExposureProgram::name) to show. Some
+//! settings keep each maker's own words instead, in an enum with a variant per
+//! maker, named for the maker, such as [`PictureStyle::Nikon`]:
+//! [`PictureStyle`] holds Nikon's
+//! [`PictureControl`](crate::PictureControl) or Sony's
+//! [`SonyPictureStyle`](crate::SonyPictureStyle), a
+//! [`CreativeStyle`](crate::CreativeStyle) or a
+//! [`CreativeLook`](crate::CreativeLook);
 //! [`DynamicRangeOptimization`] holds Nikon's
 //! [`ActiveDLighting`](crate::ActiveDLighting) or Sony's
 //! [`DRangeOptimizer`](crate::DRangeOptimizer), [`HighDynamicRange`] Nikon's
@@ -1495,10 +1498,9 @@ impl CameraSettings {
     }
 
     /// The picture style the camera processed the picture in, under its
-    /// maker's own name: Nikon's [`PictureControl`](crate::PictureControl), or
-    /// Sony's [`CreativeStyle`](crate::CreativeStyle) or
-    /// [`CreativeLook`](crate::CreativeLook), with its name and its values
-    /// ([`PictureStyle`]).
+    /// maker's own name: Nikon's [`PictureControl`](crate::PictureControl) or
+    /// Sony's [`SonyPictureStyle`](crate::SonyPictureStyle), a Creative Style
+    /// or a Creative Look, with its name and its values ([`PictureStyle`]).
     ///
     /// Read from the maker's MakerNote, in a raw file and a JPEG alike:
     ///
@@ -1538,7 +1540,7 @@ impl CameraSettings {
     /// if let Some(style) = file.metadata().camera_settings().picture_style() {
     ///     let name = style.name().unwrap_or("unnamed");
     ///     println!("{}: {name}", style.setting_name());
-    ///     if let PictureStyle::PictureControl(control) = style {
+    ///     if let PictureStyle::Nikon(control) = style {
     ///         println!("sharpening: {:?}", control.sharpening());
     ///     }
     /// }
@@ -1591,8 +1593,8 @@ impl CameraSettings {
     /// if let Some(optimization) = settings.dynamic_range_optimization() {
     ///     println!("{}: {}", optimization.setting_name(), optimization.name());
     ///     match optimization {
-    ///         DynamicRangeOptimization::ActiveDLighting(ActiveDLighting::Auto)
-    ///         | DynamicRangeOptimization::DRangeOptimizer(DRangeOptimizer::Auto) => {
+    ///         DynamicRangeOptimization::Nikon(ActiveDLighting::Auto)
+    ///         | DynamicRangeOptimization::Sony(DRangeOptimizer::Auto) => {
     ///             println!("the camera chose the strength");
     ///         }
     ///         _ => {}
@@ -1662,12 +1664,12 @@ impl CameraSettings {
     ///     let state = if setting.is_on() { "on" } else { "off" };
     ///     println!("{}: {state}", setting.setting_name());
     ///     match setting {
-    ///         HighDynamicRange::Hdr(hdr) => {
+    ///         HighDynamicRange::Nikon(hdr) => {
     ///             if let Some(strength) = hdr.strength() {
     ///                 println!("strength: {strength}");
     ///             }
     ///         }
-    ///         HighDynamicRange::AutoHdr(auto_hdr) => {
+    ///         HighDynamicRange::Sony(auto_hdr) => {
     ///             if let Some(AutoHdrExposureDifference::Ev(ev)) = auto_hdr.exposure_difference() {
     ///                 println!("exposure difference: {} EV", ev.to_f64());
     ///             }
@@ -1872,8 +1874,8 @@ impl CameraSettings {
     /// if let Some(correction) = file.metadata().camera_settings().vignetting_correction() {
     ///     println!("{}: {}", correction.setting_name(), correction.name());
     ///     match correction {
-    ///         VignettingCorrection::VignetteControl(VignetteControl::Off)
-    ///         | VignettingCorrection::ShadingCompensation(LensCompensation::Off) => {
+    ///         VignettingCorrection::Nikon(VignetteControl::Off)
+    ///         | VignettingCorrection::Sony(LensCompensation::Off) => {
     ///             println!("the edges left as the lens drew them");
     ///         }
     ///         _ => {}
@@ -1941,8 +1943,8 @@ impl CameraSettings {
     /// if let Some(correction) = file.metadata().camera_settings().distortion_correction() {
     ///     println!("{}: {}", correction.setting_name(), correction.name());
     ///     match correction {
-    ///         DistortionCorrection::AutoDistortionControl(AutoDistortionControl::Off)
-    ///         | DistortionCorrection::DistortionCompensation(LensCompensation::Off) => {
+    ///         DistortionCorrection::Nikon(AutoDistortionControl::Off)
+    ///         | DistortionCorrection::Sony(LensCompensation::Off) => {
     ///             println!("the lines left as the lens drew them");
     ///         }
     ///         _ => {}
@@ -2109,10 +2111,10 @@ impl CameraSettings {
     /// if let Some(scene) = file.metadata().camera_settings().scene() {
     ///     println!("{}: {}", scene.setting_name(), scene.name());
     ///     match scene {
-    ///         Scene::SceneMode(text) if text.starts_with("AUTO") => {
+    ///         Scene::Nikon(text) if text.starts_with("AUTO") => {
     ///             println!("one of Nikon's auto modes");
     ///         }
-    ///         Scene::SceneSelection(
+    ///         Scene::Sony(
     ///             SceneSelection::IntelligentAuto
     ///             | SceneSelection::AutoPlus
     ///             | SceneSelection::SuperiorAuto,

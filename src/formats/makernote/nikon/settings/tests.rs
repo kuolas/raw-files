@@ -2848,7 +2848,7 @@ fn record_0100(name: &[u8], sharpening: u8) -> Vec<u8> {
 /// The picture style's name and sharpening, if a Picture Control.
 fn style_of(settings: &CameraSettings) -> Option<(Option<&str>, Option<PictureControlValue>)> {
     match settings.picture_style()? {
-        PictureStyle::PictureControl(control) => Some((control.name(), control.sharpening())),
+        PictureStyle::Nikon(control) => Some((control.name(), control.sharpening())),
         _ => None,
     }
 }
@@ -2981,7 +2981,7 @@ fn each_active_d_lighting_code_gives_its_step_in_a_raw_file_and_a_jpeg() {
             let tags = |inner: &mut TiffBuilder, ifd: IfdId| {
                 inner.short(ifd, ACTIVE_D_LIGHTING, &[code]);
             };
-            let expected = step.map(DynamicRangeOptimization::ActiveDLighting);
+            let expected = step.map(DynamicRangeOptimization::Nikon);
             let raw = settings_of(order, tags);
             assert_eq!(
                 raw.dynamic_range_optimization, expected,
@@ -3075,7 +3075,7 @@ fn hdr_info_0200_gives_on_or_off_and_the_strength_where_on() {
         for (record, expected) in &cases {
             assert_eq!(
                 hdr_of(order, record),
-                Some(HighDynamicRange::Hdr(*expected)),
+                Some(HighDynamicRange::Nikon(*expected)),
                 "{order:?}, {record:?}"
             );
         }
@@ -3125,7 +3125,7 @@ fn hdr_info_0100_and_0101_give_the_exposure_differential_and_smoothing_where_on(
             for (record, expected) in &cases {
                 assert_eq!(
                     hdr_of(order, record),
-                    Some(HighDynamicRange::Hdr(*expected)),
+                    Some(HighDynamicRange::Nikon(*expected)),
                     "{order:?}, {record:?}"
                 );
             }
@@ -3313,7 +3313,7 @@ fn each_vignette_control_code_gives_its_step_in_a_raw_file_and_a_jpeg() {
             let tags = |inner: &mut TiffBuilder, ifd: IfdId| {
                 inner.short(ifd, VIGNETTE_CONTROL, &[code]);
             };
-            let expected = step.map(VignettingCorrection::VignetteControl);
+            let expected = step.map(VignettingCorrection::Nikon);
             let raw = settings_of(order, tags);
             assert_eq!(raw.vignetting_correction, expected, "{order:?}, {code}");
             let jpeg = jpeg_settings(order, tags, |_, _| {});
@@ -3383,7 +3383,7 @@ fn distort_info_0100_gives_auto_distortion_control_from_byte_4() {
         for (setting, expected) in cases {
             assert_eq!(
                 distortion_correction_of(order, &distort_info(b"0100", setting, 16)),
-                expected.map(DistortionCorrection::AutoDistortionControl),
+                expected.map(DistortionCorrection::Nikon),
                 "{order:?}, {setting}"
             );
         }
@@ -3462,7 +3462,7 @@ fn a_scene_text_is_given_as_the_camera_writes_it_trimmed() {
                     inner.ascii(ifd, tag, &scene_text(text));
                 })
             };
-            let expected = Some(Scene::SceneMode(text.to_owned()));
+            let expected = Some(Scene::Nikon(text.to_owned()));
             assert_eq!(scene(VARI_PROGRAM), expected, "{order:?}, {text:?}");
             assert_eq!(scene(COOLPIX_SCENE_MODE), expected, "{order:?}, {text:?}");
         }
@@ -3477,11 +3477,7 @@ fn vari_program_is_read_and_scene_mode_only_without_it() {
                 .ascii(ifd, COOLPIX_SCENE_MODE, &scene_text("PORTRAIT"))
                 .ascii(ifd, VARI_PROGRAM, &scene_text("SPORT"));
         });
-        assert_eq!(
-            both,
-            Some(Scene::SceneMode("SPORT".to_owned())),
-            "{order:?}"
-        );
+        assert_eq!(both, Some(Scene::Nikon("SPORT".to_owned())), "{order:?}");
         // A VariProgram that gives none, blank or of another type,
         // does not give way.
         let blank = scene_of(order, |inner, ifd| {
