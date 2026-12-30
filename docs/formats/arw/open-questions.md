@@ -222,7 +222,7 @@ checked.
   ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)).
 - **ARW 6.0 stream.** The meaning of the tile-stream header bytes 4 to 7
   and 12 to 15 on the ILCE-7M5; the ILCE-7RM6's tile layout (2×2?) and
-  stream tag (`0000`?), from dnglab's RawDB files after a license check;
+  stream tag (`0000`?), from the twelve CC0 files of dnglab's RawDB;
   whether Compressed and Compressed (HQ) differ only in quantizer choice
   ([raw-data.md](raw-data.md), [test-data.md](test-data.md)).
 - **ColorMatrix 0x7800.** What it maps; compare with Adobe's matrix for the
@@ -251,9 +251,6 @@ listed under the pages above.
 - **Stable ids and URLs.** Whether raw.pixls.us ids and download URLs stay
   put; compare the catalog's URLs with `filelist.sha256` paths at
   intervals ([test-data.md](test-data.md)).
-- **dnglab's RawDB files.** The license of its ILCE-7RM6 and DSC-RX10M5
-  files, the only public source for the ILCE-7RM6's ARW 6.0 layout
-  ([test-data.md](test-data.md)).
 
 ## 3. Sources not consulted
 
@@ -265,8 +262,6 @@ listed under the pages above.
   rest on search extracts and are tagged [S]. dcraw's original site did not
   respond, so every page read dcraw 9.28 from a mirror not verified against
   the original ([security.md](security.md)).
-  The per-file licenses in dnglab's RawDB could not be read, because the site
-  is a JavaScript application ([test-data.md](test-data.md)).
 - **Read only through search extracts or summaries.** Sony's support
   article on 12-bit modes and its Pixel Shift Multi Shooting and RAW Driver
   pages; several forum and blog posts (Fred Miranda, XnView, Capture One,

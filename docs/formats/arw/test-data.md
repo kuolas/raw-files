@@ -24,7 +24,7 @@ output was compared with a reference decoder.
 |---|---|---|
 | raw.pixls.us | The upload form asks contributors to release files under CC0. Unlike the directory listing, the site's JSON catalog gives a license for each file: 200 of the 209 Sony-family files are CC0, and nine are CC BY-NC-SA imports from rawsamples.ch (section 3.2). [1] **[P]** | Only a file the catalog lists as CC0, and only if small. Normally download in CI instead (section 2). |
 | rawsamples.ch (the earlier archive) | Mostly CC BY-NC-SA 2.5 CH; replaced by raw.pixls.us in 2017. [4][5] **[S]** | No. The non-commercial and share-alike terms do not fit `GPL-3.0-or-later`. |
-| dnglab RawDB (rawdb.dnglab.org) | Its contribution guide says sample sets must be CC0. The site is a JavaScript application whose per-file licenses we could not read; the dnglab repository holds only analysis results. It has bodies that raw.pixls.us lacks: ILCE-7RM6 (four files) and DSC-RX10M5 (two). [6] **[P]** | No. Download only, after confirming the license of the specific file. |
+| dnglab RawDB (rawdb.dnglab.org) | Uploads must be CC0. The site's public catalog gives a license and a SHA-256 for each file. On 30 December 2026, 222 of its 231 `.arw` entries were CC0 and nine CC BY-NC-SA 4.0, the license the site gives for its imports from rawsamples.ch. The mark is the word of the uploader or the operator. RawDB has bodies that the copy of raw.pixls.us lacks: ILCE-7RM6 (twelve files), ILX-LR1 (five) and DSC-RX10M5 (two), all CC0. [6] **[P]** | No. Download only, and only a file the catalog marks CC0. |
 | ExifTool sample images | The Sony archive (761 models, 8.5 MB, 2025-12-03) holds JPEG files only, with the main image replaced and previews removed. No license is stated. [7] **[P]** | No. Treat as unlicensed. |
 | Test files of other projects: exiv2's `.exv` metadata extracts, exif-py's A7 III ARW, metadata-extractor's Sony APP1 segments, the three files rawkit's tests fetch from Graphite's server | The projects are GPL-2.0-or-later, BSD-3-Clause, Apache-2.0 and MIT OR Apache-2.0; the license of each file is not stated. [8] **[P]** | No. |
 | Fuzzing corpora | OSS-Fuzz's LibRaw seeds cover CR2, NEF and RAF, **not ARW**; exiv2's corpus is built from exiv2's own test data. [9] **[S]** | No. Generate our own corpus from our own fixtures. |
@@ -402,8 +402,9 @@ non-standard preview size, IFD2 on ARW 4.0, raw tiles that begin like a
 JPEG (4466), a YCbCr raw IFD that a preview finder must skip (7364) and an
 ARW 6.0 file. **[F]**
 
-Not on raw.pixls.us: an ILCE-7RM6 file (in dnglab's RawDB; check the
-file's license first) for the tiled ARW 6.0 layout, and a DSC-V3 SRF.
+Not on raw.pixls.us: an ILCE-7RM6 file for the tiled ARW 6.0 layout, and a
+DSC-V3 SRF. dnglab's RawDB has twelve files of the ILCE-7RM6, all CC0 [6]
+**[P]**. It has none of the DSC-V3.
 
 ## 5. Building fixtures
 
@@ -546,7 +547,7 @@ bytes. **[I]** unless marked.
 | Whether any ARW declares TIFF/EP or DNG conformance | All 36 | Settled: none does **[F]** |
 | Where the SRF2 to SRF6 IFDs are and which key decrypts them | 1351 | Open: the IFD at SRF1's next pointer did not decrypt with any key tried |
 | The DSC-F828's color filter (RGBE) | 1351 | Open: decode the decrypted image and compare the four channel means |
-| The ARW 6.0 header fields beyond width and half-height; the four-tile layout | 8846 to 8850; ILCE-7RM6 files from dnglab's RawDB after a license check | Open: the A7 V full-frame files have one tile, so the four-tile layout is probably the A7R VI's |
+| The ARW 6.0 header fields beyond width and half-height; the four-tile layout | 8846 to 8850; the ILCE-7RM6 files of dnglab's RawDB, CC0 and not read yet | Open: the A7 V full-frame files have one tile, so the four-tile layout is probably the A7R VI's |
 | CameraOrientation in deciphered 0x9400 | 3751 | Settled for the 9400a layout: byte 0x28 says 8, as IFD0 does **[F]**; the 9400b and 9400c offsets are unchecked on a rotated file |
 | The 0x9050 layout on ILCE-9M3 and ILCE-1M2 | 7361, 7364, 7835 and the other files of those bodies | Open: no layout's exposure time and f-number agree with Exif's; the ILCE-6700's files pass layout d ([makernote-and-metadata.md](makernote-and-metadata.md#what-the-deciphered-blocks-hold)) |
 | Which other A-mount DSLRs write ARW1 streams under Compression 32767 | DSLR-A230, A290, A350, A380, A390 (CC0); A300 and A330 are not CC0 | Settled: all seven do, as the A200 (2271) does **[F]** |
@@ -571,9 +572,6 @@ the file id, its hash and what was measured.
 - **Whether raw.pixls.us ids and download URLs are stable.** CI pins by
   hash, but a moved file would turn into a skipped test; compare the
   catalog's URLs with `filelist.sha256` paths at intervals.
-- **The license of dnglab's ILCE-7RM6 and DSC-RX10M5 files**, which only
-  the RawDB application shows; they are the only public source for the
-  tiled ARW 6.0 layout.
 
 ## Files checked
 
@@ -742,8 +740,9 @@ The full hashes and download URLs:
     https://pixls.us/blog/2017/01/new-year-new-raw-samples-website **[S]**
 [5] darktable, "rawsamples.ch replacement" (2017) —
     https://www.darktable.org/2017/01/rawsamples-ch-replacement/ **[S]**
-[6] dnglab RawDB — https://rawdb.dnglab.org ; `CONTRIBUTE_SAMPLES.md` and
-    `rawler/data/testdata/rawdb/` in https://github.com/dnglab/dnglab
+[6] dnglab RawDB — https://rawdb.dnglab.org ; its catalog,
+    https://rawdb.dnglab.org/api/sets , read on 30 December 2026; its
+    license page and upload rules, in https://github.com/dnglab/rawdb
     **[P]**
 [7] ExifTool, sample images — https://exiftool.org/sample_images.html
     **[P]**
