@@ -200,6 +200,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -305,6 +306,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -423,6 +425,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Off,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -541,6 +544,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Off,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -636,6 +640,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -749,6 +754,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -875,6 +881,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -1001,6 +1008,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -1106,6 +1114,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -1214,6 +1223,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: scene_selection(SceneSelection::SportsAction),
         },
@@ -1327,6 +1337,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -1440,6 +1451,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -1548,6 +1560,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -1672,6 +1685,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -1796,6 +1810,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -1896,6 +1911,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -2022,6 +2038,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -2140,6 +2157,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -2258,6 +2276,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -2387,6 +2406,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -2513,6 +2533,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -2629,6 +2650,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -2742,6 +2764,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             vignetting_correction: None,
             distortion_correction: None,
             chromatic_aberration_correction: None,
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -2868,6 +2891,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -2994,6 +3018,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -3120,6 +3145,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -3246,6 +3272,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -3372,6 +3399,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -3498,6 +3526,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -3616,6 +3645,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -3734,6 +3764,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -3860,6 +3891,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -3989,6 +4021,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -4118,6 +4151,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -4247,6 +4281,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -4376,6 +4411,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -4505,6 +4541,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -4631,6 +4668,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },
@@ -4762,6 +4800,7 @@ pub(crate) const LARGE_METADATA: &[SampleMetadata] = &[
             chromatic_aberration_correction: chromatic_aberration_compensation(
                 LensCompensation::Auto,
             ),
+            digital_lens_optimizer: None,
             diffraction_compensation: None,
             scene: None,
         },

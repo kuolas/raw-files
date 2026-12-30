@@ -766,6 +766,8 @@ alone. **[I]**
 - **The Auto Lighting Optimizer, Highlight tone priority, HDR Mode and HDR shooting**,
   each by its codes. Code 1 of HDRInfo, auto, is read as on: the menu's Auto is a dynamic
   range that the camera chooses under HDR Mode. [9] **[P]** **[I]**
+- **The three lens corrections** from VignettingCorr2, and the **Digital Lens Optimizer**
+  from LightingOpt.
 - **The noise reductions** from LightingOpt. Where a body has no such record, or one that
   ends before the number, the long exposure noise reduction is FileInfo 8, whose 0 gives
   none.

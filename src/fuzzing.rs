@@ -1560,6 +1560,9 @@ fn read_metadata(metadata: &Metadata) {
         .highlight_tone_priority()
         .map(|value| value.to_string());
     let _ = settings.hdr_pq();
+    let _ = settings
+        .digital_lens_optimizer()
+        .map(|value| value.to_string());
     let _ = settings.multi_frame_noise_reduction();
     if let Some(correction) = settings.vignetting_correction() {
         read_vignetting_correction(correction);
@@ -1770,6 +1773,9 @@ fn read_vignetting_correction(correction: VignettingCorrection) {
         VignettingCorrection::Sony(compensation) => {
             let _ = compensation.to_string();
         }
+        VignettingCorrection::Canon(correction) => {
+            let _ = correction.to_string();
+        }
     }
 }
 
@@ -1784,6 +1790,9 @@ fn read_distortion_correction(correction: DistortionCorrection) {
         DistortionCorrection::Sony(compensation) => {
             let _ = compensation.to_string();
         }
+        DistortionCorrection::Canon(correction) => {
+            let _ = correction.to_string();
+        }
     }
 }
 
@@ -1794,6 +1803,9 @@ fn read_chromatic_aberration_correction(correction: ChromaticAberrationCorrectio
     match correction {
         ChromaticAberrationCorrection::Sony(compensation) => {
             let _ = compensation.to_string();
+        }
+        ChromaticAberrationCorrection::Canon(correction) => {
+            let _ = correction.to_string();
         }
     }
 }

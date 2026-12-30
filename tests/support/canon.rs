@@ -29,6 +29,7 @@ pub const PROCESSING_INFO: u16 = 0x00A0;
 pub const COLOR_SPACE: u16 = 0x00B4;
 pub const AF_MICRO_ADJ: u16 = 0x4013;
 pub const USER_PICTURE_STYLES: u16 = 0x4008;
+pub const VIGNETTING_CORR_2: u16 = 0x4016;
 pub const LIGHTING_OPT: u16 = 0x4018;
 pub const HDR_INFO: u16 = 0x4025;
 pub const FOCUS_BRACKETING_INFO: u16 = 0x4053;
@@ -107,6 +108,8 @@ pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
 ///   sharpness of 4, 2 and 3, a contrast of -1 and a saturation of +2;
 /// - the Auto Lighting Optimizer high, Highlight tone priority, HDR shooting (PQ), and
 ///   no HDR Mode;
+/// - the corrections of peripheral illumination and chromatic aberration, which were
+///   made, that of distortion, which was not, and the Digital Lens Optimizer;
 /// - high ISO noise reduction high, and long exposure noise reduction auto.
 pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
     let camera = with(
@@ -153,8 +156,9 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
         .long(
             ifd,
             LIGHTING_OPT,
-            &long_record(14, &[(2, 2), (3, 1), (4, 1), (5, 2)]),
+            &long_record(14, &[(2, 2), (3, 1), (4, 1), (5, 2), (10, 1)]),
         )
+        .long(ifd, VIGNETTING_CORR_2, &long_record(10, &[(5, 1), (6, 1)]))
         .long(ifd, HDR_INFO, &long_record(9, &[]))
         .long(ifd, FOCUS_BRACKETING_INFO, &[36, 0, 0, 0, 0, 0, 0, 0, 0])
         .long(ifd, ASPECT_INFO, &[1, width, height, left, top])

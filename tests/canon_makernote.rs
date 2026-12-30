@@ -10,11 +10,11 @@ mod support;
 
 use raw_files::{
     AfFineTune, AutoLightingOptimizer, Bracketing, CameraFile, CameraSettings, CanonHdrMode,
-    CanonPictureStyle, CanonPictureStyleKind, ColorSpace, Directory, Flash, FlashControl,
-    FlashMode, FlashSource, FocusAreaMode, FocusMode, Format, HighIsoNoiseReduction,
-    HighlightTonePriority, Lens, LensIdentifier, LongExposureNoiseReduction, Metadata, ReleaseMode,
-    Shutter, SignedRational, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune,
-    WhiteBalanceMode,
+    CanonPictureStyle, CanonPictureStyleKind, ColorSpace, DigitalLensOptimizer, Directory, Flash,
+    FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode, Format, HighIsoNoiseReduction,
+    HighlightTonePriority, Lens, LensAberrationCorrection, LensIdentifier,
+    LongExposureNoiseReduction, Metadata, ReleaseMode, Shutter, SignedRational, Stabilization,
+    Value, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, SQUARE, older, rf};
 use support::canon_files::{converted_dng, in_every_file, merged_dng};
@@ -61,6 +61,10 @@ fn settings_of(metadata: &Metadata) -> CameraSettings {
         highlight_tone_priority with_highlight_tone_priority,
         high_dynamic_range with_high_dynamic_range, hdr_pq with_hdr_pq,
         high_iso_noise_reduction with_high_iso_noise_reduction,
+        vignetting_correction with_vignetting_correction,
+        distortion_correction with_distortion_correction,
+        chromatic_aberration_correction with_chromatic_aberration_correction,
+        digital_lens_optimizer with_digital_lens_optimizer,
         long_exposure_noise_reduction with_long_exposure_noise_reduction,
         jpeg_quality with_jpeg_quality, raw_image_size with_raw_image_size
     );
@@ -166,6 +170,10 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_highlight_tone_priority(HighlightTonePriority::On)
             .with_high_dynamic_range(CanonHdrMode::off().into())
             .with_hdr_pq(true)
+            .with_vignetting_correction(LensAberrationCorrection::On.into())
+            .with_distortion_correction(LensAberrationCorrection::Off.into())
+            .with_chromatic_aberration_correction(LensAberrationCorrection::On.into())
+            .with_digital_lens_optimizer(DigitalLensOptimizer::Standard)
             .with_high_iso_noise_reduction(HighIsoNoiseReduction::High)
             .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Auto)
             .with_flash(flash);

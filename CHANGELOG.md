@@ -60,6 +60,11 @@ does. An entry that can break a caller opens with **Breaking:**.
     - two settings that Canon alone has, each with its `with_…` method:
       `CameraSettings::highlight_tone_priority` gives a `HighlightTonePriority`, and
       `hdr_pq` whether HDR shooting (PQ) was on;
+    - whether it corrected the lens's peripheral illumination, distortion and chromatic
+      aberration, as the `Canon` variants of `VignettingCorrection`,
+      `DistortionCorrection` and `ChromaticAberrationCorrection`. All three hold a
+      `LensAberrationCorrection`. The Digital Lens Optimizer has a getter of its own,
+      `CameraSettings::digital_lens_optimizer`, which gives a `DigitalLensOptimizer`;
     - the high ISO and long exposure noise reductions. `HighIsoNoiseReduction` gains
       `Standard`, a step of Canon's.
 - `Metadata::aspect_crop` gives the part of a CR3's picture that the camera's aspect
@@ -91,9 +96,10 @@ does. An entry that can break a caller opens with **Breaking:**.
   what `PictureStyle::Sony` holds. It has a `setting_name()` and a `name()`, and
   each of the two converts into it with `From`.
 - `ChromaticAberrationCorrection` holds the camera's correction of chromatic
-  aberration. Its one variant, `Sony`, holds a `LensCompensation`, which converts
-  into it with `From`. Its `setting_name()` is "Chro. Aber. Comp.", as Sony's menu
-  has it, and its `name()` is that of the choice, such as "Auto".
+  aberration. Its variant `Sony` holds a `LensCompensation`, and `Canon` a
+  `LensAberrationCorrection`. Each converts into it with `From`. Its
+  `setting_name()` is the maker's, such as Sony's "Chro. Aber. Comp.", and its
+  `name()` is that of the choice, such as "Auto".
 
 ### Changed
 

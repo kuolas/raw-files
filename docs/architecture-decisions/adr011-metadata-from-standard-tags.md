@@ -539,8 +539,8 @@ block records is read where the files check it, as
     `highlight_tone_priority` gives the other. That the first is the counterpart
     of Active D-Lighting is our reading of the makers' manuals. No file says it.
 - **A plain getter where one maker alone has the setting**, such as Sony's
-  multi-frame noise reduction and Canon's Highlight tone priority and HDR
-  shooting (PQ).
+  multi-frame noise reduction and Canon's Highlight tone priority, HDR
+  shooting (PQ) and Digital Lens Optimizer.
 - **One getter where the makers use the same words.** Nikon and Sony both call
   them High ISO NR and Long exposure NR. Canon's words are nearly the same: High
   ISO speed NR and Long exp. noise reduction. The makers' high ISO steps
@@ -616,12 +616,18 @@ block records is read where the files check it, as
   on the picture, not how the camera was set. So its `FPNR` gives on,
   and its `OFF` gives `None`.
 - **Multi-frame noise reduction** is Sony's 0x200B.
-- **The lens corrections** are the camera's menu settings:
+- **The lens corrections** are a Nikon's and a Sony's menu settings, and what a
+  Canon did:
   - the vignetting correction, Nikon's VignetteControl or Sony's
     0x2011;
   - the distortion correction, a byte of Nikon's DistortInfo record at
     the one version files hold, or Sony's 0x2013;
-  - the chromatic aberration correction, Sony's 0x2012.
+  - the chromatic aberration correction, Sony's 0x2012;
+  - all three of Canon's, from VignettingCorr2. A second record seems to hold the
+    menu settings. It has the chromatic aberration correction on in 19 files, and
+    that of distortion in 9, where VignettingCorr2 has it off
+    ([CR3 notes](../formats/cr3/makernote-and-metadata.md#the-lens-corrections-are-recorded-twice)).
+    One of its numbers contradicts its documentation, and two have none.
 
   Sony's come from the MakerNote, which a JPEG holds too, not from the
   raw SubIFD's codes. Sony's three share one type, and so do Canon's three,

@@ -137,9 +137,14 @@ const USER_PICTURE_STYLES: u16 = 0x4008;
 /// The Canon MakerNote tag of AF Microadjustment (AFMicroAdj): 5 or 11 LONGs.
 const AF_MICRO_ADJ: u16 = 0x4013;
 
+/// The Canon MakerNote tag of the lens corrections that the camera made
+/// (VignettingCorr2): LONGs, 6 to 11 of them.
+const VIGNETTING_CORR_2: u16 = 0x4016;
+
 /// The Canon MakerNote tag of the record of the light and the noise (LightingOpt):
 /// LONGs, 3 to 16 of them. EOS bodies write it since the 7D. It has the Auto Lighting
-/// Optimizer, Highlight tone priority and the noise reductions.
+/// Optimizer, Highlight tone priority, the noise reductions and the Digital Lens
+/// Optimizer.
 const LIGHTING_OPT: u16 = 0x4018;
 
 /// The Canon MakerNote tag of HDR Mode (HDRInfo): LONGs, 9 to 12 of them.
@@ -180,6 +185,7 @@ mod rules {
     pub(super) const USER_PICTURE_STYLES: Rule<[u32; 3]> =
         Rule::new(super::USER_PICTURE_STYLES, SHORT);
     pub(super) const AF_MICRO_ADJ: Rule<Vec<u32>> = Rule::new(super::AF_MICRO_ADJ, LONG);
+    pub(super) const VIGNETTING_CORR_2: Rule<Vec<u32>> = Rule::new(super::VIGNETTING_CORR_2, LONG);
     pub(super) const LIGHTING_OPT: Rule<Vec<u32>> = Rule::new(super::LIGHTING_OPT, LONG);
     pub(super) const HDR_INFO: Rule<Vec<u32>> = Rule::new(super::HDR_INFO, LONG);
     pub(super) const FOCUS_BRACKETING_INFO: Rule<Vec<u32>> =

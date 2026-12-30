@@ -48,6 +48,31 @@ fn a_chromatic_aberration_correction_gives_its_makers_word_and_its_choice() {
     }
 }
 
+#[test]
+fn canons_correction_is_one_type_that_three_values_share() {
+    for choice in all_lens_aberration_corrections() {
+        let vignetting = VignettingCorrection::from(choice);
+        assert_eq!(vignetting, VignettingCorrection::Canon(choice));
+        let distortion = DistortionCorrection::from(choice);
+        assert_eq!(distortion, DistortionCorrection::Canon(choice));
+        let chromatic = ChromaticAberrationCorrection::from(choice);
+        assert_eq!(chromatic, ChromaticAberrationCorrection::Canon(choice));
+        let words = [
+            vignetting.setting_name(),
+            distortion.setting_name(),
+            chromatic.setting_name(),
+        ];
+        let expected = [
+            "Peripheral illumination correction",
+            "Distortion correction",
+            "Chromatic aberration correction",
+        ];
+        assert_eq!(words, expected);
+        let names = [vignetting.name(), distortion.name(), chromatic.name()];
+        assert_eq!(names, [choice.name(); 3]);
+    }
+}
+
 // Every variant of each enum, in the order of its declaration. Each
 // `match` has no wildcard arm, so a variant added later does not
 // compile until it is listed here too, and the test below then fails
@@ -86,6 +111,28 @@ fn all_lens_compensations() -> [LensCompensation; 2] {
     all
 }
 
+fn all_lens_aberration_corrections() -> [LensAberrationCorrection; 2] {
+    use LensAberrationCorrection::*;
+    let all = [Off, On];
+    for correction in all {
+        match correction {
+            Off | On => {}
+        }
+    }
+    all
+}
+
+fn all_digital_lens_optimizers() -> [DigitalLensOptimizer; 3] {
+    use DigitalLensOptimizer::*;
+    let all = [Off, Standard, High];
+    for step in all {
+        match step {
+            Off | Standard | High => {}
+        }
+    }
+    all
+}
+
 #[test]
 fn every_name_is_the_one_documented_and_display_writes_it() {
     // The names are stable once released: a program may show or store
@@ -105,6 +152,16 @@ fn every_name_is_the_one_documented_and_display_writes_it() {
         LensCompensation::name,
         &["Off", "Auto"],
     );
+    assert_names(
+        &all_lens_aberration_corrections(),
+        LensAberrationCorrection::name,
+        &["Disable", "Enable"],
+    );
+    assert_names(
+        &all_digital_lens_optimizers(),
+        DigitalLensOptimizer::name,
+        &["Disable", "Standard", "High"],
+    );
 }
 
 #[test]
@@ -114,4 +171,6 @@ fn every_enum_orders_as_its_variants_are_listed() {
     assert_ordered(&all_vignette_controls());
     assert_ordered(&all_auto_distortion_controls());
     assert_ordered(&all_lens_compensations());
+    assert_ordered(&all_lens_aberration_corrections());
+    assert_ordered(&all_digital_lens_optimizers());
 }

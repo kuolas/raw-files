@@ -80,6 +80,7 @@ fn full_settings() -> CameraSettings {
         chromatic_aberration_correction: Some(ChromaticAberrationCorrection::Sony(
             LensCompensation::Auto,
         )),
+        digital_lens_optimizer: Some(DigitalLensOptimizer::High),
         diffraction_compensation: Some(true),
         scene: Some(Scene::Nikon("AUTO(FLASH OFF)".to_owned())),
     }
@@ -127,6 +128,7 @@ fn the_empty_record_has_no_value() {
     assert_eq!(settings.vignetting_correction(), None);
     assert_eq!(settings.distortion_correction(), None);
     assert_eq!(settings.chromatic_aberration_correction(), None);
+    assert_eq!(settings.digital_lens_optimizer(), None);
     assert_eq!(settings.diffraction_compensation(), None);
     assert_eq!(settings.scene(), None);
 }
@@ -244,6 +246,10 @@ fn getters_return_what_was_set() {
     assert_eq!(
         settings.chromatic_aberration_correction(),
         Some(ChromaticAberrationCorrection::Sony(LensCompensation::Auto))
+    );
+    assert_eq!(
+        settings.digital_lens_optimizer(),
+        Some(DigitalLensOptimizer::High)
     );
     assert_eq!(settings.diffraction_compensation(), Some(true));
     assert_eq!(
@@ -591,6 +597,15 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                 },
             ),
             (
+                start
+                    .clone()
+                    .with_digital_lens_optimizer(DigitalLensOptimizer::Standard),
+                CameraSettings {
+                    digital_lens_optimizer: Some(DigitalLensOptimizer::Standard),
+                    ..start.clone()
+                },
+            ),
+            (
                 start.clone().with_diffraction_compensation(false),
                 CameraSettings {
                     diffraction_compensation: Some(false),
@@ -702,6 +717,7 @@ fn every_builder_in_a_chain_equals_the_value_built_field_by_field() {
             AutoDistortionControl::OnUnderwater,
         ))
         .with_chromatic_aberration_correction(LensCompensation::Auto.into())
+        .with_digital_lens_optimizer(DigitalLensOptimizer::High)
         .with_diffraction_compensation(true)
         .with_scene(Scene::Nikon("AUTO(FLASH OFF)".to_owned()));
     assert_eq!(settings, full_settings());
@@ -750,6 +766,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_vignetting_correction(VignetteControl::Normal.into())
         .with_distortion_correction(AutoDistortionControl::On.into())
         .with_chromatic_aberration_correction(LensCompensation::Off.into())
+        .with_digital_lens_optimizer(DigitalLensOptimizer::Standard)
         .with_diffraction_compensation(false)
         .with_scene(Scene::Nikon("SPORT".to_owned()));
     // Every value of `earlier` differs from the full record's, so each
@@ -796,6 +813,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_vignetting_correction(VignetteControl::Low.into())
         .with_distortion_correction(AutoDistortionControl::OnUnderwater.into())
         .with_chromatic_aberration_correction(LensCompensation::Auto.into())
+        .with_digital_lens_optimizer(DigitalLensOptimizer::High)
         .with_diffraction_compensation(true)
         .with_scene(full.scene.clone().unwrap());
     assert_eq!(settings, full);
