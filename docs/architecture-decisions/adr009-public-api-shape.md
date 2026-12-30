@@ -2,14 +2,14 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 17, 2026-12-28
+- Revision: 18, 2026-12-29
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
   walk's cap #144; pixels as previews #302; changed defaults #308; the
   lists of strips read #312; a record's text and order, which values are
   records and how one grows #343; no `unstable` feature, and the setters of
   a decoded image #364; what a new format adds, and 64-bit
-  counts and lengths #395
+  counts and lengths #395; the boxes of a file #420
 
 ## Context
 
@@ -44,6 +44,19 @@ bitmap of 8-bit RGB triplets with its width and height; exiv2 hands
 every preview over as a file, pixels wrapped in a small TIFF; and the
 `image` crate names the layout `ColorType::Rgb8`, and builds an image
 from a width, a height and those bytes.
+
+Canon's CR3 files are neither TIFF nor JPEG. They are built from *boxes*,
+as MP4 and HEIF files are. A box has a size, a type of four characters and
+its content, which can be more boxes. The 110 public CR3 files hold 102 to
+147 boxes each, nested nine levels deep
+([the CR3 notes](../formats/cr3/container-and-previews.md#2-how-a-box-is-read)).
+We read how three crates give the parts of such files, in their
+documentation alone, on 2026-12-29:
+
+- mp4 0.14.0 has a `BoxHeader` of a name and a size;
+- mp4-atom 0.18.0 gives a tree whose nodes own their children;
+- img-parts 0.4.2 lists a JPEG's segments, and gives the parts of a RIFF
+  file with their children inside them.
 
 A program also builds values without a file, for its tests: a time, a
 fraction, a location, a focus point. Their constructors check their
@@ -88,6 +101,29 @@ file or a picture file, a JPEG or a TIFF picture
 - The count, the length and the place of an entry's value are `u64`, for
   every format. The 64-bit form of TIFF writes them so, and one type spares a
   program from asking which form its file has.
+- **The boxes of a file are a tree of slices.** `CameraFile::boxes` gives
+  the boxes of the file itself, as a `&[FileBox]`. `FileBox::children` gives
+  those inside one. Both are empty where there is none, as in a TIFF file.
+  Which boxes are listed is
+  [ADR023](adr023-every-entry-a-file-records.md)'s decision.
+- **A `FileBox` says what a box is and where it lies.** It gives:
+  - its type, and the 16 bytes more that name a `uuid` box;
+  - its range in the file;
+  - the range of its payload, which is every byte after the size, the type and
+    those 16 bytes. In some boxes the payload starts with a version and flags,
+    which nothing before it shows.
+
+  A `FileBox` owns its children, so it is `Clone` and not `Copy`. Only a file
+  gives one, as it does a `Preview`.
+- **`CameraFile::read_box` reads a box's payload**, as `read_preview` reads a
+  preview. A program with the file in memory slices it by the payload's range.
+- **A box's type is a `BoxType`**, the standard's own word. It is built from
+  four bytes and gives them back, and `Display` writes them as text: `moov`.
+- **The public module `box_types` has a constant for each type raw-files
+  reads.** It holds the standard's types, Canon's, and the 16-byte types of
+  the `uuid` boxes. A maker's tags have no constants, since their names come
+  from other readers ([ADR023](adr023-every-entry-a-file-records.md)). A box's
+  type is its own name, as the file writes it.
 - No third-party types in the public API. Conversions to other crates' types
   can come later behind optional features.
 - A preview is bytes the file holds, exactly as stored, never bytes
@@ -100,6 +136,9 @@ file or a picture file, a JPEG or a TIFF picture
   `PreviewFormat` says how to read its bytes. `PreviewFormat::mime_type`
   and `PreviewFormat::extension` return an `Option`: pixels are no file
   of their own, and have neither.
+- An HEVC picture is no preview. Six public CR3 files hold their pictures so,
+  and what a decoder needs lies in another box than the picture. They list no
+  preview, and still give their metadata, entries and boxes.
 - An error from reading a file is one opaque `Error` with a
   `#[non_exhaustive]` `ErrorKind` (I/O, unknown format, unsupported,
   malformed, limit exceeded) and, when known, the byte offset in the file.
@@ -160,8 +199,13 @@ file or a picture file, a JPEG or a TIFF picture
   - the IFDs a walk visits, the entries each holds, and how deep they
     nest;
   - the markers a walk over a JPEG stream reads;
+  - the boxes a walk lists, how deep they nest, and the bytes of the one
+    that `read_box` reads;
   - how deep an XMP packet's XML nests, and how many values it gives;
   - the datasets an IIM block holds.
+
+  A walk of boxes stops at its cap, as a walk over a JPEG stream does, and
+  that is no error.
 
   Its defaults are safe for untrusted input, and `Limits::unlimited()`
   sets every cap to the largest value its type holds. A minor release
@@ -233,6 +277,20 @@ Rejected:
 - **A media type and an extension for pixels**, to keep the two getters
   without an `Option`. Pixels with no header are no file of their own,
   so either would name a file raw-files does not give.
+- **A new kind of preview for HEVC pictures**, before any HEIF file is read.
+  Its shape would rest on six files of two bodies.
+- **The boxes kept inside raw-files**, as a JPEG's segments are. A program that
+  wants a box raw-files takes no value from would need a second reader.
+- **A flat list of boxes, each with its depth**, as `Entries` lists the entries.
+  Every caller that wants the tree would build it again from the depths.
+- **`IsoBox` or `BoxHeader`** in place of `FileBox`. The standard does not use
+  the first. The second leaves out that the value has a place and children.
+- **`FourCc`** in place of `BoxType`. It is the usual name in other crates, but
+  it is shortened, and says how the value is stored rather than what it is.
+- **No constants for the types of boxes**, since four letters read as they are
+  written. A slip in one of them would compile and find nothing.
+- **`Limits::max_value_bytes` as the cap of `read_box`.** Its default is 1 MiB,
+  and four of the public CR3 files hold a preview's box above it.
 - **Separate types for slices and readers.** Two code paths to keep in step.
   `Cursor<&[u8]>` covers slices through the one handle, and
   `Preview::byte_range` lets a slice caller borrow a preview's bytes instead
