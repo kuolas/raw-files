@@ -15,6 +15,9 @@ fn defaults() {
     assert_eq!(limits.max_xml_depth(), 64);
     assert_eq!(limits.max_xmp_values(), 10_000);
     assert_eq!(limits.max_iim_datasets(), 1_000);
+    assert_eq!(limits.max_boxes(), 1_024);
+    assert_eq!(limits.max_box_depth(), 16);
+    assert_eq!(limits.max_box_bytes(), 4 * 1024 * 1024);
 }
 
 #[test]
@@ -280,6 +283,20 @@ fn with_max_iim_datasets_changes_only_its_cap() {
 }
 
 #[test]
+fn each_cap_on_boxes_changes_alone() {
+    let default = Limits::default();
+    let boxes = default.with_max_boxes(7);
+    assert_eq!(boxes.max_boxes(), 7);
+    assert_eq!(boxes.with_max_boxes(default.max_boxes()), default);
+    let depth = default.with_max_box_depth(7);
+    assert_eq!(depth.max_box_depth(), 7);
+    assert_eq!(depth.with_max_box_depth(default.max_box_depth()), default);
+    let bytes = default.with_max_box_bytes(7);
+    assert_eq!(bytes.max_box_bytes(), 7);
+    assert_eq!(bytes.with_max_box_bytes(default.max_box_bytes()), default);
+}
+
+#[test]
 fn setters_chain_and_a_setter_restores_the_default() {
     let limits = Limits::default().with_max_ifds(1).with_max_ifds(256);
     assert_eq!(limits, Limits::default());
@@ -293,7 +310,9 @@ fn setters_chain_and_a_setter_restores_the_default() {
         .with_max_xml_depth(7)
         .with_max_xmp_values(8)
         .with_max_iim_datasets(9)
-        .with_max_raw_image_bytes(10);
+        .with_max_raw_image_bytes(10)
+        .with_max_boxes(11)
+        .with_max_box_depth(12);
     assert_eq!(
         (
             limits.max_ifds(),
@@ -305,9 +324,11 @@ fn setters_chain_and_a_setter_restores_the_default() {
             limits.max_xml_depth(),
             limits.max_xmp_values(),
             limits.max_iim_datasets(),
-            limits.max_raw_image_bytes()
+            limits.max_raw_image_bytes(),
+            limits.max_boxes(),
+            limits.max_box_depth()
         ),
-        (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+        (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
     );
 }
 
@@ -333,6 +354,9 @@ fn unlimited_is_the_maximum_of_each_type() {
     assert_eq!(limits.max_xml_depth(), u32::MAX);
     assert_eq!(limits.max_xmp_values(), u32::MAX);
     assert_eq!(limits.max_iim_datasets(), u32::MAX);
+    assert_eq!(limits.max_boxes(), u32::MAX);
+    assert_eq!(limits.max_box_depth(), u32::MAX);
+    assert_eq!(limits.max_box_bytes(), u64::MAX);
 }
 
 #[test]

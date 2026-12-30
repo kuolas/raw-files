@@ -341,7 +341,7 @@ converts it to a standard color space. Not started.
 
 ## Formats
 
-raw-files reads five formats, and refuses any other file with the
+raw-files opens six formats, and refuses any other file with the
 `UnknownFormat` error:
 
 - **NEF**, Nikon's raw format, with the NRW files of Coolpix cameras
@@ -364,6 +364,10 @@ raw-files reads five formats, and refuses any other file with the
   ([#395](https://github.com/kuolas/raw-files/issues/395),
   [ADR028](architecture-decisions/adr028-reading-a-published-format.md),
   [format notes](formats/dng/README.md)).
+- **CR3**, the raw format of Canon's newer cameras: the boxes it is built from.
+  Its previews and its metadata come next
+  ([#420](https://github.com/kuolas/raw-files/issues/420),
+  [format notes](formats/cr3/README.md)).
 
 Each format's test data lists the files it is checked on, and which of
 them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
@@ -375,7 +379,7 @@ them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-i
 Other formats come in this order. Formats that are alike are together, so
 that one makes the next easier to read:
 
-1. **Canon**: CR3 ([#420](https://github.com/kuolas/raw-files/issues/420),
+1. **Canon**: the rest of CR3 ([#420](https://github.com/kuolas/raw-files/issues/420),
    [format notes](formats/cr3/README.md)), then CR2.
 2. **Metadata in an embedded JPEG**: Fujifilm's RAF, then Panasonic's RW2,
    with Leica's RWL and the older `.raw` files of both.

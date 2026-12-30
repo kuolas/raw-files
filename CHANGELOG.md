@@ -12,6 +12,19 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ### Added
 
+- `Format::Cr3`, for the raw files of Canon's cameras since 2018
+  ([#420](https://github.com/kuolas/raw-files/issues/420)). 0.13.0 refused them
+  with `UnknownFormat`. A CR3 gives the boxes
+  it is built from, and no preview, metadata or entry. Its raw data is refused by
+  the name of its compression, CRX. `Format::from_extension("cr3")` gives
+  `Format::Cr3`.
+- `CameraFile::boxes` lists the boxes of a file, each a `FileBox`, and
+  `CameraFile::read_box` reads one.
+  - A `FileBox` gives its type, its place in the file and the boxes inside it.
+  - `BoxType` is the four characters of a type. The module `box_types` has a
+    constant for each type raw-files looks for.
+- `Limits::max_boxes`, `Limits::max_box_depth` and `Limits::max_box_bytes` cap how
+  many boxes are listed, how deep they nest, and how large a box `read_box` reads.
 - `Format::from_extension("gpr")` gives `Format::Dng`, and
   `Format::Dng.extensions()` lists `gpr` beside `dng`
   ([#398](https://github.com/kuolas/raw-files/issues/398)). The raw files of
@@ -22,6 +35,9 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ### Changed
 
+- The error of a file that is no camera file says that it starts as no TIFF, JPEG
+  or CR3 file does. A movie or a picture built from boxes, such as an MP4, has an
+  error text of its own. The kind of both is `UnknownFormat`, as before.
 - `CameraFile::read_raw_image` refuses the raw data of a GPR file by its name:
   "VC-5, the compression of GoPro's GPR files"
   ([#398](https://github.com/kuolas/raw-files/issues/398)). The error said that

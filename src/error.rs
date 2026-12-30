@@ -146,7 +146,8 @@ pub enum ErrorKind {
     ///
     /// A JPEG file is of unknown format too when it has no frame header
     /// that gives the picture's size, as one cut short before it. So is a
-    /// JPEG file whose picture is stored lossless.
+    /// JPEG file whose picture is stored lossless. So is a file built from boxes
+    /// that is no CR3, such as an MP4 movie or a HEIF picture.
     UnknownFormat,
     /// The file was recognized, but this variant of its format, or this
     /// feature of it, is not supported. This version of raw-files returns

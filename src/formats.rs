@@ -8,11 +8,12 @@
 //! - [`detect`] takes the [`Structure`] the file's container read, and asks
 //!   only the formats of that container's list, in order. The first that
 //!   claims the file reads it.
-//! - Each format is a file named for it (`nef`, `arw`, `jpeg`, `tiff`, `dng`),
+//! - Each format is a file named for it (`nef`, `arw`, `jpeg`, `tiff`, `dng`, `cr3`),
 //!   with its parts, if any, in the folder of the same name. It joins its
 //!   container's list with a [`FormatSpec`].
-//!   [`tiff_specs`] holds NEF, ARW, TIFF and DNG, and [`jpeg_specs`]
-//!   holds JPEG.
+//!   [`tiff_specs`] holds NEF, ARW, TIFF and DNG, [`jpeg_specs`] holds JPEG,
+//!   and [`box_specs`] holds CR3. [`BRANDS`] tells the box container which
+//!   files to read, and which boxes of their makers' hold boxes.
 //! - [`parse_tiff`] reads a raw file of a camera maker's own format on TIFF,
 //!   with the reader of its maker's MakerNote. NEF and ARW differ only in
 //!   that reader and in ARW's private directory. A DNG has a reader of its
@@ -47,6 +48,7 @@
 //! `docs/formats/README.md` lists.
 
 mod arw;
+pub(crate) mod cr3;
 pub(crate) mod dng;
 mod jpeg;
 mod makernote;
@@ -69,6 +71,7 @@ pub(crate) use raw_decoder::{RawDirectories, foreign_frame};
 use standard_tags::RawSize;
 
 use crate::containers::Structure;
+use crate::containers::boxes::{Boxes, Brand};
 use crate::containers::jpeg::Segments;
 use crate::containers::photoshop;
 use crate::containers::tiff::tags::{DNG_VERSION, IPTC, MAKE, PHOTOSHOP, XMP};
@@ -98,14 +101,14 @@ pub(crate) struct Parsed {
     /// How the records the file's MakerNote hides are read back, with
     /// what the file gives to decipher them.
     pub cipher: Cipher,
-    /// What reading the raw data needs, for a raw file; `None` for a
-    /// picture, which holds none.
+    /// What reading the raw data needs, for a raw file on TIFF; `None` for a
+    /// picture, which holds none, and for a CR3, whose raw data is not decoded.
     pub raw: Option<RawDirectories>,
 }
 
 /// One format the crate can detect, as two functions over `S`. `S` is the
 /// structure its container read from a file: a [`Tree`] on TIFF, the
-/// [`Segments`] on JPEG.
+/// [`Segments`] on JPEG, the [`Boxes`] of a file built from boxes.
 ///
 /// A spec is a pair of plain functions rather than a trait object, so that
 /// each container's list is data. Detection walks it in order, and a format
@@ -140,6 +143,16 @@ fn jpeg_specs<R: Read + Seek>() -> Vec<FormatSpec<R, Segments>> {
     vec![jpeg::spec()]
 }
 
+/// The specs of the formats whose files are built from boxes, in the order
+/// detection tries them, as for [`tiff_specs`].
+fn box_specs<R: Read + Seek>() -> Vec<FormatSpec<R, Boxes>> {
+    vec![cr3::spec()]
+}
+
+/// The brands of the formats of [`box_specs`], for the box container, which
+/// knows no maker.
+pub(crate) const BRANDS: &[Brand] = &[cr3::BRAND];
+
 /// What detection says of a TIFF file that no format claims, which the
 /// TIFF reader's `parse` says too of a file its claim refuses.
 const TIFF_UNCLAIMED: &str = "the file is a TIFF file, but not of a format this version recognizes";
@@ -152,6 +165,11 @@ const BIGTIFF_UNCLAIMED: &str =
 /// JPEG reader's `parse` says too of a file its claim refuses.
 const JPEG_UNCLAIMED: &str = "the file is a JPEG file, but holds no frame header that gives \
                               the picture's size and is not lossless";
+
+/// What detection says of a file built from boxes that no format claims. Such
+/// movies and pictures lie on the same memory cards as CR3 files.
+const BOXES_UNCLAIMED: &str = "the file is built from boxes, as an MP4 or a HEIF file is, but \
+                               does not give both the brand and the version text of a CR3";
 
 /// Whether the file whose TIFF structure is `tree` is a DNG: whether its
 /// IFD0 holds DNGVersion, which every DNG carries there.
@@ -633,6 +651,10 @@ pub(crate) fn detect<R: Read + Seek>(
         Structure::Jpeg(segments) => (
             first_claim(&jpeg_specs(), src, segments, limits)?,
             JPEG_UNCLAIMED,
+        ),
+        Structure::Boxes(boxes) => (
+            first_claim(&box_specs(), src, boxes, limits)?,
+            BOXES_UNCLAIMED,
         ),
     };
     let (format, mut parsed) = found.ok_or_else(|| Error::unknown_format(unclaimed))?;

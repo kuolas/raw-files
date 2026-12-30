@@ -80,6 +80,10 @@ Some boxes hold other boxes. In a few, the boxes start after some bytes: **[F]**
 | `CDI1`, `HEVC` | 4: version and flags |
 | `THMB`, `PRVW` of version 1 | 16 |
 
+**The versions.** `stsd`, `dref`, `CDI1` and `HEVC` have version 0 on every file.
+**[F]** The standard defines `dref` in version 0 alone. It has a reader take
+version 1 of `stsd` for version 0. [1] (8.5.2.3, 8.7.2.2) **[P]**
+
 Read that way, a file has 102 to 147 boxes. The deepest is nine levels down,
 where the file's own boxes are the first level. **[F]**
 

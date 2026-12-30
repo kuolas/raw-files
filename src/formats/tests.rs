@@ -117,6 +117,7 @@ fn every_format_is_in_one_containers_list_in_the_order_of_format_all() {
     let lists = [
         formats(&tiff_specs::<Cursor<Vec<u8>>>()),
         formats(&jpeg_specs()),
+        formats(&box_specs()),
     ];
     for format in Format::all() {
         let holding = lists.iter().filter(|list| list.contains(format)).count();
@@ -217,7 +218,7 @@ fn a_jpeg_file_no_format_claims_is_of_unknown_format() {
 fn a_jpeg_file_that_holds_a_picture_is_detected_as_jpeg() {
     let bytes = JpegBuilder::new().build().bytes;
     let mut src = Source::new(Cursor::new(bytes)).unwrap();
-    let structure = Structure::read(&mut src, &Limits::default()).unwrap();
+    let structure = Structure::read(&mut src, BRANDS, &Limits::default()).unwrap();
     let (format, _) = detect(&mut src, &structure, &Limits::default()).unwrap();
     assert_eq!(format, Format::Jpeg);
 }
@@ -867,7 +868,7 @@ fn nikon_tiff(model: Option<&str>, makernote: Option<&[u8]>) -> Vec<u8> {
 /// as opening a file reads it.
 fn detected_metadata(bytes: Vec<u8>) -> (Format, Metadata) {
     let mut src = Source::new(Cursor::new(bytes)).unwrap();
-    let structure = Structure::read(&mut src, &Limits::default()).unwrap();
+    let structure = Structure::read(&mut src, BRANDS, &Limits::default()).unwrap();
     let (format, parsed) = detect(&mut src, &structure, &Limits::default()).unwrap();
     (format, parsed.metadata)
 }

@@ -23,7 +23,9 @@
 /// one is. In a JPEG file, a cap crossed inside its Exif or MPF segment
 /// costs at most what that segment holds, not the file, which still opens.
 /// A walk over a JPEG stream stops at its cap as at a damaged segment
-/// ([`max_jpeg_markers`](Self::max_jpeg_markers)). An XMP packet that
+/// ([`max_jpeg_markers`](Self::max_jpeg_markers)), and so does the walk over
+/// the boxes of a file ([`max_boxes`](Self::max_boxes),
+/// [`max_box_depth`](Self::max_box_depth)). An XMP packet that
 /// crosses a cap is not read ([`max_xml_depth`](Self::max_xml_depth),
 /// [`max_xmp_values`](Self::max_xmp_values)), and nor is an IIM block
 /// that crosses one ([`max_iim_datasets`](Self::max_iim_datasets)).
@@ -66,6 +68,9 @@ pub struct Limits {
     max_xml_depth: u32,
     max_xmp_values: u32,
     max_iim_datasets: u32,
+    max_boxes: u32,
+    max_box_depth: u32,
+    max_box_bytes: u64,
 }
 
 impl Default for Limits {
@@ -81,6 +86,9 @@ impl Default for Limits {
             max_xml_depth: 64,
             max_xmp_values: 10_000,
             max_iim_datasets: 1_000,
+            max_boxes: 1_024,
+            max_box_depth: 16,
+            max_box_bytes: 4 * 1024 * 1024,
         }
     }
 }
@@ -92,7 +100,9 @@ impl Limits {
     ///
     /// Without the cap on depth, an XMP packet can nest its values as
     /// deep as it likes. Dropping, cloning, comparing or printing its
-    /// [`Xmp`](crate::Xmp) goes as deep, and can overflow the stack.
+    /// [`Xmp`](crate::Xmp) goes as deep, and can overflow the stack. So can
+    /// cloning, comparing, hashing or printing a [`FileBox`](crate::FileBox) of
+    /// boxes nested as deep. Listing the boxes and dropping them cannot.
     #[must_use]
     pub fn unlimited() -> Self {
         Self {
@@ -106,6 +116,9 @@ impl Limits {
             max_xml_depth: u32::MAX,
             max_xmp_values: u32::MAX,
             max_iim_datasets: u32::MAX,
+            max_boxes: u32::MAX,
+            max_box_depth: u32::MAX,
+            max_box_bytes: u64::MAX,
         }
     }
 
@@ -196,6 +209,34 @@ impl Limits {
     #[must_use]
     pub fn with_max_iim_datasets(mut self, n: u32) -> Self {
         self.max_iim_datasets = n;
+        self
+    }
+
+    /// Sets how many boxes of one file are listed, in place of the cap set
+    /// before; [`max_boxes`](Self::max_boxes) reads it and says what a crossed
+    /// cap costs.
+    #[must_use]
+    pub fn with_max_boxes(mut self, n: u32) -> Self {
+        self.max_boxes = n;
+        self
+    }
+
+    /// Sets how deeply the boxes of a file may nest, in place of the cap set
+    /// before; [`max_box_depth`](Self::max_box_depth) reads it and says what a
+    /// crossed cap costs.
+    #[must_use]
+    pub fn with_max_box_depth(mut self, n: u32) -> Self {
+        self.max_box_depth = n;
+        self
+    }
+
+    /// Sets how many bytes the payload of one box may take, which is the most
+    /// that [`CameraFile::read_box`](crate::CameraFile::read_box) will allocate,
+    /// in place of the cap set before; [`max_box_bytes`](Self::max_box_bytes)
+    /// reads it.
+    #[must_use]
+    pub fn with_max_box_bytes(mut self, n: u64) -> Self {
+        self.max_box_bytes = n;
         self
     }
 
@@ -400,6 +441,58 @@ impl Limits {
     #[must_use]
     pub fn max_iim_datasets(&self) -> u32 {
         self.max_iim_datasets
+    }
+
+    /// How many boxes of one file are listed at most, in a file built from
+    /// boxes, such as a CR3.
+    ///
+    /// Every box counts as one, at whatever depth. The list ends at the cap, and
+    /// that is no error: the boxes listed before it stay
+    /// ([`CameraFile::boxes`](crate::CameraFile::boxes)).
+    ///
+    /// The format of a CR3 is told by a text in one of its first boxes. Under a
+    /// cap that leaves it out, the file fails to open with
+    /// [`ErrorKind::UnknownFormat`](crate::ErrorKind::UnknownFormat).
+    ///
+    /// The cap bounds the memory the list takes, and the time to read it.
+    /// Without it, a file could hold a box in every eight bytes. The default is
+    /// well above the 147 boxes of the CR3 file measured with the most.
+    #[must_use]
+    pub fn max_boxes(&self) -> u32 {
+        self.max_boxes
+    }
+
+    /// How deeply the boxes of a file may nest at most.
+    ///
+    /// The boxes of the file itself are at depth 1, and each box inside another
+    /// is one deeper. A box at the cap is listed without the boxes inside it, and
+    /// that is no error. Under a cap of 0 no box is listed.
+    ///
+    /// The text that tells the format of a CR3 lies at depth 3. Under a lower
+    /// cap, the file fails to open with
+    /// [`ErrorKind::UnknownFormat`](crate::ErrorKind::UnknownFormat).
+    ///
+    /// The cap also bounds the stack that cloning, comparing, hashing or
+    /// printing a [`FileBox`](crate::FileBox) takes. The CR3 files measured nest
+    /// nine deep.
+    #[must_use]
+    pub fn max_box_depth(&self) -> u32 {
+        self.max_box_depth
+    }
+
+    /// How many bytes the payload of one box may take at most, which is the most
+    /// that [`CameraFile::read_box`](crate::CameraFile::read_box) will allocate.
+    ///
+    /// The payload of a longer box is not read: the call fails with
+    /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded). The box is
+    /// listed all the same.
+    ///
+    /// The default, 4 MiB, holds every box of the CR3 files measured but `mdat`,
+    /// where the data of the pictures lies. The largest other one, which holds a
+    /// preview, takes 1,108,623 bytes.
+    #[must_use]
+    pub fn max_box_bytes(&self) -> u64 {
+        self.max_box_bytes
     }
 }
 

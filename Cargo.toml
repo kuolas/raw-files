@@ -23,6 +23,7 @@ include = [
     # works from the packaged crate. scripts/check-package.sh checks that it
     # does. The rest of tests/support serves the integration tests, which
     # are not published.
+    "/tests/support/cr3.rs",
     "/tests/support/jpeg_builder.rs",
     "/tests/support/jpeg_stub.rs",
     "/tests/support/lossless_jpeg.rs",

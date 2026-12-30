@@ -8,13 +8,12 @@ container follows, and from what others have published about it.
 Where these notes say *I*, it is me, Alvaro Kuolas, who maintains raw-files.
 I have no CR3 file of my own, so every file here is a public one.
 
-**raw-files does not read CR3 files yet.** It refuses one with the
-`UnknownFormat` error. The work is planned in
-[#420](https://github.com/kuolas/raw-files/issues/420), and the code will be
-written from these pages
+**raw-files reads the boxes of a CR3, and no more.** `CameraFile::boxes` lists
+them, and `CameraFile::read_box` reads one. The raw data is refused by the name of
+its compression. The previews, the metadata and the entries are planned in
+[#420](https://github.com/kuolas/raw-files/issues/420). The code is written from
+these pages
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
-It will give a CR3's previews, metadata and entries. It will refuse the raw data
-by the name of its compression.
 
 ## Status
 
@@ -41,7 +40,7 @@ decoded no picture and no raw sample.
 |---|---|
 | [container-and-previews.md](container-and-previews.md) | How a CR3 is recognized, its boxes and tracks, and where its pictures lie |
 | [makernote-and-metadata.md](makernote-and-metadata.md) | The TIFF blocks, the XMP packet, the timed metadata, the sizes and the crop |
-| [raw-data.md](raw-data.md) | What the raw tracks store, and why they will be refused |
+| [raw-data.md](raw-data.md) | What the raw tracks store, and why they are refused |
 | [test-data.md](test-data.md) | The public files, their terms, and which can be sample files |
 | [security.md](security.md) | What a damaged or hostile file can claim, and what a reader has to check |
 | [licenses-and-references.md](licenses-and-references.md) | How each source was used, and the sources |

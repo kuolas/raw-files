@@ -3,15 +3,23 @@
 use super::*;
 use crate::ErrorKind;
 use crate::containers::tiff::Form;
+use crate::cr3_builder::{BoxBuilder, file, ftyp};
 use crate::jpeg_builder::JpegBuilder;
 use crate::testing::{FAR, FailsFar};
 use crate::tiff_builder::{ORDERS, Order, TiffBuilder};
 use std::io::Cursor;
 
+/// The one brand whose boxes the tests read.
+const BRANDS: &[Brand] = &[Brand {
+    code: *b"test",
+    holders: &[],
+}];
+
 /// The structure read from the file `bytes`, under the default limits.
 fn read(bytes: &[u8]) -> Result<Structure> {
     Structure::read(
         &mut Source::new(Cursor::new(bytes)).unwrap(),
+        BRANDS,
         &Limits::default(),
     )
 }
@@ -34,8 +42,8 @@ fn unknown(bytes: &[u8]) -> String {
     err.to_string()
 }
 
-/// What a file of neither container is refused with.
-const NEITHER: &str = "the file does not start as a TIFF or a JPEG file does";
+/// What a file of no container is refused with.
+const NO_CONTAINER: &str = "the file does not start as a TIFF, a JPEG or a CR3 file does";
 
 #[test]
 fn a_jpeg_file_is_read_as_its_segments() {
@@ -46,7 +54,7 @@ fn a_jpeg_file_is_read_as_its_segments() {
             let frame = segments.frame.expect("the frame header");
             assert_eq!((frame.width, frame.height), (640, 480));
         }
-        Structure::Tiff(_) => panic!("a JPEG file read as TIFF"),
+        other => panic!("a JPEG file read as {other:?}"),
     }
 }
 
@@ -58,7 +66,7 @@ fn a_tiff_file_in_either_byte_order_is_read_as_its_tree() {
                 assert_eq!(tree.len(), 1, "{order:?}");
                 assert_eq!(tree.form(), Form::Bits32, "{order:?}");
             }
-            Structure::Jpeg(_) => panic!("a TIFF file read as JPEG"),
+            other => panic!("a TIFF file read as {other:?}"),
         }
     }
 }
@@ -71,9 +79,25 @@ fn a_tiff_file_of_the_64_bit_form_is_read_as_its_tree() {
         builder.short(ifd, 0x0112, &[1]);
         match read(&builder.build().bytes).unwrap() {
             Structure::Tiff(tree) => assert_eq!(tree.form(), Form::Bits64, "{order:?}"),
-            Structure::Jpeg(_) => panic!("a TIFF file read as JPEG"),
+            other => panic!("a TIFF file read as {other:?}"),
         }
     }
+}
+
+#[test]
+fn a_file_built_from_boxes_is_read_as_them_and_no_other_file_gives_any() {
+    let bytes = file(&[ftyp(b"test"), BoxBuilder::new(b"moov")]);
+    let structure = read(&bytes).unwrap();
+    assert!(matches!(&structure, Structure::Boxes(boxes) if boxes.brand == Some(*b"test")));
+    assert_eq!(structure.into_boxes().len(), 2);
+    // Of a brand that no format reads, it is of the container all the same.
+    let other = read(&file(&[ftyp(b"isom"), BoxBuilder::new(b"moov")])).unwrap();
+    assert!(matches!(&other, Structure::Boxes(boxes) if boxes.brand == Some(*b"isom")));
+
+    let tiff = read(&tiff_file(Order::Little).build().bytes).unwrap();
+    assert!(tiff.into_boxes().is_empty());
+    let jpeg = read(&JpegBuilder::new().build().bytes).unwrap();
+    assert!(jpeg.into_boxes().is_empty());
 }
 
 #[test]
@@ -93,7 +117,7 @@ fn a_byte_order_mark_alone_is_too_short_for_a_tiff_header() {
 }
 
 #[test]
-fn a_file_that_starts_neither_way_is_of_no_container() {
+fn a_file_that_starts_in_no_known_way_is_of_no_container() {
     for bytes in [
         &b""[..],
         b"I",
@@ -103,7 +127,7 @@ fn a_file_that_starts_neither_way_is_of_no_container() {
         b"IM\x2A\x00\x08\x00\x00\x00",
         b"not a tiff",
     ] {
-        assert_eq!(unknown(bytes), NEITHER, "{bytes:02X?}");
+        assert_eq!(unknown(bytes), NO_CONTAINER, "{bytes:02X?}");
     }
 }
 
@@ -125,7 +149,8 @@ fn a_failing_reader_is_an_io_error() {
     for bytes in [jpeg, tiff] {
         assert!(u64::try_from(bytes.len()).unwrap() > FAR);
         let mut src = Source::new(FailsFar(Cursor::new(bytes.clone()))).unwrap();
-        let err = Structure::read(&mut src, &Limits::default()).expect_err("the reader fails");
+        let err =
+            Structure::read(&mut src, BRANDS, &Limits::default()).expect_err("the reader fails");
         assert_eq!(err.kind(), ErrorKind::Io, "{err:?}");
         // Read without the failure, the same bytes are of a container.
         read(&bytes).unwrap();

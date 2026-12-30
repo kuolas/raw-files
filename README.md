@@ -91,11 +91,13 @@ and which files give it.
   lossless JPEG. Of a file that Adobe's software made from a Nikon or a Sony
   raw file, the camera's own MakerNote is read too. The GPR files of GoPro's
   cameras are DNG files, whose raw data is not decoded.
+- **Canon CR3**: the boxes it is built from, and what each holds as bytes. Its
+  previews and its metadata are not read, nor is its raw data decoded.
 
 Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is
 refused too, but under a Nikon or a Sony Make it is still taken for a
-raw file when it is stored in strips. Canon and Fujifilm are
+raw file when it is stored in strips. More of Canon's files and Fujifilm's are
 planned, in the order the [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md#formats) gives.
 
 Where this page says *my own*, it is me, Alvaro Kuolas, who maintains
