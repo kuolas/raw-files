@@ -36,7 +36,7 @@
 //! folder cannot be read. It also fails unless, in every section:
 //!
 //! - every file opens, has a preview and reads its largest and every
-//!   preview of pixels, but for five cases, counted and not failed: a file
+//!   preview of pixels, but for six cases, counted and not failed: a file
 //!   named as a TIFF that raw-files refuses as a file of an unknown format,
 //!   which is no TIFF picture, such as a raw file of another maker named
 //!   `.tif`; a file that opens as TIFF whose picture is not among its
@@ -46,8 +46,11 @@
 //!   a preview longer than the default cap on preview bytes, which the
 //!   default limits refuse to read; and a file named as a TIFF that opens
 //!   as a raw format with no preview, as an editor's bilevel export under a
-//!   Nikon or a Sony Make does, which raw-files takes for a raw file; and a
-//!   DNG with no preview, as many are written;
+//!   Nikon or a Sony Make does, which raw-files takes for a raw file; a
+//!   DNG with no preview, as many are written; and a CR3, none of which has
+//!   a preview;
+//! - every box of a file built from boxes can be read, but for one longer than
+//!   the default cap on a box, which is counted;
 //! - every entry's value can be read, but for one longer than the default
 //!   cap on a value, which is counted;
 //! - the camera's text to show follows its rules (below);
@@ -401,8 +404,9 @@ use iim::IimTally;
 use metadata::{AUTHORSHIP_TEXTS, LENS_TEXT_SOURCES, LOCATION_PARTS, MetadataTally};
 use raw::RawTally;
 use raw_files::{
-    ApsCCapture, Camera, CameraFile, CameraSettings, DateTime, Format, Lens, MenuItem, MenuSetting,
-    MenuSettingOrigin, MenuSettings, Metadata, Orientation, PreviewFormat, Rational, Size,
+    ApsCCapture, Camera, CameraFile, CameraSettings, DateTime, FileBox, Format, Lens, MenuItem,
+    MenuSetting, MenuSettingOrigin, MenuSettings, Metadata, Orientation, PreviewFormat, Rational,
+    Size,
 };
 use settings::SettingsTally;
 use state::{MIN_TURNED, StateTally, TURNED_PER_DISAGREEMENT};
@@ -511,6 +515,15 @@ struct Tally {
     /// Files that opened as DNG and hold no preview, which the format lets a
     /// file leave out.
     dng_without_preview: usize,
+    /// Files that opened as CR3, whose previews raw-files does not give.
+    cr3_without_preview: usize,
+    /// How many files list each number of boxes, of those that list any.
+    box_counts: BTreeMap<usize, usize>,
+    /// Boxes longer than the default cap on one. Printed, not asserted: a
+    /// file's `mdat` is.
+    boxes_over_cap: usize,
+    /// Boxes under the cap that could not be read.
+    unreadable_boxes: usize,
     not_whole_jpeg: usize,
     /// Files with a preview of pixels, any of their previews: a TIFF
     /// picture's, or the thumbnail of most NEF files. Printed, not
@@ -612,6 +625,24 @@ impl Tally {
                 out,
                 "DNG files without a preview: {}",
                 self.dng_without_preview
+            )?;
+        }
+        if self.formats.contains_key(&Format::Cr3) {
+            writeln!(
+                out,
+                "CR3 files without a preview: {}",
+                self.cr3_without_preview
+            )?;
+            writeln!(out, "files by number of boxes: {:?}", self.box_counts)?;
+            writeln!(
+                out,
+                "boxes longer than the cap on one: {}",
+                self.boxes_over_cap
+            )?;
+            writeln!(
+                out,
+                "boxes that could not be read: {}",
+                self.unreadable_boxes
             )?;
         }
         writeln!(out, "not a whole JPEG: {}", self.not_whole_jpeg)?;
@@ -1264,6 +1295,26 @@ fn walk(dir: &Path, visit: &mut impl FnMut(PathBuf)) -> usize {
     unreadable
 }
 
+/// Counts the boxes of `camera_file` and reads each, into `tally`. A file that
+/// is not built from boxes adds nothing.
+fn check_boxes(camera_file: &CameraFile<CountingReader>, tally: &mut Tally) {
+    let mut listed = 0;
+    let mut boxes: Vec<&FileBox> = camera_file.boxes().iter().collect();
+    while let Some(file_box) = boxes.pop() {
+        listed += 1;
+        let payload = file_box.payload_range();
+        if payload.end - payload.start > raw_files::Limits::default().max_box_bytes() {
+            tally.boxes_over_cap += 1;
+        } else if camera_file.read_box(file_box).is_err() {
+            tally.unreadable_boxes += 1;
+        }
+        boxes.extend(file_box.children());
+    }
+    if listed > 0 {
+        *tally.box_counts.entry(listed).or_default() += 1;
+    }
+}
+
 /// Opens `path`, whose extension names `named`, counts its metadata, reads
 /// its largest preview and records what happened.
 ///
@@ -1272,7 +1323,7 @@ fn walk(dir: &Path, visit: &mut impl FnMut(PathBuf)) -> usize {
 /// TIFF and whose picture is not among its previews; a largest preview
 /// longer than the default cap on preview bytes; a file named as a TIFF
 /// that opens as a raw format with no preview, as an editor's bilevel
-/// export under a Nikon Make does; and a DNG with no preview.
+/// export under a Nikon Make does; a DNG with no preview; and a CR3.
 fn check(path: &Path, named: Format, tally: &mut Tally) {
     let (Ok(file), Ok(metadata)) = (File::open(path), fs::metadata(path)) else {
         tally.unreadable += 1;
@@ -1342,11 +1393,14 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
             tally.named_tiff_raw_without_preview += 1;
         } else if format == Format::Dng {
             tally.dng_without_preview += 1;
+        } else if format == Format::Cr3 {
+            tally.cr3_without_preview += 1;
         } else {
             tally.no_preview += 1;
         }
         tally.deciphered.record(&camera_file);
         tally.raw.record(&camera_file);
+        check_boxes(&camera_file, tally);
         return;
     };
     if preview.orientation() != camera_file.metadata().orientation() {
@@ -1405,6 +1459,7 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
             }
             tally.deciphered.record(&camera_file);
             tally.raw.record(&camera_file);
+            check_boxes(&camera_file, tally);
             check_pixels(&camera_file, tally);
             return;
         }
@@ -1416,6 +1471,7 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
     }
     tally.deciphered.record(&camera_file);
     tally.raw.record(&camera_file);
+    check_boxes(&camera_file, tally);
     check_pixels(&camera_file, tally);
 }
 
@@ -1549,6 +1605,10 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
             "some {format} files failed to open or read"
         );
         assert_eq!(tally.no_preview, 0, "some {format} files have no preview");
+        assert_eq!(
+            tally.unreadable_boxes, 0,
+            "some boxes of {format} files could not be read"
+        );
         assert_eq!(
             tally.entries.unreadable_values, 0,
             "some values of {format} files' entries could not be read"
@@ -2011,6 +2071,38 @@ fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothi
     assert!(!nef.contains("TIFF pictures"), "{nef}");
     assert!(!nef.contains("opened as a raw format"), "{nef}");
     assert!(!nef.contains("pixels not of"), "{nef}");
+}
+
+#[test]
+fn a_cr3_is_counted_with_its_boxes_and_fails_nothing() {
+    use support::cr3::{BoxBuilder, cr3, file, first_mut};
+    let dir = env::temp_dir().join(format!("raw-files-corpus-cr3-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let mut boxes = cr3();
+    let over_cap = raw_files::Limits::default().max_box_bytes() + 1;
+    first_mut(&mut boxes, b"mdat").before = vec![0; usize::try_from(over_cap).unwrap()];
+    boxes.push(BoxBuilder::new(b"free"));
+    let path = dir.join("small.cr3");
+    fs::write(&path, file(&boxes)).unwrap();
+    let mut tally = Tally::default();
+    check(&path, Format::Cr3, &mut tally);
+    fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(tally.formats, BTreeMap::from([(Format::Cr3, 1)]));
+    assert_eq!((tally.cr3_without_preview, tally.no_preview), (1, 0));
+    assert_eq!((tally.boxes_over_cap, tally.unreadable_boxes), (1, 0));
+    let listed: usize = boxes.iter().map(BoxBuilder::count).sum();
+    assert_eq!(tally.box_counts, BTreeMap::from([(listed, 1)]));
+
+    let mut output = String::new();
+    report(&mut output, &BTreeMap::from([(Format::Cr3, tally)]), 0, 0).unwrap();
+    assert!(
+        output.contains("CR3 files without a preview: 1\n"),
+        "{output}"
+    );
+    assert!(
+        output.contains(&format!("files by number of boxes: {{{listed}: 1}}\n")),
+        "{output}"
+    );
 }
 
 #[test]
