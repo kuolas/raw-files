@@ -17,12 +17,15 @@ use crate::tags;
 pub(super) fn name(directory: Directory, tag: u16) -> Option<&'static str> {
     let table = match directory {
         Directory::Ifd(_) | Directory::SubIfd(_) => tags::tiff::NAMES,
-        Directory::Exif => tags::exif::NAMES,
+        Directory::Exif | Directory::TimedExif(_) => tags::exif::NAMES,
         Directory::Gps => tags::gps::NAMES,
         Directory::Interop => tags::interop::NAMES,
         Directory::MpIndex => tags::mp_index::NAMES,
         // A maker's own directories: no standard names their tags.
-        Directory::MakerNote | Directory::MakerNoteSub(_) | Directory::Private => return None,
+        Directory::MakerNote
+        | Directory::MakerNoteSub(_)
+        | Directory::Private
+        | Directory::TimedMakerNote(_) => return None,
     };
     let at = table.binary_search_by_key(&tag, |&(tag, _)| tag).ok()?;
     table.get(at).map(|&(_, name)| name)

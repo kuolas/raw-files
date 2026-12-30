@@ -16,7 +16,7 @@
 //! | Module | Directories |
 //! |---|---|
 //! | [`tiff`] | [`Directory::Ifd`](crate::Directory::Ifd) and [`Directory::SubIfd`](crate::Directory::SubIfd) |
-//! | [`exif`] | [`Directory::Exif`](crate::Directory::Exif) |
+//! | [`exif`] | [`Directory::Exif`](crate::Directory::Exif) and [`Directory::TimedExif`](crate::Directory::TimedExif) |
 //! | [`gps`] | [`Directory::Gps`](crate::Directory::Gps) |
 //! | [`interop`] | [`Directory::Interop`](crate::Directory::Interop) |
 //! | [`mp_index`] | [`Directory::MpIndex`](crate::Directory::MpIndex) |

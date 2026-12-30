@@ -4,7 +4,7 @@
 //! file records it, beneath the values raw-files reads from them.
 //!
 //! The files raw-files reads, camera JPEGs among them, are built from
-//! TIFF directories, or hold some in boxes, as a CR3 does. Each is a table of
+//! TIFF directories, or hold some, as the boxes of a CR3 do. Each is a table of
 //! entries: a tag number, a field type, a count of values and the values
 //! themselves, or where they lie. Opening a
 //! file keeps every entry of every directory it walks, as an [`Entry`] of
@@ -62,11 +62,16 @@ use crate::text::clean_lossy;
 /// [`Gps`](Self::Gps) and [`MakerNote`](Self::MakerNote). So a program finds a tag
 /// in a CR3 as in a NEF.
 ///
+/// A CR3 has more directories in its *timed metadata*. That is a track of the file,
+/// as its pictures are, whose data is a run of records. Each record has a number for
+/// its type, and some hold directories. [`TimedExif`](Self::TimedExif) and
+/// [`TimedMakerNote`](Self::TimedMakerNote) name each by the type of its record.
+///
 /// New variants may be added as raw-files reads more kinds of directory.
 ///
 /// `Display` writes the name a viewer shows: "IFD0", "SubIFD0", "Exif",
-/// "GPS", "Interop", "MakerNote", "MakerNote 0x0011", "Private" and
-/// "MP Index".
+/// "GPS", "Interop", "MakerNote", "MakerNote 0x0011", "Private",
+/// "MP Index", "Timed Exif 7" and "Timed MakerNote 8".
 ///
 /// # Examples
 ///
@@ -76,9 +81,9 @@ use crate::text::clean_lossy;
 /// /// The heading a viewer shows above a directory's entries.
 /// fn heading(directory: Directory) -> String {
 ///     match directory {
-///         Directory::MakerNote | Directory::MakerNoteSub(_) => {
-///             format!("{directory} (the maker's own tags)")
-///         }
+///         Directory::MakerNote
+///         | Directory::MakerNoteSub(_)
+///         | Directory::TimedMakerNote(_) => format!("{directory} (the maker's own tags)"),
 ///         _ => directory.to_string(),
 ///     }
 /// }
@@ -132,6 +137,21 @@ pub enum Directory {
     /// The MP Index IFD of a JPEG file's Multi-Picture Format segment: the
     /// images the file holds.
     MpIndex,
+    /// The Exif directory of a record of a CR3's timed metadata, by the record's
+    /// type. Every file measured has `TimedExif(7)`, with one tag,
+    /// SceneCaptureType. Its entries have the [`name`](Entry::name)s of the Exif
+    /// IFD's tags.
+    TimedExif(u16),
+    /// A MakerNote directory of a record of a CR3's timed metadata, by the record's
+    /// type: `TimedMakerNote(7)`, `(8)` and `(9)` on every file measured. Some of its
+    /// tags are in no other directory of the file, such as Canon's record of the
+    /// picture's colors, 0x4001. Its entries have no [`name`](Entry::name), as
+    /// those of [`MakerNote`](Self::MakerNote) have none.
+    ///
+    /// A tag can be in both, with another value: 0x0001, Canon's record of the
+    /// camera's settings, differs on some files. The one in
+    /// [`MakerNote`](Self::MakerNote) is then right.
+    TimedMakerNote(u16),
 }
 
 impl fmt::Display for Directory {
@@ -146,6 +166,8 @@ impl fmt::Display for Directory {
             Self::MakerNoteSub(tag) => write!(f, "MakerNote {tag:#06X}"),
             Self::Private => f.write_str("Private"),
             Self::MpIndex => f.write_str("MP Index"),
+            Self::TimedExif(record) => write!(f, "Timed Exif {record}"),
+            Self::TimedMakerNote(record) => write!(f, "Timed MakerNote {record}"),
         }
     }
 }
@@ -844,7 +866,8 @@ impl Entries {
     /// TIFF structure links to, then those of the MakerNote and of Sony's
     /// private directory. Empty when none was left out.
     /// [`SkippedDirectory`] says what each looks like. Empty for a CR3 too, whose
-    /// directories lie in boxes: no directory links to one of them.
+    /// directories lie in boxes and in its timed metadata: no directory links to one
+    /// of them.
     /// [`CameraFile::boxes`](crate::CameraFile::boxes) shows that the box of one
     /// that could not be read is there.
     ///
