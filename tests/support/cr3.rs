@@ -6,9 +6,9 @@
 //! A [`BoxBuilder`] writes one box, with any of its rules broken: its size in
 //! each of the standard's three forms or a size of the test's own, any bytes
 //! before and after the boxes inside it. [`cr3`] gives the boxes of the small
-//! CR3, which a test changes before [`file()`] writes them. The tables of its
-//! first track say where `mdat` holds the full-size picture. A test that moves
-//! `mdat` calls [`place`] again.
+//! CR3, which a test changes before [`file()`] writes them. `mdat` holds the
+//! full-size picture and then the timed metadata ([`timed`]), and the tables of their
+//! tracks say where. A test that moves or changes `mdat` calls [`place`] again.
 //!
 //! It uses `std` and two files beside it alone, since the unit tests compile it
 //! too.
@@ -208,20 +208,51 @@ pub fn preview_mut(boxes: &mut [BoxBuilder]) -> &mut BoxBuilder {
         .expect("the preview's box")
 }
 
+/// The box with the tables of the timed metadata's track of `boxes`, to change.
+///
+/// Panics when there is no such track: a mistake in the test.
+pub fn timed_tables_mut(boxes: &mut [BoxBuilder]) -> &mut BoxBuilder {
+    first_mut(boxes, b"moov")
+        .children
+        .iter_mut()
+        .filter(|found| found.kind == *b"trak")
+        .map(|track| {
+            [b"mdia", b"minf", b"stbl"]
+                .into_iter()
+                .fold(track, BoxBuilder::child_mut)
+        })
+        .find(|tables| {
+            let mut inside = tables.children.iter();
+            let described = inside.find(|found| found.kind == *b"stsd");
+            described.is_some_and(|stsd| stsd.children[0].kind == *b"CTMD")
+        })
+        .expect("the timed metadata's track")
+}
+
 /// Where the payload of the box `kind` of the file starts, when `boxes` are
 /// written.
 pub fn payload_at(boxes: &[BoxBuilder], kind: &[u8; 4]) -> u64 {
     let index = boxes.iter().position(|found| found.kind == *kind).unwrap();
-    let header = boxes[index].bytes().len() - boxes[index].before.len();
+    let found = &boxes[index];
+    let payload = found.before.len() + file(&found.children).len() + found.after.len();
+    let header = found.bytes().len() - payload;
     u64::try_from(file(&boxes[..index]).len() + header).unwrap()
 }
 
-/// Makes the tables of the first track say that its one sample is the payload of
-/// `mdat`.
+/// Makes the tables say where `mdat` has the sample of two tracks: what is in its
+/// `before` is the first track's, and what is in its `after` the timed metadata.
 pub fn place(boxes: &mut [BoxBuilder]) {
     let offset = payload_at(boxes, b"mdat");
-    let len = first_mut(boxes, b"mdat").before.len();
-    let tables = tables_mut(boxes);
+    let data = first_mut(boxes, b"mdat");
+    let [picture, timed] = [&data.before, &data.after].map(|bytes| bytes.len());
+    let after = offset + u64::try_from(picture).unwrap();
+    sample_at(tables_mut(boxes), offset, picture);
+    sample_at(timed_tables_mut(boxes), after, timed);
+}
+
+/// Makes `tables` say that the one sample of their track is the `len` bytes at
+/// `offset`.
+pub fn sample_at(tables: &mut BoxBuilder, offset: u64, len: usize) {
     *tables.child_mut(b"stsz") = sizes(u32::try_from(len).unwrap());
     *tables.child_mut(b"co64") = offsets(offset);
 }
@@ -314,6 +345,87 @@ pub fn cmt4() -> Vec<u8> {
     tiff.build().bytes
 }
 
+/// The timed metadata: a record of each type that every measured file has, in their
+/// order. The directories have some of the tags that files show, not in the order of
+/// their numbers in types 8 and 9, as there.
+pub fn timed() -> Vec<u8> {
+    let exif = tiff_block(EXIF, &bare_tiff(&[(0xA406, &[0])]));
+    let settings = [(0x0001, &[6, 0, 0][..]), (0x0026, &[8, 0, 1, 1])];
+    let settings = tiff_block(MAKER_NOTE, &bare_tiff(&settings));
+    let color = [
+        (0x4001, &[1, 2, 3, 4][..]),
+        (0x4005, &[5]),
+        (0x000D, &[9, 9, 9]),
+    ];
+    let color = tiff_block(MAKER_NOTE, &bare_tiff(&color));
+    let lens = [(0x4015, &[7, 7, 7][..]), (0x4033, &[1]), (0x402E, &[2, 2])];
+    let lens = tiff_block(MAKER_NOTE, &bare_tiff(&lens));
+    [
+        record(1, &[0; 12]),
+        record(3, &[0; 4]),
+        record(4, &[0; 12]),
+        record(5, &[0; 20]),
+        record(7, &[exif, settings].concat()),
+        record(8, &color),
+        record(9, &lens),
+    ]
+    .concat()
+}
+
+/// The tag of a block of the timed metadata that holds an Exif directory.
+pub const EXIF: u32 = 0x8769;
+
+/// That of one that holds a MakerNote directory.
+pub const MAKER_NOTE: u32 = 0x927C;
+
+/// A record of the timed metadata of the type `kind`, with `content`.
+pub fn record(kind: u16, content: &[u8]) -> Vec<u8> {
+    let mut bytes = u32::try_from(12 + content.len())
+        .unwrap()
+        .to_le_bytes()
+        .to_vec();
+    bytes.extend(kind.to_le_bytes());
+    let holds_blocks = u8::from((7..=9).contains(&kind));
+    bytes.extend([holds_blocks, holds_blocks, 0, 0, 0, 0]);
+    bytes.extend(content);
+    bytes
+}
+
+/// A block of a record, with the TIFF structure `tiff` under `tag`.
+pub fn tiff_block(tag: u32, tiff: &[u8]) -> Vec<u8> {
+    let len = u32::try_from(8 + tiff.len()).unwrap();
+    [&len.to_le_bytes()[..], &tag.to_le_bytes(), tiff].concat()
+}
+
+/// A TIFF structure of one directory, as a block of the timed metadata holds it: no
+/// offset of a next directory follows its entries, but the values that do not fit in
+/// them. `entries` are the tags, in the file's order, each with its values of type
+/// SHORT.
+pub fn bare_tiff(entries: &[(u16, &[u16])]) -> Vec<u8> {
+    let mut bytes = b"II*\0\x08\0\0\0".to_vec();
+    bytes.extend(u16::try_from(entries.len()).unwrap().to_le_bytes());
+    let mut values = Vec::new();
+    let values_at = bytes.len() + 12 * entries.len();
+    for &(tag, shorts) in entries {
+        let mut value: Vec<u8> = shorts
+            .iter()
+            .flat_map(|short| short.to_le_bytes())
+            .collect();
+        if value.len() > 4 {
+            let at = u32::try_from(values_at + values.len()).unwrap();
+            values.append(&mut value);
+            value = at.to_le_bytes().to_vec();
+        }
+        value.resize(4, 0);
+        bytes.extend(tag.to_le_bytes());
+        // Type 3 is SHORT.
+        bytes.extend(3_u16.to_le_bytes());
+        bytes.extend(u32::try_from(shorts.len()).unwrap().to_le_bytes());
+        bytes.extend(value);
+    }
+    [bytes, values].concat()
+}
+
 /// An XMP packet with the one property that every measured file has.
 pub fn packet(rating: u8) -> Vec<u8> {
     format!(
@@ -386,6 +498,10 @@ pub fn cr3() -> Vec<BoxBuilder> {
         track(craw(raw(RAW_SIZE))),
         track(BoxBuilder::new(b"CTMD").with(&DESCRIPTION)),
     ]);
+    let mut data = BoxBuilder::new(b"mdat")
+        .sized(SizeForm::Bits64)
+        .with(&stub(FULL_SIZE));
+    data.after = timed();
     let mut boxes = vec![
         ftyp(b"crx "),
         movie,
@@ -393,9 +509,7 @@ pub fn cr3() -> Vec<BoxBuilder> {
         BoxBuilder::uuid(PREVIEW)
             .with(&[0, 0, 0, 0, 0, 0, 0, 1])
             .holding([preview(PREVIEW_SIZE, &stub(PREVIEW_SIZE))]),
-        BoxBuilder::new(b"mdat")
-            .sized(SizeForm::Bits64)
-            .with(&stub(FULL_SIZE)),
+        data,
     ];
     place(&mut boxes);
     boxes

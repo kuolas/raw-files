@@ -15,6 +15,8 @@
 //!   record. The handle gives the file's boxes, which it takes from the container.
 //! - [`tracks`] says where the data of a track lies, such as the full-size
 //!   picture.
+//! - [`timed`] finds the directories in the timed metadata, the data of another
+//!   track.
 //! - [`raw_track`] gives the size of the raw data, and refuses to decode it.
 //!
 //! What the boxes hold is in the CR3 notes
@@ -24,9 +26,11 @@
 
 mod pictures;
 mod raw_track;
+mod timed;
 mod tracks;
 
 use std::io::{Read, Seek};
+use std::ops::Range;
 
 pub(crate) use raw_track::RawTrack;
 
@@ -135,13 +139,14 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes) -> Result<bool> {
 /// What the reader gives of a CR3 beside its boxes:
 ///
 /// - **The previews** ([`pictures`]), with IFD0's orientation.
-/// - **The entries** of its directories. One that cannot be read is not listed,
+/// - **The entries** of its directories: those of the [`DIRECTORIES`], then those of
+///   the timed metadata ([`timed`]). One that cannot be read is not listed,
 ///   and costs nothing but its own values. No directory leads to it, so it is not
 ///   among the skipped ones either (ADR023). At most [`Limits::max_ifds`]
 ///   directories are read.
 /// - **The metadata** that the shared reader reads from the standard tags of
-///   those directories, and the XMP packet ([`xmp`]). The MakerNote's values are
-///   not read.
+///   the [`DIRECTORIES`], and the XMP packet ([`xmp`]). No timed directory stands in
+///   for one of them. The MakerNote's values are not read.
 /// - **The sizes.** The image size is Exif's, which is the full-size picture's on
 ///   every measured file. The raw size is that of the full-size raw image, where
 ///   it holds the whole picture ([`RawTrack`], ADR011). Its track says how it is
@@ -153,18 +158,16 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes) -> Result<bool> {
 fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) -> Result<Parsed> {
     let mut directories = Vec::new();
     let max_ifds = usize::try_from(limits.max_ifds()).unwrap_or(usize::MAX);
-    let blocks = canon_box(&boxes.list).into_iter().flat_map(|canon| {
-        let block = |(kind, name)| Some((canon.child(kind)?, name));
-        DIRECTORIES.into_iter().filter_map(block)
+    let in_boxes = canon_box(&boxes.list).into_iter().flat_map(|canon| {
+        let structure = |(kind, name)| Some((name, canon.child(kind)?.payload_range()));
+        DIRECTORIES.into_iter().filter_map(structure)
     });
-    for (block, name) in blocks.take(max_ifds) {
-        if let Some(ifd) = directory(src, block, limits)? {
+    let mut left = max_ifds;
+    for (name, structure) in in_boxes.take(max_ifds) {
+        left = left.saturating_sub(1);
+        if let Some(ifd) = directory(src, structure, limits)? {
             directories.push((name, ifd));
         }
-    }
-    let mut entries = Entries::new();
-    for (name, ifd) in &directories {
-        entries.push(*name, ifd);
     }
     let named = |wanted| {
         let mut directories = directories.iter();
@@ -187,8 +190,24 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) ->
     metadata.raw_size = raw.frames().first().map(RawFrame::size);
     metadata.camera_settings.raw_compression = raw.compression();
     let candidates = pictures::candidates(src, &boxes.list)?;
+    let previews = preview_finder::check(src, &candidates, metadata.orientation, limits)?;
+    // The timed metadata lies far from the boxes, in up to three blocks of the cache.
+    // Read any earlier, it would push out blocks that the rest still needs, and they
+    // would be read twice.
+    for (name, structure) in timed::structures(src, &boxes.list, limits)?
+        .into_iter()
+        .take(left)
+    {
+        if let Some(ifd) = directory(src, structure, limits)? {
+            directories.push((name, ifd));
+        }
+    }
+    let mut entries = Entries::new();
+    for (name, ifd) in &directories {
+        entries.push(*name, ifd);
+    }
     Ok(Parsed {
-        previews: preview_finder::check(src, &candidates, metadata.orientation, limits)?,
+        previews,
         metadata,
         entries,
         cipher: Cipher::None,
@@ -217,24 +236,25 @@ fn xmp<R: Read + Seek>(
     }
 }
 
-/// The directory of the TIFF structure that `block` holds, such as a `CMT1` box,
-/// read within `limits`. Its offsets count from the start of the box's payload,
-/// and every value it lists lies inside the box.
+/// The directory of the TIFF structure whose bytes are `structure`, such as the
+/// payload of a `CMT1` box, read within `limits`. Its offsets count from the start
+/// of those bytes, and every value it lists lies inside them.
 ///
-/// `None` when the box holds no such structure, or its directory cannot be read
-/// or would start inside the header.
-/// The next-directory offset is not followed: it is 0 on every measured file.
+/// `None` when no such structure is there, or its directory cannot be read or would
+/// start inside the header.
+///
+/// The next-directory offset is not followed. In a box it is 0 on every measured
+/// file. In the timed metadata there is none, and the bytes in its place are a value's.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
 fn directory<R: Read + Seek>(
     src: &mut Source<R>,
-    block: &FileBox,
+    structure: Range<u64>,
     limits: &Limits,
 ) -> Result<Option<Ifd>> {
-    let payload = block.payload_range();
-    let block = Block::new(payload.start, payload);
+    let block = Block::new(structure.start, structure);
     let header = skip_damage(parse_header(src, &block))?;
     let Some(header) = header.filter(|header| header.ifd0 >= TIFF_HEADER) else {
         return Ok(None);

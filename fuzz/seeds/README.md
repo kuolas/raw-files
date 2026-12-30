@@ -38,7 +38,8 @@ me, Alvaro Kuolas, who maintains raw-files, as
 - `boxes/` seeds the `boxes` target with small CR3 files built in code by
   [`tests/support/cr3.rs`](../../tests/support/cr3.rs): one with JPEG pictures,
   one with HEVC, and one whose boxes have the sizes that the others lack. The
-  picture data runs to the end of that file, and a box goes past its parent.
+  picture data runs to the end of that file, and a box goes past its parent. Each
+  has timed metadata, with a record of every type that all measured files have.
 - `open/` seeds the `open` target with the integration tests' fixtures of
   the RAW formats, built in code by
   [`tests/support/nef.rs`](../../tests/support/nef.rs) and

@@ -15,6 +15,11 @@ mod samples;
 #[path = "../support/mod.rs"]
 mod support;
 
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
+use std::rc::Rc;
+
 use metadata::METADATA;
 use raw_files::box_types::{canon, extended, iso};
 use raw_files::{
@@ -23,9 +28,9 @@ use raw_files::{
 };
 use samples::SAMPLES;
 use support::cr3::{
-    BoxBuilder, FULL_SIZE, PREVIEW_SIZE, RATING, RAW_SIZE, SMALL_RAW_SIZE, SizeForm,
-    THUMBNAIL_SIZE, VERSION, XMP, at_mut, coding, coding_mut, cr3, file, first_mut, ftyp, hevc_cr3,
-    place, preview_mut,
+    BoxBuilder, EXIF, FULL_SIZE, MAKER_NOTE, PREVIEW_SIZE, RATING, RAW_SIZE, SMALL_RAW_SIZE,
+    SizeForm, THUMBNAIL_SIZE, VERSION, XMP, at_mut, bare_tiff, coding, coding_mut, cr3, file,
+    first_mut, ftyp, hevc_cr3, place, preview_mut, record, tiff_block, timed,
 };
 use support::jpeg_stub::{jpeg_stub, stub};
 use support::samples::{Folder, check_every, check_metadata, check_tables, path};
@@ -168,14 +173,18 @@ fn a_preview_is_measured_from_its_own_bytes() {
     assert_eq!(preview_sizes(&file(&boxes)), [size_of(THUMBNAIL_SIZE)]);
 }
 
-/// The picture data is last in the file, so a file cut there loses the full-size
-/// picture alone.
+/// The full-size picture and the timed metadata are last in the file, so a file cut
+/// there loses the one it is cut in, and what follows.
 #[test]
-fn a_cr3_cut_in_its_picture_data_keeps_the_other_previews() {
+fn a_cr3_cut_in_its_data_keeps_what_comes_before() {
     let mut bytes = file(&cr3());
-    bytes.pop();
-    let expected = [THUMBNAIL_SIZE, PREVIEW_SIZE].map(size_of);
-    assert_eq!(preview_sizes(&bytes), expected);
+    let sizes = [THUMBNAIL_SIZE, PREVIEW_SIZE, FULL_SIZE].map(size_of);
+    for (cut, kept) in [(1, 3), (timed().len(), 2)] {
+        bytes.truncate(bytes.len() - cut);
+        assert_eq!(preview_sizes(&bytes), sizes[..kept]);
+        let opened = CameraFile::from_bytes(&bytes).unwrap();
+        assert_eq!(opened.entries().directories(), FOUR);
+    }
 }
 
 #[test]
@@ -217,11 +226,27 @@ fn entries(bytes: &[u8]) -> Vec<(Directory, u16, Value)> {
         .collect()
 }
 
-/// The directories have the names and the order that a NEF's have, though the
-/// MakerNote's box comes before the GPS one. Each lists its entries as the file
-/// does.
+/// The directories of the four boxes, which have the names of a NEF's.
+const FOUR: [Directory; 4] = [
+    Directory::Ifd(0),
+    Directory::Exif,
+    Directory::Gps,
+    Directory::MakerNote,
+];
+
+/// Those of the timed metadata, which every file measured has.
+const TIMED: [Directory; 4] = [
+    Directory::TimedExif(7),
+    Directory::TimedMakerNote(7),
+    Directory::TimedMakerNote(8),
+    Directory::TimedMakerNote(9),
+];
+
+/// The four directories of the boxes have the names and the order that a NEF's have,
+/// though the MakerNote's box comes before the GPS one. The timed metadata's come
+/// after them. Each lists its entries as the file does.
 #[test]
-fn a_cr3_lists_the_entries_of_its_four_directories() {
+fn a_cr3_lists_the_entries_of_its_directories() {
     let bytes = file(&cr3());
     let text = |text: &[u8]| Value::Ascii(text.to_vec());
     let rational = |values: &[(u32, u32)]| {
@@ -251,12 +276,30 @@ fn a_cr3_lists_the_entries_of_its_four_directories() {
         (Directory::MakerNote, 0x0026, Value::Short(vec![8, 0, 1, 1])),
         (Directory::MakerNote, 0x0010, Value::Long(vec![0x8000_0487])),
         (Directory::MakerNote, 0x0001, Value::Short(vec![6, 0, 0])),
+        (TIMED[0], 0xA406, Value::Short(vec![0])),
+        (TIMED[1], 0x0001, Value::Short(vec![6, 0, 0])),
+        (TIMED[1], 0x0026, Value::Short(vec![8, 0, 1, 1])),
+        (TIMED[2], 0x4001, Value::Short(vec![1, 2, 3, 4])),
+        (TIMED[2], 0x4005, Value::Short(vec![5])),
+        (TIMED[2], 0x000D, Value::Short(vec![9, 9, 9])),
+        (TIMED[3], 0x4015, Value::Short(vec![7, 7, 7])),
+        (TIMED[3], 0x4033, Value::Short(vec![1])),
+        (TIMED[3], 0x402E, Value::Short(vec![2, 2])),
     ];
     assert_eq!(entries(&bytes), expected);
 
     let opened = CameraFile::from_bytes(&bytes).unwrap();
     let listed = opened.entries();
-    let names = ["IFD0", "Exif", "GPS", "MakerNote"];
+    let names = [
+        "IFD0",
+        "Exif",
+        "GPS",
+        "MakerNote",
+        "Timed Exif 7",
+        "Timed MakerNote 7",
+        "Timed MakerNote 8",
+        "Timed MakerNote 9",
+    ];
     let shown: Vec<_> = listed
         .directories()
         .iter()
@@ -272,8 +315,138 @@ fn a_cr3_lists_the_entries_of_its_four_directories() {
     let range = usize::try_from(range.start).unwrap()..usize::try_from(range.end).unwrap();
     assert_eq!(&bytes[range], b"2026:12:29 10:20:30\0");
     // No standard names the tags of a MakerNote.
-    let makernote = listed.in_directory(Directory::MakerNote);
-    assert!(makernote.iter().all(|entry| entry.name().is_none()));
+    for directory in [Directory::MakerNote, TIMED[1], TIMED[2], TIMED[3]] {
+        let mut entries = listed.in_directory(directory).iter();
+        assert!(entries.all(|entry| entry.name().is_none()));
+    }
+    let scene = listed.entry(TIMED[0], tags::exif::SCENE_CAPTURE_TYPE);
+    assert_eq!(scene.unwrap().name(), Some("SceneCaptureType"));
+}
+
+/// The small CR3 with `structure` in place of one of its timed directories, that of
+/// the record of type 8.
+fn with_timed_structure(structure: &[u8]) -> Vec<u8> {
+    let mut boxes = cr3();
+    let records = [
+        record(7, &tiff_block(EXIF, &bare_tiff(&[(0xA406, &[0])]))),
+        record(8, &tiff_block(MAKER_NOTE, structure)),
+        record(9, &tiff_block(MAKER_NOTE, &bare_tiff(&[(0x4015, &[7])]))),
+    ];
+    first_mut(&mut boxes, b"mdat").after = records.concat();
+    place(&mut boxes);
+    file(&boxes)
+}
+
+/// Each costs its own directory, as a damaged box does.
+#[test]
+fn a_damaged_structure_of_the_timed_metadata_costs_its_directory_alone() {
+    // Long enough for the four entries that an offset of 4 would find.
+    let sound = bare_tiff(&[
+        (0x4001, &[1]),
+        (0x4005, &[2]),
+        (0x000D, &[3]),
+        (0x404B, &[4]),
+    ]);
+    // No header, a directory past the block, one inside the header, one cut short,
+    // and nothing at all.
+    for damage in [
+        |structure: &mut Vec<u8>| structure[0] = b'X',
+        |structure: &mut Vec<u8>| structure[4] = 0xFF,
+        |structure: &mut Vec<u8>| structure[4] = 4,
+        |structure: &mut Vec<u8>| structure.truncate(12),
+        |structure: &mut Vec<u8>| structure.clear(),
+    ] {
+        let mut structure = sound.clone();
+        damage(&mut structure);
+        let bytes = with_timed_structure(&structure);
+        let opened = CameraFile::from_bytes(&bytes).unwrap();
+        let left = [&FOUR[..], &[TIMED[0], TIMED[3]]].concat();
+        assert_eq!(opened.entries().directories(), left);
+        assert!(opened.entries().skipped_directories().is_empty());
+        assert_eq!(opened.previews().len(), 3);
+    }
+}
+
+/// A value past the end of its block is left out, though its record and the file go
+/// on. The bytes after the last entry are its value's, and no offset of a directory.
+#[test]
+fn a_value_of_the_timed_metadata_lies_inside_its_block() {
+    let values: &[u16] = &[10, 0, 0, 0];
+    let mut structure = bare_tiff(&[(0x4005, &[5]), (0x4001, values)]);
+    let bytes = with_timed_structure(&structure);
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let entry = opened.entries().entry(TIMED[2], 0x4001).unwrap();
+    assert_eq!(
+        opened.read_value(&entry).unwrap(),
+        Value::Short(values.to_vec())
+    );
+    assert_eq!(opened.entries().directories().len(), 7);
+    structure.pop();
+    let bytes = with_timed_structure(&structure);
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let entries = opened.entries();
+    let kept = entries
+        .in_directory(TIMED[2])
+        .iter()
+        .map(|entry| entry.tag());
+    assert!(kept.eq([0x4005]));
+    assert_eq!(entries.skipped_entries(TIMED[2]), 1);
+}
+
+/// A reader that notes where each read starts.
+struct Noting {
+    inner: Cursor<Vec<u8>>,
+    starts: Rc<RefCell<Vec<u64>>>,
+}
+
+impl Read for Noting {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.starts.borrow_mut().push(self.inner.position());
+        self.inner.read(buf)
+    }
+}
+
+impl Seek for Noting {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.inner.seek(pos)
+    }
+}
+
+/// The timed metadata fills three of the four blocks of the cache on some files. It
+/// is read last, so that no block is read twice.
+#[test]
+fn opening_a_cr3_reads_no_block_twice() {
+    const BLOCK: usize = 64 * 1024;
+    let mut boxes = cr3();
+    // The packet, the preview and the data each start in a block of their own.
+    for index in [2, 4, 6] {
+        boxes.insert(index, BoxBuilder::new(b"free").with(&vec![0; BLOCK]));
+    }
+    let directory = bare_tiff(&[(0x4001, &[1, 2, 3, 4])]);
+    let long = [directory.clone(), vec![0; BLOCK]].concat();
+    let records = [
+        record(7, &tiff_block(MAKER_NOTE, &long)),
+        record(8, &tiff_block(MAKER_NOTE, &long)),
+        record(9, &tiff_block(MAKER_NOTE, &directory)),
+    ];
+    first_mut(&mut boxes, b"mdat").after = records.concat();
+    place(&mut boxes);
+    let starts = Rc::new(RefCell::new(Vec::new()));
+    let reader = Noting {
+        inner: Cursor::new(file(&boxes)),
+        starts: Rc::clone(&starts),
+    };
+    let opened = CameraFile::from_reader(reader).unwrap();
+    assert_eq!(
+        opened.entries().directories(),
+        [&FOUR[..], &TIMED[1..]].concat()
+    );
+    assert_eq!(opened.previews().len(), 3);
+    assert!(opened.metadata().xmp().is_some());
+    let read = starts.borrow();
+    let blocks: BTreeSet<_> = read.iter().collect();
+    assert!(blocks.len() >= 6, "{read:?}");
+    assert_eq!(blocks.len(), read.len(), "{read:?}");
 }
 
 /// Each block costs its own directory, and nothing says that one was skipped: no
@@ -288,7 +461,8 @@ fn a_damaged_block_costs_its_directory_alone() {
     ];
     for (kind, lost) in four {
         let left = four.map(|(_, name)| name);
-        let left: Vec<_> = left.into_iter().filter(|&name| name != lost).collect();
+        let left = left.into_iter().filter(|&name| name != lost);
+        let left: Vec<_> = left.chain(TIMED).collect();
         // No header, a directory past the box, one inside the header, which would
         // have entries, and one cut short.
         for damage in [
@@ -388,6 +562,8 @@ fn a_cr3_gives_what_its_standard_tags_record() {
     assert_eq!(lens.f_number_at_min_focal_length(), None);
     assert_eq!(lens.f_number_at_max_focal_length(), None);
     assert!(metadata.location().is_some());
+    // Exif has no SceneCaptureType here, and the timed one does not stand in for it.
+    assert_eq!(metadata.camera_settings().scene_capture_type(), None);
     // Nothing is read from the MakerNote, and there is no IIM block to read.
     assert_eq!(metadata.camera_state(), &CameraState::default());
     assert!(metadata.focus().is_none() && metadata.iim().is_none());
@@ -530,14 +706,14 @@ fn a_box_is_found_by_its_type_and_read() {
     assert_eq!(opened.read_box(version).unwrap(), VERSION);
 
     // `mdat` has its size in 64 bits, which its payload leaves out.
-    let picture = stub(FULL_SIZE);
+    let data_bytes = [stub(FULL_SIZE), timed()].concat();
     let data = of_file(BoxType::new(*b"mdat"));
-    assert_eq!(opened.read_box(data).unwrap(), picture);
+    assert_eq!(opened.read_box(data).unwrap(), data_bytes);
     let (whole, payload) = (data.byte_range(), data.payload_range());
     assert_eq!(payload.start - whole.start, 16);
     assert_eq!(whole.end, u64::try_from(bytes.len()).unwrap());
     let range = usize::try_from(payload.start).unwrap()..usize::try_from(payload.end).unwrap();
-    assert_eq!(bytes[range], picture);
+    assert_eq!(bytes[range], data_bytes);
 }
 
 #[test]
@@ -550,7 +726,7 @@ fn a_box_is_read_up_to_the_cap_and_refused_past_it() {
             .from_bytes(&bytes)
             .unwrap()
     };
-    let len = stub(FULL_SIZE).len();
+    let len = stub(FULL_SIZE).len() + timed().len();
     let cap = u64::try_from(len).unwrap();
     let opened = open(cap);
     let data = opened.boxes().last().unwrap();
@@ -755,19 +931,11 @@ fn every_cr3_sample_gives_its_previews_and_its_entries() {
                 expected.orientation
             );
             let entries = opened.entries();
-            let directories = [
-                Directory::Ifd(0),
-                Directory::Exif,
-                Directory::Gps,
-                Directory::MakerNote,
-            ];
-            assert_eq!(entries.directories(), directories);
-            let counts = directories.map(|name| entries.in_directory(name).len());
-            assert_eq!(counts, expected.entries);
-            assert_eq!(
-                directories.map(|name| entries.skipped_entries(name)),
-                [0; 4]
-            );
+            assert_eq!(entries.directories(), [FOUR, TIMED].concat());
+            for (names, counts) in [(FOUR, expected.entries), (TIMED, expected.timed)] {
+                assert_eq!(names.map(|name| entries.in_directory(name).len()), counts);
+                assert_eq!(names.map(|name| entries.skipped_entries(name)), [0; 4]);
+            }
             for entry in entries {
                 assert!(opened.read_value(entry).is_ok(), "{entry:?}");
             }

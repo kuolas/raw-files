@@ -20,6 +20,9 @@ pub(crate) struct Sample {
     pub(crate) orientation: u16,
     /// How many entries IFD0, the Exif IFD, the GPS IFD and the MakerNote have.
     pub(crate) entries: [usize; 4],
+    /// How many the directories of its timed metadata have: the Exif one and the
+    /// MakerNote one of the record of type 7, then that of type 8 and that of type 9.
+    pub(crate) timed: [usize; 4],
 }
 
 /// The CR3 samples of `tests/samples.tsv`, CC0 files of raw.pixls.us. The
@@ -45,6 +48,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 50],
+        timed: [1, 6, 4, 3],
     },
     // raw.pixls.us 4696: C-RAW, the crop to APS-C, one area in focus
     Sample {
@@ -66,6 +70,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 56],
+        timed: [1, 6, 4, 3],
     },
     // raw.pixls.us 8964: GPS tags, a timed record of type 14
     Sample {
@@ -87,6 +92,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 5, 64],
+        timed: [1, 6, 4, 5],
     },
     // raw.pixls.us 6408: seven areas in focus
     Sample {
@@ -108,6 +114,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 64],
+        timed: [1, 6, 4, 5],
     },
     // raw.pixls.us 4664: GPS tags, an empty lens name
     Sample {
@@ -128,6 +135,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 5, 51],
+        timed: [1, 6, 3, 3],
     },
     // raw.pixls.us 4654: a DSLR
     Sample {
@@ -149,6 +157,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 51],
+        timed: [1, 6, 3, 3],
     },
     // raw.pixls.us 8500: a PowerShot, and the one file of its version text
     Sample {
@@ -170,6 +179,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 40, 5, 57],
+        timed: [1, 6, 4, 5],
     },
     // raw.pixls.us 4695: Dual Pixel RAW, with five tracks
     Sample {
@@ -191,6 +201,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 56],
+        timed: [1, 6, 4, 3],
     },
     // raw.pixls.us 3382: the aspect ratio 1:1
     Sample {
@@ -211,6 +222,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 49],
+        timed: [1, 6, 3, 3],
     },
     // raw.pixls.us 3385: the aspect ratio 16:9
     Sample {
@@ -231,6 +243,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 49],
+        timed: [1, 6, 3, 3],
     },
     // raw.pixls.us 6587: HEVC pictures and no JPEG
     Sample {
@@ -248,6 +261,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         previews: &[],
         orientation: 1,
         entries: [13, 39, 1, 64],
+        timed: [1, 6, 4, 5],
     },
     // raw.pixls.us 3384: the aspect ratio 4:3
     Sample {
@@ -268,6 +282,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 49],
+        timed: [1, 6, 3, 3],
     },
     // raw.pixls.us 4661: RAW, in the crop to APS-C
     Sample {
@@ -289,6 +304,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 50],
+        timed: [1, 6, 4, 3],
     },
     // raw.pixls.us 6645: the electronic shutter
     Sample {
@@ -310,6 +326,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 59],
+        timed: [1, 6, 4, 5],
     },
     // raw.pixls.us 3332: a picture style that the user defined
     Sample {
@@ -330,6 +347,7 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 1,
         entries: [13, 39, 1, 47],
+        timed: [1, 6, 3, 3],
     },
     // raw.pixls.us 5907: an orientation other than 1
     Sample {
@@ -351,5 +369,6 @@ pub(crate) const SAMPLES: &[Sample] = &[
         ],
         orientation: 8,
         entries: [13, 39, 1, 62],
+        timed: [1, 6, 4, 5],
     },
 ];

@@ -399,7 +399,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// converter keeps it in a DNG; and an ARW's
     /// private directory, SR2Private; and a JPEG's Multi-Picture Format
     /// index. Those of a CR3 are the four that boxes hold: IFD0, the Exif and
-    /// the GPS IFD, and Canon's MakerNote. Records a maker enciphers are
+    /// the GPS IFD, and Canon's MakerNote; then those of its timed metadata, an Exif
+    /// and three MakerNote directories on every file measured. Records a maker enciphers are
     /// entries like any other, whose bytes are given as stored. Each entry was checked when the
     /// file was opened; one that could not be is left out, and counted by
     /// [`Entries::skipped_entries`]. A directory that could not be read is

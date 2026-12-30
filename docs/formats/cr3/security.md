@@ -37,7 +37,11 @@ directory past `Limits::max_ifds`, or with more entries than
 The XMP packet is read under `Limits::max_value_bytes`, and parsed as that of any
 other file ([the XMP notes](../xmp-and-iptc.md)).
 
-The timed metadata, and the rectangles, are not read yet.
+The timed metadata is walked by `src/formats/cr3/timed.rs`, which makes the checks of
+the third table. It walks at most `Limits::max_value_bytes`, and gives at most six
+directories, which count under `Limits::max_ifds` after those of the boxes.
+
+The rectangles are not read yet.
 
 ## What a box can claim
 
@@ -79,7 +83,8 @@ The timed metadata, and the rectangles, are not read yet.
 | A record past the end of the sample | Stop, and keep the records before it |
 | A TIFF block smaller than its 8 bytes, or past its record | The same, inside the record |
 | A next directory | Never follow it. The [bytes there are not an offset](makernote-and-metadata.md#the-tiff-blocks-inside) |
-| Many records of TIFF blocks | Count their directories and entries under the same caps as every other |
+| Many records of TIFF blocks | Take the first directory of each kind and type, and pass over the others. Count directories and entries under the same caps as every other |
+| Millions of records that hold no directory | Cap how far the sample is walked. The files need 122,528 bytes |
 
 ## Rectangles and sizes
 

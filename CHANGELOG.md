@@ -21,6 +21,11 @@ does. An entry that can break a caller opens with **Breaking:**.
     picture. A file taken with HDR PQ on holds HEVC pictures, and gives none;
   - every entry of its four directories: IFD0, the Exif and the GPS IFD, and
     Canon's MakerNote. They have the names that other files' have;
+  - every entry of the directories in its timed metadata, a track of
+    the file beside those of its pictures. Some of Canon's tags are only there, such as its record of the
+    picture's colors. To list them, opening reads one to three more blocks of
+    64 KiB, far from the others. On the 110 public files it now reads 234 to
+    387 KiB in all, where without them it would read 192 or 256;
   - what the standard tags record: the camera, the times, the exposure, the lens,
     who made the picture and the orientation. A position is read too, though no
     measured file has one. The values of Canon's MakerNote are not read;
@@ -30,6 +35,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   - whether that raw data is compressed with loss, as
     `CameraSettings::raw_compression`;
   - the boxes it is built from.
+- `Directory::TimedExif` and `Directory::TimedMakerNote` name the directories of a
+  CR3's timed metadata, each by the number of its record's type.
 - `CameraFile::boxes` lists the boxes of a file, each a `FileBox`, and
   `CameraFile::read_box` reads one.
   - A `FileBox` gives its type, its place in the file and the boxes inside it.
