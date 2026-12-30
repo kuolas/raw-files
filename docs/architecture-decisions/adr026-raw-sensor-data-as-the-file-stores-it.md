@@ -7,9 +7,9 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 17, 2026-12-29
+- Revision: 18, 2026-12-29
 - Issue: #364; linear raw, several frames, the active area and opcode
-  lists, for DNG #395
+  lists, for DNG #395; the raw data of a CR3 #420
 
 ## Context
 
@@ -89,9 +89,15 @@ from the others in these ways:
 - **The pattern.** One file has a tile of 6 × 6.
 - **The size.** The largest takes 369.6 MiB, with three samples a pixel.
 
+The 110 public CR3 files hold a mosaic in a compression of Canon's own, which the
+published description of the format calls CRX. It is lossless on 59 files and
+lossy on 51. Each file also has a small raw image. For Dual Pixel RAW, 16 files
+hold a second one at full size. We read what the files say of this data, on
+2026-12-29, and decoded none of it.
+
 The format notes give the layouts
 ([NEF](../formats/nef/raw-data.md), [ARW](../formats/arw/raw-data.md),
-[DNG](../formats/dng/raw-data.md)).
+[DNG](../formats/dng/raw-data.md), [CR3](../formats/cr3/raw-data.md)).
 
 We read how other libraries give raw data, in their documentation alone,
 on 2026-12-22. The pages of LibRaw and Android state no version:
@@ -142,12 +148,19 @@ them**: their size, pattern, levels, crop and white balance.
   reads one, as
   `previews` and `read_preview` do. A `RawFrame` gives its size and the
   `Directory` that describes it, whose entries say more. The DSLR-A100's has
-  none, so that is an `Option`. A picture lists no frame. `read_raw_image`
-  gives the first, and the sizes in `Metadata` are the first frame's.
+  none, nor has a CR3's, so that is an `Option`. A picture lists no frame.
+  `read_raw_image` gives the first, and the sizes in `Metadata` are the first
+  frame's.
 - **A NEF or an ARW lists one frame**, the raw image whose size is the raw
   size ([ADR011](adr011-metadata-from-standard-tags.md)). A small copy
   beside it is no frame. A raw file whose raw directory cannot be read lists
   none, and `read_raw_image` gives the error.
+- **A CR3 lists one frame**, its full-size raw image, whose size is the raw size
+  ([ADR011](adr011-metadata-from-standard-tags.md)). A file with no raw size lists
+  none, and `read_raw_image` gives the error. The small one is no frame, as
+  no smaller copy is. The second image of a Dual Pixel RAW file is not listed,
+  since what it holds is not known. It also has the size of the first and no
+  directory either, so nothing would tell the two apart.
 - **A DNG's frames are the raw images at full size**: its directories with
   NewSubfileType 0 whose samples are a mosaic or linear raw. An enhanced
   image is no frame, nor is a smaller copy. A directory that gives no width
@@ -381,6 +394,8 @@ them**: their size, pattern, levels, crop and white balance.
     decoding raises legal questions
     ([NEF](../formats/nef/licenses-and-references.md#43-he-and-he),
     [ARW](../formats/arw/open-questions.md#1-decisions-for-the-maintainers));
+  - CRX, the compression of a CR3's raw data, lossless or lossy, whose decoding
+    needs a decision on its sources first. The error names it;
   - ARQ and a film scanner's NEF, whose samples a `LinearRaw` can hold,
     until a decoder reads them, and SRF, until its layout is confirmed on a
     file;
@@ -427,6 +442,8 @@ Rejected:
   and two frames that look the same would not be equal.
 - **The first frame alone.** The other three shots of a pixel shift file
   would be out of reach.
+- **Both images of a Dual Pixel RAW file as frames**, told apart by their place in
+  the list. A frame reads the equal one of its file, and the two would be equal.
 - **The largest raw directory as a DNG's frame**, as in a NEF or an ARW. An
   enhanced image can be as large as its mosaic. Only their order in the file
   would then tell the two apart, where NewSubfileType says it.
@@ -573,6 +590,11 @@ Rejected:
   [ADR010](adr010-decoding-ends-at-a-linear-image.md)'s subject.
 - **High Efficiency and ARW 6.0.** Each needs a decision of its own on
   its legal questions first.
+- **How CRX is decoded, and from which sources.** What is known of it was
+  published by people who studied the files, not by Canon.
+- **The second image of a Dual Pixel RAW file.** Whether it is an image of its own
+  or a difference from the first is not known. Listing it takes something more in
+  `RawFrame` that tells two frames of one size apart, such as the track.
 - **An RGB conversion of YCbCr.** The readers disagree on it, and it
   waits for files that show which is right. Sony's files record the
   coefficients of the luma, and no more of it.
