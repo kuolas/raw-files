@@ -138,8 +138,9 @@ The pages cite their sources individually. By kind:
 - **Mirror.** dcraw's original site did not respond, so every page
   read dcraw 9.28 from a mirror that was not verified against the original
   ([security.md](security.md)).
-- **Not readable.** dnglab's RawDB is a JavaScript application whose
-  per-file licenses could not be read.
+- **Read later.** dnglab's RawDB is a JavaScript application, so its
+  per-file licenses could not be read at first. Its public catalog gave
+  them on 30 December 2026 ([test-data.md](test-data.md)).
 - **Not opened.** ZDI's advisory pages, the OSS-Fuzz issue tracker and the
   LibRaw 0.18.2 release tarball.
 - **Not read, deliberately.** arw6_decode has no license, so only its
