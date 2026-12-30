@@ -9,10 +9,11 @@
 mod support;
 
 use raw_files::{
-    AfFineTune, Bracketing, CameraFile, CameraSettings, ColorSpace, Directory, Flash, FlashControl,
-    FlashMode, FlashSource, FocusAreaMode, FocusMode, Format, HighIsoNoiseReduction, Lens,
-    LensIdentifier, LongExposureNoiseReduction, Metadata, ReleaseMode, Shutter, SignedRational,
-    Stabilization, Value, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
+    AfFineTune, Bracketing, CameraFile, CameraSettings, CanonPictureStyle, CanonPictureStyleKind,
+    ColorSpace, Directory, Flash, FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode,
+    Format, HighIsoNoiseReduction, Lens, LensIdentifier, LongExposureNoiseReduction, Metadata,
+    ReleaseMode, Shutter, SignedRational, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune,
+    WhiteBalanceMode,
 };
 use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, SQUARE, older, rf};
 use support::canon_files::{converted_dng, in_every_file, merged_dng};
@@ -59,6 +60,9 @@ fn settings_of(metadata: &Metadata) -> CameraSettings {
         long_exposure_noise_reduction with_long_exposure_noise_reduction,
         jpeg_quality with_jpeg_quality, raw_image_size with_raw_image_size
     );
+    if let Some(style) = settings.picture_style() {
+        expected = expected.with_picture_style(style.clone());
+    }
     expected
 }
 
@@ -135,7 +139,16 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_source(FlashSource::External)
             .with_control(FlashControl::Ttl)
             .with_compensation(signed_fraction(-5, 3));
+        let style = CanonPictureStyle::new(CanonPictureStyleKind::UserDefined2)
+            .with_base(CanonPictureStyleKind::Landscape)
+            .with_sharpness(4)
+            .with_sharpness_fineness(2)
+            .with_sharpness_threshold(3)
+            .with_contrast(-1)
+            .with_saturation(2)
+            .with_color_tone(0);
         let expected = CameraSettings::default()
+            .with_picture_style(style.into())
             .with_white_balance(white_balance)
             .with_shutter(Shutter::Electronic)
             .with_focus_mode(FocusMode::Continuous)

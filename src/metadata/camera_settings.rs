@@ -19,17 +19,19 @@
 //! [`Metadata::camera_settings`](crate::Metadata::camera_settings) gives
 //! them for a file. [`WhiteBalance`],
 //! [`WhiteBalanceFineTune`](crate::WhiteBalanceFineTune), [`Flash`],
-//! [`AfFineTune`], [`Stabilization`], [`Hdr`](crate::Hdr) and
-//! [`AutoHdr`](crate::AutoHdr) hold the settings made of several parts; each
+//! [`AfFineTune`], [`Stabilization`], [`Hdr`](crate::Hdr),
+//! [`AutoHdr`](crate::AutoHdr) and
+//! [`CanonPictureStyle`](crate::CanonPictureStyle) hold the settings made of several parts; each
 //! enum, such as [`ExposureProgram`], names one setting's choices in words that
 //! fit any maker, with a [`name`](ExposureProgram::name) to show. Some
 //! settings keep each maker's own words instead, in an enum with a variant per
 //! maker, named for the maker, such as [`PictureStyle::Nikon`]:
 //! [`PictureStyle`] holds Nikon's
-//! [`PictureControl`](crate::PictureControl) or Sony's
+//! [`PictureControl`](crate::PictureControl), Sony's
 //! [`SonyPictureStyle`](crate::SonyPictureStyle), a
 //! [`CreativeStyle`](crate::CreativeStyle) or a
-//! [`CreativeLook`](crate::CreativeLook);
+//! [`CreativeLook`](crate::CreativeLook), or Canon's
+//! [`CanonPictureStyle`](crate::CanonPictureStyle);
 //! [`DynamicRangeOptimization`] holds Nikon's
 //! [`ActiveDLighting`](crate::ActiveDLighting) or Sony's
 //! [`DRangeOptimizer`](crate::DRangeOptimizer), [`HighDynamicRange`] Nikon's
@@ -100,6 +102,7 @@
 //!     stabilization, without a mode, the release mode and bracketing;
 //!   - daylight saving time, the image area of a crop to APS-C, and the flash's
 //!     source, control, sync and compensation;
+//!   - the Picture Style, Canon's picture style;
 //!   - the high ISO and long exposure noise reductions;
 //!   - in a raw file, Adobe RGB, where the Exif tags leave the color space unnamed.
 //!
@@ -132,8 +135,9 @@
 //! [`CreativeStyle`](crate::CreativeStyle) and
 //! [`CreativeLook`](crate::CreativeLook) through their `with_…` methods, and a
 //! [`WhiteBalanceFineTune`](crate::WhiteBalanceFineTune), a [`Flash`], an
-//! [`AfFineTune`], a [`Stabilization`], an [`Hdr`](crate::Hdr) and an
-//! [`AutoHdr`](crate::AutoHdr) through their constructors. [`CameraSettings`]'s
+//! [`AfFineTune`], a [`Stabilization`], an [`Hdr`](crate::Hdr), an
+//! [`AutoHdr`](crate::AutoHdr) and a
+//! [`CanonPictureStyle`](crate::CanonPictureStyle) through their constructors. [`CameraSettings`]'s
 //! docs show how.
 //!
 //! Each kind of setting has a file of its own in this module's folder, with
@@ -1563,9 +1567,11 @@ impl CameraSettings {
     }
 
     /// The picture style the camera processed the picture in, under its
-    /// maker's own name: Nikon's [`PictureControl`](crate::PictureControl) or
+    /// maker's own name: Nikon's [`PictureControl`](crate::PictureControl),
     /// Sony's [`SonyPictureStyle`](crate::SonyPictureStyle), a Creative Style
-    /// or a Creative Look, with its name and its values ([`PictureStyle`]).
+    /// or a Creative Look, or Canon's
+    /// [`CanonPictureStyle`](crate::CanonPictureStyle), with its name and its
+    /// values ([`PictureStyle`]).
     ///
     /// Read from the maker's MakerNote, in a raw file and a JPEG alike:
     ///
@@ -1579,21 +1585,30 @@ impl CameraSettings {
     ///   Creative Look when the file also records any of the look's five
     ///   further values (0x2032 to 0x2036), and a Creative Style
     ///   otherwise.
+    /// - Canon's from the code of ProcessingInfo (0x00A0), number 10, with
+    ///   the values that four records hold
+    ///   ([`CanonPictureStyle`](crate::CanonPictureStyle)): 129 to 136 the
+    ///   camera's eight styles, 33 to 35 the photographer's three, and 65 to
+    ///   67 the documentation's PC 1 to PC 3.
     ///
     /// `None` when:
     ///
     /// - the file records no picture style, as every file of another
-    ///   maker does, and five of Sony's oldest bodies, such as the
-    ///   DSC-F828;
+    ///   maker does, five of Sony's oldest bodies, such as the DSC-F828, and
+    ///   many of Canon's compacts;
     /// - Nikon's record is of another version, or of another length than
     ///   its version's: no measured file shows which layout it takes;
     /// - Nikon's record is not of type UNDEFINED;
-    /// - none of Sony's four tags gives a value.
+    /// - none of Sony's four tags gives a value;
+    /// - Canon's code is any other, such as those that bodies from before
+    ///   Picture Styles write.
     ///
     /// What files record is in the NEF notes on
-    /// [the Picture Control](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing)
-    /// and the ARW notes on
-    /// [the Creative Style](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing).
+    /// [the Picture Control](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing),
+    /// the ARW notes on
+    /// [the Creative Style](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing)
+    /// and the CR3 notes on
+    /// [the Picture Style](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
     ///
     /// # Examples
     ///

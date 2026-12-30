@@ -532,6 +532,17 @@ impl SettingsTally {
                         .flatten()
                         .count()
                 }
+                PictureStyle::Canon(style) => [
+                    style.sharpness(),
+                    style.sharpness_fineness(),
+                    style.sharpness_threshold(),
+                    style.contrast(),
+                    style.saturation(),
+                    style.color_tone(),
+                ]
+                .iter()
+                .flatten()
+                .count(),
                 _ => 0,
             };
             *self

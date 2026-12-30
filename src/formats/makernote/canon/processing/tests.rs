@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::super::testing::{check_codes, record_of, written};
-use super::super::{FILE_INFO, LIGHTING_OPT};
+use super::super::{FILE_INFO, LIGHTING_OPT, PROCESSING_INFO, USER_PICTURE_STYLES};
 use super::*;
 use crate::canon_builder::{long_record, record, signed};
 use crate::error::ErrorKind;
-use crate::testing::{FAR, FailsFar};
+use crate::testing::{FAR, FailsFar, format_notes};
 use crate::tiff_builder::{IfdId, Order, TiffBuilder};
 use std::io::Cursor;
 
+/// A CameraSettings of a later body that holds `numbers` at their places.
+fn camera(numbers: &[(usize, u16)]) -> Record {
+    record_of(&record(73, numbers)).unwrap()
+}
+
 /// What the directory that `note` writes gives, with a FileInfo that holds `file_info`
-/// at its places.
+/// at its places and a CameraSettings of zeros.
 fn given(
     file_info: Option<&[(usize, u16)]>,
     note: impl FnOnce(&mut TiffBuilder, IfdId),
@@ -18,7 +23,7 @@ fn given(
     let (mut src, ifd) = written(note);
     let file_info = file_info.map(|numbers| record_of(&record(91, numbers)).unwrap());
     let settings = CameraSettings::default();
-    processing(&mut src, &ifd, settings, file_info.as_ref()).unwrap()
+    processing(&mut src, &ifd, settings, &camera(&[]), file_info.as_ref()).unwrap()
 }
 
 /// What a LightingOpt of `count` numbers gives, with `numbers` at their places.
@@ -26,6 +31,147 @@ fn lighting(count: usize, numbers: &[(usize, u32)]) -> CameraSettings {
     given(None, |tiff, ifd| {
         tiff.long(ifd, LIGHTING_OPT, &long_record(count, numbers));
     })
+}
+
+/// The Picture Style of a file whose ProcessingInfo, CameraSettings and FileInfo hold
+/// these numbers at their places, and whose user-defined styles have these bases.
+fn style(
+    info: &[(usize, u16)],
+    camera_numbers: &[(usize, u16)],
+    file_info: &[(usize, u16)],
+) -> Option<CanonPictureStyle> {
+    let [info, file_info] = [info, file_info].map(|numbers| record_of(&record(73, numbers)));
+    let bases = Some([133, 65, 0]);
+    let camera = camera(camera_numbers);
+    picture_style(&info.unwrap(), bases, &camera, file_info.as_ref())
+}
+
+/// The rows of the table in the CR3 notes under `heading`: a code and a name each.
+/// `None` in the packaged crate, which has no notes.
+fn named_in_the_notes(heading: &str) -> Option<Vec<(u32, String)>> {
+    let notes = format_notes("cr3/makernote-and-metadata.md")?;
+    let (_, table) = notes.split_once(heading).expect("the table's heading");
+    let rows = table
+        .lines()
+        .skip(1)
+        .skip_while(|line| !line.starts_with("| "));
+    let rows = rows.take_while(|line| line.starts_with('|')).skip(2);
+    Some(
+        rows.map(|row| {
+            let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+            (cells[1].parse().expect(row), cells[2].to_owned())
+        })
+        .collect(),
+    )
+}
+
+#[test]
+fn a_picture_style_has_the_name_that_the_notes_give_its_code() {
+    let Some(named) = named_in_the_notes("**The codes of the picture styles**") else {
+        return;
+    };
+    assert_eq!(named.len(), 14);
+    for (code, name) in &named {
+        let given = style_kind(*code).unwrap_or_else(|| panic!("{code}"));
+        // The menu shortens "defined", and starts every word with a capital.
+        let name = name.replace("Def.", "defined");
+        assert!(given.name().eq_ignore_ascii_case(&name), "{code}: {name}");
+    }
+    // No other code names one.
+    let codes: Vec<u32> = (0..=0xFFFF)
+        .filter(|&code| style_kind(code).is_some())
+        .collect();
+    let mut expected: Vec<u32> = named.iter().map(|&(code, _)| code).collect();
+    expected.sort_unstable();
+    assert_eq!(codes, expected);
+}
+
+#[test]
+fn the_effects_of_a_monochrome_style_are_named_by_their_codes() {
+    check_codes(
+        filter_effect,
+        &[
+            (&[0], CanonPictureStyleFilterEffect::Off),
+            (&[1], CanonPictureStyleFilterEffect::Yellow),
+            (&[2], CanonPictureStyleFilterEffect::Orange),
+            (&[3], CanonPictureStyleFilterEffect::Red),
+            (&[4], CanonPictureStyleFilterEffect::Green),
+        ],
+    );
+    check_codes(
+        toning_effect,
+        &[
+            (&[0], CanonPictureStyleToningEffect::Off),
+            (&[1], CanonPictureStyleToningEffect::Sepia),
+            (&[2], CanonPictureStyleToningEffect::Blue),
+            (&[3], CanonPictureStyleToningEffect::Purple),
+            (&[4], CanonPictureStyleToningEffect::Green),
+        ],
+    );
+}
+
+#[test]
+fn a_picture_style_has_the_values_of_four_records() {
+    let info = [(2, 7), (10, 134), (14, 5), (15, 1)];
+    let camera = [(13, signed(-4)), (14, 4), (42, signed(-1))];
+    let expected = CanonPictureStyle::new(CanonPictureStyleKind::Monochrome)
+        .with_sharpness(7)
+        .with_sharpness_fineness(5)
+        .with_sharpness_threshold(1)
+        .with_contrast(-4)
+        .with_saturation(4)
+        .with_color_tone(-1)
+        .with_filter_effect(CanonPictureStyleFilterEffect::Red)
+        .with_toning_effect(CanonPictureStyleToningEffect::Sepia);
+    assert_eq!(style(&info, &camera, &[(14, 3), (15, 1)]), Some(expected));
+}
+
+#[test]
+fn a_value_that_the_camera_does_not_record_is_none() {
+    let none = signed(-1);
+    let info = [(2, none), (10, 129), (14, none), (15, none)];
+    let camera = [(13, 32_767), (14, 32_767), (42, 32_767)];
+    let empty = CanonPictureStyle::new(CanonPictureStyleKind::Standard);
+    assert_eq!(
+        style(&info, &camera, &[(14, none), (15, none)]),
+        Some(empty)
+    );
+}
+
+#[test]
+fn only_a_user_defined_style_has_a_base() {
+    let base = |code| style(&[(10, code)], &[], &[]).unwrap().base();
+    assert_eq!(base(33), Some(CanonPictureStyleKind::Faithful));
+    assert_eq!(base(34), Some(CanonPictureStyleKind::Pc1));
+    // Its own code names no style.
+    assert_eq!(base(35), None);
+    assert_eq!(base(129), None);
+}
+
+#[test]
+fn a_file_without_a_picture_style_gives_none_of_its_values() {
+    // Bodies from before Picture Styles, and a compact.
+    for code in [0, 1, 3, 4, 5, 255, 0xFFFF] {
+        assert_eq!(
+            style(&[(2, 3), (10, code)], &[(13, 1)], &[]),
+            None,
+            "{code}"
+        );
+    }
+    let settings = given(Some(&[]), |tiff, ifd| {
+        tiff.short(ifd, USER_PICTURE_STYLES, &[129, 129, 129]);
+    });
+    assert_eq!(settings.picture_style(), None);
+    // A damaged list of bases costs the base alone.
+    let settings = given(None, |tiff, ifd| {
+        tiff.short(ifd, PROCESSING_INFO, &record(19, &[(10, 33)]))
+            .short(ifd, USER_PICTURE_STYLES, &[129, 129]);
+    });
+    let PictureStyle::Canon(style) = settings.picture_style().unwrap() else {
+        panic!("another maker's style");
+    };
+    assert_eq!(style.kind(), CanonPictureStyleKind::UserDefined1);
+    assert_eq!((style.base(), style.sharpness()), (None, Some(0)));
 }
 
 #[test]
@@ -108,17 +254,33 @@ fn a_record_of_another_type_costs_its_own_values_alone() {
 #[test]
 fn a_reader_that_fails_at_a_record_is_an_error() {
     // `tag` holds a record that is read here, far from the directory.
-    let fails_at = |tag: u16| {
+    let fails_at = |tag: u16, short: bool| {
         let mut tiff = TiffBuilder::new(Order::Little);
         let ifd = tiff.ifd();
         tiff.unsorted(ifd)
-            .undefined(ifd, 0x4001, &vec![0; usize::try_from(FAR).unwrap()])
-            .long(ifd, tag, &long_record(4, &[]));
+            .undefined(ifd, 0x4001, &vec![0; usize::try_from(FAR).unwrap()]);
+        if short {
+            tiff.short(ifd, tag, &[6, 0, 0]);
+        } else {
+            tiff.long(ifd, tag, &long_record(4, &[]));
+        }
         let bytes = tiff.build().bytes;
         let (_, ifd) = super::super::testing::directory(bytes.clone());
         let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
-        let given = processing(&mut src, &ifd, CameraSettings::default(), None);
+        let given = processing(
+            &mut src,
+            &ifd,
+            CameraSettings::default(),
+            &camera(&[]),
+            None,
+        );
         assert_eq!(given.unwrap_err().kind(), ErrorKind::Io, "{tag:#06x}");
     };
-    fails_at(LIGHTING_OPT);
+    for (tag, short) in [
+        (PROCESSING_INFO, true),
+        (USER_PICTURE_STYLES, true),
+        (LIGHTING_OPT, false),
+    ] {
+        fails_at(tag, short);
+    }
 }

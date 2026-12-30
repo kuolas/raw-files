@@ -123,12 +123,16 @@ const LENS_MODEL: u16 = 0x0095;
 const ASPECT_INFO: u16 = 0x009A;
 
 /// The Canon MakerNote tag of the record of how the picture was processed
-/// (ProcessingInfo): SHORTs, 14 to 19 of them. It has the color temperature and the
-/// white balance correction.
+/// (ProcessingInfo): SHORTs, 14 to 19 of them. It has the color temperature, the
+/// white balance correction, and the Picture Style with its sharpness.
 const PROCESSING_INFO: u16 = 0x00A0;
 
 /// The Canon MakerNote tag that records the color space (ColorSpace): one SHORT.
 const COLOR_SPACE: u16 = 0x00B4;
+
+/// The Canon MakerNote tag of the styles that the photographer's three Picture Styles
+/// were made from (PictureStyleUserDef): three SHORTs, with no length in front.
+const USER_PICTURE_STYLES: u16 = 0x4008;
 
 /// The Canon MakerNote tag of AF Microadjustment (AFMicroAdj): 5 or 11 LONGs.
 const AF_MICRO_ADJ: u16 = 0x4013;
@@ -170,6 +174,8 @@ mod rules {
     pub(super) const ASPECT_INFO: Rule<[u32; 5]> = Rule::new(super::ASPECT_INFO, LONG);
     pub(super) const PROCESSING_INFO: Rule<Vec<u32>> = Rule::new(super::PROCESSING_INFO, SHORT);
     pub(super) const COLOR_SPACE: Held<[u32; 1]> = Held::new(super::COLOR_SPACE, SHORT);
+    pub(super) const USER_PICTURE_STYLES: Rule<[u32; 3]> =
+        Rule::new(super::USER_PICTURE_STYLES, SHORT);
     pub(super) const AF_MICRO_ADJ: Rule<Vec<u32>> = Rule::new(super::AF_MICRO_ADJ, LONG);
     pub(super) const LIGHTING_OPT: Rule<Vec<u32>> = Rule::new(super::LIGHTING_OPT, LONG);
     pub(super) const FOCUS_BRACKETING_INFO: Rule<Vec<u32>> =
@@ -254,8 +260,13 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         file_info.as_ref(),
         unnamed_color_space,
     )?;
-    metadata.camera_settings =
-        processing::processing(src, ifd, metadata.camera_settings, file_info.as_ref())?;
+    metadata.camera_settings = processing::processing(
+        src,
+        ifd,
+        metadata.camera_settings,
+        &settings,
+        file_info.as_ref(),
+    )?;
     if let Some(info) = ifd.get(src, rules::ASPECT_INFO)? {
         metadata.camera_settings.image_area = aspect::image_area(info);
         metadata.aspect_crop = metadata

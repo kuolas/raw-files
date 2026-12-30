@@ -1697,6 +1697,20 @@ fn read_picture_style(style: &PictureStyle) {
             }
         }
         PictureStyle::Sony(style) => read_sony_picture_style(style),
+        PictureStyle::Canon(style) => {
+            let _ = (style.kind(), style.kind().to_string(), style.name());
+            let _ = style.base().map(|base| base.to_string());
+            let _ = (
+                style.sharpness(),
+                style.sharpness_fineness(),
+                style.sharpness_threshold(),
+                style.contrast(),
+                style.saturation(),
+                style.color_tone(),
+            );
+            let _ = style.filter_effect().map(|effect| effect.to_string());
+            let _ = style.toning_effect().map(|effect| effect.to_string());
+        }
     }
 }
 

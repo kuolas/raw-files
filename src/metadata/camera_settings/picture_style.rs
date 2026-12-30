@@ -2,8 +2,8 @@
 
 //! The picture style, the maker's preset of how the camera processes a
 //! picture: [`PictureStyle`] holds Nikon's [`PictureControl`], with its
-//! parts, or Sony's [`SonyPictureStyle`], a [`CreativeStyle`] or a
-//! [`CreativeLook`].
+//! parts, Sony's [`SonyPictureStyle`], a [`CreativeStyle`] or a
+//! [`CreativeLook`], or Canon's [`CanonPictureStyle`].
 //!
 //! [`CameraSettings::picture_style`](crate::CameraSettings::picture_style)
 //! gives it for a file.
@@ -23,7 +23,9 @@ use crate::rational::SignedRational;
 /// - [`Nikon`](Self::Nikon) holds a [`PictureControl`], Nikon's Picture
 ///   Control;
 /// - [`Sony`](Self::Sony) holds a [`SonyPictureStyle`]: a Creative Style,
-///   or the Creative Look that Sony's later bodies have in its place.
+///   or the Creative Look that Sony's later bodies have in its place;
+/// - [`Canon`](Self::Canon) holds a [`CanonPictureStyle`], Canon's Picture
+///   Style.
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`name`](Self::name) the style's
@@ -34,8 +36,8 @@ use crate::rational::SignedRational;
 /// not `Copy`, and has no `Default`: a style is always one maker's. It has
 /// no `Display` either: its name may be missing, and a style is a record
 /// of many parts, as [`WhiteBalance`](crate::WhiteBalance) is. Nor has it
-/// `Ord`: its variants are different settings, Nikon's and Sony's, and no
-/// order between them means anything. Each maker's type converts into it
+/// `Ord`: its variants are different makers' settings, and no order
+/// between them means anything. Each maker's type converts into it
 /// with `From`, and so do a [`CreativeStyle`] and a [`CreativeLook`].
 ///
 /// # Examples
@@ -79,29 +81,36 @@ pub enum PictureStyle {
     Nikon(PictureControl),
     /// Sony's Creative Style or Creative Look.
     Sony(SonyPictureStyle),
+    /// Canon's Picture Style.
+    Canon(CanonPictureStyle),
 }
 
 impl PictureStyle {
     /// The maker's word for the setting, for a viewer's label: "Picture
-    /// Control", "Creative Style" or "Creative Look".
+    /// Control", "Creative Style", "Creative Look" or "Picture Style".
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             PictureStyle::Nikon(_) => "Picture Control",
             PictureStyle::Sony(style) => style.setting_name(),
+            PictureStyle::Canon(_) => "Picture Style",
         }
     }
 
-    /// The style's name as the file records it, whichever maker's style
-    /// it is, such as `STANDARD`, `Vivid` or a name the photographer
-    /// typed: the `name` of the variant's own type,
-    /// [`PictureControl::name`] or [`SonyPictureStyle::name`]. `None` when
-    /// that type gives none.
+    /// The style's name, whichever maker's style it is: the `name` of the
+    /// variant's own type.
+    ///
+    /// [`PictureControl::name`] and [`SonyPictureStyle::name`] give the text
+    /// the file records, such as `STANDARD`, `Vivid` or a name the
+    /// photographer typed. `None` when they give none. Canon records a code,
+    /// so [`CanonPictureStyle::name`] gives the word for it, such as
+    /// "Landscape".
     #[must_use]
     pub fn name(&self) -> Option<&str> {
         match self {
             PictureStyle::Nikon(control) => control.name(),
             PictureStyle::Sony(style) => style.name(),
+            PictureStyle::Canon(style) => Some(style.name()),
         }
     }
 }
@@ -114,8 +123,16 @@ impl From<PictureControl> for PictureStyle {
     }
 }
 
+impl From<CanonPictureStyle> for PictureStyle {
+    /// Canon's Picture Style as a picture style, its
+    /// [`Canon`](PictureStyle::Canon) variant.
+    fn from(style: CanonPictureStyle) -> Self {
+        PictureStyle::Canon(style)
+    }
+}
+
 impl From<SonyPictureStyle> for PictureStyle {
-    /// Sony's picture style as a picture style of either maker, its
+    /// Sony's picture style as a picture style of any maker, its
     /// [`Sony`](PictureStyle::Sony) variant.
     fn from(style: SonyPictureStyle) -> Self {
         PictureStyle::Sony(style)
@@ -1033,6 +1050,464 @@ impl PictureControlToning {
 
 impl fmt::Display for PictureControlToning {
     /// Writes [`name`](PictureControlToning::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Canon's Picture Style: the preset of sharpness, contrast, saturation
+/// and color tone the camera processed the picture in, with the
+/// photographer's adjustments.
+///
+/// Which style it is, its [`kind`](Self::kind), is always there: a file
+/// whose code names no Picture Style gives no `CanonPictureStyle`. Every
+/// other part is optional. The words are those of Canon's manuals. A value
+/// is the number in the camera's menu, as recorded, and belongs to the
+/// style in use.
+///
+/// Read from Canon's MakerNote:
+///
+/// - the kind, the sharpness and its two further values from
+///   ProcessingInfo (0x00A0), numbers 10, 2, 14 and 15;
+/// - the contrast, the saturation and the color tone from CameraSettings
+///   (0x0001), numbers 13, 14 and 42;
+/// - the two effects from FileInfo (0x0093), numbers 14 and 15;
+/// - the base of a user-defined style from 0x4008.
+///
+/// Bodies from before Picture Styles, such as the EOS 20D, write codes of
+/// an older setting in the kind's place, and give none. A damaged part
+/// costs only itself. What files record is in the [CR3
+/// notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
+///
+/// `CanonPictureStyle::new` builds a style of a kind, with no other part.
+/// A caller's tests set the parts they need with the `with_…` methods,
+/// each named after the method that reads the part back, each replacing
+/// any value set before and storing it as given. There is no `Default`,
+/// since no kind stands for none. `CanonPictureStyle` is `Clone` and not
+/// `Copy`, as a later part may be a text.
+///
+/// # Examples
+///
+/// A style of the photographer's own, made from Landscape:
+///
+/// ```
+/// use raw_files::{CanonPictureStyle, CanonPictureStyleKind, PictureStyle};
+///
+/// let style = CanonPictureStyle::new(CanonPictureStyleKind::UserDefined1)
+///     .with_base(CanonPictureStyleKind::Landscape)
+///     .with_sharpness(4)
+///     .with_saturation(1);
+/// assert_eq!(style.name(), "User defined 1");
+/// assert_eq!(style.base(), Some(CanonPictureStyleKind::Landscape));
+/// assert_eq!(style.contrast(), None);
+///
+/// let style = PictureStyle::from(style);
+/// assert_eq!(style.setting_name(), "Picture Style");
+/// assert_eq!(style.name(), Some("User defined 1"));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CanonPictureStyle {
+    pub(crate) kind: CanonPictureStyleKind,
+    pub(crate) base: Option<CanonPictureStyleKind>,
+    pub(crate) sharpness: Option<i32>,
+    pub(crate) sharpness_fineness: Option<i32>,
+    pub(crate) sharpness_threshold: Option<i32>,
+    pub(crate) contrast: Option<i32>,
+    pub(crate) saturation: Option<i32>,
+    pub(crate) color_tone: Option<i32>,
+    pub(crate) filter_effect: Option<CanonPictureStyleFilterEffect>,
+    pub(crate) toning_effect: Option<CanonPictureStyleToningEffect>,
+}
+
+impl CanonPictureStyle {
+    /// A style of the kind `kind`, with no other part yet; the `with_…`
+    /// methods add them.
+    #[must_use]
+    pub fn new(kind: CanonPictureStyleKind) -> Self {
+        Self {
+            kind,
+            base: None,
+            sharpness: None,
+            sharpness_fineness: None,
+            sharpness_threshold: None,
+            contrast: None,
+            saturation: None,
+            color_tone: None,
+            filter_effect: None,
+            toning_effect: None,
+        }
+    }
+
+    /// Which style it is.
+    #[must_use]
+    pub fn kind(&self) -> CanonPictureStyleKind {
+        self.kind
+    }
+
+    /// The style's name, such as "Landscape": the
+    /// [`name`](CanonPictureStyleKind::name) of its kind.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        self.kind.name()
+    }
+
+    /// The style that a user-defined one was made from, such as
+    /// [`Landscape`](CanonPictureStyleKind::Landscape).
+    ///
+    /// `None` for every other style, and when the file records no base or
+    /// a code the list does not name.
+    #[must_use]
+    pub fn base(&self) -> Option<CanonPictureStyleKind> {
+        self.base
+    }
+
+    /// The sharpness, from 0 to 7. Later bodies call it the strength of
+    /// the sharpness, beside its fineness and its threshold.
+    ///
+    /// `None` when the file marks it not recorded.
+    #[must_use]
+    pub fn sharpness(&self) -> Option<i32> {
+        self.sharpness
+    }
+
+    /// How fine the outlines are that the sharpness works on, from 1,
+    /// fine, to 5, grainy.
+    ///
+    /// `None` when the file does not record it, as those of older bodies.
+    #[must_use]
+    pub fn sharpness_fineness(&self) -> Option<i32> {
+        self.sharpness_fineness
+    }
+
+    /// How much contrast an edge needs before the sharpness works on it,
+    /// from 1, low, to 5, high.
+    ///
+    /// `None` when the file does not record it, as those of older bodies.
+    #[must_use]
+    pub fn sharpness_threshold(&self) -> Option<i32> {
+        self.sharpness_threshold
+    }
+
+    /// The contrast, from -4 to 4, where 0 is the style's own.
+    ///
+    /// `None` when the file marks it not recorded.
+    #[must_use]
+    pub fn contrast(&self) -> Option<i32> {
+        self.contrast
+    }
+
+    /// The saturation, from -4 to 4, where 0 is the style's own.
+    ///
+    /// `None` when the file marks it not recorded, as under
+    /// [`Monochrome`](CanonPictureStyleKind::Monochrome).
+    #[must_use]
+    pub fn saturation(&self) -> Option<i32> {
+        self.saturation
+    }
+
+    /// The color tone, from -4, reddish skin, to 4, yellowish skin, where
+    /// 0 is the style's own.
+    ///
+    /// `None` when the file marks it not recorded, as under
+    /// [`Monochrome`](CanonPictureStyleKind::Monochrome).
+    #[must_use]
+    pub fn color_tone(&self) -> Option<i32> {
+        self.color_tone
+    }
+
+    /// The filter effect of a monochrome style, such as
+    /// [`Yellow`](CanonPictureStyleFilterEffect::Yellow).
+    ///
+    /// `None` when the file marks it not recorded, as most do, or holds a
+    /// code the list does not name. Some older bodies hold
+    /// [`Off`](CanonPictureStyleFilterEffect::Off) under every style.
+    #[must_use]
+    pub fn filter_effect(&self) -> Option<CanonPictureStyleFilterEffect> {
+        self.filter_effect
+    }
+
+    /// The toning effect of a monochrome style, such as
+    /// [`Sepia`](CanonPictureStyleToningEffect::Sepia).
+    ///
+    /// `None` in the cases that [`filter_effect`](Self::filter_effect)
+    /// lists.
+    #[must_use]
+    pub fn toning_effect(&self) -> Option<CanonPictureStyleToningEffect> {
+        self.toning_effect
+    }
+
+    /// Sets the base, in place of any set before; [`base`](Self::base)
+    /// reads it.
+    #[must_use]
+    pub fn with_base(mut self, base: CanonPictureStyleKind) -> Self {
+        self.base = Some(base);
+        self
+    }
+
+    /// Sets the sharpness, in place of any set before;
+    /// [`sharpness`](Self::sharpness) reads it.
+    #[must_use]
+    pub fn with_sharpness(mut self, sharpness: i32) -> Self {
+        self.sharpness = Some(sharpness);
+        self
+    }
+
+    /// Sets the fineness of the sharpness, in place of any set before;
+    /// [`sharpness_fineness`](Self::sharpness_fineness) reads it.
+    #[must_use]
+    pub fn with_sharpness_fineness(mut self, fineness: i32) -> Self {
+        self.sharpness_fineness = Some(fineness);
+        self
+    }
+
+    /// Sets the threshold of the sharpness, in place of any set before;
+    /// [`sharpness_threshold`](Self::sharpness_threshold) reads it.
+    #[must_use]
+    pub fn with_sharpness_threshold(mut self, threshold: i32) -> Self {
+        self.sharpness_threshold = Some(threshold);
+        self
+    }
+
+    /// Sets the contrast, in place of any set before;
+    /// [`contrast`](Self::contrast) reads it.
+    #[must_use]
+    pub fn with_contrast(mut self, contrast: i32) -> Self {
+        self.contrast = Some(contrast);
+        self
+    }
+
+    /// Sets the saturation, in place of any set before;
+    /// [`saturation`](Self::saturation) reads it.
+    #[must_use]
+    pub fn with_saturation(mut self, saturation: i32) -> Self {
+        self.saturation = Some(saturation);
+        self
+    }
+
+    /// Sets the color tone, in place of any set before;
+    /// [`color_tone`](Self::color_tone) reads it.
+    #[must_use]
+    pub fn with_color_tone(mut self, color_tone: i32) -> Self {
+        self.color_tone = Some(color_tone);
+        self
+    }
+
+    /// Sets the filter effect, in place of any set before;
+    /// [`filter_effect`](Self::filter_effect) reads it.
+    #[must_use]
+    pub fn with_filter_effect(mut self, effect: CanonPictureStyleFilterEffect) -> Self {
+        self.filter_effect = Some(effect);
+        self
+    }
+
+    /// Sets the toning effect, in place of any set before;
+    /// [`toning_effect`](Self::toning_effect) reads it.
+    #[must_use]
+    pub fn with_toning_effect(mut self, effect: CanonPictureStyleToningEffect) -> Self {
+        self.toning_effect = Some(effect);
+        self
+    }
+}
+
+/// Which of Canon's Picture Styles a picture was processed in: one of the
+/// camera's presets, or one of the photographer's own.
+///
+/// The EOS R6 Mark II's manual names the eight presets and User Def. 1 to
+/// User Def. 3. PC 1 to PC 3 are in ExifTool's documentation alone.
+///
+/// `CanonPictureStyleKind` is `#[non_exhaustive]`, so match on it with a
+/// wildcard arm. It orders as its variants are listed, and a new variant
+/// is added after the existing ones, so an order once observed holds. Its
+/// [`name`](Self::name)s, which `Display` writes too, are "Auto",
+/// "Standard", "Portrait", "Landscape", "Fine detail", "Neutral",
+/// "Faithful", "Monochrome", "User defined 1", "User defined 2", "User
+/// defined 3", "PC 1", "PC 2" and "PC 3".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::CanonPictureStyleKind;
+///
+/// assert_eq!(CanonPictureStyleKind::FineDetail.name(), "Fine detail");
+/// assert_eq!(CanonPictureStyleKind::Standard.to_string(), "Standard");
+/// assert!(CanonPictureStyleKind::Auto < CanonPictureStyleKind::Standard);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum CanonPictureStyleKind {
+    /// The camera adjusts the colors to suit the scene.
+    Auto,
+    /// A vivid, sharp picture, for most scenes.
+    Standard,
+    /// Smooth skin tones, slightly less sharp.
+    Portrait,
+    /// Vivid blues and greens, very sharp.
+    Landscape,
+    /// Fine contours and subtle textures.
+    FineDetail,
+    /// Subdued, for later work on a computer.
+    Neutral,
+    /// Subdued, with the colors as measured in daylight.
+    Faithful,
+    /// Black and white.
+    Monochrome,
+    /// The first style of the photographer's own, User Def. 1 in the menu.
+    UserDefined1,
+    /// The second, User Def. 2.
+    UserDefined2,
+    /// The third, User Def. 3.
+    UserDefined3,
+    /// The documentation's PC 1, read as a style file that was registered
+    /// from a computer. Files hold it as the base of a user-defined style.
+    Pc1,
+    /// The documentation's PC 2.
+    Pc2,
+    /// The documentation's PC 3.
+    Pc3,
+}
+
+impl CanonPictureStyleKind {
+    /// The style's name, for an information panel, such as "Fine detail";
+    /// the type's docs list them all.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            CanonPictureStyleKind::Auto => "Auto",
+            CanonPictureStyleKind::Standard => "Standard",
+            CanonPictureStyleKind::Portrait => "Portrait",
+            CanonPictureStyleKind::Landscape => "Landscape",
+            CanonPictureStyleKind::FineDetail => "Fine detail",
+            CanonPictureStyleKind::Neutral => "Neutral",
+            CanonPictureStyleKind::Faithful => "Faithful",
+            CanonPictureStyleKind::Monochrome => "Monochrome",
+            CanonPictureStyleKind::UserDefined1 => "User defined 1",
+            CanonPictureStyleKind::UserDefined2 => "User defined 2",
+            CanonPictureStyleKind::UserDefined3 => "User defined 3",
+            CanonPictureStyleKind::Pc1 => "PC 1",
+            CanonPictureStyleKind::Pc2 => "PC 2",
+            CanonPictureStyleKind::Pc3 => "PC 3",
+        }
+    }
+}
+
+impl fmt::Display for CanonPictureStyleKind {
+    /// Writes [`name`](CanonPictureStyleKind::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// The filter effect of Canon's Monochrome Picture Style, which makes a
+/// black-and-white picture as a color filter on the lens does.
+///
+/// The effects are those of Canon's manuals. The measured files hold none
+/// alone.
+///
+/// `CanonPictureStyleFilterEffect` is `#[non_exhaustive]`, so match on it
+/// with a wildcard arm. It orders as its variants are listed, and a new
+/// variant is added after the existing ones, so an order once observed
+/// holds. Its [`name`](Self::name)s, which `Display` writes too, are
+/// "None", "Yellow", "Orange", "Red" and "Green".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::CanonPictureStyleFilterEffect;
+///
+/// assert_eq!(CanonPictureStyleFilterEffect::Off.name(), "None");
+/// assert_eq!(CanonPictureStyleFilterEffect::Red.to_string(), "Red");
+/// assert!(CanonPictureStyleFilterEffect::Off < CanonPictureStyleFilterEffect::Red);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum CanonPictureStyleFilterEffect {
+    /// No filter effect, None in the menu.
+    Off,
+    /// A yellow filter.
+    Yellow,
+    /// An orange filter.
+    Orange,
+    /// A red filter.
+    Red,
+    /// A green filter.
+    Green,
+}
+
+impl CanonPictureStyleFilterEffect {
+    /// The effect's name, for an information panel, such as "Yellow"; the
+    /// type's docs list them all.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            CanonPictureStyleFilterEffect::Off => "None",
+            CanonPictureStyleFilterEffect::Yellow => "Yellow",
+            CanonPictureStyleFilterEffect::Orange => "Orange",
+            CanonPictureStyleFilterEffect::Red => "Red",
+            CanonPictureStyleFilterEffect::Green => "Green",
+        }
+    }
+}
+
+impl fmt::Display for CanonPictureStyleFilterEffect {
+    /// Writes [`name`](CanonPictureStyleFilterEffect::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// The toning effect of Canon's Monochrome Picture Style, which gives a
+/// black-and-white picture one color.
+///
+/// The effects are those of Canon's manuals. The measured files hold none
+/// alone.
+///
+/// `CanonPictureStyleToningEffect` is `#[non_exhaustive]`, so match on it
+/// with a wildcard arm. It orders as its variants are listed, and a new
+/// variant is added after the existing ones, so an order once observed
+/// holds. Its [`name`](Self::name)s, which `Display` writes too, are
+/// "None", "Sepia", "Blue", "Purple" and "Green".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::CanonPictureStyleToningEffect;
+///
+/// assert_eq!(CanonPictureStyleToningEffect::Off.name(), "None");
+/// assert_eq!(CanonPictureStyleToningEffect::Sepia.to_string(), "Sepia");
+/// assert!(CanonPictureStyleToningEffect::Off < CanonPictureStyleToningEffect::Sepia);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum CanonPictureStyleToningEffect {
+    /// No toning effect, None in the menu.
+    Off,
+    /// A sepia tone.
+    Sepia,
+    /// A blue tone.
+    Blue,
+    /// A purple tone.
+    Purple,
+    /// A green tone.
+    Green,
+}
+
+impl CanonPictureStyleToningEffect {
+    /// The effect's name, for an information panel, such as "Sepia"; the
+    /// type's docs list them all.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            CanonPictureStyleToningEffect::Off => "None",
+            CanonPictureStyleToningEffect::Sepia => "Sepia",
+            CanonPictureStyleToningEffect::Blue => "Blue",
+            CanonPictureStyleToningEffect::Purple => "Purple",
+            CanonPictureStyleToningEffect::Green => "Green",
+        }
+    }
+}
+
+impl fmt::Display for CanonPictureStyleToningEffect {
+    /// Writes [`name`](CanonPictureStyleToningEffect::name).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }

@@ -21,12 +21,42 @@ use crate::metadata::camera_settings::CameraSettings;
 use crate::metadata::camera_settings::noise_reduction::{
     HighIsoNoiseReduction, LongExposureNoiseReduction,
 };
+use crate::metadata::camera_settings::picture_style::{
+    CanonPictureStyle, CanonPictureStyleFilterEffect, CanonPictureStyleKind,
+    CanonPictureStyleToningEffect, PictureStyle,
+};
+
+/// The places in CameraSettings that this file reads.
+mod camera_settings_places {
+    /// The contrast of the Picture Style.
+    pub(super) const CONTRAST: usize = 13;
+    /// Its saturation.
+    pub(super) const SATURATION: usize = 14;
+    /// Its color tone.
+    pub(super) const COLOR_TONE: usize = 42;
+}
+
+/// The places in ProcessingInfo that this file reads.
+mod processing_info_places {
+    /// The sharpness of the Picture Style, its strength on later bodies.
+    pub(super) const SHARPNESS: usize = 2;
+    /// The Picture Style.
+    pub(super) const PICTURE_STYLE: usize = 10;
+    /// The fineness of its sharpness.
+    pub(super) const FINENESS: usize = 14;
+    /// The threshold of its sharpness.
+    pub(super) const THRESHOLD: usize = 15;
+}
 
 /// The places in FileInfo that this file reads.
 mod file_info_places {
     /// The long exposure noise reduction, on a body that does not have it in
     /// LightingOpt. Every body that has it there writes -1 here.
     pub(super) const LONG_EXPOSURE_NOISE_REDUCTION: usize = 8;
+    /// The filter effect of a monochrome Picture Style.
+    pub(super) const FILTER_EFFECT: usize = 14;
+    /// Its toning effect.
+    pub(super) const TONING_EFFECT: usize = 15;
 }
 
 /// The places in LightingOpt that this file reads.
@@ -37,10 +67,16 @@ mod lighting_places {
     pub(super) const HIGH_ISO_NOISE_REDUCTION: usize = 5;
 }
 
+/// What CameraSettings holds for a value that the camera does not record, read as
+/// signed.
+const NO_VALUE: i32 = 32_767;
+
 /// `settings` with how the camera processed the picture, from what the MakerNote's
-/// directory `ifd` records. `file_info` is its record FileInfo, which the caller has
-/// read. Each value is read by its own rule, so that a damaged one costs only itself:
+/// directory `ifd` records. `camera_settings` and `file_info` are its records
+/// CameraSettings and FileInfo, which its caller has read. Each value is read by its own rule, so that a damaged one costs only itself:
 ///
+/// - **the picture style** is the Picture Style that ProcessingInfo names, with the
+///   values of four records ([`picture_style`]);
 /// - **the long exposure noise reduction** is LightingOpt's ([`long_exposure`]), or
 ///   FileInfo's where LightingOpt is missing or ends before it, as on many EOS bodies
 ///   ([`older_long_exposure`]);
@@ -53,8 +89,14 @@ pub(super) fn processing<R: Read + Seek>(
     src: &mut Source<R>,
     ifd: &Ifd,
     mut settings: CameraSettings,
+    camera_settings: &Record,
     file_info: Option<&Record>,
 ) -> Result<CameraSettings> {
+    let processing_info = Record::read(src, ifd, rules::PROCESSING_INFO)?;
+    let user_styles = ifd.get(src, rules::USER_PICTURE_STYLES)?;
+    settings.picture_style = processing_info
+        .and_then(|info| picture_style(&info, user_styles, camera_settings, file_info))
+        .map(PictureStyle::Canon);
     let lighting = Record::read(src, ifd, rules::LIGHTING_OPT)?;
     let lighting = |place| lighting.as_ref().and_then(|record| record.number(place));
     let file_info = |place| file_info.and_then(|record| record.number(place));
@@ -67,6 +109,108 @@ pub(super) fn processing<R: Read + Seek>(
                 .and_then(older_long_exposure),
         };
     Ok(settings)
+}
+
+/// The Picture Style that ProcessingInfo, `info`, names ([`style_kind`]), with its
+/// values. `None` where it names none.
+///
+/// - **The base** is the one of `user_styles`, the codes of 0x4008, that belongs to a
+///   user-defined style. The three codes stand in the order of the three styles.
+/// - **The sharpness** with its fineness and its threshold is ProcessingInfo's, where -1
+///   stands for no value.
+/// - **The contrast, the saturation and the color tone** are CameraSettings', where
+///   [`NO_VALUE`] stands for none. All of these are of the style in use.
+/// - **The filter and the toning effect** are FileInfo's.
+///
+/// Every file holds values in the ranges of Canon's manuals.
+fn picture_style(
+    info: &Record,
+    user_styles: Option<[u32; 3]>,
+    camera_settings: &Record,
+    file_info: Option<&Record>,
+) -> Option<CanonPictureStyle> {
+    let code = info.number(processing_info_places::PICTURE_STYLE)?;
+    let base = match code {
+        33 => user_styles.map(|[first, _, _]| first),
+        34 => user_styles.map(|[_, second, _]| second),
+        35 => user_styles.map(|[_, _, third]| third),
+        _ => None,
+    };
+    let sharpness = |place| info.signed_short(place).filter(|&value| value != -1);
+    let value = |place| {
+        let value = camera_settings.signed_short(place);
+        value.filter(|&value| value != NO_VALUE)
+    };
+    let effect = |place| file_info.and_then(|info| info.number(place));
+    Some(CanonPictureStyle {
+        kind: style_kind(code)?,
+        base: base.and_then(style_kind),
+        sharpness: sharpness(processing_info_places::SHARPNESS),
+        sharpness_fineness: sharpness(processing_info_places::FINENESS),
+        sharpness_threshold: sharpness(processing_info_places::THRESHOLD),
+        contrast: value(camera_settings_places::CONTRAST),
+        saturation: value(camera_settings_places::SATURATION),
+        color_tone: value(camera_settings_places::COLOR_TONE),
+        filter_effect: effect(file_info_places::FILTER_EFFECT).and_then(filter_effect),
+        toning_effect: effect(file_info_places::TONING_EFFECT).and_then(toning_effect),
+    })
+}
+
+/// The Picture Style that a `code` of ProcessingInfo or of 0x4008 names: 129 to 136 the
+/// camera's presets and 33 to 35 the photographer's own, each on files, and 65 to 67 the
+/// documentation's PC 1 to PC 3, on files as the base of a user-defined style.
+///
+/// `None` for 0 to 7, which bodies from before Picture Styles write. The documentation
+/// names them after an older setting, such as "High Saturation" for 3, and Canon calls
+/// none of them a Picture Style. `None` too for 255 and 65535, which stand for no style,
+/// and for every other code.
+fn style_kind(code: u32) -> Option<CanonPictureStyleKind> {
+    Some(match code {
+        33 => CanonPictureStyleKind::UserDefined1,
+        34 => CanonPictureStyleKind::UserDefined2,
+        35 => CanonPictureStyleKind::UserDefined3,
+        65 => CanonPictureStyleKind::Pc1,
+        66 => CanonPictureStyleKind::Pc2,
+        67 => CanonPictureStyleKind::Pc3,
+        129 => CanonPictureStyleKind::Standard,
+        130 => CanonPictureStyleKind::Portrait,
+        131 => CanonPictureStyleKind::Landscape,
+        132 => CanonPictureStyleKind::Neutral,
+        133 => CanonPictureStyleKind::Faithful,
+        134 => CanonPictureStyleKind::Monochrome,
+        135 => CanonPictureStyleKind::Auto,
+        136 => CanonPictureStyleKind::FineDetail,
+        _ => return None,
+    })
+}
+
+/// The filter effect that a `code` of FileInfo names: 0
+/// [`Off`](CanonPictureStyleFilterEffect::Off), the one code on files, 1 yellow, 2
+/// orange, 3 red and 4 green. `None` for every other code, the 65535 of most files among
+/// them.
+fn filter_effect(code: u32) -> Option<CanonPictureStyleFilterEffect> {
+    Some(match code {
+        0 => CanonPictureStyleFilterEffect::Off,
+        1 => CanonPictureStyleFilterEffect::Yellow,
+        2 => CanonPictureStyleFilterEffect::Orange,
+        3 => CanonPictureStyleFilterEffect::Red,
+        4 => CanonPictureStyleFilterEffect::Green,
+        _ => return None,
+    })
+}
+
+/// The toning effect that a `code` of FileInfo names: 0
+/// [`Off`](CanonPictureStyleToningEffect::Off), the one code on files, 1 sepia, 2 blue, 3
+/// purple and 4 green. `None` for every other code, the 65535 of most files among them.
+fn toning_effect(code: u32) -> Option<CanonPictureStyleToningEffect> {
+    Some(match code {
+        0 => CanonPictureStyleToningEffect::Off,
+        1 => CanonPictureStyleToningEffect::Sepia,
+        2 => CanonPictureStyleToningEffect::Blue,
+        3 => CanonPictureStyleToningEffect::Purple,
+        4 => CanonPictureStyleToningEffect::Green,
+        _ => return None,
+    })
 }
 
 /// The high ISO noise reduction that a `code` of LightingOpt names: 0
