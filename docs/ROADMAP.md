@@ -152,9 +152,9 @@ the high ISO one, in one list of both makers' steps, the long exposure
 one, and Sony's multi-frame one. A `VignettingCorrection` holds Nikon's
 vignette control or Sony's shading compensation, and a
 `DistortionCorrection` Nikon's auto distortion control or Sony's
-distortion compensation; Sony's chromatic aberration compensation is
-read too. A `Scene` holds Nikon's scene mode, as the camera writes it,
-or Sony's Scene Selection.
+distortion compensation. A `ChromaticAberrationCorrection` holds Sony's
+chromatic aberration compensation. A `Scene` holds Nikon's scene mode, as
+the camera writes it, or Sony's Scene Selection.
 
 Each of these settings keeps its maker's own name and kinds, as the
 picture style does. Where two makers each have a setting for one thing,

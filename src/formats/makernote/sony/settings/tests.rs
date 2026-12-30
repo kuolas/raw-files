@@ -1914,7 +1914,7 @@ fn each_lens_compensation_code_gives_its_value_in_a_raw_file_and_a_jpeg() {
                 assert_eq!(
                     (
                         shading.vignetting_correction,
-                        shading.chromatic_aberration_compensation,
+                        shading.chromatic_aberration_correction,
                         shading.distortion_correction
                     ),
                     (expected.map(VignettingCorrection::Sony), None, None),
@@ -1926,10 +1926,14 @@ fn each_lens_compensation_code_gives_its_value_in_a_raw_file_and_a_jpeg() {
                 assert_eq!(
                     (
                         chromatic.vignetting_correction,
-                        chromatic.chromatic_aberration_compensation,
+                        chromatic.chromatic_aberration_correction,
                         chromatic.distortion_correction
                     ),
-                    (None, expected, None),
+                    (
+                        None,
+                        expected.map(ChromaticAberrationCorrection::Sony),
+                        None
+                    ),
                     "{order:?}, {picture:?}, chromatic aberration {code}"
                 );
                 let distortion = picture_settings_of(order, picture, |builder, ifd| {
@@ -1938,7 +1942,7 @@ fn each_lens_compensation_code_gives_its_value_in_a_raw_file_and_a_jpeg() {
                 assert_eq!(
                     (
                         distortion.vignetting_correction,
-                        distortion.chromatic_aberration_compensation,
+                        distortion.chromatic_aberration_correction,
                         distortion.distortion_correction
                     ),
                     (None, None, expected.map(DistortionCorrection::Sony)),
@@ -1972,7 +1976,7 @@ fn a_lens_compensation_of_another_shape_gives_none_and_costs_nothing_else() {
             assert_eq!(
                 (
                     settings.vignetting_correction,
-                    settings.chromatic_aberration_compensation,
+                    settings.chromatic_aberration_correction,
                     settings.distortion_correction
                 ),
                 (None, None, None),

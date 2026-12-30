@@ -349,7 +349,7 @@ pub(super) fn with_settings_tags(settings: CameraSettings) -> CameraSettings {
         .with_long_exposure_noise_reduction(true)
         .with_multi_frame_noise_reduction(false)
         .with_vignetting_correction(LensCompensation::Auto.into())
-        .with_chromatic_aberration_compensation(LensCompensation::Auto)
+        .with_chromatic_aberration_correction(LensCompensation::Auto.into())
         .with_distortion_correction(LensCompensation::Off.into());
     if let Some(flash) = settings.flash {
         let zero = SignedRational::new(0, 10).expect("a denominator of 10");

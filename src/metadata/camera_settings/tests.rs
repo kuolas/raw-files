@@ -3,7 +3,7 @@
 use super::dynamic_range_optimization::ActiveDLighting;
 use super::flash::{FlashControl, FlashMode, FlashSource, FlashSync};
 use super::high_dynamic_range::{Hdr, HdrExposureDifferential, HdrSmoothing, HdrStrength};
-use super::lens_corrections::{AutoDistortionControl, VignetteControl};
+use super::lens_corrections::{AutoDistortionControl, LensCompensation, VignetteControl};
 use super::picture_style::{
     PictureControl, PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
     PictureControlValue,
@@ -75,7 +75,9 @@ fn full_settings() -> CameraSettings {
         distortion_correction: Some(DistortionCorrection::Nikon(
             AutoDistortionControl::OnUnderwater,
         )),
-        chromatic_aberration_compensation: Some(LensCompensation::Auto),
+        chromatic_aberration_correction: Some(ChromaticAberrationCorrection::Sony(
+            LensCompensation::Auto,
+        )),
         diffraction_compensation: Some(true),
         scene: Some(Scene::Nikon("AUTO(FLASH OFF)".to_owned())),
     }
@@ -120,7 +122,7 @@ fn the_empty_record_has_no_value() {
     assert_eq!(settings.multi_frame_noise_reduction(), None);
     assert_eq!(settings.vignetting_correction(), None);
     assert_eq!(settings.distortion_correction(), None);
-    assert_eq!(settings.chromatic_aberration_compensation(), None);
+    assert_eq!(settings.chromatic_aberration_correction(), None);
     assert_eq!(settings.diffraction_compensation(), None);
     assert_eq!(settings.scene(), None);
 }
@@ -228,8 +230,8 @@ fn getters_return_what_was_set() {
         ))
     );
     assert_eq!(
-        settings.chromatic_aberration_compensation(),
-        Some(LensCompensation::Auto)
+        settings.chromatic_aberration_correction(),
+        Some(ChromaticAberrationCorrection::Sony(LensCompensation::Auto))
     );
     assert_eq!(settings.diffraction_compensation(), Some(true));
     assert_eq!(
@@ -550,9 +552,11 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
             (
                 start
                     .clone()
-                    .with_chromatic_aberration_compensation(LensCompensation::Off),
+                    .with_chromatic_aberration_correction(LensCompensation::Off.into()),
                 CameraSettings {
-                    chromatic_aberration_compensation: Some(LensCompensation::Off),
+                    chromatic_aberration_correction: Some(ChromaticAberrationCorrection::Sony(
+                        LensCompensation::Off,
+                    )),
                     ..start.clone()
                 },
             ),
@@ -665,7 +669,7 @@ fn every_builder_in_a_chain_equals_the_value_built_field_by_field() {
         .with_distortion_correction(DistortionCorrection::from(
             AutoDistortionControl::OnUnderwater,
         ))
-        .with_chromatic_aberration_compensation(LensCompensation::Auto)
+        .with_chromatic_aberration_correction(LensCompensation::Auto.into())
         .with_diffraction_compensation(true)
         .with_scene(Scene::Nikon("AUTO(FLASH OFF)".to_owned()));
     assert_eq!(settings, full_settings());
@@ -711,7 +715,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_multi_frame_noise_reduction(true)
         .with_vignetting_correction(VignetteControl::Normal.into())
         .with_distortion_correction(AutoDistortionControl::On.into())
-        .with_chromatic_aberration_compensation(LensCompensation::Off)
+        .with_chromatic_aberration_correction(LensCompensation::Off.into())
         .with_diffraction_compensation(false)
         .with_scene(Scene::Nikon("SPORT".to_owned()));
     // Every value of `earlier` differs from the full record's, so each
@@ -755,7 +759,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_multi_frame_noise_reduction(false)
         .with_vignetting_correction(VignetteControl::Low.into())
         .with_distortion_correction(AutoDistortionControl::OnUnderwater.into())
-        .with_chromatic_aberration_compensation(LensCompensation::Auto)
+        .with_chromatic_aberration_correction(LensCompensation::Auto.into())
         .with_diffraction_compensation(true)
         .with_scene(full.scene.clone().unwrap());
     assert_eq!(settings, full);

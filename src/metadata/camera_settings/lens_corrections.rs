@@ -2,7 +2,8 @@
 
 //! The corrections the camera made for its lens: [`VignettingCorrection`]
 //! and [`DistortionCorrection`], which hold Nikon's [`VignetteControl`] and
-//! [`AutoDistortionControl`] or Sony's [`LensCompensation`].
+//! [`AutoDistortionControl`] or Sony's [`LensCompensation`], and
+//! [`ChromaticAberrationCorrection`], which holds Sony's alone.
 //! [`CameraSettings`](crate::CameraSettings) gives each for a file through a
 //! getter of its own, such as
 //! [`vignetting_correction`](crate::CameraSettings::vignetting_correction).
@@ -315,6 +316,69 @@ impl fmt::Display for AutoDistortionControl {
     }
 }
 
+/// How the camera corrected the lens's chromatic aberration, the color
+/// fringes toward the picture's corners: the variant names the maker, and
+/// holds that maker's own type.
+///
+/// - [`Sony`](Self::Sony) holds Sony's chromatic aberration compensation,
+///   one of its three [`LensCompensation`]s.
+///
+/// Nikon records no such setting in a plain tag, so it has no variant.
+///
+/// It is the maker's menu setting, read from its MakerNote, and not Exif
+/// 3.1's ChromaticAberrationCorrection
+/// ([`CHROMATIC_ABERRATION_CORRECTION`](crate::tags::exif::CHROMATIC_ABERRATION_CORRECTION)),
+/// which says whether the camera applied a correction.
+///
+/// [`setting_name`](Self::setting_name) gives the maker's word for the
+/// setting, for a viewer's label, and [`name`](Self::name) the choice's
+/// name.
+///
+/// `ChromaticAberrationCorrection` is `#[non_exhaustive]`, so match on it
+/// with a wildcard arm: another maker's setting is added as a variant. It
+/// is `Copy`, and has no `Default`, no `Display` and no `Ord`, as
+/// [`DistortionCorrection`] has none: a setting is always one maker's, a
+/// viewer writes its name and the choice's together, and no order between
+/// two makers' settings means anything. Sony's type converts into it with
+/// `From`.
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::{ChromaticAberrationCorrection, LensCompensation};
+///
+/// let sony = ChromaticAberrationCorrection::from(LensCompensation::Auto);
+/// assert_eq!(sony, ChromaticAberrationCorrection::Sony(LensCompensation::Auto));
+/// assert_eq!(sony.setting_name(), "Chro. Aber. Comp.");
+/// assert_eq!(sony.name(), "Auto");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ChromaticAberrationCorrection {
+    /// Sony's chromatic aberration compensation.
+    Sony(LensCompensation),
+}
+
+impl ChromaticAberrationCorrection {
+    /// The maker's word for the setting, for a viewer's label: "Chro. Aber.
+    /// Comp.", as the ILCE-7M2's manual writes it.
+    #[must_use]
+    pub fn setting_name(&self) -> &'static str {
+        match self {
+            ChromaticAberrationCorrection::Sony(_) => "Chro. Aber. Comp.",
+        }
+    }
+
+    /// The choice's name, such as "Auto": the `name` of the variant's own
+    /// type, [`LensCompensation::name`].
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            ChromaticAberrationCorrection::Sony(compensation) => compensation.name(),
+        }
+    }
+}
+
 impl From<LensCompensation> for VignettingCorrection {
     /// Sony's lens compensation as a vignetting correction, its
     /// [`Sony`](VignettingCorrection::Sony) variant: of Sony's three, the
@@ -333,15 +397,26 @@ impl From<LensCompensation> for DistortionCorrection {
     }
 }
 
+impl From<LensCompensation> for ChromaticAberrationCorrection {
+    /// Sony's lens compensation as a chromatic aberration correction, its
+    /// [`Sony`](ChromaticAberrationCorrection::Sony) variant: of Sony's
+    /// three, the chromatic aberration compensation alone corrects the
+    /// color fringes.
+    fn from(compensation: LensCompensation) -> Self {
+        ChromaticAberrationCorrection::Sony(compensation)
+    }
+}
+
 /// One of Sony's three lens compensations, which its menu groups as Lens
 /// Comp.: whether the camera corrected the lens's shading, its chromatic
 /// aberration or its distortion for the lens mounted, or that it was off.
 ///
-/// The shading compensation is a [`VignettingCorrection`], and the
-/// distortion compensation a [`DistortionCorrection`]: Nikon has a
-/// setting for each of those. The chromatic aberration compensation,
-/// which Nikon records in no plain tag, is
-/// [`CameraSettings::chromatic_aberration_compensation`](crate::CameraSettings::chromatic_aberration_compensation).
+/// Each is the `Sony` variant of a value of its own:
+///
+/// - the shading compensation of a [`VignettingCorrection`];
+/// - the chromatic aberration compensation of a
+///   [`ChromaticAberrationCorrection`];
+/// - the distortion compensation of a [`DistortionCorrection`].
 ///
 /// `LensCompensation` is `#[non_exhaustive]`, so match on it with a
 /// wildcard arm. It orders as its variants are listed, and a new variant

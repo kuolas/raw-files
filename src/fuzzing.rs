@@ -39,7 +39,7 @@ use crate::metadata::camera_settings::high_dynamic_range::{
     AutoHdrExposureDifference, HdrExposureDifferential, HighDynamicRange,
 };
 use crate::metadata::camera_settings::lens_corrections::{
-    DistortionCorrection, VignettingCorrection,
+    ChromaticAberrationCorrection, DistortionCorrection, VignettingCorrection,
 };
 use crate::metadata::camera_settings::picture_style::{
     PictureControlValue, PictureStyle, SonyPictureStyle,
@@ -1545,9 +1545,9 @@ fn read_metadata(metadata: &Metadata) {
     if let Some(correction) = settings.distortion_correction() {
         read_distortion_correction(correction);
     }
-    let _ = settings
-        .chromatic_aberration_compensation()
-        .map(|compensation| compensation.to_string());
+    if let Some(correction) = settings.chromatic_aberration_correction() {
+        read_chromatic_aberration_correction(correction);
+    }
     let _ = settings.diffraction_compensation();
     if let Some(scene) = settings.scene() {
         read_scene(scene);
@@ -1743,6 +1743,17 @@ fn read_distortion_correction(correction: DistortionCorrection) {
             let _ = control.to_string();
         }
         DistortionCorrection::Sony(compensation) => {
+            let _ = compensation.to_string();
+        }
+    }
+}
+
+/// Calls every getter of the chromatic aberration correction `correction`,
+/// whichever maker's it is.
+fn read_chromatic_aberration_correction(correction: ChromaticAberrationCorrection) {
+    let _ = (correction.setting_name(), correction.name());
+    match correction {
+        ChromaticAberrationCorrection::Sony(compensation) => {
             let _ = compensation.to_string();
         }
     }

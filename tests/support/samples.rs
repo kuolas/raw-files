@@ -28,10 +28,10 @@ use std::thread;
 
 use raw_files::{
     ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, BlackLevels,
-    Bracketing, Camera, CameraFile, CfaColor, ColorSpace, Contrast, DRangeOptimizer, Directory,
-    DistortionCorrection, DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType,
-    FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync, FluorescentLamp,
-    FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
+    Bracketing, Camera, CameraFile, CfaColor, ChromaticAberrationCorrection, ColorSpace, Contrast,
+    DRangeOptimizer, Directory, DistortionCorrection, DynamicRangeOptimization, ErrorKind,
+    ExposureProgram, FieldType, FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync,
+    FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
     HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
     ImageArea, IptcCore, JpegCompression, JpegQuality, LensCompensation, LensIdentifier, Make,
     MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Mosaic, Orientation, PictureControlValue,
@@ -1114,9 +1114,9 @@ pub struct SamplePlacedLayout {
 /// type, whether the process was custom, and the gain control; the maker's
 /// picture style ([`SamplePictureStyle`]); the dynamic range optimization;
 /// the high dynamic range setting ([`SampleHighDynamicRange`]); the high
-/// ISO, long exposure and multi-frame noise reductions; the vignetting and
-/// distortion corrections and the chromatic aberration compensation; and
-/// the scene ([`SampleScene`]).
+/// ISO, long exposure and multi-frame noise reductions; the vignetting,
+/// distortion and chromatic aberration corrections; and the scene
+/// ([`SampleScene`]).
 ///
 /// Every row writes every field, `None` included, one to a line, so that
 /// a value read later changes one line of a row.
@@ -1162,7 +1162,7 @@ pub struct SampleSettings {
     pub multi_frame_noise_reduction: Option<bool>,
     pub vignetting_correction: Option<VignettingCorrection>,
     pub distortion_correction: Option<DistortionCorrection>,
-    pub chromatic_aberration_compensation: Option<LensCompensation>,
+    pub chromatic_aberration_correction: Option<ChromaticAberrationCorrection>,
     pub diffraction_compensation: Option<bool>,
     pub scene: Option<SampleScene>,
 }
@@ -1239,6 +1239,14 @@ pub const fn distortion_compensation(
     compensation: LensCompensation,
 ) -> Option<DistortionCorrection> {
     Some(DistortionCorrection::Sony(compensation))
+}
+
+/// Sony's chromatic aberration compensation `compensation` as the chromatic
+/// aberration correction, for a row.
+pub const fn chromatic_aberration_compensation(
+    compensation: LensCompensation,
+) -> Option<ChromaticAberrationCorrection> {
+    Some(ChromaticAberrationCorrection::Sony(compensation))
 }
 
 /// The scene of a sample file, as the reader must give it ([`Scene`]):
@@ -2117,9 +2125,9 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         "{label}: distortion correction"
     );
     assert_eq!(
-        settings.chromatic_aberration_compensation(),
-        expected.chromatic_aberration_compensation,
-        "{label}: chromatic aberration compensation"
+        settings.chromatic_aberration_correction(),
+        expected.chromatic_aberration_correction,
+        "{label}: chromatic aberration correction"
     );
     assert_eq!(
         settings.diffraction_compensation(),

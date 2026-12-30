@@ -170,7 +170,7 @@ pub(super) fn camera_settings<R: Read + Seek>(
         // Only a maker's MakerNote records the lens corrections.
         vignetting_correction: None,
         distortion_correction: None,
-        chromatic_aberration_compensation: None,
+        chromatic_aberration_correction: None,
         // Only Nikon's menu block records it.
         diffraction_compensation: None,
         // Only a maker's MakerNote records the scene in the maker's own
