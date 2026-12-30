@@ -94,7 +94,10 @@ impl WhiteBalance {
     /// [`Underwater`](WhiteBalanceMode::Underwater), which Exif calls auto, or
     /// [`ColorTemperature`](WhiteBalanceMode::ColorTemperature); any other code
     /// gives way to Exif's mode. The Sony DSLR-A100 keeps its code where
-    /// raw-files does not read it, so its mode is Exif's. `None` when neither
+    /// raw-files does not read it, so its mode is Exif's.
+    /// Canon's MakerNote records a code too, and gives a mode by the same rule. Its
+    /// code for auto gives way to Exif's mode: compacts write it in scenes with a white
+    /// balance of their own, where Exif says manual. `None` when neither
     /// gives a mode: for a light no mode stands for, such as Exif's standard
     /// light D65, and when the camera records "unknown" or "other".
     #[must_use]
@@ -123,7 +126,10 @@ impl WhiteBalance {
     /// custom white balance's own under [`Custom`](WhiteBalanceMode::Custom),
     /// as the files checked show; the [`mode`](Self::mode) beside it says
     /// which. Under every other setting every Sony file checked records 0,
-    /// which gives `None`.
+    /// which gives `None`. On Canon, from its ProcessingInfo, it is the one the
+    /// photographer chose under a chosen color temperature. Canon bodies record a
+    /// number under every other setting too, which does not describe the light and
+    /// gives `None`.
     #[must_use]
     pub fn color_temperature(&self) -> Option<u32> {
         self.color_temperature
@@ -141,7 +147,8 @@ impl WhiteBalance {
     /// its sign points. Sony's records it along both axes, in whole steps,
     /// on every Sony body checked but the DSLR-A100, A200, A700 and A900,
     /// the SLT-A55V, the NEX-5, the DSC-F828 and the DSC-R1, which record
-    /// none and give `None`.
+    /// none and give `None`. Canon's, which calls it white balance correction, records
+    /// it along both axes, in whole steps, but on its oldest DSLRs and many compacts.
     #[must_use]
     pub fn fine_tune(&self) -> Option<WhiteBalanceFineTune> {
         self.fine_tune
@@ -154,8 +161,8 @@ impl WhiteBalance {
     /// WhiteBalance text: `PRESET1` is the slot NX Studio calls "d-1", and
     /// the D3X's `PRESET0` is slot 0. A bare `PRESET`, which most bodies
     /// write, gives the [`Custom`](WhiteBalanceMode::Custom) mode and no
-    /// slot. Only Nikon records it, so a file of any other maker gives
-    /// `None`.
+    /// slot. Read from Canon's too, for the custom white balances 1 and 2 of a
+    /// PowerShot. A file of any other maker gives `None`.
     ///
     /// # Examples
     ///
@@ -251,10 +258,11 @@ impl WhiteBalance {
 /// show each maker's signs: Nikon stores a shift towards green as
 /// positive, so its green to magenta value is negated; and Sony stores a
 /// shift towards amber as positive, so its amber to blue value is negated.
+/// Canon stores both of those as positive, so both its values are negated.
 ///
 /// The shifts are [`SignedRational`]s with the denominator the file
 /// recorded, and the numerator too but for that sign, so a Nikon shift in
-/// quarter steps stays, for example, `-24/4`; Sony records whole steps,
+/// quarter steps stays, for example, `-24/4`; Sony and Canon record whole steps,
 /// each read over 1, such as `-3/1`. How large a step is, no documentation
 /// checked says. A recorded zero shift is a real setting, not an unknown
 /// one.

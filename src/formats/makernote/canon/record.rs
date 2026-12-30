@@ -46,6 +46,13 @@ impl Record {
     pub(super) fn number(&self, place: usize) -> Option<u32> {
         self.0.get(place).copied()
     }
+
+    /// The number at `place` of a record of SHORTs, read as signed: the type says
+    /// unsigned, and Canon stores negative numbers in it. `None` past the record's end.
+    pub(super) fn signed_short(&self, place: usize) -> Option<i32> {
+        let number = u16::try_from(self.number(place)?).ok()?;
+        Some(i32::from(number.cast_signed()))
+    }
 }
 
 #[cfg(test)]

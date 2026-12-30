@@ -84,7 +84,8 @@ impl Stabilization {
     }
 
     /// The stabilization's mode, or `None` when none is recorded: when it
-    /// is off, or the file records no mode, as every Sony file does.
+    /// is off, or the file records no mode, as every Sony file does, or records one
+    /// that no variant names, as a Canon file may.
     #[must_use]
     pub fn mode(&self) -> Option<StabilizationMode> {
         self.mode

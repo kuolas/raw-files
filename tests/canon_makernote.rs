@@ -8,12 +8,25 @@
 
 mod support;
 
-use raw_files::{CameraFile, Directory, Format, Lens, LensIdentifier, Metadata, Value};
+use raw_files::{
+    AfFineTune, Bracketing, CameraFile, CameraSettings, ColorSpace, Directory, Flash, FlashControl,
+    FlashMode, FlashSource, FocusAreaMode, FocusMode, Format, Lens, LensIdentifier, Metadata,
+    ReleaseMode, Shutter, SignedRational, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune,
+    WhiteBalanceMode,
+};
 use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, older, rf};
 use support::canon_files::{converted_dng, in_every_file, merged_dng};
 use support::dng::converted_file;
 use support::fraction;
 use support::tiff_builder::{Order, TiffBuilder};
+
+/// A signed fraction, as a test expects it.
+fn signed_fraction(numerator: i32, denominator: i32) -> SignedRational {
+    SignedRational {
+        numerator,
+        denominator,
+    }
+}
 
 /// The lens of 24 to 105 mm that both notes describe, with its name and number.
 fn lens(name: &str, identifier: LensIdentifier) -> Lens {
@@ -22,6 +35,28 @@ fn lens(name: &str, identifier: LensIdentifier) -> Lens {
         .with_identifier(identifier)
         .with_min_focal_length(fraction(24, 1))
         .with_max_focal_length(fraction(105, 1))
+}
+
+/// The settings of `metadata` without the color space, which goes by the kind of file,
+/// and without what the raw data itself records.
+fn settings_of(metadata: &Metadata) -> CameraSettings {
+    let settings = metadata.camera_settings();
+    let mut expected =
+        CameraSettings::default().with_white_balance(settings.white_balance().clone());
+    macro_rules! copy {
+        ($($get:ident $set:ident),*) => {
+            $(if let Some(value) = settings.$get() { expected = expected.$set(value); })*
+        };
+    }
+    copy!(
+        flash with_flash, shutter with_shutter, image_area with_image_area,
+        focus_mode with_focus_mode, focus_area_mode with_focus_area_mode,
+        af_fine_tune with_af_fine_tune, stabilization with_stabilization,
+        release_mode with_release_mode, bracketing with_bracketing,
+        daylight_saving_time with_daylight_saving_time, auto_iso with_auto_iso,
+        jpeg_quality with_jpeg_quality, raw_image_size with_raw_image_size
+    );
+    expected
 }
 
 /// Checks the values of `note` in every file by `check`, and that every file has the
@@ -63,6 +98,18 @@ fn an_early_bodys_makernote_gives_the_same_in_every_file() {
         assert_eq!(metadata.lens(), &expected, "{name}");
         let shown = metadata.lens().display_name();
         assert_eq!(shown.as_deref(), Some("EF24-105mm f/4L IS USM"), "{name}");
+        let flash = Flash::fired()
+            .with_mode(FlashMode::Fill)
+            .with_source(FlashSource::BuiltIn)
+            .with_control(FlashControl::Ttl)
+            .with_compensation(signed_fraction(1, 3));
+        let expected = CameraSettings::default()
+            .with_white_balance(WhiteBalance::default().with_mode(WhiteBalanceMode::Daylight))
+            .with_focus_mode(FocusMode::Manual)
+            .with_release_mode(ReleaseMode::SelfTimer)
+            .with_bracketing(Bracketing::Exposure)
+            .with_flash(flash);
+        assert_eq!(settings_of(metadata), expected, "{name}");
     });
 }
 
@@ -74,7 +121,44 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
         let identifier = LensIdentifier::CanonRf(RF_NUMBER);
         let expected = lens("RF24-105mm F4 L IS USM", identifier);
         assert_eq!(metadata.lens(), &expected, "{name}");
+        let shift = WhiteBalanceFineTune::new(signed_fraction(9, 1), signed_fraction(-4, 1));
+        let white_balance = WhiteBalance::default()
+            .with_mode(WhiteBalanceMode::ColorTemperature)
+            .with_color_temperature(6000)
+            .with_fine_tune(shift);
+        let flash = Flash::fired()
+            .with_mode(FlashMode::Fill)
+            .with_source(FlashSource::External)
+            .with_control(FlashControl::Ttl)
+            .with_compensation(signed_fraction(-5, 3));
+        let expected = CameraSettings::default()
+            .with_white_balance(white_balance)
+            .with_shutter(Shutter::Electronic)
+            .with_focus_mode(FocusMode::Continuous)
+            .with_focus_area_mode(FocusAreaMode::Auto)
+            .with_af_fine_tune(AfFineTune::on().with_value(2))
+            .with_stabilization(Stabilization::on())
+            .with_release_mode(ReleaseMode::Continuous)
+            .with_bracketing(Bracketing::Off)
+            .with_daylight_saving_time(true)
+            .with_flash(flash);
+        assert_eq!(settings_of(metadata), expected, "{name}");
     });
+}
+
+/// Whether the MakerNote names the color space goes by the kind of file.
+#[test]
+fn the_color_space_goes_by_the_kind_of_file() {
+    let raw = Some(ColorSpace::AdobeRgb);
+    // As in `in_every_file`: a JPEG, a TIFF picture, two DNG files and a CR3.
+    let expected = [None, None, raw, raw, raw];
+    let files = in_every_file(rf);
+    for ((name, bytes), expected) in files.iter().zip(expected) {
+        let file = CameraFile::from_bytes(bytes).unwrap();
+        let metadata = file.metadata();
+        let color_space = metadata.camera_settings().color_space();
+        assert_eq!(color_space, expected, "{name}");
+    }
 }
 
 #[test]

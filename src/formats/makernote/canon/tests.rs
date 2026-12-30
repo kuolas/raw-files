@@ -5,6 +5,8 @@ use super::*;
 use crate::canon_builder::{
     EF_NUMBER, Note, RF_NUMBER, SERIAL, older, record, rf, settings, structure,
 };
+use crate::metadata::camera_settings::image_area::ImageArea;
+use crate::metadata::camera_settings::image_quality::ColorSpace;
 use crate::metadata::lens::LensIdentifier;
 use crate::testing::fraction;
 use crate::tiff_builder::{IfdId, TiffBuilder};
@@ -16,7 +18,7 @@ fn added_to(standard: Metadata, note: impl FnOnce(&mut TiffBuilder, IfdId)) -> M
         metadata: standard,
         ..Standard::default()
     };
-    metadata(&mut src, &ifd, standard).unwrap()
+    metadata(&mut src, &ifd, standard, Picture::Raw).unwrap()
 }
 
 /// What it gives in a file whose standard tags record nothing.
@@ -58,9 +60,11 @@ fn what_the_standard_tags_give_stays() {
     standard.lens.recorded_model = Some("Exif's lens".to_owned());
     // One value of the range is enough: the four belong together.
     standard.lens.max_focal_length = Some(fraction(70, 1));
-    let mut expected = standard.clone();
-    expected.lens.identifier = Some(LensIdentifier::CanonEf(EF_NUMBER));
-    assert_eq!(added_to(standard, older), expected);
+    let mut expected = standard.lens.clone();
+    expected.identifier = Some(LensIdentifier::CanonEf(EF_NUMBER));
+    let added = added_to(standard.clone(), older);
+    assert_eq!(added.camera(), standard.camera());
+    assert_eq!(added.lens(), &expected);
 }
 
 /// The CameraSettings of [`older`] is taken out, or put out of place, and every
@@ -175,6 +179,58 @@ fn a_value_of_another_type_costs_itself_alone() {
         metadata.lens().identifier(),
         Some(LensIdentifier::CanonEf(EF_NUMBER))
     );
+}
+
+/// What `note` gives in a file of the kind `picture`, whose Exif tags leave the color
+/// space unnamed.
+fn in_a(picture: Picture, note: Note) -> Metadata {
+    let (mut src, ifd) = written(note);
+    let standard = Standard {
+        exif_is_uncalibrated: true,
+        ..Standard::default()
+    };
+    metadata(&mut src, &ifd, standard, picture).unwrap()
+}
+
+#[test]
+fn an_unnamed_color_space_depends_on_the_picture() {
+    let of = |picture| in_a(picture, rf).camera_settings().color_space();
+    assert_eq!(of(Picture::Raw), Some(ColorSpace::AdobeRgb));
+    assert_eq!(of(Picture::Converted), Some(ColorSpace::AdobeRgb));
+    assert_eq!(of(Picture::Rendered), None);
+}
+
+#[test]
+fn a_color_space_that_exif_names_stays() {
+    let of = |uncalibrated, named: Option<ColorSpace>| {
+        let (mut src, ifd) = written(rf);
+        let mut standard = Standard {
+            exif_is_uncalibrated: uncalibrated,
+            ..Standard::default()
+        };
+        standard.metadata.camera_settings.color_space = named;
+        let metadata = metadata(&mut src, &ifd, standard, Picture::Raw).unwrap();
+        metadata.camera_settings().color_space()
+    };
+    assert_eq!(of(true, None), Some(ColorSpace::AdobeRgb));
+    assert_eq!(of(true, Some(ColorSpace::Srgb)), Some(ColorSpace::Srgb));
+    // A ColorSpace of another code, or none.
+    assert_eq!(of(false, None), None);
+}
+
+#[test]
+fn a_crop_to_aps_c_names_the_image_area_whatever_the_picture() {
+    let cropped: Note = |tiff, ifd| {
+        older(tiff, ifd);
+        tiff.long(ifd, ASPECT_INFO, &[13, 6000, 4000, 0, 0]);
+    };
+    for picture in [Picture::Raw, Picture::Rendered, Picture::Converted] {
+        let metadata = in_a(picture, cropped);
+        let area = metadata.camera_settings().image_area();
+        assert_eq!(area, Some(ImageArea::ApsC), "{picture:?}");
+    }
+    let ratio = in_a(Picture::Raw, rf);
+    assert_eq!(ratio.camera_settings().image_area(), None);
 }
 
 /// The seeds of the `canon_makernote` fuzz target: each note as a CR3 holds it,

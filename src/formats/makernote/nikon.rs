@@ -614,6 +614,8 @@ fn metadata<R: Read + Seek>(
         raw_storage,
         // The raw data is read later, by its own decoder.
         raw_directories: _,
+        // Only Canon's reader asks for it.
+        exif_is_uncalibrated: _,
     } = standard;
     // None of the rules below is the short-header layout's.
     let Some(ifd) = makernote.tagged() else {

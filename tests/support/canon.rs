@@ -5,7 +5,8 @@
 //! (`tests/support/canon_files.rs`).
 //!
 //! [`rf`] is laid out as a body with an RF lens writes one, and [`older`] as an
-//! early DSLR does. The names, the texts and the serial number are made up.
+//! early DSLR does. The names, the texts, the serial number and the settings are made
+//! up.
 
 use super::tiff_builder::{IfdId, Order, TiffBuilder};
 
@@ -14,11 +15,20 @@ pub type Note = fn(&mut TiffBuilder, IfdId);
 
 /// The tags of the entries that the notes here hold.
 pub const CAMERA_SETTINGS: u16 = 0x0001;
+pub const SHOT_INFO: u16 = 0x0004;
 pub const OWNER_NAME: u16 = 0x0009;
 pub const SERIAL_NUMBER: u16 = 0x000C;
 pub const SERIAL_NUMBER_FORMAT: u16 = 0x0015;
+pub const AF_INFO_2: u16 = 0x0026;
+pub const TIME_INFO: u16 = 0x0035;
+pub const AF_INFO_3: u16 = 0x003C;
 pub const FILE_INFO: u16 = 0x0093;
 pub const LENS_MODEL: u16 = 0x0095;
+pub const ASPECT_INFO: u16 = 0x009A;
+pub const PROCESSING_INFO: u16 = 0x00A0;
+pub const COLOR_SPACE: u16 = 0x00B4;
+pub const AF_MICRO_ADJ: u16 = 0x4013;
+pub const FOCUS_BRACKETING_INFO: u16 = 0x4053;
 
 /// The number of the RF lens of [`rf`].
 pub const RF_NUMBER: u16 = 303;
@@ -40,6 +50,19 @@ pub fn record(count: usize, numbers: &[(usize, u16)]) -> Vec<u16> {
     record
 }
 
+/// `record` with `numbers`, each at its place.
+pub fn with(mut record: Vec<u16>, numbers: &[(usize, u16)]) -> Vec<u16> {
+    for &(place, number) in numbers {
+        record[place] = number;
+    }
+    record
+}
+
+/// `number` as Canon stores a negative one in a SHORT.
+pub const fn signed(number: i16) -> u16 {
+    number.cast_unsigned()
+}
+
 /// `text`, filled with NULs up to `len` bytes less the one the builder adds, as
 /// Canon fills its texts.
 pub fn padded(text: &str, len: usize) -> String {
@@ -55,20 +78,52 @@ pub fn settings(count: usize, lens: u16, units: u16) -> Vec<u16> {
     )
 }
 
+/// The part that [`rf`]'s aspect ratio of 1:1 keeps of the picture of 6000 by 4000
+/// pixels that a built CR3 says it holds: its corner and its size.
+pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
+
 /// The MakerNote of a body with an RF lens: no serial number and no name of an
-/// owner, and entries out of the order of their tags.
+/// owner, and entries out of the order of their tags. The camera was set to:
+///
+/// - continuous drive, AI Servo AF in live view and the whole area;
+/// - a color temperature of 6000 K, corrected by 9 steps to blue and 4 to green;
+/// - the electronic shutter, stabilization, Adobe RGB, and no bracketing;
+/// - a flash unit with E-TTL, at -1 2/3 EV;
+/// - AF Microadjustment by lens, by +2, daylight saving time, and a ratio of 1:1.
 pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
+    let camera = with(
+        settings(73, 61182, 1),
+        &[(5, 8), (7, 257), (29, 0x4008), (34, 257)],
+    );
+    let [left, top, width, height] = SQUARE;
+    let processing = record(19, &[(9, 6000), (12, signed(-9)), (13, 4)]);
     tiff.unsorted(ifd)
-        .short(ifd, FILE_INFO, &record(91, &[(61, RF_NUMBER)]))
+        .short(ifd, FILE_INFO, &record(91, &[(23, 2), (61, RF_NUMBER)]))
+        .short(ifd, SHOT_INFO, &record(34, &[(7, 9), (15, signed(-52))]))
+        .short(ifd, PROCESSING_INFO, &processing)
+        .short(ifd, AF_INFO_2, &record(48, &[(1, 22)]))
+        .short(ifd, COLOR_SPACE, &[2])
+        .long(ifd, TIME_INFO, &[16, 60, 20, 60])
+        .long(ifd, AF_MICRO_ADJ, &[20, 2, 20, 10, u32::MAX])
+        .long(ifd, FOCUS_BRACKETING_INFO, &[36, 0, 0, 0, 0, 0, 0, 0, 0])
+        .long(ifd, ASPECT_INFO, &[1, width, height, left, top])
         .ascii(ifd, OWNER_NAME, &padded("", 32))
-        .short(ifd, CAMERA_SETTINGS, &settings(73, 61182, 1))
+        .short(ifd, CAMERA_SETTINGS, &camera)
         .ascii(ifd, LENS_MODEL, &padded("RF24-105mm F4 L IS USM", 138));
 }
 
 /// The MakerNote of an early DSLR: the serial number and the owner's name are here
-/// alone, and there is no FileInfo.
+/// alone, and there is no FileInfo. The camera was set to a self-timer of ten seconds,
+/// manual focus, daylight and exposure bracketing, and fired its own flash at
+/// +1/3 EV. It records no stabilization.
 pub fn older(tiff: &mut TiffBuilder, ifd: IfdId) {
-    tiff.short(ifd, CAMERA_SETTINGS, &settings(46, EF_NUMBER, 1))
+    let camera = with(
+        settings(46, EF_NUMBER, 1),
+        &[(2, 100), (7, 3), (29, 0x2008), (34, signed(-1))],
+    );
+    let shot = record(34, &[(7, 1), (15, 12), (16, signed(-1))]);
+    tiff.short(ifd, CAMERA_SETTINGS, &camera)
+        .short(ifd, SHOT_INFO, &shot)
         .ascii(ifd, OWNER_NAME, &padded("Claude Monet", 32))
         .long(ifd, SERIAL_NUMBER, &[SERIAL])
         .long(ifd, SERIAL_NUMBER_FORMAT, &[0xA000_0000])
