@@ -646,6 +646,21 @@ impl SettingsTally {
                     .map(|step| step.to_string()),
             ),
             ("hdr_pq", settings.hdr_pq().map(|on| on.to_string())),
+            ("clarity", settings.clarity().map(|level| level.to_string())),
+            (
+                "dual_pixel_raw",
+                settings.dual_pixel_raw().map(|on| on.to_string()),
+            ),
+            (
+                "anti_flicker_shooting",
+                settings.anti_flicker_shooting().map(|on| on.to_string()),
+            ),
+            (
+                "multiple_exposure",
+                settings
+                    .multiple_exposure()
+                    .map(|merged| merged.is_on().to_string()),
+            ),
             (
                 "digital_lens_optimizer",
                 settings

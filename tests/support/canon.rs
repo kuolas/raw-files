@@ -31,6 +31,7 @@ pub const AF_MICRO_ADJ: u16 = 0x4013;
 pub const USER_PICTURE_STYLES: u16 = 0x4008;
 pub const VIGNETTING_CORR_2: u16 = 0x4016;
 pub const LIGHTING_OPT: u16 = 0x4018;
+pub const MULTI_EXP: u16 = 0x4021;
 pub const HDR_INFO: u16 = 0x4025;
 pub const FOCUS_BRACKETING_INFO: u16 = 0x4053;
 
@@ -110,17 +111,21 @@ pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
 ///   no HDR Mode;
 /// - the corrections of peripheral illumination and chromatic aberration, which were
 ///   made, that of distortion, which was not, and the Digital Lens Optimizer;
+/// - Dual Pixel RAW, anti-flicker shooting, nine exposures merged by their average, a
+///   Clarity of -1, and the scene food;
 /// - high ISO noise reduction high, and long exposure noise reduction auto.
 pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
     let camera = with(
         settings(73, 61182, 1),
         &[
             (5, 8),
+            (11, 68),
             (7, 257),
             (13, signed(-1)),
             (14, 2),
             (29, 0x4008),
             (34, 257),
+            (51, signed(-1)),
             (52, 1),
         ],
     );
@@ -143,7 +148,13 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
             FILE_INFO,
             &record(
                 91,
-                &[(14, signed(-1)), (15, signed(-1)), (23, 2), (61, RF_NUMBER)],
+                &[
+                    (14, signed(-1)),
+                    (15, signed(-1)),
+                    (23, 2),
+                    (32, 1),
+                    (61, RF_NUMBER),
+                ],
             ),
         )
         .short(ifd, SHOT_INFO, &record(34, &[(7, 9), (15, signed(-52))]))
@@ -156,9 +167,10 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
         .long(
             ifd,
             LIGHTING_OPT,
-            &long_record(14, &[(2, 2), (3, 1), (4, 1), (5, 2), (10, 1)]),
+            &long_record(14, &[(2, 2), (3, 1), (4, 1), (5, 2), (10, 1), (11, 1)]),
         )
         .long(ifd, VIGNETTING_CORR_2, &long_record(10, &[(5, 1), (6, 1)]))
+        .long(ifd, MULTI_EXP, &long_record(5, &[(1, 1), (2, 1), (3, 9)]))
         .long(ifd, HDR_INFO, &long_record(9, &[]))
         .long(ifd, FOCUS_BRACKETING_INFO, &[36, 0, 0, 0, 0, 0, 0, 0, 0])
         .long(ifd, ASPECT_INFO, &[1, width, height, left, top])
@@ -174,7 +186,7 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
 pub fn older(tiff: &mut TiffBuilder, ifd: IfdId) {
     let camera = with(
         settings(46, EF_NUMBER, 1),
-        &[(2, 100), (7, 3), (29, 0x2008), (34, signed(-1))],
+        &[(2, 100), (7, 3), (11, 1), (29, 0x2008), (34, signed(-1))],
     );
     let shot = record(34, &[(7, 1), (15, 12), (16, signed(-1))]);
     tiff.short(ifd, CAMERA_SETTINGS, &camera)

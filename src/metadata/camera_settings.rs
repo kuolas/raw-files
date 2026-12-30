@@ -20,7 +20,7 @@
 //! them for a file. [`WhiteBalance`],
 //! [`WhiteBalanceFineTune`](crate::WhiteBalanceFineTune), [`Flash`],
 //! [`AfFineTune`], [`Stabilization`], [`Hdr`](crate::Hdr),
-//! [`AutoHdr`](crate::AutoHdr) and
+//! [`AutoHdr`](crate::AutoHdr), [`MultipleExposure`] and
 //! [`CanonPictureStyle`](crate::CanonPictureStyle) hold the settings made of several parts; each
 //! enum, such as [`ExposureProgram`], names one setting's choices in words that
 //! fit any maker, with a [`name`](ExposureProgram::name) to show. Some
@@ -47,9 +47,10 @@
 //! [`ChromaticAberrationCorrection`] Sony's chromatic aberration compensation
 //! or Canon's chromatic aberration correction, each of Sony's a
 //! [`LensCompensation`](crate::LensCompensation) and each of Canon's a
-//! [`LensAberrationCorrection`](crate::LensAberrationCorrection); and [`Scene`] holds
-//! Nikon's scene mode, its own text, or Sony's
-//! [`SceneSelection`](crate::SceneSelection).
+//! [`LensAberrationCorrection`](crate::LensAberrationCorrection); and [`Scene`]
+//! holds Nikon's scene mode, its own text, Sony's
+//! [`SceneSelection`](crate::SceneSelection) or Canon's
+//! [`SpecialSceneMode`](crate::SpecialSceneMode).
 //!
 //! Every value is optional. A file may not record it, or may record it in
 //! a way that cannot be read, such as a code no variant names; either way
@@ -112,6 +113,8 @@
 //!     Highlight tone priority, HDR Mode and HDR shooting (PQ);
 //!   - the corrections of the lens's peripheral illumination, distortion and
 //!     chromatic aberration, and the Digital Lens Optimizer;
+//!   - Clarity, Dual Pixel RAW, anti-flicker shooting, multiple exposure, and the
+//!     special scene mode;
 //!   - the high ISO and long exposure noise reductions;
 //!   - in a raw file, Adobe RGB, where the Exif tags leave the color space unnamed.
 //!
@@ -133,10 +136,11 @@
 //! - the JPEG compression: it is a setting of Nikon's alone;
 //! - the diffraction compensation: Sony records no such setting.
 //!
-//! On Canon files, the raw image size, auto ISO, the exposure fine-tuning, the JPEG
-//! quality, and the picture style and what follows it in the list above are `None`:
+//! On Canon files, the raw image size, auto ISO and the JPEG quality are `None`:
 //! raw-files does not read them yet
-//! ([#420](https://github.com/kuolas/raw-files/issues/420)).
+//! ([#445](https://github.com/kuolas/raw-files/issues/445)). So is the exposure
+//! fine-tuning, which is among Canon's custom functions, and what is a setting of
+//! another maker alone.
 //!
 //! A program that uses raw-files can build these values for its own
 //! tests, without a camera file: [`CameraSettings`], [`WhiteBalance`],
@@ -145,15 +149,15 @@
 //! [`CreativeLook`](crate::CreativeLook) through their `with_…` methods, and a
 //! [`WhiteBalanceFineTune`](crate::WhiteBalanceFineTune), a [`Flash`], an
 //! [`AfFineTune`], a [`Stabilization`], an [`Hdr`](crate::Hdr), an
-//! [`AutoHdr`](crate::AutoHdr), a [`CanonHdrMode`](crate::CanonHdrMode) and a
-//! [`CanonPictureStyle`](crate::CanonPictureStyle) through their constructors. [`CameraSettings`]'s
+//! [`AutoHdr`](crate::AutoHdr), a [`CanonHdrMode`](crate::CanonHdrMode), a
+//! [`MultipleExposure`] and a [`CanonPictureStyle`](crate::CanonPictureStyle) through their constructors. [`CameraSettings`]'s
 //! docs show how.
 //!
 //! Each kind of setting has a file of its own in this module's folder, with
 //! its types: [`dynamic_range_optimization`], [`exif_processing`],
 //! [`exposure_control`], [`flash`], [`focusing`], [`high_dynamic_range`],
 //! [`image_area`], [`image_quality`], [`lens_corrections`],
-//! [`noise_reduction`], [`picture_style`], [`scene`], [`shutter_release`],
+//! [`multiple_exposure`], [`noise_reduction`], [`picture_style`], [`scene`], [`shutter_release`],
 //! [`stabilization`] and [`white_balance`].
 
 pub(crate) mod dynamic_range_optimization;
@@ -165,6 +169,7 @@ pub(crate) mod high_dynamic_range;
 pub(crate) mod image_area;
 pub(crate) mod image_quality;
 pub(crate) mod lens_corrections;
+pub(crate) mod multiple_exposure;
 pub(crate) mod noise_reduction;
 pub(crate) mod picture_style;
 pub(crate) mod scene;
@@ -185,6 +190,7 @@ use image_quality::{ColorSpace, JpegCompression, JpegQuality, RawCompression, Ra
 use lens_corrections::{
     ChromaticAberrationCorrection, DigitalLensOptimizer, DistortionCorrection, VignettingCorrection,
 };
+use multiple_exposure::MultipleExposure;
 use noise_reduction::{HighIsoNoiseReduction, LongExposureNoiseReduction};
 use picture_style::PictureStyle;
 use scene::Scene;
@@ -208,6 +214,7 @@ use crate::rational::SignedRational;
 /// | The metering mode | [`metering_mode`](Self::metering_mode) | [`MeteringMode`] |
 /// | The flash: whether it fired, and how | [`flash`](Self::flash) | [`Flash`] |
 /// | The shutter used, such as electronic | [`shutter`](Self::shutter) | [`Shutter`] |
+/// | Canon's anti-flicker shooting | [`anti_flicker_shooting`](Self::anti_flicker_shooting) | `bool` |
 /// | Sony's electronic front curtain setting | [`electronic_front_curtain_setting`](Self::electronic_front_curtain_setting) | `bool` |
 /// | The image area, such as full frame or an APS-C crop | [`image_area`](Self::image_area) | [`ImageArea`] |
 /// | Sony's APS-C capture setting | [`aps_c_capture_setting`](Self::aps_c_capture_setting) | [`ApsCCapture`] |
@@ -221,9 +228,11 @@ use crate::rational::SignedRational;
 /// | The fine-tuning of the metering, in EV | [`exposure_fine_tune`](Self::exposure_fine_tune) | [`SignedRational`] |
 /// | The release mode, such as continuous | [`release_mode`](Self::release_mode) | [`ReleaseMode`] |
 /// | Bracketing | [`bracketing`](Self::bracketing) | [`Bracketing`] |
+/// | Canon's multiple exposure | [`multiple_exposure`](Self::multiple_exposure) | [`MultipleExposure`] |
 /// | Daylight saving time on the camera's clock | [`daylight_saving_time`](Self::daylight_saving_time) | `bool` |
 /// | The bits of each raw sample | [`raw_bit_depth`](Self::raw_bit_depth) | `u32` |
 /// | How the raw data is compressed | [`raw_compression`](Self::raw_compression) | [`RawCompression`] |
+/// | Canon's Dual Pixel RAW | [`dual_pixel_raw`](Self::dual_pixel_raw) | `bool` |
 /// | The JPEG's quality step | [`jpeg_quality`](Self::jpeg_quality) | [`JpegQuality`] |
 /// | Nikon's JPEG compression, for an even size or the best quality | [`jpeg_compression`](Self::jpeg_compression) | [`JpegCompression`] |
 /// | The direction of the contrast processing | [`contrast`](Self::contrast) | [`Contrast`] |
@@ -233,6 +242,7 @@ use crate::rational::SignedRational;
 /// | Whether the picture was processed in a custom way | [`custom_rendered`](Self::custom_rendered) | `bool` |
 /// | The gain adjustment | [`gain_control`](Self::gain_control) | [`GainControl`] |
 /// | The maker's picture style, such as a Picture Control | [`picture_style`](Self::picture_style) | [`PictureStyle`] |
+/// | Canon's Clarity | [`clarity`](Self::clarity) | `i32` |
 /// | The dynamic range optimization, such as Active D-Lighting | [`dynamic_range_optimization`](Self::dynamic_range_optimization) | [`DynamicRangeOptimization`] |
 /// | Canon's Highlight tone priority | [`highlight_tone_priority`](Self::highlight_tone_priority) | [`HighlightTonePriority`] |
 /// | The high dynamic range setting | [`high_dynamic_range`](Self::high_dynamic_range) | [`HighDynamicRange`] |
@@ -283,10 +293,9 @@ use crate::rational::SignedRational;
 ///
 /// Canon's MakerNote gives the white balance, the shutter used, the focus mode, the
 /// AF-area mode, AF fine-tune, the stabilization, the release mode, bracketing,
-/// daylight saving time, the parts of the flash, the image area of a crop to APS-C, and
-/// a raw file's Adobe RGB. raw-files does not read more of it yet
-/// ([#420](https://github.com/kuolas/raw-files/issues/420)). Each getter says where its
-/// value comes from.
+/// daylight saving time, the parts of the flash, the image area of a crop to APS-C,
+/// a raw file's Adobe RGB, and how the camera processed the picture, with the settings
+/// that Canon alone has. Each getter says where its value comes from.
 ///
 /// `CameraSettings::default()` is the empty record, with every value
 /// `None` and an empty [`WhiteBalance`]. A caller's tests start from it and
@@ -358,6 +367,7 @@ pub struct CameraSettings {
     pub(crate) metering_mode: Option<MeteringMode>,
     pub(crate) flash: Option<Flash>,
     pub(crate) shutter: Option<Shutter>,
+    pub(crate) anti_flicker_shooting: Option<bool>,
     pub(crate) electronic_front_curtain_setting: Option<bool>,
     pub(crate) image_area: Option<ImageArea>,
     pub(crate) aps_c_capture_setting: Option<ApsCCapture>,
@@ -371,9 +381,11 @@ pub struct CameraSettings {
     pub(crate) exposure_fine_tune: Option<SignedRational>,
     pub(crate) release_mode: Option<ReleaseMode>,
     pub(crate) bracketing: Option<Bracketing>,
+    pub(crate) multiple_exposure: Option<MultipleExposure>,
     pub(crate) daylight_saving_time: Option<bool>,
     pub(crate) raw_bit_depth: Option<u32>,
     pub(crate) raw_compression: Option<RawCompression>,
+    pub(crate) dual_pixel_raw: Option<bool>,
     pub(crate) jpeg_quality: Option<JpegQuality>,
     pub(crate) jpeg_compression: Option<JpegCompression>,
     pub(crate) contrast: Option<Contrast>,
@@ -383,6 +395,7 @@ pub struct CameraSettings {
     pub(crate) custom_rendered: Option<bool>,
     pub(crate) gain_control: Option<GainControl>,
     pub(crate) picture_style: Option<PictureStyle>,
+    pub(crate) clarity: Option<i32>,
     pub(crate) dynamic_range_optimization: Option<DynamicRangeOptimization>,
     pub(crate) highlight_tone_priority: Option<HighlightTonePriority>,
     pub(crate) high_dynamic_range: Option<HighDynamicRange>,
@@ -485,6 +498,24 @@ impl CameraSettings {
     #[must_use]
     pub fn shutter(&self) -> Option<Shutter> {
         self.shutter
+    }
+
+    /// Whether Canon's anti-flicker shooting was on: `Some(true)` when the
+    /// camera was set to time the shutter by the flicker of the light, as
+    /// that of fluorescent lamps, so that pictures of a burst have the
+    /// same brightness and color.
+    ///
+    /// Read from Canon's MakerNote, from FileInfo (0x0093), number 32, in
+    /// a raw file and a JPEG alike: 0 off and 1 on.
+    ///
+    /// `None` when the file does not record it, as those of older bodies
+    /// and of every other maker, or the number is any other.
+    ///
+    /// What files record is in the [CR3
+    /// notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#10-the-settings).
+    #[must_use]
+    pub fn anti_flicker_shooting(&self) -> Option<bool> {
+        self.anti_flicker_shooting
     }
 
     /// Whether Sony's electronic front curtain setting was on: `Some(true)`
@@ -1100,6 +1131,26 @@ impl CameraSettings {
         self.bracketing
     }
 
+    /// Canon's multiple exposure ([`MultipleExposure`]): whether the
+    /// camera merged several exposures into this picture, with how it did
+    /// and how many there were.
+    ///
+    /// Read from Canon's MakerNote, from MultiExp (0x4021), in a raw file
+    /// and a JPEG alike. Its number 1 is 0 off, and 1 and 2 on, which the
+    /// documentation tells apart as on and on for RAW. Where it is on,
+    /// number 2 is the [`control`](MultipleExposure::control) and number 3
+    /// the [`exposure_count`](MultipleExposure::exposure_count).
+    ///
+    /// `None` when the file does not record it, as those of many bodies
+    /// and of every other maker, or number 1 is any other.
+    ///
+    /// What files record is in the [CR3
+    /// notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
+    #[must_use]
+    pub fn multiple_exposure(&self) -> Option<MultipleExposure> {
+        self.multiple_exposure
+    }
+
     /// Whether daylight saving time was on in the camera's clock:
     /// `Some(true)` when on, `Some(false)` when off.
     ///
@@ -1254,6 +1305,24 @@ impl CameraSettings {
     #[must_use]
     pub fn raw_compression(&self) -> Option<RawCompression> {
         self.raw_compression
+    }
+
+    /// Whether Canon's Dual Pixel RAW was on: `Some(true)` when the raw
+    /// file has a second raw image from one half of each pixel, for
+    /// Canon's software to correct the focus or the viewpoint by a little.
+    ///
+    /// Read from Canon's MakerNote, from LightingOpt (0x4018), number 11,
+    /// in a raw file and a JPEG alike: 0 off and 1 on. It is on in the 16
+    /// public CR3 files that have such an image, and in no other CR3 file.
+    ///
+    /// `None` when the file does not record it, as those of older bodies
+    /// and of every other maker, or the number is any other.
+    ///
+    /// What files record is in the [CR3
+    /// notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
+    #[must_use]
+    pub fn dual_pixel_raw(&self) -> Option<bool> {
+        self.dual_pixel_raw
     }
 
     /// The quality step of the JPEG the camera wrote, such as
@@ -1647,6 +1716,27 @@ impl CameraSettings {
     #[must_use]
     pub fn picture_style(&self) -> Option<&PictureStyle> {
         self.picture_style.as_ref()
+    }
+
+    /// Canon's Clarity, a setting of its own beside the Picture Style,
+    /// from -4 to 4: how much contrast the camera gave the edges in the
+    /// picture, softer below 0 and sharper above. A Nikon file's clarity
+    /// is a part of its Picture Control,
+    /// [`PictureControl::clarity`](crate::PictureControl::clarity).
+    ///
+    /// Read from Canon's MakerNote, from CameraSettings (0x0001), number
+    /// 51, on the 13 models whose manual has the setting, from the EOS-1D
+    /// X Mark III on. Every measured file of them holds 0. Two PowerShots hold
+    /// 1, and the guide of one has no such setting.
+    ///
+    /// `None` when the model is another, so for every other maker, or the
+    /// file marks it not recorded.
+    ///
+    /// What files record is in the [CR3
+    /// notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
+    #[must_use]
+    pub fn clarity(&self) -> Option<i32> {
+        self.clarity
     }
 
     /// How the camera optimized the picture's dynamic range, keeping
@@ -2279,7 +2369,8 @@ impl CameraSettings {
 
     /// The scene the photographer set the camera for, or its auto mode,
     /// under its maker's own name: Nikon's scene mode, the camera's own
-    /// text, or Sony's [`SceneSelection`](crate::SceneSelection) ([`Scene`]).
+    /// text, Sony's [`SceneSelection`](crate::SceneSelection) or Canon's
+    /// [`SpecialSceneMode`](crate::SpecialSceneMode) ([`Scene`]).
     /// Exif's [`scene_capture_type`](Self::scene_capture_type) is a value of
     /// its own.
     ///
@@ -2301,24 +2392,34 @@ impl CameraSettings {
     ///   portrait and 5 sports action, and the auto modes, 16 Intelligent
     ///   Auto, 22 Auto+ and 24 Superior Auto.
     ///   [`SceneSelection`](crate::SceneSelection) lists them all.
+    /// - Canon's special scene mode from CameraSettings (0x0001), number 11,
+    ///   which the documentation calls EasyMode, by the list the
+    ///   documentation gives, read whole, since files hold part of it: the
+    ///   scenes, such as 2 landscape and 68 food, and the auto modes, such
+    ///   as 0 full auto and 59 Scene Intelligent Auto.
+    ///   [`SpecialSceneMode`](crate::SpecialSceneMode) lists them all.
     ///
     /// `None` when:
     ///
     /// - the file records none, as every file of another maker does, and
     ///   every file of the D300S measured;
     /// - Nikon's text is blank, as it is under the program, priority and
-    ///   manual modes, and Sony's code is 0, which the documentation calls
-    ///   "Standard" and the files hold under those modes;
+    ///   manual modes, Sony's code is 0, which the documentation calls
+    ///   "Standard", and Canon's is 1, its "Manual", both of which the files
+    ///   hold under those modes;
     /// - Nikon's text is not ASCII, or is longer than 255 bytes; a 0x00AB
     ///   that gives none does not give way to 0x008F;
     /// - Sony's code is one its list lacks, such as 10, or 65535, which the
     ///   documentation calls "n/a";
-    /// - Sony's tag is not one LONG.
+    /// - Sony's tag is not one LONG;
+    /// - Canon's code is one its list lacks.
     ///
     /// What files record is in the NEF notes on
-    /// [the scene mode](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing)
-    /// and the ARW notes on
-    /// [the scene](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing).
+    /// [the scene mode](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing),
+    /// the ARW notes on
+    /// [the scene](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing)
+    /// and the CR3 notes on
+    /// [the scene modes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#the-scene-modes).
     ///
     /// # Examples
     ///
@@ -2386,6 +2487,15 @@ impl CameraSettings {
     #[must_use]
     pub fn with_shutter(mut self, shutter: Shutter) -> Self {
         self.shutter = Some(shutter);
+        self
+    }
+
+    /// Sets whether Canon's anti-flicker shooting was on, in place of any
+    /// value set before;
+    /// [`anti_flicker_shooting`](Self::anti_flicker_shooting) reads it.
+    #[must_use]
+    pub fn with_anti_flicker_shooting(mut self, on: bool) -> Self {
+        self.anti_flicker_shooting = Some(on);
         self
     }
 
@@ -2495,6 +2605,14 @@ impl CameraSettings {
         self
     }
 
+    /// Sets the multiple exposure, in place of any value set before;
+    /// [`multiple_exposure`](Self::multiple_exposure) reads it.
+    #[must_use]
+    pub fn with_multiple_exposure(mut self, exposure: MultipleExposure) -> Self {
+        self.multiple_exposure = Some(exposure);
+        self
+    }
+
     /// Sets whether daylight saving time was on, in place of any value set
     /// before; [`daylight_saving_time`](Self::daylight_saving_time) reads
     /// it.
@@ -2517,6 +2635,14 @@ impl CameraSettings {
     #[must_use]
     pub fn with_raw_compression(mut self, compression: RawCompression) -> Self {
         self.raw_compression = Some(compression);
+        self
+    }
+
+    /// Sets whether Canon's Dual Pixel RAW was on, in place of any value
+    /// set before; [`dual_pixel_raw`](Self::dual_pixel_raw) reads it.
+    #[must_use]
+    pub fn with_dual_pixel_raw(mut self, on: bool) -> Self {
+        self.dual_pixel_raw = Some(on);
         self
     }
 
@@ -2591,6 +2717,14 @@ impl CameraSettings {
     #[must_use]
     pub fn with_picture_style(mut self, style: PictureStyle) -> Self {
         self.picture_style = Some(style);
+        self
+    }
+
+    /// Sets Canon's Clarity, in place of any value set before;
+    /// [`clarity`](Self::clarity) reads it.
+    #[must_use]
+    pub fn with_clarity(mut self, level: i32) -> Self {
+        self.clarity = Some(level);
         self
     }
 

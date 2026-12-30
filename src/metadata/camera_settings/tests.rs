@@ -34,6 +34,7 @@ fn full_settings() -> CameraSettings {
             compensation: Some(signed_fraction(-2, 6)),
         }),
         shutter: Some(Shutter::ElectronicFrontCurtain),
+        anti_flicker_shooting: Some(true),
         electronic_front_curtain_setting: Some(true),
         image_area: Some(ImageArea::FullFrame),
         aps_c_capture_setting: Some(ApsCCapture::On),
@@ -54,9 +55,11 @@ fn full_settings() -> CameraSettings {
         exposure_fine_tune: Some(signed_fraction(-3, 6)),
         release_mode: Some(ReleaseMode::Continuous),
         bracketing: Some(Bracketing::Exposure),
+        multiple_exposure: Some(MultipleExposure::on()),
         daylight_saving_time: Some(true),
         raw_bit_depth: Some(14),
         raw_compression: Some(RawCompression::Lossless),
+        dual_pixel_raw: Some(true),
         jpeg_quality: Some(JpegQuality::Fine),
         jpeg_compression: Some(JpegCompression::OptimalQuality),
         contrast: Some(Contrast::Hard),
@@ -66,6 +69,7 @@ fn full_settings() -> CameraSettings {
         custom_rendered: Some(true),
         gain_control: Some(GainControl::HighGainUp),
         picture_style: Some(PictureStyle::Nikon(full_control())),
+        clarity: Some(-2),
         dynamic_range_optimization: Some(DynamicRangeOptimization::Nikon(ActiveDLighting::High)),
         highlight_tone_priority: Some(HighlightTonePriority::Enhanced),
         high_dynamic_range: Some(HighDynamicRange::Nikon(full_hdr())),
@@ -94,6 +98,7 @@ fn the_empty_record_has_no_value() {
     assert_eq!(settings.metering_mode(), None);
     assert_eq!(settings.flash(), None);
     assert_eq!(settings.shutter(), None);
+    assert_eq!(settings.anti_flicker_shooting(), None);
     assert_eq!(settings.electronic_front_curtain_setting(), None);
     assert_eq!(settings.image_area(), None);
     assert_eq!(settings.raw_image_size(), None);
@@ -106,9 +111,11 @@ fn the_empty_record_has_no_value() {
     assert_eq!(settings.exposure_fine_tune(), None);
     assert_eq!(settings.release_mode(), None);
     assert_eq!(settings.bracketing(), None);
+    assert_eq!(settings.multiple_exposure(), None);
     assert_eq!(settings.daylight_saving_time(), None);
     assert_eq!(settings.raw_bit_depth(), None);
     assert_eq!(settings.raw_compression(), None);
+    assert_eq!(settings.dual_pixel_raw(), None);
     assert_eq!(settings.jpeg_quality(), None);
     assert_eq!(settings.jpeg_compression(), None);
     assert_eq!(settings.contrast(), None);
@@ -118,6 +125,7 @@ fn the_empty_record_has_no_value() {
     assert_eq!(settings.custom_rendered(), None);
     assert_eq!(settings.gain_control(), None);
     assert_eq!(settings.picture_style(), None);
+    assert_eq!(settings.clarity(), None);
     assert_eq!(settings.dynamic_range_optimization(), None);
     assert_eq!(settings.highlight_tone_priority(), None);
     assert_eq!(settings.high_dynamic_range(), None);
@@ -165,6 +173,7 @@ fn getters_return_what_was_set() {
     assert_eq!(flash.sync(), Some(FlashSync::Slow));
     assert_eq!(flash.compensation(), Some(signed_fraction(-2, 6)));
     assert_eq!(settings.shutter(), Some(Shutter::ElectronicFrontCurtain));
+    assert_eq!(settings.anti_flicker_shooting(), Some(true));
     assert_eq!(settings.electronic_front_curtain_setting(), Some(true));
     assert_eq!(settings.image_area(), Some(ImageArea::FullFrame));
     assert_eq!(settings.raw_image_size(), Some(RawImageSize::Large));
@@ -190,9 +199,11 @@ fn getters_return_what_was_set() {
     assert_eq!(settings.exposure_fine_tune(), Some(signed_fraction(-3, 6)));
     assert_eq!(settings.release_mode(), Some(ReleaseMode::Continuous));
     assert_eq!(settings.bracketing(), Some(Bracketing::Exposure));
+    assert_eq!(settings.multiple_exposure(), Some(MultipleExposure::on()));
     assert_eq!(settings.daylight_saving_time(), Some(true));
     assert_eq!(settings.raw_bit_depth(), Some(14));
     assert_eq!(settings.raw_compression(), Some(RawCompression::Lossless));
+    assert_eq!(settings.dual_pixel_raw(), Some(true));
     assert_eq!(settings.jpeg_quality(), Some(JpegQuality::Fine));
     assert_eq!(
         settings.jpeg_compression(),
@@ -211,6 +222,7 @@ fn getters_return_what_was_set() {
         settings.picture_style(),
         Some(&PictureStyle::Nikon(full_control()))
     );
+    assert_eq!(settings.clarity(), Some(-2));
     assert_eq!(
         settings.dynamic_range_optimization(),
         Some(DynamicRangeOptimization::Nikon(ActiveDLighting::High))
@@ -317,6 +329,13 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                 },
             ),
             (
+                start.clone().with_anti_flicker_shooting(false),
+                CameraSettings {
+                    anti_flicker_shooting: Some(false),
+                    ..start.clone()
+                },
+            ),
+            (
                 start.clone().with_electronic_front_curtain_setting(false),
                 CameraSettings {
                     electronic_front_curtain_setting: Some(false),
@@ -415,6 +434,15 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                 },
             ),
             (
+                start
+                    .clone()
+                    .with_multiple_exposure(MultipleExposure::off()),
+                CameraSettings {
+                    multiple_exposure: Some(MultipleExposure::off()),
+                    ..start.clone()
+                },
+            ),
+            (
                 start.clone().with_daylight_saving_time(false),
                 CameraSettings {
                     daylight_saving_time: Some(false),
@@ -434,6 +462,13 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                     .with_raw_compression(RawCompression::HighEfficiency),
                 CameraSettings {
                     raw_compression: Some(RawCompression::HighEfficiency),
+                    ..start.clone()
+                },
+            ),
+            (
+                start.clone().with_dual_pixel_raw(false),
+                CameraSettings {
+                    dual_pixel_raw: Some(false),
                     ..start.clone()
                 },
             ),
@@ -503,6 +538,13 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                     .with_picture_style(PictureControl::default().into()),
                 CameraSettings {
                     picture_style: Some(PictureStyle::Nikon(PictureControl::default())),
+                    ..start.clone()
+                },
+            ),
+            (
+                start.clone().with_clarity(3),
+                CameraSettings {
+                    clarity: Some(3),
                     ..start.clone()
                 },
             ),
@@ -655,6 +697,7 @@ fn every_builder_in_a_chain_equals_the_value_built_field_by_field() {
                 .with_compensation(signed_fraction(-2, 6)),
         )
         .with_shutter(Shutter::ElectronicFrontCurtain)
+        .with_anti_flicker_shooting(true)
         .with_electronic_front_curtain_setting(true)
         .with_image_area(ImageArea::FullFrame)
         .with_aps_c_capture_setting(ApsCCapture::On)
@@ -668,9 +711,11 @@ fn every_builder_in_a_chain_equals_the_value_built_field_by_field() {
         .with_exposure_fine_tune(signed_fraction(-3, 6))
         .with_release_mode(ReleaseMode::Continuous)
         .with_bracketing(Bracketing::Exposure)
+        .with_multiple_exposure(MultipleExposure::on())
         .with_daylight_saving_time(true)
         .with_raw_bit_depth(14)
         .with_raw_compression(RawCompression::Lossless)
+        .with_dual_pixel_raw(true)
         .with_jpeg_quality(JpegQuality::Fine)
         .with_jpeg_compression(JpegCompression::OptimalQuality)
         .with_contrast(Contrast::Hard)
@@ -697,6 +742,7 @@ fn every_builder_in_a_chain_equals_the_value_built_field_by_field() {
                 .with_toning(PictureControlToning::Sepia)
                 .with_toning_saturation(steps(5, 4)),
         ))
+        .with_clarity(-2)
         .with_dynamic_range_optimization(DynamicRangeOptimization::from(ActiveDLighting::High))
         .with_highlight_tone_priority(HighlightTonePriority::Enhanced)
         .with_high_dynamic_range(HighDynamicRange::from(
@@ -731,6 +777,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_metering_mode(MeteringMode::Average)
         .with_flash(Flash::not_fired())
         .with_shutter(Shutter::Mechanical)
+        .with_anti_flicker_shooting(false)
         .with_electronic_front_curtain_setting(false)
         .with_image_area(ImageArea::Crop2_7x)
         .with_aps_c_capture_setting(ApsCCapture::Off)
@@ -744,9 +791,11 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_exposure_fine_tune(signed_fraction(1, 6))
         .with_release_mode(ReleaseMode::SelfTimer)
         .with_bracketing(Bracketing::DynamicRange)
+        .with_multiple_exposure(MultipleExposure::off())
         .with_daylight_saving_time(false)
         .with_raw_bit_depth(12)
         .with_raw_compression(RawCompression::Lossy)
+        .with_dual_pixel_raw(false)
         .with_jpeg_quality(JpegQuality::Light)
         .with_jpeg_compression(JpegCompression::SizePriority)
         .with_contrast(Contrast::Soft)
@@ -756,6 +805,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_custom_rendered(false)
         .with_gain_control(GainControl::LowGainDown)
         .with_picture_style(PictureControl::default().with_name("FLAT").into())
+        .with_clarity(3)
         .with_dynamic_range_optimization(ActiveDLighting::Low.into())
         .with_highlight_tone_priority(HighlightTonePriority::On)
         .with_high_dynamic_range(Hdr::off().into())
@@ -778,6 +828,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_metering_mode(MeteringMode::MultiSegment)
         .with_flash(full.flash.unwrap())
         .with_shutter(Shutter::ElectronicFrontCurtain)
+        .with_anti_flicker_shooting(true)
         .with_electronic_front_curtain_setting(true)
         .with_image_area(ImageArea::FullFrame)
         .with_aps_c_capture_setting(ApsCCapture::On)
@@ -791,9 +842,11 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_exposure_fine_tune(signed_fraction(-3, 6))
         .with_release_mode(ReleaseMode::Continuous)
         .with_bracketing(Bracketing::Exposure)
+        .with_multiple_exposure(MultipleExposure::on())
         .with_daylight_saving_time(true)
         .with_raw_bit_depth(14)
         .with_raw_compression(RawCompression::Lossless)
+        .with_dual_pixel_raw(true)
         .with_jpeg_quality(JpegQuality::Fine)
         .with_jpeg_compression(JpegCompression::OptimalQuality)
         .with_contrast(Contrast::Hard)
@@ -803,6 +856,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_custom_rendered(true)
         .with_gain_control(GainControl::HighGainUp)
         .with_picture_style(full_control().into())
+        .with_clarity(-2)
         .with_dynamic_range_optimization(ActiveDLighting::High.into())
         .with_highlight_tone_priority(HighlightTonePriority::Enhanced)
         .with_high_dynamic_range(full_hdr().into())

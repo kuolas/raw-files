@@ -77,8 +77,8 @@ pub enum Format {
     /// exposure, the camera's settings, the lens, the software and the
     /// orientation; from a Nikon, a Sony or a Canon camera, also what its
     /// MakerNote records, as in a NEF, an ARW or a CR3: what the Exif segment
-    /// lacks. On a Nikon and a Sony file, the camera settings are among it, and the
-    /// white balance setting, finer than the Exif segment's. Its image size is the size of the picture, and
+    /// lacks. The camera settings are among it, and the white balance setting, finer
+    /// than the Exif segment's. Its image size is the size of the picture, and
     /// it has no raw size.
     ///
     /// Its focus point comes from the MakerNote of a Nikon camera, placed
@@ -181,9 +181,9 @@ pub enum Format {
     /// It gives the entries of its four directories: IFD0, the Exif and the GPS
     /// IFD, and Canon's MakerNote. Its metadata is what the standard tags of the
     /// first three record, its XMP packet, the size and the compression of its
-    /// raw data, and the lens's identifier, from the MakerNote. The other values of
-    /// the MakerNote, such as the focus points and the picture style, are not read
-    /// into it.
+    /// raw data, and, from the MakerNote, the lens's identifier, how the camera was
+    /// set and how it processed the picture. The camera's state and the focus points
+    /// are not read from the MakerNote.
     ///
     /// Its raw data is in a compression of Canon's own, CRX, which raw-files does
     /// not decode.

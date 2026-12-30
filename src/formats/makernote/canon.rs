@@ -110,8 +110,8 @@ const TIME_INFO: u16 = 0x0035;
 const AF_INFO_3: u16 = 0x003C;
 
 /// The Canon MakerNote tag of the record of the file (FileInfo): SHORTs, 14 to
-/// 91 of them. It has the number of an RF lens, the shutter and the white balance
-/// bracketing.
+/// 91 of them. It has the number of an RF lens, the shutter, the white balance
+/// bracketing and anti-flicker shooting.
 const FILE_INFO: u16 = 0x0093;
 
 /// The Canon MakerNote tag that records the lens's model (LensModel): ASCII
@@ -143,9 +143,12 @@ const VIGNETTING_CORR_2: u16 = 0x4016;
 
 /// The Canon MakerNote tag of the record of the light and the noise (LightingOpt):
 /// LONGs, 3 to 16 of them. EOS bodies write it since the 7D. It has the Auto Lighting
-/// Optimizer, Highlight tone priority, the noise reductions and the Digital Lens
-/// Optimizer.
+/// Optimizer, Highlight tone priority, the noise reductions, the Digital Lens
+/// Optimizer and Dual Pixel RAW.
 const LIGHTING_OPT: u16 = 0x4018;
+
+/// The Canon MakerNote tag of the multiple exposure (MultiExp): five LONGs.
+const MULTI_EXP: u16 = 0x4021;
 
 /// The Canon MakerNote tag of HDR Mode (HDRInfo): LONGs, 9 to 12 of them.
 const HDR_INFO: u16 = 0x4025;
@@ -187,6 +190,7 @@ mod rules {
     pub(super) const AF_MICRO_ADJ: Rule<Vec<u32>> = Rule::new(super::AF_MICRO_ADJ, LONG);
     pub(super) const VIGNETTING_CORR_2: Rule<Vec<u32>> = Rule::new(super::VIGNETTING_CORR_2, LONG);
     pub(super) const LIGHTING_OPT: Rule<Vec<u32>> = Rule::new(super::LIGHTING_OPT, LONG);
+    pub(super) const MULTI_EXP: Rule<Vec<u32>> = Rule::new(super::MULTI_EXP, LONG);
     pub(super) const HDR_INFO: Rule<Vec<u32>> = Rule::new(super::HDR_INFO, LONG);
     pub(super) const FOCUS_BRACKETING_INFO: Rule<Vec<u32>> =
         Rule::new(super::FOCUS_BRACKETING_INFO, LONG);
@@ -276,6 +280,7 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         metadata.camera_settings,
         &settings,
         file_info.as_ref(),
+        metadata.camera.recorded_model.as_deref(),
     )?;
     if let Some(info) = ifd.get(src, rules::ASPECT_INFO)? {
         metadata.camera_settings.image_area = aspect::image_area(info);

@@ -514,7 +514,7 @@ block records is read where the files check it, as
   | `vignetting_correction` | Vignette control | Shading compensation | Peripheral illumination correction |
   | `distortion_correction` | Auto distortion control | Distortion compensation | Distortion correction |
   | `chromatic_aberration_correction` | | Chromatic aberration compensation | Chromatic aberration correction |
-  | `scene` | Scene mode | Scene Selection | Special scene modes |
+  | `scene` | Scene mode | Scene Selection | Special scene mode |
 
   Canon's words are those of its manual of the EOS R6 Mark II. A value gets its
   Canon variant once the format notes say where files record the setting.
@@ -540,7 +540,8 @@ block records is read where the files check it, as
     of Active D-Lighting is our reading of the makers' manuals. No file says it.
 - **A plain getter where one maker alone has the setting**, such as Sony's
   multi-frame noise reduction and Canon's Highlight tone priority, HDR
-  shooting (PQ) and Digital Lens Optimizer.
+  shooting (PQ), Digital Lens Optimizer, Clarity, Dual Pixel RAW, anti-flicker
+  shooting and multiple exposure.
 - **One getter where the makers use the same words.** Nikon and Sony both call
   them High ISO NR and Long exposure NR. Canon's words are nearly the same: High
   ISO speed NR and Long exp. noise reduction. The makers' high ISO steps
@@ -553,8 +554,8 @@ block records is read where the files check it, as
   `STANDARD`, `Vivid`, or a name the photographer typed. raw-files
   reads nothing into it, so it keeps the plain word
   ([ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md)).
-  raw-files keeps no list of Picture Control, Creative Style or scene
-  names. Nikon's scene mode is a text given the same way.
+  raw-files keeps no list of Picture Control or Creative Style names.
+  Nikon's scene mode is a text given the same way.
 - **Nikon's Picture Control is read at every version the measured
   files hold**, by its exact version and length. Version 0100 has 58
   bytes, 0200 has 68, and 0300, 0301, 0302 and 0310 have 108. Each
@@ -635,7 +636,11 @@ block records is read where the files check it, as
 - **The scene** is Nikon's text, VariProgram or on the Coolpix bodies
   SceneMode, or Sony's 0xB023. A blank text gives `None`, and so does
   Sony's 0, which the files hold under the program, priority and manual
-  modes. The auto modes are kinds of the scene for Nikon and for Sony.
+  modes. The auto modes are kinds of the scene for every maker. Canon's is a code of
+  CameraSettings, by the documented list, with 1 as no scene. That list numbers three
+  modes twice, and each pair is one kind.
+- **Canon's Clarity is read by a list of models.** Two PowerShots hold a 1 there,
+  and the guide of one has no such setting. So a model gives a value only once its manual has been read.
 - **The color space** is Exif's whenever Exif records ColorSpace. 1 is
   sRGB, 65535 with InteropIndex `R03` is Adobe RGB, and any other 65535
   is none. So a program's "uncalibrated" is never overruled by a

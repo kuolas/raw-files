@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! How the camera processed the picture, as Canon's MakerNote records it.
+//! How the camera processed the picture, as Canon's MakerNote records it, with the
+//! settings that Canon alone has and the scene.
 //!
 //! The CR3 notes say where each value lies, which codes files hold and which of two
 //! records is read where both have a value
-//! (`docs/formats/cr3/makernote-and-metadata.md`, section 11). The codes and their
+//! (`docs/formats/cr3/makernote-and-metadata.md`, sections 10
+//! and 11). The codes and their
 //! names are ExifTool's, read in its published tag documentation, with Canon's own
 //! words where its manuals have others.
 //!
@@ -26,6 +28,9 @@ use crate::metadata::camera_settings::lens_corrections::{
     ChromaticAberrationCorrection, DigitalLensOptimizer, DistortionCorrection,
     LensAberrationCorrection, VignettingCorrection,
 };
+use crate::metadata::camera_settings::multiple_exposure::{
+    MultipleExposure, MultipleExposureControl,
+};
 use crate::metadata::camera_settings::noise_reduction::{
     HighIsoNoiseReduction, LongExposureNoiseReduction,
 };
@@ -33,15 +38,20 @@ use crate::metadata::camera_settings::picture_style::{
     CanonPictureStyle, CanonPictureStyleFilterEffect, CanonPictureStyleKind,
     CanonPictureStyleToningEffect, PictureStyle,
 };
+use crate::metadata::camera_settings::scene::{Scene, SpecialSceneMode};
 
 /// The places in CameraSettings that this file reads.
 mod camera_settings_places {
+    /// The special scene mode, or the auto mode.
+    pub(super) const SCENE_MODE: usize = 11;
     /// The contrast of the Picture Style.
     pub(super) const CONTRAST: usize = 13;
     /// Its saturation.
     pub(super) const SATURATION: usize = 14;
     /// Its color tone.
     pub(super) const COLOR_TONE: usize = 42;
+    /// Clarity.
+    pub(super) const CLARITY: usize = 51;
     /// HDR shooting (PQ).
     pub(super) const HDR_PQ: usize = 52;
 }
@@ -67,6 +77,8 @@ mod file_info_places {
     pub(super) const FILTER_EFFECT: usize = 14;
     /// Its toning effect.
     pub(super) const TONING_EFFECT: usize = 15;
+    /// Anti-flicker shooting.
+    pub(super) const ANTI_FLICKER: usize = 32;
 }
 
 /// The places in LightingOpt that this file reads.
@@ -81,6 +93,18 @@ mod lighting_places {
     pub(super) const HIGH_ISO_NOISE_REDUCTION: usize = 5;
     /// The Digital Lens Optimizer.
     pub(super) const DIGITAL_LENS_OPTIMIZER: usize = 10;
+    /// Dual Pixel RAW.
+    pub(super) const DUAL_PIXEL_RAW: usize = 11;
+}
+
+/// The places in MultiExp that this file reads.
+mod multiple_exposure_places {
+    /// Whether the picture was merged from several exposures.
+    pub(super) const MULTIPLE_EXPOSURE: usize = 1;
+    /// How they were merged.
+    pub(super) const CONTROL: usize = 2;
+    /// How many there were.
+    pub(super) const EXPOSURE_COUNT: usize = 3;
 }
 
 /// The places in VignettingCorr2 that this file reads. LightingOpt has the same
@@ -98,13 +122,36 @@ mod lens_correction_places {
 /// The place in HDRInfo of HDR Mode.
 const HDR_MODE: usize = 1;
 
+/// The models whose manual has Clarity, by the name their files record. Each file of them
+/// holds 0 for it.
+///
+/// Every other model gives none. Six more hold [`NO_VALUE`]. The PowerShot G5 X Mark II
+/// and G7 X Mark III hold 1 on every file, and the guide of the first has no such
+/// setting. So the number is no proof of the setting on a model not looked at.
+const MODELS_WITH_CLARITY: [&str; 13] = [
+    "Canon EOS-1D X Mark III",
+    "Canon EOS R3",
+    "Canon EOS R5",
+    "Canon EOS R5m2",
+    "Canon EOS R6",
+    "Canon EOS R6m2",
+    "Canon EOS R6 Mark III",
+    "Canon EOS R7",
+    "Canon EOS R8",
+    "Canon EOS R10",
+    "Canon EOS R50",
+    "Canon EOS R50 V",
+    "Canon PowerShot V1",
+];
+
 /// What CameraSettings holds for a value that the camera does not record, read as
 /// signed.
 const NO_VALUE: i32 = 32_767;
 
 /// `settings` with how the camera processed the picture, from what the MakerNote's
 /// directory `ifd` records. `camera_settings` and `file_info` are its records
-/// CameraSettings and FileInfo, which its caller has read. Each value is read by its own rule, so that a damaged one costs only itself:
+/// CameraSettings and FileInfo, which its caller has read, and `model` the camera's name
+/// as the file records it. Each value is read by its own rule, so that a damaged one costs only itself:
 ///
 /// - **the picture style** is the Picture Style that ProcessingInfo names, with the
 ///   values of four records ([`picture_style`]);
@@ -119,7 +166,12 @@ const NO_VALUE: i32 = 32_767;
 /// - **the high ISO noise reduction** is LightingOpt's ([`high_iso`]);
 /// - **the vignetting, distortion and chromatic aberration corrections** are those of
 ///   VignettingCorr2 ([`lens_correction`]);
-/// - **the Digital Lens Optimizer** is LightingOpt's ([`digital_lens_optimizer`]).
+/// - **the Digital Lens Optimizer** is LightingOpt's ([`digital_lens_optimizer`]);
+/// - **Clarity** is CameraSettings', on the [`MODELS_WITH_CLARITY`];
+/// - **Dual Pixel RAW** is LightingOpt's and **anti-flicker shooting** FileInfo's, each
+///   on or off ([`on_or_off`]);
+/// - **the multiple exposure** is MultiExp's ([`multiple_exposure`]);
+/// - **the scene** is the special scene mode of CameraSettings ([`special_scene_mode`]).
 ///
 /// # Errors
 ///
@@ -130,6 +182,7 @@ pub(super) fn processing<R: Read + Seek>(
     mut settings: CameraSettings,
     camera_settings: &Record,
     file_info: Option<&Record>,
+    model: Option<&str>,
 ) -> Result<CameraSettings> {
     let processing_info = Record::read(src, ifd, rules::PROCESSING_INFO)?;
     let user_styles = ifd.get(src, rules::USER_PICTURE_STYLES)?;
@@ -173,6 +226,18 @@ pub(super) fn processing<R: Read + Seek>(
     settings.chromatic_aberration_correction =
         correction(lens_correction_places::CHROMATIC_ABERRATION)
             .map(ChromaticAberrationCorrection::Canon);
+    settings.clarity = camera_settings
+        .signed_short(camera_settings_places::CLARITY)
+        .filter(|&level| level != NO_VALUE)
+        .filter(|_| model.is_some_and(|model| MODELS_WITH_CLARITY.contains(&model)));
+    settings.dual_pixel_raw = lighting(lighting_places::DUAL_PIXEL_RAW).and_then(on_or_off);
+    settings.anti_flicker_shooting = file_info(file_info_places::ANTI_FLICKER).and_then(on_or_off);
+    settings.multiple_exposure =
+        Record::read(src, ifd, rules::MULTI_EXP)?.and_then(|record| multiple_exposure(&record));
+    settings.scene = camera_settings
+        .number(camera_settings_places::SCENE_MODE)
+        .and_then(special_scene_mode)
+        .map(Scene::Canon);
     Ok(settings)
 }
 
@@ -403,6 +468,123 @@ fn digital_lens_optimizer(code: u32) -> Option<DigitalLensOptimizer> {
         0 => DigitalLensOptimizer::Off,
         1 => DigitalLensOptimizer::Standard,
         2 => DigitalLensOptimizer::High,
+        _ => return None,
+    })
+}
+
+/// The multiple exposure of the record MultiExp: off for 0, and on for 1, which two files
+/// hold, and 2, on for RAW, documented only. `None` for every other number.
+///
+/// Where it is on, the record says how the exposures were merged ([`exposure_control`])
+/// and how many there were.
+fn multiple_exposure(record: &Record) -> Option<MultipleExposure> {
+    match record.number(multiple_exposure_places::MULTIPLE_EXPOSURE)? {
+        0 => Some(MultipleExposure::off()),
+        1 | 2 => Some(MultipleExposure {
+            on: true,
+            control: record
+                .number(multiple_exposure_places::CONTROL)
+                .and_then(exposure_control),
+            exposure_count: record.number(multiple_exposure_places::EXPOSURE_COUNT),
+        }),
+        _ => None,
+    }
+}
+
+/// How the exposures were merged, as a `code` of MultiExp names it: 0
+/// [`Additive`](MultipleExposureControl::Additive) and 1
+/// [`Average`](MultipleExposureControl::Average), each on a file, and 2
+/// [`Bright`](MultipleExposureControl::Bright) and 3
+/// [`Dark`](MultipleExposureControl::Dark), documented only. `None` for every other code.
+fn exposure_control(code: u32) -> Option<MultipleExposureControl> {
+    Some(match code {
+        0 => MultipleExposureControl::Additive,
+        1 => MultipleExposureControl::Average,
+        2 => MultipleExposureControl::Bright,
+        3 => MultipleExposureControl::Dark,
+        _ => return None,
+    })
+}
+
+/// The special scene mode, or the auto mode, that a `code` of CameraSettings names. The
+/// notes say which codes files hold (section 10, The scene modes).
+///
+/// The documentation's Super Macro 2, Night 2 and Low Light 2 are the modes without the
+/// number. `None` for 1, which files hold under every mode that is no scene, and for
+/// every code that the list lacks.
+fn special_scene_mode(code: u32) -> Option<SpecialSceneMode> {
+    Some(match code {
+        0 => SpecialSceneMode::FullAuto,
+        2 => SpecialSceneMode::Landscape,
+        3 => SpecialSceneMode::FastShutter,
+        4 => SpecialSceneMode::SlowShutter,
+        5 | 258 => SpecialSceneMode::Night,
+        6 => SpecialSceneMode::GrayScale,
+        7 => SpecialSceneMode::Sepia,
+        8 => SpecialSceneMode::Portrait,
+        9 => SpecialSceneMode::Sports,
+        10 => SpecialSceneMode::Macro,
+        11 => SpecialSceneMode::BlackAndWhite,
+        12 => SpecialSceneMode::PanFocus,
+        13 => SpecialSceneMode::Vivid,
+        14 => SpecialSceneMode::Neutral,
+        15 => SpecialSceneMode::FlashOff,
+        16 => SpecialSceneMode::LongShutter,
+        17 | 29 => SpecialSceneMode::SuperMacro,
+        18 => SpecialSceneMode::Foliage,
+        19 => SpecialSceneMode::Indoor,
+        20 => SpecialSceneMode::Fireworks,
+        21 => SpecialSceneMode::Beach,
+        22 => SpecialSceneMode::Underwater,
+        23 => SpecialSceneMode::Snow,
+        24 => SpecialSceneMode::KidsAndPets,
+        25 => SpecialSceneMode::NightSnapshot,
+        26 => SpecialSceneMode::DigitalMacro,
+        27 => SpecialSceneMode::MyColors,
+        28 => SpecialSceneMode::MovieSnap,
+        30 => SpecialSceneMode::ColorAccent,
+        31 => SpecialSceneMode::ColorSwap,
+        32 => SpecialSceneMode::Aquarium,
+        33 => SpecialSceneMode::Iso3200,
+        34 => SpecialSceneMode::Iso6400,
+        35 => SpecialSceneMode::CreativeLightEffect,
+        36 => SpecialSceneMode::Easy,
+        37 => SpecialSceneMode::QuickShot,
+        38 => SpecialSceneMode::CreativeAuto,
+        39 => SpecialSceneMode::ZoomBlur,
+        40 | 265 => SpecialSceneMode::LowLight,
+        41 => SpecialSceneMode::Nostalgic,
+        42 => SpecialSceneMode::SuperVivid,
+        43 => SpecialSceneMode::PosterEffect,
+        44 => SpecialSceneMode::FaceSelfTimer,
+        45 => SpecialSceneMode::Smile,
+        46 => SpecialSceneMode::WinkSelfTimer,
+        47 => SpecialSceneMode::FishEyeEffect,
+        48 => SpecialSceneMode::MiniatureEffect,
+        49 => SpecialSceneMode::HighSpeedBurst,
+        50 => SpecialSceneMode::BestImageSelection,
+        51 => SpecialSceneMode::HighDynamicRange,
+        52 => SpecialSceneMode::HandheldNightScene,
+        53 => SpecialSceneMode::MovieDigest,
+        54 => SpecialSceneMode::LiveViewControl,
+        55 => SpecialSceneMode::Discreet,
+        56 => SpecialSceneMode::BlurReduction,
+        57 => SpecialSceneMode::Monochrome,
+        58 => SpecialSceneMode::ToyCameraEffect,
+        59 => SpecialSceneMode::SceneIntelligentAuto,
+        60 => SpecialSceneMode::HighSpeedBurstHq,
+        61 => SpecialSceneMode::SmoothSkin,
+        62 => SpecialSceneMode::SoftFocus,
+        68 => SpecialSceneMode::Food,
+        84 => SpecialSceneMode::HdrArtStandard,
+        85 => SpecialSceneMode::HdrArtVivid,
+        93 => SpecialSceneMode::HdrArtBold,
+        257 => SpecialSceneMode::Spotlight,
+        259 => SpecialSceneMode::NightPlus,
+        260 => SpecialSceneMode::SuperNight,
+        261 => SpecialSceneMode::Sunset,
+        263 => SpecialSceneMode::NightScene,
+        264 => SpecialSceneMode::Surface,
         _ => return None,
     })
 }

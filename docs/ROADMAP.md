@@ -70,9 +70,8 @@ What a viewer or a file renamer needs next to the preview, as
   cameras. A Canon CR3's comes from the standard tags, from its MakerNote, and from
   the box that describes its raw data.
 - **What is read of Canon's MakerNote.** The camera's serial number and owner, the
-  lens, and how the camera was set for the shot, on bodies of every generation. The
-  picture style and the settings of the camera's processing, the camera's state and the
-  focus points come next
+  lens, how the camera was set for the shot and how it processed the picture, on bodies of
+  every generation. The camera's state and the focus points come next
   ([#420](https://github.com/kuolas/raw-files/issues/420)).
 - **What it is checked on.** The files each format's notes list, such
   as the
@@ -147,26 +146,32 @@ a frame, observed on files, or documented only.
 Exif's contrast, saturation, sharpness, scene capture type, custom
 rendering and gain control are read for any maker, from Exif alone. The
 picture style is read from each maker's MakerNote: a `PictureStyle`
-holds Nikon's Picture Control in its `Nikon` variant, or Sony's Creative
-Style or Creative Look in its `Sony` one, with its values. So are five
-more values, each holding either maker's setting. A
-`DynamicRangeOptimization` holds Nikon's Active D-Lighting or Sony's
-D-Range Optimizer. A `HighDynamicRange` holds Nikon's HDR or Sony's Auto
-HDR. The noise reductions are read as well:
-the high ISO one, in one list of both makers' steps, the long exposure
-one, and Sony's multi-frame one. A `VignettingCorrection` holds Nikon's
-vignette control or Sony's shading compensation, and a
-`DistortionCorrection` Nikon's auto distortion control or Sony's
-distortion compensation. A `ChromaticAberrationCorrection` holds Sony's
-chromatic aberration compensation. A `Scene` holds Nikon's scene mode, as
-the camera writes it, or Sony's Scene Selection.
+holds Nikon's Picture Control in its `Nikon` variant, Sony's Creative
+Style or Creative Look in its `Sony` one, or Canon's Picture Style in its
+`Canon` one, with its values. So are six more values, each holding any
+maker's setting:
+
+| Value | Nikon | Sony | Canon |
+|---|---|---|---|
+| `DynamicRangeOptimization` | Active D-Lighting | D-Range Optimizer | Auto Lighting Optimizer |
+| `HighDynamicRange` | HDR | Auto HDR | HDR Mode |
+| `VignettingCorrection` | Vignette control | Shading compensation | Peripheral illumination correction |
+| `DistortionCorrection` | Auto distortion control | Distortion compensation | Distortion correction |
+| `ChromaticAberrationCorrection` | | Chromatic aberration compensation | Chromatic aberration correction |
+| `Scene` | Scene mode, as the camera writes it | Scene Selection | Special scene mode |
+
+The noise reductions are read as well: the high ISO one, in one list of
+every maker's steps, the long exposure one, and Sony's multi-frame one. The
+settings that Canon alone has, such as Highlight tone priority and Clarity,
+have getters of their own.
 
 Each of these settings keeps its maker's own name and kinds, as the
-picture style does. Where two makers each have a setting for one thing,
-one value holds either maker's, in the picture style's shape. The
+picture style does. Where several makers have a setting for one thing,
+one value holds any maker's, in the picture style's shape. The
 format notes say what each file records
 ([NEF](formats/nef/makernote-and-metadata.md#811-picture-style-and-processing),
 [ARW](formats/arw/makernote-and-metadata.md#911-picture-style-and-processing),
+[CR3](formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing),
 [JPEG](formats/jpeg/container-and-metadata.md#4-exif-the-app1-segment)).
 
 **What a photographer or a program adds** is read too: the rating,
@@ -378,7 +383,8 @@ raw-files opens six formats, and refuses any other file with the
   [format notes](formats/dng/README.md)).
 - **CR3**, the raw format of Canon's newer cameras: its previews, its standard
   metadata, its entries and the boxes it is built from. Of Canon's MakerNote, the
-  camera, the lens and the settings of the shot are read, and the rest comes next
+  camera, the lens, the settings of the shot and the picture's processing are read, and
+  the rest comes next
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
 

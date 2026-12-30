@@ -93,9 +93,9 @@ and which files give it.
   cameras are DNG files, whose raw data is not decoded.
 - **Canon CR3**: its previews, when they are JPEGs, its metadata, its
   entries, and the boxes it is built from. Of Canon's MakerNote it gives the camera,
-  the lens and how the camera was set for the shot. The picture style, the settings of
-  the camera's processing and the focus points are not read from it, and the raw data is
-  not decoded.
+  the lens, how the camera was set for the shot and how it processed the picture, such as
+  the Picture Style. The focus points are not read from it, and the raw data is not
+  decoded.
 
 Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is

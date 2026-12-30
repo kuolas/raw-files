@@ -13,8 +13,9 @@ use raw_files::{
     CanonPictureStyle, CanonPictureStyleKind, ColorSpace, DigitalLensOptimizer, Directory, Flash,
     FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode, Format, HighIsoNoiseReduction,
     HighlightTonePriority, Lens, LensAberrationCorrection, LensIdentifier,
-    LongExposureNoiseReduction, Metadata, ReleaseMode, Shutter, SignedRational, Stabilization,
-    Value, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
+    LongExposureNoiseReduction, Metadata, MultipleExposure, MultipleExposureControl, ReleaseMode,
+    Shutter, SignedRational, SpecialSceneMode, Stabilization, Value, WhiteBalance,
+    WhiteBalanceFineTune, WhiteBalanceMode,
 };
 use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, SQUARE, older, rf};
 use support::canon_files::{converted_dng, in_every_file, merged_dng};
@@ -61,6 +62,9 @@ fn settings_of(metadata: &Metadata) -> CameraSettings {
         highlight_tone_priority with_highlight_tone_priority,
         high_dynamic_range with_high_dynamic_range, hdr_pq with_hdr_pq,
         high_iso_noise_reduction with_high_iso_noise_reduction,
+        clarity with_clarity, dual_pixel_raw with_dual_pixel_raw,
+        anti_flicker_shooting with_anti_flicker_shooting,
+        multiple_exposure with_multiple_exposure,
         vignetting_correction with_vignetting_correction,
         distortion_correction with_distortion_correction,
         chromatic_aberration_correction with_chromatic_aberration_correction,
@@ -70,6 +74,9 @@ fn settings_of(metadata: &Metadata) -> CameraSettings {
     );
     if let Some(style) = settings.picture_style() {
         expected = expected.with_picture_style(style.clone());
+    }
+    if let Some(scene) = settings.scene() {
+        expected = expected.with_scene(scene.clone());
     }
     expected
 }
@@ -174,6 +181,15 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_distortion_correction(LensAberrationCorrection::Off.into())
             .with_chromatic_aberration_correction(LensAberrationCorrection::On.into())
             .with_digital_lens_optimizer(DigitalLensOptimizer::Standard)
+            .with_clarity(-1)
+            .with_dual_pixel_raw(true)
+            .with_anti_flicker_shooting(true)
+            .with_multiple_exposure(
+                MultipleExposure::on()
+                    .with_control(MultipleExposureControl::Average)
+                    .with_exposure_count(9),
+            )
+            .with_scene(SpecialSceneMode::Food.into())
             .with_high_iso_noise_reduction(HighIsoNoiseReduction::High)
             .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Auto)
             .with_flash(flash);

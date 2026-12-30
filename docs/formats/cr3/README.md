@@ -20,7 +20,8 @@ of a CR3.**
 - `CameraFile::raw_frames` lists the full-size raw image. Its raw data is refused
   by the name of its compression.
 
-raw-files reads the camera and the lens from Canon's MakerNote. Its other values are planned in
+raw-files reads the camera, the lens, the settings and the picture's processing from
+Canon's MakerNote. The camera's state and the focus are planned in
 [#420](https://github.com/kuolas/raw-files/issues/420). The code is written from
 these pages
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).

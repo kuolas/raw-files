@@ -749,6 +749,7 @@ pub use metadata::camera_settings::lens_corrections::{
     DistortionCorrection, LensAberrationCorrection, LensCompensation, VignetteControl,
     VignettingCorrection,
 };
+pub use metadata::camera_settings::multiple_exposure::{MultipleExposure, MultipleExposureControl};
 pub use metadata::camera_settings::noise_reduction::{
     HighIsoNoiseReduction, LongExposureNoiseReduction,
 };
@@ -758,7 +759,7 @@ pub use metadata::camera_settings::picture_style::{
     PictureControlAdjustment, PictureControlFilterEffect, PictureControlToning,
     PictureControlValue, PictureStyle, SonyPictureStyle,
 };
-pub use metadata::camera_settings::scene::{Scene, SceneSelection};
+pub use metadata::camera_settings::scene::{Scene, SceneSelection, SpecialSceneMode};
 pub use metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 pub use metadata::camera_settings::stabilization::{Stabilization, StabilizationMode};
 pub use metadata::camera_settings::white_balance::{
