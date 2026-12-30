@@ -9,8 +9,8 @@
 mod support;
 
 use raw_files::{
-    CameraFile, Directory, ErrorKind, FocusMode, Format, Limits, Metadata, Options, PictureStyle,
-    RawCompression, ReleaseMode, Size,
+    CameraFile, Directory, ErrorKind, FocusMode, Format, Limits, LongExposureNoiseReduction,
+    Metadata, Options, PictureStyle, RawCompression, ReleaseMode, Size,
 };
 use support::arw::arw4_file;
 use support::dng::{adobe_private_data, converted_file};
@@ -292,7 +292,10 @@ fn my_converted_sony_file_gives_its_makernotes_values() {
     assert!(settings.white_balance().fine_tune().is_some());
     // From values that their entries hold.
     assert_eq!(settings.focus_mode(), Some(FocusMode::Single));
-    assert_eq!(settings.long_exposure_noise_reduction(), Some(true));
+    assert_eq!(
+        settings.long_exposure_noise_reduction(),
+        Some(LongExposureNoiseReduction::On)
+    );
     assert_eq!(settings.release_mode(), Some(ReleaseMode::Single));
     // This body records no place it focused on.
     assert!(metadata.focus_points().is_none());

@@ -10,9 +10,9 @@ mod support;
 
 use raw_files::{
     AfFineTune, Bracketing, CameraFile, CameraSettings, ColorSpace, Directory, Flash, FlashControl,
-    FlashMode, FlashSource, FocusAreaMode, FocusMode, Format, Lens, LensIdentifier, Metadata,
-    ReleaseMode, Shutter, SignedRational, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune,
-    WhiteBalanceMode,
+    FlashMode, FlashSource, FocusAreaMode, FocusMode, Format, HighIsoNoiseReduction, Lens,
+    LensIdentifier, LongExposureNoiseReduction, Metadata, ReleaseMode, Shutter, SignedRational,
+    Stabilization, Value, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, SQUARE, older, rf};
 use support::canon_files::{converted_dng, in_every_file, merged_dng};
@@ -55,6 +55,8 @@ fn settings_of(metadata: &Metadata) -> CameraSettings {
         af_fine_tune with_af_fine_tune, stabilization with_stabilization,
         release_mode with_release_mode, bracketing with_bracketing,
         daylight_saving_time with_daylight_saving_time, auto_iso with_auto_iso,
+        high_iso_noise_reduction with_high_iso_noise_reduction,
+        long_exposure_noise_reduction with_long_exposure_noise_reduction,
         jpeg_quality with_jpeg_quality, raw_image_size with_raw_image_size
     );
     expected
@@ -143,6 +145,8 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_release_mode(ReleaseMode::Continuous)
             .with_bracketing(Bracketing::Off)
             .with_daylight_saving_time(true)
+            .with_high_iso_noise_reduction(HighIsoNoiseReduction::High)
+            .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Auto)
             .with_flash(flash);
         assert_eq!(settings_of(metadata), expected, "{name}");
     });

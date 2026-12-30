@@ -107,7 +107,9 @@ use crate::metadata::camera_settings::image_quality::{
 use crate::metadata::camera_settings::lens_corrections::{
     AutoDistortionControl, DistortionCorrection, VignetteControl, VignettingCorrection,
 };
-use crate::metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
+use crate::metadata::camera_settings::noise_reduction::{
+    HighIsoNoiseReduction, LongExposureNoiseReduction,
+};
 use crate::metadata::camera_settings::picture_style::PictureStyle;
 use crate::metadata::camera_settings::scene::Scene;
 use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
@@ -609,9 +611,9 @@ fn high_iso_noise_reduction(code: u32) -> Option<HighIsoNoiseReduction> {
     })
 }
 
-/// Whether the long exposure noise reduction was on, as a NoiseReduction
-/// `text`, as read, shows it, looked up whole: `FPNR`, which says the
-/// camera took a dark frame and subtracted it, gives `Some(true)`.
+/// The long exposure noise reduction, as a NoiseReduction `text`, as read,
+/// shows it, looked up whole: `FPNR`, which says the camera took a dark frame
+/// and subtracted it, gives [`On`](LongExposureNoiseReduction::On).
 ///
 /// The text says whether the reduction ran on the picture, not how the
 /// camera was set, as the files show: on my D3200 every exposure over 1 s
@@ -621,8 +623,8 @@ fn high_iso_noise_reduction(code: u32) -> Option<HighIsoNoiseReduction> {
 /// text. ExifTool's published documentation gives the tag as a string and
 /// lists no values; the D600's manual says the reduction runs at shutter
 /// speeds slower than 1 s.
-fn long_exposure_noise_reduction_of_text(text: &str) -> Option<bool> {
-    (text == "FPNR").then_some(true)
+fn long_exposure_noise_reduction_of_text(text: &str) -> Option<LongExposureNoiseReduction> {
+    (text == "FPNR").then_some(LongExposureNoiseReduction::On)
 }
 
 /// The vignette control step a VignetteControl `code` names, in the list

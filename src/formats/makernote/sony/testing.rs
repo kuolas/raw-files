@@ -27,6 +27,7 @@ use crate::metadata::camera_settings::focusing::{FocusAreaMode, FocusMode};
 use crate::metadata::camera_settings::high_dynamic_range::AutoHdr;
 use crate::metadata::camera_settings::image_quality::ColorSpace;
 use crate::metadata::camera_settings::lens_corrections::LensCompensation;
+use crate::metadata::camera_settings::noise_reduction::LongExposureNoiseReduction;
 use crate::metadata::camera_settings::picture_style::CreativeStyle;
 use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode};
 use crate::metadata::camera_settings::stabilization::Stabilization;
@@ -346,7 +347,7 @@ pub(super) fn with_settings_tags(settings: CameraSettings) -> CameraSettings {
         )
         .with_dynamic_range_optimization(DRangeOptimizer::Auto.into())
         .with_high_dynamic_range(AutoHdr::off().into())
-        .with_long_exposure_noise_reduction(true)
+        .with_long_exposure_noise_reduction(LongExposureNoiseReduction::On)
         .with_multi_frame_noise_reduction(false)
         .with_vignetting_correction(LensCompensation::Auto.into())
         .with_chromatic_aberration_correction(LensCompensation::Auto.into())

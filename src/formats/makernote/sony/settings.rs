@@ -33,7 +33,9 @@ use crate::metadata::camera_settings::image_quality::{JpegQuality, RawCompressio
 use crate::metadata::camera_settings::lens_corrections::{
     ChromaticAberrationCorrection, DistortionCorrection, LensCompensation, VignettingCorrection,
 };
-use crate::metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
+use crate::metadata::camera_settings::noise_reduction::{
+    HighIsoNoiseReduction, LongExposureNoiseReduction,
+};
 use crate::metadata::camera_settings::picture_style::{
     CreativeLook, CreativeStyle, PictureStyle, SonyPictureStyle,
 };
@@ -380,8 +382,8 @@ fn high_iso_noise_reduction(code: u32, picture: Picture) -> Option<HighIsoNoiseR
     })
 }
 
-/// Whether the long exposure noise reduction was on, as the low 16 bits
-/// of a LongExposureNoiseReduction `value` record it: 0 off and 1 on
+/// The long exposure noise reduction, on or off, as the low 16 bits of a
+/// LongExposureNoiseReduction `value` record it: 0 off and 1 on
 /// (ARW notes, section 9.11).
 ///
 /// ExifTool's published documentation names whole values: 0 "Off", 1 "On
@@ -391,10 +393,10 @@ fn high_iso_noise_reduction(code: u32, picture: Picture) -> Option<HighIsoNoiseR
 /// file whose high half says the dark frame was taken is an exposure of
 /// 1 s or longer. The high half is not read. `None` for any other low
 /// half, as in 0xFFFFFFFF, "n/a".
-fn long_exposure_noise_reduction(value: u32) -> Option<bool> {
+fn long_exposure_noise_reduction(value: u32) -> Option<LongExposureNoiseReduction> {
     match value & 0xFFFF {
-        0 => Some(false),
-        1 => Some(true),
+        0 => Some(LongExposureNoiseReduction::Off),
+        1 => Some(LongExposureNoiseReduction::On),
         _ => None,
     }
 }

@@ -431,8 +431,9 @@ result equals Exif's LensSpecification within half a millimeter on every file th
 has a range in both, 110 + 74. Four more CR2 files have no range in either. **[F]**
 
 **What raw-files reads of these.** It reads the settings of
-[section 10](#10-the-settings) too. The processing, the state and the focus of the later
-sections are not read yet
+[section 10](#10-the-settings) and the processing of
+[section 11](#11-the-picture-style-and-the-processing) too. The state and the focus of
+the later sections are not read yet
 ([#420](https://github.com/kuolas/raw-files/issues/420)).
 
 - **No value** where CameraSettings does not start with its length.
@@ -687,11 +688,20 @@ files. The tag is on 102 + 111 files. **[F]**
 MultiExp 2 says how the exposures were combined, and MultiExp 3 how many there were:
 2 and 9 on the two files. [3] **[S]** **[F]**
 
+**FileInfo 8 cannot say that the setting was off.** ExifTool's documentation says that
+the number is on some bodies how the camera was set, and on others what it did. [3]
+**[S]** All ten CR2 files with 3 or 4 were exposed for 1/50 s or less. **[F]** Canon's
+manual says that the camera reduces the noise of exposures of 1 s or longer. [9]
+**[P]** So the number is the setting on those eight bodies. No file tells which kind the
+other bodies are, and a 0 may say only that this picture was not reduced. **[I]**
+
 ExifTool's documentation says *Strong* for the code that Canon's menus call High. [3]
 **[S]**
 
 **LightingOpt starts with the EOS 7D.** [3] **[S]** In 22 of its CR2 files it has
-three numbers, and so ends after the Auto Lighting Optimizer. **[F]** Older bodies
+three numbers, and so ends after the Auto Lighting Optimizer. **[F]** 21 of the 24
+PowerShots among the CR2 files have no such record, though many are newer than the EOS
+7D. **[F]** Older bodies
 have some of these settings among the custom functions, which are
 [left out](#14-what-is-left-out). **[S]**
 
@@ -735,6 +745,12 @@ So a reader can take the three corrections from VignettingCorr2: on means that t
 picture was corrected, and off that it was not. It can take the optimizer from
 LightingOpt, the only place with its steps. Number 1 of LightingOpt has to be left
 alone. **[I]**
+
+### What raw-files reads of the processing
+
+- **The noise reductions** from LightingOpt. Where a body has no such record, or one that
+  ends before the number, the long exposure noise reduction is FileInfo 8, whose 0 gives
+  none.
 
 ## 12. The camera's state
 

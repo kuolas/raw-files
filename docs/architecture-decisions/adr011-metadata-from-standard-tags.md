@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 29, 2026-12-30
+- Revision: 30, 2026-12-30
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -595,11 +595,13 @@ block records is read where the files check it, as
   - The parts are read only where it is on.
   - Whether Sony's camera made the HDR image, the tag's second half, is
     not read.
-- **High ISO noise reduction** is Nikon's HighISONoiseReduction or
-  Sony's 0x2009. In a Sony raw file a 0 gives `None`. On the measured
+- **High ISO noise reduction** is Nikon's HighISONoiseReduction, Sony's
+  0x2009 or a number of Canon's LightingOpt. In a Sony raw file a 0 gives `None`. On the measured
   shots with both files, the raw file holds 0 where its JPEG holds the
   step.
-- **Long exposure noise reduction** is Sony's 0x2008, whose low half
+- **Long exposure noise reduction** is off, on or, on a Canon, auto. Canon's is in
+  LightingOpt, or in FileInfo on bodies that lack it there, whose 0 gives none, as Nikon's
+  `OFF` does. Sony's is 0x2008, whose low half
   is the setting. Whether the dark frame was taken, its high half, is
   not read. Nikon's NoiseReduction text says whether the reduction ran
   on the picture, not how the camera was set. So its `FPNR` gives on,
@@ -1192,7 +1194,8 @@ Rejected:
 - A body that records its menu settings in neither place, or at a
   firmware not measured, gives an empty list. A caller compares two
   files' settings by the value's name: the number is each place's own.
-- A Nikon file never says that long exposure noise reduction was off.
+- A Nikon file never says that long exposure noise reduction was off, nor does
+  that of a Canon body that records it in FileInfo.
   A Sony raw file never says that high ISO noise reduction was.
 - Some processing values stay `None`, each a named gap in the notes
   ([NEF notes §12.5](../formats/nef/makernote-and-metadata.md#125-what-the-view-leaves-out),

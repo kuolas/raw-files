@@ -69,7 +69,7 @@ fn full_settings() -> CameraSettings {
         dynamic_range_optimization: Some(DynamicRangeOptimization::Nikon(ActiveDLighting::High)),
         high_dynamic_range: Some(HighDynamicRange::Nikon(full_hdr())),
         high_iso_noise_reduction: Some(HighIsoNoiseReduction::MediumHigh),
-        long_exposure_noise_reduction: Some(true),
+        long_exposure_noise_reduction: Some(LongExposureNoiseReduction::On),
         multi_frame_noise_reduction: Some(false),
         vignetting_correction: Some(VignettingCorrection::Nikon(VignetteControl::Low)),
         distortion_correction: Some(DistortionCorrection::Nikon(
@@ -217,7 +217,10 @@ fn getters_return_what_was_set() {
         settings.high_iso_noise_reduction(),
         Some(HighIsoNoiseReduction::MediumHigh)
     );
-    assert_eq!(settings.long_exposure_noise_reduction(), Some(true));
+    assert_eq!(
+        settings.long_exposure_noise_reduction(),
+        Some(LongExposureNoiseReduction::On)
+    );
     assert_eq!(settings.multi_frame_noise_reduction(), Some(false));
     assert_eq!(
         settings.vignetting_correction(),
@@ -516,9 +519,11 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                 },
             ),
             (
-                start.clone().with_long_exposure_noise_reduction(false),
+                start
+                    .clone()
+                    .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Off),
                 CameraSettings {
-                    long_exposure_noise_reduction: Some(false),
+                    long_exposure_noise_reduction: Some(LongExposureNoiseReduction::Off),
                     ..start.clone()
                 },
             ),
@@ -663,7 +668,7 @@ fn every_builder_in_a_chain_equals_the_value_built_field_by_field() {
                 .with_smoothing(HdrSmoothing::High),
         ))
         .with_high_iso_noise_reduction(HighIsoNoiseReduction::MediumHigh)
-        .with_long_exposure_noise_reduction(true)
+        .with_long_exposure_noise_reduction(LongExposureNoiseReduction::On)
         .with_multi_frame_noise_reduction(false)
         .with_vignetting_correction(VignettingCorrection::from(VignetteControl::Low))
         .with_distortion_correction(DistortionCorrection::from(
@@ -711,7 +716,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_dynamic_range_optimization(ActiveDLighting::Low.into())
         .with_high_dynamic_range(Hdr::off().into())
         .with_high_iso_noise_reduction(HighIsoNoiseReduction::Off)
-        .with_long_exposure_noise_reduction(false)
+        .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Off)
         .with_multi_frame_noise_reduction(true)
         .with_vignetting_correction(VignetteControl::Normal.into())
         .with_distortion_correction(AutoDistortionControl::On.into())
@@ -755,7 +760,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_dynamic_range_optimization(ActiveDLighting::High.into())
         .with_high_dynamic_range(full_hdr().into())
         .with_high_iso_noise_reduction(HighIsoNoiseReduction::MediumHigh)
-        .with_long_exposure_noise_reduction(true)
+        .with_long_exposure_noise_reduction(LongExposureNoiseReduction::On)
         .with_multi_frame_noise_reduction(false)
         .with_vignetting_correction(VignetteControl::Low.into())
         .with_distortion_correction(AutoDistortionControl::OnUnderwater.into())

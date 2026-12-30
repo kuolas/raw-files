@@ -31,7 +31,7 @@
 //! The names of the tags and the meaning of the numbers are ExifTool's, read in its
 //! published tag documentation, and checked on the public files. The CR3 notes say
 //! what the files hold (`docs/formats/cr3/makernote-and-metadata.md`, sections 5
-//! to 10).
+//! to 11).
 //!
 //! The parts in files of their own, in this module's folder:
 //!
@@ -39,6 +39,7 @@
 //! - [`record`]: a record, checked by its length;
 //! - [`lens`]: the lens's identifier and its focal lengths;
 //! - [`settings`]: how the camera was set;
+//! - [`processing`]: how the camera processed the picture;
 //! - [`aspect`]: the camera's aspect ratio.
 //!
 //! [`MakerNote::lookup`]: super::Reader::lookup
@@ -47,6 +48,7 @@
 mod aspect;
 mod block;
 mod lens;
+mod processing;
 mod record;
 mod settings;
 #[cfg(test)]
@@ -131,6 +133,11 @@ const COLOR_SPACE: u16 = 0x00B4;
 /// The Canon MakerNote tag of AF Microadjustment (AFMicroAdj): 5 or 11 LONGs.
 const AF_MICRO_ADJ: u16 = 0x4013;
 
+/// The Canon MakerNote tag of the record of the light and the noise (LightingOpt):
+/// LONGs, 3 to 16 of them. EOS bodies write it since the 7D, and it has the noise
+/// reductions.
+const LIGHTING_OPT: u16 = 0x4018;
+
 /// The Canon MakerNote tag of focus bracketing (FocusBracketingInfo): nine LONGs. Only
 /// bodies that offer it write it.
 const FOCUS_BRACKETING_INFO: u16 = 0x4053;
@@ -164,6 +171,7 @@ mod rules {
     pub(super) const PROCESSING_INFO: Rule<Vec<u32>> = Rule::new(super::PROCESSING_INFO, SHORT);
     pub(super) const COLOR_SPACE: Held<[u32; 1]> = Held::new(super::COLOR_SPACE, SHORT);
     pub(super) const AF_MICRO_ADJ: Rule<Vec<u32>> = Rule::new(super::AF_MICRO_ADJ, LONG);
+    pub(super) const LIGHTING_OPT: Rule<Vec<u32>> = Rule::new(super::LIGHTING_OPT, LONG);
     pub(super) const FOCUS_BRACKETING_INFO: Rule<Vec<u32>> =
         Rule::new(super::FOCUS_BRACKETING_INFO, LONG);
     pub(super) const OWNER_NAME: Rule<Text> = Rule::new(super::OWNER_NAME, ASCII);
@@ -189,6 +197,7 @@ mod rules {
 ///   uncalibrated: a CR3 has no Interoperability IFD, and a CR2's has the index of
 ///   sRGB whatever the color space. In a picture file Exif's word stands, since a
 ///   program that changed the picture may have written it;
+/// - **how the camera processed the picture** ([`processing::processing`]);
 /// - **the image area**, which the crop to APS-C names ([`aspect::image_area`]);
 /// - **the crop of the aspect ratio** ([`aspect::crop`]), in a raw file alone. The
 ///   camera cuts a JPEG to the ratio itself, and a DNG's own tags say what a
@@ -245,6 +254,8 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         file_info.as_ref(),
         unnamed_color_space,
     )?;
+    metadata.camera_settings =
+        processing::processing(src, ifd, metadata.camera_settings, file_info.as_ref())?;
     if let Some(info) = ifd.get(src, rules::ASPECT_INFO)? {
         metadata.camera_settings.image_area = aspect::image_area(info);
         metadata.aspect_crop = metadata

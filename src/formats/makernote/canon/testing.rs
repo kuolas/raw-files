@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What the unit tests of more than one file of the Canon reader share: a
-//! MakerNote's directory read from memory, and a record of numbers.
+//! MakerNote's directory read from memory, a record of numbers, and the check of a list
+//! of codes.
 
 use super::record::Record;
 use super::rules;
@@ -38,4 +39,16 @@ pub(super) fn record_of(numbers: &[u16]) -> Option<Record> {
         tiff.short(ifd, super::CAMERA_SETTINGS, numbers);
     });
     Record::read(&mut src, &ifd, rules::CAMERA_SETTINGS).unwrap()
+}
+
+/// Checks that `read` gives the value beside each code, and `None` for every other of
+/// a SHORT's 65,536.
+pub(super) fn check_codes<T: PartialEq + std::fmt::Debug + Copy>(
+    read: impl Fn(u32) -> Option<T>,
+    named: &[(&[u32], T)],
+) {
+    for code in 0..=0xFFFF {
+        let expected = named.iter().find(|(codes, _)| codes.contains(&code));
+        assert_eq!(read(code), expected.map(|&(_, value)| value), "{code}");
+    }
 }

@@ -1095,11 +1095,11 @@ impl Tally {
         )?;
         writeln!(
             out,
-            "files with a high ISO noise reduction: {}, by step: {:?}; with a long exposure noise reduction: {}, of which on: {}; with a multi-frame noise reduction: {}, of which on: {}",
+            "files with a high ISO noise reduction: {}, by step: {:?}; with a long exposure noise reduction: {}, by choice: {:?}; with a multi-frame noise reduction: {}, of which on: {}",
             s.high_iso_noise_reduction,
             s.high_iso_noise_reductions,
             s.long_exposure_noise_reduction,
-            s.long_exposure_noise_reduction_on,
+            s.long_exposure_noise_reductions,
             s.multi_frame_noise_reduction,
             s.multi_frame_noise_reduction_on
         )?;

@@ -100,6 +100,7 @@
 //!     stabilization, without a mode, the release mode and bracketing;
 //!   - daylight saving time, the image area of a crop to APS-C, and the flash's
 //!     source, control, sync and compensation;
+//!   - the high ISO and long exposure noise reductions;
 //!   - in a raw file, Adobe RGB, where the Exif tags leave the color space unnamed.
 //!
 //! Where a Nikon MakerNote records its crop as "off", or holds no crop,
@@ -169,7 +170,7 @@ use high_dynamic_range::HighDynamicRange;
 use image_area::{ApsCCapture, ImageArea};
 use image_quality::{ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize};
 use lens_corrections::{ChromaticAberrationCorrection, DistortionCorrection, VignettingCorrection};
-use noise_reduction::HighIsoNoiseReduction;
+use noise_reduction::{HighIsoNoiseReduction, LongExposureNoiseReduction};
 use picture_style::PictureStyle;
 use scene::Scene;
 use shutter_release::{Bracketing, ReleaseMode, Shutter};
@@ -220,7 +221,7 @@ use crate::rational::SignedRational;
 /// | The dynamic range optimization, such as Active D-Lighting | [`dynamic_range_optimization`](Self::dynamic_range_optimization) | [`DynamicRangeOptimization`] |
 /// | The high dynamic range setting | [`high_dynamic_range`](Self::high_dynamic_range) | [`HighDynamicRange`] |
 /// | The high ISO noise reduction | [`high_iso_noise_reduction`](Self::high_iso_noise_reduction) | [`HighIsoNoiseReduction`] |
-/// | The long exposure noise reduction | [`long_exposure_noise_reduction`](Self::long_exposure_noise_reduction) | `bool` |
+/// | The long exposure noise reduction | [`long_exposure_noise_reduction`](Self::long_exposure_noise_reduction) | [`LongExposureNoiseReduction`] |
 /// | Sony's multi-frame noise reduction | [`multi_frame_noise_reduction`](Self::multi_frame_noise_reduction) | `bool` |
 /// | The vignetting correction | [`vignetting_correction`](Self::vignetting_correction) | [`VignettingCorrection`] |
 /// | The distortion correction | [`distortion_correction`](Self::distortion_correction) | [`DistortionCorrection`] |
@@ -259,7 +260,8 @@ use crate::rational::SignedRational;
 /// capture setting and the electronic front curtain setting, the
 /// multi-frame noise reduction and the chromatic aberration correction
 /// for every Nikon file. A Nikon file's long exposure noise reduction is
-/// never `Some(false)`.
+/// never [`Off`](LongExposureNoiseReduction::Off), nor is that of a Canon
+/// body that records it in FileInfo, such as the EOS 40D and the EOS 2000D.
 ///
 /// Canon's MakerNote gives the white balance, the shutter used, the focus mode, the
 /// AF-area mode, AF fine-tune, the stabilization, the release mode, bracketing,
@@ -366,7 +368,7 @@ pub struct CameraSettings {
     pub(crate) dynamic_range_optimization: Option<DynamicRangeOptimization>,
     pub(crate) high_dynamic_range: Option<HighDynamicRange>,
     pub(crate) high_iso_noise_reduction: Option<HighIsoNoiseReduction>,
-    pub(crate) long_exposure_noise_reduction: Option<bool>,
+    pub(crate) long_exposure_noise_reduction: Option<LongExposureNoiseReduction>,
     pub(crate) multi_frame_noise_reduction: Option<bool>,
     pub(crate) vignetting_correction: Option<VignettingCorrection>,
     pub(crate) distortion_correction: Option<DistortionCorrection>,
@@ -1749,9 +1751,9 @@ impl CameraSettings {
     }
 
     /// How strongly the camera reduced the noise of pictures taken at
-    /// high sensitivities, the setting both makers call High ISO NR, such
-    /// as [`Normal`](HighIsoNoiseReduction::Normal). One list holds both
-    /// makers' steps ([`HighIsoNoiseReduction`]).
+    /// high sensitivities, such as
+    /// [`Normal`](HighIsoNoiseReduction::Normal). One list holds every
+    /// maker's steps ([`HighIsoNoiseReduction`]).
     ///
     /// Read from the maker's MakerNote, by the lists ExifTool's
     /// documentation gives, each read whole, since files hold part of it:
@@ -1764,6 +1766,12 @@ impl CameraSettings {
     ///   `None`: on every shot of an ILCE-7M2 measured with both files, the
     ///   raw file holds 0 where its JPEG holds the step, so a raw file's 0
     ///   does not say the setting. A raw file's other codes are read.
+    /// - Canon's from LightingOpt (0x4018), number 5, in a raw file and a JPEG
+    ///   alike: 0 standard, 1 low, 2 high and 3 off. Bodies before the EOS 7D
+    ///   have no such record, and that of many later ones, such as the EOS
+    ///   60D, 600D and 2000D, ends before the number. Their custom functions,
+    ///   which may have the setting, are not read. Many PowerShots, such as the
+    ///   G7 X, have no such record either.
     ///
     /// `None` when:
     ///
@@ -1771,13 +1779,15 @@ impl CameraSettings {
     /// - the code is one its list lacks, such as Sony's 65535, which the
     ///   documentation calls "n/a";
     /// - a Sony raw file holds 0;
-    /// - the tag is not one SHORT.
+    /// - Nikon's or Sony's tag is not one SHORT.
     ///
     /// Sony's DSC bodies record a second tag, 0xB050, with another list;
     /// it is not read. What files record is in the NEF notes on
     /// [the high ISO noise reduction](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing)
-    /// and the ARW notes on
-    /// [the same](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing).
+    /// and on the same in the
+    /// [ARW notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing)
+    /// and the
+    /// [CR3 notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
     ///
     /// # Examples
     ///
@@ -1799,25 +1809,33 @@ impl CameraSettings {
         self.high_iso_noise_reduction
     }
 
-    /// Whether long exposure noise reduction was on: `Some(true)` when the
-    /// camera was set to take a dark frame after a long exposure and
-    /// subtract it, `Some(false)` when it was set not to. Both makers'
-    /// menus call the setting Long exposure NR. Nikon's D600 manual applies
-    /// it at shutter speeds slower than 1 s, and Sony's SLT-A99 manual to
-    /// exposures of 1 s or longer.
+    /// How the camera was set to reduce the noise of a long exposure, by
+    /// taking a dark frame after it and subtracting it
+    /// ([`LongExposureNoiseReduction`]). Nikon's D600 manual applies the
+    /// reduction at shutter speeds slower than 1 s. Sony's SLT-A99 manual and
+    /// Canon's of the EOS R6 Mark II apply it to exposures of 1 s or longer.
     ///
     /// Read from the maker's MakerNote, in a raw file and a JPEG alike:
     ///
     /// - Nikon's from the text of NoiseReduction (0x0095), looked up whole:
-    ///   `FPNR` gives `Some(true)`. The text says whether the reduction
+    ///   `FPNR` gives [`On`](LongExposureNoiseReduction::On). The text says whether the reduction
     ///   ran on this picture, not how the camera was set: on the files
     ///   measured, `FPNR` stands only on exposures of 1 s or longer, and
     ///   `OFF` on every shorter one, whatever the setting. So `OFF` gives
-    ///   `None`, and a Nikon file never gives `Some(false)`.
+    ///   `None`, and a Nikon file never gives
+    ///   [`Off`](LongExposureNoiseReduction::Off).
     /// - Sony's from the low 16 bits of LongExposureNoiseReduction
     ///   (0x2008), one LONG or one SLONG: 0 off and 1 on. Its high 16
     ///   bits, which say whether the camera took the dark frame, are not
     ///   read.
+    /// - Canon's from LightingOpt (0x4018), number 4: 0 off, 1 auto and 2 on.
+    ///   Where that record is missing or ends before the number, it is in
+    ///   FileInfo (0x0093), number 8: 1 and 3 on and 4 auto. Such are the
+    ///   bodies before the EOS 7D, and later ones such as the EOS 60D, 600D
+    ///   and 2000D. The documentation says that on some
+    ///   bodies this number is what the camera did, and not how it was set. So
+    ///   its 0 gives `None`, and such a body never gives
+    ///   [`Off`](LongExposureNoiseReduction::Off).
     ///
     /// `None` when:
     ///
@@ -1825,12 +1843,16 @@ impl CameraSettings {
     /// - Nikon's text is `OFF`, or any text but `FPNR`, or is not ASCII;
     /// - Sony's low half is neither 0 nor 1, as in 0xFFFFFFFF, which the
     ///   documentation calls "n/a";
-    /// - Sony's tag is not one LONG or one SLONG.
+    /// - Sony's tag is not one LONG or one SLONG;
+    /// - Canon's file has neither record, as those of its older compacts, or
+    ///   the code is any other.
     ///
     /// What files record is in the NEF notes on
-    /// [the long exposure noise reduction](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing)
-    /// and the ARW notes on
-    /// [the same](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing).
+    /// [the long exposure noise reduction](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing),
+    /// and on the same in the
+    /// [ARW notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing)
+    /// and the
+    /// [CR3 notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
     ///
     /// # Examples
     ///
@@ -1839,16 +1861,15 @@ impl CameraSettings {
     ///
     /// # fn main() -> raw_files::Result<()> {
     /// let file = CameraFile::open("photo.arw")?;
-    /// match file.metadata().camera_settings().long_exposure_noise_reduction() {
-    ///     Some(true) => println!("long exposure NR: on"),
-    ///     Some(false) => println!("long exposure NR: off"),
-    ///     None => {}
+    /// let settings = file.metadata().camera_settings();
+    /// if let Some(reduction) = settings.long_exposure_noise_reduction() {
+    ///     println!("long exposure NR: {reduction}");
     /// }
     /// # Ok(())
     /// # }
     /// ```
     #[must_use]
-    pub fn long_exposure_noise_reduction(&self) -> Option<bool> {
+    pub fn long_exposure_noise_reduction(&self) -> Option<LongExposureNoiseReduction> {
         self.long_exposure_noise_reduction
     }
 
@@ -2472,13 +2493,15 @@ impl CameraSettings {
         self
     }
 
-    /// Sets whether long exposure noise reduction was on, in place of any
-    /// value set before;
+    /// Sets the long exposure noise reduction, in place of any set before;
     /// [`long_exposure_noise_reduction`](Self::long_exposure_noise_reduction)
     /// reads it.
     #[must_use]
-    pub fn with_long_exposure_noise_reduction(mut self, on: bool) -> Self {
-        self.long_exposure_noise_reduction = Some(on);
+    pub fn with_long_exposure_noise_reduction(
+        mut self,
+        reduction: LongExposureNoiseReduction,
+    ) -> Self {
+        self.long_exposure_noise_reduction = Some(reduction);
         self
     }
 
