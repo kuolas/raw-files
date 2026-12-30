@@ -403,8 +403,8 @@ JPEG (4466), a YCbCr raw IFD that a preview finder must skip (7364) and an
 ARW 6.0 file. **[F]**
 
 Not on raw.pixls.us: an ILCE-7RM6 file for the tiled ARW 6.0 layout, and a
-DSC-V3 SRF. dnglab's RawDB has twelve files of the ILCE-7RM6, all CC0 [6]
-**[P]**. It has none of the DSC-V3.
+DSC-V3 SRF. dnglab's RawDB has [twelve files of the
+ILCE-7RM6](#the-ilce-7rm6-files-of-rawdb), all CC0 [6] **[P]**. It has none of the DSC-V3.
 
 ## 5. Building fixtures
 
@@ -547,7 +547,7 @@ bytes. **[I]** unless marked.
 | Whether any ARW declares TIFF/EP or DNG conformance | All 36 | Settled: none does **[F]** |
 | Where the SRF2 to SRF6 IFDs are and which key decrypts them | 1351 | Open: the IFD at SRF1's next pointer did not decrypt with any key tried |
 | The DSC-F828's color filter (RGBE) | 1351 | Open: decode the decrypted image and compare the four channel means |
-| The ARW 6.0 header fields beyond width and half-height; the four-tile layout | 8846 to 8850; the ILCE-7RM6 files of dnglab's RawDB, CC0 and not read yet | Open: the A7 V full-frame files have one tile, so the four-tile layout is probably the A7R VI's |
+| The ARW 6.0 header fields beyond width and half-height; the four-tile layout | 8846 to 8850; [the ILCE-7RM6 files of RawDB](#the-ilce-7rm6-files-of-rawdb) | Settled for the layout: the A7R VI's full-frame files have four tiles, 2×2, column by column, and every other file one **[F]**. The header also gives the sizes of five sections **[F]**. Open: bytes 4 to 7 and 12 to 15 ([raw-data.md](raw-data.md#arw-60-compression-32766)) |
 | CameraOrientation in deciphered 0x9400 | 3751 | Settled for the 9400a layout: byte 0x28 says 8, as IFD0 does **[F]**; the 9400b and 9400c offsets are unchecked on a rotated file |
 | The 0x9050 layout on ILCE-9M3 and ILCE-1M2 | 7361, 7364, 7835 and the other files of those bodies | Open: no layout's exposure time and f-number agree with Exif's; the ILCE-6700's files pass layout d ([makernote-and-metadata.md](makernote-and-metadata.md#what-the-deciphered-blocks-hold)) |
 | Which other A-mount DSLRs write ARW1 streams under Compression 32767 | DSLR-A230, A290, A350, A380, A390 (CC0); A300 and A330 are not CC0 | Settled: all seven do, as the A200 (2271) does **[F]** |
@@ -723,6 +723,40 @@ The full hashes and download URLs:
   https://raw.pixls.us/getfile.php/8849/nice/Sony%20-%20ILCE-7M5%20-%2014bit%20(3:2).ARW
 - 8850 `8315af2a9889709f4c836dbaadc23d226847e5a0630fda212a9f896d5fe0569f`
   https://raw.pixls.us/getfile.php/8850/nice/Sony%20-%20ILCE-7M5%20-%2014bit%20(3:2).ARW
+
+### The ILCE-7RM6 files of RawDB
+
+These twelve files were downloaded from dnglab's RawDB on 30 December 2026
+and read for the ARW 6.0 tiles, the previews and the values of the MakerNote
+that the pages name. All are CC0 in its catalog [6], and each file's SHA-256
+matched the catalog's before any parsing. The body's firmware is 1.01. **[F]**
+
+A small script of my own read them, written from these pages. The only other
+program run on them was raw-files. It opens all twelve with their three previews,
+decodes the four lossless ones without an error and refuses the eight
+compressed ones as ARW 6.0. The decoded pixels were not compared with another
+decoder. None is a sample of the tests.
+
+The mode is Quality's (0x202E): 1 lossless, 4 Compressed, 5 Compressed (HQ).
+
+| File | Mode | Bytes | SHA-256 |
+|---|---|---|---|
+| `ILCE-7RM6_APSC_land_RAW-C-HD.ARW` | Compressed (HQ), APS-C, landscape | 29,720,576 | `b60a7e752d2a8102ccbe6eebcfdbf533c6b0f2545739090873e9e8eb32cc0637` |
+| `ILCE-7RM6_APSC_land_RAW-C.ARW` | Compressed, APS-C, landscape | 30,900,224 | `1c803304e63ec508b2b5f9d59d4a7e30ed279315b35fa4c5d75f959bed62198b` |
+| `ILCE-7RM6_APSC_port_RAW-C-HD.ARW` | Compressed (HQ), APS-C, portrait | 28,758,016 | `0b6d782571e86868670f613de9fa1f1364623b24fbfd21b704b2c516d7a1c1cb` |
+| `ILCE-7RM6_APSC_port_RAW-C.ARW` | Compressed, APS-C, portrait | 29,044,736 | `c41674a485ffcf6d873e20e545ae62936192d94e95be3d53548e93bc543ecfd4` |
+| `ILCE-7RM6_FF_land_RAW-C-HD.ARW` | Compressed (HQ), full frame, landscape | 63,451,136 | `559fa26501d7813e56afecde2aea3d9965a99228162b194752d986193abb172c` |
+| `ILCE-7RM6_FF_land_RAW-C.ARW` | Compressed, full frame, landscape | 63,844,352 | `d900d6cbe838be864269ad54de4a33fcac7eb3a3d4f91009739f770b8f85a23b` |
+| `ILCE-7RM6_FF_port_RAW-C-HD.ARW` | Compressed (HQ), full frame, portrait | 62,640,128 | `81c709633cb8f6340e612c3f53bb6ec6b0cccfe5b713c67efb1e977ece9e266d` |
+| `ILCE-7RM6_FF_port_RAW-C.ARW` | Compressed, full frame, portrait | 63,168,512 | `f4448485629c3f82ff1955fd046404350e9a1f09b346038574b89c074d7c50fd` |
+| `ILCE-7RM6_APSC_land_RAW.ARW` | lossless, APS-C, landscape | 44,167,168 | `7aaf0b3941509d7364a6f03844783155ebc912d246d1c456e5cdb4693ec09fbc` |
+| `ILCE-7RM6_APSC_port_RAW.ARW` | lossless, APS-C, portrait | 43,692,032 | `0f011933ee96525a39710daa50b59d39702b4ec5934fa0206742e2128c55f366` |
+| `ILCE-7RM6_FF_land_RAW.ARW` | lossless, full frame, landscape | 100,851,712 | `5cb3c870bc961cf6b079d56c860d0cdf11acd1afd04e5fb8dbe041bcfd2d6201` |
+| `ILCE-7RM6_FF_port_RAW.ARW` | lossless, full frame, portrait | 100,884,480 | `b1a4026aa6adbaa27973b8b3426d8b4aa0c1cae1845cf5102359327d3b069691` |
+
+A file's URL is `https://rawdb.dnglab.org/api/download/Sony/ILCE-7RM6/`, then
+`raw_modes/` for a lossless file or `arw6/` for a compressed one, then its
+name.
 
 ## Sources
 

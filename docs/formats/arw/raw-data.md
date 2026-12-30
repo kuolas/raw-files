@@ -851,26 +851,54 @@ unaffected.
   no uncompressed mode. [27] **[P]** On the A7 V samples, both compressed
   modes have Compression 32766, SonyRawFileType 6 and RAWFileType 3, and
   differ only in MakerNote Quality (4 standard, 5 HQ); the HQ files are
-  the smaller ones in both pairs. Files 8846–8850 **[F]**
-- **Raw IFD.** One strip, BitsPerSample 14, 0.56 to 0.62 bytes per pixel;
-  heights are multiples of 16 (4688, 3088). 0x7010 is 0, 0, 0, 0; 0x7310 is
-  512; 0xC61D is 16383. Files 8846–8850 **[F]** A guess of 19501 (half of
-  39002) for 0xC61D does not hold.
+  the smaller ones in both pairs. Files 8846–8850 **[F]** The A7R VI
+  records the same values, and its HQ files are the smaller ones in all four
+  pairs. [41] **[F]**
+- **Raw IFD.** One strip, BitsPerSample 14, 0.56 to 0.62 bytes per pixel on
+  the A7 V and 0.69 to 0.77 on the A7R VI. Widths are multiples of 16.
+  Heights need not be: the A7R VI's APS-C files have 4372 rows. 0x7010 is
+  0, 0, 0, 0; 0x7310 is 512; 0xC61D is 16383. Files 8846–8850, [41] **[F]**
+  A guess of 19501 (half of 39002) for 0xC61D does not hold.
 - **Strip header** (little-endian). A u32 tile count, then from byte 8 one
   24-byte record per tile: an offset (LibRaw reads a u32 with 4 bytes
   following; the reverse-engineering write-up reads a u64), then x, y,
-  width and height. [10][30] **[S]** On the A7 V full-frame files
-  the count is **1** and the record is (offset 512, x 0, y 0, 7040×4688);
-  the APS-C files are also one tile. Files 8846, 8847, 8849 **[F]**
-  Descriptions of four tiles on full-frame files (5024 + 4992 wide)
-  [10][30] **[S]** do not fit the A7 V; they may describe the A7R VI, which
-  reportedly uses 2×2 tiles [17] **[S]** and has no sample on raw.pixls.us.
-- **Tile stream.** Starts at the record's offset (0x200 here) with a
-  0x80-byte big-endian header: a four-character tag (`A000` on the A7 V;
-  LibRaw also accepts `0000`), the coded width at +8 (7040, a multiple of
-  16) and half the height at +0xA (2344 = 4688/2; 1544 on APS-C).
-  [10] **[S]**, files 8846, 8849 **[F]** Other header bytes are not
-  understood. **[I]**
+  width and height. [10][30] **[S]** On every file the four bytes after the
+  offset are 0, so both readings give the same place. Files 8846, 8847, 8849,
+  8850, [41] **[F]**
+- **Tiles.** Together they cover the raw image once. Files 8846, 8847, 8849,
+  8850, [41] **[F]**
+
+  | Body and mode | Raw image | Tiles, in the order of their records |
+  |---|---|---|
+  | A7 V, full frame | 7040×4688 | one |
+  | A7 V, APS-C | 4640×3088 | one |
+  | A7R VI, APS-C | 6592×4372 | one |
+  | A7R VI, full frame, Compressed | 10016×6672 | 2×2: two of 5024×3336 at x 0, then two of 4992×3336 at x 5024 |
+  | A7R VI, full frame, Compressed (HQ) | 10016×6672 | 2×2: two of 5008×3336 at x 0, then two of 5008×3336 at x 5008 |
+
+  - The four tiles go **column by column**: top left, bottom left, top right,
+    bottom right.
+  - The two modes split the width differently, so take each tile's place
+    from its record.
+  - The first tile starts at byte 512 of the strip, and each one's length is
+    a multiple of 512.
+- **Tile stream.** Starts at the record's offset with a 128-byte big-endian
+  header. Read on the 24 tiles of the twelve compressed files, 8846, 8847,
+  8849, 8850 and [41] **[F]**, but for what LibRaw accepts:
+
+  | Bytes | What they hold |
+  |---|---|
+  | 0 to 3 | A four-character tag: `A000` on the A7 V, `0000` on the A7R VI. LibRaw accepts both [10] **[S]** |
+  | 4 to 7 | A number whose meaning is open: 2 on every A7 V file. On the A7R VI it goes up by one from tile to tile, from 1 to 4 on three full-frame files and from 5 to 8 on the fourth, and is 1 on the APS-C files |
+  | 8 and 9 | The tile's width |
+  | 10 and 11 | Half the tile's height |
+  | 12 to 15 | `3D 00 6E 00` on every tile; meaning open |
+  | 16 to 30 | The sizes of the stream's five sections, 24 bits each, in units of 16 bytes |
+  | 48 to 127 | One 16-byte record per section: how many parts it has (3, 3, 3, 3 and 1), then each part's size, 24 bits, in the same unit. The rest is 0 |
+
+  The parts of a section add up to its size on every tile. The header and the
+  five sections end less than 512 bytes before the tile does. What each
+  section holds was not measured.
 - **Transform and coding**, as described by LibRaw's decoder and an
   independent write-up [10][30] **[S]**: each CFA quad is split
   into a green low-pass and a green high-pass band and two color residuals
@@ -1488,10 +1516,10 @@ These are also tracked in [open-questions.md](open-questions.md).
   file 3221 do not settle it.
 - **M/S YCbCr.** The luma's black and white levels, and whether rawler's
   doubled black is right.
-- **ARW 6.0.** The A7R VI tile layout (2×2?) and its stream tag (`0000`?);
-  the meaning of the tile-stream header bytes 4–7 (`00 00 00 02`) and 12–15
-  (`3D 00 6E 00`) on the A7 V; whether Compressed and Compressed (HQ)
-  differ only in quantizer choice.
+- **ARW 6.0.** The meaning of the tile-stream header bytes 4–7, a number, and
+  12–15 (`3D 00 6E 00`); what each of the stream's five sections holds;
+  whether Compressed and Compressed (HQ) differ in more than the quantizer
+  choice and, on the A7R VI, the tiles' widths.
 - **ColorMatrix 0x7800.** What it maps; compare with Adobe's matrix for
   the ILCE-9.
 - **ARQ variants.** A 16-shot ARQ and ARQs from the A7R V, A7CR and A1 II:
@@ -1554,6 +1582,11 @@ All retrieved October 2026. Implementation sources are read only; see
 [39] raw.pixls.us, Sony catalog and the exiv2 metadata dumps it publishes per file — https://raw.pixls.us/
 [40] raw.pixls.us sample files (all CC0), checked October 2026. The same list
     is in [test-data.md](test-data.md#files-checked).
+[41] The twelve ILCE-7RM6 files of dnglab's RawDB (all CC0), checked 30
+    December 2026. Eight are compressed. They are listed in
+    [test-data.md](test-data.md#the-ilce-7rm6-files-of-rawdb).
+
+The files of [40]:
 
 | File | Body | Mode (catalog) | SHA-256 | URL |
 |---|---|---|---|---|

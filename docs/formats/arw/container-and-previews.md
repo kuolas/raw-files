@@ -484,6 +484,7 @@ at run time (section 7).
 | ILCE-9M3 (5.0) | 1616x1080 | 160x120 | 6000x4000; 3008x2000 (small) | files 7361, 7364 **[F]** |
 | ILCE-1M2 (5.0.1) | 1616x1080 | 160x120 | 5616x3744 (APS-C) | file 7835 **[F]** |
 | ILCE-7M5 (6.0) | 1616x1080 | 160x120 | 7008x4672; 4608x3072 (APS-C) | files 8846 to 8850 **[F]** |
+| ILCE-7RM6 (6.0) | 1616x1080 | 160x120 | 9984x6656; 6528x4352 (APS-C) | the twelve files in [test-data.md](test-data.md#the-ilce-7rm6-files-of-rawdb) **[F]** |
 | ILCE-7RM5, ILCE-7CR, DSC-RX1RM3 | – | – | 9504x6336, 6240x4160, 4752x3168 | [21] **[S]** |
 | ILCE-7CM2, ILME-FX2 | – | – | 7008x4672, 4608x3072 (and 3504x2336 on the FX2) | [21] **[S]** |
 | ILME-FX3, ZV-E1 | – | – | 4240x2832 | [21] **[S]** |
@@ -546,10 +547,11 @@ Further observations:
   lossless-JPEG tiles with Photometric 6, the same photometric as IFD2's
   preview; only BitsPerSample (15,15,15), the tile tags and NewSubfileType 0
   tell them apart (files 6930, 6931, 7364) **[F]**.
-- **ARW 6.0 (ILCE-7M5).** A new raw compression, 32766, whose decoding
-  raw-files refuses (see [raw-data.md](raw-data.md)). The
-  preview layout is unchanged: IFD0, IFD1 and IFD2 as in 4.0 (files 8846
-  to 8850) **[F]**, so previews from ARW 6.0 files are supported. Sony's
+- **ARW 6.0 (ILCE-7M5, ILCE-7RM6).** A new raw compression, 32766, whose
+  decoding raw-files refuses (see [raw-data.md](raw-data.md)). The preview
+  layout is unchanged: IFD0, IFD1 and IFD2 as in 4.0 (files 8846 to 8850,
+  and [the ILCE-7RM6's](test-data.md#the-ilce-7rm6-files-of-rawdb)) **[F]**,
+  so previews from ARW 6.0 files are supported. Sony's
   firmware 1.01 for the ILCE-7M5 fixes a case where "noise may appear in
   the preview image embedded in RAW files" shot as RAW and HEIF [38]
   **[S]**; which embedded JPEG was affected is not stated.
@@ -870,17 +872,15 @@ with a dump tool and byte-by-byte reading.
 9. **ARQ from 16 shots** (ILCE-7RM4 and later) and ARQs made from 4.0 and
    later frames: do they keep the source frame's IFD0, IFD1 and IFD2
    unchanged, as file 3255 does for a 4-shot ILCE-7RM3 set?
-10. **ARW 6.0 bodies other than the ILCE-7M5** (ILCE-7RM6 and others when
-    samples appear): the same IFD2 layout?
-11. **RAW and HEIF shooting** on the ILCE-7M5 before firmware 1.01: which
+10. **RAW and HEIF shooting** on the ILCE-7M5 before firmware 1.01: which
     embedded JPEG carried the noise Sony's note describes?
-12. **Hasselblad Stellar, HV and Lusso**: Make, MakerNote header (`VHAB` or
+11. **Hasselblad Stellar, HV and Lusso**: Make, MakerNote header (`VHAB` or
     none) and preview layout.
-13. **DSC-V3 SRF**: the same IFD0 and IFD1 layout as the F828?
-14. **SRF6**: does the 672x492 RGB image exist in file 1351, and is it
+12. **DSC-V3 SRF**: the same IFD0 and IFD1 layout as the F828?
+13. **SRF6**: does the 672x492 RGB image exist in file 1351, and is it
     worth exposing as a non-JPEG preview?
-15. **Byte order**: any Sony raw file with an `MM` header.
-16. **Non-baseline previews**: any Sony file whose embedded JPEG is
+14. **Byte order**: any Sony raw file with an `MM` header.
+15. **Non-baseline previews**: any Sony file whose embedded JPEG is
     progressive, not 4:2:2, or carries an APP segment.
 
 ## Sources

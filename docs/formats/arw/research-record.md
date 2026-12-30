@@ -206,8 +206,8 @@ From the sources:
 - **No fuzzing.** The robustness advice comes from other projects' history.
 - **No legal review.** Notes on copyright, data tables, decryption and the
   cRAW and ARW 6.0 patents identify questions; they do not answer them.
-- **Not every body.** Bodies absent from raw.pixls.us (ILCE-7RM6, DSC-V3,
-  the Hasselblad Stellar, HV and Lusso), non-CC0 files, and edited or
+- **Not every body.** Some bodies absent from raw.pixls.us (DSC-V3, the
+  Hasselblad Stellar, HV and Lusso), non-CC0 files, and edited or
   re-saved files were not examined; many other bodies are known only from
   the exiv2 dumps.
 
