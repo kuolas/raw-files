@@ -7,7 +7,8 @@
 //! So [`read`] reads them once, over the tree, for every format, and a
 //! format adds only what its own structures record and the standard tags
 //! lack (ADR011). The JPEG reader shares it too, over the tree of a JPEG
-//! file's Exif segment, and then decides the sizes itself (ADR014).
+//! file's Exif segment, and then decides the sizes itself (ADR014). A CR3 has no
+//! tree. Its directories go to [`read_directories`], which reads the same tags.
 //!
 //! [`read`] reads, by IFD:
 //!
@@ -31,7 +32,7 @@
 //!
 //! Beside [`read`], [`exif_pixel_dimensions`] reads the Exif IFD's two
 //! size tags. They go to the test that tells a TIFF picture from a raw
-//! file, and never into the metadata.
+//! file, and into the metadata of a CR3 alone.
 //!
 //! Each tag's type and count are its rule, in [`rules`], checked before
 //! anything is read ([`Ifd::get`]). Every name and serial number is read by
@@ -308,11 +309,13 @@ pub(crate) struct RawStorage {
     pub(crate) sony_raw_file_type: Option<u32>,
 }
 
-/// The directories that hold the standard tags. One that the file does not have,
-/// or that cannot be read, is `None`, and costs its own values alone.
-#[derive(Clone, Copy, Debug)]
+/// The directories that hold the standard tags, wherever a file keeps them:
+/// reached from IFD0 in a TIFF structure, or each in a box of its own in a CR3.
+/// One that the file does not have, or that cannot be read, is `None`, and costs
+/// its own values alone.
+#[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Directories<'a> {
-    /// IFD0, which every [`Tree`] has.
+    /// IFD0. A [`Tree`] always has one, and a damaged CR3 may not.
     pub(crate) ifd0: Option<&'a Ifd>,
     /// The Exif IFD, or what stands for it.
     pub(crate) exif: Option<&'a Ifd>,
@@ -418,6 +421,20 @@ pub(crate) fn read_dng<'t, R: Read + Seek>(
     })?;
     standard.raw_directories.append(&mut later);
     Ok(standard)
+}
+
+/// [`read`] of a file whose directories no tree holds, as a CR3's do not: each
+/// lies in a box of its own. It gives no size and nothing else of raw data, since
+/// none of them describes any.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(crate) fn read_directories<R: Read + Seek>(
+    src: &mut Source<R>,
+    directories: Directories<'_>,
+) -> Result<Standard> {
+    read_with(src, directories, |_| Ok(None))
 }
 
 /// [`read`], with the tags from `directories`, and then with what `raw_data`
@@ -576,10 +593,14 @@ fn short_text(bytes: Option<Vec<u8>>) -> Option<String> {
 /// when it does not hold both in that shape.
 ///
 /// Exif gives the two tags to a JPEG file, and says an uncompressed file
-/// has neither. The metadata takes no size from them (ADR011, ADR014).
-/// The test for a TIFF picture reads them
-/// ([`is_picture`](super::is_picture)): some raw files keep a small
-/// picture in IFD0, and the size of the real one here.
+/// has neither. Two readers ask for them:
+///
+/// - the test for a TIFF picture ([`is_picture`](super::is_picture)), since
+///   some raw files keep a small picture in IFD0, and the size of the real one
+///   here;
+/// - the CR3 reader, whose image size they are.
+///
+/// The metadata of every other format takes no size from them (ADR011, ADR014).
 ///
 /// Both are held in their entries, so nothing is read from the file.
 pub(super) fn exif_pixel_dimensions(exif: &Ifd) -> Option<Size> {

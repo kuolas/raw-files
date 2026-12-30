@@ -25,8 +25,8 @@
 //!   asks for it, by the layout the maker's own table gives (`nef`'s and
 //!   `arw`'s `raw_layout`).
 //! - `preview_finder` finds the previews and `standard_tags` reads the
-//!   standard tags, for the formats on TIFF and for the TIFF structure in a
-//!   JPEG file's Exif segment.
+//!   standard tags, for the formats on TIFF, for the TIFF structure in a
+//!   JPEG file's Exif segment and for those in the boxes of a CR3.
 //! - `makernote` reads the Nikon and Sony MakerNotes, apart from the
 //!   formats, so that every format whose files carry one reads it with the
 //!   same reader. Its readers read their IFDs inside the MakerNote with the
@@ -451,7 +451,7 @@ fn tiff_xmp<R: Read + Seek>(
 
 /// The XMP packet a file embeds in the bytes at `packet`: IFD0's tag
 /// 0x02BC in a TIFF-based file, the APP1 XMP segment's packet in a JPEG
-/// file. `None` when the bytes are damage:
+/// file, the payload of XMP's `uuid` box in a CR3. `None` when the bytes are damage:
 ///
 /// - when they are longer than `limits`' cap on one value
 ///   ([`Limits::max_value_bytes`]), before anything is read;

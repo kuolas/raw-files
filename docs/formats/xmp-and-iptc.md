@@ -117,6 +117,8 @@ files, which keep both as a NEF does.
   (Tables 5 and 6, pp. 13 to 14; §1.1.3.1, p. 14). Part 3 advises the
   Exif segment first, then the XMP segment, then the Photoshop segment
   (p. 14).
+- **In a CR3 file**, the packet is the payload of a `uuid` box
+  ([CR3 notes](cr3/makernote-and-metadata.md#3-the-xmp-packet)).
 - **The IIM block in a JPEG** is resource 1028 among Photoshop's image
   resources. They lie in an APP13 segment that starts with
   `Photoshop 3.0` and a NUL [P][3] (Table 5, p. 13; Table 36, p. 68).

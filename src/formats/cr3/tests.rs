@@ -5,8 +5,11 @@ use std::io::Cursor;
 use super::*;
 use crate::ErrorKind;
 use crate::containers::boxes;
-use crate::cr3_builder::{BoxBuilder, CANON, cr3, file, first_mut, ftyp, hevc_cr3};
+use crate::cr3_builder::{
+    BoxBuilder, CANON, RATING, XMP, cr3, file, first_mut, ftyp, hevc_cr3, packet,
+};
 use crate::formats::BRANDS;
+use crate::orientation::Orientation;
 use crate::testing::{FAR, FailsFar};
 
 /// Whether the file of `boxes` is claimed as a CR3, read under `limits`.
@@ -197,14 +200,20 @@ fn the_cap_on_directories_holds_for_the_four() {
 /// error: nothing about the format is told by it.
 #[test]
 fn a_directory_past_the_cap_on_entries_costs_itself_alone() {
-    // IFD0 and the MakerNote have three entries, and the others two and one.
-    let limits = Limits::default().with_max_ifd_entries(2);
-    let parsed = parsed_under(&cr3(), &limits);
-    let left = [Directory::Exif, Directory::Gps];
-    assert_eq!(parsed.entries.directories(), left);
-    assert!(parsed.entries.skipped_directories().is_empty());
-    assert_eq!(parsed.metadata.orientation, Orientation::NoTransforms);
-    assert_eq!(parsed.previews.len(), 3);
+    // Exif has eight entries, IFD0 and the MakerNote three, and GPS one.
+    let all_but_exif = [Directory::Ifd(0), Directory::Gps, Directory::MakerNote];
+    for (cap, left) in [(3, &all_but_exif[..]), (2, &[Directory::Gps])] {
+        let limits = Limits::default().with_max_ifd_entries(cap);
+        let parsed = parsed_under(&cr3(), &limits);
+        assert_eq!(parsed.entries.directories(), left);
+        assert!(parsed.entries.skipped_directories().is_empty());
+        let metadata = parsed.metadata;
+        assert_eq!(metadata.camera.recorded_make.is_some(), cap == 3);
+        let turned = metadata.orientation != Orientation::NoTransforms;
+        assert_eq!(turned, cap == 3);
+        assert_eq!(metadata.image_size, None);
+        assert_eq!(parsed.previews.len(), 3);
+    }
 }
 
 /// The reader fails at the header of the structure in `CMT1`, and then at its
@@ -245,4 +254,103 @@ fn a_reader_that_fails_at_a_directory_is_an_error() {
         let err = parse(&mut src, &read, &limits).map(|_| ()).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::Io, "{readable}");
     }
+}
+
+/// The payload of the box `kind` of Canon's in `boxes`, to change.
+fn block_mut<'a>(boxes: &'a mut [BoxBuilder], kind: &[u8; 4]) -> &'a mut Vec<u8> {
+    let canon = first_mut(boxes, b"moov").child_mut(b"uuid");
+    &mut canon.child_mut(kind).before
+}
+
+/// A size of the picture with a zero is none.
+#[test]
+fn a_size_of_the_picture_with_a_zero_is_none() {
+    for tag in [0xA002, 0xA003] {
+        let mut boxes = cr3();
+        let block = block_mut(&mut boxes, b"CMT2");
+        let entry = [u16::to_le_bytes(tag), 3_u16.to_le_bytes()].concat();
+        let at = block.windows(4).position(|four| four == entry).unwrap();
+        block[at + 8..at + 10].copy_from_slice(&[0, 0]);
+        let parsed = parsed_under(&boxes, &Limits::default());
+        assert_eq!(parsed.metadata.image_size, None, "{tag:#x}");
+        assert!(parsed.metadata.exposure.exposure_time().is_some());
+    }
+}
+
+/// A cap that leaves a directory out leaves out its values, and no other's.
+#[test]
+fn the_cap_on_directories_holds_for_the_metadata() {
+    for (cap, camera, exposure) in [(0, false, false), (1, true, false), (2, true, true)] {
+        let limits = Limits::default().with_max_ifds(cap);
+        let metadata = parsed_under(&cr3(), &limits).metadata;
+        assert_eq!(metadata.camera.recorded_make.is_some(), camera, "{cap}");
+        assert_eq!(
+            metadata.exposure.exposure_time().is_some(),
+            exposure,
+            "{cap}"
+        );
+        assert_eq!(metadata.image_size.is_some(), exposure, "{cap}");
+        assert!(metadata.xmp.is_some());
+    }
+}
+
+/// The packet is read under the cap on one value, and a longer one is none.
+#[test]
+fn the_packet_is_read_up_to_the_cap_on_a_value() {
+    let len = u64::try_from(packet(RATING).len()).unwrap();
+    for (cap, expected) in [(len, true), (len - 1, false)] {
+        let limits = Limits::default().with_max_value_bytes(cap);
+        let metadata = parsed_under(&cr3(), &limits).metadata;
+        assert_eq!(metadata.xmp.is_some(), expected, "{cap}");
+    }
+}
+
+/// Of two boxes of XMP's type, the first is read, and one inside another box is
+/// not the file's.
+#[test]
+fn the_packet_is_that_of_the_files_first_box_of_the_type() {
+    let rating = |boxes: &[BoxBuilder]| {
+        let metadata = parsed_under(boxes, &Limits::default()).metadata;
+        metadata.xmp.and_then(|xmp| xmp.rating())
+    };
+    let expected = rating(&cr3());
+    assert!(expected.is_some());
+    let mut boxes = cr3();
+    boxes.push(BoxBuilder::uuid(XMP).with(&packet(1)));
+    assert_eq!(rating(&boxes), expected);
+    let mut inside = cr3();
+    inside.retain(|file_box| file_box.extended != Some(XMP));
+    let moved = BoxBuilder::uuid(XMP).with(&packet(1));
+    first_mut(&mut inside, b"moov").children.push(moved);
+    assert_eq!(rating(&inside), None);
+}
+
+/// The reader fails at the packet, and at the raw track's box, alone.
+#[test]
+fn a_reader_that_fails_at_the_packet_is_an_error() {
+    let mut boxes = cr3();
+    let far = usize::try_from(FAR).unwrap();
+    // The packet starts the second block, and nothing after it is left.
+    boxes.truncate(2);
+    let before = file(&boxes).len();
+    let filler = far - before - 8 - 24;
+    boxes.push(BoxBuilder::new(b"free").with(&vec![0; filler]));
+    boxes.push(BoxBuilder::uuid(XMP).with(&packet(RATING)));
+    let tables = first_mut(&mut boxes, b"moov").child_mut(b"trak");
+    tables.kind = *b"free";
+    let bytes = file(&boxes);
+    let limits = Limits::default();
+    let mut whole = Source::new(Cursor::new(bytes.clone())).unwrap();
+    let read = boxes::walk(&mut whole, BRANDS, &limits).unwrap().unwrap();
+    assert_eq!(read.list[3].payload_range().start, FAR);
+    assert!(
+        parse(&mut whole, &read, &limits)
+            .unwrap()
+            .metadata
+            .xmp
+            .is_some()
+    );
+    let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
+    let err = parse(&mut src, &read, &limits).map(|_| ()).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Io);
 }

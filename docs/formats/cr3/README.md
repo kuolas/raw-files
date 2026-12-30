@@ -8,10 +8,17 @@ container follows, and from what others have published about it.
 Where these notes say *I*, it is me, Alvaro Kuolas, who maintains raw-files.
 I have no CR3 file of my own, so every file here is a public one.
 
-**raw-files gives the previews, the entries and the boxes of a CR3.**
-`CameraFile::previews` lists the JPEGs, `CameraFile::entries` the entries of the
-four TIFF blocks, and `CameraFile::boxes` the boxes. The raw data is refused by the
-name of its compression. The metadata, and the timed metadata, are planned in
+**raw-files gives the previews, the standard metadata, the entries and the boxes
+of a CR3.**
+
+- `CameraFile::previews` lists the JPEGs.
+- `CameraFile::metadata` has what the standard tags of the TIFF blocks record, the
+  size of the picture and the XMP packet.
+- `CameraFile::entries` lists the entries of the four TIFF blocks.
+- `CameraFile::boxes` lists the boxes.
+
+The raw data is refused by the name of its compression.
+The values of Canon's MakerNote, and the timed metadata, are planned in
 [#420](https://github.com/kuolas/raw-files/issues/420). The code is written from
 these pages
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).

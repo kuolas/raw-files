@@ -26,10 +26,15 @@ fn every_constant_is_the_four_characters_it_is_named_after() {
 fn every_extended_type_is_the_one_the_notes_give() {
     assert_eq!(extended::CANON, cr3_builder::CANON);
     assert_eq!(extended::CANON_PREVIEW, cr3_builder::PREVIEW);
-    let Some(notes) = crate::testing::format_notes("cr3/container-and-previews.md") else {
-        return;
-    };
-    for bytes in [extended::CANON, extended::CANON_PREVIEW] {
+    assert_eq!(extended::XMP, cr3_builder::XMP);
+    for (page, bytes) in [
+        ("cr3/container-and-previews.md", extended::CANON),
+        ("cr3/container-and-previews.md", extended::CANON_PREVIEW),
+        ("cr3/makernote-and-metadata.md", extended::XMP),
+    ] {
+        let Some(notes) = crate::testing::format_notes(page) else {
+            return;
+        };
         let digits: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
         assert!(notes.replace('-', "").contains(&digits), "{digits}");
     }

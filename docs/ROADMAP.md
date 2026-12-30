@@ -67,7 +67,7 @@ What a viewer or a file renamer needs next to the preview, as
 - **Where it comes from.** The standard TIFF and Exif tags, and the
   MakerNote for what only the MakerNote records. A camera JPEG's comes
   from its Exif segment, and from its MakerNote on Nikon and Sony
-  cameras.
+  cameras. A Canon CR3's comes from the standard tags alone.
 - **What it is checked on.** The files each format's notes list, such
   as the
   [NEF metadata section](formats/nef/makernote-and-metadata.md#8-viewer-metadata).
@@ -367,8 +367,8 @@ raw-files opens six formats, and refuses any other file with the
   ([#395](https://github.com/kuolas/raw-files/issues/395),
   [ADR028](architecture-decisions/adr028-reading-a-published-format.md),
   [format notes](formats/dng/README.md)).
-- **CR3**, the raw format of Canon's newer cameras: its previews, its entries and
-  the boxes it is built from. Its metadata comes next
+- **CR3**, the raw format of Canon's newer cameras: its previews, its standard
+  metadata, its entries and the boxes it is built from. Canon's MakerNote comes next
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
 

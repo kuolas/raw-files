@@ -340,8 +340,10 @@ impl Metadata {
     /// A NEF, ARW, DNG or TIFF file holds its packet in IFD0's tag 0x02BC, of type
     /// BYTE or UNDEFINED (XMP Part 3, Table 13). A JPEG file holds it in an
     /// APP1 segment whose payload starts with `http://ns.adobe.com/xap/1.0/`
-    /// and a zero byte (Table 6). It is read and parsed when the file is
-    /// opened, wherever it lies. It is `None`:
+    /// and a zero byte (Table 6). A CR3 holds it in a box of the type that XMP
+    /// has for it ([`box_types::extended::XMP`](crate::box_types::extended::XMP)).
+    /// It is read and parsed when the file is opened, wherever it lies. It is
+    /// `None`:
     ///
     /// - when the file holds no packet;
     /// - when IFD0's 0x02BC is of another type, or so short that it is held
@@ -352,7 +354,8 @@ impl Metadata {
     ///   NEF's, ARW's, DNG's or TIFF's stays reachable as the bytes of IFD0's
     ///   0x02BC, from [`CameraFile::entries`](crate::CameraFile::entries). A
     ///   JPEG's is not reachable through raw-files: its segments are not
-    ///   entries.
+    ///   entries. A CR3's is, with
+    ///   [`CameraFile::read_box`](crate::CameraFile::read_box).
     ///
     /// A JPEG file that holds two XMP segments gives the first, as it gives
     /// its first Exif segment; the second is ignored, even when the first
@@ -685,9 +688,9 @@ impl Metadata {
     /// [`CameraFile::raw_frames`](crate::CameraFile::raw_frames), as it is of
     /// every raw file.
     ///
-    /// `None` for a JPEG file or a TIFF picture, which holds no raw data,
-    /// and for any other raw file none of whose directories describes raw data
-    /// and gives its width and height. A directory marked as a reduced copy
+    /// `None` for a JPEG file or a TIFF picture, which holds no raw data, and for a
+    /// CR3, of which this version does not read it. `None` too for any other raw file
+    /// none of whose directories describes raw data and gives its width and height. A directory marked as a reduced copy
     /// of another does not count. Nor does the small copy in a Coolpix E5700's
     /// file, which is not marked.
     #[must_use]
@@ -712,8 +715,13 @@ impl Metadata {
     ///
     /// It is the default crop, not an aspect ratio chosen in the camera. On
     /// a Nikon small raw it counts the stored pixels, which can differ from
-    /// the size the camera's menu names. For a RAW file, it is `None` when
-    /// there is no raw size.
+    /// the size the camera's menu names. For a RAW file other than a CR3, it is
+    /// `None` when there is no raw size.
+    ///
+    /// For a CR3, it is the size that Exif records of the picture
+    /// (PixelXDimension and PixelYDimension), which is that of the full-size
+    /// picture in the file. It is `None` when Exif does not record both sides,
+    /// or records a zero.
     ///
     /// It counts stored pixels, which are not always square. A Nikon D1X
     /// stores one row for every two rows of the picture: its image size is

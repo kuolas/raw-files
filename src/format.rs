@@ -178,7 +178,10 @@ pub enum Format {
     /// bytes alone are no picture.
     ///
     /// It gives the entries of its four directories: IFD0, the Exif and the GPS
-    /// IFD, and Canon's MakerNote. Of its metadata, the orientation alone is read.
+    /// IFD, and Canon's MakerNote. Its metadata is what the standard tags of the
+    /// first three record, and its XMP packet. The values of the MakerNote, such as
+    /// the focus points and the picture style, are not read into it.
+    ///
     /// Its raw data is in a compression of Canon's own, CRX, which raw-files does
     /// not decode.
     ///
