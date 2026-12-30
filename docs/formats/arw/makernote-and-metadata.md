@@ -332,7 +332,7 @@ Four bytes. ExifTool's names, and the versions seen in the samples: [S][1][F]
 | 4 0 1 0 | ARW 4.0.1 | ILCE-7M4 firmware 2.00 (6929 to 6936), ILCE-6700 (6736) |
 | 5 0 0 0 | ARW 5.0 | ILCE-9M3 (7361, 7364) |
 | 5 0 1 0 | ARW 5.0.1 | ILCE-1M2 (7835) |
-| 6 0 0 0 | ARW 6.0 | ILCE-7M5 (8846 to 8850) |
+| 6 0 0 0 | ARW 6.0 | ILCE-7M5 (8846 to 8850), ILCE-7RM6 firmware 1.01 ([RawDB](test-data.md#the-ilce-7rm6-files-of-rawdb)) |
 
 - There is no ARW 3.x. exiv2 labels a few values differently ("SR2 1.0",
   "ARW 5.0.0"); this is cosmetic. [S][1][8]
@@ -362,7 +362,7 @@ Values read from the samples: [F]
   NEX-5 278, SLT-A55V 281, Hasselblad Lunar 289 (the NEX-7's ID), SLT-A99V
   294, DSC-RX100 297, ILCE-7S 318, ILCE-7RM2 347, ILCE-9 358, ILCE-7RM3 362,
   DSC-RX100M6 366, ILCE-7SM3 383, ILCE-1 384, ILCE-7M4 388, ILCE-9M3 392,
-  ILCE-6700 394, ILCE-1M2 400, ILCE-7M5 407.
+  ILCE-6700 394, ILCE-1M2 400, ILCE-7M5 407, ILCE-7RM6 410.
 
 Notes:
 

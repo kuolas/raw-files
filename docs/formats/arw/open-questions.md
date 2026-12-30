@@ -93,8 +93,6 @@ checked.
   ILCE-7CM2, ILME-FX2, ILME-FX3, ILME-FX30, ZV-E1 and ZV-E10M2: confirm
   SOF0, 8-bit, 4:2:2, no APP segment, and an SOF size equal to the tags
   ([container-and-previews.md](container-and-previews.md)).
-- **ARW 6.0 bodies other than the ILCE-7M5.** Whether the ILCE-7RM6 has the
-  same IFD2 layout ([container-and-previews.md](container-and-previews.md)).
 - **Aspect ratio on 4.0 and later.** In a file shot at 16:9, 1:1 or 4:3,
   whether IFD2 carries the crop, as IFD0 does, or the full 3:2
   DefaultCropSize. Measure both SOF sizes
@@ -221,10 +219,9 @@ checked.
   tag says that it is black. The collection has no M or S file of the ILCE-1
   ([raw-data.md](raw-data.md#m-and-s-sizes-ycbcr-tiles)).
 - **ARW 6.0 stream.** The meaning of the tile-stream header bytes 4 to 7
-  and 12 to 15 on the ILCE-7M5; the ILCE-7RM6's tile layout (2×2?) and
-  stream tag (`0000`?), from the twelve CC0 files of dnglab's RawDB;
-  whether Compressed and Compressed (HQ) differ only in quantizer choice
-  ([raw-data.md](raw-data.md), [test-data.md](test-data.md)).
+  and 12 to 15; what each of the stream's five sections holds; whether
+  Compressed and Compressed (HQ) differ in more than the quantizer choice
+  and, on the ILCE-7RM6, the tiles' widths ([raw-data.md](raw-data.md)).
 - **ColorMatrix 0x7800.** What it maps; compare with Adobe's matrix for the
   ILCE-9 (file 1542) ([raw-data.md](raw-data.md)).
 
@@ -280,9 +277,10 @@ listed under the pages above.
 - **Paid standards.** ISO 12234-2 (TIFF/EP) and ISO/IEC 21122 (JPEG XS)
   were not read ([licenses-and-references.md](licenses-and-references.md)).
 - **Samples not used.** The nine non-CC0 Sony files on raw.pixls.us,
-  including the only DSLR-A850 file, were not downloaded, and bodies
-  absent from the site (ILCE-7RM6, DSC-V3, the Hasselblad Stellar, HV and
-  Lusso) were not examined ([test-data.md](test-data.md)).
+  including the only DSLR-A850 file, were not downloaded. Of the bodies
+  absent from the site, the ILCE-7RM6 was read from RawDB; the DSC-V3 and
+  the Hasselblad Stellar, HV and Lusso were not examined
+  ([test-data.md](test-data.md)).
 
 ## 4. Questions settled by the sample checks
 
