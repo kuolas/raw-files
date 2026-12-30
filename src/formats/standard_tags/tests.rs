@@ -812,7 +812,7 @@ fn pixel_dimensions_of(build: impl FnOnce(&mut TiffBuilder, IfdId)) -> Option<Si
         builder.undefined(exif, 0x9000, b"0300");
         build(builder, exif);
     });
-    exif_pixel_dimensions(&tree)
+    exif_pixel_dimensions(tree.exif()?)
 }
 
 #[test]
@@ -872,5 +872,5 @@ fn the_exif_pixel_dimensions_need_both_tags_in_their_shape() {
             .long(ifd0, PIXEL_X_DIMENSION, &[6000])
             .long(ifd0, PIXEL_Y_DIMENSION, &[4000]);
     });
-    assert_eq!(exif_pixel_dimensions(&tree), None);
+    assert_eq!(tree.exif().and_then(exif_pixel_dimensions), None);
 }

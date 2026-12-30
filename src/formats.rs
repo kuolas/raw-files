@@ -259,7 +259,11 @@ pub(super) fn is_picture<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Re
     let Some(picture) = preview_finder::picture(src, tree.ifd0())? else {
         return Ok(false);
     };
-    if standard_tags::exif_pixel_dimensions(tree).is_some_and(|exif| exif != picture.size) {
+    if tree
+        .exif()
+        .and_then(standard_tags::exif_pixel_dimensions)
+        .is_some_and(|exif| exif != picture.size)
+    {
         return Ok(false);
     }
     // Samples no wider than the picture's own are no sign of raw data: a

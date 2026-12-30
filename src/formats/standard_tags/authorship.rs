@@ -40,7 +40,7 @@ const ASCII_CODE: &[u8; 8] = b"ASCII\0\0\0";
 /// IFD0's texts are read from IFD0 alone: the copies Sony writes in IFD1
 /// and IFD2 are not read. The description ([`description`]) and the comment
 /// ([`comment`]) are free text, and the others are read by [`text`]. A file
-/// without an Exif IFD gives no photographer, editor, title or comment.
+/// without one of the two directories gives none of its texts.
 /// Nothing is read from a MakerNote.
 ///
 /// # Errors
@@ -48,15 +48,15 @@ const ASCII_CODE: &[u8; 8] = b"ASCII\0\0\0";
 /// `Io` when the reader fails.
 pub(super) fn authorship<R: Read + Seek>(
     src: &mut Source<R>,
-    ifd0: &Ifd,
+    ifd0: Option<&Ifd>,
     exif: Option<&Ifd>,
 ) -> Result<Authorship> {
-    let mut authorship = Authorship {
-        artist: text(src, ifd0, rules::ARTIST)?,
-        copyright: text(src, ifd0, rules::COPYRIGHT)?,
-        description: description(src, ifd0)?,
-        ..Authorship::default()
-    };
+    let mut authorship = Authorship::default();
+    if let Some(ifd0) = ifd0 {
+        authorship.artist = text(src, ifd0, rules::ARTIST)?;
+        authorship.copyright = text(src, ifd0, rules::COPYRIGHT)?;
+        authorship.description = description(src, ifd0)?;
+    }
     if let Some(exif) = exif {
         authorship.photographer = text(src, exif, rules::PHOTOGRAPHER)?;
         authorship.editor = text(src, exif, rules::IMAGE_EDITOR)?;
