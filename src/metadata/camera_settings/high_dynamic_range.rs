@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The high dynamic range setting, which combines exposures into one
-//! picture: [`HighDynamicRange`] holds Nikon's [`Hdr`], with its parts, or
-//! Sony's [`AutoHdr`], with its exposure difference.
+//! picture: [`HighDynamicRange`] holds Nikon's [`Hdr`], with its parts,
+//! Sony's [`AutoHdr`], with its exposure difference, or Canon's
+//! [`CanonHdrMode`].
 //!
 //! [`CameraSettings::high_dynamic_range`](crate::CameraSettings::high_dynamic_range)
 //! gives it for a file.
@@ -21,7 +22,8 @@ use crate::rational::Rational;
 /// - [`Nikon`](Self::Nikon) holds an [`Hdr`], Nikon's HDR (high dynamic
 ///   range), which combines two exposures;
 /// - [`Sony`](Self::Sony) holds an [`AutoHdr`], Sony's Auto HDR, which
-///   combines three.
+///   combines three;
+/// - [`Canon`](Self::Canon) holds a [`CanonHdrMode`], Canon's HDR Mode.
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`is_on`](Self::is_on) whether it
@@ -66,26 +68,31 @@ pub enum HighDynamicRange {
     Nikon(Hdr),
     /// Sony's Auto HDR.
     Sony(AutoHdr),
+    /// Canon's HDR Mode.
+    Canon(CanonHdrMode),
 }
 
 impl HighDynamicRange {
-    /// The maker's word for the setting, for a viewer's label: "HDR" or
-    /// "Auto HDR".
+    /// The maker's word for the setting, for a viewer's label: "HDR", "Auto
+    /// HDR" or "HDR Mode".
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             HighDynamicRange::Nikon(_) => "HDR",
             HighDynamicRange::Sony(_) => "Auto HDR",
+            HighDynamicRange::Canon(_) => "HDR Mode",
         }
     }
 
     /// Whether the setting was on, whichever maker's it is: the `is_on`
-    /// of the variant's own type, [`Hdr::is_on`] or [`AutoHdr::is_on`].
+    /// of the variant's own type, [`Hdr::is_on`], [`AutoHdr::is_on`] or
+    /// [`CanonHdrMode::is_on`].
     #[must_use]
     pub fn is_on(&self) -> bool {
         match self {
             HighDynamicRange::Nikon(hdr) => hdr.is_on(),
             HighDynamicRange::Sony(auto_hdr) => auto_hdr.is_on(),
+            HighDynamicRange::Canon(hdr_mode) => hdr_mode.is_on(),
         }
     }
 }
@@ -520,6 +527,64 @@ pub enum AutoHdrExposureDifference {
     Auto,
     /// A difference of this many EV, in halves, from `2/2` to `12/2`.
     Ev(Rational),
+}
+
+impl From<CanonHdrMode> for HighDynamicRange {
+    /// Canon's HDR Mode as a high dynamic range setting, its
+    /// [`Canon`](HighDynamicRange::Canon) variant.
+    fn from(hdr_mode: CanonHdrMode) -> Self {
+        HighDynamicRange::Canon(hdr_mode)
+    }
+}
+
+/// Canon's HDR Mode: whether the camera merged several exposures into one
+/// picture of a high dynamic range.
+///
+/// The merged picture is a JPEG or a HEIF file. Canon's HDR shooting (PQ)
+/// is another setting, which
+/// [`CameraSettings::hdr_pq`](crate::CameraSettings::hdr_pq) gives: it
+/// chooses how the picture's tones are stored, for a display of a high
+/// dynamic range.
+///
+/// There is no `Default`: a file that records no HDR Mode gives `None` for
+/// [`CameraSettings::high_dynamic_range`](crate::CameraSettings::high_dynamic_range).
+/// The dynamic range that the photographer set is not given: every
+/// measured file holds the mode off.
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::{CanonHdrMode, HighDynamicRange};
+///
+/// assert!(CanonHdrMode::on().is_on());
+///
+/// let setting = HighDynamicRange::from(CanonHdrMode::off());
+/// assert_eq!(setting.setting_name(), "HDR Mode");
+/// assert!(!setting.is_on());
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CanonHdrMode {
+    pub(crate) on: bool,
+}
+
+impl CanonHdrMode {
+    /// HDR Mode that was on.
+    #[must_use]
+    pub fn on() -> Self {
+        Self { on: true }
+    }
+
+    /// HDR Mode that was off.
+    #[must_use]
+    pub fn off() -> Self {
+        Self { on: false }
+    }
+
+    /// Whether HDR Mode was on.
+    #[must_use]
+    pub fn is_on(&self) -> bool {
+        self.on
+    }
 }
 
 #[cfg(test)]

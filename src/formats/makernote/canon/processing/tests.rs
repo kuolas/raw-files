@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::super::testing::{check_codes, record_of, written};
-use super::super::{FILE_INFO, LIGHTING_OPT, PROCESSING_INFO, USER_PICTURE_STYLES};
+use super::super::{FILE_INFO, HDR_INFO, LIGHTING_OPT, PROCESSING_INFO, USER_PICTURE_STYLES};
 use super::*;
 use crate::canon_builder::{long_record, record, signed};
 use crate::error::ErrorKind;
@@ -9,13 +9,16 @@ use crate::testing::{FAR, FailsFar, format_notes};
 use crate::tiff_builder::{IfdId, Order, TiffBuilder};
 use std::io::Cursor;
 
+/// The settings that CameraSettings alone records, as a body without them writes them.
+const NONE: &[(usize, u16)] = &[(52, 0xFFFF)];
+
 /// A CameraSettings of a later body that holds `numbers` at their places.
 fn camera(numbers: &[(usize, u16)]) -> Record {
     record_of(&record(73, numbers)).unwrap()
 }
 
 /// What the directory that `note` writes gives, with a FileInfo that holds `file_info`
-/// at its places and a CameraSettings of zeros.
+/// at its places and a CameraSettings that records no setting read here alone.
 fn given(
     file_info: Option<&[(usize, u16)]>,
     note: impl FnOnce(&mut TiffBuilder, IfdId),
@@ -23,7 +26,7 @@ fn given(
     let (mut src, ifd) = written(note);
     let file_info = file_info.map(|numbers| record_of(&record(91, numbers)).unwrap());
     let settings = CameraSettings::default();
-    processing(&mut src, &ifd, settings, &camera(&[]), file_info.as_ref()).unwrap()
+    processing(&mut src, &ifd, settings, &camera(NONE), file_info.as_ref()).unwrap()
 }
 
 /// What a LightingOpt of `count` numbers gives, with `numbers` at their places.
@@ -175,6 +178,60 @@ fn a_file_without_a_picture_style_gives_none_of_its_values() {
 }
 
 #[test]
+fn the_dynamic_range_settings_are_named_by_their_codes() {
+    check_codes(
+        auto_lighting_optimizer,
+        &[
+            (&[0], AutoLightingOptimizer::Standard),
+            (&[1], AutoLightingOptimizer::Low),
+            (&[2], AutoLightingOptimizer::High),
+            (&[3], AutoLightingOptimizer::Off),
+        ],
+    );
+    check_codes(
+        highlight_tone_priority,
+        &[
+            (&[0], HighlightTonePriority::Off),
+            (&[1], HighlightTonePriority::On),
+            (&[2], HighlightTonePriority::Enhanced),
+        ],
+    );
+    check_codes(
+        hdr_mode,
+        &[(&[0], CanonHdrMode::off()), (&[1, 2], CanonHdrMode::on())],
+    );
+    check_codes(on_or_off, &[(&[0], false), (&[1], true)]);
+}
+
+#[test]
+fn the_dynamic_range_settings_are_those_of_their_places() {
+    let settings = lighting(4, &[(2, 1), (3, 2)]);
+    let optimizer = DynamicRangeOptimization::Canon(AutoLightingOptimizer::Low);
+    assert_eq!(settings.dynamic_range_optimization(), Some(optimizer));
+    let priority = HighlightTonePriority::Enhanced;
+    assert_eq!(settings.highlight_tone_priority(), Some(priority));
+
+    let settings = given(None, |tiff, ifd| {
+        tiff.long(ifd, HDR_INFO, &long_record(9, &[(1, 2)]));
+    });
+    let on = HighDynamicRange::Canon(CanonHdrMode::on());
+    assert_eq!(settings.high_dynamic_range(), Some(on));
+    assert_eq!(settings.dynamic_range_optimization(), None);
+}
+
+#[test]
+fn camera_settings_records_some_settings_alone() {
+    let with = |numbers: &[(usize, u16)]| {
+        let (mut src, ifd) = written(|tiff, ifd| _ = tiff.short(ifd, FILE_INFO, &[2]));
+        let settings = CameraSettings::default();
+        processing(&mut src, &ifd, settings, &camera(numbers), None).unwrap()
+    };
+    assert_eq!(with(&[(52, 1)]).hdr_pq(), Some(true));
+    assert_eq!(with(&[(52, 0)]).hdr_pq(), Some(false));
+    assert_eq!(with(NONE), CameraSettings::default());
+}
+
+#[test]
 fn the_noise_reductions_are_named_by_their_codes() {
     check_codes(
         high_iso,
@@ -204,13 +261,17 @@ fn the_noise_reductions_are_named_by_their_codes() {
 
 #[test]
 fn the_noise_reductions_are_lighting_opts() {
-    let settings = lighting(14, &[(4, 2), (5, 1)]);
-    let expected = CameraSettings::default()
-        .with_high_iso_noise_reduction(HighIsoNoiseReduction::Low)
-        .with_long_exposure_noise_reduction(LongExposureNoiseReduction::On);
-    assert_eq!(settings, expected);
+    let of = |settings: CameraSettings| {
+        let high_iso = settings.high_iso_noise_reduction();
+        (high_iso, settings.long_exposure_noise_reduction())
+    };
+    let expected = (
+        Some(HighIsoNoiseReduction::Low),
+        Some(LongExposureNoiseReduction::On),
+    );
+    assert_eq!(of(lighting(14, &[(4, 2), (5, 1)])), expected);
     // Many EOS bodies write three numbers alone.
-    assert_eq!(lighting(3, &[]), CameraSettings::default());
+    assert_eq!(of(lighting(3, &[])), (None, None));
 }
 
 #[test]
@@ -280,6 +341,7 @@ fn a_reader_that_fails_at_a_record_is_an_error() {
         (PROCESSING_INFO, true),
         (USER_PICTURE_STYLES, true),
         (LIGHTING_OPT, false),
+        (HDR_INFO, false),
     ] {
         fails_at(tag, short);
     }

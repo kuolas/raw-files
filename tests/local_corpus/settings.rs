@@ -198,6 +198,9 @@ pub(crate) struct SettingsTally {
     pub(crate) distortion_corrections: BTreeMap<(&'static str, &'static str), usize>,
     pub(crate) chromatic_aberration_correction: usize,
     pub(crate) chromatic_aberration_corrections: BTreeMap<(&'static str, &'static str), usize>,
+    /// Files with a setting that one maker alone has and that has no count
+    /// of its own, by the getter and the value.
+    pub(crate) one_makers_settings: BTreeMap<(&'static str, String), usize>,
     /// Files with a scene, by the maker's word for the setting and the
     /// scene's name: Nikon's text as the camera writes it, a camera's own
     /// word and never anything a person typed, or the name of Sony's.
@@ -634,6 +637,20 @@ impl SettingsTally {
                 .chromatic_aberration_corrections
                 .entry((correction.setting_name(), correction.name()))
                 .or_default() += 1;
+        }
+        let values = [
+            (
+                "highlight_tone_priority",
+                settings
+                    .highlight_tone_priority()
+                    .map(|step| step.to_string()),
+            ),
+            ("hdr_pq", settings.hdr_pq().map(|on| on.to_string())),
+        ];
+        for (getter, value) in values {
+            if let Some(value) = value {
+                *self.one_makers_settings.entry((getter, value)).or_default() += 1;
+            }
         }
         if let Some(scene) = settings.scene() {
             self.scene += 1;
@@ -1188,7 +1205,7 @@ fn the_settings_tally_counts_the_picture_style() {
 fn the_settings_tally_counts_the_dynamic_range_and_noise_settings() {
     use raw_files::{
         ActiveDLighting, AutoHdr, CameraSettings, DRangeOptimizer, Hdr, HdrStrength,
-        HighIsoNoiseReduction, LongExposureNoiseReduction, Rational,
+        HighIsoNoiseReduction, HighlightTonePriority, LongExposureNoiseReduction, Rational,
     };
 
     // Each maker's settings as a file of each might give them, one file
@@ -1204,6 +1221,9 @@ fn the_settings_tally_counts_the_dynamic_range_and_noise_settings() {
         .with_high_iso_noise_reduction(HighIsoNoiseReduction::Normal)
         .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Off)
         .with_multi_frame_noise_reduction(false);
+    let canon = CameraSettings::default()
+        .with_highlight_tone_priority(HighlightTonePriority::Enhanced)
+        .with_hdr_pq(true);
     let halves = Rational {
         numerator: 5,
         denominator: 2,
@@ -1214,9 +1234,16 @@ fn the_settings_tally_counts_the_dynamic_range_and_noise_settings() {
             .into(),
     );
     let mut tally = SettingsTally::default();
-    for settings in [nikon, sony, sony_hdr, CameraSettings::default()] {
+    for settings in [nikon, sony, sony_hdr, canon, CameraSettings::default()] {
         tally.record(&Metadata::default().with_camera_settings(settings));
     }
+    assert_eq!(
+        tally.one_makers_settings,
+        BTreeMap::from([
+            (("highlight_tone_priority", "Enhanced".to_string()), 1),
+            (("hdr_pq", "true".to_string()), 1),
+        ])
+    );
     assert_eq!(tally.dynamic_range_optimization, 2);
     assert_eq!(
         tally.dynamic_range_optimizations,

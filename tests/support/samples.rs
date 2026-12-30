@@ -27,18 +27,19 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use raw_files::{
-    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, BlackLevels,
-    Bracketing, Camera, CameraFile, CanonPictureStyleKind, CfaColor, ChromaticAberrationCorrection,
-    ColorSpace, Contrast, DRangeOptimizer, Directory, DistortionCorrection,
-    DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType, FirmwareVersion, FlashControl,
-    FlashMode, FlashSource, FlashSync, FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode,
-    FocusOrigin, Format, GainControl, HdrExposureDifferential, HdrSmoothing, HdrStrength,
-    HighDynamicRange, HighIsoNoiseReduction, ImageArea, IptcCore, JpegCompression, JpegQuality,
-    LensCompensation, LensIdentifier, LongExposureNoiseReduction, Make, MenuItem,
-    MenuSettingOrigin, Metadata, MeteringMode, Mosaic, Orientation, PictureControlValue,
-    PictureStyle, Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImage,
-    RawImageSize, Rectangle, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
-    Sharpness, Shutter, SignedRational, Size, SonyPictureStyle, StabilizationMode, VignetteControl,
+    ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference,
+    AutoLightingOptimizer, BlackLevels, Bracketing, Camera, CameraFile, CanonPictureStyleKind,
+    CfaColor, ChromaticAberrationCorrection, ColorSpace, Contrast, DRangeOptimizer, Directory,
+    DistortionCorrection, DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType,
+    FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync, FluorescentLamp,
+    FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
+    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
+    HighlightTonePriority, ImageArea, IptcCore, JpegCompression, JpegQuality, LensCompensation,
+    LensIdentifier, LongExposureNoiseReduction, Make, MenuItem, MenuSettingOrigin, Metadata,
+    MeteringMode, Mosaic, Orientation, PictureControlValue, PictureStyle, Point, Preview,
+    PreviewFormat, Rating, Rational, RawCompression, RawImage, RawImageSize, Rectangle,
+    ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter,
+    SignedRational, Size, SonyPictureStyle, StabilizationMode, VignetteControl,
     VignettingCorrection, WhiteBalanceMode,
 };
 
@@ -1114,7 +1115,8 @@ pub struct SamplePlacedLayout {
 /// the directions of contrast, saturation and sharpness, the scene capture
 /// type, whether the process was custom, and the gain control; the maker's
 /// picture style ([`SamplePictureStyle`]); the dynamic range optimization;
-/// the high dynamic range setting ([`SampleHighDynamicRange`]); the high
+/// Canon's Highlight tone priority; the high dynamic range setting
+/// ([`SampleHighDynamicRange`]); whether Canon's HDR shooting was on; the high
 /// ISO, long exposure and multi-frame noise reductions; the vignetting,
 /// distortion and chromatic aberration corrections; and the scene
 /// ([`SampleScene`]).
@@ -1157,7 +1159,9 @@ pub struct SampleSettings {
     pub gain_control: Option<GainControl>,
     pub picture_style: Option<SamplePictureStyle>,
     pub dynamic_range_optimization: Option<DynamicRangeOptimization>,
+    pub highlight_tone_priority: Option<HighlightTonePriority>,
     pub high_dynamic_range: Option<SampleHighDynamicRange>,
+    pub hdr_pq: Option<bool>,
     pub high_iso_noise_reduction: Option<HighIsoNoiseReduction>,
     pub long_exposure_noise_reduction: Option<LongExposureNoiseReduction>,
     pub multi_frame_noise_reduction: Option<bool>,
@@ -1184,6 +1188,9 @@ pub enum SampleHighDynamicRange {
         on: bool,
         exposure_difference: Option<AutoHdrExposureDifference>,
     },
+    CanonHdrMode {
+        on: bool,
+    },
 }
 
 /// Nikon's HDR off, with no parts, as every sample file and fixture that
@@ -1201,6 +1208,19 @@ pub const AUTO_HDR_OFF: Option<SampleHighDynamicRange> = Some(SampleHighDynamicR
     on: false,
     exposure_difference: None,
 });
+
+/// Canon's HDR Mode off, as every sample file that records it holds it, for a
+/// row.
+pub const HDR_MODE_OFF: Option<SampleHighDynamicRange> =
+    Some(SampleHighDynamicRange::CanonHdrMode { on: false });
+
+/// Canon's Auto Lighting Optimizer step `step` as the dynamic range
+/// optimization, for a row.
+pub const fn auto_lighting_optimizer(
+    step: AutoLightingOptimizer,
+) -> Option<DynamicRangeOptimization> {
+    Some(DynamicRangeOptimization::Canon(step))
+}
 
 /// Nikon's Active D-Lighting step `step` as the dynamic range
 /// optimization, for a row.
@@ -2108,11 +2128,17 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         expected.dynamic_range_optimization,
         "{label}: dynamic range optimization"
     );
+    assert_eq!(
+        settings.highlight_tone_priority(),
+        expected.highlight_tone_priority,
+        "{label}: highlight tone priority"
+    );
     check_high_dynamic_range(
         settings.high_dynamic_range(),
         expected.high_dynamic_range,
         label,
     );
+    assert_eq!(settings.hdr_pq(), expected.hdr_pq, "{label}: hdr pq");
     assert_eq!(
         settings.high_iso_noise_reduction(),
         expected.high_iso_noise_reduction,
@@ -2206,6 +2232,9 @@ fn check_high_dynamic_range(
             (on, exposure_difference),
             "{label}: Auto HDR"
         ),
+        (Some(HighDynamicRange::Canon(hdr_mode)), Some(Row::CanonHdrMode { on })) => {
+            assert_eq!(hdr_mode.is_on(), on, "{label}: HDR Mode");
+        }
         (setting, expected) => {
             panic!("{label}: high dynamic range {setting:?}, expected {expected:?}")
         }

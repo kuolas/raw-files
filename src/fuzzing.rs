@@ -1556,6 +1556,10 @@ fn read_metadata(metadata: &Metadata) {
         .high_iso_noise_reduction()
         .map(|step| step.to_string());
     let _ = settings.long_exposure_noise_reduction();
+    let _ = settings
+        .highlight_tone_priority()
+        .map(|value| value.to_string());
+    let _ = settings.hdr_pq();
     let _ = settings.multi_frame_noise_reduction();
     if let Some(correction) = settings.vignetting_correction() {
         read_vignetting_correction(correction);
@@ -1749,6 +1753,9 @@ fn read_dynamic_range_optimization(optimization: DynamicRangeOptimization) {
         DynamicRangeOptimization::Sony(step) => {
             let _ = step.to_string();
         }
+        DynamicRangeOptimization::Canon(step) => {
+            let _ = step.to_string();
+        }
     }
 }
 
@@ -1822,6 +1829,9 @@ fn read_high_dynamic_range(setting: HighDynamicRange) {
             if let Some(AutoHdrExposureDifference::Ev(ev)) = auto_hdr.exposure_difference() {
                 read_fraction(ev);
             }
+        }
+        HighDynamicRange::Canon(hdr_mode) => {
+            let _ = hdr_mode.is_on();
         }
     }
 }

@@ -1115,6 +1115,11 @@ impl Tally {
         )?;
         writeln!(
             out,
+            "files with a setting of one maker's alone, by getter and value: {:?}",
+            s.one_makers_settings
+        )?;
+        writeln!(
+            out,
             "files with a scene: {}, by setting and scene: {:?}",
             s.scene, s.scenes
         )?;

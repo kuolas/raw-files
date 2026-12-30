@@ -33,9 +33,12 @@
 //! [`CreativeLook`](crate::CreativeLook), or Canon's
 //! [`CanonPictureStyle`](crate::CanonPictureStyle);
 //! [`DynamicRangeOptimization`] holds Nikon's
-//! [`ActiveDLighting`](crate::ActiveDLighting) or Sony's
-//! [`DRangeOptimizer`](crate::DRangeOptimizer), [`HighDynamicRange`] Nikon's
-//! [`Hdr`](crate::Hdr) or Sony's [`AutoHdr`](crate::AutoHdr),
+//! [`ActiveDLighting`](crate::ActiveDLighting), Sony's
+//! [`DRangeOptimizer`](crate::DRangeOptimizer) or Canon's
+//! [`AutoLightingOptimizer`](crate::AutoLightingOptimizer),
+//! [`HighDynamicRange`] Nikon's [`Hdr`](crate::Hdr), Sony's
+//! [`AutoHdr`](crate::AutoHdr) or Canon's
+//! [`CanonHdrMode`](crate::CanonHdrMode),
 //! [`VignettingCorrection`] Nikon's [`VignetteControl`](crate::VignetteControl)
 //! or Sony's shading compensation, [`DistortionCorrection`] Nikon's
 //! [`AutoDistortionControl`](crate::AutoDistortionControl) or Sony's distortion
@@ -102,7 +105,8 @@
 //!     stabilization, without a mode, the release mode and bracketing;
 //!   - daylight saving time, the image area of a crop to APS-C, and the flash's
 //!     source, control, sync and compensation;
-//!   - the Picture Style, Canon's picture style;
+//!   - the Picture Style, Canon's picture style, the Auto Lighting Optimizer,
+//!     Highlight tone priority, HDR Mode and HDR shooting (PQ);
 //!   - the high ISO and long exposure noise reductions;
 //!   - in a raw file, Adobe RGB, where the Exif tags leave the color space unnamed.
 //!
@@ -136,7 +140,7 @@
 //! [`CreativeLook`](crate::CreativeLook) through their `with_…` methods, and a
 //! [`WhiteBalanceFineTune`](crate::WhiteBalanceFineTune), a [`Flash`], an
 //! [`AfFineTune`], a [`Stabilization`], an [`Hdr`](crate::Hdr), an
-//! [`AutoHdr`](crate::AutoHdr) and a
+//! [`AutoHdr`](crate::AutoHdr), a [`CanonHdrMode`](crate::CanonHdrMode) and a
 //! [`CanonPictureStyle`](crate::CanonPictureStyle) through their constructors. [`CameraSettings`]'s
 //! docs show how.
 //!
@@ -165,7 +169,7 @@ pub(crate) mod stabilization;
 mod testing;
 pub(crate) mod white_balance;
 
-use dynamic_range_optimization::DynamicRangeOptimization;
+use dynamic_range_optimization::{DynamicRangeOptimization, HighlightTonePriority};
 use exif_processing::{Contrast, GainControl, Saturation, SceneCaptureType, Sharpness};
 use exposure_control::{ExposureProgram, MeteringMode};
 use flash::Flash;
@@ -223,7 +227,9 @@ use crate::rational::SignedRational;
 /// | The gain adjustment | [`gain_control`](Self::gain_control) | [`GainControl`] |
 /// | The maker's picture style, such as a Picture Control | [`picture_style`](Self::picture_style) | [`PictureStyle`] |
 /// | The dynamic range optimization, such as Active D-Lighting | [`dynamic_range_optimization`](Self::dynamic_range_optimization) | [`DynamicRangeOptimization`] |
+/// | Canon's Highlight tone priority | [`highlight_tone_priority`](Self::highlight_tone_priority) | [`HighlightTonePriority`] |
 /// | The high dynamic range setting | [`high_dynamic_range`](Self::high_dynamic_range) | [`HighDynamicRange`] |
+/// | Canon's HDR shooting (PQ) | [`hdr_pq`](Self::hdr_pq) | `bool` |
 /// | The high ISO noise reduction | [`high_iso_noise_reduction`](Self::high_iso_noise_reduction) | [`HighIsoNoiseReduction`] |
 /// | The long exposure noise reduction | [`long_exposure_noise_reduction`](Self::long_exposure_noise_reduction) | [`LongExposureNoiseReduction`] |
 /// | Sony's multi-frame noise reduction | [`multi_frame_noise_reduction`](Self::multi_frame_noise_reduction) | `bool` |
@@ -370,7 +376,9 @@ pub struct CameraSettings {
     pub(crate) gain_control: Option<GainControl>,
     pub(crate) picture_style: Option<PictureStyle>,
     pub(crate) dynamic_range_optimization: Option<DynamicRangeOptimization>,
+    pub(crate) highlight_tone_priority: Option<HighlightTonePriority>,
     pub(crate) high_dynamic_range: Option<HighDynamicRange>,
+    pub(crate) hdr_pq: Option<bool>,
     pub(crate) high_iso_noise_reduction: Option<HighIsoNoiseReduction>,
     pub(crate) long_exposure_noise_reduction: Option<LongExposureNoiseReduction>,
     pub(crate) multi_frame_noise_reduction: Option<bool>,
@@ -1634,8 +1642,9 @@ impl CameraSettings {
 
     /// How the camera optimized the picture's dynamic range, keeping
     /// detail in its highlights and shadows, under its maker's own name:
-    /// Nikon's [`ActiveDLighting`](crate::ActiveDLighting) or Sony's
-    /// [`DRangeOptimizer`](crate::DRangeOptimizer)
+    /// Nikon's [`ActiveDLighting`](crate::ActiveDLighting), Sony's
+    /// [`DRangeOptimizer`](crate::DRangeOptimizer) or Canon's
+    /// [`AutoLightingOptimizer`](crate::AutoLightingOptimizer)
     /// ([`DynamicRangeOptimization`]).
     ///
     /// Read from the maker's MakerNote, in a raw file and a JPEG alike, by
@@ -1649,18 +1658,23 @@ impl CameraSettings {
     ///   LONG: 0 off, 1 standard, 2 advanced auto, 3 auto, 8 to 12
     ///   advanced levels 1 to 5, and 16 to 23 levels 1 to 8. 0xB04F, which
     ///   repeats it in three steps, is not read.
+    /// - Canon's Auto Lighting Optimizer from LightingOpt (0x4018), number 2:
+    ///   0 standard, 1 low, 2 high and 3 off. EOS bodies write the record
+    ///   since the 7D. Many PowerShots, such as the G7 X, do not.
     ///
     /// `None` when:
     ///
     /// - the file records none, as every file of another maker does, and
     ///   two of Sony's oldest bodies, the DSC-F828 and the DSC-R1;
     /// - the code is one its list lacks, such as Nikon's 2 or Sony's 4;
-    /// - the tag is not Nikon's one SHORT or Sony's one LONG.
+    /// - the tag is not Nikon's one SHORT, Sony's one LONG or Canon's record.
     ///
     /// What files record is in the NEF notes on
-    /// [Active D-Lighting](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing)
-    /// and the ARW notes on
-    /// [the D-Range Optimizer](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing).
+    /// [Active D-Lighting](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing),
+    /// the ARW notes on
+    /// [the D-Range Optimizer](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing)
+    /// and the CR3 notes on
+    /// [the Auto Lighting Optimizer](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
     ///
     /// # Examples
     ///
@@ -1688,10 +1702,34 @@ impl CameraSettings {
         self.dynamic_range_optimization
     }
 
+    /// Canon's Highlight tone priority
+    /// ([`HighlightTonePriority`]): whether
+    /// the camera kept more gradation in the picture's highlights. A Canon
+    /// body has it beside its Auto Lighting Optimizer, which
+    /// [`dynamic_range_optimization`](Self::dynamic_range_optimization)
+    /// gives.
+    ///
+    /// Read from Canon's MakerNote, from LightingOpt (0x4018), number 3,
+    /// in a raw file and a JPEG alike: 0 off, 1 on and 2 enhanced. No
+    /// measured file holds 2.
+    ///
+    /// `None` when the file does not record it, or the number is any other.
+    /// Bodies before the EOS 7D have no such record, and that of many later
+    /// ones, such as the EOS 60D, 600D and 2000D, ends before the number. Many
+    /// PowerShots, such as the G7 X, have none either. No other maker's file
+    /// records it.
+    ///
+    /// What files record is in the [CR3
+    /// notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
+    #[must_use]
+    pub fn highlight_tone_priority(&self) -> Option<HighlightTonePriority> {
+        self.highlight_tone_priority
+    }
+
     /// Whether the camera combined exposures into one picture of a high
     /// dynamic range, and how, under its maker's own name: Nikon's
-    /// [`Hdr`](crate::Hdr) or Sony's [`AutoHdr`](crate::AutoHdr)
-    /// ([`HighDynamicRange`]).
+    /// [`Hdr`](crate::Hdr), Sony's [`AutoHdr`](crate::AutoHdr) or Canon's
+    /// [`CanonHdrMode`](crate::CanonHdrMode) ([`HighDynamicRange`]).
     ///
     /// Read from the maker's MakerNote:
     ///
@@ -1713,6 +1751,10 @@ impl CameraSettings {
     ///   to 6.0 EV in steps of half an EV. The second number, whether the
     ///   camera made the HDR picture, is not read. Every measured file
     ///   holds 0.
+    /// - Canon's HDR Mode from HDRInfo (0x4025), number 1, in a raw file and a
+    ///   JPEG alike: 0 off, and 1 and 2 on. The documentation calls 1 auto,
+    ///   which is read as on with the dynamic range left to the camera, the
+    ///   Auto of the menu. Every measured file holds 0.
     ///
     /// `None` when:
     ///
@@ -1725,13 +1767,16 @@ impl CameraSettings {
     ///   documentation calls auto and which says neither on nor off; no
     ///   file holds it;
     /// - Sony's first number is any other code, such as 2;
-    /// - the tag is not Nikon's record of type UNDEFINED or Sony's one
-    ///   LONG.
+    /// - Canon's number is any other;
+    /// - the tag is not Nikon's record of type UNDEFINED, Sony's one LONG or
+    ///   Canon's record.
     ///
     /// What files record is in the NEF notes on
-    /// [HDR](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing)
-    /// and the ARW notes on
-    /// [Auto HDR](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing).
+    /// [HDR](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing),
+    /// the ARW notes on
+    /// [Auto HDR](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing)
+    /// and the CR3 notes on
+    /// [HDR Mode](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
     ///
     /// # Examples
     ///
@@ -1763,6 +1808,26 @@ impl CameraSettings {
     #[must_use]
     pub fn high_dynamic_range(&self) -> Option<HighDynamicRange> {
         self.high_dynamic_range
+    }
+
+    /// Whether Canon's HDR shooting (PQ) was on: `Some(true)` when the
+    /// camera stored the picture's tones by the PQ curve, for a display of
+    /// a high dynamic range. Its pictures are then HEIF files, and those
+    /// inside a raw file are HEVC. It is not HDR Mode, which
+    /// [`high_dynamic_range`](Self::high_dynamic_range) gives.
+    ///
+    /// Read from Canon's MakerNote, from CameraSettings (0x0001), number
+    /// 52: 0 off and 1 on.
+    ///
+    /// `None` when the file does not record it, as those of older bodies
+    /// and of every other maker, or the number is any other, such as the
+    /// 65535 of a body without the setting.
+    ///
+    /// What files record is in the [CR3
+    /// notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
+    #[must_use]
+    pub fn hdr_pq(&self) -> Option<bool> {
+        self.hdr_pq
     }
 
     /// How strongly the camera reduced the noise of pictures taken at
@@ -2490,12 +2555,29 @@ impl CameraSettings {
         self
     }
 
+    /// Sets the Highlight tone priority, in place of any value set before;
+    /// [`highlight_tone_priority`](Self::highlight_tone_priority) reads
+    /// it.
+    #[must_use]
+    pub fn with_highlight_tone_priority(mut self, step: HighlightTonePriority) -> Self {
+        self.highlight_tone_priority = Some(step);
+        self
+    }
+
     /// Sets the high dynamic range setting, in place of any set before;
     /// [`high_dynamic_range`](Self::high_dynamic_range) reads it. Each
     /// maker's type converts into a [`HighDynamicRange`] with `From`.
     #[must_use]
     pub fn with_high_dynamic_range(mut self, setting: HighDynamicRange) -> Self {
         self.high_dynamic_range = Some(setting);
+        self
+    }
+
+    /// Sets whether Canon's HDR shooting (PQ) was on, in place of any
+    /// value set before; [`hdr_pq`](Self::hdr_pq) reads it.
+    #[must_use]
+    pub fn with_hdr_pq(mut self, on: bool) -> Self {
+        self.hdr_pq = Some(on);
         self
     }
 
