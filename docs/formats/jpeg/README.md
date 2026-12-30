@@ -33,7 +33,8 @@ JPEGs from Wikimedia Commons, of early Coolpix bodies, were checked by
 hand for the two older layouts of the Nikon MakerNote
 ([test-data.md](test-data.md#6-early-coolpix-files-checked-by-hand)).
 Three of them joined the samples in November 2026; the other 44 are not
-downloaded. The tests download the eleven samples and check every
+downloaded. Seven Canon files joined in December 2026.
+The tests download the eighteen samples and check every
 preview, metadata value and focus point of each, the XMP packet among
 them. The XMP packets and IPTC blocks of camera and edited JPEGs are
 counted in the [XMP and IPTC notes](../xmp-and-iptc.md); no sample

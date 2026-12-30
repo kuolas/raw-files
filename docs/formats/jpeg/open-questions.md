@@ -89,7 +89,7 @@ describes the files.
   ([section 10](container-and-metadata.md#10-makernotes-in-a-jpeg)). [F]
 - **An Adobe RGB camera JPEG and a fired flash.** The first eight
   files are sRGB (`R98`, or no InteropIndex on the D70's), and the E900
-  file records no color space. The flash fired on none of the eleven,
+  file records no color space. The flash fired on none of the eighteen,
   so neither InteropIndex `R03` nor a fired Flash value is checked on a
   public JPEG; my own D3200 JPEGs show `R03`. [F]
 

@@ -15,11 +15,11 @@ directories of camera JPEGs hold. Back to
 
 Claims carry the confidence tags of the JPEG notes
 ([README](README.md#confidence-tags)). A sample file is one of the
-eleven camera-original JPEGs from Wikimedia Commons, cited by body ("the
+eighteen camera-original JPEGs from Wikimedia Commons, cited by body ("the
 ILCE-7M3 file"). [test-data.md](test-data.md#2-the-sample-files) lists
 each with its file name, license and SHA-256. "The eight camera files"
 are the first eight, measured in October 2026. The early Coolpix files
-checked by hand, the last three samples among them, are listed the same
+checked by hand, three of the samples among them, are listed the same
 way in
 [test-data.md](test-data.md#6-early-coolpix-files-checked-by-hand).
 
@@ -813,7 +813,7 @@ segment wherever the raw file counts from the start of the file:
   ILCE-6000's MakerNote tag 0x2001 declares 549,518 bytes at an offset
   that lies inside its MPF image, outside the Exif segment. [F] See the
   [ARW MakerNote notes](../arw/makernote-and-metadata.md#1-finding-the-makernote).
-- **Canon** (the G7 X file): an IFD with no header before it, whose
+- **Canon** (all eight Canon files): an IFD with no header before it, whose
   offsets count from the TIFF header inside the Exif segment. [F] It gives the camera
   and the lens. See the
   [notes on Canon's MakerNote](../cr3/makernote-and-metadata.md#7-where-the-makernote-lies).

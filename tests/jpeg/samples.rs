@@ -7,9 +7,9 @@ use raw_files::Orientation;
 
 use crate::support::samples::{Jpeg, Sample};
 
-// Real files, downloaded: eleven camera-original JPEGs of Wikimedia
+// Real files, downloaded: eighteen camera-original JPEGs of Wikimedia
 // Commons, of five Sony bodies, five Nikon bodies, three of them early
-// Coolpix, and a Canon, under CC0, a public-domain dedication, the public
+// Coolpix, and seven Canon bodies, under CC0, a public-domain dedication, the public
 // domain of a US government work or CC BY. They are listed with their licenses,
 // their authors and their hashes in `tests/samples.tsv`;
 // `scripts/fetch-samples.sh` downloads them. They are too large to commit,
@@ -27,7 +27,7 @@ use crate::support::samples::{Jpeg, Sample};
 /// smallest first: IFD1's thumbnail, of 160 by 120 on every file but the
 /// D70's, of 128 by 85 in an IFD1 that is also the file's Interoperability
 /// IFD; the images of the MPF list after the first, one on the ILCE-7M3,
-/// ILCE-7RM2, DSC-RX100M4, ILCE-6000 and G7 X and two on the D5300; the
+/// ILCE-7RM2, DSC-RX100M4, ILCE-6000, G7 X and the newer Canon bodies and two on the D5300; the
 /// D70's MakerNote preview, of 564 by 372, inside the length the MakerNote
 /// declares; and the file itself, of its frame header's size, whose bytes
 /// run on past the main image, through the MPF images and, on the
@@ -317,6 +317,174 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 height: 3648,
                 offset: 0,
                 len: 8_667_055,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // Canon EOS 350D DIGITAL (Wikimedia Commons "Gefion"_-_norse_mythology_-_panoramio.jpg)
+    Sample {
+        file: "canon-eos-350d.jpg",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 9_728,
+                len: 8_388,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 3456,
+                height: 2304,
+                offset: 0,
+                len: 3_603_192,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // Canon PowerShot A620 (Wikimedia Commons 0499Pieniny.jpg)
+    Sample {
+        file: "canon-powershot-a620.jpg",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 5_120,
+                len: 4_283,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 3072,
+                height: 2304,
+                offset: 0,
+                len: 963_732,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // Canon PowerShot SX260 HS (Wikimedia Commons 2012_Holden_Captiva_5_(CG_II_MY12)_2WD_wagon_(2012-10-26)_02.jpg)
+    Sample {
+        file: "canon-powershot-sx260-hs-one-area.jpg",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 4_906,
+                len: 4_627,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 4000,
+                height: 3000,
+                offset: 0,
+                len: 1_879_573,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // Canon PowerShot SX260 HS (Wikimedia Commons 2012_Jaguar_XJ_(X351_MY12)_Supersport_LWB_sedan_(2012-10-26)_01.jpg)
+    Sample {
+        file: "canon-powershot-sx260-hs-nine-areas.jpg",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 4_906,
+                len: 4_735,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 4000,
+                height: 3000,
+                offset: 0,
+                len: 1_906_400,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // Canon EOS M10 (Wikimedia Commons 43560085034_derevnya_fedorovka_tver_oblast_august_2018.jpg)
+    Sample {
+        file: "canon-eos-m10.jpg",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 20_480,
+                len: 3_846,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1920,
+                height: 1080,
+                offset: 8_039_936,
+                len: 863_666,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 5184,
+                height: 2912,
+                offset: 0,
+                len: 8_903_602,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // Canon EOS 250D (Wikimedia Commons Dubrovnik_(48820040601).jpg)
+    Sample {
+        file: "canon-eos-250d.jpg",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 16_848,
+                len: 15_659,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1620,
+                height: 1080,
+                offset: 6_151_680,
+                len: 255_523,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 6000,
+                height: 4000,
+                offset: 0,
+                len: 6_407_203,
+                after_eoi: 0,
+            },
+        ],
+    },
+    // Canon EOS R6 (Wikimedia Commons Anúncios_do_Governo_em_São_Bernardo_do_Campo_-_52119538441.jpg)
+    Sample {
+        file: "canon-eos-r6.jpg",
+        orientation: Orientation::NoTransforms,
+        previews: &[
+            Jpeg {
+                width: 160,
+                height: 120,
+                offset: 30_720,
+                len: 17_827,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 1620,
+                height: 1080,
+                offset: 5_647_360,
+                len: 353_484,
+                after_eoi: 0,
+            },
+            Jpeg {
+                width: 5472,
+                height: 3648,
+                offset: 0,
+                len: 6_000_844,
                 after_eoi: 0,
             },
         ],
