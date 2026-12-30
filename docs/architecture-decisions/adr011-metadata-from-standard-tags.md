@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 26, 2026-12-29
+- Revision: 27, 2026-12-30
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -432,11 +432,14 @@ block records is read where the files check it, as
     data, which has one coding. A DNG's code 7 means lossless JPEG for raw
     data, but three public files hold JPEG with loss under it. The header of
     the first JPEG stream tells them apart, so opening such a DNG reads that
-    header.
+    header. A CR3 has no such code. Its value comes from the box that describes
+    the raw data, and not from the Quality in Canon's MakerNote, which a file
+    converted to DNG keeps.
   - **The raw bit depth**, from the raw IFD's BitsPerSample when it
     holds one value above zero, and from the DSLR-A100's own block, as that
     file has no such IFD. A DNG gives one value for each sample of a pixel,
-    and has a depth when they are all the same.
+    and has a depth when they are all the same. A CR3 has none: the byte that may
+    give it is 14 on every measured file, which cannot confirm its meaning.
   - **The JPEG quality**, from Nikon's Quality text in a JPEG and
     Sony's quality tags, and Nikon's choice between size priority and
     optimal quality. A JPEG whose Quality says `RAW`, which a program

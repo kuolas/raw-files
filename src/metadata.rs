@@ -682,15 +682,19 @@ impl Metadata {
     ///   store 8 rows more than the directory says, which the size counts.
     /// - **The DSLR-A100**, whose file has no such directory.
     ///
+    /// A CR3 has no such directory. Its raw size is the one that the box of its
+    /// full-size raw image gives.
+    ///
     /// Of a DNG, it is the first directory that says it holds the raw data at
     /// its full size and gives its width and height, whatever the size of the
     /// others. So it is the size of the first of
     /// [`CameraFile::raw_frames`](crate::CameraFile::raw_frames), as it is of
     /// every raw file.
     ///
-    /// `None` for a JPEG file or a TIFF picture, which holds no raw data, and for a
-    /// CR3, of which this version does not read it. `None` too for any other raw file
-    /// none of whose directories describes raw data and gives its width and height. A directory marked as a reduced copy
+    /// `None` for a JPEG file or a TIFF picture, which holds no raw data; for a CR3
+    /// that gives no size of its raw image, or one that does not hold the whole
+    /// picture, or that has no [image size](Self::image_size); and for any other raw file none of whose directories describes
+    /// raw data and gives its width and height. A directory marked as a reduced copy
     /// of another does not count. Nor does the small copy in a Coolpix E5700's
     /// file, which is not marked.
     #[must_use]

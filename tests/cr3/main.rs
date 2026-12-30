@@ -10,11 +10,12 @@ mod support;
 use raw_files::box_types::{canon, extended, iso};
 use raw_files::{
     BoxType, CameraFile, CameraState, Directory, ErrorKind, FileBox, Format, Limits, Make, Options,
-    Orientation, PreviewFormat, Rating, Value, Xmp, tags,
+    Orientation, PreviewFormat, Rating, RawCompression, Size, Value, Xmp, tags,
 };
 use support::cr3::{
-    BoxBuilder, FULL_SIZE, PREVIEW_SIZE, RATING, SizeForm, THUMBNAIL_SIZE, VERSION, XMP, at_mut,
-    cr3, file, first_mut, ftyp, hevc_cr3, place, preview_mut,
+    BoxBuilder, FULL_SIZE, PREVIEW_SIZE, RATING, RAW_SIZE, SMALL_RAW_SIZE, SizeForm,
+    THUMBNAIL_SIZE, VERSION, XMP, at_mut, coding, coding_mut, cr3, file, first_mut, ftyp, hevc_cr3,
+    place, preview_mut,
 };
 use support::jpeg_stub::{jpeg_stub, stub};
 use support::size_of;
@@ -319,11 +320,15 @@ fn a_value_lies_inside_the_box_of_its_directory() {
 }
 
 /// What a block costs when it cannot be read: which of the camera, the exposure,
-/// the position and the image size are left.
+/// the position and the sizes are left.
 fn values_left(boxes: &[BoxBuilder]) -> [bool; 4] {
     let bytes = file(boxes);
     let opened = CameraFile::from_bytes(&bytes).unwrap();
     let metadata = opened.metadata();
+    assert_eq!(
+        metadata.raw_size().is_some(),
+        metadata.image_size().is_some()
+    );
     [
         metadata.camera().make().is_some(),
         metadata.exposure().exposure_time().is_some(),
@@ -377,11 +382,21 @@ fn a_cr3_gives_what_its_standard_tags_record() {
     assert!(metadata.focus().is_none() && metadata.iim().is_none());
 }
 
+/// The image size is Exif's, and the raw size the third track's, whose border is
+/// not part of the picture.
 #[test]
-fn a_cr3_gives_the_size_of_its_picture() {
+fn a_cr3_gives_the_size_of_its_picture_and_of_its_raw_data() {
     let bytes = file(&cr3());
     let opened = CameraFile::from_bytes(&bytes).unwrap();
-    assert_eq!(opened.metadata().image_size(), Some(size_of(FULL_SIZE)));
+    let metadata = opened.metadata();
+    assert_eq!(metadata.image_size(), Some(size_of(FULL_SIZE)));
+    assert_eq!(metadata.raw_size(), Some(raw_size()));
+}
+
+/// The size of the full-size raw image of the small CR3.
+fn raw_size() -> Size {
+    let (width, height) = RAW_SIZE;
+    Size { width, height }
 }
 
 #[test]
@@ -433,18 +448,59 @@ fn a_cr3_gives_its_packet_and_the_rating_in_it() {
 
 /// The raw data is there, so no answer says that there is none.
 #[test]
-fn a_cr3_says_what_its_raw_data_is() {
-    let bytes = file(&cr3());
+fn a_cr3_lists_its_raw_data_and_says_what_it_is() {
+    for (levels, name, compression) in [
+        (0, "lossless CRX", Some(RawCompression::Lossless)),
+        (3, "lossy CRX", Some(RawCompression::Lossy)),
+        (1, "CRX", None),
+    ] {
+        let mut boxes = cr3();
+        *coding_mut(&mut boxes, 2) = coding(RAW_SIZE, levels);
+        let bytes = file(&boxes);
+        let opened = CameraFile::from_bytes(&bytes).unwrap();
+        assert!(opened.format().is_raw());
+        let settings = opened.metadata().camera_settings();
+        assert_eq!(settings.raw_compression(), compression);
+        assert_eq!(settings.raw_bit_depth(), None);
+        let frames = opened.raw_frames();
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].size(), raw_size());
+        assert_eq!(frames[0].directory(), None);
+        let expected = format!(
+            "the raw data is {name}, the compression of Canon's CR3 files, which this version \
+             does not decode"
+        );
+        for err in [
+            opened.read_raw_image().unwrap_err(),
+            opened.read_raw_frame(&frames[0]).unwrap_err(),
+        ] {
+            assert_eq!(err.kind(), ErrorKind::Unsupported);
+            assert_eq!(err.to_string(), expected);
+        }
+    }
+}
+
+/// A raw image that does not hold the picture is damage. The file then gives no
+/// raw size, and its raw data is refused as before.
+#[test]
+fn a_cr3_with_no_sound_raw_size_lists_no_frame() {
+    let whole = file(&cr3());
+    let whole = CameraFile::from_bytes(&whole).unwrap();
+    let mut boxes = cr3();
+    *coding_mut(&mut boxes, 2) = coding(SMALL_RAW_SIZE, 0);
+    let bytes = file(&boxes);
     let opened = CameraFile::from_bytes(&bytes).unwrap();
-    assert!(opened.format().is_raw());
+    assert_eq!(opened.metadata().raw_size(), None);
+    assert_eq!(opened.metadata().image_size(), Some(size_of(FULL_SIZE)));
     assert!(opened.raw_frames().is_empty());
     let err = opened.read_raw_image().unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Unsupported);
-    assert_eq!(
-        err.to_string(),
-        "the raw data is CRX, the compression of Canon's CR3 files, which this version does \
-         not decode"
-    );
+    assert!(err.to_string().contains(" is CRX, "), "{err}");
+    let settings = opened.metadata().camera_settings();
+    assert_eq!(settings.raw_compression(), None);
+    // A frame of another file is not this one's.
+    let err = opened.read_raw_frame(&whole.raw_frames()[0]).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Malformed);
 }
 
 #[test]

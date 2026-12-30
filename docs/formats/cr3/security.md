@@ -26,6 +26,9 @@ fuzz target `open` run them on damaged files.
   JPEG is read only up to its frame header when the file is opened.
   `Limits::max_preview_bytes` caps what is read of it later, and
   `Limits::max_box_bytes` what `CameraFile::read_box` reads of any box.
+- **What the sizes can claim**: `src/formats/cr3/raw_track.rs` gives a raw size only
+  where it holds the whole picture. No buffer is sized from it, since the raw data
+  is not decoded.
 
 The TIFF blocks are read as the MakerNote of a NEF is, each inside its box. A
 directory past `Limits::max_ifds`, or with more entries than
@@ -34,7 +37,7 @@ directory past `Limits::max_ifds`, or with more entries than
 The XMP packet is read under `Limits::max_value_bytes`, and parsed as that of any
 other file ([the XMP notes](../xmp-and-iptc.md)).
 
-The timed metadata, the rectangles and the raw sizes are not read yet.
+The timed metadata, and the rectangles, are not read yet.
 
 ## What a box can claim
 
@@ -84,6 +87,8 @@ The timed metadata, the rectangles and the raw sizes are not read yet.
   no area, is no crop.
 - **Two rectangles of `IAD1`** can pass the raw image even in a sound file
   ([raw-data.md, section 3](raw-data.md#3-the-rectangles)).
+- **A raw size can be smaller than the picture**, or zero. No sound file has one, so
+  it is no raw size.
 - **Two sizes can disagree** in a sound file too
   ([raw-data.md, section 2](raw-data.md#2-the-sizes)). No buffer may be sized from
   one and filled by the other.

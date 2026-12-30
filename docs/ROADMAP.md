@@ -67,7 +67,8 @@ What a viewer or a file renamer needs next to the preview, as
 - **Where it comes from.** The standard TIFF and Exif tags, and the
   MakerNote for what only the MakerNote records. A camera JPEG's comes
   from its Exif segment, and from its MakerNote on Nikon and Sony
-  cameras. A Canon CR3's comes from the standard tags alone.
+  cameras. A Canon CR3's comes from the standard tags, and from the box that
+  describes its raw data.
 - **What it is checked on.** The files each format's notes list, such
   as the
   [NEF metadata section](formats/nef/makernote-and-metadata.md#8-viewer-metadata).
@@ -330,6 +331,7 @@ It does not decode these:
 - Sony's ARW 6.0;
 - the encrypted raw of SRF files, and the four samples a pixel of ARQ files;
 - the RGB pixels of a film scanner's NEF;
+- Canon's CRX, the compression of every CR3;
 - any other layout of a DNG, such as lossy JPEG, JPEG XL, floating-point
   numbers or VC-5, the compression of GoPro's GPR files.
 

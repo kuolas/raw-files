@@ -211,7 +211,7 @@ fn a_directory_past_the_cap_on_entries_costs_itself_alone() {
         assert_eq!(metadata.camera.recorded_make.is_some(), cap == 3);
         let turned = metadata.orientation != Orientation::NoTransforms;
         assert_eq!(turned, cap == 3);
-        assert_eq!(metadata.image_size, None);
+        assert_eq!((metadata.image_size, metadata.raw_size), (None, None));
         assert_eq!(parsed.previews.len(), 3);
     }
 }
@@ -262,9 +262,10 @@ fn block_mut<'a>(boxes: &'a mut [BoxBuilder], kind: &[u8; 4]) -> &'a mut Vec<u8>
     &mut canon.child_mut(kind).before
 }
 
-/// A size of the picture with a zero is none.
+/// A size of the picture with a zero is none, and with none there is no raw size
+/// either, since nothing says that the raw image holds the picture.
 #[test]
-fn a_size_of_the_picture_with_a_zero_is_none() {
+fn a_file_with_no_size_of_its_picture_gives_no_raw_size() {
     for tag in [0xA002, 0xA003] {
         let mut boxes = cr3();
         let block = block_mut(&mut boxes, b"CMT2");
@@ -273,6 +274,8 @@ fn a_size_of_the_picture_with_a_zero_is_none() {
         block[at + 8..at + 10].copy_from_slice(&[0, 0]);
         let parsed = parsed_under(&boxes, &Limits::default());
         assert_eq!(parsed.metadata.image_size, None, "{tag:#x}");
+        assert_eq!(parsed.metadata.raw_size, None, "{tag:#x}");
+        assert!(parsed.raw.unwrap().frames().is_empty(), "{tag:#x}");
         assert!(parsed.metadata.exposure.exposure_time().is_some());
     }
 }

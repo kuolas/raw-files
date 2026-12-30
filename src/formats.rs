@@ -23,7 +23,8 @@
 //!   file whose pixels are the picture.
 //! - `raw_decoder` decodes the raw data of a file on TIFF, when a caller
 //!   asks for it, by the layout the maker's own table gives (`nef`'s and
-//!   `arw`'s `raw_layout`).
+//!   `arw`'s `raw_layout`). `raw_source` is what the handle asks for it, or for
+//!   a CR3's, which is refused.
 //! - `preview_finder` finds the previews and `standard_tags` reads the
 //!   standard tags, for the formats on TIFF, for the TIFF structure in a
 //!   JPEG file's Exif segment and for those in the boxes of a CR3.
@@ -48,7 +49,7 @@
 //! `docs/formats/README.md` lists.
 
 mod arw;
-pub(crate) mod cr3;
+mod cr3;
 pub(crate) mod dng;
 mod jpeg;
 mod makernote;
@@ -56,6 +57,7 @@ mod nef;
 mod picture;
 mod preview_finder;
 pub(crate) mod raw_decoder;
+pub(crate) mod raw_source;
 mod standard_tags;
 mod tiff;
 
@@ -67,7 +69,9 @@ use makernote::{Picture, Reader, points};
 #[cfg(any(test, fuzzing))]
 pub(crate) use makernote::{fuzz_ciphers, fuzz_menu_block, fuzz_menu_settings};
 use raw_decoder::Maker;
-pub(crate) use raw_decoder::{RawDirectories, foreign_frame};
+use raw_decoder::RawDirectories;
+pub(crate) use raw_decoder::foreign_frame;
+pub(crate) use raw_source::RawSource;
 use standard_tags::RawSize;
 
 use crate::containers::Structure;
@@ -101,9 +105,8 @@ pub(crate) struct Parsed {
     /// How the records the file's MakerNote hides are read back, with
     /// what the file gives to decipher them.
     pub cipher: Cipher,
-    /// What reading the raw data needs, for a raw file on TIFF; `None` for a
-    /// picture, which holds none, and for a CR3, whose raw data is not decoded.
-    pub raw: Option<RawDirectories>,
+    /// What reading the raw data needs; `None` for a picture, which holds none.
+    pub raw: Option<RawSource>,
 }
 
 /// One format the crate can detect, as two functions over `S`. `S` is the
@@ -425,7 +428,7 @@ fn parse_tiff<M: Reader, R: Read + Seek>(
         metadata,
         entries,
         cipher,
-        raw: Some(raw),
+        raw: Some(RawSource::Directories(Box::new(raw))),
     })
 }
 
