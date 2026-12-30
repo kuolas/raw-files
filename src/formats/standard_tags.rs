@@ -106,6 +106,7 @@ use crate::metadata::camera_state::CameraState;
 use crate::metadata::exposure::Exposure;
 use crate::metadata::lens::Lens;
 use crate::metadata::menu_settings::MenuSettings;
+use crate::orientation::Orientation;
 use crate::text::clean_lossy;
 
 /// The rules of the standard tags this reader reads: each tag's number,
@@ -307,6 +308,32 @@ pub(crate) struct RawStorage {
     pub(crate) sony_raw_file_type: Option<u32>,
 }
 
+/// The directories that hold the standard tags. One that the file does not have,
+/// or that cannot be read, is `None`, and costs its own values alone.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Directories<'a> {
+    /// IFD0, which every [`Tree`] has.
+    pub(crate) ifd0: Option<&'a Ifd>,
+    /// The Exif IFD, or what stands for it.
+    pub(crate) exif: Option<&'a Ifd>,
+    /// The Interoperability IFD.
+    pub(crate) interop: Option<&'a Ifd>,
+    /// The GPS IFD.
+    pub(crate) gps: Option<&'a Ifd>,
+}
+
+impl<'a> Directories<'a> {
+    /// Those of the TIFF structure `tree`.
+    fn of_tree(tree: &'a Tree) -> Self {
+        Self {
+            ifd0: Some(tree.ifd0()),
+            exif: tree.exif(),
+            interop: tree.interop(),
+            gps: tree.gps(),
+        }
+    }
+}
+
 /// Reads the metadata that `tree` records, the IFDs of a TIFF-based file
 /// in `src` or of a JPEG file's Exif segment ([`Standard`]).
 ///
@@ -342,7 +369,7 @@ pub(crate) fn read_raw<R: Read + Seek>(
     raw_size: Option<RawSize<R>>,
     private: Option<&Ifd>,
 ) -> Result<Standard> {
-    read_with(src, tree, tree.exif(), |src| {
+    read_with(src, Directories::of_tree(tree), |src| {
         raw_data(src, tree, raw_size, private)
     })
 }
@@ -373,8 +400,12 @@ pub(crate) fn read_dng<'t, R: Read + Seek>(
         Some(exif) => exif.followed_by(ifd0),
         None => ifd0.clone(),
     };
+    let directories = Directories {
+        exif: Some(&exif),
+        ..Directories::of_tree(tree)
+    };
     let mut later = Vec::new();
-    let mut standard = read_with(src, tree, Some(&exif), |src| {
+    let mut standard = read_with(src, directories, |src| {
         let mut first = None;
         for (link, ifd) in raw {
             if first.is_none() {
@@ -389,19 +420,31 @@ pub(crate) fn read_dng<'t, R: Read + Seek>(
     Ok(standard)
 }
 
-/// [`read`], with Exif's tags from `exif`, the Exif IFD or what stands for
-/// it, and then with what `raw_data` reads of the raw data.
+/// [`read`], with the tags from `directories`, and then with what `raw_data`
+/// reads of the raw data.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
 fn read_with<R: Read + Seek>(
     src: &mut Source<R>,
-    tree: &Tree,
-    exif: Option<&Ifd>,
+    directories: Directories<'_>,
     raw_data: impl FnOnce(&mut Source<R>) -> Result<Option<RawData>>,
 ) -> Result<Standard> {
-    let ifd0 = tree.ifd0();
+    let Directories {
+        ifd0,
+        exif,
+        interop,
+        gps,
+    } = directories;
+    let (recorded_make, recorded_model, software) = match ifd0 {
+        Some(ifd0) => (
+            text(src, ifd0, rules::MAKE)?,
+            recorded_model(src, ifd0)?,
+            text(src, ifd0, rules::SOFTWARE)?,
+        ),
+        None => (None, None, None),
+    };
     let (serial_number, owner_name, capture_time, digitized_time) = match exif {
         Some(exif) => (
             text(src, exif, rules::BODY_SERIAL_NUMBER)?,
@@ -414,7 +457,7 @@ fn read_with<R: Read + Seek>(
     let (exposure, mut camera_settings, lens) = match exif {
         Some(exif) => (
             exposure(src, exif)?,
-            camera_settings(src, exif, tree.interop())?,
+            camera_settings(src, exif, interop)?,
             lens(src, exif)?,
         ),
         None => (
@@ -432,14 +475,14 @@ fn read_with<R: Read + Seek>(
         (raw_storage.compression == Some(UNCOMPRESSED)).then_some(RawCompression::Uncompressed);
     let metadata = Metadata {
         camera: Camera {
-            recorded_make: text(src, ifd0, rules::MAKE)?,
-            recorded_model: recorded_model(src, ifd0)?,
+            recorded_make,
+            recorded_model,
             serial_number,
             owner_name,
         },
-        software: text(src, ifd0, rules::SOFTWARE)?,
+        software,
         authorship: authorship(src, ifd0, exif)?,
-        location: match tree.gps() {
+        location: match gps {
             Some(gps) => location(src, gps)?,
             None => None,
         },
@@ -449,7 +492,7 @@ fn read_with<R: Read + Seek>(
         iim: None,
         capture_time,
         digitized_time,
-        orientation: preview_finder::orientation(tree),
+        orientation: ifd0.map_or(Orientation::NoTransforms, preview_finder::orientation_of),
         exposure,
         camera_settings,
         // No standard tag records the camera's state.
@@ -527,11 +570,10 @@ fn short_text(bytes: Option<Vec<u8>>) -> Option<String> {
         .and_then(|bytes| clean_lossy(&bytes).map(Cow::into_owned))
 }
 
-/// The size that the Exif IFD of `tree` records for a compressed picture:
+/// The size that the Exif IFD `exif` records for a compressed picture:
 /// its PixelXDimension and PixelYDimension, each one SHORT or LONG, as
 /// Exif gives them (CIPA DC-008-2026, 4.6.6.3.1 and 4.6.6.3.2). `None`
-/// when there is no Exif IFD, and when it does not hold both in that
-/// shape.
+/// when it does not hold both in that shape.
 ///
 /// Exif gives the two tags to a JPEG file, and says an uncompressed file
 /// has neither. The metadata takes no size from them (ADR011, ADR014).
@@ -540,8 +582,7 @@ fn short_text(bytes: Option<Vec<u8>>) -> Option<String> {
 /// picture in IFD0, and the size of the real one here.
 ///
 /// Both are held in their entries, so nothing is read from the file.
-pub(super) fn exif_pixel_dimensions(tree: &Tree) -> Option<Size> {
-    let exif = tree.exif()?;
+pub(super) fn exif_pixel_dimensions(exif: &Ifd) -> Option<Size> {
     let [width] = exif.held(rules::PIXEL_X_DIMENSION)?;
     let [height] = exif.held(rules::PIXEL_Y_DIMENSION)?;
     Some(Size { width, height })
