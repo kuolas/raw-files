@@ -1563,6 +1563,16 @@ fn read_metadata(metadata: &Metadata) {
     let _ = settings
         .digital_lens_optimizer()
         .map(|value| value.to_string());
+    let _ = settings.anti_flicker_shooting();
+    let _ = settings.multiple_exposure().map(|value| {
+        (
+            value.is_on(),
+            value.control().map(|control| control.to_string()),
+            value.exposure_count(),
+        )
+    });
+    let _ = settings.dual_pixel_raw();
+    let _ = settings.clarity();
     let _ = settings.multi_frame_noise_reduction();
     if let Some(correction) = settings.vignetting_correction() {
         read_vignetting_correction(correction);
@@ -1819,6 +1829,9 @@ fn read_scene(scene: &Scene) {
         }
         Scene::Sony(selection) => {
             let _ = selection.to_string();
+        }
+        Scene::Canon(mode) => {
+            let _ = mode.to_string();
         }
     }
 }

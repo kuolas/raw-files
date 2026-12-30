@@ -57,9 +57,13 @@ does. An entry that can break a caller opens with **Breaking:**.
     - its Auto Lighting Optimizer, as `DynamicRangeOptimization::Canon`, which holds an
       `AutoLightingOptimizer`, and its HDR Mode, as `HighDynamicRange::Canon`, which
       holds a `CanonHdrMode`;
-    - two settings that Canon alone has, each with its `with_…` method:
-      `CameraSettings::highlight_tone_priority` gives a `HighlightTonePriority`, and
-      `hdr_pq` whether HDR shooting (PQ) was on;
+    - its special scene mode, or the auto mode it was in, as `Scene::Canon`, which holds
+      a `SpecialSceneMode`;
+    - the settings that Canon alone has, each a getter of `CameraSettings` with its
+      `with_…` method: `highlight_tone_priority`, which gives a
+      `HighlightTonePriority`, `hdr_pq`, `clarity`, `dual_pixel_raw`,
+      `anti_flicker_shooting`, and `multiple_exposure`, which gives a
+      `MultipleExposure`;
     - whether it corrected the lens's peripheral illumination, distortion and chromatic
       aberration, as the `Canon` variants of `VignettingCorrection`,
       `DistortionCorrection` and `ChromaticAberrationCorrection`. All three hold a

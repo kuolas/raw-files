@@ -494,7 +494,7 @@ The two numbers after a code are its files, CR3 + CR2.
 | AF area mode | 0 off, for manual focus (8 + 11), 2 one point (7 + 75), 4 automatic (1 + 18), 6 face and tracking (33 + 6), 7 zone (1 + 0), 8 expanded, 4 points (1 + 0), 9 spot (15 + 6), 10 expanded, 8 points (8 + 0), 11 multi, 49 points (0 + 1), 13 single in live view (7 + 8), 14 large zone (0 + 1), 22 whole area (21 + 0) | 1, 5, 12, 16, 17, 19, 20, 21 | 15 (0 + 1), 18 (8 + 0) |
 | Drive mode | 0 single (93 + 94), 1 continuous (3 + 23), 4 low speed (8 + 10), 5 high speed (5 + 7), 8 high speed + (1 + 0), 10 silent continuous (0 + 4) | 2 movie, 3 speed priority, 6 silent single, 9 single, silent | none |
 | Exposure mode | 0 a scene mode (1 + 11), 1 P (23 + 19), 2 Tv (13 + 4), 3 Av (44 + 60), 4 M (25 + 44), 8 Fv (4 + 0) | 5 and 6, depth of field, 7 bulb | none |
-| Scene mode | 0 full auto (0 + 3), 1 none (109 + 127), 2 landscape (0 + 4), 8 portrait (0 + 2), 38 creative auto (0 + 1), 59 scene intelligent auto (0 + 1), 68 food (1 + 0) | 68 more | none |
+| Scene mode | [The scene modes](#the-scene-modes), a table of its own | | none |
 | Metering | 1 spot (4 + 6), 3 evaluative (92 + 105), 4 partial (8 + 8), 5 center-weighted (6 + 19) | 0 default, 2 average | none |
 | White balance | 0 auto (86 + 101), 1 daylight (9 + 18), 2 cloudy (1 + 1), 4 fluorescent (0 + 1), 5 flash (0 + 1), 6 custom (4 + 1), 9 a color temperature (1 + 5), 15 and 16 custom 1 and 2 (0 + 1 each), 23 auto, ambience priority (9 + 8) | 3 tungsten, 7, 8 shade, 10, 11, 12, 14, 17 to 21 | none |
 | Shutter mode | 0 mechanical (34 + 83), 1 electronic first curtain (54 + 18), 2 electronic (3 + 0) | none | 3 (19 + 0), 22 (0 + 4) |
@@ -561,6 +561,100 @@ What the counts rest on:
   my JPEGs, it says red-eye reduction where Exif does not. **[F]** So it is no source.
   **[I]**
 
+### The scene modes
+
+Number 11 of CameraSettings names the scene, the effect or the auto mode that the camera
+was set to. The names are the documentation's. [3] **[S]** A code with no count is
+documented only.
+
+| Code | Documented as | CR3 + CR2 files | My JPEGs |
+|---|---|---|---|
+| 0 | Full auto | 0 + 3 | 1,697 |
+| 1 | Manual | 109 + 127 | 3,395 |
+| 2 | Landscape | 0 + 4 | 0 |
+| 3 | Fast shutter | | |
+| 4 | Slow shutter | | |
+| 5 | Night | | |
+| 6 | Gray Scale | | |
+| 7 | Sepia | | |
+| 8 | Portrait | 0 + 2 | 0 |
+| 9 | Sports | | |
+| 10 | Macro | | |
+| 11 | Black & White | | |
+| 12 | Pan focus | | |
+| 13 | Vivid | | |
+| 14 | Neutral | | |
+| 15 | Flash Off | 0 + 0 | 90 |
+| 16 | Long Shutter | 0 + 0 | 33 |
+| 17 | Super Macro | | |
+| 18 | Foliage | | |
+| 19 | Indoor | | |
+| 20 | Fireworks | | |
+| 21 | Beach | 0 + 0 | 26 |
+| 22 | Underwater | | |
+| 23 | Snow | | |
+| 24 | Kids & Pets | | |
+| 25 | Night Snapshot | 0 + 0 | 9 |
+| 26 | Digital Macro | | |
+| 27 | My Colors | | |
+| 28 | Movie Snap | 0 + 0 | 303 |
+| 29 | Super Macro 2 | | |
+| 30 | Color Accent | 0 + 0 | 5 |
+| 31 | Color Swap | 0 + 0 | 6 |
+| 32 | Aquarium | | |
+| 33 | ISO 3200 | | |
+| 34 | ISO 6400 | | |
+| 35 | Creative Light Effect | | |
+| 36 | Easy | | |
+| 37 | Quick Shot | | |
+| 38 | Creative Auto | 0 + 1 | 0 |
+| 39 | Zoom Blur | | |
+| 40 | Low Light | 0 + 0 | 291 |
+| 41 | Nostalgic | | |
+| 42 | Super Vivid | | |
+| 43 | Poster Effect | | |
+| 44 | Face Self-timer | | |
+| 45 | Smile | | |
+| 46 | Wink Self-timer | | |
+| 47 | Fisheye Effect | 0 + 0 | 1 |
+| 48 | Miniature Effect | | |
+| 49 | High-speed Burst | | |
+| 50 | Best Image Selection | | |
+| 51 | High Dynamic Range | | |
+| 52 | Handheld Night Scene | 0 + 0 | 83 |
+| 53 | Movie Digest | | |
+| 54 | Live View Control | | |
+| 55 | Discreet | | |
+| 56 | Blur Reduction | | |
+| 57 | Monochrome | | |
+| 58 | Toy Camera Effect | | |
+| 59 | Scene Intelligent Auto | 0 + 1 | 14 |
+| 60 | High-speed Burst HQ | | |
+| 61 | Smooth Skin | 0 + 0 | 1 |
+| 62 | Soft Focus | | |
+| 68 | Food | 1 + 0 | 0 |
+| 84 | HDR Art Standard | | |
+| 85 | HDR Art Vivid | | |
+| 93 | HDR Art Bold | | |
+| 257 | Spotlight | | |
+| 258 | Night 2 | | |
+| 259 | Night+ | | |
+| 260 | Super Night | | |
+| 261 | Sunset | 0 + 0 | 24 |
+| 263 | Night Scene | | |
+| 264 | Surface | | |
+| 265 | Low Light 2 | | |
+
+- **1 is no scene.** The public files hold it under the program, priority and manual
+  modes, and under no other. 14 of my JPEGs hold it where the exposure mode is that of a
+  scene, so it does not say which. **[F]**
+- **The list holds on my JPEGs.** No Exif value contradicts it. Those with code 52 and 25
+  have Exif's scene type of a night scene, 261 a landscape and 61 a portrait. **[F]**
+- **Three modes have two codes**, such as Night and Night 2. What sets the two apart is
+  not documented. **[S]**
+- Canon's manuals write Fish-eye effect where the documentation has Fisheye Effect. [9]
+  **[P]**
+
 ### How some numbers count
 
 - **Exposure compensation** is in steps of 1/32 EV, with thirds rounded: 12 is 1/3
@@ -611,8 +705,13 @@ What the counts rest on:
 - **The crop of the aspect ratio** ([section 5](#5-the-pictures-size-and-the-aspect-ratio))
   in a CR3, and the crop to APS-C in every file.
 
-Exif gives the exposure mode, the metering and the exposure compensation. The scene
-mode, the neutral density filter, anti-flicker shooting, HDR shooting and the time zone
+- **The scene modes**, all but 1. Super Macro 2, Night 2 and Low Light 2 give the mode
+  without the number.
+- **Anti-flicker shooting**, on or off.
+
+HDR shooting is read with
+[the processing](#what-raw-files-reads-of-the-processing). Exif gives the exposure mode,
+the metering and the exposure compensation. The neutral density filter and the time zone
 are not read. RAW or C-RAW comes from the raw data.
 
 ## 11. The picture style and the processing
@@ -719,10 +818,16 @@ have some of these settings among the custom functions, which are
 second image. **[F]** The count is that of
 [raw-data.md, section 4](raw-data.md#4-dual-pixel-raw).
 
-**Clarity is 0 on all files of 13 models**, from the EOS-1D X Mark III on. **[F]**
-Canon's online manuals of all 13 have a page on the setting. Those of the EOS 850D,
-M50 Mark II and R100 have none, and the files of these three have 32767. [13] **[P]**
-**[F]** The ten files with 1 are all the files of the PowerShot G5 X Mark II and G7 X
+**Clarity is 0 on all files of 13 models**: **[F]**
+
+- the EOS-1D X Mark III;
+- the EOS R3, R5, R5 Mark II, R6, R6 Mark II, R6 Mark III, R7, R8, R10, R50 and R50 V;
+- the PowerShot V1.
+
+Canon's online manuals of all 13 have a page on the setting. The files of six models have
+32767: the EOS 850D, 90D, M200, M50 Mark II, M6 Mark II and R100. **[F]** The manuals of
+the EOS 850D, M50 Mark II and R100 have no such page, and those of the other three were
+not looked at. [13] **[P]** The ten files with 1 are all the files of the PowerShot G5 X Mark II and G7 X
 Mark III. The guide of the first has no such setting. [12] **[F]** **[P]** So the
 number is something else there. **[I]**
 
@@ -768,6 +873,11 @@ alone. **[I]**
   range that the camera chooses under HDR Mode. [9] **[P]** **[I]**
 - **The three lens corrections** from VignettingCorr2, and the **Digital Lens Optimizer**
   from LightingOpt.
+- **Clarity** on the 13 models whose manual has it. Another model gives none until its
+  manual has been read.
+- **Dual Pixel RAW**, on or off.
+- **The multiple exposure**, with how the exposures were merged and how many there were
+  where it is on. Code 2, on for RAW, is read as on.
 - **The noise reductions** from LightingOpt. Where a body has no such record, or one that
   ends before the number, the long exposure noise reduction is FileInfo 8, whose 0 gives
   none.

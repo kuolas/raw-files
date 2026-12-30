@@ -177,6 +177,10 @@ pub(super) fn camera_settings<R: Read + Seek>(
         // words; Exif's scene capture type is a value of its own.
         scene: None,
         // Only Canon's MakerNote records these.
+        clarity: None,
+        dual_pixel_raw: None,
+        multiple_exposure: None,
+        anti_flicker_shooting: None,
         digital_lens_optimizer: None,
         hdr_pq: None,
         highlight_tone_priority: None,

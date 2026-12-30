@@ -39,8 +39,8 @@ use raw_files::{
     MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Mosaic, Orientation, PictureControlValue,
     PictureStyle, Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImage,
     RawImageSize, Rectangle, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
-    Sharpness, Shutter, SignedRational, Size, SonyPictureStyle, StabilizationMode, VignetteControl,
-    VignettingCorrection, WhiteBalanceMode,
+    Sharpness, Shutter, SignedRational, Size, SonyPictureStyle, SpecialSceneMode,
+    StabilizationMode, VignetteControl, VignettingCorrection, WhiteBalanceMode,
 };
 
 /// The path of the sample file `name`, or `None`, with a note on stderr,
@@ -1110,7 +1110,8 @@ pub struct SamplePlacedLayout {
 /// it was on and then its mode, `None` when the file records none; whether
 /// auto ISO was on; the exposure fine-tuning, its numerator and denominator
 /// as stored; the release mode; the bracketing; whether daylight saving
-/// time was on; the raw bit depth and compression; the JPEG quality and
+/// time was on; whether Canon's multiple exposure and its Dual Pixel RAW were on;
+/// the raw bit depth and compression; the JPEG quality and
 /// compression; Exif's six values of how the camera processed the picture:
 /// the directions of contrast, saturation and sharpness, the scene capture
 /// type, whether the process was custom, and the gain control; the maker's
@@ -1134,6 +1135,7 @@ pub struct SampleSettings {
     pub metering_mode: Option<MeteringMode>,
     pub flash: Option<SampleFlash>,
     pub shutter: Option<Shutter>,
+    pub anti_flicker_shooting: Option<bool>,
     pub electronic_front_curtain_setting: Option<bool>,
     pub image_area: Option<ImageArea>,
     pub aps_c_capture_setting: Option<ApsCCapture>,
@@ -1147,9 +1149,11 @@ pub struct SampleSettings {
     pub exposure_fine_tune: Option<(i32, i32)>,
     pub release_mode: Option<ReleaseMode>,
     pub bracketing: Option<Bracketing>,
+    pub multiple_exposure: Option<bool>,
     pub daylight_saving_time: Option<bool>,
     pub raw_bit_depth: Option<u32>,
     pub raw_compression: Option<RawCompression>,
+    pub dual_pixel_raw: Option<bool>,
     pub jpeg_quality: Option<JpegQuality>,
     pub jpeg_compression: Option<JpegCompression>,
     pub contrast: Option<Contrast>,
@@ -1159,6 +1163,7 @@ pub struct SampleSettings {
     pub custom_rendered: Option<bool>,
     pub gain_control: Option<GainControl>,
     pub picture_style: Option<SamplePictureStyle>,
+    pub clarity: Option<i32>,
     pub dynamic_range_optimization: Option<DynamicRangeOptimization>,
     pub highlight_tone_priority: Option<HighlightTonePriority>,
     pub high_dynamic_range: Option<SampleHighDynamicRange>,
@@ -1295,12 +1300,14 @@ pub const fn canon_chromatic_aberration(
 }
 
 /// The scene of a sample file, as the reader must give it ([`Scene`]):
-/// Nikon's scene mode, its text, or Sony's Scene Selection. A row cannot
+/// Nikon's scene mode, its text, Sony's Scene Selection or Canon's special
+/// scene mode. A row cannot
 /// build the library's own value, whose Nikon variant holds a `String`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SampleScene {
     SceneMode(&'static str),
     SceneSelection(SceneSelection),
+    SpecialSceneMode(SpecialSceneMode),
 }
 
 /// Nikon's scene mode `text` as the scene, for a row.
@@ -1311,6 +1318,11 @@ pub const fn scene_mode(text: &'static str) -> Option<SampleScene> {
 /// Sony's Scene Selection `selection` as the scene, for a row.
 pub const fn scene_selection(selection: SceneSelection) -> Option<SampleScene> {
     Some(SampleScene::SceneSelection(selection))
+}
+
+/// Canon's special scene mode `mode` as the scene, for a row.
+pub const fn special_scene_mode(mode: SpecialSceneMode) -> Option<SampleScene> {
+    Some(SampleScene::SpecialSceneMode(mode))
 }
 
 /// The picture style of a sample file, as the reader must give it
@@ -2016,6 +2028,11 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
     );
     assert_eq!(settings.shutter(), expected.shutter, "{label}: shutter");
     assert_eq!(
+        settings.anti_flicker_shooting(),
+        expected.anti_flicker_shooting,
+        "{label}: anti flicker shooting"
+    );
+    assert_eq!(
         settings.electronic_front_curtain_setting(),
         expected.electronic_front_curtain_setting,
         "{label}: electronic front curtain setting"
@@ -2085,6 +2102,11 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         "{label}: bracketing"
     );
     assert_eq!(
+        settings.multiple_exposure().map(|merged| merged.is_on()),
+        expected.multiple_exposure,
+        "{label}: multiple exposure"
+    );
+    assert_eq!(
         settings.daylight_saving_time(),
         expected.daylight_saving_time,
         "{label}: daylight saving time"
@@ -2098,6 +2120,11 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         settings.raw_compression(),
         expected.raw_compression,
         "{label}: raw compression"
+    );
+    assert_eq!(
+        settings.dual_pixel_raw(),
+        expected.dual_pixel_raw,
+        "{label}: dual pixel raw"
     );
     assert_eq!(
         settings.jpeg_quality(),
@@ -2147,6 +2174,7 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         version.as_deref(),
         label,
     );
+    assert_eq!(settings.clarity(), expected.clarity, "{label}: clarity");
     assert_eq!(
         settings.dynamic_range_optimization(),
         expected.dynamic_range_optimization,
@@ -2216,6 +2244,9 @@ fn check_scene(scene: Option<&Scene>, expected: Option<SampleScene>, label: &str
         }
         (Some(Scene::Sony(selection)), Some(SampleScene::SceneSelection(expected))) => {
             assert_eq!(*selection, expected, "{label}: Scene Selection");
+        }
+        (Some(Scene::Canon(mode)), Some(SampleScene::SpecialSceneMode(expected))) => {
+            assert_eq!(*mode, expected, "{label}: special scene mode");
         }
         (scene, expected) => panic!("{label}: scene {scene:?}, expected {expected:?}"),
     }

@@ -2,7 +2,8 @@
 
 use super::super::testing::{check_codes, record_of, written};
 use super::super::{
-    FILE_INFO, HDR_INFO, LIGHTING_OPT, PROCESSING_INFO, USER_PICTURE_STYLES, VIGNETTING_CORR_2,
+    FILE_INFO, HDR_INFO, LIGHTING_OPT, MULTI_EXP, PROCESSING_INFO, USER_PICTURE_STYLES,
+    VIGNETTING_CORR_2,
 };
 use super::*;
 use crate::canon_builder::{long_record, record, signed};
@@ -12,7 +13,7 @@ use crate::tiff_builder::{IfdId, Order, TiffBuilder};
 use std::io::Cursor;
 
 /// The settings that CameraSettings alone records, as a body without them writes them.
-const NONE: &[(usize, u16)] = &[(52, 0xFFFF)];
+const NONE: &[(usize, u16)] = &[(11, 1), (51, 32_767), (52, 0xFFFF)];
 
 /// A CameraSettings of a later body that holds `numbers` at their places.
 fn camera(numbers: &[(usize, u16)]) -> Record {
@@ -28,7 +29,15 @@ fn given(
     let (mut src, ifd) = written(note);
     let file_info = file_info.map(|numbers| record_of(&record(91, numbers)).unwrap());
     let settings = CameraSettings::default();
-    processing(&mut src, &ifd, settings, &camera(NONE), file_info.as_ref()).unwrap()
+    processing(
+        &mut src,
+        &ifd,
+        settings,
+        &camera(NONE),
+        file_info.as_ref(),
+        None,
+    )
+    .unwrap()
 }
 
 /// What a LightingOpt of `count` numbers gives, with `numbers` at their places.
@@ -285,14 +294,114 @@ fn the_lens_corrections_are_those_that_the_camera_made() {
 }
 
 #[test]
+fn a_scene_has_the_name_that_the_notes_give_its_code() {
+    let Some(named) = named_in_the_notes("### The scene modes") else {
+        return;
+    };
+    assert_eq!(named.len(), 75);
+    // The documentation numbers some modes twice, and writes "Fisheye".
+    let plain = |name: &str| {
+        let name = name.strip_suffix(" 2").unwrap_or(name);
+        name.replace('-', "").to_ascii_lowercase()
+    };
+    for (code, name) in &named {
+        let given = special_scene_mode(*code).map(|mode| plain(mode.name()));
+        // "Manual" is no scene.
+        let expected = (*code != 1).then(|| plain(name));
+        assert_eq!(given, expected, "{code}");
+    }
+    let codes = (0..=0xFFFF).filter(|&code| special_scene_mode(code).is_some());
+    assert_eq!(codes.count(), 74);
+}
+
+#[test]
+fn a_multiple_exposure_has_its_parts_where_it_was_on() {
+    check_codes(
+        exposure_control,
+        &[
+            (&[0], MultipleExposureControl::Additive),
+            (&[1], MultipleExposureControl::Average),
+            (&[2], MultipleExposureControl::Bright),
+            (&[3], MultipleExposureControl::Dark),
+        ],
+    );
+    let of = |numbers: [u32; 4]| {
+        let settings = given(None, |tiff, ifd| {
+            let [on, control, count, more] = numbers;
+            tiff.long(ifd, MULTI_EXP, &[20, on, control, count, more]);
+        });
+        settings.multiple_exposure()
+    };
+    let on = MultipleExposure::on();
+    let additive = on.with_control(MultipleExposureControl::Additive);
+    // As an EOS 5D Mark IV writes one, and with the documentation's on for RAW.
+    assert_eq!(of([1, 0, 2, 2]), Some(additive.with_exposure_count(2)));
+    assert_eq!(of([2, 0, 3, 3]), Some(additive.with_exposure_count(3)));
+    assert_eq!(of([1, 4, 2, 2]), Some(on.with_exposure_count(2)));
+    assert_eq!(of([0, 1, 2, 2]), Some(MultipleExposure::off()));
+    assert_eq!(of([3, 1, 2, 2]), None);
+}
+
+#[test]
+fn clarity_is_given_on_the_models_whose_manual_has_it() {
+    let of = |level: u16, model: Option<&str>| {
+        let (mut src, ifd) = written(|tiff, ifd| _ = tiff.short(ifd, FILE_INFO, &[2]));
+        let (settings, camera) = (CameraSettings::default(), camera(&[(51, level)]));
+        let settings = processing(&mut src, &ifd, settings, &camera, None, model);
+        settings.unwrap().clarity()
+    };
+    // Written out, so that a name misspelled in the reader's list fails.
+    let models = [
+        "Canon EOS-1D X Mark III",
+        "Canon EOS R3",
+        "Canon EOS R5",
+        "Canon EOS R5m2",
+        "Canon EOS R6",
+        "Canon EOS R6m2",
+        "Canon EOS R6 Mark III",
+        "Canon EOS R7",
+        "Canon EOS R8",
+        "Canon EOS R10",
+        "Canon EOS R50",
+        "Canon EOS R50 V",
+        "Canon PowerShot V1",
+    ];
+    assert_eq!(models.len(), MODELS_WITH_CLARITY.len());
+    for model in models {
+        assert_eq!(of(signed(-4), Some(model)), Some(-4), "{model}");
+    }
+    let r8 = Some("Canon EOS R8");
+    assert_eq!((of(0, r8), of(32_767, r8)), (Some(0), None));
+    // A PowerShot that holds 1 and has no such setting, and a file with no model.
+    assert_eq!(of(1, Some("Canon PowerShot G5 X Mark II")), None);
+    assert_eq!(of(0, None), None);
+}
+
+#[test]
+fn dual_pixel_raw_and_anti_flicker_shooting_are_those_of_their_places() {
+    assert_eq!(lighting(14, &[(11, 1)]).dual_pixel_raw(), Some(true));
+    assert_eq!(lighting(14, &[(10, 1)]).dual_pixel_raw(), Some(false));
+    let anti_flicker = |code: u16| {
+        let note = |tiff: &mut TiffBuilder, ifd| _ = tiff.short(ifd, FILE_INFO, &[2]);
+        given(Some(&[(32, code)]), note).anti_flicker_shooting()
+    };
+    assert_eq!(anti_flicker(1), Some(true));
+    assert_eq!(anti_flicker(0), Some(false));
+    assert_eq!(anti_flicker(signed(-1)), None);
+}
+
+#[test]
 fn camera_settings_records_some_settings_alone() {
+    let model = Some("Canon EOS R8");
     let with = |numbers: &[(usize, u16)]| {
         let (mut src, ifd) = written(|tiff, ifd| _ = tiff.short(ifd, FILE_INFO, &[2]));
         let settings = CameraSettings::default();
-        processing(&mut src, &ifd, settings, &camera(numbers), None).unwrap()
+        processing(&mut src, &ifd, settings, &camera(numbers), None, model).unwrap()
     };
     assert_eq!(with(&[(52, 1)]).hdr_pq(), Some(true));
     assert_eq!(with(&[(52, 0)]).hdr_pq(), Some(false));
+    let food = Scene::Canon(SpecialSceneMode::Food);
+    assert_eq!(with(&[(11, 68)]).scene(), Some(&food));
     assert_eq!(with(NONE), CameraSettings::default());
 }
 
@@ -368,7 +477,7 @@ fn an_older_bodys_long_exposure_noise_reduction_is_file_infos() {
 
 #[test]
 fn a_record_of_another_type_costs_its_own_values_alone() {
-    let settings = given(Some(&[(8, 4)]), |tiff, ifd| {
+    let settings = given(Some(&[(8, 4), (32, 0xFFFF)]), |tiff, ifd| {
         tiff.short(ifd, LIGHTING_OPT, &record(14, &[(4, 2), (5, 2)]))
             .short(ifd, FILE_INFO, &[2]);
     });
@@ -399,6 +508,7 @@ fn a_reader_that_fails_at_a_record_is_an_error() {
             CameraSettings::default(),
             &camera(&[]),
             None,
+            None,
         );
         assert_eq!(given.unwrap_err().kind(), ErrorKind::Io, "{tag:#06x}");
     };
@@ -407,6 +517,7 @@ fn a_reader_that_fails_at_a_record_is_an_error() {
         (USER_PICTURE_STYLES, true),
         (LIGHTING_OPT, false),
         (HDR_INFO, false),
+        (MULTI_EXP, false),
         (VIGNETTING_CORR_2, false),
     ] {
         fails_at(tag, short);
