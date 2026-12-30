@@ -9,7 +9,8 @@
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-27
-- Issue: #237
+- Revision: 2, 2026-12-29
+- Issue: #237; the packet of a CR3 #420
 
 ## Context
 
@@ -46,6 +47,9 @@ The files raw-files reads hold them in a few places:
   that starts with `Photoshop 3.0` holds Photoshop's image resources,
   and resource 1028 is the IIM block (XMP Part 3, Table 5, p. 13;
   §1.1.3.1, p. 14; Table 36, p. 68).
+- **In a CR3 file**, a `uuid` box of the type XMP Part 3 gives holds a packet
+  and nothing else
+  ([CR3 notes](../formats/cr3/makernote-and-metadata.md#3-the-xmp-packet)).
 - **Beside the file**, a sidecar is an XMP document of its own. XMP
   Part 3 names it after the file, with the extension `.xmp` in place of
   the file's own (p. 7). darktable names it `<name>.<ext>.xmp`, the
@@ -146,11 +150,13 @@ from it.
   nothing between two sidecars, or between a sidecar and the embedded
   packet. The documentation shows a lookup by each of the two names,
   XMP Part 3's and darktable's.
-- **The embedded packet is read when the file is opened.** It is IFD0's
-  0x02BC, of type BYTE or UNDEFINED, in a NEF, ARW or DNG file, and the
-  first APP1 XMP segment in a JPEG file. It is given as
-  `Metadata::xmp`, wherever in the file it lies. A packet past what
-  `open` already read costs one more read, bounded by
+- **The embedded packet is read when the file is opened.** It is:
+  - in a NEF, ARW or DNG file, IFD0's 0x02BC, of type BYTE or UNDEFINED;
+  - in a JPEG file, the first APP1 XMP segment;
+  - in a CR3 file, the payload of XMP's `uuid` box.
+
+  It is given as `Metadata::xmp`, wherever in the file it lies. A packet past
+  what `open` already read costs one more read, bounded by
   `Limits::max_value_bytes`.
 - **Every property, in XMP Part 1's data model** (§6). A property is
   named by its namespace URI and local name, never by its prefix. A
@@ -331,7 +337,7 @@ Rejected:
 - The packet's and the block's bytes in a NEF, ARW or DNG file stay
   reachable as entries ([ADR023](adr023-every-entry-a-file-records.md)).
   A JPEG's segments are not entries, so its damaged packet is not
-  reachable at all.
+  reachable at all. A CR3's is read with `CameraFile::read_box`.
 - An IIM text in a character set other than UTF-8 shows U+FFFD in place
   of each byte that is not ASCII.
 - Some values name people and places. raw-files gives them as recorded,

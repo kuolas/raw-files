@@ -9,10 +9,11 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-03
-- Revision: 6, 2026-12-28
+- Revision: 7, 2026-12-29
 - Issue: #50; the names of the SubIFDs tag and of field type 13 #90;
   the directories left out #92; the short-header Nikon MakerNote #42;
-  the MakerNote of a converted DNG and the 64-bit field types #395
+  the MakerNote of a converted DNG and the 64-bit field types #395;
+  the directories and the boxes of a CR3, and Canon's MakerNote #420
 
 ## Context
 
@@ -114,6 +115,22 @@ The format notes for [NEF](../formats/nef/makernote-and-metadata.md),
 [JPEG](../formats/jpeg/container-and-metadata.md) list each format's
 directories, entries and damage in full.
 
+A Canon CR3 file is built from boxes, and has no such tree of directories. We
+measured the 110 public ones on 2026-12-29
+([CR3 notes](../formats/cr3/makernote-and-metadata.md)):
+
+- **Four boxes each hold one TIFF structure, of one directory.** They have what
+  a TIFF file keeps in IFD0, the Exif IFD, the GPS IFD and the MakerNote. No
+  pointer leads from one to another. ExifTool and exiv2, run as readers to
+  compare with, name them as a TIFF file's directories.
+- **More directories lie among the picture data**, in a track of timed
+  metadata. The track has one sample, a run of records that each have a type
+  number. Types 7, 8 and 9 hold directories: an Exif and a MakerNote one in 7,
+  and a MakerNote one each in 8 and 9.
+- **Five MakerNote tags are only there**, Canon's ColorData among them.
+- **That sample has 40,780 to 122,528 bytes.** It is the last in the file on 94
+  files. On the other 16, up to 32,683,890 bytes follow it.
+
 ## Decision
 
 We will give **every entry of every TIFF directory raw-files walks, as
@@ -173,7 +190,7 @@ handle, with each value read only when it is asked for.
   costs the readers what they would have read from it.
 - **The reach is every TIFF directory raw-files reads or can read
   cheaply.** IFD0 and the IFDs chained after it, the SubIFDs, the Exif,
-  GPS and Interoperability IFDs; the Nikon and Sony MakerNotes in the
+  GPS and Interoperability IFDs; the Nikon, Sony and Canon MakerNotes in the
   layouts raw-files reads, Nikon's preview IFD (MakerNote tag 0x0011)
   and Sony's SR2Private IFD; in a JPEG, the Exif segment's directories
   the same way, and the Multi-Picture Format's index IFD. The GPS IFD is
@@ -184,11 +201,47 @@ handle, with each value read only when it is asked for.
 - **The MakerNote of a converted DNG is read where the converter put it.**
   Adobe's converters move the original file's MakerNote into a block of
   DNGPrivateData, and leave Exif's tag out. raw-files walks it there when it
-  is a Nikon or a Sony one. No document gives the block's layout. We measured
-  it on 10 public files and 973 of mine. One public file was converted from
-  a Nikon file, and none from a Sony one. So what is read of Sony's rests on
-  950 files of mine, all of one body
+  is a Nikon, a Sony or a Canon one. No document gives the block's layout. We
+  measured it on 10 public files and 973 of mine. Seven public files were
+  converted from a Canon file, one from a Nikon file, and none from a Sony
+  one. So what is read of Sony's rests on 950 files of mine, all of one body
   ([DNG notes](../formats/dng/container-and-metadata.md#what-adobes-converters-keep)).
+- **A CR3's four blocks have the names that every file's directories have**:
+  `Ifd(0)`, `Exif`, `Gps` and `MakerNote`. So a program finds a tag in a CR3 as
+  it does in a NEF.
+- **The directories of its timed metadata are named by the record's type**:
+  `TimedExif(7)`, `TimedMakerNote(8)`. The number leads a reader to the record,
+  as a tag leads to a MakerNote's own IFD. An entry of the first kind has Exif's
+  names.
+  - The track's first sample is read when the file is opened, up to a cap.
+  - Where a type repeats, its first directory is listed, since the list has
+    each directory once. No measured file repeats one.
+- **A CR3's directories are listed in the order other files have**: IFD0, Exif,
+  GPS, the MakerNote, and then the timed ones. The boxes have the MakerNote
+  before the GPS directory.
+- **A CR3's directory that cannot be read is not among the skipped ones.** A
+  `SkippedDirectory` names the listed directory that holds the link. Here a box
+  leads to the directory, or a record of the timed metadata.
+  `CameraFile::boxes` shows that a box is there. Nothing shows a record.
+- **The boxes of a file are listed beside its entries**, by
+  `CameraFile::boxes`, whose shape is
+  [ADR009](adr009-public-api-shape.md)'s decision. It lists the boxes of the
+  file itself, and those inside each box that the reader knows to hold boxes.
+  The CR3 notes list these boxes, the standard's and Canon's
+  ([how a box is read](../formats/cr3/container-and-previews.md#2-how-a-box-is-read)).
+  A box that holds anything else has no children, such as one with a TIFF
+  structure or a JPEG.
+- **What the list of boxes leaves out.** Three things end a walk early, and what
+  was listed before stays:
+  - A box whose size cannot be used ends the walk of its parent. Only that size
+    says where the next box starts. The security notes list what a size can
+    claim ([CR3](../formats/cr3/security.md#what-a-box-can-claim)).
+  - The cap on the count of boxes ends the whole walk.
+  - A box at the cap on depth is listed without its children.
+
+  Nothing counts what is left out. A gap between the end of the last child and
+  the end of the parent's payload is a sign of it. A box with no child listed
+  shows none.
 - **Directories are named by what led the walk to them.** IFD0 and the
   IFDs after it by their place in the chain, SubIFDs numbered in the
   order the walk finds them, and Exif, GPS, Interoperability,
@@ -288,6 +341,13 @@ Rejected:
   is in IFD0 of nearly every NEF and ARW, and type 13 is what the notes
   prefer for it. Without the notes, both would stay unnamed, or carry a
   word of raw-files' own.
+- **The timed directories numbered in the order found.** The number would lead
+  to nothing that the file records.
+- **A name of its own for each directory of a CR3**, after its box. Every
+  program that looks a tag up would need a case for CR3.
+- **The timed metadata left out**, or left until the raw data is decoded.
+  Opening would read one place less. But five MakerNote tags would be out of
+  reach, and so would CameraInfo on 105 of the 110 files.
 - **A redaction option.** raw-files gives what the file records; a
   program that hides a serial number or a position decides what to
   hide.
@@ -311,9 +371,15 @@ Rejected:
 - The other JPEG segments that are not TIFF directories, such as ICC
   profiles and FlashPix extensions: nothing reads them until the format
   notes describe them.
-- Other makers' MakerNotes, such as Canon's and Fujifilm's: the Exif
+- Other makers' MakerNotes, such as Fujifilm's: the Exif
   IFD's MakerNote entry gives their bytes, and nothing walks them until
   the format notes describe them.
+- The records of a CR3's timed metadata that hold no directory, such as its
+  date. They are no entries, and nothing reads them.
+- A Canon MakerNote under Exif's own tag in a DNG, as six public files have. It
+  waits for the format notes on Canon's MakerNote.
+- A track's samples after the first. By a published description, a burst of
+  pictures in one file has several. No measured file has more than one.
 - Names for MakerNote tags. A maker publishes none, and a name only
   another reader's tables give is not taken.
 - Nikon's short-header MakerNote layout, of the earliest Coolpix
@@ -339,7 +405,10 @@ Rejected:
   allow 1,000 entries in each directory, and 256 directories in the
   tree walked from IFD0; the few read beside that tree, such as the
   MakerNote, its own IFDs, SR2Private and the Multi-Picture index, add
-  at most 1,000 entries each.
+  at most 1,000 entries each. The directories of a CR3's timed metadata can be
+  more than a few in a hostile file, so `Limits::max_ifds` caps them too. Those
+  past it are not listed, and the file still opens.
+- Opening a CR3 reads a second place, which can lie far from the first.
 - A value is read from the file each time it is asked for; a caller
   that reads one often keeps its own copy.
 - A damaged entry is invisible but for its directory's count, so a
