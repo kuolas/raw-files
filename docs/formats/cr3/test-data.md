@@ -3,8 +3,9 @@
 Which public CR3 files there are, on what terms, and which can be sample files.
 Back to [the CR3 overview](README.md).
 
-No CR3 file is a sample file yet, and none is committed. How a sample comes in is
-in [sample-files.md](../sample-files.md).
+The files of [the two tables below](#which-files-are-samples) are sample files,
+which the tests read. None is committed. How a sample comes in is in
+[sample-files.md](../sample-files.md).
 
 ## The files
 
@@ -36,10 +37,10 @@ in its Copyright tag:
 | `COPYRIGHT 2022` | 2 |
 | Two names | 2 |
 
-The last three kinds are six files. None of them is proposed below. `CCO` is likely
+The last three kinds are six files. None of them is a sample. `CCO` is likely
 CC0 mistyped, which agrees with the mark that the site gives those files.
 
-## Which files can be samples
+## Which files are samples
 
 Small files that together show what a reader has to get right:
 

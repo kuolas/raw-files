@@ -3,21 +3,32 @@
 //! The CR3 reader from outside the crate, on small files built in code: how a
 //! CR3 is told from other files built from boxes, which boxes it lists, which
 //! previews, entries and metadata it gives, and what reading its raw data says.
+//!
+//! Then the real CR3 sample files, when they have been downloaded (see
+//! [`support::samples::path`]). Their expected values are in files of their own:
+//!
+//! - `samples.rs`: the boxes, the previews and the directories;
+//! - `metadata.rs`: the metadata.
 
+mod metadata;
+mod samples;
 #[path = "../support/mod.rs"]
 mod support;
 
+use metadata::METADATA;
 use raw_files::box_types::{canon, extended, iso};
 use raw_files::{
     BoxType, CameraFile, CameraState, Directory, ErrorKind, FileBox, Format, Limits, Make, Options,
     Orientation, PreviewFormat, Rating, RawCompression, Size, Value, Xmp, tags,
 };
+use samples::SAMPLES;
 use support::cr3::{
     BoxBuilder, FULL_SIZE, PREVIEW_SIZE, RATING, RAW_SIZE, SMALL_RAW_SIZE, SizeForm,
     THUMBNAIL_SIZE, VERSION, XMP, at_mut, coding, coding_mut, cr3, file, first_mut, ftyp, hevc_cr3,
     place, preview_mut,
 };
 use support::jpeg_stub::{jpeg_stub, stub};
+use support::samples::{Folder, check_every, check_metadata, check_tables, path};
 use support::size_of;
 use support::tiff_builder::{Order, TiffBuilder};
 
@@ -633,4 +644,141 @@ fn a_file_of_boxes_nested_without_a_cap_is_refused_and_not_a_crash() {
     let options = Options::new().with_limits(Limits::unlimited());
     let err = options.from_bytes(&bytes).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::UnknownFormat);
+}
+
+/// How many boxes `boxes` lists at every depth, and how deep they nest.
+fn count_and_depth(boxes: &[FileBox]) -> (usize, usize) {
+    let mut total = (0, 0);
+    for file_box in boxes {
+        let (count, depth) = count_and_depth(file_box.children());
+        total = (total.0 + 1 + count, total.1.max(1 + depth));
+    }
+    total
+}
+
+/// Each box is read too, up to the cap, which only `mdat` passes.
+#[test]
+fn every_cr3_sample_lists_the_boxes_it_holds() {
+    check_every(
+        SAMPLES,
+        |expected| expected.file,
+        |expected| {
+            let Some(path) = path(expected.file) else {
+                return;
+            };
+            let opened = CameraFile::open(path).unwrap();
+            assert_eq!(opened.format(), Format::Cr3);
+            assert_eq!(
+                count_and_depth(opened.boxes()),
+                (expected.count, expected.depth)
+            );
+            let of_file: Vec<_> = opened
+                .boxes()
+                .iter()
+                .map(|found| {
+                    let bytes = found.byte_range();
+                    (found.box_type(), bytes.start, bytes.end)
+                })
+                .collect();
+            let listed: Vec<_> = expected
+                .of_file
+                .iter()
+                .map(|&(kind, start, end)| (BoxType::new(*kind), start, end))
+                .collect();
+            assert_eq!(of_file, listed);
+            for found in opened.boxes() {
+                let read = opened.read_box(found);
+                let is_data = found.box_type() == BoxType::new(*b"mdat");
+                assert_eq!(read.is_err(), is_data, "{}", found.box_type());
+            }
+        },
+    );
+}
+
+#[test]
+fn every_cr3_sample_gives_its_metadata() {
+    check_every(
+        METADATA,
+        |expected| expected.file,
+        |expected| check_metadata(expected, Format::Cr3, Folder::Samples),
+    );
+}
+
+/// The full-size raw image is the one raw frame, and reading it is refused.
+#[test]
+fn every_cr3_sample_lists_its_raw_frame_and_refuses_it() {
+    check_every(
+        METADATA,
+        |expected| expected.file,
+        |expected| {
+            let Some(path) = path(expected.file) else {
+                return;
+            };
+            let opened = CameraFile::open(path).unwrap();
+            let sizes = opened.raw_frames().iter().map(|frame| {
+                let size = frame.size();
+                (size.width, size.height)
+            });
+            assert!(sizes.eq(expected.raw_size));
+            let err = opened.read_raw_image().unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::Unsupported);
+        },
+    );
+}
+
+#[test]
+fn every_cr3_sample_gives_its_previews_and_its_entries() {
+    check_every(
+        SAMPLES,
+        |expected| expected.file,
+        |expected| {
+            let Some(path) = path(expected.file) else {
+                return;
+            };
+            let opened = CameraFile::open(path).unwrap();
+            let previews: Vec<_> = opened
+                .previews()
+                .iter()
+                .map(|found| {
+                    let (bytes, size) = (found.byte_range(), found.size());
+                    (bytes.start, bytes.end, size.width, size.height)
+                })
+                .collect();
+            assert_eq!(previews, expected.previews);
+            for preview in opened.previews() {
+                assert_eq!(preview.orientation().to_exif(), expected.orientation);
+                let jpeg = opened.read_preview(preview).unwrap();
+                assert!(jpeg.starts_with(&[0xFF, 0xD8]) && jpeg.ends_with(&[0xFF, 0xD9]));
+            }
+            assert_eq!(
+                opened.metadata().orientation().to_exif(),
+                expected.orientation
+            );
+            let entries = opened.entries();
+            let directories = [
+                Directory::Ifd(0),
+                Directory::Exif,
+                Directory::Gps,
+                Directory::MakerNote,
+            ];
+            assert_eq!(entries.directories(), directories);
+            let counts = directories.map(|name| entries.in_directory(name).len());
+            assert_eq!(counts, expected.entries);
+            assert_eq!(
+                directories.map(|name| entries.skipped_entries(name)),
+                [0; 4]
+            );
+            for entry in entries {
+                assert!(opened.read_value(entry).is_ok(), "{entry:?}");
+            }
+        },
+    );
+}
+
+#[test]
+fn the_sample_list_and_the_tables_name_the_same_cr3_files() {
+    // The list is compiled in, so this runs without any download.
+    let files = SAMPLES.iter().map(|row| (row.file, "normal")).collect();
+    let metadata = METADATA.iter().map(|row| (row.file, "normal")).collect();
+    check_tables("cr3", &[("samples", files), ("metadata", metadata)]);
 }
