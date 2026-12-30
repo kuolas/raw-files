@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The Canon MakerNote reader: how its directory is found and checked, and
+//! the values of the camera and the lens read from it.
+//!
+//! The MakerNote is a directory of Canon's tags, an IFD like the file's own,
+//! with no header before it. It lies in a file in three ways:
+//!
+//! - as the value of Exif's MakerNote tag, in a JPEG or a TIFF picture. Its
+//!   offsets count from the header of the TIFF structure that holds it;
+//! - in the private data of a DNG, where Adobe's converters keep it. Its
+//!   offsets count from the start of the original file;
+//! - as a TIFF structure of its own, in the `CMT3` box of a CR3. The CR3 reader
+//!   finds it, since no entry leads to it.
+//!
+//! Many of its tags are *records*: a run of numbers of one type, where the place
+//! of a number says what it is. The first is the length of the record, so a record
+//! says by itself whether it is where its offset leads ([`record`]).
+//!
+//! The parts, in the order a file is read:
+//!
+//! - [`MakerNote::lookup`] reads the IFD of the first two kinds, once, into a
+//!   [`MakerNote`];
+//! - [`metadata`](fn@metadata) reads the values, from a directory of any of the
+//!   three;
+//! - [`MakerNote::add_entries`] lists the entries in the raw view.
+//!
+//! Nothing the block holds is an error. A directory that does not hold together
+//! costs the MakerNote, and a value that breaks its rule costs itself.
+//!
+//! The names of the tags and the meaning of the numbers are ExifTool's, read in its
+//! published tag documentation, and checked on the public files. The CR3 notes say
+//! what the files hold (`docs/formats/cr3/makernote-and-metadata.md`, sections 6 to
+//! 9).
+//!
+//! The parts in files of their own, in this module's folder:
+//!
+//! - [`block`]: the MakerNote's IFD, read into a [`MakerNote`];
+//! - [`record`]: a record, checked by its length;
+//! - [`lens`]: the lens's identifier and its focal lengths.
+//!
+//! [`MakerNote::lookup`]: super::Reader::lookup
+//! [`MakerNote::add_entries`]: super::Reader::add_entries
+
+mod block;
+mod lens;
+mod record;
+#[cfg(test)]
+mod testing;
+
+pub(in crate::formats) use block::MakerNote;
+
+use std::io::{Read, Seek};
+
+use record::Record;
+
+use crate::containers::tiff::Ifd;
+use crate::error::Result;
+use crate::formats::standard_tags::{self, Standard};
+use crate::io::Source;
+use crate::metadata::Metadata;
+
+/// The Canon MakerNote tag of the record of the camera's settings
+/// (CameraSettings): SHORTs, 46 to 73 of them. Every measured MakerNote has it.
+const CAMERA_SETTINGS: u16 = 0x0001;
+
+/// The Canon MakerNote tag that records the owner's name (OwnerName): ASCII
+/// text, 32 bytes on every file, empty or [`NO_OWNER`] where no name is set.
+const OWNER_NAME: u16 = 0x0009;
+
+/// The Canon MakerNote tag that records the body's serial number
+/// (SerialNumber): one LONG. Older bodies write it, and most of them write none
+/// in Exif's tag.
+const SERIAL_NUMBER: u16 = 0x000C;
+
+/// The Canon MakerNote tag that says how the camera prints its serial number
+/// (SerialNumberFormat): one LONG, [`DECIMAL`] on every raw file that has it.
+const SERIAL_NUMBER_FORMAT: u16 = 0x0015;
+
+/// The Canon MakerNote tag of the record of the file (FileInfo): SHORTs, 14 to
+/// 91 of them. It has the number of an RF lens.
+const FILE_INFO: u16 = 0x0093;
+
+/// The Canon MakerNote tag that records the lens's model (LensModel): ASCII
+/// text, 64 to 138 bytes with its NULs.
+const LENS_MODEL: u16 = 0x0095;
+
+/// What a body of the EOS 350D's and 400D's time writes as the owner's name where none
+/// is set: five public CR2 files and a JPEG, of five model names, hold it.
+const NO_OWNER: &str = "unknown";
+
+/// The code of [`SERIAL_NUMBER_FORMAT`] for a serial number printed as a
+/// decimal number.
+const DECIMAL: u32 = 0xA000_0000;
+
+/// The rules of the tags this reader reads: each tag's number, from the
+/// constants above, and the type and count that Canon writes its value in on every
+/// file checked (ADR011). A record has any count, since a newer body writes more
+/// numbers at its end.
+mod rules {
+    use crate::containers::tiff::{FieldType, Held, Rule, Text};
+
+    const SHORT: &[FieldType] = &[FieldType::Short];
+    const LONG: &[FieldType] = &[FieldType::Long];
+    const ASCII: &[FieldType] = &[FieldType::Ascii];
+
+    pub(super) const CAMERA_SETTINGS: Rule<Vec<u32>> = Rule::new(super::CAMERA_SETTINGS, SHORT);
+    pub(super) const FILE_INFO: Rule<Vec<u32>> = Rule::new(super::FILE_INFO, SHORT);
+    pub(super) const OWNER_NAME: Rule<Text> = Rule::new(super::OWNER_NAME, ASCII);
+    pub(super) const LENS_MODEL: Rule<Text> = Rule::new(super::LENS_MODEL, ASCII);
+    pub(super) const SERIAL_NUMBER: Held<[u32; 1]> = Held::new(super::SERIAL_NUMBER, LONG);
+    pub(super) const SERIAL_NUMBER_FORMAT: Held<[u32; 1]> =
+        Held::new(super::SERIAL_NUMBER_FORMAT, LONG);
+}
+
+/// The metadata of the file whose Canon MakerNote is the directory `ifd`: the
+/// metadata of `standard`, what the standard tags gave, with what the MakerNote
+/// records that they lack. It is the same whatever kind of picture the file
+/// holds:
+///
+/// - **the serial number**, where Exif has none ([`serial_number`]);
+/// - **the owner's name**, where Exif has none ([`owner_name`]);
+/// - **the lens's model**, where Exif has none;
+/// - **the lens's focal lengths**, where Exif gives no value of its range
+///   ([`lens::range`]);
+/// - **the lens's identifier**, which no standard tag records
+///   ([`lens::identifier`]).
+///
+/// The MakerNote gives nothing when it has no sound [`CAMERA_SETTINGS`]
+/// ([`Record::read`]). Every measured MakerNote that is where the camera wrote it has a
+/// sound one. A program had moved that of one JPEG of mine and left the offsets as they
+/// were, so they lead to other bytes, and the owner's name is not text. The check keeps such
+/// values out. It also keeps out what another maker's MakerNote would give under
+/// Canon's Make.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(in crate::formats) fn metadata<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    standard: Standard,
+) -> Result<Metadata> {
+    let mut metadata = standard.metadata;
+    let Some(settings) = Record::read(src, ifd, rules::CAMERA_SETTINGS)? else {
+        return Ok(metadata);
+    };
+    let file_info = Record::read(src, ifd, rules::FILE_INFO)?;
+    let camera = &mut metadata.camera;
+    if camera.serial_number.is_none() {
+        camera.serial_number = serial_number(ifd);
+    }
+    if camera.owner_name.is_none() {
+        camera.owner_name = owner_name(src, ifd)?;
+    }
+    if metadata.lens.recorded_model.is_none() {
+        metadata.lens.recorded_model = standard_tags::lens_model(src, ifd, rules::LENS_MODEL)?;
+    }
+    if !metadata.lens.has_range() {
+        metadata.lens.set_range(lens::range(&settings));
+    }
+    metadata.lens.identifier = lens::identifier(&settings, file_info.as_ref());
+    Ok(metadata)
+}
+
+/// The owner's name that `ifd` records, read by the rule of every text
+/// ([`standard_tags::text`]). `None` for [`NO_OWNER`].
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn owner_name<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<String>> {
+    let name = standard_tags::text(src, ifd, rules::OWNER_NAME)?;
+    Ok(name.filter(|name| name != NO_OWNER))
+}
+
+/// The body's serial number that `ifd` records, as a decimal number with no zeros
+/// in front: the file does not say how many digits the body's own has.
+///
+/// `None` when the tag is missing or breaks its rule, for 0, and where
+/// [`SERIAL_NUMBER_FORMAT`] does not say [`DECIMAL`]. It does on every public raw file
+/// whose serial number is in the MakerNote alone, so a file without it is not known to
+/// print the number so.
+fn serial_number(ifd: &Ifd) -> Option<String> {
+    let [number] = ifd.held(rules::SERIAL_NUMBER)?;
+    let decimal = ifd.held(rules::SERIAL_NUMBER_FORMAT) == Some([DECIMAL]);
+    (decimal && number != 0).then(|| number.to_string())
+}
+
+#[cfg(test)]
+mod tests;

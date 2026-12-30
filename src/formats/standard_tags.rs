@@ -79,6 +79,7 @@ mod settings;
 mod testing;
 mod times;
 
+pub(crate) use lens::lens_model;
 pub(crate) use raw_data::{Candidate, RawSize, active_area, crop, dng_crop};
 
 use std::borrow::Cow;

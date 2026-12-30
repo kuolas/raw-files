@@ -66,9 +66,13 @@ What a viewer or a file renamer needs next to the preview, as
 
 - **Where it comes from.** The standard TIFF and Exif tags, and the
   MakerNote for what only the MakerNote records. A camera JPEG's comes
-  from its Exif segment, and from its MakerNote on Nikon and Sony
-  cameras. A Canon CR3's comes from the standard tags, and from the box that
-  describes its raw data.
+  from its Exif segment, and from its MakerNote on Nikon, Sony and Canon
+  cameras. A Canon CR3's comes from the standard tags, from its MakerNote, and from
+  the box that describes its raw data.
+- **What is read of Canon's MakerNote.** The camera's serial number and owner, and
+  the lens, on bodies of every generation. The camera's settings, its state and the
+  focus points come next
+  ([#420](https://github.com/kuolas/raw-files/issues/420)).
 - **What it is checked on.** The files each format's notes list, such
   as the
   [NEF metadata section](formats/nef/makernote-and-metadata.md#8-viewer-metadata).
@@ -365,14 +369,15 @@ raw-files opens six formats, and refuses any other file with the
   [format notes](formats/tiff/README.md)).
 - **DNG**, Adobe's published raw format, which cameras, phones, drones,
   scanners and converters write, with the GPR files of GoPro's cameras: its
-  previews, its standard metadata, the MakerNote kept of a Nikon or a Sony raw
-  file, its entries, and the mosaics and linear raw it stores as whole numbers
+  previews, its standard metadata, the MakerNote kept of a Nikon, a Sony or a
+  Canon raw file, its entries, and the mosaics and linear raw it stores as whole numbers
   without loss
   ([#395](https://github.com/kuolas/raw-files/issues/395),
   [ADR028](architecture-decisions/adr028-reading-a-published-format.md),
   [format notes](formats/dng/README.md)).
 - **CR3**, the raw format of Canon's newer cameras: its previews, its standard
-  metadata, its entries and the boxes it is built from. Canon's MakerNote comes next
+  metadata, its entries and the boxes it is built from. Of Canon's MakerNote, the
+  camera and the lens are read, and the rest comes next
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
 

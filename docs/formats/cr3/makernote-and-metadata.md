@@ -298,6 +298,18 @@ the camera wrote. **[F]**
 - Outside a CR3, they can show that a program moved the MakerNote and left its
   offsets as they were. **[I]** None of the 261 files was moved in this way. **[F]**
 
+**Five of my JPEGs hold a MakerNote that a program moved.** Its offsets are still those
+of the camera's file. **[F]**
+
+- Four are in an Exif segment that a program wrote anew in big-endian order. The
+  MakerNote is little-endian still. A reader that takes the segment's order finds no
+  directory. The last eight bytes have the old offset, and it leads to the values.
+  **[F]**
+- One, of an EOS 300D, does not end with those eight bytes. Its CameraSettings leads to zeros, and
+  its owner's name to bytes that are no text. **[F]**
+- So a reader has to check a record by its length
+  ([section 8](#8-the-records)) before it takes any value at an offset. **[I]**
+
 **The six DNG files with the MakerNote under Exif's tag** were merged from CR2 files
 by one program, HDRMerge. Their offsets are right for the DNG file. **[F]** Three of
 them have the MakerNote as the camera wrote it. The other three have been written
@@ -318,7 +330,8 @@ says what it is. On this page, *number 7 of CameraSettings* is the eighth, since
 number 0 comes first.
 
 **Number 0 is the length of the record in bytes**, counted with itself, on all files
-of all records in this table but one. **[F]**
+of all records in this table but one. **[F]** CameraSettings starts so on every one of
+my JPEGs too that a program did not move. **[F]**
 
 | Tag | Record | Type | CR3 + CR2 files | How many numbers |
 |---|---|---|---|---|
@@ -371,7 +384,7 @@ two more, 0 for none and 255 for a DV camera. **[S]**
 **The serial number.** Exif's BodySerialNumber (0xA431) is the first place to look.
 It is on all 110 CR3 files, and on 81 of the 138 CR2 files. **[F]**
 
-- Canon's 0x000C has the number as a LONG on 43 CR2 files. On 36 of them Exif has
+- Canon's 0x000C has the number as one LONG on 43 CR2 files. On 36 of them Exif has
   none. **[F]**
 - On the other seven, 0x000C is the same number as the Exif text. The text has zeros
   in front on three of them. **[F]**
@@ -380,9 +393,11 @@ It is on all 110 CR3 files, and on 81 of the 138 CR2 files. **[F]**
   EOS 300D does, one that a program has changed. **[F]** **[S]**
 - 21 CR2 files have no serial number in either place, and all are PowerShots. **[F]**
 
-**The owner's name** is a text in 0x0009, on 110 + 114 files. It equals Exif's
+**The owner's name** is a text of 32 bytes in 0x0009, on 110 + 114 files. It equals Exif's
 CameraOwnerName wherever both are. Exif has none on 41 of those CR2 files, and 18 of
-these have a name in 0x0009. **[F]**
+these have a name in 0x0009. **[F]** On five of the 18, the name is `unknown`. They are
+of the EOS 350D and 400D under five names, and a JPEG of the 350D has it too. **[F]** So
+the camera writes it where no name is set. **[I]**
 
 **The lens** is recorded in four places:
 
@@ -411,6 +426,21 @@ these have a name in 0x0009. **[F]**
 CameraSettings. Number 25 says how many units make a millimeter: 1, 100 or 1,000. The
 result equals Exif's LensSpecification within half a millimeter on every file that
 has a range in both, 110 + 74. Four more CR2 files have no range in either. **[F]**
+
+**What raw-files reads of these.** The settings, the state and the focus of the later
+sections are not read yet
+([#420](https://github.com/kuolas/raw-files/issues/420)).
+
+- **No value** where CameraSettings does not start with its length.
+- **The serial number** is 0x000C's where Exif has none, in decimal, with no zeros in
+  front. It is given only where 0x0015 is 0xA0000000, as on all 36 CR2 files that have
+  their number there alone.
+- **The owner's name and the lens's name** are the MakerNote's where Exif has none. An
+  owner of `unknown` is none.
+- **The focal lengths** are the MakerNote's where Exif gives no value of the range. The
+  f-numbers are not read.
+- **The lens's number** is `LensIdentifier::CanonRf` from FileInfo for an RF lens, and
+  `LensIdentifier::CanonEf` from CameraSettings for every other.
 
 ## 10. The settings
 

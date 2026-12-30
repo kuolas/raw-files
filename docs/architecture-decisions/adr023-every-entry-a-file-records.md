@@ -9,7 +9,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-03
-- Revision: 8, 2026-12-30
+- Revision: 9, 2026-12-30
 - Issue: #50; the names of the SubIFDs tag and of field type 13 #90;
   the directories left out #92; the short-header Nikon MakerNote #42;
   the MakerNote of a converted DNG and the 64-bit field types #395;
@@ -378,8 +378,9 @@ Rejected:
   the format notes describe them.
 - The records of a CR3's timed metadata that hold no directory, such as its
   date. They are no entries, and nothing reads them.
-- A Canon MakerNote under Exif's own tag in a DNG, as six public files have. It
-  waits for the format notes on Canon's MakerNote.
+- A MakerNote that a program moved, with its offsets left as they were. Where its
+  directory is found, its entries are listed, and their values are the bytes that the
+  offsets lead to.
 - A track's samples after the first. By a published description, a burst of
   pictures in one file has several. No measured file has more than one.
 - Names for MakerNote tags. A maker publishes none, and a name only

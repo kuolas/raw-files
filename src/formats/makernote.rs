@@ -6,15 +6,17 @@
 //! A MakerNote is a camera maker's own metadata, the value of the Exif tag
 //! MakerNote, in a layout each maker sets. It records what the standard
 //! tags lack, such as the point where the camera focused. A reader here
-//! serves every format whose files carry its MakerNote: NEF or ARW files,
-//! JPEG files, whose Exif segment holds the same MakerNote, and TIFF
-//! pictures. It never depends on a format's folder.
+//! serves every format whose files carry its MakerNote: NEF, ARW or CR3 files,
+//! JPEG files, whose Exif segment holds the same MakerNote, TIFF
+//! pictures, and DNG files made from a raw file. It never depends on a format's
+//! folder.
 //!
 //! - [`nikon`] reads Nikon's MakerNote: its small preview, the visible
 //!   image size, the focus point, the camera settings and the values older
 //!   bodies record only there.
 //! - [`sony`] reads Sony's MakerNote: the focus point and the camera
 //!   settings.
+//! - [`canon`] reads Canon's MakerNote: the camera and the lens.
 //! - [`points`] holds the tables of a body's autofocus points, which no
 //!   file records.
 //!
@@ -23,11 +25,12 @@
 //!
 //! - the file's Make chooses the reader ([`Reader::MAKE`]). A NEF or an ARW
 //!   is claimed by it, so its reader is known. Any other file's is found in a
-//!   list ([`lookup_by_make`]);
+//!   list ([`lookup_by_make`]). A CR3 is Canon's by its brand, and has its
+//!   MakerNote in a box, so its reader asks [`canon`] itself;
 //! - the reader's [`lookup`](Reader::lookup) starts from the MakerNote's
 //!   block, a [`MakerNoteBlock`], as the Exif IFD records it or as a converter
 //!   moved it into a DNG. It tells its maker's layout
-//!   by the block's first bytes. Then it reads the IFD that holds the
+//!   by the block's first bytes, where the maker has more than one. Then it reads the IFD that holds the
 //!   maker's tags, inside the block, so that every value read from it lies
 //!   inside the MakerNote;
 //! - the format asks the MakerNote for the values it adds, told what kind
@@ -43,8 +46,9 @@
 //! whatever its maker ([`checked_color_temperature`]).
 //!
 //! The notes say how each maker lays out its block
-//! (`docs/formats/nef/makernote-and-metadata.md`, section 1, and
-//! `docs/formats/arw/makernote-and-metadata.md`, section 1).
+//! (`docs/formats/nef/makernote-and-metadata.md`, section 1,
+//! `docs/formats/arw/makernote-and-metadata.md`, section 1, and
+//! `docs/formats/cr3/makernote-and-metadata.md`, section 7).
 
 use std::io::{Read, Seek};
 use std::ops::Range;
@@ -61,6 +65,7 @@ use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::metadata::Metadata;
 
+pub(in crate::formats) mod canon;
 pub(in crate::formats) mod nikon;
 pub(in crate::formats) mod points;
 pub(in crate::formats) mod sony;
@@ -291,10 +296,11 @@ impl<R: Read + Seek> Maker<R> {
 /// The test of Sony's Make is the ARW claim's first. The claim's second
 /// test, a Hasselblad Make with Sony's private pointer, is a raw file's
 /// structure, which a picture file and a DNG lack.
-fn makers<R: Read + Seek>() -> [Maker<R>; 2] {
+fn makers<R: Read + Seek>() -> [Maker<R>; 3] {
     [
         Maker::read_by::<nikon::MakerNote>(),
         Maker::read_by::<sony::MakerNote>(),
+        Maker::read_by::<canon::MakerNote>(),
     ]
 }
 
@@ -375,9 +381,9 @@ pub(in crate::formats) enum Picture {
 /// once, from the file, as it is opened.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Cipher {
-    /// No MakerNote raw-files reads, or a Nikon MakerNote of the
-    /// short-header layout, whose tags are numbered in a scheme of their
-    /// own: none of its entries is a hidden record.
+    /// No MakerNote raw-files reads, or one that hides no record: Canon's,
+    /// or a Nikon MakerNote of the short-header layout, whose tags are numbered
+    /// in a scheme of their own.
     #[default]
     None,
     /// Sony's substitution cipher ([`sony::cipher`]).
@@ -472,7 +478,7 @@ pub(crate) fn fuzz_menu_block(data: &[u8]) {
 /// A layout with a TIFF header of its own, such as Nikon's embedded
 /// layout, takes only where the bytes lie ([`range`](Self::range)), and
 /// reads its IFD from that header. A layout whose offsets count from the
-/// header of the TIFF structure that holds the MakerNote, as Sony's and
+/// header of the TIFF structure that holds the MakerNote, as Sony's, Canon's and
 /// Nikon's headerless layout do, reads its IFD through the block
 /// ([`ifd_at`](Self::ifd_at)).
 #[derive(Debug)]

@@ -75,10 +75,10 @@ pub enum Format {
     /// Its metadata is what its Exif segment records, read as in a raw
     /// file: the camera, its serial number, the capture time, the
     /// exposure, the camera's settings, the lens, the software and the
-    /// orientation; from a Nikon or a Sony camera, also what its MakerNote
-    /// records, as in a NEF or an ARW: what the Exif segment lacks, the
-    /// camera settings among it, and the white balance setting, finer than
-    /// the Exif segment's. Its image size is the size of the picture, and
+    /// orientation; from a Nikon, a Sony or a Canon camera, also what its
+    /// MakerNote records, as in a NEF, an ARW or a CR3: what the Exif segment
+    /// lacks. On a Nikon and a Sony file, the camera settings are among it, and the
+    /// white balance setting, finer than the Exif segment's. Its image size is the size of the picture, and
     /// it has no raw size.
     ///
     /// Its focus point comes from the MakerNote of a Nikon camera, placed
@@ -108,7 +108,7 @@ pub enum Format {
     /// have no preview at all.
     ///
     /// Its metadata is read as a JPEG's: what its standard tags record,
-    /// and, from a Nikon or a Sony camera, what its MakerNote adds. Its
+    /// and, from a Nikon, a Sony or a Canon camera, what its MakerNote adds. Its
     /// image size is the size of the picture, and it has no raw size. It
     /// has no JPEG quality or JPEG compression, since it holds no JPEG the
     /// camera wrote.
@@ -144,9 +144,9 @@ pub enum Format {
     /// tags, such as the exposure, in its first directory. A tag is read there
     /// where the Exif directory does not hold it. Its raw size is that of
     /// the first directory that says it holds the raw data at its full size
-    /// and gives its width and height. Of a file that Adobe's software
-    /// made from a Nikon or a Sony raw file, the camera's MakerNote is read too:
-    /// the settings and the lens as in the original file, and the focus point where
+    /// and gives its width and height. Of a file made from
+    /// a Nikon, a Sony or a Canon raw file, the camera's MakerNote is read too, in
+    /// the private data, where Adobe's software keeps it. It gives what it gives in the original file, and the focus point where
     /// its frame has the shape of the DNG's picture. The settings that raw-files
     /// finds by Nikon's firmware version are not given, since the software
     /// overwrites it: the menu settings and the diffraction compensation of some Z
@@ -179,9 +179,10 @@ pub enum Format {
     ///
     /// It gives the entries of its four directories: IFD0, the Exif and the GPS
     /// IFD, and Canon's MakerNote. Its metadata is what the standard tags of the
-    /// first three record, its XMP packet, and the size and the compression of its
-    /// raw data. The values of the MakerNote, such as
-    /// the focus points and the picture style, are not read into it.
+    /// first three record, its XMP packet, the size and the compression of its
+    /// raw data, and the lens's identifier, from the MakerNote. The other values of
+    /// the MakerNote, such as the focus points and the picture style, are not read
+    /// into it.
     ///
     /// Its raw data is in a compression of Canon's own, CRX, which raw-files does
     /// not decode.

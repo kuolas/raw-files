@@ -79,7 +79,16 @@ pub fn dng_file(order: Order, make: &str) -> DngFile {
 
 /// The DNG of the module's layout, whose Make is `make`, in the file that `builder`
 /// starts: of either byte order, and of either form of TIFF.
-pub fn dng_file_in(mut builder: TiffBuilder, make: &str) -> DngFile {
+pub fn dng_file_in(builder: TiffBuilder, make: &str) -> DngFile {
+    dng_file_with(builder, make, |_, _| {})
+}
+
+/// As [`dng_file_in`], with what `change` adds to the file, whose IFD0 it is given.
+pub fn dng_file_with(
+    mut builder: TiffBuilder,
+    make: &str,
+    change: impl FnOnce(&mut TiffBuilder, IfdId),
+) -> DngFile {
     let (ifd0, raw, preview, enhanced) =
         (builder.ifd(), builder.ifd(), builder.ifd(), builder.ifd());
     builder
@@ -113,6 +122,7 @@ pub fn dng_file_in(mut builder: TiffBuilder, make: &str) -> DngFile {
     strip(raw, &jpeg_stub(side(RAW_SIZE.0), side(RAW_SIZE.1), 0xC3));
     let jpeg = strip(preview, &stub((160, 120)));
     strip(enhanced, &[0xFF, 0x0A]);
+    change(&mut builder, ifd0);
     let built = builder.build();
     DngFile {
         pixels: built.blob_offset(pixels),

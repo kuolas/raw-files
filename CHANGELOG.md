@@ -28,13 +28,24 @@ does. An entry that can break a caller opens with **Breaking:**.
     387 KiB in all, where without them it would read 192 or 256;
   - what the standard tags record: the camera, the times, the exposure, the lens,
     who made the picture and the orientation. A position is read too, though no
-    measured file has one. The values of Canon's MakerNote are not read;
+    measured file has one;
+  - the lens's identifier, from Canon's MakerNote. The MakerNote's other values, such
+    as the camera's settings, are not read;
   - its XMP packet, with the rating;
   - the size of the picture and that of its raw data, which `CameraFile::raw_frames`
     lists as one raw frame;
   - whether that raw data is compressed with loss, as
     `CameraSettings::raw_compression`;
   - the boxes it is built from.
+- Canon's MakerNote is read in a JPEG, a TIFF picture and a DNG made from a Canon raw
+  file ([#420](https://github.com/kuolas/raw-files/issues/420)). Bodies of every
+  generation are read alike. Such a file now gives:
+  - the lens's identifier, as `LensIdentifier::CanonEf` or `LensIdentifier::CanonRf`,
+    which are new. The second is for an RF lens, whose number is from another list;
+  - where Exif has none: the camera's serial number, its owner's name, the lens's
+    model and its focal lengths;
+  - the entries of the MakerNote, as `Directory::MakerNote`. A MakerNote that does not
+    hold together is listed by `Entries::skipped_directories`.
 - `Directory::TimedExif` and `Directory::TimedMakerNote` name the directories of a
   CR3's timed metadata, each by the number of its record's type.
 - `CameraFile::boxes` lists the boxes of a file, each a `FileBox`, and

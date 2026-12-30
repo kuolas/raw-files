@@ -152,12 +152,20 @@ fn assert_only_its_make_reads(make: &str, block: &[u8]) {
         panic!("{make}: the reader fails");
     };
     assert_eq!(err.kind(), ErrorKind::Io, "{make}: {err:?}");
-    let parsed = parsed_when_the_makernote_fails("Canon", block)
+    let parsed = parsed_when_the_makernote_fails("FUJIFILM", block)
         .expect("another make's MakerNote is not read");
     assert_eq!(
         parsed.metadata.camera.recorded_make.as_deref(),
-        Some("Canon")
+        Some("FUJIFILM")
     );
+}
+
+#[test]
+fn a_failing_reader_inside_a_canon_makernote_is_an_io_error() {
+    // An IFD of one entry, CameraSettings, two SHORTs, with no next IFD.
+    let mut block = vec![0x01, 0, 0x01, 0, 0x03, 0, 0x02, 0, 0, 0, 0x04, 0, 0x01, 0];
+    block.extend_from_slice(&[0; 4]);
+    assert_only_its_make_reads("Canon", &block);
 }
 
 #[test]
@@ -184,7 +192,8 @@ fn a_jpeg_keeps_the_camera_settings_its_exif_segment_records() {
     // Under each Make, through each way the MakerNote is read: Nikon's,
     // whose IFD holds one entry, its version; Sony's, as the test above
     // builds it, whose one entry, its FocusMode of 3, AF-C, adds the
-    // focus mode; and none, under another maker's Make.
+    // focus mode; Canon's, whose one entry is its CameraSettings; and none, under
+    // another maker's Make.
     let mut nikon = b"Nikon\0\x02\x11\0\0II\x2A\0\x08\0\0\0".to_vec();
     nikon.extend_from_slice(&[0x01, 0, 0x01, 0, 0x07, 0, 0, 0, 0x04, 0, 0, 0]);
     nikon.extend_from_slice(b"0211");
@@ -192,10 +201,13 @@ fn a_jpeg_keeps_the_camera_settings_its_exif_segment_records() {
     let mut sony = b"SONY DSC \0\0\0\x01\0".to_vec();
     sony.extend_from_slice(&[0x1B, 0x20, 0x01, 0, 0x01, 0, 0, 0, 0x03, 0, 0, 0]);
     sony.extend_from_slice(&[0; 4]);
+    let mut canon = vec![0x01, 0, 0x01, 0, 0x03, 0, 0x02, 0, 0, 0, 0x04, 0, 0x01, 0];
+    canon.extend_from_slice(&[0; 4]);
     for (make, block) in [
         ("NIKON CORPORATION", &nikon[..]),
         ("SONY", &sony[..]),
-        ("Canon", &[][..]),
+        ("Canon", &canon[..]),
+        ("FUJIFILM", &[][..]),
     ] {
         let mut tiff = TiffBuilder::new(Order::Little);
         let (ifd0, exif, interop) = (tiff.ifd(), tiff.ifd(), tiff.ifd());
@@ -387,6 +399,8 @@ enum Layout {
     /// Sony's, its IFD after the `SONY DSC` header, its offsets counted
     /// from the segment's TIFF header.
     Sony,
+    /// Canon's: the same IFD with no header before it.
+    Headerless,
 }
 
 /// The four SHORTs the tests' MakerNote IFDs store out of line under
@@ -429,10 +443,12 @@ fn exif_with_makernote(order: Order, make: &str, layout: Layout) -> Vec<u8> {
             tiff.block_through(makernote, end)
                 .undefined_ifd(exif, MAKER_NOTE, makernote);
         }
-        Layout::Sony => {
+        Layout::Sony | Layout::Headerless => {
             let makernote = tiff.ifd();
-            tiff.prefix(makernote, b"SONY DSC \0\0\0")
-                .short(makernote, 0x0101, &[7])
+            if let Layout::Sony = layout {
+                tiff.prefix(makernote, b"SONY DSC \0\0\0");
+            }
+            tiff.short(makernote, 0x0101, &[7])
                 .short(makernote, 0x0102, &SHORTS);
             tiff.undefined_ifd(exif, MAKER_NOTE, makernote);
         }
@@ -453,9 +469,12 @@ fn a_makernotes_directories_come_after_the_exif_tree_and_before_the_mp_index() {
             ("NIKON", Layout::NikonHeaderless, &nikon[..]),
             ("NIKON", Layout::NikonShortHeader, short_header),
             ("SONY", Layout::Sony, &[Directory::MakerNote][..]),
+            // A directory with no header, as Sony's raw files have, is what
+            // Canon's is.
+            ("Canon", Layout::Headerless, &[Directory::MakerNote][..]),
             // Another maker's Make: the MakerNote is the Exif entry's
             // bytes alone.
-            ("Canon", Layout::Sony, &[][..]),
+            ("FUJIFILM", Layout::Sony, &[][..]),
         ] {
             let mut builder = JpegBuilder::new();
             // A comment first, so that the segment's TIFF header lies
@@ -483,7 +502,7 @@ fn a_makernotes_directories_come_after_the_exif_tree_and_before_the_mp_index() {
                 .map(crate::Entry::tag)
                 .collect();
             let expected_tags: &[u16] = match layout {
-                Layout::Sony => &[0x0101, 0x0102],
+                Layout::Sony | Layout::Headerless => &[0x0101, 0x0102],
                 _ => &[0x0011, 0x0101, 0x0102],
             };
             assert_eq!(tags, expected_tags, "{what}");

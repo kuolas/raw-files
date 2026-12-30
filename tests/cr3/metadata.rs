@@ -4,8 +4,8 @@
 //! `every_cr3_sample_gives_its_metadata` checks it.
 
 use raw_files::{
-    ColorSpace, ExposureProgram, Make, MeteringMode, Orientation, RawCompression, SceneCaptureType,
-    WhiteBalanceMode,
+    ColorSpace, ExposureProgram, LensIdentifier, Make, MeteringMode, Orientation, RawCompression,
+    SceneCaptureType, WhiteBalanceMode,
 };
 
 use crate::support::samples::{
@@ -14,7 +14,8 @@ use crate::support::samples::{
 };
 
 /// The metadata of every CR3 sample, in the order of `tests/samples.tsv`: what
-/// the standard tags record, by a script that reads each file apart from
+/// the standard tags record, and the lens's number in Canon's MakerNote, by a
+/// script that reads each file apart from
 /// raw-files, compared with ExifTool, run by hand as a reader. The compression is by
 /// the Quality in Canon's MakerNote, which raw-files does not read it from.
 pub(crate) const METADATA: &[SampleMetadata] = &[
@@ -51,7 +52,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((200, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonRf(266)),
             firmware: None,
             make: None,
             model: None,
@@ -160,7 +161,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((50, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(368)),
             firmware: None,
             make: None,
             model: None,
@@ -269,7 +270,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((50, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonRf(325)),
             firmware: None,
             make: None,
             model: None,
@@ -378,7 +379,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((50, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(29)),
             firmware: None,
             make: None,
             model: None,
@@ -487,7 +488,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((70, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(137)),
             firmware: None,
             make: None,
             model: None,
@@ -596,7 +597,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((70, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(495)),
             firmware: None,
             make: None,
             model: None,
@@ -814,7 +815,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((50, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(368)),
             firmware: None,
             make: None,
             model: None,
@@ -923,7 +924,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((40, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(4144)),
             firmware: None,
             make: None,
             model: None,
@@ -1032,7 +1033,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((40, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(4144)),
             firmware: None,
             make: None,
             model: None,
@@ -1141,7 +1142,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((105, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(752)),
             firmware: None,
             make: None,
             model: None,
@@ -1250,7 +1251,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((40, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(4144)),
             firmware: None,
             make: None,
             model: None,
@@ -1359,7 +1360,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((200, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonRf(266)),
             firmware: None,
             make: None,
             model: None,
@@ -1468,7 +1469,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((55, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(48)),
             firmware: None,
             make: None,
             model: None,
@@ -1577,7 +1578,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((30, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(169)),
             firmware: None,
             make: None,
             model: None,
@@ -1686,7 +1687,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
             max_focal_length: Some((50, 1)),
             f_number_at_min_focal_length: None,
             f_number_at_max_focal_length: None,
-            identifier: None,
+            identifier: Some(LensIdentifier::CanonEf(4156)),
             firmware: None,
             make: None,
             model: None,

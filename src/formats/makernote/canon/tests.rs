@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use super::testing::written;
+use super::*;
+use crate::canon_builder::{EF_NUMBER, RF_NUMBER, SERIAL, older, record, rf, settings};
+use crate::metadata::lens::LensIdentifier;
+use crate::testing::fraction;
+use crate::tiff_builder::{IfdId, TiffBuilder};
+
+/// What the MakerNote that `note` writes adds to `standard`.
+fn added_to(standard: Metadata, note: impl FnOnce(&mut TiffBuilder, IfdId)) -> Metadata {
+    let (mut src, ifd) = written(note);
+    let standard = Standard {
+        metadata: standard,
+        ..Standard::default()
+    };
+    metadata(&mut src, &ifd, standard).unwrap()
+}
+
+/// What it gives in a file whose standard tags record nothing.
+fn alone(note: impl FnOnce(&mut TiffBuilder, IfdId)) -> Metadata {
+    added_to(Metadata::default(), note)
+}
+
+#[test]
+fn an_early_bodys_makernote_gives_the_camera_and_the_lens() {
+    let metadata = alone(older);
+    let camera = metadata.camera();
+    assert_eq!(camera.serial_number(), Some(SERIAL.to_string().as_str()));
+    assert_eq!(camera.owner_name(), Some("Claude Monet"));
+    let lens = metadata.lens();
+    assert_eq!(lens.recorded_model(), Some("EF24-105mm f/4L IS USM"));
+    assert_eq!(lens.identifier(), Some(LensIdentifier::CanonEf(EF_NUMBER)));
+    assert_eq!(lens.min_focal_length(), Some(fraction(24, 1)));
+    assert_eq!(lens.max_focal_length(), Some(fraction(105, 1)));
+    assert_eq!(lens.f_number_at_min_focal_length(), None);
+    assert_eq!(lens.f_number_at_max_focal_length(), None);
+}
+
+#[test]
+fn an_rf_bodys_makernote_gives_the_lens() {
+    let metadata = alone(rf);
+    // The owner's name is there, with no text in it.
+    assert_eq!(metadata.camera().owner_name(), None);
+    assert_eq!(metadata.camera().serial_number(), None);
+    let lens = metadata.lens();
+    assert_eq!(lens.recorded_model(), Some("RF24-105mm F4 L IS USM"));
+    assert_eq!(lens.identifier(), Some(LensIdentifier::CanonRf(RF_NUMBER)));
+}
+
+#[test]
+fn what_the_standard_tags_give_stays() {
+    let mut standard = Metadata::default();
+    standard.camera.serial_number = Some("0330113864".to_owned());
+    standard.camera.owner_name = Some("Berthe Morisot".to_owned());
+    standard.lens.recorded_model = Some("Exif's lens".to_owned());
+    // One value of the range is enough: the four belong together.
+    standard.lens.max_focal_length = Some(fraction(70, 1));
+    let mut expected = standard.clone();
+    expected.lens.identifier = Some(LensIdentifier::CanonEf(EF_NUMBER));
+    assert_eq!(added_to(standard, older), expected);
+}
+
+/// The CameraSettings of [`older`] is taken out, or put out of place, and every
+/// value goes with it.
+#[test]
+fn a_makernote_without_a_sound_camera_settings_gives_nothing() {
+    let sound = settings(46, EF_NUMBER, 1);
+    let with = |numbers: Option<&[u16]>| {
+        alone(|tiff, ifd| {
+            older(tiff, ifd);
+            tiff.short(ifd, FILE_INFO, &record(91, &[(61, RF_NUMBER)]));
+            tiff.remove(ifd, CAMERA_SETTINGS);
+            if let Some(numbers) = numbers {
+                tiff.short(ifd, CAMERA_SETTINGS, numbers);
+            }
+        })
+    };
+    assert_ne!(with(Some(&sound)), Metadata::default());
+    assert_eq!(with(None), Metadata::default());
+    // Its numbers from the second on, and zeros, as in my JPEG of an EOS 300D.
+    assert_eq!(with(Some(&sound[1..])), Metadata::default());
+    assert_eq!(with(Some(&[0; 46])), Metadata::default());
+    // What the standard tags gave stays.
+    let mut standard = Metadata::default();
+    standard.camera.recorded_model = Some("Canon EOS 300D DIGITAL".to_owned());
+    let kept = added_to(standard.clone(), |tiff, ifd| {
+        tiff.long(ifd, SERIAL_NUMBER, &[SERIAL]);
+    });
+    assert_eq!(kept, standard);
+}
+
+#[test]
+fn a_file_info_that_is_not_sound_costs_the_rf_lens_alone() {
+    let metadata = alone(|tiff, ifd| {
+        rf(tiff, ifd);
+        tiff.remove(ifd, FILE_INFO);
+        tiff.short(ifd, FILE_INFO, &record(91, &[(61, RF_NUMBER)])[1..]);
+    });
+    assert_eq!(metadata.lens().identifier(), None);
+    assert_eq!(metadata.lens().min_focal_length(), Some(fraction(24, 1)));
+    assert!(metadata.lens().recorded_model().is_some());
+}
+
+#[test]
+fn the_serial_number_is_given_where_its_form_is_decimal() {
+    let with = |number: u32, form: Option<u32>| {
+        let metadata = alone(|tiff, ifd| {
+            tiff.short(ifd, CAMERA_SETTINGS, &settings(46, 1, 1)).long(
+                ifd,
+                SERIAL_NUMBER,
+                &[number],
+            );
+            if let Some(form) = form {
+                tiff.long(ifd, SERIAL_NUMBER_FORMAT, &[form]);
+            }
+        });
+        metadata.camera().serial_number().map(str::to_owned)
+    };
+    let decimal = Some(0xA000_0000);
+    assert_eq!(with(123_456, decimal).as_deref(), Some("123456"));
+    assert_eq!(with(u32::MAX, decimal).as_deref(), Some("4294967295"));
+    assert_eq!(with(0, decimal), None);
+    for form in [None, Some(0x9000_0000), Some(0)] {
+        assert_eq!(with(123_456, form), None, "{form:x?}");
+    }
+    // Nor does a form of another type say it.
+    let metadata = alone(|tiff, ifd| {
+        older(tiff, ifd);
+        tiff.remove(ifd, SERIAL_NUMBER_FORMAT)
+            .short(ifd, SERIAL_NUMBER_FORMAT, &[0xA000]);
+    });
+    assert_eq!(metadata.camera().serial_number(), None);
+    assert!(metadata.camera().owner_name().is_some());
+}
+
+#[test]
+fn an_owner_the_camera_does_not_know_is_none() {
+    let named = |name: &str| {
+        let metadata = alone(|tiff, ifd| {
+            older(tiff, ifd);
+            tiff.remove(ifd, OWNER_NAME).ascii(ifd, OWNER_NAME, name);
+        });
+        metadata.camera().owner_name().map(str::to_owned)
+    };
+    assert_eq!(named("unknown"), None);
+    // Only the camera's own word, whole.
+    for name in ["Unknown", "unknown painter"] {
+        assert_eq!(named(name).as_deref(), Some(name));
+    }
+}
+
+#[test]
+fn a_lens_model_of_dashes_alone_names_no_lens() {
+    let metadata = alone(|tiff, ifd| {
+        older(tiff, ifd);
+        tiff.remove(ifd, LENS_MODEL).ascii(ifd, LENS_MODEL, "----");
+    });
+    assert_eq!(metadata.lens().recorded_model(), None);
+}
+
+#[test]
+fn a_value_of_another_type_costs_itself_alone() {
+    let metadata = alone(|tiff, ifd| {
+        tiff.short(ifd, CAMERA_SETTINGS, &settings(46, EF_NUMBER, 1))
+            .undefined(ifd, OWNER_NAME, b"Claude Monet")
+            .short(ifd, SERIAL_NUMBER, &[7])
+            .undefined(ifd, LENS_MODEL, b"EF50mm f/1.8 STM");
+    });
+    assert_eq!(metadata.camera(), Metadata::default().camera());
+    assert_eq!(metadata.lens().recorded_model(), None);
+    assert_eq!(
+        metadata.lens().identifier(),
+        Some(LensIdentifier::CanonEf(EF_NUMBER))
+    );
+}

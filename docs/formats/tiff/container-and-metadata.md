@@ -434,7 +434,7 @@ The tests check each point on built files
   So does a picture of samples wider than 8 bits, or in tiles, as raw
   data is.
 - **The MakerNote** is read by the reader of the maker IFD0's Make
-  names, Nikon's or Sony's, as in a JPEG. It adds what it records and
+  names, Nikon's, Sony's or Canon's, as in a JPEG. It adds what it records and
   the standard tags lack. A MakerNote of another maker is not read.
 - **No JPEG quality or JPEG compression.** A TIFF picture holds no JPEG
   the camera wrote. Its MakerNote may still record the camera's JPEG

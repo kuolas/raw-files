@@ -11,6 +11,7 @@ use crate::cr3_builder::{
 use crate::formats::BRANDS;
 use crate::orientation::Orientation;
 use crate::testing::{FAR, FailsFar};
+use crate::tiff_builder::{Order, TiffBuilder};
 
 /// Whether the file of `boxes` is claimed as a CR3, read under `limits`.
 fn claimed_under(boxes: &[BoxBuilder], limits: &Limits) -> bool {
@@ -367,6 +368,38 @@ fn a_reader_that_fails_at_the_packet_is_an_error() {
             .xmp
             .is_some()
     );
+    let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
+    let err = parse(&mut src, &read, &limits).map(|_| ()).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Io);
+}
+
+/// The MakerNote's directory lies in the first block, and its CameraSettings past
+/// the end of it.
+#[test]
+fn a_reader_that_fails_at_the_makernotes_values_is_an_error() {
+    let mut boxes = cr3();
+    let mut tiff = TiffBuilder::new(Order::Little);
+    let ifd = tiff.ifd();
+    let far = usize::try_from(FAR).unwrap();
+    tiff.unsorted(ifd)
+        .undefined(ifd, 0x4001, &vec![0; far])
+        .short(ifd, 0x0001, &[8, 1, 2, 3]);
+    *block_mut(&mut boxes, b"CMT3") = tiff.build().bytes;
+    // Nothing else lies past the first block: the boxes after it go.
+    let canon = first_mut(&mut boxes, b"moov").child_mut(b"uuid");
+    let makernote = canon
+        .children
+        .iter()
+        .position(|inner| inner.kind == *b"CMT3");
+    canon.children.truncate(makernote.unwrap() + 1);
+    let moov = first_mut(&mut boxes, b"moov");
+    moov.children.retain(|inner| inner.kind == *b"uuid");
+    boxes.retain(|file_box| [*b"ftyp", *b"moov"].contains(&file_box.kind));
+    let bytes = file(&boxes);
+    let limits = Limits::default();
+    let mut whole = Source::new(Cursor::new(bytes.clone())).unwrap();
+    let read = boxes::walk(&mut whole, BRANDS, &limits).unwrap().unwrap();
+    parse(&mut whole, &read, &limits).unwrap();
     let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
     let err = parse(&mut src, &read, &limits).map(|_| ()).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Io);

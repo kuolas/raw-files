@@ -9,8 +9,8 @@
 //! High Efficiency, Sony's ARW 6.0 and the lossy JPEG of some DNG files. Such a
 //! file still gives its previews and its metadata.
 //! [`CameraFile::read_raw_image`] lists the layouts it decodes. Of a Canon CR3
-//! raw-files gives the previews, the metadata of the standard tags, the entries and
-//! the boxes it is built from. The
+//! raw-files gives the previews, the metadata of the standard tags, the lens's
+//! identifier, the entries and the boxes it is built from. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
 //! [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md)
@@ -590,7 +590,7 @@
 //!
 //! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and DNG. It
 //! opens Canon CR3 too, and gives its previews, the metadata of its standard tags,
-//! its entries and its boxes.
+//! the lens's identifier, its entries and its boxes.
 //! [`Format`] says which files each includes. Any other file is refused
 //! with [`UnknownFormat`](ErrorKind::UnknownFormat). A
 //! TIFF of another form, such as an editor's bilevel or palette export,
@@ -663,8 +663,12 @@ mod readme {}
 // `include`: without it, the unit tests do not compile from the packaged
 // crate.
 //
-// The CR3 builder, the stub JPEG and the JPEG file builder live with the integration tests
+// The builder of Canon MakerNotes, the CR3 builder, the stub JPEG and the JPEG file builder live with the integration tests
 // and are shared with the unit tests, as the TIFF fixture builder below is.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../tests/support/canon.rs"]
+mod canon_builder;
 #[cfg(test)]
 #[allow(dead_code)]
 #[path = "../tests/support/cr3.rs"]

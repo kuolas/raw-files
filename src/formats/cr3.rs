@@ -11,8 +11,9 @@
 //! - [`claims`] says whether a file is a CR3, by its brand and by the version
 //!   text in Canon's box.
 //! - [`parse`] gives the previews ([`pictures`]), the entries of the
-//!   [`DIRECTORIES`], and the metadata that their standard tags and the XMP packet
-//!   record. The handle gives the file's boxes, which it takes from the container.
+//!   [`DIRECTORIES`], and the metadata that their standard tags, Canon's MakerNote
+//!   and the XMP packet record. The handle gives the file's boxes, which it takes
+//!   from the container.
 //! - [`tracks`] says where the data of a track lies, such as the full-size
 //!   picture.
 //! - [`timed`] finds the directories in the timed metadata, the data of another
@@ -34,7 +35,7 @@ use std::ops::Range;
 
 pub(crate) use raw_track::RawTrack;
 
-use super::makernote::Cipher;
+use super::makernote::{Cipher, canon as canon_makernote};
 use super::raw_source::RawSource;
 use super::standard_tags::{self, Directories};
 use super::{FormatSpec, Parsed, embedded_xmp, preview_finder};
@@ -145,8 +146,8 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes) -> Result<bool> {
 ///   among the skipped ones either (ADR023). At most [`Limits::max_ifds`]
 ///   directories are read.
 /// - **The metadata** that the shared reader reads from the standard tags of
-///   the [`DIRECTORIES`], and the XMP packet ([`xmp`]). No timed directory stands in
-///   for one of them. The MakerNote's values are not read.
+///   the [`DIRECTORIES`], with what Canon's MakerNote adds
+///   ([`canon_makernote::metadata`]), and the XMP packet ([`xmp`]). No timed directory stands in for one of them.
 /// - **The sizes.** The image size is Exif's, which is the full-size picture's on
 ///   every measured file. The raw size is that of the full-size raw image, where
 ///   it holds the whole picture ([`RawTrack`], ADR011). Its track says how it is
@@ -181,7 +182,8 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) ->
         interop: None,
         gps: named(Directory::Gps),
     };
-    let mut metadata = standard_tags::read_directories(src, standard)?.metadata;
+    let mut standard = standard_tags::read_directories(src, standard)?;
+    let metadata = &mut standard.metadata;
     metadata.xmp = xmp(src, &boxes.list, limits)?;
     metadata.image_size = exif
         .and_then(standard_tags::exif_pixel_dimensions)
@@ -189,6 +191,11 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) ->
     let raw = RawTrack::read(src, &boxes.list, metadata.image_size)?;
     metadata.raw_size = raw.frames().first().map(RawFrame::size);
     metadata.camera_settings.raw_compression = raw.compression();
+    // The sizes and the compression are in place, for the MakerNote's reader to find.
+    let metadata = match named(Directory::MakerNote) {
+        Some(ifd) => canon_makernote::metadata(src, ifd, standard)?,
+        None => standard.metadata,
+    };
     let candidates = pictures::candidates(src, &boxes.list)?;
     let previews = preview_finder::check(src, &candidates, metadata.orientation, limits)?;
     // The timed metadata lies far from the boxes, in up to three blocks of the cache.
