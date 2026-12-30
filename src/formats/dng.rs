@@ -19,7 +19,8 @@
 //!   reads the metadata from the standard tags, with the sizes of the first
 //!   directory that holds raw data and gives its width and height.
 //! - [`private_data`] finds the MakerNote that a converter kept of the original
-//!   raw file, for the reader of its maker.
+//!   raw file, for the reader of its maker. A program may keep it under Exif's own
+//!   tag instead ([`makernote_block`]).
 //! - [`raw_bit_depth`] and [`raw_compression`] say how that directory's data
 //!   is stored.
 //! - [`newer_version`] says whether the raw data takes a reader of a newer
@@ -48,7 +49,7 @@ pub(super) mod raw_levels;
 
 use std::io::{Read, Seek};
 
-use super::makernote::{self, Cipher, Picture};
+use super::makernote::{self, Cipher, MakerNoteBlock, Picture};
 use super::picture;
 use super::preview_finder::{self, BLACK_IS_ZERO, CFA, LINEAR_RAW, ListBudget, RGB, YCBCR};
 use super::raw_decoder::lossless_jpeg::HighestCategory;
@@ -208,12 +209,11 @@ fn with_role(tree: &Tree, wanted: Role) -> impl Iterator<Item = (Link, &Ifd)> {
 ///   width and height. Exif's tags are read from the first directory too
 ///   ([`standard_tags::read_dng`]). The raw data's depth and compression are
 ///   read here, by the specification's rules ([`raw_bit_depth`],
-///   [`raw_compression`]). The MakerNote that a converter kept in the private data
-///   ([`private_data::makernote`]) adds what it adds in the raw file it came from
+///   [`raw_compression`]). The MakerNote that a converter kept
+///   ([`makernote_block`]) adds what it adds in the raw file it came from
 ///   ([`Picture::Converted`]), but for what is found by the firmware in IFD0's
 ///   Software, which a converter overwrites. Its focus points are kept when they fit the picture
-///   ([`picture::keep_points_that_fit`]). Exif's own MakerNote tag is not read: no
-///   measured file of a Nikon or a Sony camera has it. Six of a Canon camera do.
+///   ([`picture::keep_points_that_fit`]).
 /// - **The XMP packet** and **the IIM block** are IFD0's, as in the other
 ///   formats on TIFF ([`tiff_xmp`], [`tiff_iim`]). A packet in another
 ///   directory is an entry alone: the one measured describes a mask (4264).
@@ -231,9 +231,7 @@ fn with_role(tree: &Tree, wanted: Role) -> impl Iterator<Item = (Link, &Ifd)> {
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
     let orientation = preview_finder::orientation(tree);
     let ifds: Vec<&Ifd> = with_role(tree, Role::Preview).map(|(_, ifd)| ifd).collect();
-    let makernote = makernote::lookup_by_make(src, tree, limits, |src| {
-        private_data::makernote(src, tree.ifd0())
-    })?;
+    let makernote = makernote::lookup_by_make(src, tree, limits, |src| makernote_block(src, tree))?;
     let mut candidates = preview_finder::declared_candidates(src, &ifds);
     let own = makernote.as_ref().found();
     candidates.extend(own.and_then(|makernote| makernote.preview_candidate()));
@@ -288,6 +286,27 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         cipher,
         raw: Some(RawSource::Directories(Box::new(raw))),
     })
+}
+
+/// Where the MakerNote of the raw file that the DNG was made from lies, whose
+/// directories are `tree`: in the private data, where Adobe's converters keep it
+/// ([`private_data::makernote`]), or else under Exif's own tag
+/// ([`MakerNoteBlock::find`]).
+///
+/// Six public files have it under Exif's tag. All are of a Canon camera, merged by
+/// one program, and their offsets count from the start of the DNG
+/// (`docs/formats/cr3/makernote-and-metadata.md`, section 7). No public file has it
+/// in both places.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn makernote_block<R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &Tree,
+) -> Result<Option<MakerNoteBlock>> {
+    let kept = private_data::makernote(src, tree.ifd0())?;
+    Ok(kept.or_else(|| MakerNoteBlock::find(tree)))
 }
 
 /// The bits of each sample of the raw data `ifd` describes: its

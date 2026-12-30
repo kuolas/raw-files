@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Canon's MakerNote through the public API, in each way a file holds one: a JPEG,
-//! a TIFF picture, a DNG that Adobe's converter made and a CR3. The files are built in code around one MakerNote
+//! a TIFF picture, a DNG that a program merged, a DNG that Adobe's converter made
+//! and a CR3. The files are built in code around one MakerNote
 //! (`tests/support/canon_files.rs`), so each has to give the same values and the
 //! same entries.
 
@@ -9,8 +10,10 @@ mod support;
 
 use raw_files::{CameraFile, Directory, Format, Lens, LensIdentifier, Metadata, Value};
 use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, older, rf};
-use support::canon_files::in_every_file;
+use support::canon_files::{converted_dng, in_every_file, merged_dng};
+use support::dng::converted_file;
 use support::fraction;
+use support::tiff_builder::{Order, TiffBuilder};
 
 /// The lens of 24 to 105 mm that both notes describe, with its name and number.
 fn lens(name: &str, identifier: LensIdentifier) -> Lens {
@@ -80,6 +83,47 @@ fn each_file_is_of_its_format() {
         let file = CameraFile::from_bytes(&bytes).unwrap();
         file.format()
     });
-    let expected = [Format::Jpeg, Format::Tiff, Format::Dng, Format::Cr3];
+    let expected = [
+        Format::Jpeg,
+        Format::Tiff,
+        Format::Dng,
+        Format::Dng,
+        Format::Cr3,
+    ];
     assert_eq!(formats, expected);
+}
+
+#[test]
+fn a_dng_reads_the_makernote_under_exifs_tag_where_the_private_data_has_none() {
+    let exif_tag = |bytes: &[u8]| {
+        let file = CameraFile::from_bytes(bytes).unwrap();
+        file.entries().entry(Directory::Exif, 0x927C).is_some()
+    };
+    assert!(exif_tag(&merged_dng(older)));
+    assert!(!exif_tag(&converted_dng(older)));
+    // Private data of another writer's holds none.
+    let other = TiffBuilder::new(Order::Little);
+    let file = support::dng::dng_file_with(other, "Canon", |tiff, ifd0| {
+        let (exif, makernote) = (tiff.ifd(), tiff.ifd());
+        older(tiff, makernote);
+        tiff.byte(ifd0, 0xC634, b"Another writer's bytes, no block")
+            .exif(ifd0, exif)
+            .undefined_ifd(exif, 0x927C, makernote);
+    });
+    let file = CameraFile::from_bytes(&file.bytes).unwrap();
+    let identifier = file.metadata().lens().identifier();
+    assert_eq!(identifier, Some(LensIdentifier::CanonEf(EF_NUMBER)));
+}
+
+#[test]
+fn the_makernote_in_the_private_data_comes_before_the_one_under_exifs_tag() {
+    let bytes = converted_file(Order::Little, &merged_dng(older), |tiff, ifd0, _| {
+        let (exif, makernote) = (tiff.ifd(), tiff.ifd());
+        rf(tiff, makernote);
+        tiff.exif(ifd0, exif).undefined_ifd(exif, 0x927C, makernote);
+    });
+    let file = CameraFile::from_bytes(&bytes).unwrap();
+    assert!(file.entries().entry(Directory::Exif, 0x927C).is_some());
+    let identifier = file.metadata().lens().identifier();
+    assert_eq!(identifier, Some(LensIdentifier::CanonEf(EF_NUMBER)));
 }

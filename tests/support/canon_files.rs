@@ -82,10 +82,11 @@ pub fn cr3(note: Note) -> Vec<u8> {
 }
 
 /// A file of each kind, by name, each around `note`.
-pub fn in_every_file(note: Note) -> [(&'static str, Vec<u8>); 4] {
+pub fn in_every_file(note: Note) -> [(&'static str, Vec<u8>); 5] {
     [
         ("a JPEG", jpeg(note)),
         ("a TIFF picture", tiff_picture(note)),
+        ("a merged DNG", merged_dng(note)),
         ("a converted DNG", converted_dng(note)),
         ("a CR3", cr3(note)),
     ]

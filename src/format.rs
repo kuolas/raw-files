@@ -146,7 +146,8 @@ pub enum Format {
     /// the first directory that says it holds the raw data at its full size
     /// and gives its width and height. Of a file made from
     /// a Nikon, a Sony or a Canon raw file, the camera's MakerNote is read too, in
-    /// the private data, where Adobe's software keeps it. It gives what it gives in the original file, and the focus point where
+    /// the private data, where Adobe's software keeps it, or else under Exif's own
+    /// tag. It gives what it gives in the original file, and the focus point where
     /// its frame has the shape of the DNG's picture. The settings that raw-files
     /// finds by Nikon's firmware version are not given, since the software
     /// overwrites it: the menu settings and the diffraction compensation of some Z

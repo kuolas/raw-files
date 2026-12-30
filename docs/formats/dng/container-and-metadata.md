@@ -315,7 +315,11 @@ show no such loss, for the 35 tags whose values lie at an offset. **[F]**
 ### What raw-files reads of it
 
 raw-files reads the MakerNote when IFD0's Make names Nikon, Sony or Canon, as it
-reads that of a NEF, an ARW or a CR3.
+reads that of a NEF, an ARW or a CR3. Where DNGPrivateData has no `MakN` block, it
+reads the one under Exif's tag. Six public files have one there, all merged from
+Canon files by one program, and their offsets are right for the DNG
+([notes on Canon's MakerNote](../cr3/makernote-and-metadata.md#7-where-the-makernote-lies)).
+No file of a Nikon or a Sony camera has shown one there. **[F]**
 
 - **What the MakerNote gives** in the original file, such as the settings and the
   lens, it gives here, but for [what needs Nikon's firmware](#what-needs-nikons-firmware). A code that means one thing in a raw file and another in a JPEG has its
