@@ -14,10 +14,11 @@ use raw_files::{
     ReleaseMode, Shutter, SignedRational, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune,
     WhiteBalanceMode,
 };
-use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, older, rf};
+use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, SQUARE, older, rf};
 use support::canon_files::{converted_dng, in_every_file, merged_dng};
 use support::dng::converted_file;
 use support::fraction;
+use support::samples::sides;
 use support::tiff_builder::{Order, TiffBuilder};
 
 /// A signed fraction, as a test expects it.
@@ -110,6 +111,7 @@ fn an_early_bodys_makernote_gives_the_same_in_every_file() {
             .with_bracketing(Bracketing::Exposure)
             .with_flash(flash);
         assert_eq!(settings_of(metadata), expected, "{name}");
+        assert_eq!(metadata.aspect_crop(), None, "{name}");
     });
 }
 
@@ -146,9 +148,10 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
     });
 }
 
-/// Whether the MakerNote names the color space goes by the kind of file.
+/// Whether the MakerNote names the color space, and whether the ratio's crop is given,
+/// go by the kind of file.
 #[test]
-fn the_color_space_goes_by_the_kind_of_file() {
+fn the_color_space_and_the_crop_go_by_the_kind_of_file() {
     let raw = Some(ColorSpace::AdobeRgb);
     // As in `in_every_file`: a JPEG, a TIFF picture, two DNG files and a CR3.
     let expected = [None, None, raw, raw, raw];
@@ -158,6 +161,9 @@ fn the_color_space_goes_by_the_kind_of_file() {
         let metadata = file.metadata();
         let color_space = metadata.camera_settings().color_space();
         assert_eq!(color_space, expected, "{name}");
+        let crop = metadata.aspect_crop().map(sides);
+        let square = (file.format() == Format::Cr3).then_some(SQUARE);
+        assert_eq!(crop, square, "{name}");
     }
 }
 

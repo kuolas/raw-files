@@ -69,6 +69,7 @@
 //! | The lens, its maker and name from raw-files' table of lenses, and a text to show for it | [`Metadata::lens`] | [`Lens`], with its [`LensIdentifier`], [`FirmwareVersion`] and [`Make`] |
 //! | The size of the raw data | [`Metadata::raw_size`] | [`Size`] |
 //! | The size of the visible image | [`Metadata::image_size`] | [`Size`] |
+//! | The part of it that the camera's aspect ratio keeps | [`Metadata::aspect_crop`] | [`Rectangle`] |
 //! | Where the camera focused | [`Metadata::focus`] | [`Focus`] |
 //! | The autofocus points it used | [`Metadata::focus_points`] | [`FocusPoints`] |
 //! | The layout of the body's autofocus points | [`Metadata::focus_layout`] | [`FocusLayout`] |

@@ -60,7 +60,7 @@ use location::Location;
 use menu_settings::MenuSettings;
 
 use crate::datetime::DateTime;
-use crate::geometry::Size;
+use crate::geometry::{Rectangle, Size};
 use crate::iim::Iim;
 use crate::orientation::Orientation;
 use crate::xmp::Xmp;
@@ -213,6 +213,7 @@ pub struct Metadata {
     pub(crate) lens: Lens,
     pub(crate) raw_size: Option<Size>,
     pub(crate) image_size: Option<Size>,
+    pub(crate) aspect_crop: Option<Rectangle>,
     pub(crate) focus_points: Option<FocusPoints>,
     pub(crate) focus_layout: Option<FocusLayout>,
     pub(crate) placed_focus_layout: Option<PlacedFocusLayout>,
@@ -717,7 +718,8 @@ impl Metadata {
     /// that light reaches, where it records one. A DNG without a crop gives
     /// the raw size, even where its ActiveArea is smaller.
     ///
-    /// It is the default crop, not an aspect ratio chosen in the camera. On
+    /// It is the default crop, not an aspect ratio chosen in the camera, which
+    /// [`aspect_crop`](Self::aspect_crop) gives for a CR3. On
     /// a Nikon small raw it counts the stored pixels, which can differ from
     /// the size the camera's menu names. For a RAW file other than a CR3, it is
     /// `None` when there is no raw size.
@@ -779,6 +781,45 @@ impl Metadata {
     #[must_use]
     pub fn image_size(&self) -> Option<Size> {
         self.image_size
+    }
+
+    /// The part of the picture that the camera's aspect ratio setting keeps, where the
+    /// file stores the whole picture: 1:1, 16:9 or another shape than the sensor's.
+    ///
+    /// The rectangle is in the frame of [`image_size`](Self::image_size), before any
+    /// orientation is applied. The previews and the raw data are not cut to it. A
+    /// viewer that shows the picture as it was framed cuts them itself.
+    ///
+    /// Read from Canon's MakerNote, its AspectInfo, in a CR3. The file's full-size
+    /// picture has the size of `image_size`, so the rectangle fits it as it is. A
+    /// smaller preview needs it scaled.
+    ///
+    /// `None` when:
+    ///
+    /// - the camera was set to the picture's own shape, or the file records no such
+    ///   rectangle;
+    /// - the rectangle is empty, does not lie inside the picture, or is not in its
+    ///   middle, as a camera's crop is;
+    /// - the file is a JPEG or a TIFF picture, which the camera has already cut;
+    /// - the file is a DNG, a NEF or an ARW, whose record of one, if it has any, is not
+    ///   read. So `None` does not say that the camera was set to no other shape.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use raw_files::CameraFile;
+    ///
+    /// # fn main() -> raw_files::Result<()> {
+    /// let file = CameraFile::open("photo.cr3")?;
+    /// if let Some(crop) = file.metadata().aspect_crop() {
+    ///     println!("framed as {crop}"); // 4000x4000 at (1000, 0)
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn aspect_crop(&self) -> Option<Rectangle> {
+        self.aspect_crop
     }
 
     /// Where the camera focused, as the file records it: the camera's own
@@ -1163,6 +1204,14 @@ impl Metadata {
     #[must_use]
     pub fn with_image_size(mut self, size: Size) -> Self {
         self.image_size = Some(size);
+        self
+    }
+
+    /// Sets the part of the picture that the camera's aspect ratio keeps, in place of
+    /// any set before; [`aspect_crop`](Self::aspect_crop) reads it.
+    #[must_use]
+    pub fn with_aspect_crop(mut self, crop: Rectangle) -> Self {
+        self.aspect_crop = Some(crop);
         self
     }
 

@@ -1822,6 +1822,9 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         expected.image_size,
         "{label}: image size"
     );
+    if file.format() != Format::Cr3 {
+        assert_eq!(metadata.aspect_crop(), None, "{label}: aspect crop");
+    }
 
     let focus = metadata.focus().map(|focus| {
         let center = focus.center();

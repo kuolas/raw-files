@@ -65,6 +65,8 @@ use crate::error::Result;
 use crate::formats::makernote::Picture;
 use crate::formats::standard_tags::{self, Standard};
 #[cfg(any(test, fuzzing))]
+use crate::geometry::Size;
+#[cfg(any(test, fuzzing))]
 use crate::io::ByteOrder;
 use crate::io::Source;
 #[cfg(any(test, fuzzing))]
@@ -187,7 +189,10 @@ mod rules {
 ///   uncalibrated: a CR3 has no Interoperability IFD, and a CR2's has the index of
 ///   sRGB whatever the color space. In a picture file Exif's word stands, since a
 ///   program that changed the picture may have written it;
-/// - **the image area**, which the crop to APS-C names ([`aspect::image_area`]).
+/// - **the image area**, which the crop to APS-C names ([`aspect::image_area`]);
+/// - **the crop of the aspect ratio** ([`aspect::crop`]), in a raw file alone. The
+///   camera cuts a JPEG to the ratio itself, and a DNG's own tags say what a
+///   converter kept.
 ///
 /// The MakerNote gives nothing when it has no sound [`CAMERA_SETTINGS`]
 /// ([`Record::read`]). Every measured MakerNote that is where the camera wrote it has a
@@ -242,6 +247,10 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
     )?;
     if let Some(info) = ifd.get(src, rules::ASPECT_INFO)? {
         metadata.camera_settings.image_area = aspect::image_area(info);
+        metadata.aspect_crop = metadata
+            .image_size
+            .filter(|_| picture == Picture::Raw)
+            .and_then(|image_size| aspect::crop(info, image_size));
     }
     Ok(metadata)
 }
@@ -272,8 +281,8 @@ fn serial_number(ifd: &Ifd) -> Option<String> {
 
 /// Reads `data` as the fuzz target of this reader does: as what follows the header
 /// in a CR3's `CMT3` box, the directory and its values, little-endian, with offsets
-/// that count from the header. The standard tags gave a flash, so that
-/// what depends on it is read too. `None` when `data` holds no
+/// that count from the header. The standard tags gave a flash and the size of a
+/// picture, so that what depends on them is read too. `None` when `data` holds no
 /// directory.
 ///
 /// Reading bytes in memory never fails.
@@ -292,6 +301,10 @@ pub(in crate::formats) fn fuzz(data: &[u8]) -> Option<Metadata> {
         ..Standard::default()
     };
     standard.metadata.camera_settings.flash = Some(Flash::not_fired());
+    standard.metadata.image_size = Some(Size {
+        width: 6000,
+        height: 4000,
+    });
     let metadata = metadata(&mut src, &ifd, standard, Picture::Raw);
     Some(metadata.expect("bytes in memory are read"))
 }
