@@ -10,9 +10,9 @@
 //!
 //! - [`claims`] says whether a file is a CR3, by its brand and by the version
 //!   text in Canon's box.
-//! - [`parse`] gives the previews ([`pictures`]) and the entries of the
-//!   [`DIRECTORIES`]. Of the metadata it gives the orientation alone. The handle
-//!   gives the file's boxes, which it takes from the container.
+//! - [`parse`] gives the previews ([`pictures`]), the entries of the
+//!   [`DIRECTORIES`], and the metadata that their standard tags and the XMP packet
+//!   record. The handle gives the file's boxes, which it takes from the container.
 //! - [`tracks`] says where the data of a track lies, such as the full-size
 //!   picture.
 //! - [`undecoded`] is what reading the raw data says.
@@ -27,7 +27,8 @@ mod tracks;
 use std::io::{Read, Seek};
 
 use super::makernote::Cipher;
-use super::{FormatSpec, Parsed, preview_finder, raw_decoder};
+use super::standard_tags::{self, Directories};
+use super::{FormatSpec, Parsed, embedded_xmp, preview_finder, raw_decoder};
 use crate::box_types::{canon, extended, iso};
 use crate::containers::boxes::{Boxes, Brand, Holder};
 use crate::containers::tiff::{Block, Ifd, ifd_in, parse_header};
@@ -37,8 +38,7 @@ use crate::file_box::{BoxType, FileBox};
 use crate::format::Format;
 use crate::io::Source;
 use crate::limits::Limits;
-use crate::metadata::Metadata;
-use crate::orientation::Orientation;
+use crate::xmp::Xmp;
 
 /// The brand of a CR3, with Canon's boxes that hold boxes.
 ///
@@ -126,45 +126,84 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes) -> Result<bool> {
     Ok(src.bytes(text.start, len)? == VERSION_TEXT)
 }
 
-/// What the reader gives of a CR3 beside its boxes: its previews, the entries of
-/// its directories, and the orientation that shows the previews upright, which
-/// is IFD0's.
+/// What the reader gives of a CR3 beside its boxes:
 ///
-/// A directory that cannot be read is not listed, and costs nothing else. No
-/// directory leads to it, so it is not among the skipped ones either (ADR023).
-/// At most [`Limits::max_ifds`] directories are read.
+/// - **The previews** ([`pictures`]), with IFD0's orientation.
+/// - **The entries** of its directories. One that cannot be read is not listed,
+///   and costs nothing but its own values. No directory leads to it, so it is not
+///   among the skipped ones either (ADR023). At most [`Limits::max_ifds`]
+///   directories are read.
+/// - **The metadata** that the shared reader reads from the standard tags of
+///   those directories, and the XMP packet ([`xmp`]). The MakerNote's values are
+///   not read.
+/// - **The image size**, which is Exif's: that of the full-size picture on every
+///   measured file (ADR011).
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
 fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) -> Result<Parsed> {
-    let mut entries = Entries::new();
-    let mut orientation = Orientation::NoTransforms;
+    let mut directories = Vec::new();
     let max_ifds = usize::try_from(limits.max_ifds()).unwrap_or(usize::MAX);
     let blocks = canon_box(&boxes.list).into_iter().flat_map(|canon| {
         let block = |(kind, name)| Some((canon.child(kind)?, name));
         DIRECTORIES.into_iter().filter_map(block)
     });
     for (block, name) in blocks.take(max_ifds) {
-        let Some(ifd) = directory(src, block, limits)? else {
-            continue;
-        };
-        if name == Directory::Ifd(0) {
-            orientation = preview_finder::orientation_of(&ifd);
+        if let Some(ifd) = directory(src, block, limits)? {
+            directories.push((name, ifd));
         }
-        entries.push(name, &ifd);
     }
+    let mut entries = Entries::new();
+    for (name, ifd) in &directories {
+        entries.push(*name, ifd);
+    }
+    let named = |wanted| {
+        let mut directories = directories.iter();
+        directories.find_map(|(name, ifd)| (*name == wanted).then_some(ifd))
+    };
+    let exif = named(Directory::Exif);
+    let standard = Directories {
+        ifd0: named(Directory::Ifd(0)),
+        exif,
+        // No measured file has one.
+        interop: None,
+        gps: named(Directory::Gps),
+    };
+    let mut metadata = standard_tags::read_directories(src, standard)?.metadata;
+    metadata.xmp = xmp(src, &boxes.list, limits)?;
+    metadata.image_size = exif
+        .and_then(standard_tags::exif_pixel_dimensions)
+        .filter(|size| size.width > 0 && size.height > 0);
     let candidates = pictures::candidates(src, &boxes.list)?;
     Ok(Parsed {
-        previews: preview_finder::check(src, &candidates, orientation, limits)?,
-        metadata: Metadata {
-            orientation,
-            ..Metadata::default()
-        },
+        previews: preview_finder::check(src, &candidates, metadata.orientation, limits)?,
+        metadata,
         entries,
         cipher: Cipher::None,
         raw: None,
     })
+}
+
+/// The XMP packet of the file whose boxes are `boxes`: the whole payload of the
+/// `uuid` box of XMP's type, the first of the file's own that has it, read and
+/// parsed within `limits` ([`embedded_xmp`]).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn xmp<R: Read + Seek>(
+    src: &mut Source<R>,
+    boxes: &[FileBox],
+    limits: &Limits,
+) -> Result<Option<Xmp>> {
+    let packet = boxes
+        .iter()
+        .find(|file_box| file_box.extended_type() == Some(extended::XMP));
+    match packet {
+        Some(packet) => embedded_xmp(src, packet.payload_range(), limits),
+        None => Ok(None),
+    }
 }
 
 /// The directory of the TIFF structure that `block` holds, such as a `CMT1` box,

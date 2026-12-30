@@ -29,9 +29,12 @@ fuzz target `open` run them on damaged files.
 
 The TIFF blocks are read as the MakerNote of a NEF is, each inside its box. A
 directory past `Limits::max_ifds`, or with more entries than
-`Limits::max_ifd_entries`, is not listed.
+`Limits::max_ifd_entries`, is not listed, and gives no metadata.
 
-The timed metadata, and the rectangles and sizes, are not read yet.
+The XMP packet is read under `Limits::max_value_bytes`, and parsed as that of any
+other file ([the XMP notes](../xmp-and-iptc.md)).
+
+The timed metadata, the rectangles and the raw sizes are not read yet.
 
 ## What a box can claim
 

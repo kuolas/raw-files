@@ -2,22 +2,23 @@
 
 //! The CR3 reader from outside the crate, on small files built in code: how a
 //! CR3 is told from other files built from boxes, which boxes it lists, which
-//! previews and entries it gives, and what reading its raw data says.
+//! previews, entries and metadata it gives, and what reading its raw data says.
 
 #[path = "../support/mod.rs"]
 mod support;
 
 use raw_files::box_types::{canon, extended, iso};
 use raw_files::{
-    BoxType, CameraFile, Directory, ErrorKind, FileBox, Format, Limits, Metadata, Options,
-    Orientation, PreviewFormat, Value, tags,
+    BoxType, CameraFile, CameraState, Directory, ErrorKind, FileBox, Format, Limits, Make, Options,
+    Orientation, PreviewFormat, Rating, Value, Xmp, tags,
 };
 use support::cr3::{
-    BoxBuilder, FULL_SIZE, PREVIEW_SIZE, SizeForm, THUMBNAIL_SIZE, VERSION, at_mut, cr3, file,
-    first_mut, ftyp, hevc_cr3, place, preview_mut,
+    BoxBuilder, FULL_SIZE, PREVIEW_SIZE, RATING, SizeForm, THUMBNAIL_SIZE, VERSION, XMP, at_mut,
+    cr3, file, first_mut, ftyp, hevc_cr3, place, preview_mut,
 };
 use support::jpeg_stub::{jpeg_stub, stub};
 use support::size_of;
+use support::tiff_builder::{Order, TiffBuilder};
 
 /// `boxes` as lines: the type of each, below the one that holds it.
 fn lines(boxes: &[FileBox], depth: usize, out: &mut Vec<String>) {
@@ -179,7 +180,7 @@ fn a_cr3_without_a_sound_first_directory_shows_its_previews_as_stored() {
         for preview in opened.previews() {
             assert_eq!(preview.orientation(), Orientation::NoTransforms);
         }
-        assert_eq!(*opened.metadata(), Metadata::default());
+        assert_eq!(opened.metadata().orientation(), Orientation::NoTransforms);
     }
 }
 
@@ -211,13 +212,29 @@ fn entries(bytes: &[u8]) -> Vec<(Directory, u16, Value)> {
 fn a_cr3_lists_the_entries_of_its_four_directories() {
     let bytes = file(&cr3());
     let text = |text: &[u8]| Value::Ascii(text.to_vec());
-    let exposure = support::fraction(1, 250);
+    let rational = |values: &[(u32, u32)]| {
+        let fractions = values
+            .iter()
+            .map(|&(over, under)| support::fraction(over, under));
+        Value::Rational(fractions.collect())
+    };
+    let (width, height) = FULL_SIZE;
     let expected = [
         (Directory::Ifd(0), 0x010F, text(b"Canon\0")),
         (Directory::Ifd(0), 0x0110, text(b"Canon EOS R8\0")),
         (Directory::Ifd(0), 0x0112, Value::Short(vec![8])),
-        (Directory::Exif, 0x829A, Value::Rational(vec![exposure])),
+        (Directory::Exif, 0x829A, rational(&[(1, 250)])),
+        (Directory::Exif, 0x829D, rational(&[(8, 1)])),
+        (Directory::Exif, 0x8827, Value::Short(vec![200])),
         (Directory::Exif, 0x9003, text(b"2026:12:29 10:20:30\0")),
+        (Directory::Exif, 0xA002, Value::Short(vec![width])),
+        (Directory::Exif, 0xA003, Value::Short(vec![height])),
+        (
+            Directory::Exif,
+            0xA432,
+            rational(&[(24, 1), (105, 1), (0, 1), (0, 1)]),
+        ),
+        (Directory::Exif, 0xA434, text(b"RF24-105mm F4-7.1 IS STM\0")),
         (Directory::Gps, 0x0000, Value::Byte(vec![2, 3, 0, 0])),
         (Directory::MakerNote, 0x0026, Value::Short(vec![8, 0, 1, 1])),
         (Directory::MakerNote, 0x0010, Value::Long(vec![0x8000_0487])),
@@ -291,9 +308,127 @@ fn a_value_lies_inside_the_box_of_its_directory() {
     let bytes = file(&boxes);
     let opened = CameraFile::from_bytes(&bytes).unwrap();
     let exif: Vec<_> = opened.entries().in_directory(Directory::Exif).to_vec();
-    assert_eq!(exif.len(), 1);
-    assert_eq!(exif[0].tag(), tags::exif::EXPOSURE_TIME);
+    let kept = exif.iter().map(|entry| entry.tag());
+    assert_eq!(exif.len(), 7);
+    assert!(kept.eq([0x829A, 0x829D, 0x8827, 0x9003, 0xA002, 0xA003, 0xA432]));
     assert_eq!(opened.entries().skipped_entries(Directory::Exif), 1);
+    // The lens's name is what was cut. The rest of Exif's metadata is given.
+    let lens = opened.metadata().lens();
+    assert_eq!(lens.recorded_model(), None);
+    assert!(lens.min_focal_length().is_some());
+}
+
+/// What a block costs when it cannot be read: which of the camera, the exposure,
+/// the position and the image size are left.
+fn values_left(boxes: &[BoxBuilder]) -> [bool; 4] {
+    let bytes = file(boxes);
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let metadata = opened.metadata();
+    [
+        metadata.camera().make().is_some(),
+        metadata.exposure().exposure_time().is_some(),
+        metadata.location().is_some(),
+        metadata.image_size().is_some(),
+    ]
+}
+
+/// The small CR3 with a position. No public file has one.
+fn located() -> Vec<BoxBuilder> {
+    let mut boxes = cr3();
+    let mut tiff = TiffBuilder::new(Order::Little);
+    let ifd = tiff.ifd();
+    tiff.byte(ifd, 0x0000, &[2, 3, 0, 0])
+        .ascii(ifd, 0x0001, "N")
+        .rational(ifd, 0x0002, &[(48, 1), (51, 1), (30, 1)])
+        .ascii(ifd, 0x0003, "E")
+        .rational(ifd, 0x0004, &[(2, 1), (17, 1), (40, 1)]);
+    at_mut(&mut boxes, &[b"moov", b"uuid", b"CMT4"]).before = tiff.build().bytes;
+    place(&mut boxes);
+    boxes
+}
+
+/// Every value comes from the box that holds it, by the rules that every format
+/// is read by.
+#[test]
+fn a_cr3_gives_what_its_standard_tags_record() {
+    let bytes = file(&located());
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let metadata = opened.metadata();
+    assert_eq!(metadata.camera().make(), Some(Make::Canon));
+    assert_eq!(metadata.camera().recorded_make(), Some("Canon"));
+    assert_eq!(metadata.camera().recorded_model(), Some("Canon EOS R8"));
+    assert_eq!(metadata.orientation(), Orientation::Rotate270);
+    let taken = metadata.capture_time().unwrap().to_string();
+    assert_eq!(taken, "2026-12-29T10:20:30");
+    let exposure = metadata.exposure();
+    assert_eq!(exposure.exposure_time(), Some(support::fraction(1, 250)));
+    assert_eq!(exposure.f_number(), Some(support::fraction(8, 1)));
+    assert_eq!(exposure.iso(), Some(200));
+    let lens = metadata.lens();
+    assert_eq!(lens.recorded_model(), Some("RF24-105mm F4-7.1 IS STM"));
+    assert_eq!(lens.min_focal_length(), Some(support::fraction(24, 1)));
+    assert_eq!(lens.max_focal_length(), Some(support::fraction(105, 1)));
+    // An f-number of 0/1 is no f-number.
+    assert_eq!(lens.f_number_at_min_focal_length(), None);
+    assert_eq!(lens.f_number_at_max_focal_length(), None);
+    assert!(metadata.location().is_some());
+    // Nothing is read from the MakerNote, and there is no IIM block to read.
+    assert_eq!(metadata.camera_state(), &CameraState::default());
+    assert!(metadata.focus().is_none() && metadata.iim().is_none());
+}
+
+#[test]
+fn a_cr3_gives_the_size_of_its_picture() {
+    let bytes = file(&cr3());
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    assert_eq!(opened.metadata().image_size(), Some(size_of(FULL_SIZE)));
+}
+
+#[test]
+fn a_block_that_is_missing_or_damaged_costs_its_own_values_alone() {
+    assert_eq!(values_left(&located()), [true; 4]);
+    for (kind, left) in [
+        (b"CMT1", [false, true, true, true]),
+        (b"CMT2", [true, false, true, false]),
+        (b"CMT3", [true; 4]),
+        (b"CMT4", [true, true, false, true]),
+    ] {
+        for damage in [
+            |block: &mut BoxBuilder| block.kind = *b"free",
+            |block: &mut BoxBuilder| block.before.truncate(12),
+            |block: &mut BoxBuilder| block.before.clear(),
+        ] {
+            let mut boxes = located();
+            damage(at_mut(&mut boxes, &[b"moov", b"uuid", kind]));
+            place(&mut boxes);
+            assert_eq!(values_left(&boxes), left, "{kind:?}");
+        }
+    }
+}
+
+#[test]
+fn a_cr3_gives_its_packet_and_the_rating_in_it() {
+    let bytes = file(&cr3());
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let rating = opened.metadata().xmp().and_then(Xmp::rating);
+    let stars = support::fraction(u32::from(RATING), 1);
+    assert_eq!(rating, Some(Rating::Stars(stars)));
+    // One that is no XMP, an empty one and none at all cost nothing else.
+    for damage in [
+        |found: &mut BoxBuilder| found.before = b"no packet".to_vec(),
+        |found: &mut BoxBuilder| found.before.clear(),
+        |found: &mut BoxBuilder| found.extended = Some([0; 16]),
+    ] {
+        let mut boxes = cr3();
+        let of_xmp = |found: &&mut BoxBuilder| found.extended == Some(XMP);
+        damage(boxes.iter_mut().find(of_xmp).unwrap());
+        place(&mut boxes);
+        let bytes = file(&boxes);
+        let opened = CameraFile::from_bytes(&bytes).unwrap();
+        assert!(opened.metadata().xmp().is_none());
+        assert_eq!(opened.metadata().camera().make(), Some(Make::Canon));
+        assert_eq!(opened.previews().len(), 3);
+    }
 }
 
 /// The raw data is there, so no answer says that there is none.
