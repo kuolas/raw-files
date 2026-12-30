@@ -367,8 +367,8 @@ raw-files opens six formats, and refuses any other file with the
   ([#395](https://github.com/kuolas/raw-files/issues/395),
   [ADR028](architecture-decisions/adr028-reading-a-published-format.md),
   [format notes](formats/dng/README.md)).
-- **CR3**, the raw format of Canon's newer cameras: its previews and the boxes it
-  is built from. Its metadata comes next
+- **CR3**, the raw format of Canon's newer cameras: its previews, its entries and
+  the boxes it is built from. Its metadata comes next
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
 

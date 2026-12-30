@@ -266,6 +266,36 @@ pub fn cmt1() -> Vec<u8> {
     tiff.build().bytes
 }
 
+/// The TIFF structure of `CMT2`, which stands for the Exif IFD.
+pub fn cmt2() -> Vec<u8> {
+    let mut tiff = TiffBuilder::new(Order::Little);
+    let ifd = tiff.ifd();
+    tiff.rational(ifd, 0x829A, &[(1, 250)])
+        .ascii(ifd, 0x9003, "2026:12:29 10:20:30");
+    tiff.build().bytes
+}
+
+/// The TIFF structure of `CMT3`, Canon's MakerNote. Its entries are not in the
+/// order of their tags, as on 32 measured files.
+pub fn cmt3() -> Vec<u8> {
+    let mut tiff = TiffBuilder::new(Order::Little);
+    let ifd = tiff.ifd();
+    tiff.unsorted(ifd)
+        .short(ifd, 0x0026, &[8, 0, 1, 1])
+        .long(ifd, 0x0010, &[0x8000_0487])
+        .short(ifd, 0x0001, &[6, 0, 0]);
+    tiff.build().bytes
+}
+
+/// The TIFF structure of `CMT4`, which stands for the GPS IFD. It has the one tag
+/// that every measured file has.
+pub fn cmt4() -> Vec<u8> {
+    let mut tiff = TiffBuilder::new(Order::Little);
+    let ifd = tiff.ifd();
+    tiff.byte(ifd, 0x0000, &[2, 3, 0, 0]);
+    tiff.build().bytes
+}
+
 /// The boxes of a small CR3: those of the 104 measured files whose pictures
 /// are JPEGs, in their order, with four tracks.
 ///
@@ -282,9 +312,9 @@ pub fn cr3() -> Vec<BoxBuilder> {
         zeros(b"CTBO"),
         zeros(b"free"),
         BoxBuilder::new(b"CMT1").with(&cmt1()),
-        zeros(b"CMT2"),
-        zeros(b"CMT3"),
-        zeros(b"CMT4"),
+        BoxBuilder::new(b"CMT2").with(&cmt2()),
+        BoxBuilder::new(b"CMT3").with(&cmt3()),
+        BoxBuilder::new(b"CMT4").with(&cmt4()),
         thumbnail(THUMBNAIL_SIZE, &stub(THUMBNAIL_SIZE)),
     ]);
     let raw = || [zeros(b"CMP1"), rectangles()];

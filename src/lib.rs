@@ -9,7 +9,7 @@
 //! High Efficiency, Sony's ARW 6.0 and the lossy JPEG of some DNG files. Such a
 //! file still gives its previews and its metadata.
 //! [`CameraFile::read_raw_image`] lists the layouts it decodes. Of a Canon CR3
-//! raw-files gives the previews and the boxes it is built from. The
+//! raw-files gives the previews, the entries and the boxes it is built from. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
 //! [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md)
@@ -547,7 +547,8 @@
 //!   costs the previews and directories located by it. A directory past the
 //!   first that crosses a cap, or one nested too deep, is left out like a
 //!   damaged one. In a JPEG file, a cap crossed inside its Exif or MPF
-//!   segment costs at most that segment, not the file. A walk over a JPEG
+//!   segment costs at most that segment, not the file. In a CR3, a directory
+//!   that crosses one is left out, the first included. A walk over a JPEG
 //!   stream stops at its cap on markers as at a damaged segment. So a preview
 //!   whose frame header lies past the cap is left out, and a JPEG file whose
 //!   frame header does is of unknown format. A DNG's raw data whose frame
@@ -587,7 +588,7 @@
 //! # Formats
 //!
 //! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and DNG. It
-//! opens Canon CR3 too, and gives its previews and its boxes.
+//! opens Canon CR3 too, and gives its previews, its entries and its boxes.
 //! [`Format`] says which files each includes. Any other file is refused
 //! with [`UnknownFormat`](ErrorKind::UnknownFormat). A
 //! TIFF of another form, such as an editor's bilevel or palette export,

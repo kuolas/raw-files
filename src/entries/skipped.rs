@@ -67,8 +67,8 @@ use crate::error::ErrorKind;
 /// own data, of any length, under that tag, which is no damage. In a DNG, that
 /// tag is the link to a MakerNote that a converter kept there, of a Nikon or a Sony
 /// raw file, and is listed when the MakerNote's directory cannot be read. The MP
-/// Index IFD of a JPEG file is not listed when it cannot be read: no
-/// directory links to it.
+/// Index IFD of a JPEG file is not listed when it cannot be read, nor is a
+/// directory of a CR3: no directory links to it.
 ///
 /// It has no public constructor: only a file gives one.
 ///

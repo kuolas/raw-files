@@ -18,6 +18,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   CRX. `Format::from_extension("cr3")` gives `Format::Cr3`. A CR3 gives:
   - its previews, up to three JPEGs: a thumbnail, a preview and the full-size
     picture. A file taken with HDR PQ on holds HEVC pictures, and gives none;
+  - every entry of its four directories: IFD0, the Exif and the GPS IFD, and
+    Canon's MakerNote. They have the names that other files' have;
   - the boxes it is built from.
 - `CameraFile::boxes` lists the boxes of a file, each a `FileBox`, and
   `CameraFile::read_box` reads one.

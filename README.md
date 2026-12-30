@@ -91,8 +91,8 @@ and which files give it.
   lossless JPEG. Of a file that Adobe's software made from a Nikon or a Sony
   raw file, the camera's own MakerNote is read too. The GPR files of GoPro's
   cameras are DNG files, whose raw data is not decoded.
-- **Canon CR3**: its previews, when they are JPEGs, and the boxes it is built
-  from. Its metadata is not read, nor is its raw data decoded.
+- **Canon CR3**: its previews, when they are JPEGs, its entries, and the boxes it
+  is built from. Its metadata is not read, nor is its raw data decoded.
 
 Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is

@@ -177,8 +177,10 @@ pub enum Format {
     /// and gives none. What decodes such a picture lies in another box, so its
     /// bytes alone are no picture.
     ///
-    /// Of its metadata, the orientation alone is read. Its raw data is in a
-    /// compression of Canon's own, CRX, which raw-files does not decode.
+    /// It gives the entries of its four directories: IFD0, the Exif and the GPS
+    /// IFD, and Canon's MakerNote. Of its metadata, the orientation alone is read.
+    /// Its raw data is in a compression of Canon's own, CRX, which raw-files does
+    /// not decode.
     ///
     /// [`CameraFile::boxes`](crate::CameraFile::boxes) lists its boxes, and
     /// [`CameraFile::read_box`](crate::CameraFile::read_box) reads one.

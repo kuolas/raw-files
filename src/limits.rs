@@ -22,6 +22,7 @@
 /// first directory, a directory that crosses a cap is left out as a damaged
 /// one is. In a JPEG file, a cap crossed inside its Exif or MPF segment
 /// costs at most what that segment holds, not the file, which still opens.
+/// In a CR3, a directory that crosses a cap is left out, the first included.
 /// A walk over a JPEG stream stops at its cap as at a damaged segment
 /// ([`max_jpeg_markers`](Self::max_jpeg_markers)), and so does the walk over
 /// the boxes of a file ([`max_boxes`](Self::max_boxes),
@@ -242,6 +243,9 @@ impl Limits {
 
     /// How many IFDs, the directories of a TIFF-based file, are visited
     /// per file at most.
+    ///
+    /// A CR3 with more directories still opens. It lists the first ones, in the
+    /// order of [`Entries::directories`](crate::Entries::directories).
     #[must_use]
     pub fn max_ifds(&self) -> u32 {
         self.max_ifds
