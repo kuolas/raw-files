@@ -19,7 +19,9 @@ column says.
 `scripts/fetch-samples.sh` downloads the pinned set, about 2 GB, and
 checks each file's SHA-256. It saves them into `raw-samples/` at the
 repository's root, a folder that git ignores and that `cargo clean`
-leaves alone. `cargo test` then runs those tests too. When the files are
+leaves alone. It tries a download four times. When a site cannot be reached, it
+goes on without that site's files and ends with exit code 3. `cargo test` then
+runs those tests too. When the files are
 absent, those tests print a note and pass, so the suite runs offline.
 Seven of the committed fixtures have rows of the same kinds, in tables of
 their own, which are checked either way.
@@ -301,7 +303,9 @@ CI runs three workflows, in
   same order. On Linux, it fetches the sample files before the tests,
   but not the large tier. There it runs the tests with
   `RAW_FILES_REQUIRE_SAMPLES=1`: a wrong path or a misplaced cache
-  cannot pass the sample tests without reading a file. On
+  cannot pass the sample tests without reading a file. When a site
+  cannot be reached, the job warns and goes on with the files it has. The
+  switch is then off, so the tests of the missing files skip. On
   Windows the sample tests skip. No other build compiles the fuzz code, so on Linux the
   job also checks that both parts of it compile, on stable Rust:
   - the library's entry points, with
@@ -328,8 +332,8 @@ changes the list. A second job reads the large tier, which no pull
 request fetches. Once a week and on request, it runs the tests with
 `RAW_FILES_LARGE=1` and `RAW_FILES_REQUIRE_SAMPLES=1`, so every sample
 must be present and is read. It keeps the files in a cache of their
-own, which its weekly run keeps from expiring. It is not a required
-check.
+own, which its weekly run keeps from expiring. Both jobs go on when a site
+cannot be reached, as `ci.yml` does. Neither is a required check.
 
 `fuzz.yml` runs every fuzz target for ten minutes, twice a
 week and on request, started by hand from the Actions tab. It runs the
