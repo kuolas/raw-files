@@ -8,9 +8,9 @@ container follows, and from what others have published about it.
 Where these notes say *I*, it is me, Alvaro Kuolas, who maintains raw-files.
 I have no CR3 file of my own, so every file here is a public one.
 
-**raw-files reads the boxes of a CR3, and no more.** `CameraFile::boxes` lists
-them, and `CameraFile::read_box` reads one. The raw data is refused by the name of
-its compression. The previews, the metadata and the entries are planned in
+**raw-files gives the previews and the boxes of a CR3.** `CameraFile::previews`
+lists the JPEGs, and `CameraFile::boxes` the boxes. The raw data is refused by the
+name of its compression. The metadata and the entries are planned in
 [#420](https://github.com/kuolas/raw-files/issues/420). The code is written from
 these pages
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).

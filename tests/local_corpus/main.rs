@@ -47,8 +47,8 @@
 //!   default limits refuse to read; and a file named as a TIFF that opens
 //!   as a raw format with no preview, as an editor's bilevel export under a
 //!   Nikon or a Sony Make does, which raw-files takes for a raw file; a
-//!   DNG with no preview, as many are written; and a CR3, none of which has
-//!   a preview;
+//!   DNG with no preview, as many are written; and a CR3 with no preview, as
+//!   one whose pictures are HEVC is;
 //! - every box of a file built from boxes can be read, but for one longer than
 //!   the default cap on a box, which is counted;
 //! - every entry's value can be read, but for one longer than the default
@@ -515,7 +515,8 @@ struct Tally {
     /// Files that opened as DNG and hold no preview, which the format lets a
     /// file leave out.
     dng_without_preview: usize,
-    /// Files that opened as CR3, whose previews raw-files does not give.
+    /// Files that opened as CR3 and hold no preview, as one whose pictures are
+    /// HEVC. Printed, not asserted.
     cr3_without_preview: usize,
     /// How many files list each number of boxes, of those that list any.
     box_counts: BTreeMap<usize, usize>,
@@ -1323,7 +1324,7 @@ fn check_boxes(camera_file: &CameraFile<CountingReader>, tally: &mut Tally) {
 /// TIFF and whose picture is not among its previews; a largest preview
 /// longer than the default cap on preview bytes; a file named as a TIFF
 /// that opens as a raw format with no preview, as an editor's bilevel
-/// export under a Nikon Make does; a DNG with no preview; and a CR3.
+/// export under a Nikon Make does; and a DNG or a CR3 with no preview.
 fn check(path: &Path, named: Format, tally: &mut Tally) {
     let (Ok(file), Ok(metadata)) = (File::open(path), fs::metadata(path)) else {
         tally.unreadable += 1;
@@ -2075,10 +2076,10 @@ fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothi
 
 #[test]
 fn a_cr3_is_counted_with_its_boxes_and_fails_nothing() {
-    use support::cr3::{BoxBuilder, cr3, file, first_mut};
+    use support::cr3::{BoxBuilder, cr3, file, first_mut, hevc_cr3};
     let dir = env::temp_dir().join(format!("raw-files-corpus-cr3-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    let mut boxes = cr3();
+    let mut boxes = hevc_cr3();
     let over_cap = raw_files::Limits::default().max_box_bytes() + 1;
     first_mut(&mut boxes, b"mdat").before = vec![0; usize::try_from(over_cap).unwrap()];
     boxes.push(BoxBuilder::new(b"free"));
@@ -2086,7 +2087,15 @@ fn a_cr3_is_counted_with_its_boxes_and_fails_nothing() {
     fs::write(&path, file(&boxes)).unwrap();
     let mut tally = Tally::default();
     check(&path, Format::Cr3, &mut tally);
+    // One with JPEG pictures is not among those without a preview.
+    let mut with_previews = Tally::default();
+    fs::write(&path, file(&cr3())).unwrap();
+    check(&path, Format::Cr3, &mut with_previews);
     fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(with_previews.cr3_without_preview, 0);
+    assert_eq!(with_previews.preview_counts, BTreeMap::from([(3, 1)]));
+    assert_eq!(with_previews.not_whole_jpeg, 0);
+    assert_eq!(with_previews.orientation_disagreements, 0);
     assert_eq!(tally.formats, BTreeMap::from([(Format::Cr3, 1)]));
     assert_eq!((tally.cr3_without_preview, tally.no_preview), (1, 0));
     assert_eq!((tally.boxes_over_cap, tally.unreadable_boxes), (1, 0));

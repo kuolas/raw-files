@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The CR3 reader: how the crate recognizes a Canon CR3 file, and which of
-//! Canon's boxes hold boxes.
+//! The CR3 reader: how the crate recognizes a Canon CR3 file, which of Canon's
+//! boxes hold boxes, and how it finds the file's previews.
 //!
 //! A CR3 is built from boxes, as MP4 and HEIF files are, and not from the
 //! directories of a TIFF file. The box container reads them
@@ -10,27 +10,34 @@
 //!
 //! - [`claims`] says whether a file is a CR3, by its brand and by the version
 //!   text in Canon's box.
-//! - [`parse`] gives no preview, no metadata and no entry. The handle gives the
-//!   file's boxes, which it takes from the container.
+//! - [`parse`] gives the previews ([`pictures`]). Of the metadata it gives the
+//!   orientation alone, and no entry. The handle gives the file's boxes, which it
+//!   takes from the container.
+//! - [`tracks`] says where the data of a track lies, such as the full-size
+//!   picture.
 //! - [`undecoded`] is what reading the raw data says.
 //!
 //! What the boxes hold is in the CR3 notes
 //! (`docs/formats/cr3/container-and-previews.md`).
 
+mod pictures;
+mod tracks;
+
 use std::io::{Read, Seek};
 
 use super::makernote::Cipher;
-use super::raw_decoder;
-use super::{FormatSpec, Parsed};
+use super::{FormatSpec, Parsed, preview_finder, raw_decoder};
 use crate::box_types::{canon, extended, iso};
 use crate::containers::boxes::{Boxes, Brand, Holder};
+use crate::containers::tiff::{Block, Ifd, ifd_in, parse_header};
 use crate::entries::Entries;
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, skip_damage};
 use crate::file_box::FileBox;
 use crate::format::Format;
 use crate::io::Source;
 use crate::limits::Limits;
 use crate::metadata::Metadata;
+use crate::orientation::Orientation;
 
 /// The brand of a CR3, with Canon's boxes that hold boxes.
 ///
@@ -51,6 +58,9 @@ pub(super) const BRAND: Brand = Brand {
     ],
 };
 
+/// The length of the header of a TIFF structure. No directory starts inside it.
+const TIFF_HEADER: u64 = 8;
+
 /// What the version text of every CR3 starts with. By a published description,
 /// Canon's raw movies have the same brand and another text.
 const VERSION_TEXT: &[u8] = b"CanonCR3";
@@ -64,12 +74,18 @@ pub(super) fn spec<R: Read + Seek>() -> FormatSpec<R, Boxes> {
     }
 }
 
-/// Canon's box, which lies inside `moov`: the first of each, where a damaged
-/// file has two.
-fn canon_box(boxes: &[FileBox]) -> Option<&FileBox> {
+/// The `moov` box of the file whose boxes are `boxes`, which holds Canon's box
+/// and the tracks: the first, where a damaged file has two.
+fn movie(boxes: &[FileBox]) -> Option<&FileBox> {
     boxes
         .iter()
-        .find(|file_box| file_box.box_type() == iso::MOOV)?
+        .find(|file_box| file_box.box_type() == iso::MOOV)
+}
+
+/// Canon's box, which lies inside `moov`: the first, where a damaged file has
+/// two.
+fn canon_box(boxes: &[FileBox]) -> Option<&FileBox> {
+    movie(boxes)?
         .children()
         .iter()
         .find(|file_box| file_box.extended_type() == Some(extended::CANON))
@@ -98,19 +114,59 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes) -> Result<bool> {
     Ok(src.bytes(text.start, len)? == VERSION_TEXT)
 }
 
-/// What the reader gives of a CR3 beside its boxes: nothing.
+/// What the reader gives of a CR3 beside its boxes: its previews, and the
+/// orientation that shows them upright.
+///
+/// The orientation is that of the directory in `CMT1`, which stands for IFD0. A
+/// directory that cannot be read gives none.
 ///
 /// # Errors
 ///
-/// None. It returns a `Result` because every format's reader does.
-fn parse<R: Read + Seek>(_: &mut Source<R>, _: &Boxes, _: &Limits) -> Result<Parsed> {
+/// `Io` when the reader fails.
+fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) -> Result<Parsed> {
+    let ifd0 = match canon_box(&boxes.list).and_then(|canon| canon.child(canon::CMT1)) {
+        Some(block) => directory(src, block, limits)?,
+        None => None,
+    };
+    let orientation = ifd0
+        .as_ref()
+        .map_or(Orientation::NoTransforms, preview_finder::orientation_of);
+    let candidates = pictures::candidates(src, &boxes.list)?;
     Ok(Parsed {
-        previews: Vec::new(),
-        metadata: Metadata::default(),
+        previews: preview_finder::check(src, &candidates, orientation, limits)?,
+        metadata: Metadata {
+            orientation,
+            ..Metadata::default()
+        },
         entries: Entries::new(),
         cipher: Cipher::None,
         raw: None,
     })
+}
+
+/// The directory of the TIFF structure that `block` holds, such as a `CMT1` box,
+/// read within `limits`. Its offsets count from the start of the box's payload,
+/// and every value it lists lies inside the box.
+///
+/// `None` when the box holds no such structure, or its directory cannot be read
+/// or would start inside the header.
+/// The next-directory offset is not followed: it is 0 on every measured file.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn directory<R: Read + Seek>(
+    src: &mut Source<R>,
+    block: &FileBox,
+    limits: &Limits,
+) -> Result<Option<Ifd>> {
+    let payload = block.payload_range();
+    let block = Block::new(payload.start, payload);
+    let header = skip_damage(parse_header(src, &block))?;
+    let Some(header) = header.filter(|header| header.ifd0 >= TIFF_HEADER) else {
+        return Ok(None);
+    };
+    Ok(ifd_in(src, &block, header.ifd0, header.order, limits)?.ok())
 }
 
 /// The error of reading the raw data of a CR3, which is in a compression of

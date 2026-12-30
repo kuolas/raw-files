@@ -14,12 +14,20 @@ This page is a list of checks to make, from the standard and the measured files.
 search for published vulnerabilities was made for it. All of it is a
 recommendation. **[I]**
 
-raw-files makes the checks of the first table. `src/formats/cr3.rs` takes the
-first of two boxes, and `src/containers/boxes.rs` makes the others. The caps are
-`Limits::max_boxes` and `Limits::max_box_depth`. The fuzz targets `boxes` and
-`open` run them on damaged files, and so do the robustness tests. The other tables
-are of what it does not read, but for one row: `Limits::max_box_bytes` caps what
-`CameraFile::read_box` reads of any box.
+raw-files makes the checks of the first two tables. The robustness tests and the
+fuzz target `open` run them on damaged files.
+
+- **What a box can claim**: `src/formats/cr3.rs` takes the first of two boxes, and
+  `src/containers/boxes.rs` makes the other checks. The caps are
+  `Limits::max_boxes` and `Limits::max_box_depth`. The fuzz target `boxes` runs
+  them too.
+- **What the content of a box can claim**: `src/formats/cr3/pictures.rs` checks the
+  boxes of the pictures, and `src/formats/cr3/tracks.rs` the tables of a track. A
+  JPEG is read only up to its frame header when the file is opened.
+  `Limits::max_preview_bytes` caps what is read of it later, and
+  `Limits::max_box_bytes` what `CameraFile::read_box` reads of any box.
+
+The timed metadata, and the rectangles and sizes, are not read yet.
 
 ## What a box can claim
 
@@ -43,7 +51,9 @@ are of what it does not read, but for one row: `Limits::max_box_bytes` caps what
 |---|---|
 | A JPEG length past the end of `THMB` or `PRVW` | Check it against the box, not the file |
 | An offset or a size of a track's data outside the file | Check both, and their sum, before use |
-| A track's data outside `mdat` | Decide on it in one place. The standard allows it, and no file does it |
+| A track's data outside `mdat` | Take it where it lies inside the file, as the standard allows. No file does it. Then check that a picture is there |
+| A track whose data is in another file, by its entry in `dref` | Give none of it. Never open the other file |
+| A sample description that names an entry `dref` does not have | The same |
 | A count in `stsd` or `co64` larger than its box | Check the count against the bytes that are there, before allocating |
 | A count in `stsz` larger than its box | The same, but only when a table follows. With one size for every sample [there is no table](container-and-previews.md#4-the-tracks) |
 | Another version of `THMB` or `PRVW` than 0 or 1 | Give no preview. The two versions place their fields differently |

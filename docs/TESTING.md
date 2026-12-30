@@ -150,7 +150,7 @@ prints every total first, then fails when:
     thumbnail of 8-bit pixels: one that does gives that thumbnail as its
     preview;
   - a DNG with no preview;
-  - a CR3, none of which gives a preview;
+  - a CR3 with no preview, as one whose pictures are HEVC;
 - a file's largest preview is not a whole JPEG, or one of its previews
   of pixels is not exactly its width times its height times 3 bytes. Other
   data after a DNG's JPEG is counted, not failed;

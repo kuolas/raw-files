@@ -291,8 +291,7 @@ on, in the MakerNote's CameraSettings. ExifTool names that value. [3] **[S]**
   is such a run with the length of the whole run before it, as in `IMGD`. **[F]**
 - **None of these pictures stands alone.** Its data needs the `hvcC` box beside it,
   and the full-size one its grid. raw-files gives a preview as bytes that are a
-  whole picture. So such a file will have no preview at first, and its metadata
-  will be given all the same. **[I]**
+  whole picture. So such a file has no preview, and still opens. **[I]**
 
 The content of `GRID`: **[F]**
 

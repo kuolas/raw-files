@@ -71,6 +71,7 @@ box_types! {
     /// The types that ISO/IEC 14496-12 defines. The clause of the standard's
     /// edition of 2026 is given with each.
     iso {
+        b"co64" CO64 "`co64`, where the data of a track starts, in 64 bits (8.7.5).",
         b"dinf" DINF "`dinf`, which says where the data of a track is (8.7.1).",
         b"dref" DREF "`dref`, the list of the files that hold the data of a track (8.7.2).",
         b"ftyp" FTYP "`ftyp`, the first box of a file, which names the kind of file it is (5.2).",
@@ -78,7 +79,10 @@ box_types! {
         b"minf" MINF "`minf`, inside `mdia`, what depends on the kind of track (8.4.4).",
         b"moov" MOOV "`moov`, the tracks of the file and what is said of them (8.2.1).",
         b"stbl" STBL "`stbl`, the tables that say where the data of a track lies (8.5.1).",
+        b"stco" STCO "`stco`, where the data of a track starts, in 32 bits (8.7.5).",
         b"stsd" STSD "`stsd`, the descriptions of how the data of a track is coded (8.5.2).",
+        b"stsz" STSZ "`stsz`, the size of each sample of a track (8.7.3).",
+        b"stz2" STZ2 "`stz2`, the same for small sizes, in 4, 8 or 16 bits (8.7.3).",
         b"trak" TRAK "`trak`, one track (8.3.1).",
         b"uuid" UUID "`uuid`, a box that a company defines, which 16 bytes more name (4.2.2).",
     }
@@ -91,9 +95,11 @@ box_types! {
     canon {
         b"CCTP" CCTP "`CCTP`, a box for each track, with the track's number.",
         b"CDI1" CDI1 "`CDI1`, inside `CRAW`, the rectangles of a raw image.",
+        b"CMT1" CMT1 "`CMT1`, a TIFF structure with what a TIFF file keeps in IFD0.",
         b"CNCV" CNCV "`CNCV`, a text that names the format and its version.",
         b"CRAW" CRAW "`CRAW`, inside `stsd`, how one picture is coded.",
         b"HEVC" HEVC "`HEVC`, inside `CRAW`, what decodes a full-size picture stored as HEVC.",
+        b"JPEG" JPEG "`JPEG`, inside `CRAW`, which says that a full-size picture is a JPEG.",
         b"PRVW" PRVW "`PRVW`, the preview: a JPEG, or boxes where the picture is HEVC.",
         b"THMB" THMB "`THMB`, the thumbnail: a JPEG, or boxes where the picture is HEVC.",
     }
