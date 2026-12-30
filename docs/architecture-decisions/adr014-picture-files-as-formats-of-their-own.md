@@ -6,10 +6,11 @@
   from the standard tags; [ADR012](adr012-focus-points-as-the-camera-records-them.md),
   focus points as the camera records them
 - Date: 2026-10-21
-- Revision: 8, 2026-12-28
+- Revision: 9, 2026-12-29
 - Issue: #35; the handle's name #107; the MPF previews #53; TIFF
   pictures #302; editors' TIFF exports #303; their other shapes #314;
-  DNG files and the 64-bit form of TIFF #395
+  DNG files and the 64-bit form of TIFF #395; how a CR3 is told, and
+  Canon's MakerNote in a picture file #420
 
 ## Context
 
@@ -25,8 +26,8 @@ from a JPEG, to pair the two files of one shot.
 
 A file format is three things that vary independently. Its container
 arranges the file's parts: NEF and ARW files are TIFF structures, a
-JPEG is a series of marker segments, and Canon's CR3 files, on the
-[roadmap](../ROADMAP.md), are neither. The codecs of the images inside
+JPEG is a series of marker segments, and Canon's CR3 files, built from
+boxes, are neither. The codecs of the images inside
 it are another matter: Nikon's HE and HE\* NEF files keep the TIFF
 container and code their raw data with a codec based on JPEG XS (see
 the [NEF notes](../formats/nef/raw-data.md#he-and-he)). Whether it holds
@@ -241,6 +242,14 @@ about its own picture.
   its Make and its name. One public JPEG file holds that tag in its Exif
   segment and is named `.dng`. Its container is a JPEG's, so it opens as
   `Format::Jpeg`.
+- **A CR3 is told by its brand and by Canon's box.** All 110 public files start
+  with an `ftyp` box, whose major brand is `crx `. The version text in Canon's
+  box starts with `CanonCR3`
+  ([CR3 notes](../formats/cr3/container-and-previews.md#1-the-file)). Both are
+  asked. By a published description, Canon's raw movies have the same brand and
+  another text. Any other file of boxes is refused with the `UnknownFormat`
+  error, such as an MP4 movie from the same memory card. So is a file of the
+  brand whose version text cannot be read.
 - **A TIFF picture is told from a raw file by what its IFDs describe,
   never by its Make.** A TIFF file is a picture when all four hold:
   1. it is not a DNG: its IFD0 holds no DNGVersion;
@@ -347,17 +356,17 @@ about its own picture.
   picture's the width and height of its first IFD, even where that IFD
   says it is the full-resolution image, holds samples wider than 8 bits
   or lies in tiles, as raw data does. The Exif pixel dimensions are not
-  read, as [ADR011](adr011-metadata-from-standard-tags.md) decided for raw files,
-  and a Nikon CropArea does not change the image size of a picture
-  file.
+  read, as [ADR011](adr011-metadata-from-standard-tags.md) decided for the
+  raw files built from TIFF, and a Nikon CropArea does not change the image
+  size of a picture file.
 - **The metadata is read as in a raw file.** The reader of
   [ADR011](adr011-metadata-from-standard-tags.md) reads IFD0 and the Exif
-  IFD. Then, by IFD0's Make, the Nikon or the Sony MakerNote reader reads
-  what it reads in a NEF or an ARW, with the TIFF header inside a JPEG's
-  Exif segment in place of the start of the file wherever the maker
-  counts from the outer TIFF header. A TIFF picture has no JPEG quality
-  or JPEG compression: it holds no JPEG the camera wrote, though its
-  MakerNote may record the camera's setting for one. A TIFF picture's
+  IFD. Then, by IFD0's Make, the Nikon, the Sony or the Canon MakerNote
+  reader reads what it reads in that maker's raw files, with the TIFF
+  header inside a JPEG's Exif segment in place of the start of the file
+  wherever the maker counts from the outer TIFF header. A TIFF picture has no
+  JPEG quality or JPEG compression: it holds no JPEG the camera wrote, though
+  its MakerNote may record the camera's setting for one. A TIFF picture's
   XMP packet and IIM block are read from IFD0, as in a NEF
   ([ADR024](adr024-xmp-and-iptc.md)), and its entries are those of its
   IFDs, then its MakerNote's.
@@ -630,11 +639,14 @@ IPTC segments.
   Commons file has orientation 1.
 - The Sony MakerNote gives a JPEG what it gives an ARW, the focus point
   alone; the A100's, whose tags are of an older layout, gives nothing.
-  Canon and other makers' JPEGs give the standard metadata and previews,
-  and no focus point.
+- A Canon JPEG's MakerNote gives what
+  [ADR011](adr011-metadata-from-standard-tags.md) and
+  [ADR012](adr012-focus-points-as-the-camera-records-them.md) say of Canon's.
+  The JPEGs of Fujifilm and of other makers give the standard metadata and
+  previews, and no focus point.
 - A JPEG or a TIFF picture has no raw data: the raw-data APIs, once they
   exist, report none for it.
-- A format in a new container, such as CR3 or HEIF, adds that
-  container's structure beside the TIFF and JPEG ones, its formats are
+- A format in a new container, as CR3 is, adds that
+  container's structure beside the others, its formats are
   asked of it in the same way, and it is accepted on the same ground:
   what raw-files can read from its files.

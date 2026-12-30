@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 25, 2026-12-24
+- Revision: 26, 2026-12-29
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -10,7 +10,8 @@
   each menu setting comes from #282; the raw size of a file whose raw
   directory is damaged #370 and #372; the raw size of Sony's lossless
   tiles #364; the raw compression of Sony's older DSLRs #386; DNG files
-  #395
+  #395; CR3 files, Canon's settings and the names of the makers' variants
+  #420
 
 ## Context
 
@@ -90,7 +91,23 @@ In short:
   differently. Nikon has Picture Controls, and an Active D-Lighting
   that is low, normal, high or extra high. Sony has Creative Styles, on
   its later bodies Creative Looks, and a D-Range Optimizer with levels
-  of its own. Each maker's manual gives its own words.
+  of its own. Canon has Picture Styles, an Auto Lighting Optimizer and,
+  beside it in the menu, Highlight tone priority. Each maker's manual gives
+  its own words.
+- **Canon's words can be raw-files' own.** Its manual of the EOS R6 Mark II
+  calls three settings Picture Style, Distortion correction and Chromatic
+  aberration correction. raw-files had given these words, or nearly these, to
+  the values that several makers share.
+- **Canon's older bodies write other records than its newer ones.** The 110
+  public CR3 files hold 73 MakerNote tags in the block that stands for the
+  MakerNote. CR2 is Canon's raw format before CR3. The 138 public CR2 files, of
+  102 bodies, hold 95 tags, and 54 of those are in the CR3 files too. We read
+  them as TIFF files, to measure. raw-files does not open them.
+- **A CR3 keeps the whole frame when the camera is set to another aspect
+  ratio.** On 25 of the 110 files the MakerNote's AspectInfo gives a crop
+  smaller than the picture. Exif's size and every picture in the file are still
+  the whole frame
+  ([CR3 notes](../formats/cr3/makernote-and-metadata.md#5-the-pictures-size-and-the-aspect-ratio)).
 - Nikon's Picture Control is a record whose layout changes with its
   version. ExifTool's published tag documentation gives three layouts,
   and does not say which version takes which. The measured files show
@@ -184,12 +201,26 @@ block records is read where the files check it, as
 - **A DNG may keep Exif's tags in IFD0**, as 42 of the 260 public files do
   ([DNG notes](../formats/dng/container-and-metadata.md#4-the-exif-tags)).
   They are read there where the Exif IFD does not give them.
-- **The MakerNote that a converter kept in a DNG**, of a Nikon or a Sony raw
-  file ([ADR023](adr023-every-entry-a-file-records.md)), is read as in
-  that raw file. A code that means something else in a JPEG means here what it
-  means in a raw file. How the raw data is stored and how large the picture is are
-  what the DNG's own tags say, so CropArea does not change the image size. The
-  focus point is given only where its frame fits the picture, as a JPEG's is
+- **Canon's MakerNote is read as Nikon's and Sony's are**, for the settings, the
+  camera's state and the focus point that no standard tag records. It is read in
+  a CR3, a JPEG, a TIFF picture, and a DNG where a converter kept it.
+  - What bodies of every generation write is read, by the rule for documented
+    codes above. The format notes say where each value lies, body by body.
+  - The public files that check the older records are CR2 files, as measured
+    above.
+  - In a CR3, the settings come from the block that stands for the MakerNote.
+    The timed metadata has a copy of some. On 23 files whose raw data is C-RAW,
+    that copy names the quality of a JPEG.
+  - What only the timed metadata records is read from there, where the files
+    check it. The shutter count that some bodies keep in CameraInfo is such a
+    value.
+- **The MakerNote that a converter kept in a DNG** is read as in the original raw
+  file, Nikon's, Sony's or Canon's
+  ([ADR023](adr023-every-entry-a-file-records.md)). A code that means something
+  else in a JPEG means here what it means in a raw file. How the raw data is
+  stored and how large the picture is are what the DNG's own tags say, so
+  CropArea does not change the image size. The focus point is given only where
+  its frame fits the picture, as a JPEG's is
   ([ADR014](adr014-picture-files-as-formats-of-their-own.md)).
 - **The capture time is DateTimeOriginal**, with SubSecTimeOriginal and
   OffsetTimeOriginal. When OffsetTimeOriginal gives no offset, a NEF's
@@ -223,6 +254,23 @@ block records is read where the files check it, as
   Otherwise it is the raw size, border pixels included. The Exif pixel
   dimensions, per-camera tables and Sony's aspect-ratio crop are not
   used.
+- **A CR3's sizes come from other places**, since no IFD describes its raw data.
+  - The image size is Exif's pixel dimensions. On all 110 files they are the size
+    of the full-size picture.
+  - The raw size is the one in the box `CMP1` of the file's third track, which is
+    the full-size raw image on all 110 files. It has to hold the whole picture,
+    as it does on all of them. Where it does not, or the file gives no image
+    size, there is no raw size. So no other raw image stands in for a damaged
+    one, neither the small one nor the second of Dual Pixel RAW.
+- **The crop of an aspect ratio is a value of its own**,
+  `Metadata::aspect_crop`. It is the rectangle that the camera's aspect ratio
+  setting keeps of the picture that the image size counts, as recorded. A CR3's
+  comes from AspectInfo. It is `None` in four cases:
+  - the file records no such rectangle;
+  - the rectangle is empty, or does not lie inside the picture;
+  - the rectangle is the whole picture;
+  - raw-files does not read the place that records it, as in a Sony file or a
+    DNG.
 - **Numbers as stored.** The exposure time, the f-number, the focal
   length, the exposure bias and the lens range keep the numerator and
   denominator the file recorded (`Rational`, `SignedRational`).
@@ -411,29 +459,47 @@ block records is read where the files check it, as
     place, each keeps its own word and type. Sony's Creative Style and
     Creative Look are such a pair, and so are Nikon's Quick adjust and
     Quick sharp.
-- **One value for each thing two makers set.** A file has one picture
+- **One value for each thing several makers set.** A file has one picture
   style, so the camera settings give one value for it,
-  `CameraSettings::picture_style`. It is an enum with a variant for
-  each maker's setting, which holds that setting's own type: a
-  `PictureControl`, a `CreativeStyle` or a `CreativeLook`. Five more
-  values have this shape:
-  - `dynamic_range_optimization`: Nikon's Active D-Lighting or Sony's
-    D-Range Optimizer;
-  - `high_dynamic_range`: Nikon's HDR or Sony's Auto HDR;
-  - `vignetting_correction`: Nikon's vignette control or Sony's shading
-    compensation;
-  - `distortion_correction`: Nikon's auto distortion control or Sony's
-    distortion compensation;
-  - `scene`: Nikon's scene mode or Sony's Scene Selection.
+  `CameraSettings::picture_style`. It is an enum with one variant for
+  each maker, named for the maker as `Make` names it. The variant holds
+  that maker's own type: `PictureStyle::Nikon` a `PictureControl`,
+  `PictureStyle::Sony` a `SonyPictureStyle`, and `PictureStyle::Canon` a
+  `CanonPictureStyle`. Six more values have this shape:
+
+  | Value | Nikon | Sony | Canon |
+  |---|---|---|---|
+  | `dynamic_range_optimization` | Active D-Lighting | D-Range Optimizer | Auto Lighting Optimizer |
+  | `high_dynamic_range` | HDR | Auto HDR | HDR Mode |
+  | `vignetting_correction` | Vignette control | Shading compensation | Peripheral illumination correction |
+  | `distortion_correction` | Auto distortion control | Distortion compensation | Distortion correction |
+  | `chromatic_aberration_correction` | | Chromatic aberration compensation | Chromatic aberration correction |
+  | `scene` | Scene mode | Scene Selection | Special scene modes |
+
+  Canon's words are those of its manual of the EOS R6 Mark II. A value gets its
+  Canon variant once the format notes say where files record the setting.
 
   Only the getter and its enum carry a word of raw-files' own. Each
   value also gives the maker's word for its setting, such as "Active
   D-Lighting", for a viewer's label.
-- **A plain getter where one maker alone has the setting**: Sony's
-  chromatic aberration compensation and its multi-frame noise
-  reduction.
-- **One getter where both makers use the same words.** Both call them
-  High ISO NR and Long exposure NR. The high ISO steps of both makers
+- **A maker's type has the maker's bare word**, as `ActiveDLighting` has. The
+  maker goes in front in two cases:
+  - raw-files has taken the word, as for `CanonPictureStyle`;
+  - the word would read as a part of another maker's type. `HdrStrength` is a
+    part of Nikon's `Hdr`, so Canon's type for its HDR Mode names Canon.
+- **Two settings of one maker for one thing** go two ways:
+  - Where later bodies have one in the other's place, the maker's variant holds
+    either. Sony's holds a `SonyPictureStyle`, which is a `CreativeStyle` or a
+    `CreativeLook`.
+  - Where one body has both, one is the variant and the other has a getter of its
+    own. Canon's Auto Lighting Optimizer is the variant, and
+    `highlight_tone_priority` gives the other. That the first is the counterpart
+    of Active D-Lighting is our reading of the makers' manuals. No file says it.
+- **A plain getter where one maker alone has the setting**, such as Sony's
+  multi-frame noise reduction and Canon's Highlight tone priority.
+- **One getter where the makers use the same words.** Nikon and Sony both call
+  them High ISO NR and Long exposure NR. Canon's words are nearly the same: High
+  ISO speed NR and Long exp. noise reduction. The makers' high ISO steps
   are variants of one enum, as the JPEG quality's are.
 - **These values are camera settings**, each a value of the camera
   settings or a part of the value it belongs to. There is no record of
@@ -504,14 +570,15 @@ block records is read where the files check it, as
     0x2011;
   - the distortion correction, a byte of Nikon's DistortInfo record at
     the one version files hold, or Sony's 0x2013;
-  - the chromatic aberration compensation, Sony's 0x2012.
+  - the chromatic aberration correction, Sony's 0x2012.
 
   Sony's come from the MakerNote, which a JPEG holds too, not from the
-  raw SubIFD's codes.
+  raw SubIFD's codes. Sony's three share one type, and so do Canon's three,
+  each of which is off or on.
 - **The scene** is Nikon's text, VariProgram or on the Coolpix bodies
   SceneMode, or Sony's 0xB023. A blank text gives `None`, and so does
   Sony's 0, which the files hold under the program, priority and manual
-  modes. The auto modes are kinds of the scene for both makers.
+  modes. The auto modes are kinds of the scene for Nikon and for Sony.
 - **The color space** is Exif's whenever Exif records ColorSpace. 1 is
   sRGB, 65535 with InteropIndex `R03` is Adobe RGB, and any other 65535
   is none. So a program's "uncalibrated" is never overruled by a
@@ -695,8 +762,8 @@ block records is read where the files check it, as
   the image area: the plain tag stays its source.
 - **Diffraction compensation has a getter of its own**, on or off,
   where the list holds it, read from the list's own byte. It is a
-  plain getter, since Nikon alone has the setting, as Sony's chromatic
-  aberration compensation has one. Every other setting stays in the
+  plain getter, since no other maker's is read, as Sony's multi-frame
+  noise reduction has one. Every other setting stays in the
   list until a caller needs a type.
 
 Rejected:
@@ -908,7 +975,34 @@ Rejected:
   settings, each `None` on every other maker's file. A value for each
   thing grows with the settings alone, and a viewer shows a later
   maker's value without new code.
-- **Other words for the five values.** `dynamic_range` reads as a
+- **A variant named for the maker's setting**, such as
+  `PictureStyle::PictureControl`, as before. Canon's would have been
+  `PictureStyle::PictureStyle`. The variants of one enum would also follow no
+  one rule, where `LensIdentifier`'s already name the maker.
+- **The maker in front of every type and variant**, such as
+  `NikonPictureControl`. The variant says the maker already.
+- **Two variants for Sony's picture styles**, `SonyCreativeStyle` and
+  `SonyCreativeLook`. A caller that asks which maker's style it has would match
+  two variants for Sony, and one for any other maker.
+- **A getter each for Canon's Auto Lighting Optimizer and Highlight tone
+  priority**, and no Canon variant. `dynamic_range_optimization` would then be
+  `None` on every Canon file.
+- **A `bool` in Canon's variant of a lens correction.** Every other variant holds
+  a type that gives its value's name in the maker's words.
+- **Canon's MakerNote in a CR3 alone**, or only the records a CR3 has. A Canon
+  JPEG would give no settings, or those that its body happens to share with the
+  newer ones.
+- **No getter for the crop of an aspect ratio**, with the ratio alone given. A
+  viewer would have to guess where the crop lies.
+- **The cropped size as the image size.** It would differ from Exif's size and
+  from that of every picture in the file.
+- **A CR3's image size from its raw track**, which has a rectangle for the
+  picture. It has the same size on every file. But only a published description
+  says what that rectangle is, where the standard says what Exif's size is.
+- **SonyCrop as a Sony file's aspect ratio crop.** On some bodies it differs from
+  the default crop by a few pixels with no ratio set, and nothing measured tells
+  such a difference from a crop.
+- **Other words for the shared values.** `dynamic_range` reads as a
   measurement of the sensor. `hdr` cannot name both the value and
   Nikon's own type. "Shading" also means the color shading across a
   sensor. `scene_mode` is Nikon's own word.
@@ -994,7 +1088,9 @@ Rejected:
   differ from the size the camera's menu names
   ([NEF notes §8.4](../formats/nef/makernote-and-metadata.md#84-image-dimensions)).
 - The image size is the default crop, not the aspect ratio chosen in
-  the camera, which Sony records only in tags of its own.
+  the camera. On a CR3, `aspect_crop` gives that ratio's rectangle. Two places
+  that can record one are not read: Sony's SonyCrop and a DNG's DefaultUserCrop.
+  So `None` does not say that the camera was set to no other ratio.
 - Some maker-specific values enter the camera settings: a crop mode as
   the image area, the shutter, the raw size and the JPEG quality's
   steps. So do each maker's picture style and processing settings.
@@ -1033,16 +1129,17 @@ Rejected:
   - a code a measured value contradicts;
   - a documented kind that no neutral word fits;
   - what the documentation leaves unsaid.
-- For the picture style and the five values like it, a caller matches
+- For the picture style and the six values like it, a caller matches
   on the value to reach a maker's kinds. To label the value, a caller
   reads the maker's word for the setting.
-- Each new maker adds a variant and a type to these values. A maker
-  with two settings for one thing gets one as its variant, and a
-  getter of its own for the other.
+- Each new maker adds a variant and a type to these values.
 - A setting one maker alone has becomes an enum when a second maker
-  has one, which breaks its getter. Until then, Sony's chromatic
-  aberration compensation keeps Sony's word beside two getters that
-  say "correction".
+  has one, which breaks its getter. Canon's chromatic aberration correction
+  did so to Sony's compensation.
+- A value printed for debugging names the maker and no longer the setting, so
+  `Some(Sony(Auto))` can be more than one of them.
+- Canon's custom functions, which are menu settings, are in
+  `CameraFile::entries` alone.
 - A Picture Control of a version no measured file holds gives no
   picture style, until a file shows which layout it takes.
 - A caller compares a style's name, and Nikon's scene mode, as text,

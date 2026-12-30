@@ -4,9 +4,10 @@
 - Builds on: [ADR011](adr011-metadata-from-standard-tags.md), metadata
   from the standard tags
 - Date: 2026-10-19
-- Revision: 3, 2026-11-20
+- Revision: 4, 2026-12-29
 - Issue: #25; the points named by number and the points used #57;
-  every documented AFInfo2 version and the area mode as a setting #214
+  every documented AFInfo2 version and the area mode as a setting #214;
+  Canon's focus records #420
 
 ## Context
 
@@ -131,6 +132,20 @@ showed:
 - On every sample, each of these values lies inside the length the
   MakerNote declares.
 
+We measured Canon's files on 2026-12-29: the 110 public CR3 files, and 138
+public files of CR2, Canon's raw format before it. The names and the places are
+those of ExifTool's documentation.
+
+- **Canon records a position for each focus area**, in a plain tag of its
+  MakerNote. Every CR3 file has the tag AFInfo2 (0x0026), which is not Nikon's
+  of that name. It gives the size of a frame, the areas' places in it, counted
+  from its center, and which areas were in focus.
+- **On every CR3 file the frame is the picture's size.** One area is in focus on
+  44 files, several on 49, and none on 17.
+- **The CR2 files have three kinds of record**: AFInfo2 on 113, AFInfo (0x0012)
+  on 11, and a third (0x003C) on 14. On 27 of the 113 the frame is not the
+  picture's size.
+
 ## Decision
 
 We will report a focus point wherever the file records one, and none
@@ -194,6 +209,12 @@ none.
   rule of [ADR011](adr011-metadata-from-standard-tags.md): the standard
   tags first, and a manufacturer's MakerNote only where nothing standard
   records the value.
+- **Canon: the areas in focus, at the places the file gives.** So no Canon body
+  with such a record needs a table of its points. Which records are read, body
+  by body, follows the rule for documented codes of
+  [ADR011](adr011-metadata-from-standard-tags.md). A record that the files do
+  not check gives no focus point. Nor does one whose frame is not known to have
+  the picture's framing.
 - **Whether focus was confirmed** is Nikon's FocusResult on the 04xx
   versions and ContrastDetectAFInFocus on 0100 and 0101: 1 is yes, 0 is
   no, any other value unknown. Version 03xx and Sony files do not say.
@@ -287,6 +308,11 @@ focused in front of or behind the subject, and what a culler does with a
 file that records no focus point (for example, take the point of the
 next frame of a burst) are separate decisions. They build on this one
 and do not change it.
+
+Two questions wait for the format notes on Canon's records:
+
+- which area is the primary point, where a file has several in focus;
+- what a shot in manual focus gives.
 
 ## Consequences
 
