@@ -278,10 +278,15 @@ block records is read where the files check it, as
 - **The crop of an aspect ratio is a value of its own**,
   `Metadata::aspect_crop`. It is the rectangle that the camera's aspect ratio
   setting keeps of the picture that the image size counts, as recorded. A CR3's
-  comes from AspectInfo. It is `None` in four cases:
+  comes from AspectInfo. It is `None` in six cases:
   - the file records no such rectangle;
   - the rectangle is empty, or does not lie inside the picture;
   - the rectangle is the whole picture;
+  - the rectangle is not in the picture's middle, where every crop of the public
+    files is, to the pixel. Three CR2 files of a reduced raw size record a smaller
+    rectangle at the corner, and none of them is cropped;
+  - the file is a picture file, such as a JPEG, which the camera cuts to the ratio
+    itself;
   - raw-files does not read the place that records it, as in a Sony file or a
     DNG.
 - **Numbers as stored.** The exposure time, the f-number, the focal

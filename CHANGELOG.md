@@ -50,6 +50,10 @@ does. An entry that can break a caller opens with **Breaking:**.
     the shutter used, the focus mode, the AF-area mode, AF fine-tune, the stabilization,
     the release mode, bracketing, daylight saving time and the crop to APS-C. `Flash`
     gains its source, control, sync and compensation.
+- `Metadata::aspect_crop` gives the part of a CR3's picture that the camera's aspect
+  ratio keeps, such as 1:1, as a `Rectangle`
+  ([#420](https://github.com/kuolas/raw-files/issues/420)). The previews and the image
+  size are of the whole picture. `Metadata::with_aspect_crop` sets it.
 - `CameraSettings::color_space` gives Adobe RGB for a Canon raw file and a DNG made from
   one. Their Exif tags say only "uncalibrated".
 - A DNG's MakerNote is read under Exif's own tag where its private data has none

@@ -241,9 +241,18 @@ fn z9_metadata() -> Metadata {
             width: 8_256,
             height: 5_504,
         }),
+        aspect_crop: Some(z9_square()),
         focus_points: Some(FocusPoints::from(z9_focus())),
         focus_layout: None,
         placed_focus_layout: None,
+    }
+}
+
+/// A made-up square of the middle of a Z 9 picture.
+fn z9_square() -> Rectangle {
+    Rectangle {
+        top_left: point(1_376, 0),
+        size: size(5_504, 5_504),
     }
 }
 
@@ -319,6 +328,7 @@ fn default_metadata_is_empty() {
     assert_eq!(metadata.lens(), &Lens::default());
     assert_eq!(metadata.raw_size(), None);
     assert_eq!(metadata.image_size(), None);
+    assert_eq!(metadata.aspect_crop(), None);
     assert_eq!(metadata.focus(), None);
     assert_eq!(metadata.focus_points(), None);
     assert_eq!(metadata.focus_layout(), None);
@@ -360,6 +370,7 @@ fn metadata_getters_return_what_was_set() {
             height: 5_504,
         })
     );
+    assert_eq!(metadata.aspect_crop(), Some(z9_square()));
     assert_eq!(metadata.focus(), Some(z9_focus()));
     assert_eq!(
         metadata.focus_points(),
@@ -753,6 +764,13 @@ fn each_metadata_builder_sets_its_own_value_and_no_other() {
                 },
             ),
             (
+                start.clone().with_aspect_crop(z9_square()),
+                Metadata {
+                    aspect_crop: Some(z9_square()),
+                    ..start.clone()
+                },
+            ),
+            (
                 start.clone().with_focus(focus),
                 Metadata {
                     focus_points: Some(FocusPoints::from(focus)),
@@ -805,6 +823,7 @@ fn z9_metadata_built() -> Metadata {
         .with_lens(lens)
         .with_raw_size(size(8_280, 5_520))
         .with_image_size(size(8_256, 5_504))
+        .with_aspect_crop(z9_square())
         .with_focus(z9_focus())
 }
 
@@ -921,6 +940,7 @@ fn a_later_exposure_or_metadata_value_replaces_an_earlier_one() {
         .with_lens(Lens::default().with_recorded_model("A"))
         .with_raw_size(size(1, 1))
         .with_image_size(size(1, 1))
+        .with_aspect_crop(Rectangle::from_size(size(1, 1)))
         .with_focus_points(two_points())
         .with_focus_layout(d600_center_layout());
     // Every value of `earlier` differs from the Z 9's, and its layout
@@ -946,6 +966,7 @@ fn a_later_exposure_or_metadata_value_replaces_an_earlier_one() {
         .with_lens(z9.lens.clone())
         .with_raw_size(z9.raw_size.unwrap())
         .with_image_size(z9.image_size.unwrap())
+        .with_aspect_crop(z9.aspect_crop.unwrap())
         .with_focus(z9.focus().unwrap())
         .with_focus_layout(d600_layout());
     assert_eq!(metadata, z9);

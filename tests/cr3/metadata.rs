@@ -14,6 +14,14 @@ use crate::support::samples::{
     UNRATED, XMP, packet,
 };
 
+/// The left, top, width and height of the part that the camera's aspect ratio keeps, for
+/// each CR3 sample that records one. Every other gives none.
+pub(crate) const ASPECT_CROPS: &[(&str, [u32; 4])] = &[
+    ("canon-eos-250d-1x1.cr3", [1000, 0, 4000, 4000]),
+    ("canon-eos-250d-16x9.cr3", [0, 316, 6000, 3368]),
+    ("canon-eos-250d-4x3.cr3", [336, 0, 5328, 4000]),
+];
+
 /// The metadata of every CR3 sample, in the order of `tests/samples.tsv`: what
 /// the standard tags record, and the lens and the settings in Canon's MakerNote, by a
 /// script that reads each file apart from

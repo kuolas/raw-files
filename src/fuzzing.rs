@@ -1450,6 +1450,12 @@ fn read_metadata(metadata: &Metadata) {
     }
     let _ = metadata.raw_size();
     let _ = metadata.image_size();
+    if let Some(crop) = metadata.aspect_crop() {
+        // It is a part of the picture, and not the whole.
+        let size = metadata.image_size().expect("a picture");
+        assert!(crop.size.area() > 0 && crop.size.area() < size.area());
+        assert!(crop.top_left.x < size.width && crop.top_left.y < size.height);
+    }
     let state = metadata.camera_state();
     let _ = (state.shutter_count(), state.mechanical_shutter_count());
     let _ = (state.ambient_temperature(), state.camera_temperature());

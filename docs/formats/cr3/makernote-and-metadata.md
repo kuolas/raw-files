@@ -226,6 +226,9 @@ ExifTool's documentation names three more codes. 8 is 4:5, 12 is the crop to APS
   reader has to check that the rectangle is centered. **[I]**
 - **The crop to APS-C is another matter.** The camera then records a smaller raw
   image, and all sizes are the smaller ones. **[F]**
+- **A JPEG has no crop of its own.** The rectangle is the whole picture on all of my
+  JPEGs that have AspectInfo but six, which a program made smaller. **[F]** The camera
+  has cut a JPEG to the ratio already. **[I]**
 - **Five model names have such files**: the EOS 250D, M6 Mark II and M50, and the
   PowerShot G5 X Mark II and SX70 HS. No full-frame body has one. **[F]**
 
@@ -604,7 +607,8 @@ What the counts rest on:
   or 14.
 - **Bracketing as off** only where ShotInfo 16, FileInfo 3 and 9, and
   FocusBracketingInfo 1 where it is there, are all 0.
-- **The crop to APS-C** ([section 5](#5-the-pictures-size-and-the-aspect-ratio)).
+- **The crop of the aspect ratio** ([section 5](#5-the-pictures-size-and-the-aspect-ratio))
+  in a CR3, and the crop to APS-C in every file.
 
 Exif gives the exposure mode, the metering and the exposure compensation. The scene
 mode, the neutral density filter, anti-flicker shooting, HDR shooting and the time zone

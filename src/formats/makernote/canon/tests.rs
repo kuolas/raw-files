@@ -181,23 +181,32 @@ fn a_value_of_another_type_costs_itself_alone() {
     );
 }
 
-/// What `note` gives in a file of the kind `picture`, whose Exif tags leave the color
-/// space unnamed.
+/// What `note` gives in a file whose picture has 6000 by 4000 pixels, of the kind
+/// `picture`, and whose Exif tags leave the color space unnamed.
 fn in_a(picture: Picture, note: Note) -> Metadata {
     let (mut src, ifd) = written(note);
-    let standard = Standard {
+    let mut standard = Standard {
         exif_is_uncalibrated: true,
         ..Standard::default()
     };
+    standard.metadata = Metadata::default().with_image_size(Size {
+        width: 6000,
+        height: 4000,
+    });
     metadata(&mut src, &ifd, standard, picture).unwrap()
 }
 
 #[test]
-fn an_unnamed_color_space_depends_on_the_picture() {
-    let of = |picture| in_a(picture, rf).camera_settings().color_space();
-    assert_eq!(of(Picture::Raw), Some(ColorSpace::AdobeRgb));
-    assert_eq!(of(Picture::Converted), Some(ColorSpace::AdobeRgb));
-    assert_eq!(of(Picture::Rendered), None);
+fn a_crop_and_an_unnamed_color_space_depend_on_the_picture() {
+    let of = |picture| {
+        let metadata = in_a(picture, rf);
+        let crop = metadata.aspect_crop().map(|crop| crop.to_string());
+        (crop, metadata.camera_settings().color_space())
+    };
+    let crop = Some("4000x4000 at (1000, 0)".to_owned());
+    assert_eq!(of(Picture::Raw), (crop, Some(ColorSpace::AdobeRgb)));
+    assert_eq!(of(Picture::Converted), (None, Some(ColorSpace::AdobeRgb)));
+    assert_eq!(of(Picture::Rendered), (None, None));
 }
 
 #[test]
@@ -228,9 +237,41 @@ fn a_crop_to_aps_c_names_the_image_area_whatever_the_picture() {
         let metadata = in_a(picture, cropped);
         let area = metadata.camera_settings().image_area();
         assert_eq!(area, Some(ImageArea::ApsC), "{picture:?}");
+        assert_eq!(metadata.aspect_crop(), None, "{picture:?}");
     }
     let ratio = in_a(Picture::Raw, rf);
     assert_eq!(ratio.camera_settings().image_area(), None);
+}
+
+#[test]
+fn an_aspect_info_that_breaks_its_rule_gives_no_crop() {
+    let of = |write: fn(&mut TiffBuilder, IfdId)| {
+        let (mut src, ifd) = written(|tiff, ifd| {
+            older(tiff, ifd);
+            write(tiff, ifd);
+        });
+        let mut standard = Standard::default();
+        standard.metadata.image_size = Some(Size {
+            width: 6000,
+            height: 4000,
+        });
+        let metadata = metadata(&mut src, &ifd, standard, Picture::Raw).unwrap();
+        metadata.aspect_crop()
+    };
+    let info = |tiff: &mut TiffBuilder, ifd| {
+        tiff.long(ifd, ASPECT_INFO, &[1, 4000, 4000, 1000, 0]);
+    };
+    assert!(of(info).is_some());
+    assert_eq!(
+        of(|tiff, ifd| _ = tiff.short(ifd, ASPECT_INFO, &[1, 4000, 4000, 1000, 0])),
+        None
+    );
+    assert_eq!(
+        of(|tiff, ifd| _ = tiff.long(ifd, ASPECT_INFO, &[1, 4000, 4000, 1000])),
+        None
+    );
+    // Without the picture's size, the rectangle has no frame.
+    assert_eq!(alone(rf).aspect_crop(), None);
 }
 
 /// The seeds of the `canon_makernote` fuzz target: each note as a CR3 holds it,

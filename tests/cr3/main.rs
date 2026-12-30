@@ -20,7 +20,7 @@ use std::collections::BTreeSet;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::rc::Rc;
 
-use metadata::METADATA;
+use metadata::{ASPECT_CROPS, METADATA};
 use raw_files::box_types::{canon, extended, iso};
 use raw_files::{
     BoxType, CameraFile, CameraState, Directory, ErrorKind, FileBox, Format, Limits, Make, Options,
@@ -33,7 +33,7 @@ use support::cr3::{
     first_mut, ftyp, hevc_cr3, place, preview_mut, record, tiff_block, timed,
 };
 use support::jpeg_stub::{jpeg_stub, stub};
-use support::samples::{Folder, check_every, check_metadata, check_tables, path};
+use support::samples::{Folder, check_every, check_metadata, check_tables, path, sides};
 use support::size_of;
 use support::tiff_builder::{Order, TiffBuilder};
 
@@ -877,6 +877,27 @@ fn every_cr3_sample_gives_its_metadata() {
         METADATA,
         |expected| expected.file,
         |expected| check_metadata(expected, Format::Cr3, Folder::Samples),
+    );
+}
+
+/// The sixteen have three crops of an aspect ratio. The picture of each is whole.
+#[test]
+fn every_cr3_sample_gives_the_crop_of_its_aspect_ratio() {
+    for (file, _) in ASPECT_CROPS {
+        assert!(METADATA.iter().any(|row| row.file == *file), "{file}");
+    }
+    check_every(
+        METADATA,
+        |expected| expected.file,
+        |expected| {
+            let Some(path) = path(expected.file) else {
+                return;
+            };
+            let opened = CameraFile::open(path).unwrap();
+            let crop = opened.metadata().aspect_crop().map(sides);
+            let row = ASPECT_CROPS.iter().find(|(file, _)| *file == expected.file);
+            assert_eq!(crop, row.map(|&(_, sides)| sides), "{}", expected.file);
+        },
     );
 }
 

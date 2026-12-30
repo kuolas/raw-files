@@ -524,6 +524,8 @@ fn read_with<R: Read + Seek>(
         lens,
         raw_size,
         image_size: default_crop.map(|crop| crop.size).or(raw_size),
+        // Only a maker's MakerNote records the crop of an aspect ratio.
+        aspect_crop: None,
         // No standard tag records where the camera focused.
         focus_points: None,
         // None of the standard tags holds a layout: the readers give one

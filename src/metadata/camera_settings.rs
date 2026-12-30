@@ -498,8 +498,8 @@ impl CameraSettings {
     /// table gave from one the file recorded.
     ///
     /// Read from Canon's MakerNote too, where its AspectInfo says that a full-frame
-    /// body cropped to [`ApsC`](ImageArea::ApsC). An aspect ratio set in the camera gives no
-    /// area.
+    /// body cropped to [`ApsC`](ImageArea::ApsC). An aspect ratio set in the camera is
+    /// [`Metadata::aspect_crop`](crate::Metadata::aspect_crop), and gives no area.
     ///
     /// `None` when:
     ///

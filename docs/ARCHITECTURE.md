@@ -184,7 +184,7 @@ through a re-export. A cell may leave out:
 | `src/formats/makernote/sony/state.rs` | The camera's state from Sony's enciphered records: the temperature around the camera from 0x9402, on the bodies whose files check it, where the record's focus mode agrees with the plain one, and the camera's own from 0x9403, the battery level from 0x9406 and the shots since power-up from 0x9400, on the ILCE-7M2; each where the record starts with the byte its body's files write. | `makernote/sony.rs` (for the rules), `makernote.rs` (for `Cipher`), `containers`, `io`, `error` |
 | `src/formats/makernote/sony/testing.rs` | Tests only: the Sony files, MakerNotes and settings, and the plain 0x9050 record, that the unit tests of several files of the Sony MakerNote reader share. | `makernote/sony.rs` (for the tags), `makernote/sony/block.rs` (for `MakerNote` and `read`), `containers`, `geometry`, `io`, `limits`, `metadata/camera_settings.rs` and the files of `metadata/camera_settings/`, `metadata/focus.rs`, `rational`, `testing`, `tests/support` |
 | `src/formats/makernote/canon.rs` | The Canon MakerNote reader's `metadata`, which its side of the `Reader` trait and the CR3 reader call, the rules of the tags its parts read, and the serial number. | `makernote/canon/aspect.rs`, `makernote/canon/lens.rs`, `makernote/canon/record.rs`, `makernote/canon/settings.rs`, `makernote.rs` (for `Picture`), `containers`, `error`, `io`, `metadata`, `standard_tags` (for `Standard` and the text rules) |
-| `src/formats/makernote/canon/aspect.rs` | The camera's aspect ratio from Canon's AspectInfo: the image area of a crop to APS-C. | `metadata/camera_settings/image_area.rs` |
+| `src/formats/makernote/canon/aspect.rs` | The camera's aspect ratio from Canon's AspectInfo: the part of the picture that it keeps, and the image area of a crop to APS-C. | `geometry`, `metadata/camera_settings/image_area.rs` |
 | `src/formats/makernote/canon/block.rs` | The Canon MakerNote's IFD, read once per file into a `MakerNote`, which implements the `Reader` trait. A CR3's, which lies in a box, is not read into one. | `makernote.rs` (for the trait, the block and `Cipher`), `makernote/canon.rs` (for `metadata`), `containers`, `entries`, `error`, `io`, `limits`, `metadata`, `standard_tags` (for `Standard`) |
 | `src/formats/makernote/canon/lens.rs` | The lens's identifier from Canon's MakerNote, an RF lens's from FileInfo and any other's from CameraSettings, and its focal lengths. | `makernote/canon/record.rs`, `metadata/lens.rs`, `rational` |
 | `src/formats/makernote/canon/record.rs` | A record of the Canon MakerNote: a run of numbers read by their places, once its first number is its length. | `containers`, `error`, `io` |
@@ -491,7 +491,8 @@ The box container's list holds one format, CR3. It claims a file of the brand
 and the full-size picture where the first track says. The preview finder checks
 the three. The reader lists the entries of the four TIFF structures in Canon's
 box, and hands their directories to `standard_tags`. The one that stands for the
-MakerNote goes to Canon's MakerNote reader. The XMP packet lies in a box
+MakerNote goes to Canon's MakerNote reader, once the image size is known, since the
+crop of an aspect ratio is a part of the picture. The XMP packet lies in a box
 of its own. The image size is Exif's, and the raw size that of the third track. Last,
 the reader lists the entries of the directories in the timed metadata, which lies far
 from the boxes.
