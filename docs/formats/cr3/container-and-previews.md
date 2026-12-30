@@ -169,6 +169,30 @@ The boxes from `trak` down to the data are those of the standard: **[P]** **[F]*
 A file of a burst has several samples a track, by the description. [2] **[S]** No
 public file is one.
 
+### The tables that place a track's data
+
+Each table is of version 0, the only one the standard defines. After the version and
+the flags, it holds: [1] (8.7.3, 8.7.5) **[P]**
+
+| Box | Fields | Tracks |
+|---|---|---|
+| `stsz` | A size of 32 bits, then the count of samples in 32 bits. When the size is 0, one size of 32 bits for each sample follows | 456 |
+| `stz2`, in its place | Three reserved bytes, a byte that says how many bits each size takes, and the count in 32 bits. Then the sizes, of 4, 8 or 16 bits. Two of 4 bits share a byte, the first in its high bits | 0 |
+| `stco`, in place of `co64` | The count of chunks in 32 bits, then an offset of 32 bits for each | 0 |
+| `co64` | The same, with offsets of 64 bits | 456 |
+
+- **An offset counts from the start of the file**, whatever box the data lies in. It
+  can be outside `mdat`. [1] (8.7.5.1) **[P]** None is. **[F]**
+- **A sample description says which entry of `dref` has its data.** After six
+  reserved bytes it has the entry's number in 16 bits, counted from 1. [1] (8.5.2.3)
+  **[P]** The number is 1 on every track. **[F]**
+- **The lowest flag of that entry says that the data is in the same file.** [1]
+  (8.7.2.3) **[P]** Each `dref` has one entry, of type `url `, with that flag set.
+  **[F]**
+- **`stsc` says which description the samples of a chunk have**, and how many there
+  are in the chunk. [1] (8.7.4.3) **[P]** On every track it pairs the one sample with
+  the one description. **[F]**
+
 ## 5. The three pictures
 
 On 104 files: **[F]**
