@@ -15,6 +15,9 @@
 # that one included, once a week and on request. It is not a required
 # check, so a failure there is a bug to fix, not a blocked pull request.
 #
+# When a site cannot be reached, a job warns and goes on with the files it has,
+# as ci.yml does, and saves no cache.
+#
 # Actions are pinned to commits and must be node24-generation majors; see
 # ci.yml.
 
@@ -43,15 +46,30 @@ jobs:
       # The same path and key as the CI workflow's restore step: both must
       # change together.
       # actions/cache v6 declares `using: 'node24'` (checked 2026-10-13).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/raw-samples
           key: raw-samples-${{ hashFiles('tests/samples.tsv') }}
+          restore-keys: raw-samples-
       # Downloads only what the cache did not hold: a file already present
       # with the right hash is kept.
-      - run: scripts/fetch-samples.sh
+      - id: samples
+        run: |
+          status=0
+          scripts/fetch-samples.sh || status=$?
+          case "$status" in
+            0) echo 'complete=1' >> "$GITHUB_OUTPUT" ;;
+            3) echo '::warning title=Samples missing::A site could not be reached. The tests of the missing sample files skip in CI.' ;;
+            *) exit "$status" ;;
+          esac
         env:
           RAW_FILES_SAMPLES: ${{ runner.temp }}/raw-samples
+      - if: steps.samples.outputs.complete == '1' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/raw-samples
+          key: raw-samples-${{ hashFiles('tests/samples.tsv') }}
 
   large:
     name: large sample
@@ -78,24 +96,35 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/raw-samples
-          key: raw-samples-large-${{ hashFiles('tests/samples.tsv') }}
-          restore-keys: raw-samples-${{ hashFiles('tests/samples.tsv') }}
-      - run: scripts/fetch-samples.sh
+          key: large-raw-samples-${{ hashFiles('tests/samples.tsv') }}
+          restore-keys: |
+            raw-samples-${{ hashFiles('tests/samples.tsv') }}
+            raw-samples-
+      - id: samples
+        run: |
+          status=0
+          scripts/fetch-samples.sh || status=$?
+          case "$status" in
+            0) echo 'complete=1' >> "$GITHUB_OUTPUT" ;;
+            3) echo '::warning title=Samples missing::A site could not be reached. The tests of the missing sample files skip.' ;;
+            *) exit "$status" ;;
+          esac
         env:
           RAW_FILES_SAMPLES: ${{ runner.temp }}/raw-samples
           RAW_FILES_LARGE: '1'
       # Saved once the files are fetched and checked, before the tests: the
       # combined action saves only after a job that passes, and a failing
       # run would otherwise download the ARQ file again each week.
-      - if: steps.cache.outputs.cache-hit != 'true'
+      - if: steps.samples.outputs.complete == '1' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/raw-samples
-          key: raw-samples-large-${{ hashFiles('tests/samples.tsv') }}
+          key: large-raw-samples-${{ hashFiles('tests/samples.tsv') }}
       # With both switches on, a sample of either tier that is missing
       # fails its test rather than skip (docs/TESTING.md §The sample files).
+      # The second is off when a site could not be reached.
       - run: cargo test --workspace
         env:
           RAW_FILES_SAMPLES: ${{ runner.temp }}/raw-samples
           RAW_FILES_LARGE: '1'
-          RAW_FILES_REQUIRE_SAMPLES: '1'
+          RAW_FILES_REQUIRE_SAMPLES: ${{ steps.samples.outputs.complete }}

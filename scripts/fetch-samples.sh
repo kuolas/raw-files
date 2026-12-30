@@ -23,6 +23,17 @@
 # in the same place. A file already there whose hash matches is kept, so a
 # second run downloads nothing. A download whose hash differs is deleted, and
 # the script fails naming the file and both hashes.
+#
+# A download that a site does not answer is tried four times. The site is then
+# taken for unreachable: its other files are not tried, and the script goes on
+# with the other site's. It ends with:
+#
+#   0  every file is there
+#   1  a hash or a URL of the list is wrong, or a file cannot be written
+#   2  the list or the command line is wrong
+#   3  a site could not be reached, and some files are missing
+#
+# CI goes on after a 3 without the files, and stops at any other failure.
 set -euo pipefail
 
 usage() {
@@ -84,8 +95,29 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Downloads $1 into the file $2, as the agent $3. Returns 3 when the site
+# cannot be reached or fails on its side, and 1 for any other failure, such as
+# a page that is not there.
+download() {
+	local answer status=0
+	# A stalled download counts as no answer: under 1 KiB/s for a minute.
+	answer=$(curl -fsSL --connect-timeout 20 --speed-limit 1024 --speed-time 60 \
+		--retry 3 --retry-connrefused --proto '=https' -A "$3" \
+		-o "$2" -w '%{http_code}' "$1") || status=$?
+	case "$status" in
+		0) return 0 ;;
+		# No name, no connection, a timeout, no TLS, no answer, a broken one.
+		6 | 7 | 28 | 35 | 52 | 55 | 56 | 92) return 3 ;;
+		18) return 3 ;; # a download cut short
+		22) case "$answer" in 408 | 429 | 5??) return 3 ;; esac ;;
+	esac
+	return 1
+}
+
 matched=0
 skipped=0
+missing=0
+unreachable=' '
 from_commons=0
 while IFS=$'\t' read -r source id format file tier sha256 license url || [ -n "$source" ]; do
 	[ -n "$source" ] || continue
@@ -140,12 +172,32 @@ while IFS=$'\t' read -r source id format file tier sha256 license url || [ -n "$
 		continue
 	fi
 
+	if [ "${unreachable#*" $source "}" != "$unreachable" ]; then
+		printf 'missing  %s (%s %s)\n' "$file" "$source" "$id"
+		missing=$((missing + 1))
+		continue
+	fi
+
 	if [ "$source" = commons ]; then
 		if [ "$from_commons" -gt 0 ]; then sleep "$commons_pause"; fi
 		from_commons=$((from_commons + 1))
 	fi
 	part=$(mktemp "$dest/.$file.XXXXXX")
-	curl -fsSL --retry 3 --proto '=https' -A "$agent" -o "$part" "$url"
+	status=0
+	download "$url" "$part" "$agent" || status=$?
+	if [ "$status" -ne 0 ]; then
+		rm -f "$part"
+		part=""
+		if [ "$status" -ne 3 ]; then
+			printf 'fetch-samples: %s: cannot be downloaded from %s\n' "$file" "$url" >&2
+			exit 1
+		fi
+		printf 'fetch-samples: %s cannot be reached; its other files are not tried\n' "$source" >&2
+		printf 'missing  %s (%s %s)\n' "$file" "$source" "$id"
+		unreachable="$unreachable$source "
+		missing=$((missing + 1))
+		continue
+	fi
 	got=$(sha256 "$part")
 	if [ "$got" != "$sha256" ]; then
 		rm -f "$part"
@@ -169,4 +221,8 @@ fi
 if [ "$skipped" -eq "$matched" ]; then
 	printf 'fetch-samples: nothing fetched: the %d sample(s)%s are all in the large tier; RAW_FILES_LARGE=1 fetches them\n' "$matched" "${only:+ of format $only}" >&2
 	exit 2
+fi
+if [ "$missing" -gt 0 ]; then
+	printf 'fetch-samples: %d sample(s) missing, since a site could not be reached; run the script again later\n' "$missing" >&2
+	exit 3
 fi

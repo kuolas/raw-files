@@ -153,30 +153,53 @@ jobs:
       # only Linux downloads them; on Windows the directory does
       # not exist and those tests skip. It is under the runner's temp
       # directory rather than target/, which rust-cache manages. The cache
-      # is keyed on the list, so a changed list starts from an empty
-      # directory and downloads every file again. A pull request can
-      # restore a cache saved on master, and samples.yml saves one there
-      # under this key, so a pull request that leaves the list alone
-      # downloads nothing.
+      # is keyed on the list. A pull request can restore a cache saved on
+      # master, and samples.yml saves one there under this key, so a pull
+      # request that leaves the list alone downloads nothing. One that
+      # changes it starts from the newest cache of another list, and
+      # downloads what that one lacks: the script checks the hash of every
+      # file.
       # actions/cache v6 declares `using: 'node24'` (checked 2026-10-13).
       - if: matrix.os == 'ubuntu-latest'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/raw-samples
           key: raw-samples-${{ hashFiles('tests/samples.tsv') }}
+          restore-keys: raw-samples-
+      # The script tries each download four times. When a site still does not
+      # answer, it ends with 3, and the job goes on with the files it has:
+      # an outage of raw.pixls.us can last days, and is no fault of a pull
+      # request. A wrong hash or URL fails the job as before.
       - if: matrix.os == 'ubuntu-latest'
-        run: scripts/fetch-samples.sh
+        id: samples
+        run: |
+          status=0
+          scripts/fetch-samples.sh || status=$?
+          case "$status" in
+            0) echo 'complete=1' >> "$GITHUB_OUTPUT" ;;
+            3) echo '::warning title=Samples missing::A site could not be reached. The tests of the missing sample files skip.' ;;
+            *) exit "$status" ;;
+          esac
         env:
           RAW_FILES_SAMPLES: ${{ runner.temp }}/raw-samples
-      # On Linux, RAW_FILES_REQUIRE_SAMPLES=1 makes a missing file of the
-      # normal tier fail its test rather than skip. A wrong path or a cache
-      # restored to another folder would otherwise pass the sample tests
-      # without reading a file. Windows has no samples on
-      # purpose, so it is empty there, which is off, and they skip.
+      # Only a complete set is saved. A cache is never written again under
+      # its key, so a set with files missing would stay so.
+      - if: steps.samples.outputs.complete == '1' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/raw-samples
+          key: raw-samples-${{ hashFiles('tests/samples.tsv') }}
+      # With every file there, RAW_FILES_REQUIRE_SAMPLES=1 makes a missing
+      # file of the normal tier fail its test rather than skip. A wrong path
+      # or a cache restored to another folder would otherwise pass the
+      # sample tests without reading a file. It is empty, which is off,
+      # when a site could not be reached, and on Windows, which has no
+      # samples on purpose.
       - run: cargo test --workspace
         env:
           RAW_FILES_SAMPLES: ${{ runner.temp }}/raw-samples
-          RAW_FILES_REQUIRE_SAMPLES: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
+          RAW_FILES_REQUIRE_SAMPLES: ${{ steps.samples.outputs.complete }}
       - run: cargo doc --workspace --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
