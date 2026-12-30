@@ -13,8 +13,8 @@
 //! directions of contrast, saturation and sharpness, the scene capture
 //! type, custom rendering, gain control, the maker's picture style, its
 //! dynamic range optimization and its high dynamic range setting, the high
-//! ISO, long exposure and multi-frame noise reductions, its vignetting and
-//! distortion corrections, its chromatic aberration compensation, Nikon's
+//! ISO, long exposure and multi-frame noise reductions, its vignetting,
+//! distortion and chromatic aberration corrections, Nikon's
 //! diffraction compensation, and the scene it was set for. [`CameraSettings`] holds them all, and
 //! [`Metadata::camera_settings`](crate::Metadata::camera_settings) gives
 //! them for a file. [`WhiteBalance`],
@@ -35,9 +35,11 @@
 //! [`DRangeOptimizer`](crate::DRangeOptimizer), [`HighDynamicRange`] Nikon's
 //! [`Hdr`](crate::Hdr) or Sony's [`AutoHdr`](crate::AutoHdr),
 //! [`VignettingCorrection`] Nikon's [`VignetteControl`](crate::VignetteControl)
-//! or Sony's shading compensation, and [`DistortionCorrection`] Nikon's
+//! or Sony's shading compensation, [`DistortionCorrection`] Nikon's
 //! [`AutoDistortionControl`](crate::AutoDistortionControl) or Sony's distortion
-//! compensation, each of Sony's a [`LensCompensation`]; and [`Scene`] holds
+//! compensation, and [`ChromaticAberrationCorrection`] Sony's chromatic
+//! aberration compensation, each of Sony's a
+//! [`LensCompensation`](crate::LensCompensation); and [`Scene`] holds
 //! Nikon's scene mode, its own text, or Sony's
 //! [`SceneSelection`](crate::SceneSelection).
 //!
@@ -152,7 +154,7 @@ use focusing::{AfFineTune, FocusAreaMode, FocusMode};
 use high_dynamic_range::HighDynamicRange;
 use image_area::{ApsCCapture, ImageArea};
 use image_quality::{ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize};
-use lens_corrections::{DistortionCorrection, LensCompensation, VignettingCorrection};
+use lens_corrections::{ChromaticAberrationCorrection, DistortionCorrection, VignettingCorrection};
 use noise_reduction::HighIsoNoiseReduction;
 use picture_style::PictureStyle;
 use scene::Scene;
@@ -208,7 +210,7 @@ use crate::rational::SignedRational;
 /// | Sony's multi-frame noise reduction | [`multi_frame_noise_reduction`](Self::multi_frame_noise_reduction) | `bool` |
 /// | The vignetting correction | [`vignetting_correction`](Self::vignetting_correction) | [`VignettingCorrection`] |
 /// | The distortion correction | [`distortion_correction`](Self::distortion_correction) | [`DistortionCorrection`] |
-/// | Sony's chromatic aberration compensation | [`chromatic_aberration_compensation`](Self::chromatic_aberration_compensation) | [`LensCompensation`] |
+/// | The chromatic aberration correction | [`chromatic_aberration_correction`](Self::chromatic_aberration_correction) | [`ChromaticAberrationCorrection`] |
 /// | Nikon's diffraction compensation | [`diffraction_compensation`](Self::diffraction_compensation) | `bool` |
 /// | The scene the camera was set to, or its auto mode | [`scene`](Self::scene) | [`Scene`] |
 ///
@@ -216,9 +218,10 @@ use crate::rational::SignedRational;
 /// [`auto_iso`](Self::auto_iso) and
 /// [`diffraction_compensation`](Self::diffraction_compensation) are. It is
 /// an enum where its menu has or may have a third value, as [`ApsCCapture`],
-/// or where its values are not on and off, as [`LensCompensation`]. Where
-/// the setting has parts of its own, it is a struct built by `on()` and
-/// `off()`, as [`Stabilization`] and [`AfFineTune`].
+/// or where its values are not on and off, as
+/// [`LensCompensation`](crate::LensCompensation). Where the setting has parts
+/// of its own, it is a struct built by `on()` and `off()`, as
+/// [`Stabilization`] and [`AfFineTune`].
 ///
 /// Every value is `None` when the file does not record it or records it in
 /// a way that cannot be read, such as a code that no variant names. A
@@ -240,7 +243,7 @@ use crate::rational::SignedRational;
 /// fine-tune, daylight saving time, the JPEG compression and the
 /// diffraction compensation are `None` for every Sony file; the APS-C
 /// capture setting and the electronic front curtain setting, the
-/// multi-frame noise reduction and the chromatic aberration compensation
+/// multi-frame noise reduction and the chromatic aberration correction
 /// for every Nikon file. A Nikon file's long exposure noise reduction is
 /// never `Some(false)`. Each getter says where its value comes from.
 ///
@@ -346,7 +349,7 @@ pub struct CameraSettings {
     pub(crate) multi_frame_noise_reduction: Option<bool>,
     pub(crate) vignetting_correction: Option<VignettingCorrection>,
     pub(crate) distortion_correction: Option<DistortionCorrection>,
-    pub(crate) chromatic_aberration_compensation: Option<LensCompensation>,
+    pub(crate) chromatic_aberration_correction: Option<ChromaticAberrationCorrection>,
     pub(crate) diffraction_compensation: Option<bool>,
     pub(crate) scene: Option<Scene>,
 }
@@ -1830,7 +1833,8 @@ impl CameraSettings {
     /// How the camera corrected the drop in brightness toward the
     /// picture's edges, its vignetting, under its maker's own name:
     /// Nikon's [`VignetteControl`](crate::VignetteControl) or Sony's shading
-    /// compensation, a [`LensCompensation`] ([`VignettingCorrection`]).
+    /// compensation, a [`LensCompensation`](crate::LensCompensation)
+    /// ([`VignettingCorrection`]).
     ///
     /// It is the menu setting: what the camera was set to do. Exif 3.1's
     /// ShadingCorrection is another value: whether the camera did apply a
@@ -1893,7 +1897,7 @@ impl CameraSettings {
     /// straight lines toward or away from the picture's center, under its
     /// maker's own name: Nikon's
     /// [`AutoDistortionControl`](crate::AutoDistortionControl) or Sony's
-    /// distortion compensation, a [`LensCompensation`]
+    /// distortion compensation, a [`LensCompensation`](crate::LensCompensation)
     /// ([`DistortionCorrection`]).
     ///
     /// It is the menu setting: what the camera was set to do. Exif 3.1's
@@ -1958,10 +1962,12 @@ impl CameraSettings {
         self.distortion_correction
     }
 
-    /// Whether Sony's camera corrected the color fringes toward the
-    /// picture's corners, the lens's chromatic aberration: its menu's Lens
-    /// Comp.: Chro. Aber., such as [`Auto`](LensCompensation::Auto).
-    /// Nikon records no such setting in a plain tag.
+    /// How the camera corrected the lens's chromatic aberration, the color
+    /// fringes toward the picture's corners, under its maker's own name:
+    /// Sony's chromatic aberration compensation, a
+    /// [`LensCompensation`](crate::LensCompensation)
+    /// ([`ChromaticAberrationCorrection`]). Nikon records no such setting in
+    /// a plain tag.
     ///
     /// It is the menu setting: what the camera was set to do. Exif 3.1's
     /// ChromaticAberrationCorrection is another value: whether the camera did
@@ -1990,20 +1996,20 @@ impl CameraSettings {
     /// # Examples
     ///
     /// ```no_run
-    /// use raw_files::{CameraFile, LensCompensation};
+    /// use raw_files::CameraFile;
     ///
     /// # fn main() -> raw_files::Result<()> {
     /// let file = CameraFile::open("photo.arw")?;
     /// let settings = file.metadata().camera_settings();
-    /// if settings.chromatic_aberration_compensation() == Some(LensCompensation::Auto) {
-    ///     println!("color fringes corrected");
+    /// if let Some(correction) = settings.chromatic_aberration_correction() {
+    ///     println!("{}: {}", correction.setting_name(), correction.name());
     /// }
     /// # Ok(())
     /// # }
     /// ```
     #[must_use]
-    pub fn chromatic_aberration_compensation(&self) -> Option<LensCompensation> {
-        self.chromatic_aberration_compensation
+    pub fn chromatic_aberration_correction(&self) -> Option<ChromaticAberrationCorrection> {
+        self.chromatic_aberration_correction
     }
 
     /// Whether Nikon's camera reduced the softening that diffraction
@@ -2442,16 +2448,16 @@ impl CameraSettings {
         self
     }
 
-    /// Sets the chromatic aberration compensation, in place of any set
+    /// Sets the chromatic aberration correction, in place of any set
     /// before;
-    /// [`chromatic_aberration_compensation`](Self::chromatic_aberration_compensation)
+    /// [`chromatic_aberration_correction`](Self::chromatic_aberration_correction)
     /// reads it.
     #[must_use]
-    pub fn with_chromatic_aberration_compensation(
+    pub fn with_chromatic_aberration_correction(
         mut self,
-        compensation: LensCompensation,
+        correction: ChromaticAberrationCorrection,
     ) -> Self {
-        self.chromatic_aberration_compensation = Some(compensation);
+        self.chromatic_aberration_correction = Some(correction);
         self
     }
 

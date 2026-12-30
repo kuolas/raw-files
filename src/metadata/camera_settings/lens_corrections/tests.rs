@@ -35,6 +35,19 @@ fn a_distortion_correction_gives_its_makers_word_and_its_choice() {
     }
 }
 
+#[test]
+fn a_chromatic_aberration_correction_gives_its_makers_word_and_its_choice() {
+    for compensation in all_lens_compensations() {
+        let correction = ChromaticAberrationCorrection::from(compensation);
+        assert_eq!(
+            correction,
+            ChromaticAberrationCorrection::Sony(compensation)
+        );
+        assert_eq!(correction.setting_name(), "Chro. Aber. Comp.");
+        assert_eq!(correction.name(), compensation.name());
+    }
+}
+
 // Every variant of each enum, in the order of its declaration. Each
 // `match` has no wildcard arm, so a variant added later does not
 // compile until it is listed here too, and the test below then fails

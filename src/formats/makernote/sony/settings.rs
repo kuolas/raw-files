@@ -31,7 +31,7 @@ use crate::metadata::camera_settings::high_dynamic_range::{
 };
 use crate::metadata::camera_settings::image_quality::{JpegQuality, RawCompression};
 use crate::metadata::camera_settings::lens_corrections::{
-    DistortionCorrection, LensCompensation, VignettingCorrection,
+    ChromaticAberrationCorrection, DistortionCorrection, LensCompensation, VignettingCorrection,
 };
 use crate::metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
 use crate::metadata::camera_settings::picture_style::{
@@ -198,9 +198,10 @@ pub(super) fn camera_settings<R: Read + Seek>(
         .held(rules::SHADING_COMPENSATION)
         .and_then(|[code]| lens_compensation(code))
         .map(VignettingCorrection::Sony);
-    settings.chromatic_aberration_compensation = ifd
+    settings.chromatic_aberration_correction = ifd
         .held(rules::CHROMATIC_ABERRATION_COMPENSATION)
-        .and_then(|[code]| lens_compensation(code));
+        .and_then(|[code]| lens_compensation(code))
+        .map(ChromaticAberrationCorrection::Sony);
     settings.distortion_correction = ifd
         .held(rules::DISTORTION_COMPENSATION)
         .and_then(|[code]| lens_compensation(code))

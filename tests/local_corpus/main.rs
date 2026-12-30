@@ -1105,13 +1105,13 @@ impl Tally {
         )?;
         writeln!(
             out,
-            "files with a vignetting correction: {}, by setting and step: {:?}; with a distortion correction: {}, by setting and choice: {:?}; with a chromatic aberration compensation: {}, by choice: {:?}",
+            "files with a vignetting correction: {}, by setting and step: {:?}; with a distortion correction: {}, by setting and choice: {:?}; with a chromatic aberration correction: {}, by setting and choice: {:?}",
             s.vignetting_correction,
             s.vignetting_corrections,
             s.distortion_correction,
             s.distortion_corrections,
-            s.chromatic_aberration_compensation,
-            s.chromatic_aberration_compensations
+            s.chromatic_aberration_correction,
+            s.chromatic_aberration_corrections
         )?;
         writeln!(
             out,

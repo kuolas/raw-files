@@ -2682,8 +2682,8 @@ say "n/a" are of fixed-lens bodies. raw-files reads:
 
 - 0x2011 as the shading compensation of a `VignettingCorrection`;
 - 0x2013 as the distortion compensation of a `DistortionCorrection`;
-- 0x2012 as the chromatic aberration compensation, a setting Sony
-  alone records.
+- 0x2012 as the chromatic aberration compensation of a
+  `ChromaticAberrationCorrection`.
 
 The raw SubIFD holds three more codes, with parameters
 ([section 7](#7-raw-relevant-tags)). They are not the menu settings: on

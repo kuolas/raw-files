@@ -54,6 +54,10 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `SonyPictureStyle` holds Sony's `CreativeStyle` or its `CreativeLook`, and is
   what `PictureStyle::Sony` holds. It has a `setting_name()` and a `name()`, and
   each of the two converts into it with `From`.
+- `ChromaticAberrationCorrection` holds the camera's correction of chromatic
+  aberration. Its one variant, `Sony`, holds a `LensCompensation`, which converts
+  into it with `From`. Its `setting_name()` is "Chro. Aber. Comp.", as Sony's menu
+  has it, and its `name()` is that of the choice, such as "Auto".
 
 ### Changed
 
@@ -89,6 +93,24 @@ does. An entry that can break a caller opens with **Breaking:**.
 
   The texts of `setting_name()` and `name()` are the same, such as "Picture
   Control", and so is every conversion with `From`. `Debug` writes the new names.
+- **Breaking:** `CameraSettings::chromatic_aberration_compensation` is now
+  `chromatic_aberration_correction`, and gives a `ChromaticAberrationCorrection`,
+  where it gave a `LensCompensation`
+  ([#420](https://github.com/kuolas/raw-files/issues/420)). Its variant `Sony`
+  holds the `LensCompensation`. The setting has the shape of the vignetting and
+  distortion corrections, so that another maker's can join it.
+  `with_chromatic_aberration_compensation` is `with_chromatic_aberration_correction`,
+  and takes the new type:
+
+  ```rust
+  // 0.13.0
+  settings.chromatic_aberration_compensation() == Some(LensCompensation::Auto);
+  settings.with_chromatic_aberration_compensation(LensCompensation::Auto);
+  // Now
+  settings.chromatic_aberration_correction()
+      == Some(ChromaticAberrationCorrection::Sony(LensCompensation::Auto));
+  settings.with_chromatic_aberration_correction(LensCompensation::Auto.into());
+  ```
 - The error of a file that is no camera file says that it starts as no TIFF, JPEG
   or CR3 file does. A movie or a picture built from boxes, such as an MP4, has an
   error text of its own. The kind of both is `UnknownFormat`, as before.

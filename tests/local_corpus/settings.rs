@@ -188,16 +188,16 @@ pub(crate) struct SettingsTally {
     pub(crate) long_exposure_noise_reduction_on: usize,
     pub(crate) multi_frame_noise_reduction: usize,
     pub(crate) multi_frame_noise_reduction_on: usize,
-    /// Files with a vignetting correction and with a distortion
-    /// correction, each by the maker's word for the setting and the
-    /// value's name, such as ("Vignette control", "Normal"); with a
-    /// chromatic aberration compensation, by its name.
+    /// Files with a vignetting correction, with a distortion correction
+    /// and with a chromatic aberration correction, each by the maker's word
+    /// for the setting and the value's name, such as ("Vignette control",
+    /// "Normal").
     pub(crate) vignetting_correction: usize,
     pub(crate) vignetting_corrections: BTreeMap<(&'static str, &'static str), usize>,
     pub(crate) distortion_correction: usize,
     pub(crate) distortion_corrections: BTreeMap<(&'static str, &'static str), usize>,
-    pub(crate) chromatic_aberration_compensation: usize,
-    pub(crate) chromatic_aberration_compensations: BTreeMap<&'static str, usize>,
+    pub(crate) chromatic_aberration_correction: usize,
+    pub(crate) chromatic_aberration_corrections: BTreeMap<(&'static str, &'static str), usize>,
     /// Files with a scene, by the maker's word for the setting and the
     /// scene's name: Nikon's text as the camera writes it, a camera's own
     /// word and never anything a person typed, or the name of Sony's.
@@ -614,12 +614,12 @@ impl SettingsTally {
                 .entry((correction.setting_name(), correction.name()))
                 .or_default() += 1;
         }
-        if let Some(compensation) = settings.chromatic_aberration_compensation() {
-            count(
-                &mut self.chromatic_aberration_compensation,
-                &mut self.chromatic_aberration_compensations,
-                compensation.name(),
-            );
+        if let Some(correction) = settings.chromatic_aberration_correction() {
+            self.chromatic_aberration_correction += 1;
+            *self
+                .chromatic_aberration_corrections
+                .entry((correction.setting_name(), correction.name()))
+                .or_default() += 1;
         }
         if let Some(scene) = settings.scene() {
             self.scene += 1;
@@ -1254,7 +1254,7 @@ fn the_settings_tally_counts_the_lens_corrections_and_the_scene() {
     let sony = CameraSettings::default()
         .with_vignetting_correction(LensCompensation::Auto.into())
         .with_distortion_correction(LensCompensation::Off.into())
-        .with_chromatic_aberration_compensation(LensCompensation::Auto)
+        .with_chromatic_aberration_correction(LensCompensation::Auto.into())
         .with_scene(SceneSelection::IntelligentAuto.into());
     let mut tally = SettingsTally::default();
     for settings in [nikon.clone(), nikon, sony, CameraSettings::default()] {
@@ -1276,10 +1276,10 @@ fn the_settings_tally_counts_the_lens_corrections_and_the_scene() {
             (("Distortion Comp.", "Off"), 1)
         ])
     );
-    assert_eq!(tally.chromatic_aberration_compensation, 1);
+    assert_eq!(tally.chromatic_aberration_correction, 1);
     assert_eq!(
-        tally.chromatic_aberration_compensations,
-        BTreeMap::from([("Auto", 1)])
+        tally.chromatic_aberration_corrections,
+        BTreeMap::from([(("Chro. Aber. Comp.", "Auto"), 1)])
     );
     assert_eq!(tally.scene, 3);
     assert_eq!(
