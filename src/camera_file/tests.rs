@@ -41,7 +41,13 @@ fn handle<R: Read + Seek>(reader: R, previews: Vec<Preview>, limits: Limits) -> 
         cipher: Cipher::None,
         raw: None,
     };
-    CameraFile::from_parts(Source::new(reader).unwrap(), Format::Nef, parsed, limits)
+    CameraFile::from_parts(
+        Source::new(reader).unwrap(),
+        Format::Nef,
+        parsed,
+        Vec::new(),
+        limits,
+    )
 }
 
 /// The bytes of a stand-in preview: what reading must return.
@@ -141,6 +147,7 @@ fn metadata_is_the_one_the_reader_found() {
         Source::new(Cursor::new(bytes)).unwrap(),
         Format::Nef,
         parsed,
+        Vec::new(),
         Limits::default(),
     );
     assert_eq!(file.metadata(), &metadata);

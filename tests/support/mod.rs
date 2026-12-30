@@ -11,6 +11,7 @@
 
 pub mod arw;
 pub mod built_raw;
+pub mod cr3;
 pub mod dng;
 pub mod far;
 pub mod fixtures;

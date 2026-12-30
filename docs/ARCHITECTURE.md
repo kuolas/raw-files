@@ -27,16 +27,19 @@ down to the values every part shares:
    share the preview finder and the reader of the standard tags. NEF and
    ARW, the raw formats of a camera maker, share `parse_tiff`; JPEG and
    TIFF, the picture formats, share `picture.rs`. DNG, whose tags say what
-   each directory holds, has steps of its own. The readers of the
+   each directory holds, has steps of its own. CR3, which is built from
+   boxes and not on TIFF, shares none of these. The readers of the
    MakerNote, where each maker records data of its own, are in
    `makernote/`, one per maker, each with the same entry points. The
    ciphers of the records a maker hides are beside its reader, in
    `makernote/sony/cipher.rs` and `makernote/nikon/cipher.rs`.
 3. **The containers**, in `src/containers/`. They read a file's
    structure: the header and the directories (IFDs) of a TIFF file, the
-   marker segments of a JPEG file, and Photoshop's image resources,
-   which a JPEG file's APP13 segments and a TIFF file's tag 0x8649
-   hold. They know no camera maker and no format. Every read goes
+   marker segments of a JPEG file, the boxes of a file built from them, and
+   Photoshop's image resources, which a JPEG file's APP13 segments and a
+   TIFF file's tag 0x8649 hold. They know no camera maker and no format. A
+   maker's boxes that hold boxes reach the box container as a list, which the
+   handle passes from `src/formats.rs`. Every read goes
    through `Source`, the one checked reader, in `src/io.rs`.
 4. **The values**: the other public types, such as `Metadata`,
    `Preview`, `Limits` and `Error`. A program can build a `Metadata`
@@ -45,7 +48,7 @@ down to the values every part shares:
    Who gives a file's types, through a getter, or uses them decides
    where the file goes. The file is the unit: `Point`, which only the
    focus records give, stays in `src/geometry.rs` because the file holds
-   `Size`. A public module, `tags`, `namespaces` or `datasets`, stays at
+   `Size`. A public module, such as `tags` or `box_types`, stays at
    the root, where its public path says it is. For any other file, asked
    in order:
    1. Does only the handle give it, as it gives `Preview`, `Format`
@@ -104,9 +107,9 @@ through a re-export. A cell may leave out:
 
 | File | Holds | May depend on |
 |---|---|---|
-| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `datasets`, `datetime`, `entries`, `error`, `camera_file`, `format`, `geometry`, `iim`, `iptc_core`, `limits`, `metadata` and the files of `metadata/` and `metadata/camera_settings/`, `options`, `orientation`, `preview`, `rational`, `raw_frame`, `raw_image` and the files of `raw_image/`, `tags`, `value_error`, `namespaces`, `xmp`, `xmp/rating.rs` |
+| `src/lib.rs` | The crate root: the crate documentation and the re-exports of the public types. | `box_types`, `datasets`, `datetime`, `entries`, `error`, `file_box`, `camera_file`, `format`, `geometry`, `iim`, `iptc_core`, `limits`, `metadata` and the files of `metadata/` and `metadata/camera_settings/`, `options`, `orientation`, `preview`, `rational`, `raw_frame`, `raw_image` and the files of `raw_image/`, `tags`, `value_error`, `namespaces`, `xmp`, `xmp/rating.rs` |
 | `src/options.rs` | `Options`: how a file is opened, or an XMP sidecar or an IIM block read, and under which `Limits`. | `camera_file`, `limits`, `error`, `xmp`, `iim` |
-| `src/camera_file.rs` | `CameraFile`: the file handle, giving the format, the previews, the metadata and the entries, and reading a preview's bytes or an entry's value, deciphered where its maker hides it through the cipher the MakerNote reader found, and the raw data, a raw frame at a time, through the directories kept from opening. | `raw_frame`, `raw_image`, `containers`, `formats`, `io`, `options`, `preview`, `metadata`, `entries`, `format`, `limits`, `error`, `geometry` |
+| `src/camera_file.rs` | `CameraFile`: the file handle, giving the format, the previews, the metadata, the entries and the boxes, and reading a preview's bytes, a box or an entry's value, deciphered where its maker hides it through the cipher the MakerNote reader found, and the raw data, a raw frame at a time, through the directories kept from opening. | `raw_frame`, `raw_image`, `containers`, `formats`, `io`, `options`, `preview`, `metadata`, `entries`, `format`, `file_box`, `limits`, `error`, `geometry` |
 
 ### The format readers
 
@@ -193,6 +196,7 @@ through a re-export. A cell may leave out:
 | `src/formats/dng/opcode_lists.rs` | The three opcode lists of a DNG, read when the raw data is and set on its image, of whichever kind: each opcode that is whole, and how many are missing. | `raw_image.rs`, `raw_image/opcode_list.rs`, `containers`, `io`, `error` |
 | `src/formats/dng/raw_layout.rs` | How a DNG lays its raw samples out and in which order it stores them, told by the specification's tags alone, and whether the places of its pattern lie in a rectangular or a staggered grid. | `dng.rs` (for the codes of Compression), `raw_decoder.rs`, `raw_decoder/dng_pieces.rs` (for `DngLayout`) and its `places.rs` (for `Order`), `preview_finder.rs` (for the codes of PhotometricInterpretation), `raw_image/cfa_layout.rs`, `containers`, `geometry`, `io`, `error` |
 | `src/formats/dng/raw_levels.rs` | What a DNG records that develops its raw data, read when the raw data is and set on its image, of whichever kind: the black and the white level of each sample of a pixel, or the specification's defaults, the active area, the layout of a mosaic's places and the gains, each counted from the corner of the grid. | `dng/raw_layout.rs` (for the layout), `raw_decoder.rs`, `raw_decoder/dng_pieces/curve.rs`, `raw_decoder/gains.rs`, `raw_decoder/pattern.rs`, `standard_tags` (for the active area), `raw_image.rs`, `raw_image/black_levels.rs`, `raw_image/cfa_pattern.rs`, `raw_image/white_balance_gains.rs`, `containers`, `geometry`, `io`, `rational`, `error` |
+| `src/formats/cr3.rs` | The CR3 reader: its claim by the brand and the version text, Canon's boxes that hold boxes, for the box container, and the refusal of the raw data. It gives no preview, no metadata and no entry. | `raw_decoder` (for the error), `makernote.rs` (for `Cipher`), `containers/boxes.rs`, `box_types`, `file_box`, `io`, `format`, `metadata`, `entries`, `limits`, `error` |
 | `src/formats/tiff.rs` | The TIFF reader: its claim of a TIFF picture by `is_picture`, whatever its Make, and its parse of the MakerNote, standard tags, XMP packet, IIM block, previews and entries, the picture's size its first IFD's, and the picture and the thumbnail as previews of pixels when they are uncompressed 8-bit RGB. | `formats.rs` (for `is_picture` and the XMP and IIM reads), `picture` (for the metadata), `makernote.rs` (for the MakerNote and `Cipher`), `standard_tags`, `preview_finder`, `containers`, `io`, `format`, `entries`, `limits`, `error` |
 | `src/formats/picture.rs` | What the picture formats, JPEG and TIFF, share: the metadata of a file whose pixels are the picture, with its own size, no raw values, and the focus points kept only when their frame has its shape. | `makernote.rs` (for `MakerNote`, `Picture` and `Cipher`), `standard_tags` (for `Standard`), `io`, `metadata`, `metadata/camera_settings.rs` (for `CameraSettings`, to clear the raw values), `geometry`, `error` |
 
@@ -201,7 +205,7 @@ through a re-export. A cell may leave out:
 | File | Holds | May depend on |
 |---|---|---|
 | `src/io.rs` | `Source`, the one checked reader, with bounded reads, a block cache and a read served from it when it can be, and `within`, the same check on a range of a reader's own. | `error` |
-| `src/containers.rs` | The containers, file structures that several formats share, and `Structure`, a file's structure as the container its first bytes name reads it. | `io`, `error`, `limits`, `containers/jpeg`, `containers/tiff` |
+| `src/containers.rs` | The containers, file structures that several formats share, and `Structure`, a file's structure as the container its first bytes name reads it. | `io`, `error`, `limits`, `file_box`, `containers/boxes.rs`, `containers/jpeg`, `containers/tiff` |
 | `src/containers/tiff.rs` | The TIFF container's face to the crate: the re-exports of what the format modules use. | — |
 | `src/containers/tiff/block.rs` | `Block`: the base a TIFF structure's offsets count from and the bounds it may use, with the one conversion of an offset to a position. | `io` |
 | `src/containers/tiff/header.rs` | The TIFF header: the byte order, the form, `Form`, which says how wide offsets and counts are, and the offset of IFD0, read at the base of a block. Only a file's own structure may have the 64-bit form. | `io`, `error`, `containers/tiff/block.rs` |
@@ -213,6 +217,7 @@ through a re-export. A cell may leave out:
 | `src/containers/jpeg.rs` | The JPEG container: one walk over a stream's marker segments, the probe that sizes a preview and the walk over a JPEG file, which keeps its first frame header, its first Exif, XMP and MPF segments, and every APP13 segment of Photoshop's image resources. | `io`, `error`, `limits`, `containers/tiff` (for `Block`) |
 | `src/containers/jpeg/mpf.rs` | The MPF index of a JPEG file: where the large thumbnails the file holds after its first image lie, the first of each class. | `io`, `error`, `limits`, `containers/tiff` |
 | `src/containers/photoshop.rs` | Photoshop's image resources, which a JPEG file's APP13 segments and a TIFF file's tag 0x8649 hold: the walk over the list that finds resource 1028, the IIM block, the first where two are found, and passes every other resource by. | `error` |
+| `src/containers/boxes.rs` | The box container: the walk over the boxes of a file whose brand a format reads, in the three forms of a size, bounded on any input; the standard's boxes that hold boxes; and `Brand` and `Holder`, by which a format adds its maker's. | `box_types`, `file_box`, `io`, `error`, `limits` |
 
 ### The values
 
@@ -287,7 +292,9 @@ through a re-export. A cell may leave out:
 | `src/datasets.rs` | `datasets`: the keys of the IIM datasets raw-files reads, the one that declares the character set and those of IPTC Core, one constant each, under the name IIM 4.2 gives it. | `iim` (for `IimKey`) |
 | `src/iptc_core.rs` | `IptcCore`, `CreatorContactInfo`, `LanguageAlternative` and its iterator: the IPTC Photo Metadata Standard's Core properties under the IPTC's names, from one source, each built through `with_…` methods. | `datetime` |
 | `src/namespaces.rs` | `namespaces`: the URIs of the XMP namespaces of the rating, the label, IPTC Core and the qualifiers `xml:lang` and `rdf:type`, one constant each, cited to its standard. | — |
-| `src/format.rs` | `Format`: the camera file formats the library reads, NEF, ARW, JPEG, TIFF and DNG, with their names, extensions and whether each holds raw data. | — |
+| `src/box_types.rs` | `box_types`: a constant for each type of box raw-files looks for, the standard's and Canon's, and for the 16-byte types of `uuid` boxes. | `file_box` |
+| `src/format.rs` | `Format`: the camera file formats the library reads, NEF, ARW, JPEG, TIFF, DNG and CR3, with their names, extensions and whether each holds raw data. | — |
+| `src/file_box.rs` | `FileBox`, one box of a file built from boxes, with its place, its payload's and the boxes inside it; and `BoxType`, the four characters of its type. | — |
 
 ### The tests
 
@@ -312,6 +319,7 @@ through a re-export. A cell may leave out:
 | `tests/support/sony_arw1.rs` | For the integration tests: an encoder of the raw data of the first ARW files, a bit at a time, the block in Minolta's form, and a DSLR-A100's file. | `tests/support/built_raw.rs`, `tests/support/sony_private.rs`, `tests/support/tiff_builder.rs` |
 | `tests/support/sony_blocks.rs` | For the integration tests: an encoder of Sony's lossy compressed raw data, and the sample each code stands for, worked out apart from the decoder. | — |
 | `tests/support/built_raw.rs` | For the integration tests: tiny Nikon and Sony files whose raw data is as small as a test needs, with any tag of the raw directory or the MakerNote changed, and Sony's private and encrypted directories. | `tests/support/tiff_builder.rs`, `tests/support/sony_arw1.rs`, `tests/support/sony_private.rs` |
+| `tests/support/cr3.rs` | A builder of files built from boxes, with any rule of a box broken, and two small CR3 files: one with JPEG pictures and one with HEVC. | — (`std` only) |
 | `tests/support/samples.rs` | For the integration tests: where the downloaded samples of `tests/samples.tsv` are found, the types of the tables of expected values, the checks against them for a sample or a committed fixture, and the check that a format's tables name the files the list names. | the library, `tests/support/fixtures.rs` |
 | `tests/support/sony_private.rs` | For the integration tests: Sony's private directory and its encrypted one, with a keystream written from the notes apart from the reader's. | `tests/support/tiff_builder.rs` |
 | `tests/support/iim_blocks.rs` | IIM blocks and lists of Photoshop's image resources built in code: one block in the shape editors write, one of every dataset IPTC Core reads, one with no character set declared, and resource lists holding them, for the fuzz seeds and the tests. | — (`std` only) |
@@ -348,6 +356,7 @@ through a re-export. A cell may leave out:
 | `tests/dng/metadata.rs` | Tests only: the metadata that each downloaded DNG sample must give. | the library, `tests/support` |
 | `tests/dng/entries.rs` | Tests only: the directories of each downloaded DNG sample, with how many of each one's entries are listed and left out. | `tests/support` |
 | `tests/dng/raw.rs` | Tests only: the image the raw data of each downloaded DNG sample decodes to, or the layout it is refused as. | `tests/support` |
+| `tests/cr3/main.rs` | Tests only: the CR3 reader from outside the crate, on small files built in code: how one is told, the boxes it lists, and reading one. | `tests/support` |
 | `tests/tiff.rs` | Tests only: the TIFF reader from outside the crate, on TIFF pictures built in code: the format, the picture's size and no raw size under any Make, the standard tags, the XMP packet, and a Nikon MakerNote's JPEG, focus point and entries. | `tests/support` |
 | `tests/nikon_huffman.rs` | Tests only: reading Nikon's compressed raw data through the public API, on tiny files built in code: every code, each form of the curve, the split row, data that ends anywhere, and a MakerNote block that is cut short, contradicts itself or is of a kind no file shows. | `tests/support` |
 | `tests/packed.rs` | Tests only: reading packed samples of 12 and 14 bits through the public API, on tiny files built in code: every form, widths that do not fill its groups, long rows, strips and padding, and the files that are refused or malformed. | `tests/support` |
@@ -405,20 +414,24 @@ constructors, which use the default options
 can come from any `Read + Seek` source. Opening wraps it in an
 `io::Source`, which takes the file's length.
 
-The file's first bytes name its container: `FF D8 FF` a JPEG file, and
-`II` or `MM` a TIFF file. The container then reads the file's
-structure:
+The file's first bytes name its container: `FF D8 FF` a JPEG file,
+`II` or `MM` a TIFF file, and a first box of the type `ftyp` a file built
+from boxes. The container then reads the file's structure:
 
 - of a JPEG file, its marker segments;
 - of a TIFF file, its header, then its IFDs, which the walk finds under
-  the `Limits` and returns as a tree.
+  the `Limits` and returns as a tree;
+- of a file built from boxes, the brand in its first box, and then its boxes as
+  a tree, under the `Limits` too. The boxes of a brand that no format reads
+  are not read.
 
 Each format in that container's list in `formats` is asked in turn
 whether it claims the structure. The first that does reads the
 previews, the metadata and the entries from it. The handle keeps all
 three, the previews sorted smallest first. Of a raw file it keeps the
 raw data's IFD too, so that a later read of the raw data walks nothing
-again. A file of neither container, or one that no format claims, is
+again. Of a file built from boxes it keeps the boxes, which it takes from the
+container. A file of no container, or one that no format claims, is
 `UnknownFormat`.
 
 The TIFF container's list holds NEF, ARW, TIFF and DNG. DNG claims a
@@ -452,8 +465,13 @@ TIFF structure of the file's Exif segment, inside that segment. It
 reads the Nikon or the Sony MakerNote, chosen by IFD0's Make, and the
 file's MPF list. It lists the file itself among the previews.
 
-`metadata()` and `entries()` return what was read at opening and read
-nothing more. `read_value()` reads an entry's value from the file,
+The box container's list holds one format, CR3. It claims a file of the brand
+`crx ` whose version text, in Canon's box inside `moov`, starts with
+`CanonCR3`. Its reader gives no preview, no metadata and no entry.
+
+`metadata()`, `entries()` and `boxes()` return what was read at opening and read
+nothing more. `read_box()` reads a box's payload, under `max_box_bytes`.
+`read_value()` reads an entry's value from the file,
 unless the entry holds it. `read_preview()` and `read_preview_into()`
 check a preview's length against `max_preview_bytes`. They then read its
 bytes into a buffer with `Source::read_into`, bypassing the block cache.

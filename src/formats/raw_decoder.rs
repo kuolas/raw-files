@@ -653,7 +653,7 @@ impl Missing {
 
 /// The error of raw data that is `name`, a phrase that says how it is
 /// stored.
-fn unsupported(name: &str) -> Error {
+pub(super) fn unsupported(name: &str) -> Error {
     Error::unsupported(format!(
         "the raw data is {name}, which this version does not decode"
     ))

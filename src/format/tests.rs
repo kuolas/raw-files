@@ -9,7 +9,8 @@ fn every_format_name_is_the_one_documented_and_display_writes_it() {
     // compile until it is named here, beside the list `all` must give.
     for &format in Format::all() {
         match format {
-            Format::Nef | Format::Arw | Format::Jpeg | Format::Tiff | Format::Dng => {}
+            Format::Nef | Format::Arw | Format::Jpeg | Format::Tiff | Format::Dng | Format::Cr3 => {
+            }
         }
     }
     // `all` gives every format, in detection order, and that order is
@@ -22,12 +23,13 @@ fn every_format_name_is_the_one_documented_and_display_writes_it() {
             Format::Jpeg,
             Format::Tiff,
             Format::Dng,
+            Format::Cr3,
         ]
     );
     assert_names(
         Format::all(),
         Format::name,
-        &["Nikon NEF", "Sony ARW", "JPEG", "TIFF", "DNG"],
+        &["Nikon NEF", "Sony ARW", "JPEG", "TIFF", "DNG", "Canon CR3"],
     );
     assert_ordered(Format::all());
 }
@@ -51,6 +53,7 @@ fn extensions_are_those_of_each_formats_files() {
     assert_eq!(Format::Jpeg.extensions(), &["jpg", "jpeg"]);
     assert_eq!(Format::Tiff.extensions(), &["tif", "tiff"]);
     assert_eq!(Format::Dng.extensions(), &["dng", "gpr"]);
+    assert_eq!(Format::Cr3.extensions(), &["cr3"]);
 }
 
 #[test]
@@ -61,10 +64,11 @@ fn the_extension_of_gopros_raw_files_names_dng() {
 }
 
 #[test]
-fn is_raw_holds_for_nef_arw_and_dng_and_not_for_jpeg_or_tiff() {
+fn is_raw_holds_for_every_format_but_jpeg_and_tiff() {
     assert!(Format::Nef.is_raw());
     assert!(Format::Arw.is_raw());
     assert!(Format::Dng.is_raw());
+    assert!(Format::Cr3.is_raw());
     assert!(!Format::Jpeg.is_raw());
     assert!(!Format::Tiff.is_raw());
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The file handle: a camera file opened, a RAW file, a JPEG or a TIFF
-//! picture, its format detected, its previews listed and its metadata kept,
-//! ready to read a preview.
+//! picture, its format detected, its previews and its boxes listed and its
+//! metadata kept, ready to read a preview.
 
 use std::fmt;
 use std::fs::File;
@@ -13,6 +13,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use crate::containers::Structure;
 use crate::entries::{Directory, Entries, Entry, FieldType, Value};
 use crate::error::{Error, Result};
+use crate::file_box::{self, FileBox};
 use crate::format::Format;
 use crate::formats::{self, Cipher, RawDirectories};
 use crate::geometry::Size;
@@ -30,7 +31,8 @@ use crate::raw_image::RawImage;
 ///
 /// It opens the camera files raw-files reads: RAW files, Nikon's NEF, Sony's
 /// ARW and Adobe's DNG, and the JPEG and TIFF pictures cameras write beside
-/// them or instead of them. [`format`](Self::format) says which a file is,
+/// them or instead of them. Of a Canon CR3 it gives the
+/// [boxes](Self::boxes) alone. [`format`](Self::format) says which a file is,
 /// and [`Format::is_raw`] whether it holds raw data. A JPEG file is one of
 /// its own previews, its whole byte range. A preview may also be pixels,
 /// as the file stores them: a TIFF picture's picture, or the small
@@ -108,9 +110,12 @@ pub struct CameraFile<R> {
     /// [`read_deciphered_value`](Self::read_deciphered_value).
     cipher: Cipher,
     /// What reading the raw data needs, found when the file was opened;
-    /// `None` when the file is a picture. See
-    /// [`read_raw_image`](Self::read_raw_image).
+    /// `None` when the file is a picture, or a CR3, whose raw data is not
+    /// decoded. See [`read_raw_image`](Self::read_raw_image).
     raw: Option<RawDirectories>,
+    /// The boxes of the file itself, each with those inside it; empty when
+    /// the file is not built from boxes.
+    boxes: Vec<FileBox>,
     limits: Limits,
 }
 
@@ -173,7 +178,8 @@ impl<R: Read + Seek> CameraFile<R> {
     ///
     /// - [`UnknownFormat`](crate::ErrorKind::UnknownFormat) if the file is
     ///   not a RAW file, a JPEG file or a TIFF picture this version
-    ///   recognizes, or is a JPEG file cut short before its frame header.
+    ///   recognizes, or is a JPEG file cut short before its frame header. So is
+    ///   a movie or a picture built from boxes that is no CR3.
     /// - [`Malformed`](crate::ErrorKind::Malformed) if its structure is
     ///   damaged.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if reading its
@@ -224,15 +230,22 @@ impl<R: Read + Seek> CameraFile<R> {
         // The container first: a file of no container the crate knows is
         // refused before any format is asked, and each format is asked
         // only about a structure its own container read.
-        let structure = Structure::read(&mut src, &limits)?;
+        let structure = Structure::read(&mut src, formats::BRANDS, &limits)?;
         let (format, parsed) = formats::detect(&mut src, &structure, &limits)?;
-        Ok(Self::from_parts(src, format, parsed, limits))
+        let boxes = structure.into_boxes();
+        Ok(Self::from_parts(src, format, parsed, boxes, limits))
     }
 
     /// The handle over `src`, of format `format`, with what its reader
     /// found in `parsed`: the previews, in any order, the metadata and the
-    /// entries.
-    fn from_parts(src: Source<R>, format: Format, parsed: formats::Parsed, limits: Limits) -> Self {
+    /// entries; and with `boxes`, those of the file itself.
+    fn from_parts(
+        src: Source<R>,
+        format: Format,
+        parsed: formats::Parsed,
+        boxes: Vec<FileBox>,
+        limits: Limits,
+    ) -> Self {
         let formats::Parsed {
             mut previews,
             metadata,
@@ -249,6 +262,7 @@ impl<R: Read + Seek> CameraFile<R> {
             entries,
             cipher,
             raw,
+            boxes,
             limits,
         }
     }
@@ -659,6 +673,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// costs nothing else: the previews and the metadata were read when the
     /// file was opened.
     ///
+    /// The raw data of a Canon CR3 is not decoded, whatever the camera.
+    ///
     /// This version decodes these layouts:
     ///
     /// - Nikon's compressed raw data, lossless and lossy, of 12 and 14 bits.
@@ -842,6 +858,8 @@ impl<R: Read + Seek> CameraFile<R> {
     pub fn read_raw_image(&self) -> Result<Option<RawImage>> {
         match &self.raw {
             Some(raw) => raw.read(&mut self.source(), &self.limits).map(Some),
+            // A CR3 has raw data, which no directory describes.
+            None if self.format == Format::Cr3 => Err(formats::cr3::undecoded()),
             None => Ok(None),
         }
     }
@@ -857,6 +875,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   enhanced image, which a program made from the raw data, is no raw
     ///   frame.
     /// - A JPEG file or a TIFF picture has none.
+    /// - A CR3 has raw data, and lists none.
     ///
     /// The first is the one [`read_raw_image`](Self::read_raw_image) decodes,
     /// and [`Metadata::raw_size`] is its size.
@@ -911,6 +930,93 @@ impl<R: Read + Seek> CameraFile<R> {
         }
     }
 
+    /// The boxes of a file built from boxes, as a Canon CR3 is, in the order of
+    /// the file. Each [`FileBox`] gives the boxes inside it. Empty for any other
+    /// file, such as a NEF or a JPEG.
+    ///
+    /// The boxes are read when the file is opened. The list has those of the
+    /// file itself and, inside each box that raw-files knows to hold boxes,
+    /// those that are there. [`FileBox::children`] says what ends a list early.
+    ///
+    /// Listing the boxes reads nothing from the file, so it never fails.
+    /// [`read_box`](Self::read_box) reads what is in one.
+    ///
+    /// # Examples
+    ///
+    /// Say how large each box of the file is:
+    ///
+    /// ```no_run
+    /// use raw_files::CameraFile;
+    ///
+    /// fn main() -> raw_files::Result<()> {
+    ///     let file = CameraFile::open("IMG_0001.CR3")?;
+    ///     for file_box in file.boxes() {
+    ///         let bytes = file_box.byte_range();
+    ///         println!("{}: {} bytes", file_box.box_type(), bytes.end - bytes.start);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    #[must_use]
+    pub fn boxes(&self) -> &[FileBox] {
+        &self.boxes
+    }
+
+    /// Reads the payload of `file_box`, exactly as the file stores it: the bytes
+    /// of its [`payload_range`](FileBox::payload_range).
+    ///
+    /// The box of a CR3 that holds the picture data, `mdat`, is longer than the
+    /// default cap. A program with the file in memory takes it by its range.
+    ///
+    /// # Errors
+    ///
+    /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if the payload is
+    ///   longer than [`Limits::max_box_bytes`] allows, at the payload's offset,
+    ///   before anything is allocated or read. It is also returned, whatever the
+    ///   limits, when this platform cannot hold the bytes in memory.
+    /// - [`Malformed`](crate::ErrorKind::Malformed) if the box does not lie
+    ///   inside this file. That happens when `file_box` came from another file,
+    ///   since a `FileBox` carries no tie to its file. A box of another file that
+    ///   does lie inside this one is read from this file.
+    /// - [`Io`](crate::ErrorKind::Io) if the reader fails.
+    ///
+    /// # Examples
+    ///
+    /// Print the version text of a CR3's format, from Canon's box inside `moov`:
+    ///
+    /// ```no_run
+    /// use raw_files::CameraFile;
+    /// use raw_files::box_types::{canon, extended, iso};
+    ///
+    /// fn main() -> raw_files::Result<()> {
+    ///     let file = CameraFile::open("IMG_0001.CR3")?;
+    ///     let movie = file.boxes().iter().find(|found| found.box_type() == iso::MOOV);
+    ///     let version = movie
+    ///         .and_then(|movie| {
+    ///             let mut inside = movie.children().iter();
+    ///             inside.find(|found| found.extended_type() == Some(extended::CANON))
+    ///         })
+    ///         .and_then(|canon_box| canon_box.child(canon::CNCV));
+    ///     if let Some(version) = version {
+    ///         println!("{}", String::from_utf8_lossy(&file.read_box(version)?));
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn read_box(&self, file_box: &FileBox) -> Result<Vec<u8>> {
+        let payload = file_box.payload_range();
+        let len = payload.end - payload.start;
+        if len > self.limits.max_box_bytes() {
+            return Err(Error::limit(
+                "the box is longer than max_box_bytes allows",
+                payload.start,
+            ));
+        }
+        let mut bytes = Vec::new();
+        self.source().read_into(payload.start, len, &mut bytes)?;
+        Ok(bytes)
+    }
+
     /// Returns the reader, giving up the handle.
     ///
     /// The reader's position is unspecified: seek before reading from it.
@@ -942,9 +1048,10 @@ impl<R: Read + Seek> CameraFile<R> {
     }
 }
 
-/// Shows the format, the previews, the metadata, the number of entries and
-/// the limits the file is read under. It never shows the reader, which need
-/// not be `Debug`, nor each entry, which would bury the rest.
+/// Shows the format, the previews, the metadata, the number of entries, the
+/// number of boxes at every depth and the limits the file is read under. It
+/// never shows the reader, which need not be `Debug`, nor each entry or box,
+/// which would bury the rest.
 impl<R> fmt::Debug for CameraFile<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CameraFile")
@@ -952,6 +1059,7 @@ impl<R> fmt::Debug for CameraFile<R> {
             .field("previews", &self.previews)
             .field("metadata", &self.metadata)
             .field("entries", &self.entries.len())
+            .field("boxes", &file_box::count(&self.boxes))
             .field("limits", &self.limits)
             .finish_non_exhaustive()
     }

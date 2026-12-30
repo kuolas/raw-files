@@ -13,9 +13,9 @@ page**, and nothing was read about how the compression works.
 The raw data has a compression of Canon's own. The published description calls it
 CRX. [2] **[S]** No standard describes it.
 
-raw-files will not decode it at first. Reading the raw data will give an
-`Unsupported` error that names the compression. The previews and the metadata do
-not depend on it. **[I]**
+raw-files does not decode it. Reading the raw data gives an `Unsupported` error
+that names the compression. The previews and the metadata do not depend on it.
+**[I]**
 
 Canon has two kinds of it: **[F]**
 

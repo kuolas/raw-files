@@ -8,7 +8,8 @@
 //! develop it into a picture. A few layouts are not decoded, such as Nikon's
 //! High Efficiency, Sony's ARW 6.0 and the lossy JPEG of some DNG files. Such a
 //! file still gives its previews and its metadata.
-//! [`CameraFile::read_raw_image`] lists the layouts it decodes. The
+//! [`CameraFile::read_raw_image`] lists the layouts it decodes. Of a Canon CR3
+//! raw-files gives the boxes it is built from, and no more. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
 //! [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md)
@@ -41,6 +42,9 @@
 //! | A MakerNote record a maker hides, deciphered | [`CameraFile::read_deciphered_value`] | [`Value`] |
 //! | A value's short form, to print | [`Value::display`] | [`ValueDisplay`] |
 //! | The directories left out, which could not be read | [`Entries::skipped_directories`] | [`SkippedDirectory`] |
+//! | The boxes of a CR3 file | [`CameraFile::boxes`] | [`FileBox`], with its [`BoxType`] |
+//! | The boxes inside one | [`FileBox::children`], or [`FileBox::child`] by a type of [`box_types`] | [`FileBox`] |
+//! | What is in one box | [`CameraFile::read_box`] | bytes |
 //!
 //! The metadata is read when the file is opened. Each of its values comes
 //! from one method of [`Metadata`]:
@@ -86,7 +90,7 @@
 //!   several values.
 //! - **A small value with one text form** prints it: a [`Size`], a
 //!   [`Point`], a [`Rectangle`], a [`CfaPattern`], a [`DateTime`], a
-//!   [`Directory`] and an [`IimKey`]. A [`Rational`] and a [`SignedRational`] print as the file stores them,
+//!   [`Directory`], a [`BoxType`] and an [`IimKey`]. A [`Rational`] and a [`SignedRational`] print as the file stores them,
 //!   such as `10/3200`. An exposure time prints as a person reads it, such
 //!   as `1/320 s`, through [`Rational::display_exposure_time`], and a
 //!   number of EV through `display_ev` on either fraction: with its sign,
@@ -177,8 +181,8 @@
 //! [`Mosaic::new`], [`LinearRaw::new`], [`Monochrome::new`] and
 //! [`YCbCr::new`] build the four kinds of raw image, and
 //! each converts into a [`RawImage`] with `From`. A [`BalancedMosaic`] comes
-//! only from [`Mosaic::balanced`], and an [`Entry`] and a [`RawFrame`] only from
-//! a file. [`Opcode::new`] takes the bytes of an opcode's parameters, and
+//! only from [`Mosaic::balanced`], and an [`Entry`], a [`RawFrame`] and a
+//! [`FileBox`] only from a file. [`Opcode::new`] takes the bytes of an opcode's parameters, and
 //! [`Opcode::parameters`] reads them. A
 //! constructor that refuses its arguments returns a [`ValueError`] that
 //! names the rule they broke.
@@ -523,7 +527,8 @@
 //!   bound.** [`Limits`] caps the number of directories, their entries and
 //!   their nesting. It also caps the size of a preview, of an entry's
 //!   value, of a decoded raw image and of a balanced mosaic, and the markers
-//!   a walk over a JPEG stream reads. For an XMP
+//!   a walk over a JPEG stream reads. For a file built from boxes, it caps how
+//!   many are listed, how deep they nest and the size of one that is read. For an XMP
 //!   packet, it caps how deep it nests and how many values it gives. For
 //!   an IPTC block, it caps how many datasets it holds. Its defaults suit
 //!   untrusted input.
@@ -547,6 +552,8 @@
 //!   whose frame header lies past the cap is left out, and a JPEG file whose
 //!   frame header does is of unknown format. A DNG's raw data whose frame
 //!   header does has no [`raw_compression`](CameraSettings::raw_compression).
+//!   The list of a file's boxes ends at its caps, and a box larger than allowed
+//!   fails its own [`CameraFile::read_box`].
 //! - **The format comes from the file's content, never from its name.** A
 //!   renamed file opens as what it is. A DNG opens as DNG even when its Make
 //!   names Nikon or Sony, and a TIFF picture opens as TIFF whatever its
@@ -579,8 +586,9 @@
 //!
 //! # Formats
 //!
-//! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and DNG,
-//! and [`Format`] says which files each includes. Any other file is refused
+//! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and DNG. It
+//! opens Canon CR3 too, and gives its boxes alone.
+//! [`Format`] says which files each includes. Any other file is refused
 //! with [`UnknownFormat`](ErrorKind::UnknownFormat). A
 //! TIFF of another form, such as an editor's bilevel or palette export,
 //! is refused too, but under a Nikon or a Sony Make it is still taken for
@@ -610,11 +618,14 @@ mod formats;
 mod containers;
 mod io;
 
-// The values. `datasets`, `namespaces` and `tags` are the public modules.
+// The values. `box_types`, `datasets`, `namespaces` and `tags` are the public
+// modules.
+pub mod box_types;
 pub mod datasets;
 mod datetime;
 mod entries;
 mod error;
+mod file_box;
 mod format;
 mod geometry;
 mod iim;
@@ -649,8 +660,12 @@ mod readme {}
 // `include`: without it, the unit tests do not compile from the packaged
 // crate.
 //
-// The stub JPEG and the JPEG file builder live with the integration tests
+// The CR3 builder, the stub JPEG and the JPEG file builder live with the integration tests
 // and are shared with the unit tests, as the TIFF fixture builder below is.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../tests/support/cr3.rs"]
+mod cr3_builder;
 #[cfg(test)]
 #[allow(dead_code)]
 #[path = "../tests/support/jpeg_builder.rs"]
@@ -690,6 +705,7 @@ pub use camera_file::CameraFile;
 pub use datetime::DateTime;
 pub use entries::{Directory, Entries, Entry, FieldType, SkippedDirectory, Value, ValueDisplay};
 pub use error::{Error, ErrorKind, Result};
+pub use file_box::{BoxType, FileBox};
 pub use format::Format;
 pub use geometry::{Point, Rectangle, Size};
 pub use iim::{Iim, IimDataset, IimKey};

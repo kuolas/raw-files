@@ -25,6 +25,7 @@ of it is a recommendation. **[I]**
 | A size of 0 inside another box | Treat it as damage. The standard allows it for the last box of the file alone |
 | A size of 0 on the file's last box | Read it to the end of the file |
 | A header cut off by the end of its parent | Check that 8 bytes are left before reading them. Then check 8 more for a 64-bit size, 16 more for a `uuid` box, or 24 for both |
+| A version of `stsd`, `dref`, `CDI1` or `HEVC` that [the notes do not have](container-and-previews.md#2-how-a-box-is-read) | List the box, and look for no boxes inside it. Another version may place them elsewhere |
 | Boxes nested without end | Cap the depth. The files need nine levels |
 | Millions of empty boxes, 8 bytes each | Cap the number of boxes. The files need 147 |
 | A second box of a kind that a file has once | Take the first, and never let the second replace half of it |
