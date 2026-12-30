@@ -131,7 +131,7 @@ prints every total first, then fails when:
 - something inside the folder cannot be listed;
 - the folder holds no file of a format raw-files reads;
 - a file does not open, has no preview, or cannot read its largest
-  preview or any of its previews of pixels, all of which are read. Five
+  preview or any of its previews of pixels, all of which are read. Six
   cases are counted, not failed:
   - a file named `.tif` or `.tiff` that raw-files refuses as a file of
     an unknown format, which is no TIFF picture: a raw file of another
@@ -150,9 +150,12 @@ prints every total first, then fails when:
     thumbnail of 8-bit pixels: one that does gives that thumbnail as its
     preview;
   - a DNG with no preview;
+  - a CR3, none of which gives a preview;
 - a file's largest preview is not a whole JPEG, or one of its previews
   of pixels is not exactly its width times its height times 3 bytes. Other
   data after a DNG's JPEG is counted, not failed;
+- a box of a CR3 cannot be read. One longer than the default cap on a box is
+  counted, not failed, as its `mdat` is;
 - a value of a file's entries cannot be read. One longer than the default
   cap on a value is counted, not failed;
 - a raw image is not of the raw size the metadata gives, or its crop not
