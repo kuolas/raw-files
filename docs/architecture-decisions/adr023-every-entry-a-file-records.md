@@ -9,7 +9,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-03
-- Revision: 7, 2026-12-29
+- Revision: 8, 2026-12-30
 - Issue: #50; the names of the SubIFDs tag and of field type 13 #90;
   the directories left out #92; the short-header Nikon MakerNote #42;
   the MakerNote of a converted DNG and the 64-bit field types #395;
@@ -213,9 +213,11 @@ handle, with each value read only when it is asked for.
   `TimedExif(7)`, `TimedMakerNote(8)`. The number leads a reader to the record,
   as a tag leads to a MakerNote's own IFD. An entry of the first kind has Exif's
   names.
-  - The track's first sample is read when the file is opened, up to a cap.
-  - Where a type repeats, its first directory is listed, since the list has
-    each directory once. No measured file repeats one.
+  - The track's first sample is read when the file is opened, up to
+    `Limits::max_value_bytes`.
+  - Where a type repeats, its first directory keeps the name, since the list has
+    each directory once. A second one does not stand in for a damaged first. No
+    measured file repeats one.
 - **A CR3's directories are listed in the order other files have**: IFD0, Exif,
   GPS, the MakerNote, and then the timed ones. The boxes have the MakerNote
   before the GPS directory.
@@ -405,10 +407,12 @@ Rejected:
   allow 1,000 entries in each directory, and 256 directories in the
   tree walked from IFD0; the few read beside that tree, such as the
   MakerNote, its own IFDs, SR2Private and the Multi-Picture index, add
-  at most 1,000 entries each. The directories of a CR3's timed metadata can be
-  more than a few in a hostile file, so `Limits::max_ifds` caps them too. Those
-  past it are not listed, and the file still opens.
-- Opening a CR3 reads a second place, which can lie far from the first.
+  at most 1,000 entries each. A CR3 has at most ten directories: the four of its
+  boxes, and two for each of the three types of record. `Limits::max_ifds` counts
+  them all. Those past it are not listed, and the file still opens.
+- Opening a CR3 reads a second place, which can lie far from the first. It takes one
+  to three blocks of 64 KiB more. It is read last, after everything that needs
+  the blocks read before it.
 - A value is read from the file each time it is asked for; a caller
   that reads one often keeps its own copy.
 - A damaged entry is invisible but for its directory's count, so a

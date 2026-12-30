@@ -244,8 +244,9 @@ impl Limits {
     /// How many IFDs, the directories of a TIFF-based file, are visited
     /// per file at most.
     ///
-    /// A CR3 with more directories still opens. It lists the first ones, in the
-    /// order of [`Entries::directories`](crate::Entries::directories).
+    /// A CR3 with more directories still opens. Those of its boxes count first, and
+    /// then those of its timed metadata. It lists the first ones, in the order of
+    /// [`Entries::directories`](crate::Entries::directories).
     #[must_use]
     pub fn max_ifds(&self) -> u32 {
         self.max_ifds
@@ -346,6 +347,10 @@ impl Limits {
     /// [`OpcodeList::missing_opcodes`](crate::OpcodeList::missing_opcodes) says
     /// how many opcodes a longer one loses. Under a cap below four bytes no list is
     /// given. The opcodes of a list can take a few times the cap in memory.
+    ///
+    /// The timed metadata of a CR3 is walked up to the cap. The directories of a
+    /// record that goes past it are not listed, nor are those of the records after
+    /// it. The longest measured has 122,528 bytes.
     ///
     /// A tag that names one number or fraction, such as the ISO or the
     /// exposure time, is never refused for its length: raw-files reads its

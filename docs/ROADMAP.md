@@ -86,7 +86,8 @@ raw-files gives these steps of it:
    each entry of the TIFF directories raw-files walks, as the file
    records it
    ([ADR023](architecture-decisions/adr023-every-entry-a-file-records.md)).
-   A `Directory` names each directory walked. An entry's tag comes with
+   A `Directory` names each directory walked, those in the timed metadata of a
+   Canon CR3 included. An entry's tag comes with
    the name a published specification gives it, where one does
    ([the tag names](formats/tag-names.md)). A MakerNote record that a
    maker enciphers or encrypts is read deciphered by

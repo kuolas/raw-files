@@ -102,6 +102,7 @@ box_types! {
         b"CMT4" CMT4 "`CMT4`, a TIFF structure with what a TIFF file keeps in the GPS IFD.",
         b"CNCV" CNCV "`CNCV`, a text that names the format and its version.",
         b"CRAW" CRAW "`CRAW`, inside `stsd`, how one picture is coded.",
+        b"CTMD" CTMD "`CTMD`, inside `stsd`, how the timed metadata is stored: as records.",
         b"HEVC" HEVC "`HEVC`, inside `CRAW`, what decodes a full-size picture stored as HEVC.",
         b"JPEG" JPEG "`JPEG`, inside `CRAW`, which says that a full-size picture is a JPEG.",
         b"PRVW" PRVW "`PRVW`, the preview: a JPEG, or boxes where the picture is HEVC.",

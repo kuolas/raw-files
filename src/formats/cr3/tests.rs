@@ -171,21 +171,27 @@ fn parsed_under(boxes: &[BoxBuilder], limits: &Limits) -> Parsed {
     parse(&mut src, &read, limits).unwrap()
 }
 
-const ALL_FOUR: [Directory; 4] = [
+/// The directories of the small CR3: those of the four boxes, then those of the
+/// timed metadata.
+const ALL: [Directory; 8] = [
     Directory::Ifd(0),
     Directory::Exif,
     Directory::Gps,
     Directory::MakerNote,
+    Directory::TimedExif(7),
+    Directory::TimedMakerNote(7),
+    Directory::TimedMakerNote(8),
+    Directory::TimedMakerNote(9),
 ];
 
 /// Under a lower cap the first directories stay, and the previews all do.
 #[test]
-fn the_cap_on_directories_holds_for_the_four() {
-    for cap in 0..=5 {
+fn the_cap_on_directories_holds_for_every_one() {
+    for cap in 0..=9 {
         let limits = Limits::default().with_max_ifds(cap);
         let parsed = parsed_under(&cr3(), &limits);
-        let listed = usize::try_from(cap).unwrap().min(4);
-        assert_eq!(parsed.entries.directories(), &ALL_FOUR[..listed], "{cap}");
+        let listed = usize::try_from(cap).unwrap().min(ALL.len());
+        assert_eq!(parsed.entries.directories(), &ALL[..listed], "{cap}");
         assert_eq!(parsed.previews.len(), 3);
     }
     // One that cannot be read counts as well.
@@ -194,15 +200,23 @@ fn the_cap_on_directories_holds_for_the_four() {
     canon.child_mut(b"CMT1").before[0] = b'X';
     let parsed = parsed_under(&boxes, &Limits::default().with_max_ifds(2));
     assert_eq!(parsed.entries.directories(), [Directory::Exif]);
+    let parsed = parsed_under(&boxes, &Limits::default().with_max_ifds(5));
+    assert_eq!(parsed.entries.directories(), &ALL[1..5]);
 }
 
 /// A cap that one directory crosses costs that one, IFD0 included, and is no
 /// error: nothing about the format is told by it.
 #[test]
 fn a_directory_past_the_cap_on_entries_costs_itself_alone() {
-    // Exif has eight entries, IFD0 and the MakerNote three, and GPS one.
-    let all_but_exif = [Directory::Ifd(0), Directory::Gps, Directory::MakerNote];
-    for (cap, left) in [(3, &all_but_exif[..]), (2, &[Directory::Gps])] {
+    // Exif has eight entries, IFD0 and the MakerNote three, and GPS one. Of the timed
+    // ones, the Exif directory has one, that of type 7 two, and the others three.
+    let all_but_exif: Vec<_> = ALL.into_iter().filter(|&d| d != Directory::Exif).collect();
+    let small = [
+        Directory::Gps,
+        Directory::TimedExif(7),
+        Directory::TimedMakerNote(7),
+    ];
+    for (cap, left) in [(3, &all_but_exif[..]), (2, &small)] {
         let limits = Limits::default().with_max_ifd_entries(cap);
         let parsed = parsed_under(&cr3(), &limits);
         assert_eq!(parsed.entries.directories(), left);
@@ -239,7 +253,7 @@ fn a_reader_that_fails_at_a_directory_is_an_error() {
         let mut whole = Source::new(Cursor::new(bytes.clone())).unwrap();
         let read = boxes::walk(&mut whole, BRANDS, &limits).unwrap().unwrap();
         let parsed = parse(&mut whole, &read, &limits).unwrap();
-        assert_eq!(parsed.entries.directories(), ALL_FOUR);
+        assert_eq!(parsed.entries.directories(), &ALL[..4]);
 
         // Only `CMT1` is left, so nothing else can fail.
         let mut alone = canon_box(&read.list).unwrap().clone();
