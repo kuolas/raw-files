@@ -10,7 +10,7 @@
 //! the IIM blocks into `fuzz/seeds/iim/` and the lists of Photoshop's
 //! image resources into `fuzz/seeds/photoshop/`.
 //!
-//! A fuzzer reaches the Nikon or Sony reader only by building a layout that
+//! A fuzzer reaches the Nikon, Sony or Canon reader only by building a layout that
 //! the format detection accepts, which it does by luck. Likewise, it builds
 //! an Exif segment that holds a TIFF structure, an MPF segment that holds
 //! an index, or a maker's MakerNote only by luck. So each target starts
@@ -31,7 +31,9 @@
 //!   three NEF files and frames 4, 42 and 49 of the D600 session; for
 //!   `jpeg_segments`, the Z 9's four JPEG files and frame 4's JPEG.
 //!
-//! The `boxes` target starts from the small CR3 files of `tests/support/cr3.rs`.
+//! The `boxes` target starts from the small CR3 files of `tests/support/cr3.rs`, and
+//! from one with a Canon MakerNote. That one, a JPEG and two DNG files with such a
+//! MakerNote are of `tests/support/canon_files.rs`.
 //!
 //! The `raw_image` target starts from the raw files of
 //! `tests/support/built_raw.rs` and `tests/support/raw_dng.rs`, one for each
@@ -50,7 +52,7 @@
 //! [`lossless_jpeg_seeds`], [`opcode_list_seeds`],
 //! [`xmp_seeds`], [`iim_seeds`] and [`photoshop_seeds`] list them. The `open` target
 //! takes the `jpeg_segments` and the `boxes` seeds too, as JPEG and CR3 files are
-//! something it must open, and reaches the Nikon and Sony MakerNote readers through
+//! something it must open, and reaches the Nikon, Sony and Canon MakerNote readers through
 //! them.
 //!
 //! The fixtures live in `tests/`, outside the library, so this test writes
@@ -76,6 +78,8 @@ use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
 };
 use support::built_raw::{MadeBy, RawFile, words};
+use support::canon::{older, rf};
+use support::canon_files;
 use support::cr3::{self, SizeForm};
 use support::dng::{converted_file, dng_file, dng_file_in};
 use support::fixtures::{
@@ -171,6 +175,16 @@ fn open_seeds() -> Vec<(String, Vec<u8>)> {
         "tiff-picture-nikon.tif".to_owned(),
         nikon_tiff(TIFF_SEED_PICTURE).0,
     ));
+    // A Canon MakerNote under Exif's tag and in the private data. Canon writes its
+    // files in one byte order.
+    seeds.push((
+        "canon-merged.dng".to_owned(),
+        canon_files::merged_dng(older),
+    ));
+    seeds.push((
+        "canon-converted.dng".to_owned(),
+        canon_files::converted_dng(rf),
+    ));
     // Real files, so in one byte order only, and under the names they are
     // committed by.
     for name in [Z9_DX, Z9_1X1, Z9_PINPOINT] {
@@ -223,6 +237,7 @@ fn jpeg_segments_seeds() -> Vec<(String, Vec<u8>)> {
         }),
         ("sony-a100", "jpg", |order| a100_jpeg(order).built.bytes),
     ]);
+    seeds.push(("canon.jpg".to_owned(), canon_files::jpeg(older)));
     seeds.push(("plain.jpg".to_owned(), plain_jpeg().bytes));
     seeds.push(("padded.jpg".to_owned(), padded_jpeg().bytes));
     seeds.push(("photoshop-split.jpg".to_owned(), photoshop_split_jpeg()));
@@ -939,13 +954,15 @@ fn boxes_seeds() -> Vec<(String, Vec<u8>)> {
     let mut sizes = cr3::cr3();
     cr3::first_mut(&mut sizes, b"mdat").size = SizeForm::Stated32(0);
     cr3::first_mut(&mut sizes, b"moov").child_mut(b"trak").size = SizeForm::Stated64(1 << 40);
-    [
+    let mut seeds: Vec<(String, Vec<u8>)> = [
         ("jpeg.cr3", cr3::cr3()),
         ("hevc.cr3", cr3::hevc_cr3()),
         ("sizes.cr3", sizes),
     ]
     .map(|(name, boxes)| (name.to_owned(), cr3::file(&boxes)))
-    .into()
+    .into();
+    seeds.push(("makernote.cr3".to_owned(), canon_files::cr3(rf)));
+    seeds
 }
 
 /// The XMP packets as starting inputs for the `xmp` target: each file

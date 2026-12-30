@@ -472,6 +472,13 @@ pub(crate) fn fuzz_menu_block(data: &[u8]) {
     nikon::fuzz_menu_block(data);
 }
 
+/// Reads `data` as the fuzz target of Canon's MakerNote does: as a directory
+/// of Canon's tags ([`canon::fuzz`]).
+#[cfg(any(test, fuzzing))]
+pub(crate) fn fuzz_canon_makernote(data: &[u8]) -> Option<Metadata> {
+    canon::fuzz(data)
+}
+
 /// A MakerNote's block: where its bytes lie in the file, where its offsets
 /// count from, and what led to it.
 ///

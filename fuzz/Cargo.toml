@@ -94,6 +94,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "canon_makernote"
+path = "fuzz_targets/canon_makernote.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "menu_block"
 path = "fuzz_targets/menu_block.rs"
 test = false

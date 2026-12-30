@@ -1016,6 +1016,18 @@ pub fn menu_settings(data: &[u8]) {
     crate::formats::fuzz_menu_settings(data);
 }
 
+/// Reads `data` as a directory of Canon's MakerNote with its values, as a CR3 holds
+/// them after a header of 8 bytes (`formats::makernote::canon::fuzz`). Then it asks
+/// the metadata for everything it gives.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory.
+pub fn canon_makernote(data: &[u8]) {
+    if let Some(metadata) = crate::formats::fuzz_canon_makernote(data) {
+        read_metadata(&metadata);
+    }
+}
+
 /// Reads `data` as a Z body's decrypted menu block: its first byte picks
 /// the layout and which plain values the file records, the next seven
 /// give them, and the rest is the block
