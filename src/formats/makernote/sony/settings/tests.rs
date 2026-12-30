@@ -1354,12 +1354,14 @@ fn creative_style(
     name: Option<&str>,
     [contrast, saturation, sharpness]: [Option<i32>; 3],
 ) -> Option<PictureStyle> {
-    Some(PictureStyle::CreativeStyle(CreativeStyle {
-        name: name.map(Into::into),
-        contrast,
-        saturation,
-        sharpness,
-    }))
+    Some(PictureStyle::Sony(SonyPictureStyle::CreativeStyle(
+        CreativeStyle {
+            name: name.map(Into::into),
+            contrast,
+            saturation,
+            sharpness,
+        },
+    )))
 }
 
 #[test]
@@ -1482,12 +1484,14 @@ fn any_of_a_looks_further_values_makes_it_a_creative_look() {
             });
             assert_eq!(
                 settings.picture_style,
-                Some(PictureStyle::CreativeLook(CreativeLook {
-                    name: Some("Standard".into()),
-                    contrast: Some(0),
-                    saturation: Some(-3),
-                    sharpness: Some(4),
-                })),
+                Some(PictureStyle::Sony(SonyPictureStyle::CreativeLook(
+                    CreativeLook {
+                        name: Some("Standard".into()),
+                        contrast: Some(0),
+                        saturation: Some(-3),
+                        sharpness: Some(4),
+                    }
+                ))),
                 "{order:?}, {tag:#06x}"
             );
         }
@@ -1581,7 +1585,7 @@ fn each_d_range_optimizer_code_gives_its_step_in_a_raw_file_and_a_jpeg() {
                 });
                 assert_eq!(
                     settings.dynamic_range_optimization,
-                    step.map(DynamicRangeOptimization::DRangeOptimizer),
+                    step.map(DynamicRangeOptimization::Sony),
                     "{order:?}, {picture:?}, {code}"
                 );
             }
@@ -1668,7 +1672,7 @@ fn each_auto_hdr_code_gives_its_setting_in_a_raw_file_and_a_jpeg() {
                     });
                     assert_eq!(
                         settings.high_dynamic_range,
-                        expected.map(HighDynamicRange::AutoHdr),
+                        expected.map(HighDynamicRange::Sony),
                         "{order:?}, {picture:?}, {code:#x}, {second}"
                     );
                 }
@@ -1687,7 +1691,7 @@ fn auto_hdr_is_the_first_number_as_stored_in_either_byte_order() {
         });
         assert_eq!(
             off.high_dynamic_range,
-            Some(HighDynamicRange::AutoHdr(AutoHdr::off())),
+            Some(HighDynamicRange::Sony(AutoHdr::off())),
             "{order:?}"
         );
         let on = settings_of(order, |builder, ifd| {
@@ -1695,7 +1699,7 @@ fn auto_hdr_is_the_first_number_as_stored_in_either_byte_order() {
         });
         assert_eq!(
             on.high_dynamic_range,
-            half_steps(2).map(HighDynamicRange::AutoHdr),
+            half_steps(2).map(HighDynamicRange::Sony),
             "{order:?}"
         );
     }
@@ -1913,11 +1917,7 @@ fn each_lens_compensation_code_gives_its_value_in_a_raw_file_and_a_jpeg() {
                         shading.chromatic_aberration_compensation,
                         shading.distortion_correction
                     ),
-                    (
-                        expected.map(VignettingCorrection::ShadingCompensation),
-                        None,
-                        None
-                    ),
+                    (expected.map(VignettingCorrection::Sony), None, None),
                     "{order:?}, {picture:?}, shading {code}"
                 );
                 let chromatic = picture_settings_of(order, picture, |builder, ifd| {
@@ -1941,11 +1941,7 @@ fn each_lens_compensation_code_gives_its_value_in_a_raw_file_and_a_jpeg() {
                         distortion.chromatic_aberration_compensation,
                         distortion.distortion_correction
                     ),
-                    (
-                        None,
-                        None,
-                        expected.map(DistortionCorrection::DistortionCompensation)
-                    ),
+                    (None, None, expected.map(DistortionCorrection::Sony)),
                     "{order:?}, {picture:?}, distortion {code}"
                 );
             }
@@ -2040,7 +2036,7 @@ fn each_scene_mode_code_gives_its_scene_in_a_raw_file_and_a_jpeg() {
                 });
                 assert_eq!(
                     settings.scene,
-                    expected.map(Scene::SceneSelection),
+                    expected.map(Scene::Sony),
                     "{order:?}, {picture:?}, {code}"
                 );
             }

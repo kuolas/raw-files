@@ -65,21 +65,19 @@ fn full_settings() -> CameraSettings {
         scene_capture_type: Some(SceneCaptureType::Portrait),
         custom_rendered: Some(true),
         gain_control: Some(GainControl::HighGainUp),
-        picture_style: Some(PictureStyle::PictureControl(full_control())),
-        dynamic_range_optimization: Some(DynamicRangeOptimization::ActiveDLighting(
-            ActiveDLighting::High,
-        )),
-        high_dynamic_range: Some(HighDynamicRange::Hdr(full_hdr())),
+        picture_style: Some(PictureStyle::Nikon(full_control())),
+        dynamic_range_optimization: Some(DynamicRangeOptimization::Nikon(ActiveDLighting::High)),
+        high_dynamic_range: Some(HighDynamicRange::Nikon(full_hdr())),
         high_iso_noise_reduction: Some(HighIsoNoiseReduction::MediumHigh),
         long_exposure_noise_reduction: Some(true),
         multi_frame_noise_reduction: Some(false),
-        vignetting_correction: Some(VignettingCorrection::VignetteControl(VignetteControl::Low)),
-        distortion_correction: Some(DistortionCorrection::AutoDistortionControl(
+        vignetting_correction: Some(VignettingCorrection::Nikon(VignetteControl::Low)),
+        distortion_correction: Some(DistortionCorrection::Nikon(
             AutoDistortionControl::OnUnderwater,
         )),
         chromatic_aberration_compensation: Some(LensCompensation::Auto),
         diffraction_compensation: Some(true),
-        scene: Some(Scene::SceneMode("AUTO(FLASH OFF)".to_owned())),
+        scene: Some(Scene::Nikon("AUTO(FLASH OFF)".to_owned())),
     }
 }
 
@@ -203,17 +201,15 @@ fn getters_return_what_was_set() {
     assert_eq!(settings.gain_control(), Some(GainControl::HighGainUp));
     assert_eq!(
         settings.picture_style(),
-        Some(&PictureStyle::PictureControl(full_control()))
+        Some(&PictureStyle::Nikon(full_control()))
     );
     assert_eq!(
         settings.dynamic_range_optimization(),
-        Some(DynamicRangeOptimization::ActiveDLighting(
-            ActiveDLighting::High
-        ))
+        Some(DynamicRangeOptimization::Nikon(ActiveDLighting::High))
     );
     assert_eq!(
         settings.high_dynamic_range(),
-        Some(HighDynamicRange::Hdr(full_hdr()))
+        Some(HighDynamicRange::Nikon(full_hdr()))
     );
     assert_eq!(
         settings.high_iso_noise_reduction(),
@@ -223,11 +219,11 @@ fn getters_return_what_was_set() {
     assert_eq!(settings.multi_frame_noise_reduction(), Some(false));
     assert_eq!(
         settings.vignetting_correction(),
-        Some(VignettingCorrection::VignetteControl(VignetteControl::Low))
+        Some(VignettingCorrection::Nikon(VignetteControl::Low))
     );
     assert_eq!(
         settings.distortion_correction(),
-        Some(DistortionCorrection::AutoDistortionControl(
+        Some(DistortionCorrection::Nikon(
             AutoDistortionControl::OnUnderwater
         ))
     );
@@ -238,7 +234,7 @@ fn getters_return_what_was_set() {
     assert_eq!(settings.diffraction_compensation(), Some(true));
     assert_eq!(
         settings.scene(),
-        Some(&Scene::SceneMode("AUTO(FLASH OFF)".to_owned()))
+        Some(&Scene::Nikon("AUTO(FLASH OFF)".to_owned()))
     );
 }
 
@@ -486,7 +482,7 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                     .clone()
                     .with_picture_style(PictureControl::default().into()),
                 CameraSettings {
-                    picture_style: Some(PictureStyle::PictureControl(PictureControl::default())),
+                    picture_style: Some(PictureStyle::Nikon(PictureControl::default())),
                     ..start.clone()
                 },
             ),
@@ -495,7 +491,7 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                     .clone()
                     .with_dynamic_range_optimization(ActiveDLighting::Off.into()),
                 CameraSettings {
-                    dynamic_range_optimization: Some(DynamicRangeOptimization::ActiveDLighting(
+                    dynamic_range_optimization: Some(DynamicRangeOptimization::Nikon(
                         ActiveDLighting::Off,
                     )),
                     ..start.clone()
@@ -504,7 +500,7 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
             (
                 start.clone().with_high_dynamic_range(Hdr::off().into()),
                 CameraSettings {
-                    high_dynamic_range: Some(HighDynamicRange::Hdr(Hdr::off())),
+                    high_dynamic_range: Some(HighDynamicRange::Nikon(Hdr::off())),
                     ..start.clone()
                 },
             ),
@@ -536,9 +532,7 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                     .clone()
                     .with_vignetting_correction(VignetteControl::High.into()),
                 CameraSettings {
-                    vignetting_correction: Some(VignettingCorrection::VignetteControl(
-                        VignetteControl::High,
-                    )),
+                    vignetting_correction: Some(VignettingCorrection::Nikon(VignetteControl::High)),
                     ..start.clone()
                 },
             ),
@@ -547,7 +541,7 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
                     .clone()
                     .with_distortion_correction(AutoDistortionControl::Off.into()),
                 CameraSettings {
-                    distortion_correction: Some(DistortionCorrection::AutoDistortionControl(
+                    distortion_correction: Some(DistortionCorrection::Nikon(
                         AutoDistortionControl::Off,
                     )),
                     ..start.clone()
@@ -572,9 +566,9 @@ fn each_settings_builder_sets_its_own_value_and_no_other() {
             (
                 start
                     .clone()
-                    .with_scene(Scene::SceneMode("PORTRAIT".to_owned())),
+                    .with_scene(Scene::Nikon("PORTRAIT".to_owned())),
                 CameraSettings {
-                    scene: Some(Scene::SceneMode("PORTRAIT".to_owned())),
+                    scene: Some(Scene::Nikon("PORTRAIT".to_owned())),
                     ..start.clone()
                 },
             ),
@@ -673,7 +667,7 @@ fn every_builder_in_a_chain_equals_the_value_built_field_by_field() {
         ))
         .with_chromatic_aberration_compensation(LensCompensation::Auto)
         .with_diffraction_compensation(true)
-        .with_scene(Scene::SceneMode("AUTO(FLASH OFF)".to_owned()));
+        .with_scene(Scene::Nikon("AUTO(FLASH OFF)".to_owned()));
     assert_eq!(settings, full_settings());
 }
 
@@ -719,7 +713,7 @@ fn a_later_value_replaces_an_earlier_one() {
         .with_distortion_correction(AutoDistortionControl::On.into())
         .with_chromatic_aberration_compensation(LensCompensation::Off)
         .with_diffraction_compensation(false)
-        .with_scene(Scene::SceneMode("SPORT".to_owned()));
+        .with_scene(Scene::Nikon("SPORT".to_owned()));
     // Every value of `earlier` differs from the full record's, so each
     // builder below has one to replace.
     let full = full_settings();

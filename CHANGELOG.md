@@ -51,9 +51,44 @@ does. An entry that can break a caller opens with **Breaking:**.
   program that chooses files by their extension passed over them. They give
   their metadata and their entries. No measured one holds a preview, and their
   raw data is not decoded.
+- `SonyPictureStyle` holds Sony's `CreativeStyle` or its `CreativeLook`, and is
+  what `PictureStyle::Sony` holds. It has a `setting_name()` and a `name()`, and
+  each of the two converts into it with `From`.
 
 ### Changed
 
+- **Breaking:** A camera setting that holds either maker's value names its
+  variants for the makers, `Nikon` and `Sony`
+  ([#420](https://github.com/kuolas/raw-files/issues/420)). Each variant was named
+  for the maker's setting. Canon calls some of its settings by the names of these
+  enums, such as Picture Style, so its variants could not follow that rule. The
+  types the variants hold stay, except for Sony's picture style:
+
+  | Enum | 0.13.0 | Now |
+  |---|---|---|
+  | `PictureStyle` | `PictureControl(…)` | `Nikon(…)` |
+  | `PictureStyle` | `CreativeStyle(…)` | `Sony(SonyPictureStyle::CreativeStyle(…))` |
+  | `PictureStyle` | `CreativeLook(…)` | `Sony(SonyPictureStyle::CreativeLook(…))` |
+  | `DynamicRangeOptimization` | `ActiveDLighting(…)` | `Nikon(…)` |
+  | `DynamicRangeOptimization` | `DRangeOptimizer(…)` | `Sony(…)` |
+  | `HighDynamicRange` | `Hdr(…)` | `Nikon(…)` |
+  | `HighDynamicRange` | `AutoHdr(…)` | `Sony(…)` |
+  | `VignettingCorrection` | `VignetteControl(…)` | `Nikon(…)` |
+  | `VignettingCorrection` | `ShadingCompensation(…)` | `Sony(…)` |
+  | `DistortionCorrection` | `AutoDistortionControl(…)` | `Nikon(…)` |
+  | `DistortionCorrection` | `DistortionCompensation(…)` | `Sony(…)` |
+  | `Scene` | `SceneMode(…)` | `Nikon(…)` |
+  | `Scene` | `SceneSelection(…)` | `Sony(…)` |
+
+  ```rust
+  // 0.13.0
+  if let PictureStyle::PictureControl(control) = style {}
+  // Now
+  if let PictureStyle::Nikon(control) = style {}
+  ```
+
+  The texts of `setting_name()` and `name()` are the same, such as "Picture
+  Control", and so is every conversion with `From`. `Debug` writes the new names.
 - The error of a file that is no camera file says that it starts as no TIFF, JPEG
   or CR3 file does. A movie or a picture built from boxes, such as an MP4, has an
   error text of its own. The kind of both is `UnknownFormat`, as before.

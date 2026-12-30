@@ -196,19 +196,19 @@ fn a_picture_style_gives_its_makers_word_and_its_name() {
     let cases = [
         (
             PictureStyle::from(full_control()),
-            PictureStyle::PictureControl(full_control()),
+            PictureStyle::Nikon(full_control()),
             "Picture Control",
             "VIVID-KR",
         ),
         (
             PictureStyle::from(full_creative_style()),
-            PictureStyle::CreativeStyle(full_creative_style()),
+            PictureStyle::Sony(SonyPictureStyle::CreativeStyle(full_creative_style())),
             "Creative Style",
             "Vivid",
         ),
         (
             PictureStyle::from(full_creative_look()),
-            PictureStyle::CreativeLook(full_creative_look()),
+            PictureStyle::Sony(SonyPictureStyle::CreativeLook(full_creative_look())),
             "Creative Look",
             "Standard",
         ),
@@ -222,6 +222,40 @@ fn a_picture_style_gives_its_makers_word_and_its_name() {
         PictureStyle::from(PictureControl::default()),
         PictureStyle::from(CreativeStyle::default()),
         PictureStyle::from(CreativeLook::default()),
+    ] {
+        assert_eq!(unnamed.name(), None, "{unnamed:?}");
+    }
+}
+
+#[test]
+fn sonys_picture_style_gives_its_word_and_its_name() {
+    let cases = [
+        (
+            SonyPictureStyle::from(full_creative_style()),
+            SonyPictureStyle::CreativeStyle(full_creative_style()),
+            "Creative Style",
+            "Vivid",
+        ),
+        (
+            SonyPictureStyle::from(full_creative_look()),
+            SonyPictureStyle::CreativeLook(full_creative_look()),
+            "Creative Look",
+            "Standard",
+        ),
+    ];
+    for (style, variant, setting, name) in cases {
+        assert_eq!(style, variant);
+        assert_eq!(style.setting_name(), setting);
+        assert_eq!(style.name(), Some(name));
+        assert_eq!(
+            PictureStyle::from(style.clone()),
+            PictureStyle::Sony(style),
+            "{setting}"
+        );
+    }
+    for unnamed in [
+        SonyPictureStyle::from(CreativeStyle::default()),
+        SonyPictureStyle::from(CreativeLook::default()),
     ] {
         assert_eq!(unnamed.name(), None, "{unnamed:?}");
     }

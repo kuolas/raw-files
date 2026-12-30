@@ -9,17 +9,16 @@
 
 use std::fmt;
 
-/// How the camera optimized the picture's dynamic range, under its
-/// maker's own name: the variant says which maker's setting it is, and
-/// holds that setting's own type.
+/// How the camera optimized the picture's dynamic range: the variant
+/// names the maker, and holds that maker's own type.
 ///
 /// The setting keeps detail in a picture's highlights and shadows. Each
 /// maker names it and cuts its steps in its own way, so each keeps its own
 /// type:
 ///
-/// - [`ActiveDLighting`](Self::ActiveDLighting), Nikon's Active
+/// - [`Nikon`](Self::Nikon) holds an [`ActiveDLighting`], Nikon's Active
 ///   D-Lighting;
-/// - [`DRangeOptimizer`](Self::DRangeOptimizer), Sony's D-Range
+/// - [`Sony`](Self::Sony) holds a [`DRangeOptimizer`], Sony's D-Range
 ///   Optimizer.
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
@@ -47,8 +46,8 @@ use std::fmt;
 /// for optimization in [nikon, sony] {
 ///     println!("{}: {}", optimization.setting_name(), optimization.name());
 ///     let chosen_by_the_camera = match optimization {
-///         DynamicRangeOptimization::ActiveDLighting(step) => step == ActiveDLighting::Auto,
-///         DynamicRangeOptimization::DRangeOptimizer(step) => step == DRangeOptimizer::Auto,
+///         DynamicRangeOptimization::Nikon(step) => step == ActiveDLighting::Auto,
+///         DynamicRangeOptimization::Sony(step) => step == DRangeOptimizer::Auto,
 ///         _ => false,
 ///     };
 ///     println!("chosen by the camera: {chosen_by_the_camera}");
@@ -62,9 +61,9 @@ use std::fmt;
 #[non_exhaustive]
 pub enum DynamicRangeOptimization {
     /// Nikon's Active D-Lighting.
-    ActiveDLighting(ActiveDLighting),
+    Nikon(ActiveDLighting),
     /// Sony's D-Range Optimizer.
-    DRangeOptimizer(DRangeOptimizer),
+    Sony(DRangeOptimizer),
 }
 
 impl DynamicRangeOptimization {
@@ -73,8 +72,8 @@ impl DynamicRangeOptimization {
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
-            DynamicRangeOptimization::ActiveDLighting(_) => "Active D-Lighting",
-            DynamicRangeOptimization::DRangeOptimizer(_) => "D-Range Optimizer",
+            DynamicRangeOptimization::Nikon(_) => "Active D-Lighting",
+            DynamicRangeOptimization::Sony(_) => "D-Range Optimizer",
         }
     }
 
@@ -84,18 +83,17 @@ impl DynamicRangeOptimization {
     #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
-            DynamicRangeOptimization::ActiveDLighting(step) => step.name(),
-            DynamicRangeOptimization::DRangeOptimizer(step) => step.name(),
+            DynamicRangeOptimization::Nikon(step) => step.name(),
+            DynamicRangeOptimization::Sony(step) => step.name(),
         }
     }
 }
 
 impl From<ActiveDLighting> for DynamicRangeOptimization {
     /// The Active D-Lighting step as a dynamic range optimization, its
-    /// [`ActiveDLighting`](DynamicRangeOptimization::ActiveDLighting)
-    /// variant.
+    /// [`Nikon`](DynamicRangeOptimization::Nikon) variant.
     fn from(step: ActiveDLighting) -> Self {
-        DynamicRangeOptimization::ActiveDLighting(step)
+        DynamicRangeOptimization::Nikon(step)
     }
 }
 
@@ -182,10 +180,9 @@ impl fmt::Display for ActiveDLighting {
 
 impl From<DRangeOptimizer> for DynamicRangeOptimization {
     /// The D-Range Optimizer's step as a dynamic range optimization, its
-    /// [`DRangeOptimizer`](DynamicRangeOptimization::DRangeOptimizer)
-    /// variant.
+    /// [`Sony`](DynamicRangeOptimization::Sony) variant.
     fn from(step: DRangeOptimizer) -> Self {
-        DynamicRangeOptimization::DRangeOptimizer(step)
+        DynamicRangeOptimization::Sony(step)
     }
 }
 

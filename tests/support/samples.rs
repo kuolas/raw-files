@@ -37,7 +37,7 @@ use raw_files::{
     MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Mosaic, Orientation, PictureControlValue,
     PictureStyle, Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImage,
     RawImageSize, Rectangle, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
-    Sharpness, Shutter, SignedRational, Size, StabilizationMode, VignetteControl,
+    Sharpness, Shutter, SignedRational, Size, SonyPictureStyle, StabilizationMode, VignetteControl,
     VignettingCorrection, WhiteBalanceMode,
 };
 
@@ -1204,25 +1204,25 @@ pub const AUTO_HDR_OFF: Option<SampleHighDynamicRange> = Some(SampleHighDynamicR
 /// Nikon's Active D-Lighting step `step` as the dynamic range
 /// optimization, for a row.
 pub const fn active_d_lighting(step: ActiveDLighting) -> Option<DynamicRangeOptimization> {
-    Some(DynamicRangeOptimization::ActiveDLighting(step))
+    Some(DynamicRangeOptimization::Nikon(step))
 }
 
 /// Sony's D-Range Optimizer step `step` as the dynamic range
 /// optimization, for a row.
 pub const fn d_range_optimizer(step: DRangeOptimizer) -> Option<DynamicRangeOptimization> {
-    Some(DynamicRangeOptimization::DRangeOptimizer(step))
+    Some(DynamicRangeOptimization::Sony(step))
 }
 
 /// Nikon's vignette control step `step` as the vignetting correction, for
 /// a row.
 pub const fn vignette_control(step: VignetteControl) -> Option<VignettingCorrection> {
-    Some(VignettingCorrection::VignetteControl(step))
+    Some(VignettingCorrection::Nikon(step))
 }
 
 /// Sony's shading compensation `compensation` as the vignetting
 /// correction, for a row.
 pub const fn shading_compensation(compensation: LensCompensation) -> Option<VignettingCorrection> {
-    Some(VignettingCorrection::ShadingCompensation(compensation))
+    Some(VignettingCorrection::Sony(compensation))
 }
 
 /// Nikon's auto distortion control `control` as the distortion
@@ -1230,7 +1230,7 @@ pub const fn shading_compensation(compensation: LensCompensation) -> Option<Vign
 pub const fn auto_distortion_control(
     control: AutoDistortionControl,
 ) -> Option<DistortionCorrection> {
-    Some(DistortionCorrection::AutoDistortionControl(control))
+    Some(DistortionCorrection::Nikon(control))
 }
 
 /// Sony's distortion compensation `compensation` as the distortion
@@ -1238,7 +1238,7 @@ pub const fn auto_distortion_control(
 pub const fn distortion_compensation(
     compensation: LensCompensation,
 ) -> Option<DistortionCorrection> {
-    Some(DistortionCorrection::DistortionCompensation(compensation))
+    Some(DistortionCorrection::Sony(compensation))
 }
 
 /// The scene of a sample file, as the reader must give it ([`Scene`]):
@@ -2134,10 +2134,10 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
 fn check_scene(scene: Option<&Scene>, expected: Option<SampleScene>, label: &str) {
     match (scene, expected) {
         (None, None) => {}
-        (Some(Scene::SceneMode(text)), Some(SampleScene::SceneMode(expected))) => {
+        (Some(Scene::Nikon(text)), Some(SampleScene::SceneMode(expected))) => {
             assert_eq!(text, expected, "{label}: scene mode");
         }
-        (Some(Scene::SceneSelection(selection)), Some(SampleScene::SceneSelection(expected))) => {
+        (Some(Scene::Sony(selection)), Some(SampleScene::SceneSelection(expected))) => {
             assert_eq!(*selection, expected, "{label}: Scene Selection");
         }
         (scene, expected) => panic!("{label}: scene {scene:?}, expected {expected:?}"),
@@ -2156,7 +2156,7 @@ fn check_high_dynamic_range(
     match (setting, expected) {
         (None, None) => {}
         (
-            Some(HighDynamicRange::Hdr(hdr)),
+            Some(HighDynamicRange::Nikon(hdr)),
             Some(Row::Hdr {
                 on,
                 strength,
@@ -2174,7 +2174,7 @@ fn check_high_dynamic_range(
             "{label}: HDR"
         ),
         (
-            Some(HighDynamicRange::AutoHdr(auto_hdr)),
+            Some(HighDynamicRange::Sony(auto_hdr)),
             Some(Row::AutoHdr {
                 on,
                 exposure_difference,
@@ -2203,7 +2203,7 @@ fn check_picture_style(
     match (style, expected) {
         (None, None) => {}
         (
-            Some(PictureStyle::PictureControl(control)),
+            Some(PictureStyle::Nikon(control)),
             Some(Row::PictureControl {
                 version: recorded,
                 name,
@@ -2229,7 +2229,7 @@ fn check_picture_style(
             );
         }
         (
-            Some(PictureStyle::CreativeStyle(style)),
+            Some(PictureStyle::Sony(SonyPictureStyle::CreativeStyle(style))),
             Some(Row::CreativeStyle {
                 name,
                 contrast,
@@ -2247,7 +2247,7 @@ fn check_picture_style(
             "{label}: Creative Style"
         ),
         (
-            Some(PictureStyle::CreativeLook(look)),
+            Some(PictureStyle::Sony(SonyPictureStyle::CreativeLook(look))),
             Some(Row::CreativeLook {
                 name,
                 contrast,

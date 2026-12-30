@@ -12,15 +12,16 @@ use std::fmt;
 use crate::rational::Rational;
 
 /// Whether the camera combined exposures into one picture of a high
-/// dynamic range, and how, under its maker's own name: the variant says
-/// which maker's setting it is, and holds that setting's own type.
+/// dynamic range, and how: the variant names the maker, and holds that
+/// maker's own type.
 ///
 /// Each maker names the setting and records its parts in its own way, so
 /// each keeps its own type:
 ///
-/// - [`Hdr`](Self::Hdr), Nikon's HDR (high dynamic range), which combines
-///   two exposures;
-/// - [`AutoHdr`](Self::AutoHdr), Sony's Auto HDR, which combines three.
+/// - [`Nikon`](Self::Nikon) holds an [`Hdr`], Nikon's HDR (high dynamic
+///   range), which combines two exposures;
+/// - [`Sony`](Self::Sony) holds an [`AutoHdr`], Sony's Auto HDR, which
+///   combines three.
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`is_on`](Self::is_on) whether it
@@ -47,8 +48,8 @@ use crate::rational::Rational;
 /// for setting in [nikon, sony] {
 ///     let state = if setting.is_on() { "on" } else { "off" };
 ///     let detail = match setting {
-///         HighDynamicRange::Hdr(hdr) => format!("{:?}", hdr.strength()),
-///         HighDynamicRange::AutoHdr(auto_hdr) => format!("{:?}", auto_hdr.exposure_difference()),
+///         HighDynamicRange::Nikon(hdr) => format!("{:?}", hdr.strength()),
+///         HighDynamicRange::Sony(auto_hdr) => format!("{:?}", auto_hdr.exposure_difference()),
 ///         _ => String::new(),
 ///     };
 ///     println!("{}: {state} {detail}", setting.setting_name());
@@ -62,9 +63,9 @@ use crate::rational::Rational;
 #[non_exhaustive]
 pub enum HighDynamicRange {
     /// Nikon's HDR.
-    Hdr(Hdr),
+    Nikon(Hdr),
     /// Sony's Auto HDR.
-    AutoHdr(AutoHdr),
+    Sony(AutoHdr),
 }
 
 impl HighDynamicRange {
@@ -73,8 +74,8 @@ impl HighDynamicRange {
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
-            HighDynamicRange::Hdr(_) => "HDR",
-            HighDynamicRange::AutoHdr(_) => "Auto HDR",
+            HighDynamicRange::Nikon(_) => "HDR",
+            HighDynamicRange::Sony(_) => "Auto HDR",
         }
     }
 
@@ -83,17 +84,17 @@ impl HighDynamicRange {
     #[must_use]
     pub fn is_on(&self) -> bool {
         match self {
-            HighDynamicRange::Hdr(hdr) => hdr.is_on(),
-            HighDynamicRange::AutoHdr(auto_hdr) => auto_hdr.is_on(),
+            HighDynamicRange::Nikon(hdr) => hdr.is_on(),
+            HighDynamicRange::Sony(auto_hdr) => auto_hdr.is_on(),
         }
     }
 }
 
 impl From<Hdr> for HighDynamicRange {
     /// Nikon's HDR as a high dynamic range setting, its
-    /// [`Hdr`](HighDynamicRange::Hdr) variant.
+    /// [`Nikon`](HighDynamicRange::Nikon) variant.
     fn from(hdr: Hdr) -> Self {
-        HighDynamicRange::Hdr(hdr)
+        HighDynamicRange::Nikon(hdr)
     }
 }
 
@@ -389,9 +390,9 @@ impl fmt::Display for HdrSmoothing {
 
 impl From<AutoHdr> for HighDynamicRange {
     /// Sony's Auto HDR as a high dynamic range setting, its
-    /// [`AutoHdr`](HighDynamicRange::AutoHdr) variant.
+    /// [`Sony`](HighDynamicRange::Sony) variant.
     fn from(auto_hdr: AutoHdr) -> Self {
-        HighDynamicRange::AutoHdr(auto_hdr)
+        HighDynamicRange::Sony(auto_hdr)
     }
 }
 

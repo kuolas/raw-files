@@ -56,14 +56,14 @@ fn on_and_off_build_an_auto_hdr_that_says_so_with_no_difference() {
 fn a_high_dynamic_range_gives_its_makers_word_and_whether_it_was_on() {
     for hdr in [Hdr::on(), Hdr::off(), full_hdr()] {
         let setting = HighDynamicRange::from(hdr);
-        assert_eq!(setting, HighDynamicRange::Hdr(hdr));
+        assert_eq!(setting, HighDynamicRange::Nikon(hdr));
         assert_eq!(setting.setting_name(), "HDR");
         assert_eq!(setting.is_on(), hdr.is_on());
     }
     let auto = AutoHdr::on().with_exposure_difference(AutoHdrExposureDifference::Auto);
     for auto_hdr in [AutoHdr::on(), AutoHdr::off(), auto] {
         let setting = HighDynamicRange::from(auto_hdr);
-        assert_eq!(setting, HighDynamicRange::AutoHdr(auto_hdr));
+        assert_eq!(setting, HighDynamicRange::Sony(auto_hdr));
         assert_eq!(setting.setting_name(), "Auto HDR");
         assert_eq!(setting.is_on(), auto_hdr.is_on());
     }

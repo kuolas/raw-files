@@ -10,16 +10,16 @@
 use std::fmt;
 
 /// How the camera corrected the drop in brightness toward the picture's
-/// edges, its vignetting, under its maker's own name: the variant says
-/// which maker's setting it is, and holds that setting's own type.
+/// edges, its vignetting: the variant names the maker, and holds that
+/// maker's own type.
 ///
 /// Each maker names the setting and its steps in its own way, so each
 /// keeps its own type:
 ///
-/// - [`VignetteControl`](Self::VignetteControl), Nikon's vignette
+/// - [`Nikon`](Self::Nikon) holds a [`VignetteControl`], Nikon's vignette
 ///   control;
-/// - [`ShadingCompensation`](Self::ShadingCompensation), Sony's shading
-///   compensation, one of its three [`LensCompensation`]s.
+/// - [`Sony`](Self::Sony) holds Sony's shading compensation, one of its
+///   three [`LensCompensation`]s.
 ///
 /// It is the maker's menu setting, read from its MakerNote, and not Exif
 /// 3.1's ShadingCorrection
@@ -52,8 +52,8 @@ use std::fmt;
 /// for correction in [nikon, sony] {
 ///     println!("{}: {}", correction.setting_name(), correction.name());
 ///     let corrected = match correction {
-///         VignettingCorrection::VignetteControl(step) => step != VignetteControl::Off,
-///         VignettingCorrection::ShadingCompensation(compensation) => {
+///         VignettingCorrection::Nikon(step) => step != VignetteControl::Off,
+///         VignettingCorrection::Sony(compensation) => {
 ///             compensation != LensCompensation::Off
 ///         }
 ///         _ => false,
@@ -69,9 +69,9 @@ use std::fmt;
 #[non_exhaustive]
 pub enum VignettingCorrection {
     /// Nikon's vignette control.
-    VignetteControl(VignetteControl),
+    Nikon(VignetteControl),
     /// Sony's shading compensation.
-    ShadingCompensation(LensCompensation),
+    Sony(LensCompensation),
 }
 
 impl VignettingCorrection {
@@ -80,8 +80,8 @@ impl VignettingCorrection {
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
-            VignettingCorrection::VignetteControl(_) => "Vignette control",
-            VignettingCorrection::ShadingCompensation(_) => "Shading Comp.",
+            VignettingCorrection::Nikon(_) => "Vignette control",
+            VignettingCorrection::Sony(_) => "Shading Comp.",
         }
     }
 
@@ -91,17 +91,17 @@ impl VignettingCorrection {
     #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
-            VignettingCorrection::VignetteControl(step) => step.name(),
-            VignettingCorrection::ShadingCompensation(compensation) => compensation.name(),
+            VignettingCorrection::Nikon(step) => step.name(),
+            VignettingCorrection::Sony(compensation) => compensation.name(),
         }
     }
 }
 
 impl From<VignetteControl> for VignettingCorrection {
     /// The vignette control's step as a vignetting correction, its
-    /// [`VignetteControl`](VignettingCorrection::VignetteControl) variant.
+    /// [`Nikon`](VignettingCorrection::Nikon) variant.
     fn from(step: VignetteControl) -> Self {
-        VignettingCorrection::VignetteControl(step)
+        VignettingCorrection::Nikon(step)
     }
 }
 
@@ -163,17 +163,16 @@ impl fmt::Display for VignetteControl {
 }
 
 /// How the camera corrected the lens's distortion, the bending of
-/// straight lines toward or away from the picture's center, under its
-/// maker's own name: the variant says which maker's setting it is, and
-/// holds that setting's own type.
+/// straight lines toward or away from the picture's center: the variant
+/// names the maker, and holds that maker's own type.
 ///
 /// Each maker names the setting and its choices in its own way, so each
 /// keeps its own type:
 ///
-/// - [`AutoDistortionControl`](Self::AutoDistortionControl), Nikon's
+/// - [`Nikon`](Self::Nikon) holds an [`AutoDistortionControl`], Nikon's
 ///   auto distortion control;
-/// - [`DistortionCompensation`](Self::DistortionCompensation), Sony's
-///   distortion compensation, one of its three [`LensCompensation`]s.
+/// - [`Sony`](Self::Sony) holds Sony's distortion compensation, one of its
+///   three [`LensCompensation`]s.
 ///
 /// It is the maker's menu setting, read from its MakerNote, and not Exif
 /// 3.1's DistortionCorrection
@@ -206,10 +205,10 @@ impl fmt::Display for VignetteControl {
 /// for correction in [nikon, sony] {
 ///     println!("{}: {}", correction.setting_name(), correction.name());
 ///     let corrected = match correction {
-///         DistortionCorrection::AutoDistortionControl(control) => {
+///         DistortionCorrection::Nikon(control) => {
 ///             control != AutoDistortionControl::Off
 ///         }
-///         DistortionCorrection::DistortionCompensation(compensation) => {
+///         DistortionCorrection::Sony(compensation) => {
 ///             compensation != LensCompensation::Off
 ///         }
 ///         _ => false,
@@ -225,9 +224,9 @@ impl fmt::Display for VignetteControl {
 #[non_exhaustive]
 pub enum DistortionCorrection {
     /// Nikon's auto distortion control.
-    AutoDistortionControl(AutoDistortionControl),
+    Nikon(AutoDistortionControl),
     /// Sony's distortion compensation.
-    DistortionCompensation(LensCompensation),
+    Sony(LensCompensation),
 }
 
 impl DistortionCorrection {
@@ -237,8 +236,8 @@ impl DistortionCorrection {
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
-            DistortionCorrection::AutoDistortionControl(_) => "Auto distortion control",
-            DistortionCorrection::DistortionCompensation(_) => "Distortion Comp.",
+            DistortionCorrection::Nikon(_) => "Auto distortion control",
+            DistortionCorrection::Sony(_) => "Distortion Comp.",
         }
     }
 
@@ -248,18 +247,17 @@ impl DistortionCorrection {
     #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
-            DistortionCorrection::AutoDistortionControl(control) => control.name(),
-            DistortionCorrection::DistortionCompensation(compensation) => compensation.name(),
+            DistortionCorrection::Nikon(control) => control.name(),
+            DistortionCorrection::Sony(compensation) => compensation.name(),
         }
     }
 }
 
 impl From<AutoDistortionControl> for DistortionCorrection {
     /// The auto distortion control as a distortion correction, its
-    /// [`AutoDistortionControl`](DistortionCorrection::AutoDistortionControl)
-    /// variant.
+    /// [`Nikon`](DistortionCorrection::Nikon) variant.
     fn from(control: AutoDistortionControl) -> Self {
-        DistortionCorrection::AutoDistortionControl(control)
+        DistortionCorrection::Nikon(control)
     }
 }
 
@@ -319,21 +317,19 @@ impl fmt::Display for AutoDistortionControl {
 
 impl From<LensCompensation> for VignettingCorrection {
     /// Sony's lens compensation as a vignetting correction, its
-    /// [`ShadingCompensation`](VignettingCorrection::ShadingCompensation)
-    /// variant: of Sony's three, the shading compensation alone corrects
-    /// the vignetting.
+    /// [`Sony`](VignettingCorrection::Sony) variant: of Sony's three, the
+    /// shading compensation alone corrects the vignetting.
     fn from(compensation: LensCompensation) -> Self {
-        VignettingCorrection::ShadingCompensation(compensation)
+        VignettingCorrection::Sony(compensation)
     }
 }
 
 impl From<LensCompensation> for DistortionCorrection {
     /// Sony's lens compensation as a distortion correction, its
-    /// [`DistortionCompensation`](DistortionCorrection::DistortionCompensation)
-    /// variant: of Sony's three, the distortion compensation alone
-    /// corrects the distortion.
+    /// [`Sony`](DistortionCorrection::Sony) variant: of Sony's three, the
+    /// distortion compensation alone corrects the distortion.
     fn from(compensation: LensCompensation) -> Self {
-        DistortionCorrection::DistortionCompensation(compensation)
+        DistortionCorrection::Sony(compensation)
     }
 }
 

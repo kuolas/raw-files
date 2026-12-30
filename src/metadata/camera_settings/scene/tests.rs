@@ -6,13 +6,13 @@ use crate::testing::{assert_names, assert_ordered};
 #[test]
 fn a_scene_gives_its_makers_word_and_its_name() {
     for text in ["AUTO", "AUTO(FLASH OFF)", "TOY CAMERA"] {
-        let scene = Scene::SceneMode(text.to_owned());
+        let scene = Scene::Nikon(text.to_owned());
         assert_eq!(scene.setting_name(), "Scene mode");
         assert_eq!(scene.name(), text);
     }
     for selection in all_scene_selections() {
         let scene = Scene::from(selection);
-        assert_eq!(scene, Scene::SceneSelection(selection));
+        assert_eq!(scene, Scene::Sony(selection));
         assert_eq!(scene.setting_name(), "Scene Selection");
         assert_eq!(scene.name(), selection.name());
     }

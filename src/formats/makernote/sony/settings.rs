@@ -34,7 +34,9 @@ use crate::metadata::camera_settings::lens_corrections::{
     DistortionCorrection, LensCompensation, VignettingCorrection,
 };
 use crate::metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
-use crate::metadata::camera_settings::picture_style::{CreativeLook, CreativeStyle, PictureStyle};
+use crate::metadata::camera_settings::picture_style::{
+    CreativeLook, CreativeStyle, PictureStyle, SonyPictureStyle,
+};
 use crate::metadata::camera_settings::scene::{Scene, SceneSelection};
 use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 use crate::metadata::camera_settings::stabilization::Stabilization;
@@ -173,11 +175,11 @@ pub(super) fn camera_settings<R: Read + Seek>(
     settings.dynamic_range_optimization = ifd
         .held(rules::DYNAMIC_RANGE_OPTIMIZER)
         .and_then(|[code]| d_range_optimizer(code))
-        .map(DynamicRangeOptimization::DRangeOptimizer);
+        .map(DynamicRangeOptimization::Sony);
     settings.high_dynamic_range = ifd
         .held(rules::AUTO_HDR)
         .and_then(|[value]| auto_hdr(first_half(value, ifd.order())))
-        .map(HighDynamicRange::AutoHdr);
+        .map(HighDynamicRange::Sony);
     settings.high_iso_noise_reduction = ifd
         .held(rules::HIGH_ISO_NOISE_REDUCTION)
         .and_then(|[code]| high_iso_noise_reduction(code, picture));
@@ -195,18 +197,18 @@ pub(super) fn camera_settings<R: Read + Seek>(
     settings.vignetting_correction = ifd
         .held(rules::SHADING_COMPENSATION)
         .and_then(|[code]| lens_compensation(code))
-        .map(VignettingCorrection::ShadingCompensation);
+        .map(VignettingCorrection::Sony);
     settings.chromatic_aberration_compensation = ifd
         .held(rules::CHROMATIC_ABERRATION_COMPENSATION)
         .and_then(|[code]| lens_compensation(code));
     settings.distortion_correction = ifd
         .held(rules::DISTORTION_COMPENSATION)
         .and_then(|[code]| lens_compensation(code))
-        .map(DistortionCorrection::DistortionCompensation);
+        .map(DistortionCorrection::Sony);
     settings.scene = ifd
         .held(rules::SCENE_MODE)
         .and_then(|[code]| scene_selection(code))
-        .map(Scene::SceneSelection);
+        .map(Scene::Sony);
     if let Some(flash) = settings.flash.as_mut() {
         if let Some(source) = ifd
             .held(rules::FLASH_ACTION)
@@ -249,21 +251,21 @@ fn picture_style<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Optio
     let look = CREATIVE_LOOK_VALUES
         .clone()
         .any(|tag| ifd.entry(tag).is_some());
-    Ok(Some(if look {
-        PictureStyle::CreativeLook(CreativeLook {
+    Ok(Some(PictureStyle::Sony(if look {
+        SonyPictureStyle::CreativeLook(CreativeLook {
             name,
             contrast,
             saturation,
             sharpness,
         })
     } else {
-        PictureStyle::CreativeStyle(CreativeStyle {
+        SonyPictureStyle::CreativeStyle(CreativeStyle {
             name,
             contrast,
             saturation,
             sharpness,
         })
-    }))
+    })))
 }
 
 /// The D-Range Optimizer step a DynamicRangeOptimizer `code` names, in the

@@ -2,7 +2,8 @@
 
 //! The picture style, the maker's preset of how the camera processes a
 //! picture: [`PictureStyle`] holds Nikon's [`PictureControl`], with its
-//! parts, or Sony's [`CreativeStyle`] or [`CreativeLook`].
+//! parts, or Sony's [`SonyPictureStyle`], a [`CreativeStyle`] or a
+//! [`CreativeLook`].
 //!
 //! [`CameraSettings::picture_style`](crate::CameraSettings::picture_style)
 //! gives it for a file.
@@ -11,19 +12,18 @@ use std::fmt;
 
 use crate::rational::SignedRational;
 
-/// The picture style the camera processed the picture in, under its
-/// maker's own name: the variant says which maker's setting it is, and
-/// holds that setting's own type.
+/// The picture style the camera processed the picture in: the variant
+/// names the maker, and holds that maker's own type.
 ///
 /// A picture style is a preset of the processing the camera gives its
 /// JPEG, such as its sharpening, contrast and saturation, which the
 /// photographer picks and may adjust. Each maker names it and cuts its
 /// values in its own way, so each keeps its own type:
 ///
-/// - [`PictureControl`](Self::PictureControl), Nikon's Picture Control;
-/// - [`CreativeStyle`](Self::CreativeStyle), Sony's Creative Style;
-/// - [`CreativeLook`](Self::CreativeLook), Sony's Creative Look, which its
-///   later bodies have in the Creative Style's place.
+/// - [`Nikon`](Self::Nikon) holds a [`PictureControl`], Nikon's Picture
+///   Control;
+/// - [`Sony`](Self::Sony) holds a [`SonyPictureStyle`]: a Creative Style,
+///   or the Creative Look that Sony's later bodies have in its place.
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`name`](Self::name) the style's
@@ -36,7 +36,7 @@ use crate::rational::SignedRational;
 /// of many parts, as [`WhiteBalance`](crate::WhiteBalance) is. Nor has it
 /// `Ord`: its variants are different settings, Nikon's and Sony's, and no
 /// order between them means anything. Each maker's type converts into it
-/// with `From`.
+/// with `From`, and so do a [`CreativeStyle`] and a [`CreativeLook`].
 ///
 /// # Examples
 ///
@@ -45,6 +45,7 @@ use crate::rational::SignedRational;
 /// ```
 /// use raw_files::{
 ///     CreativeStyle, PictureControl, PictureControlValue, PictureStyle, SignedRational,
+///     SonyPictureStyle,
 /// };
 ///
 /// let five = PictureControlValue::Steps(SignedRational { numerator: 20, denominator: 4 });
@@ -59,8 +60,10 @@ use crate::rational::SignedRational;
 /// for style in [&nikon, &sony] {
 ///     let name = style.name().unwrap_or("unnamed");
 ///     let sharpness = match style {
-///         PictureStyle::PictureControl(control) => format!("{:?}", control.sharpening()),
-///         PictureStyle::CreativeStyle(creative) => format!("{:?}", creative.sharpness()),
+///         PictureStyle::Nikon(control) => format!("{:?}", control.sharpening()),
+///         PictureStyle::Sony(SonyPictureStyle::CreativeStyle(creative)) => {
+///             format!("{:?}", creative.sharpness())
+///         }
 ///         _ => String::new(),
 ///     };
 ///     println!("{}: {name} {sharpness}", style.setting_name());
@@ -73,11 +76,9 @@ use crate::rational::SignedRational;
 #[non_exhaustive]
 pub enum PictureStyle {
     /// Nikon's Picture Control.
-    PictureControl(PictureControl),
-    /// Sony's Creative Style.
-    CreativeStyle(CreativeStyle),
-    /// Sony's Creative Look.
-    CreativeLook(CreativeLook),
+    Nikon(PictureControl),
+    /// Sony's Creative Style or Creative Look.
+    Sony(SonyPictureStyle),
 }
 
 impl PictureStyle {
@@ -86,48 +87,56 @@ impl PictureStyle {
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
-            PictureStyle::PictureControl(_) => "Picture Control",
-            PictureStyle::CreativeStyle(_) => "Creative Style",
-            PictureStyle::CreativeLook(_) => "Creative Look",
+            PictureStyle::Nikon(_) => "Picture Control",
+            PictureStyle::Sony(style) => style.setting_name(),
         }
     }
 
     /// The style's name as the file records it, whichever maker's style
     /// it is, such as `STANDARD`, `Vivid` or a name the photographer
     /// typed: the `name` of the variant's own type,
-    /// [`PictureControl::name`], [`CreativeStyle::name`] or
-    /// [`CreativeLook::name`]. `None` when that type gives none.
+    /// [`PictureControl::name`] or [`SonyPictureStyle::name`]. `None` when
+    /// that type gives none.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
         match self {
-            PictureStyle::PictureControl(control) => control.name(),
-            PictureStyle::CreativeStyle(style) => style.name(),
-            PictureStyle::CreativeLook(look) => look.name(),
+            PictureStyle::Nikon(control) => control.name(),
+            PictureStyle::Sony(style) => style.name(),
         }
     }
 }
 
 impl From<PictureControl> for PictureStyle {
     /// The Picture Control as a picture style, its
-    /// [`PictureControl`](PictureStyle::PictureControl) variant.
+    /// [`Nikon`](PictureStyle::Nikon) variant.
     fn from(control: PictureControl) -> Self {
-        PictureStyle::PictureControl(control)
+        PictureStyle::Nikon(control)
+    }
+}
+
+impl From<SonyPictureStyle> for PictureStyle {
+    /// Sony's picture style as a picture style of either maker, its
+    /// [`Sony`](PictureStyle::Sony) variant.
+    fn from(style: SonyPictureStyle) -> Self {
+        PictureStyle::Sony(style)
     }
 }
 
 impl From<CreativeStyle> for PictureStyle {
-    /// The Creative Style as a picture style, its
-    /// [`CreativeStyle`](PictureStyle::CreativeStyle) variant.
+    /// The Creative Style as a picture style, the
+    /// [`CreativeStyle`](SonyPictureStyle::CreativeStyle) of its
+    /// [`Sony`](PictureStyle::Sony) variant.
     fn from(style: CreativeStyle) -> Self {
-        PictureStyle::CreativeStyle(style)
+        PictureStyle::Sony(style.into())
     }
 }
 
 impl From<CreativeLook> for PictureStyle {
-    /// The Creative Look as a picture style, its
-    /// [`CreativeLook`](PictureStyle::CreativeLook) variant.
+    /// The Creative Look as a picture style, the
+    /// [`CreativeLook`](SonyPictureStyle::CreativeLook) of its
+    /// [`Sony`](PictureStyle::Sony) variant.
     fn from(look: CreativeLook) -> Self {
-        PictureStyle::CreativeLook(look)
+        PictureStyle::Sony(look.into())
     }
 }
 
@@ -486,6 +495,89 @@ impl PictureControl {
     pub fn with_toning_saturation(mut self, value: PictureControlValue) -> Self {
         self.toning_saturation = Some(value);
         self
+    }
+}
+
+/// Sony's picture style: its Creative Style, or the Creative Look that its
+/// later bodies have in the Creative Style's place.
+///
+/// A body has one or the other, under Sony's own words and with its own
+/// steps, so each keeps its own type:
+///
+/// - [`CreativeStyle`](Self::CreativeStyle), on the earlier bodies;
+/// - [`CreativeLook`](Self::CreativeLook), from the ILCE-7SM3 on.
+///
+/// It is what [`PictureStyle::Sony`] holds.
+/// [`setting_name`](Self::setting_name) gives Sony's word for the setting,
+/// for a viewer's label, and [`name`](Self::name) the style's own name.
+///
+/// `SonyPictureStyle` is `#[non_exhaustive]`, so match on it with a
+/// wildcard arm: a setting that takes the Creative Look's place is added as
+/// a variant. It is `Clone` and not `Copy`, and has no `Default`: a style is
+/// always one of the two settings. It has no `Display` and no `Ord`, as
+/// [`PictureStyle`] has none: a style is a record of many parts, and no order
+/// between two settings means anything. A [`CreativeStyle`] and a
+/// [`CreativeLook`] convert into it with `From`.
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::{CreativeLook, PictureStyle, SonyPictureStyle};
+///
+/// let sony = SonyPictureStyle::from(CreativeLook::default().with_name("Vivid"));
+/// assert_eq!(sony.setting_name(), "Creative Look");
+/// assert_eq!(sony.name(), Some("Vivid"));
+///
+/// // A picture style gives the same two texts, whichever maker's it is.
+/// let style = PictureStyle::from(sony);
+/// assert_eq!(style.setting_name(), "Creative Look");
+/// assert_eq!(style.name(), Some("Vivid"));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum SonyPictureStyle {
+    /// The Creative Style.
+    CreativeStyle(CreativeStyle),
+    /// The Creative Look.
+    CreativeLook(CreativeLook),
+}
+
+impl SonyPictureStyle {
+    /// Sony's word for the setting, for a viewer's label: "Creative Style"
+    /// or "Creative Look".
+    #[must_use]
+    pub fn setting_name(&self) -> &'static str {
+        match self {
+            SonyPictureStyle::CreativeStyle(_) => "Creative Style",
+            SonyPictureStyle::CreativeLook(_) => "Creative Look",
+        }
+    }
+
+    /// The style's name as the file records it, such as `Vivid`: the `name`
+    /// of the variant's own type, [`CreativeStyle::name`] or
+    /// [`CreativeLook::name`]. `None` when that type gives none.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            SonyPictureStyle::CreativeStyle(style) => style.name(),
+            SonyPictureStyle::CreativeLook(look) => look.name(),
+        }
+    }
+}
+
+impl From<CreativeStyle> for SonyPictureStyle {
+    /// The Creative Style as Sony's picture style, its
+    /// [`CreativeStyle`](SonyPictureStyle::CreativeStyle) variant.
+    fn from(style: CreativeStyle) -> Self {
+        SonyPictureStyle::CreativeStyle(style)
+    }
+}
+
+impl From<CreativeLook> for SonyPictureStyle {
+    /// The Creative Look as Sony's picture style, its
+    /// [`CreativeLook`](SonyPictureStyle::CreativeLook) variant.
+    fn from(look: CreativeLook) -> Self {
+        SonyPictureStyle::CreativeLook(look)
     }
 }
 

@@ -8,17 +8,16 @@
 
 use std::fmt;
 
-/// The scene the photographer set the camera for, or its auto mode, under
-/// its maker's own name: the variant says which maker's setting it is,
-/// and holds that setting's own value.
+/// The scene the photographer set the camera for, or its auto mode: the
+/// variant names the maker, and holds that maker's own value.
 ///
 /// Each maker names the setting and records it in its own way, so each
 /// keeps its own value:
 ///
-/// - [`SceneMode`](Self::SceneMode), Nikon's scene mode, the camera's
-///   own text, as it writes it;
-/// - [`SceneSelection`](Self::SceneSelection), Sony's Scene Selection,
-///   from its documented list of codes.
+/// - [`Nikon`](Self::Nikon) holds Nikon's scene mode, the camera's own
+///   text, as it writes it;
+/// - [`Sony`](Self::Sony) holds a [`SceneSelection`], Sony's Scene
+///   Selection, from its documented list of codes.
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`name`](Self::name) the scene's
@@ -45,14 +44,14 @@ use std::fmt;
 /// ```
 /// use raw_files::{Scene, SceneSelection};
 ///
-/// let nikon = Scene::SceneMode("PORTRAIT".to_owned());
+/// let nikon = Scene::Nikon("PORTRAIT".to_owned());
 /// let sony = Scene::from(SceneSelection::Portrait);
 ///
 /// for scene in [&nikon, &sony] {
 ///     println!("{}: {}", scene.setting_name(), scene.name());
 ///     let portrait = match scene {
-///         Scene::SceneMode(text) => text == "PORTRAIT",
-///         Scene::SceneSelection(selection) => *selection == SceneSelection::Portrait,
+///         Scene::Nikon(text) => text == "PORTRAIT",
+///         Scene::Sony(selection) => *selection == SceneSelection::Portrait,
 ///         _ => false,
 ///     };
 ///     assert!(portrait);
@@ -67,9 +66,9 @@ use std::fmt;
 pub enum Scene {
     /// Nikon's scene mode: the camera's text, as it writes it, such as
     /// `PORTRAIT` or `AUTO`.
-    SceneMode(String),
+    Nikon(String),
     /// Sony's Scene Selection.
-    SceneSelection(SceneSelection),
+    Sony(SceneSelection),
 }
 
 impl Scene {
@@ -78,8 +77,8 @@ impl Scene {
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
-            Scene::SceneMode(_) => "Scene mode",
-            Scene::SceneSelection(_) => "Scene Selection",
+            Scene::Nikon(_) => "Scene mode",
+            Scene::Sony(_) => "Scene Selection",
         }
     }
 
@@ -89,17 +88,17 @@ impl Scene {
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
-            Scene::SceneMode(text) => text,
-            Scene::SceneSelection(selection) => selection.name(),
+            Scene::Nikon(text) => text,
+            Scene::Sony(selection) => selection.name(),
         }
     }
 }
 
 impl From<SceneSelection> for Scene {
     /// Sony's Scene Selection as a scene, its
-    /// [`SceneSelection`](Scene::SceneSelection) variant.
+    /// [`Sony`](Scene::Sony) variant.
     fn from(selection: SceneSelection) -> Self {
-        Scene::SceneSelection(selection)
+        Scene::Sony(selection)
     }
 }
 

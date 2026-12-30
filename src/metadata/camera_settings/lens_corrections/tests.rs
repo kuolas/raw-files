@@ -7,16 +7,13 @@ use crate::testing::{assert_names, assert_ordered};
 fn a_vignetting_correction_gives_its_makers_word_and_its_step() {
     for step in all_vignette_controls() {
         let correction = VignettingCorrection::from(step);
-        assert_eq!(correction, VignettingCorrection::VignetteControl(step));
+        assert_eq!(correction, VignettingCorrection::Nikon(step));
         assert_eq!(correction.setting_name(), "Vignette control");
         assert_eq!(correction.name(), step.name());
     }
     for compensation in all_lens_compensations() {
         let correction = VignettingCorrection::from(compensation);
-        assert_eq!(
-            correction,
-            VignettingCorrection::ShadingCompensation(compensation)
-        );
+        assert_eq!(correction, VignettingCorrection::Sony(compensation));
         assert_eq!(correction.setting_name(), "Shading Comp.");
         assert_eq!(correction.name(), compensation.name());
     }
@@ -26,19 +23,13 @@ fn a_vignetting_correction_gives_its_makers_word_and_its_step() {
 fn a_distortion_correction_gives_its_makers_word_and_its_choice() {
     for control in all_auto_distortion_controls() {
         let correction = DistortionCorrection::from(control);
-        assert_eq!(
-            correction,
-            DistortionCorrection::AutoDistortionControl(control)
-        );
+        assert_eq!(correction, DistortionCorrection::Nikon(control));
         assert_eq!(correction.setting_name(), "Auto distortion control");
         assert_eq!(correction.name(), control.name());
     }
     for compensation in all_lens_compensations() {
         let correction = DistortionCorrection::from(compensation);
-        assert_eq!(
-            correction,
-            DistortionCorrection::DistortionCompensation(compensation)
-        );
+        assert_eq!(correction, DistortionCorrection::Sony(compensation));
         assert_eq!(correction.setting_name(), "Distortion Comp.");
         assert_eq!(correction.name(), compensation.name());
     }

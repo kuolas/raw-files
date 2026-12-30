@@ -252,7 +252,7 @@ through a re-export. A cell may leave out:
 | `src/metadata/camera_settings/image_area.rs` | `ImageArea` and `ApsCCapture`: the part of the sensor a picture uses, and Sony's APS-C capture setting. | — |
 | `src/metadata/camera_settings/image_quality.rs` | `RawImageSize`, `RawCompression`, `JpegQuality`, `JpegCompression` and `ColorSpace`: the raw size and compression, the JPEG quality and compression, and the color space the camera was set to. | — |
 | `src/metadata/camera_settings/exif_processing.rs` | `Contrast`, `Saturation`, `Sharpness`, `SceneCaptureType` and `GainControl`: how the camera processed a picture, as Exif's tags name it. | — |
-| `src/metadata/camera_settings/picture_style.rs` | `PictureStyle`, `PictureControl` and its parts, `CreativeStyle` and `CreativeLook`: the picture style, under its maker's own name. | `rational` |
+| `src/metadata/camera_settings/picture_style.rs` | `PictureStyle`, `PictureControl` and its parts, `SonyPictureStyle`, `CreativeStyle` and `CreativeLook`: the picture style, under its maker's own name. | `rational` |
 | `src/metadata/camera_settings/dynamic_range_optimization.rs` | `DynamicRangeOptimization`, `ActiveDLighting` and `DRangeOptimizer`: how the camera optimized the picture's dynamic range, under its maker's own name. | — |
 | `src/metadata/camera_settings/high_dynamic_range.rs` | `HighDynamicRange`, `Hdr` and `AutoHdr`, with their parts: whether the camera combined exposures into one picture, and how, under its maker's own name. | `rational` |
 | `src/metadata/camera_settings/noise_reduction.rs` | `HighIsoNoiseReduction`: how strongly the camera reduced the noise of pictures taken at high sensitivities. | — |

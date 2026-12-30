@@ -745,6 +745,7 @@ pub use metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
 pub use metadata::camera_settings::picture_style::{
     CreativeLook, CreativeStyle, PictureControl, PictureControlAdjustment,
     PictureControlFilterEffect, PictureControlToning, PictureControlValue, PictureStyle,
+    SonyPictureStyle,
 };
 pub use metadata::camera_settings::scene::{Scene, SceneSelection};
 pub use metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};

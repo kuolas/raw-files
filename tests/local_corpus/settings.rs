@@ -10,7 +10,7 @@ use std::path::Path;
 
 use raw_files::{
     ApsCCapture, AutoHdrExposureDifference, CameraFile, Directory, HdrExposureDifferential,
-    HighDynamicRange, Make, Metadata, PictureStyle, Size, Value,
+    HighDynamicRange, Make, Metadata, PictureStyle, Size, SonyPictureStyle, Value,
 };
 
 use crate::{Body, body};
@@ -214,10 +214,7 @@ impl SettingsTally {
         /// Nikon's PictureControlData, and the Coolpix bodies' copy.
         const PICTURE_CONTROL: [u16; 2] = [0x0023, 0x00BD];
         let settings = file.metadata().camera_settings();
-        if !matches!(
-            settings.picture_style(),
-            Some(PictureStyle::PictureControl(_))
-        ) {
+        if !matches!(settings.picture_style(), Some(PictureStyle::Nikon(_))) {
             return;
         }
         let entries = file.entries();
@@ -501,7 +498,7 @@ impl SettingsTally {
                 style.setting_name(),
             );
             let values = match style {
-                PictureStyle::PictureControl(control) => {
+                PictureStyle::Nikon(control) => {
                     if control.name().is_some() && control.name() == control.base() {
                         self.picture_control_named_as_base += 1;
                     } else {
@@ -523,13 +520,13 @@ impl SettingsTally {
                     .flatten()
                     .count()
                 }
-                PictureStyle::CreativeStyle(style) => {
+                PictureStyle::Sony(SonyPictureStyle::CreativeStyle(style)) => {
                     [style.contrast(), style.saturation(), style.sharpness()]
                         .iter()
                         .flatten()
                         .count()
                 }
-                PictureStyle::CreativeLook(look) => {
+                PictureStyle::Sony(SonyPictureStyle::CreativeLook(look)) => {
                     [look.contrast(), look.saturation(), look.sharpness()]
                         .iter()
                         .flatten()
@@ -557,7 +554,7 @@ impl SettingsTally {
                 .or_default() += 1;
             let ev = |ev: raw_files::Rational| format!("{ev} EV");
             let parts = match setting {
-                HighDynamicRange::Hdr(hdr) => [
+                HighDynamicRange::Nikon(hdr) => [
                     hdr.strength()
                         .map(|strength| format!("strength {strength}")),
                     hdr.exposure_differential()
@@ -570,7 +567,7 @@ impl SettingsTally {
                     hdr.smoothing()
                         .map(|smoothing| format!("smoothing {smoothing}")),
                 ],
-                HighDynamicRange::AutoHdr(auto_hdr) => [
+                HighDynamicRange::Sony(auto_hdr) => [
                     auto_hdr
                         .exposure_difference()
                         .map(|difference| match difference {
@@ -1253,7 +1250,7 @@ fn the_settings_tally_counts_the_lens_corrections_and_the_scene() {
     let nikon = CameraSettings::default()
         .with_vignetting_correction(VignetteControl::Normal.into())
         .with_distortion_correction(AutoDistortionControl::On.into())
-        .with_scene(Scene::SceneMode("AUTO".to_string()));
+        .with_scene(Scene::Nikon("AUTO".to_string()));
     let sony = CameraSettings::default()
         .with_vignetting_correction(LensCompensation::Auto.into())
         .with_distortion_correction(LensCompensation::Off.into())
