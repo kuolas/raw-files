@@ -10,7 +10,7 @@
 //! the format, the preview finder, and the metadata reader, whose values
 //! come from tags all over the file.
 //!
-//! They damage three kinds of file:
+//! They damage four kinds of file:
 //!
 //! - files built in code that carry every metadata tag the readers read,
 //!   each in both byte orders: the NEF layouts of a Nikon Z 9, a Z6III on
@@ -21,6 +21,8 @@
 //!   eleven with a TIFF structure or an MPF index in both byte orders.
 //!   Every Nikon and Sony camera's JPEG of that file is among them, but
 //!   the RX100 IV's and the ILCE-6000's;
+//! - the two small CR3 files of `tests/support/cr3.rs`, one with JPEG pictures
+//!   and one with HEVC;
 //! - twelve of the real files committed in `tests/fixtures/`, which its
 //!   README lists: the Z 9's three NEF files and four JPEG files, frame 4
 //!   of the D600 session and its JPEG, and the three files of the
@@ -38,7 +40,7 @@
 //! and turned into a decimal, the capture time is shown and taken apart,
 //! the focus point is shown and scaled onto a small frame and onto its
 //! own, and every preview is read, so that a panic anywhere on the way is
-//! caught.
+//! caught. So is every box of a file built from boxes.
 //! Tests run with debug assertions, so an arithmetic overflow panics too.
 //!
 //! The ARW 4 file is 65,780 bytes, most of them the zeros before its two
@@ -99,10 +101,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use raw_files::{
-    CameraFile, DateTime, Entry, Focus, FocusLayout, FocusPoints, Limits, Metadata, Rational,
-    SignedRational, Size, Value,
+    CameraFile, DateTime, Entry, FileBox, Focus, FocusLayout, FocusPoints, Limits, Metadata,
+    Rational, SignedRational, Size, Value,
 };
 use support::arw::{ARW4_FULL_SIZE_JPEG, arw4_file};
+use support::cr3;
 use support::fixtures::{
     D600_7856_MEDIUM_JPEG, D600_7856_NEF, D600_7858_SMALL_JPEG, D600_FRAME_4_JPEG, Z9_1X1,
     Z9_16X9_JPEG, Z9_DX, Z9_DX_JPEG, Z9_FX_JPEG, Z9_PINPOINT, Z9_PINPOINT_JPEG, d600_frame,
@@ -153,7 +156,8 @@ struct Fixture {
 /// with a JFIF segment first, whose Exif segment holds only the
 /// orientation and the thumbnail, the Nikon JPEGs of a Z 9 in FX and on a
 /// 1:1 crop, of a D5300, of a D70 and laid out as a D1H's would be, and
-/// the Sony JPEGs of an ILCE-7M3, an ILCE-7M4 and a DSLR-A100.
+/// the Sony JPEGs of an ILCE-7M3, an ILCE-7M4 and a DSLR-A100; and the two small
+/// CR3 files.
 fn fixtures() -> Vec<Fixture> {
     let mut fixtures = Vec::new();
     for order in ORDERS {
@@ -329,7 +333,12 @@ fn fixtures() -> Vec<Fixture> {
             ),
         ]);
     }
-    for (name, bytes) in jpegs {
+    let boxed = [
+        ("CR3", cr3::file(&cr3::cr3())),
+        ("CR3, HEVC", cr3::file(&cr3::hevc_cr3())),
+    ];
+    let boxed = boxed.map(|(name, bytes)| (name.to_owned(), bytes));
+    for (name, bytes) in jpegs.into_iter().chain(boxed) {
         fixtures.push(Fixture {
             name,
             sweep_end: bytes.len(),
@@ -497,7 +506,8 @@ impl<'a> Tiff<'a> {
 
 /// Opens `bytes` and, when that succeeds, reads everything a caller can
 /// read from the file: every value of its metadata, in every form the
-/// library gives it, every preview, and every entry with its value, shown.
+/// library gives it, every preview, every entry with its value, shown, and
+/// every box.
 /// Returns whether the file opened.
 ///
 /// Reading a preview or an entry's value may fail; it must not panic.
@@ -536,6 +546,12 @@ fn open_and_read_everything(bytes: &[u8]) -> bool {
         if let Ok(value) = file.read_value(entry) {
             show_value(&value, &mut seen);
         }
+    }
+    let mut boxes: Vec<&FileBox> = file.boxes().iter().collect();
+    while let Some(file_box) = boxes.pop() {
+        let _ = write!(seen, "{file_box:?} {}", file_box.box_type());
+        let _ = black_box(file.read_box(file_box));
+        boxes.extend(file_box.children());
     }
     black_box(seen);
     true

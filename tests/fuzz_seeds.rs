@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The seeds of the `open`, `jpeg_segments`, `raw_image`, `lossless_jpeg`,
+//! The seeds of the `open`, `jpeg_segments`, `boxes`, `raw_image`, `lossless_jpeg`,
 //! `opcode_list`, `xmp`, `iim` and `photoshop` fuzz targets, written from the integration tests' fixtures: the RAW
 //! files into `fuzz/seeds/open/`, the JPEG files into
-//! `fuzz/seeds/jpeg_segments/`, the tiny raw files into
+//! `fuzz/seeds/jpeg_segments/`, the CR3 files into `fuzz/seeds/boxes/`, the tiny raw files into
 //! `fuzz/seeds/raw_image/`, the streams into `fuzz/seeds/lossless_jpeg/`, the
 //! opcode lists into `fuzz/seeds/opcode_list/`, the
 //! XMP packets into `fuzz/seeds/xmp/`,
@@ -31,6 +31,8 @@
 //!   three NEF files and frames 4, 42 and 49 of the D600 session; for
 //!   `jpeg_segments`, the Z 9's four JPEG files and frame 4's JPEG.
 //!
+//! The `boxes` target starts from the small CR3 files of `tests/support/cr3.rs`.
+//!
 //! The `raw_image` target starts from the raw files of
 //! `tests/support/built_raw.rs` and `tests/support/raw_dng.rs`, one for each
 //! layout that is decoded and one for each way its data can be damaged. The
@@ -44,18 +46,19 @@
 //! `photoshop` targets start from the blocks and resource lists of
 //! `tests/support/iim_blocks.rs`.
 //!
-//! [`open_seeds`], [`jpeg_segments_seeds`], [`raw_image_seeds`],
+//! [`open_seeds`], [`jpeg_segments_seeds`], [`boxes_seeds`], [`raw_image_seeds`],
 //! [`lossless_jpeg_seeds`], [`opcode_list_seeds`],
 //! [`xmp_seeds`], [`iim_seeds`] and [`photoshop_seeds`] list them. The `open` target
-//! takes the `jpeg_segments` seeds too, as JPEG files are something it
-//! must open, and reaches the Nikon and Sony MakerNote readers through
+//! takes the `jpeg_segments` and the `boxes` seeds too, as JPEG and CR3 files are
+//! something it must open, and reaches the Nikon and Sony MakerNote readers through
 //! them.
 //!
 //! The fixtures live in `tests/`, outside the library, so this test writes
 //! and checks the seed files, as the unit tests of the TIFF reader do for
 //! theirs. The ignored test `write_fuzz_seeds` regenerates the files after
 //! a fixture changes, and `the_open_fuzz_seeds_match_the_fixtures`,
-//! `the_jpeg_segments_fuzz_seeds_match_the_fixtures` and
+//! `the_jpeg_segments_fuzz_seeds_match_the_fixtures`,
+//! `the_boxes_fuzz_seeds_match_the_builder` and
 //! `the_raw_image_fuzz_seeds_match_the_files`,
 //! `the_lossless_jpeg_fuzz_seeds_match_the_streams`,
 //! `the_opcode_list_fuzz_seeds_match_the_lists`,
@@ -73,6 +76,7 @@ use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
 };
 use support::built_raw::{MadeBy, RawFile, words};
+use support::cr3::{self, SizeForm};
 use support::dng::{converted_file, dng_file, dng_file_in};
 use support::fixtures::{
     D600_FRAME_4_JPEG, Z9_1X1, Z9_16X9_JPEG, Z9_DX, Z9_DX_JPEG, Z9_FX_JPEG, Z9_PINPOINT,
@@ -926,6 +930,24 @@ fn lossless_jpeg_seeds() -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
+/// The small CR3 files as starting inputs for the `boxes` target, and for the
+/// `open` target too: each file name with the bytes of the file it holds. The
+/// first two are the builder's files. The `mdat` of the third runs to the end of
+/// the file, the one form of a size they lack. A box inside its `moov` goes past
+/// it.
+fn boxes_seeds() -> Vec<(String, Vec<u8>)> {
+    let mut sizes = cr3::cr3();
+    cr3::first_mut(&mut sizes, b"mdat").size = SizeForm::Stated32(0);
+    cr3::first_mut(&mut sizes, b"moov").child_mut(b"trak").size = SizeForm::Stated64(1 << 40);
+    [
+        ("jpeg.cr3", cr3::cr3()),
+        ("hevc.cr3", cr3::hevc_cr3()),
+        ("sizes.cr3", sizes),
+    ]
+    .map(|(name, boxes)| (name.to_owned(), cr3::file(&boxes)))
+    .into()
+}
+
 /// The XMP packets as starting inputs for the `xmp` target: each file
 /// name with the packet's bytes.
 fn xmp_seeds() -> Vec<(String, Vec<u8>)> {
@@ -965,7 +987,8 @@ fn seeds_dir(target: &str) -> PathBuf {
 }
 
 /// Writes the fixtures to `fuzz/seeds/open/`, the JPEG files to
-/// `fuzz/seeds/jpeg_segments/`, the tiny raw files to
+/// `fuzz/seeds/jpeg_segments/`, the CR3 files to `fuzz/seeds/boxes/`, the tiny
+/// raw files to
 /// `fuzz/seeds/raw_image/`, the XMP packets to `fuzz/seeds/xmp/`, the
 /// IIM blocks to `fuzz/seeds/iim/` and the resource lists to
 /// `fuzz/seeds/photoshop/`, where the fuzz targets start from them.
@@ -978,6 +1001,7 @@ fn write_fuzz_seeds() {
     for (target, seeds) in [
         ("open", open_seeds()),
         ("jpeg_segments", jpeg_segments_seeds()),
+        ("boxes", boxes_seeds()),
         ("raw_image", raw_image_seeds()),
         ("lossless_jpeg", lossless_jpeg_seeds()),
         ("opcode_list", opcode_list_seeds()),
@@ -1113,6 +1137,17 @@ fn the_menu_block_seed_with_a_failing_block_gives_0x004e_s_list() {
 #[test]
 fn the_jpeg_segments_fuzz_seeds_match_the_fixtures() {
     assert_committed("jpeg_segments", jpeg_segments_seeds());
+}
+
+/// The same of the `boxes` target. Each seed opens, so that the fuzzer starts
+/// from files whose boxes are read.
+#[test]
+fn the_boxes_fuzz_seeds_match_the_builder() {
+    for (name, bytes) in boxes_seeds() {
+        let file = CameraFile::from_bytes(&bytes).unwrap_or_else(|err| panic!("{name}: {err}"));
+        assert_eq!(file.boxes().len(), 5, "{name}");
+    }
+    assert_committed("boxes", boxes_seeds());
 }
 
 /// The committed seed files of the `raw_image` target hold the bytes of the

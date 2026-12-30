@@ -35,6 +35,10 @@ me, Alvaro Kuolas, who maintains raw-files, as
     `nikon-z9-16x9.jpg` and `nikon-z9-pinpoint.jpg`. The fifth is
     `nikon-d600-frame-04.jpg`, frame 4 of the session on which my own
     D600's autofocus points were measured.
+- `boxes/` seeds the `boxes` target with small CR3 files built in code by
+  [`tests/support/cr3.rs`](../../tests/support/cr3.rs): one with JPEG pictures,
+  one with HEVC, and one whose boxes have the sizes that the others lack. The
+  picture data runs to the end of that file, and a box goes past its parent.
 - `open/` seeds the `open` target with the integration tests' fixtures of
   the RAW formats, built in code by
   [`tests/support/nef.rs`](../../tests/support/nef.rs) and
@@ -76,9 +80,9 @@ me, Alvaro Kuolas, who maintains raw-files, as
   - frames 4, 42 and 49 of the D600 session, `nikon-d600-frame-04.nef`,
     `nikon-d600-frame-42.nef` and `nikon-d600-frame-49.nef`.
 
-  The target also takes the `tiff_walk/` and `jpeg_segments/` seeds as
-  further corpus directories, since a plain TIFF file and a JPEG file
-  are also something it must open.
+  The target also takes the `tiff_walk/`, `jpeg_segments/` and `boxes/` seeds
+  as further corpus directories, since a plain TIFF file, a JPEG file and a CR3
+  file are also something it must open.
 - `xmp/` seeds the `xmp` target with the XMP packets built in code by
   [`tests/support/xmp_packets.rs`](../../tests/support/xmp_packets.rs).
   Five hold one of each form a value takes, simple, structures, arrays
@@ -194,6 +198,7 @@ and the records built by the unit tests of the Nikon cipher and of the
 readers of menu settings, never edited by hand, and a test for each folder
 (`the_fuzz_seeds_match_the_fixtures`, `the_jpeg_fuzz_seeds_match_the_stubs`,
 `the_jpeg_segments_fuzz_seeds_match_the_fixtures`,
+`the_boxes_fuzz_seeds_match_the_builder`,
 `the_open_fuzz_seeds_match_the_fixtures`,
 `the_raw_image_fuzz_seeds_match_the_files`,
 `the_lossless_jpeg_fuzz_seeds_match_the_streams`,

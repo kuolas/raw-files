@@ -44,7 +44,7 @@ and runs none of them.
 | `every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg`, in `tests/local_corpus/main.rs` | Runs the reader over a folder of your own camera files | As [the local corpus test](#the-local-corpus-test) says |
 | `write_fuzz_seeds`, in `src/containers/tiff/tests.rs` | Writes the seeds of the `tiff_walk` fuzz target again | `cargo test write_fuzz_seeds -- --ignored` |
 | `write_fuzz_seeds`, in `src/containers/jpeg/tests.rs` | Writes the seeds of the `jpeg_probe` fuzz target again | The same command |
-| `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `raw_image`, `lossless_jpeg`, `opcode_list`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
+| `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `boxes`, `raw_image`, `lossless_jpeg`, `opcode_list`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/cipher/tests.rs` | Writes the seeds of the `decipher` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_settings/tests.rs` | Writes the seeds of the `menu_settings` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_block/tests.rs` | Writes the seeds of the `menu_block` fuzz target again | The same command |
@@ -219,14 +219,15 @@ rustup toolchain install nightly
 cargo install cargo-fuzz
 ```
 
-There are fourteen targets:
+There are fifteen targets:
 
 | Target | What it reads | Its seeds |
 |---|---|---|
 | `tiff_walk` | The input as a TIFF file: the header, the walk, and every value of every IFD found | `fuzz/seeds/tiff_walk` |
 | `jpeg_probe` | The search for a JPEG preview's frame header | `fuzz/seeds/jpeg_probe` |
 | `jpeg_segments` | The input as a JPEG file: the walk over its segments, the TIFF structure of its Exif segment with every value in it, the index of its MPF segment, and its segments of Photoshop's image resources joined and walked | `fuzz/seeds/jpeg_segments` |
-| `open` | The input opened as a caller would: its metadata, its focus points and layout placed on a preview, every preview, every entry of its directories with its value, deciphered where its maker hides it, and its raw data | `fuzz/seeds/open`, `fuzz/seeds/tiff_walk` and `fuzz/seeds/jpeg_segments` |
+| `boxes` | The input as a CR3 file: the walk over its boxes, with the list checked against what the docs of `FileBox` promise | `fuzz/seeds/boxes` |
+| `open` | The input opened as a caller would: its metadata, its focus points and layout placed on a preview, every preview, every entry of its directories with its value, deciphered where its maker hides it, every box, and its raw data | `fuzz/seeds/open`, `fuzz/seeds/tiff_walk`, `fuzz/seeds/jpeg_segments` and `fuzz/seeds/boxes` |
 | `xmp` | The input as an XMP packet: the XML reader, the RDF walk, and every value at every depth through each getter | `fuzz/seeds/xmp` |
 | `iim` | The input as an IIM block: the dataset reader, every dataset looked up, and every IPTC Core value | `fuzz/seeds/iim` |
 | `photoshop` | The input as a list of Photoshop's image resources: the walk that finds the IIM block, then the block read as `iim` reads one | `fuzz/seeds/photoshop` |
@@ -241,9 +242,9 @@ There are fourteen targets:
 The seeds are a few valid files, committed in
 [`fuzz/seeds/`](../fuzz/seeds/README.md), which says what each folder
 holds. Without them the fuzzer never builds a big-endian header, and
-half of the reader goes unfuzzed. The `open` target takes three
-folders, since a plain TIFF file and a JPEG file are also something it
-must open.
+half of the reader goes unfuzzed. The `open` target takes four
+folders, since a plain TIFF file, a JPEG file and a CR3 file are also something
+it must open.
 
 To fuzz the TIFF reader for a minute, from the repository root:
 
@@ -255,7 +256,7 @@ cargo +nightly fuzz run tiff_walk fuzz/corpus/tiff_walk fuzz/seeds/tiff_walk -- 
 The first directory is where the fuzzer saves what it finds. It is not
 committed, and libFuzzer refuses to start when it does not exist, hence
 the `mkdir`. The directories after it hold the seeds it starts from.
-The targets `jpeg_probe`, `xmp`, `iim` and `photoshop` run the same
+The targets `jpeg_probe`, `boxes`, `xmp`, `iim` and `photoshop` run the same
 way, each with its name in place of `tiff_walk` throughout. So do
 `decipher`, `menu_settings`, `menu_block`, `raw_image`, `lossless_jpeg` and `opcode_list`. `raw_image_values`
 runs the same way without the last directory, since it has no seeds. The other two:
@@ -267,7 +268,7 @@ cargo +nightly fuzz run jpeg_segments fuzz/corpus/jpeg_segments fuzz/seeds/jpeg_
 
 ```sh
 mkdir -p fuzz/corpus/open
-cargo +nightly fuzz run open fuzz/corpus/open fuzz/seeds/open fuzz/seeds/tiff_walk fuzz/seeds/jpeg_segments -- -max_total_time=60 -timeout=25 -malloc_limit_mb=256
+cargo +nightly fuzz run open fuzz/corpus/open fuzz/seeds/open fuzz/seeds/tiff_walk fuzz/seeds/jpeg_segments fuzz/seeds/boxes -- -max_total_time=60 -timeout=25 -malloc_limit_mb=256
 ```
 
 The allocation limit makes a runaway allocation a finding: the run

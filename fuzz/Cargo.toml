@@ -38,6 +38,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "boxes"
+path = "fuzz_targets/boxes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "jpeg_segments"
 path = "fuzz_targets/jpeg_segments.rs"
 test = false
