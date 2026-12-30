@@ -206,6 +206,12 @@ handle, with each value read only when it is asked for.
   converted from a Canon file, one from a Nikon file, and none from a Sony
   one. So what is read of Sony's rests on 950 files of mine, all of one body
   ([DNG notes](../formats/dng/container-and-metadata.md#what-adobes-converters-keep)).
+- **A DNG's MakerNote under Exif's own tag is read where the private data has
+  none.** Six public files have one there, all merged from Canon files by one program.
+  Their offsets are right for the DNG
+  ([notes on Canon's MakerNote](../formats/cr3/makernote-and-metadata.md#7-where-the-makernote-lies)).
+  The Make chooses the reader, as everywhere, and never the place. No Nikon or Sony
+  file has shown a MakerNote there.
 - **A CR3's four blocks have the names that every file's directories have**:
   `Ifd(0)`, `Exif`, `Gps` and `MakerNote`. So a program finds a tag in a CR3 as
   it does in a NEF.

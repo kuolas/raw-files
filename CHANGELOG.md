@@ -46,6 +46,9 @@ does. An entry that can break a caller opens with **Breaking:**.
     model and its focal lengths;
   - the entries of the MakerNote, as `Directory::MakerNote`. A MakerNote that does not
     hold together is listed by `Entries::skipped_directories`.
+- A DNG's MakerNote is read under Exif's own tag where its private data has none
+  ([#427](https://github.com/kuolas/raw-files/issues/427)). A program that merges raw
+  files keeps it there. Adobe's software keeps it in the private data.
 - `Directory::TimedExif` and `Directory::TimedMakerNote` name the directories of a
   CR3's timed metadata, each by the number of its record's type.
 - `CameraFile::boxes` lists the boxes of a file, each a `FileBox`, and
