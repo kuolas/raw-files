@@ -8,9 +8,10 @@
 use crate::support::samples::SampleEntries;
 
 /// The entries of every camera JPEG sample, each directory in the order the
-/// reader finds it with its entries listed and left out, a Nikon or Sony
-/// MakerNote's directories after the Exif segment's and before the MP
-/// Index. The counts were checked on 9 November 2026 against a walker of my
+/// reader finds it with its entries listed and left out, a Nikon, Sony
+/// or Canon MakerNote's directories after the Exif segment's and before the MP
+/// Index. The Canon files' counts are by the walk of `metadata.rs`. The others
+/// were checked on 9 November 2026 against a walker of my
 /// own, written from the TIFF 6.0 and Exif standards and the format notes,
 /// which found the same directories with the same number of entries in
 /// each, though it lists some in another order.
@@ -139,6 +140,7 @@ pub(crate) const ENTRIES: &[SampleEntries] = &[
             ("IFD1", 6, 0),
             ("Interop", 4, 0),
             ("GPS", 1, 0),
+            ("MakerNote", 31, 0),
             ("MP Index", 3, 0),
         ],
         deciphered: (0, 0),

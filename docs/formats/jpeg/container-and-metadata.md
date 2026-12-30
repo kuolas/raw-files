@@ -813,7 +813,11 @@ segment wherever the raw file counts from the start of the file:
   ILCE-6000's MakerNote tag 0x2001 declares 549,518 bytes at an offset
   that lies inside its MPF image, outside the Exif segment. [F] See the
   [ARW MakerNote notes](../arw/makernote-and-metadata.md#1-finding-the-makernote).
-- **Canon** (the G7 X file) and other makers: no reader. [I]
+- **Canon** (the G7 X file): an IFD with no header before it, whose
+  offsets count from the TIFF header inside the Exif segment. [F] It gives the camera
+  and the lens. See the
+  [notes on Canon's MakerNote](../cr3/makernote-and-metadata.md#7-where-the-makernote-lies).
+- **Other makers**: no reader. [I]
 
 What each maker's MakerNote gives in a JPEG, the focus point and the
 camera settings among it, is in those pages.
@@ -1061,7 +1065,7 @@ raw-files gives every entry of every TIFF directory it walks, as the
 file records it
 ([ADR023](../../architecture-decisions/adr023-every-entry-a-file-records.md)):
 in a JPEG, the directories of the Exif segment (section 4) and the
-Multi-Picture Format's index IFD (section 7); and a Nikon or Sony
+Multi-Picture Format's index IFD (section 7); and a Nikon, Sony or Canon
 MakerNote's, in the layouts raw-files reads (section 10), listed after
 the segment's directories and before the index: the MakerNote IFD as
 `MakerNote` and Nikon's preview IFD as `MakerNote 0x0011`. This section
@@ -1103,8 +1107,8 @@ of one named file.
 - **The MakerNote** is walked on 2,501 Nikon files (in the
   embedded-TIFF layout) and 505 Sony files (behind the `SONY DSC`
   header), and raw-files lists each of them; 2,837 files of other
-  makers, Canon's and Fujifilm's among them, have a MakerNote no notes
-  describe, and 117 have none. The Sony MakerNote's next-IFD slot holds
+  makers, Canon's and Fujifilm's among them, have a MakerNote this count did not
+  walk, and 117 have none. The Sony MakerNote's next-IFD slot holds
   its first value on 504 files, and is not followed. **[F]**
 - **The MP Index** is in the 2,393 files with a Multi-Picture Format
   segment; no file has an MP Attribute IFD. **[F]**

@@ -205,7 +205,7 @@ fn private_data_of_no_use_costs_the_makernote_alone() {
         (None, b"PENTAX \0"),
         (None, &garbage),
         // Another maker's camera: its MakerNote is not read.
-        (Some("Canon"), &[]),
+        (Some("FUJIFILM"), &[]),
     ] {
         let bytes = converted_file(Order::Little, &original, |builder, ifd0, _| {
             match make {

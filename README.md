@@ -88,12 +88,13 @@ and which files give it.
 - **DNG**, Adobe's published raw format, as cameras, phones, drones and
   converters write it: its previews, its standard metadata, its entries, and
   its raw data, when that is whole numbers of 8 to 16 bits, uncompressed or as
-  lossless JPEG. Of a file that Adobe's software made from a Nikon or a Sony
-  raw file, the camera's own MakerNote is read too. The GPR files of GoPro's
+  lossless JPEG. Of a file made from a Nikon, a Sony or a Canon raw file, the
+  camera's own MakerNote is read too, where the program kept it. The GPR files of GoPro's
   cameras are DNG files, whose raw data is not decoded.
-- **Canon CR3**: its previews, when they are JPEGs, its standard metadata, its
-  entries, and the boxes it is built from. The values of Canon's MakerNote are not
-  read, nor is its raw data decoded.
+- **Canon CR3**: its previews, when they are JPEGs, its metadata, its
+  entries, and the boxes it is built from. Of Canon's MakerNote it gives the camera
+  and the lens. The camera's settings and the focus points are not read from it, and
+  the raw data is not decoded.
 
 Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is

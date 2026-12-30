@@ -43,9 +43,9 @@ use crate::rational::Rational;
 /// with every value `None`. Focal lengths are in millimeters, the lens's
 /// actual ones, not their 35 mm equivalents; apertures are f-numbers. Both
 /// are fractions as stored, and a zero, which a file writes for a value it
-/// does not know, is read as `None`, unless the file is a Nikon one whose
-/// Exif gives none of the four: they are then read from Nikon's
-/// MakerNote.
+/// does not know, is read as `None`. Where Exif gives none of the four, a
+/// Nikon file's are read from Nikon's MakerNote, and a Canon file's two focal
+/// lengths from Canon's.
 ///
 /// `Lens::default()` is an empty one, with every value `None`. A caller's
 /// tests start from it and set the values they need with the `with_…`
@@ -160,8 +160,9 @@ impl Lens {
     }
 
     /// The lens's model as the file records it, such as
-    /// `NIKKOR Z 14-30mm f/4 S`: the Exif LensModel, cleaned of padding by
-    /// the reader as every text value is, or as given to
+    /// `NIKKOR Z 14-30mm f/4 S`: the Exif LensModel or, on a Canon file that
+    /// records none there, the LensModel of Canon's MakerNote, cleaned of padding
+    /// by the reader as every text value is, or as given to
     /// [`with_recorded_model`](Self::with_recorded_model). In a file, a
     /// model made only of `-` characters, which Sony writes for a manual
     /// lens, names no lens and is read as `None`.
@@ -186,9 +187,8 @@ impl Lens {
     /// such as 140/10 for 14 mm.
     ///
     /// A recorded 0 means the camera did not know it, and the readers give
-    /// `None`, unless the file is a Nikon one whose Exif gives none of the
-    /// lens's four range values: the four are then read from Nikon's
-    /// MakerNote.
+    /// `None`. Where Exif gives none of the lens's four range values, it is read
+    /// from Nikon's or Canon's MakerNote.
     #[must_use]
     pub fn min_focal_length(&self) -> Option<Rational> {
         self.min_focal_length
@@ -198,16 +198,16 @@ impl Lens {
     /// equal to the shortest on a prime lens.
     ///
     /// A recorded 0 means the camera did not know it, and the readers give
-    /// `None`, unless the file is a Nikon one whose Exif gives none of the
-    /// lens's four range values: the four are then read from Nikon's
-    /// MakerNote.
+    /// `None`. Where Exif gives none of the lens's four range values, it is read
+    /// from Nikon's or Canon's MakerNote.
     #[must_use]
     pub fn max_focal_length(&self) -> Option<Rational> {
         self.max_focal_length
     }
 
     /// The widest aperture at the shortest focal length, as an f-number
-    /// stored as a fraction, such as 400/100 for f/4.
+    /// stored as a fraction, such as 400/100 for f/4. The files that a
+    /// Canon camera writes by itself give none.
     ///
     /// A recorded 0 means the camera did not know it, and the readers give
     /// `None`, unless the file is a Nikon one whose Exif gives none of the
@@ -266,8 +266,8 @@ impl Lens {
     /// The identifier the file records for the lens, as recorded: what the
     /// lens reports to the camera to say which lens it is.
     ///
-    /// Nikon's and Sony's files give one, raw files and JPEGs alike, from
-    /// the MakerNote. [`LensIdentifier`] says what each maker records.
+    /// Nikon's, Sony's and Canon's files give one, raw files and JPEGs alike,
+    /// from the MakerNote. [`LensIdentifier`] says what each maker records.
     /// Some of it is enciphered or encrypted, and is read only where the
     /// file's own values check it. An F-mount lens on a Z body, through a
     /// mount adapter, gives the identifier it gives on an F-mount body, on
@@ -275,8 +275,11 @@ impl Lens {
     ///
     /// `None` where the file gives no identifier that raw-files reads:
     ///
-    /// - a camera with a fixed lens, such as a Coolpix or a Cyber-shot;
+    /// - a camera with a fixed lens, such as a Coolpix, a Cyber-shot or a
+    ///   PowerShot;
     /// - another maker's camera, but for the Sony-built Hasselblad Lunar;
+    /// - a Canon file that records 0 or 65535 for the lens's number, as some
+    ///   files of older EOS bodies do, such as the EOS 20D's and 350D's;
     /// - a Nikon D1, D1H or D1X, which records no LensData, and a Nikon 1,
     ///   whose LensData holds no identifier raw-files reads;
     /// - a Nikon file whose LensData a program took out or zeroed after the
@@ -399,7 +402,8 @@ impl Lens {
     /// - the table has no row for the identifier, as for most lenses: the
     ///   notes count the identifiers the files show with no row;
     /// - the identifier is a Sony A-mount number, always: several lenses,
-    ///   or an adapter, may report one number, so it names no lens.
+    ///   or an adapter, may report one number, so it names no lens;
+    /// - the identifier is a Canon one, since the table has no Canon row.
     ///
     /// It is never the recorded model in a name's place, and the recorded
     /// model fills no row: [`recorded_model`](Self::recorded_model) gives
@@ -504,8 +508,8 @@ impl Lens {
     ///   a range for it, or a manual lens on a Sony body, which records a
     ///   model made only of `-` characters;
     /// - a Sony A-mount body's file that records the lens's number alone;
-    /// - a range with a value missing, which no measured file holds, or
-    ///   with a value that rounds to 0 at two decimals;
+    /// - a range with a value missing, as in the files of Canon's cameras,
+    ///   which record no f-number of the lens, or with a value that rounds to 0 at two decimals;
     /// - a range with a value of 0, or with a denominator of 0, which the
     ///   readers never give but a test may set.
     ///
@@ -716,8 +720,8 @@ impl Lens {
 /// The identifier a file records for its lens: what the lens reports to the
 /// camera to say which lens it is. [`Lens::identifier`] gives it.
 ///
-/// Each variant is the identifier of one maker's bodies and one mount, as
-/// the file records it. The lens reports it, so one lens can be told on
+/// Each variant is one maker's own kind of identifier, for the lenses of one
+/// mount or of a few, as the file records it. The lens reports it, so one lens can be told on
 /// several bodies: a 70-300 mm lens gives the same on a D600, a D7200 and,
 /// through the FTZ adapter, a Z 9. Two identifiers may differ in one byte
 /// alone, and several lenses may share one.
@@ -794,6 +798,15 @@ pub enum LensIdentifier {
     /// Several lenses may share one number: ExifTool's documentation says
     /// that a lens and its later version may.
     SonyA(u32),
+    /// A lens a Canon body names by its lens type number, number 22 of
+    /// CameraSettings in Canon's MakerNote: an EF, EF-S or EF-M lens's number.
+    ///
+    /// An RF lens has a number of its own, [`CanonRf`](Self::CanonRf).
+    CanonEf(u16),
+    /// An RF or RF-S lens on a Canon body: its number, number 61 of FileInfo in
+    /// Canon's MakerNote. It is another list of numbers than
+    /// [`CanonEf`](Self::CanonEf)'s.
+    CanonRf(u16),
 }
 
 /// The version of a piece of firmware, such as a lens's: two numbers, the

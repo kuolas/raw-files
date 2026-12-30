@@ -10,29 +10,23 @@
 use std::io::{Read, Seek};
 
 use super::{rules, text};
-use crate::containers::tiff::Ifd;
+use crate::containers::tiff::{Ifd, Rule, Text};
 use crate::error::Result;
 use crate::io::Source;
 use crate::metadata::lens::Lens;
 use crate::rational::Rational;
 
 /// The lens the picture was taken with, from the Exif IFD `exif`: its
-/// LensMake, LensModel and LensSerialNumber, each read by [`text`], and its
-/// range ([`lens_specification`]). A file with none of these tags, or none
+/// LensMake and LensSerialNumber, each read by [`text`], its LensModel
+/// ([`lens_model`]), and its range ([`lens_specification`]). A file with none of these tags, or none
 /// that can be read, gives a lens with every value `None`.
-///
-/// A LensModel made only of `-` characters is `None`: Sony writes `----`
-/// for a manual lens, as the ILCE-7S does (sample 1582), and that names no
-/// lens. Only the model is read this way; a model with dashes among other
-/// characters, such as `FE 24-70mm F2.8 GM`, is kept.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
 pub(super) fn lens<R: Read + Seek>(src: &mut Source<R>, exif: &Ifd) -> Result<Lens> {
     let recorded_make = text(src, exif, rules::LENS_MAKE)?;
-    let recorded_model =
-        text(src, exif, rules::LENS_MODEL)?.filter(|model| !model.chars().all(|c| c == '-'));
+    let recorded_model = lens_model(src, exif, rules::LENS_MODEL)?;
     let serial_number = text(src, exif, rules::LENS_SERIAL_NUMBER)?;
     let mut lens = Lens {
         recorded_make,
@@ -42,6 +36,25 @@ pub(super) fn lens<R: Read + Seek>(src: &mut Source<R>, exif: &Ifd) -> Result<Le
     };
     lens.set_range(lens_specification(src, exif)?);
     Ok(lens)
+}
+
+/// The lens's model that the tag `rule` names in `ifd`, read by [`text`]: Exif's
+/// LensModel, or a MakerNote's.
+///
+/// One made only of `-` characters is `None`: Sony writes `----`
+/// for a manual lens, as the ILCE-7S does (sample 1582), and that names no
+/// lens. Only the model is read this way; a model with dashes among other
+/// characters, such as `FE 24-70mm F2.8 GM`, is kept.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(crate) fn lens_model<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    rule: Rule<Text>,
+) -> Result<Option<String>> {
+    Ok(text(src, ifd, rule)?.filter(|model| !model.chars().all(|c| c == '-')))
 }
 
 /// The lens's range, from the Exif IFD `exif`'s LensSpecification: its

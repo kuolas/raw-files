@@ -308,20 +308,24 @@ impl Camera {
         self.recorded_model.as_deref()
     }
 
-    /// The camera body's serial number, as text: the Exif BodySerialNumber
-    /// or, on a Nikon file that records none there, the SerialNumber of
-    /// Nikon's MakerNote, cleaned of padding by the reader as every text
-    /// value is, or as given to
+    /// The camera body's serial number, as text: the Exif BodySerialNumber,
+    /// cleaned of padding by the reader as every text value is, or as given to
     /// [`with_serial_number`](Self::with_serial_number). Many bodies do not
     /// record one in a form the library reads, and then it is `None`.
+    ///
+    /// On a Nikon or a Canon file that records none in Exif, it is the
+    /// SerialNumber of the MakerNote. Canon's is a number, given with no zeros in
+    /// front, though the text another body writes in Exif may have some. It is given
+    /// where the MakerNote says that the camera prints it as a decimal number.
     #[must_use]
     pub fn serial_number(&self) -> Option<&str> {
         self.serial_number.as_deref()
     }
 
     /// The name of the camera's owner, as the file records it: the Exif
-    /// CameraOwnerName, of type ASCII or UTF-8, cleaned of padding by the
-    /// reader as every text value is, or as given to
+    /// CameraOwnerName, of type ASCII or UTF-8, or, on a Canon file that
+    /// records none there, the OwnerName of Canon's MakerNote. It is cleaned of
+    /// padding by the reader as every text value is, or as given to
     /// [`with_owner_name`](Self::with_owner_name).
     ///
     /// It names whoever owns the body, set once in the camera, not
@@ -330,7 +334,7 @@ impl Camera {
     /// [`Authorship::photographer`](crate::Authorship::photographer) give.
     /// Exif says it shall in principle not be rewritten. Few bodies record
     /// one, and a blank field, as a camera writes one its owner has not
-    /// set, is `None`. raw-files gives it as the file records it, with no
+    /// set, is `None`. So is the text `unknown` of some older Canon bodies. raw-files gives it as the file records it, with no
     /// option to hide it.
     #[must_use]
     pub fn owner_name(&self) -> Option<&str> {

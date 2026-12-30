@@ -314,11 +314,11 @@ show no such loss, for the 35 tags whose values lie at an offset. **[F]**
 
 ### What raw-files reads of it
 
-raw-files reads the MakerNote when IFD0's Make names Nikon or Sony, as it reads
-that of a NEF or an ARW.
+raw-files reads the MakerNote when IFD0's Make names Nikon, Sony or Canon, as it
+reads that of a NEF, an ARW or a CR3.
 
-- **The settings, the lens and the camera's state** are read as in the original
-  file, but for [what needs Nikon's firmware](#what-needs-nikons-firmware). A code that means one thing in a raw file and another in a JPEG has its
+- **What the MakerNote gives** in the original file, such as the settings and the
+  lens, it gives here, but for [what needs Nikon's firmware](#what-needs-nikons-firmware). A code that means one thing in a raw file and another in a JPEG has its
   meaning in a raw file.
 - **The picture's size, the depth and the compression** are those the DNG's own
   tags give. Nikon's CropArea does not change the size.

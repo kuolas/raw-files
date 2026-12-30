@@ -213,7 +213,7 @@ fn with_role(tree: &Tree, wanted: Role) -> impl Iterator<Item = (Link, &Ifd)> {
 ///   ([`Picture::Converted`]), but for what is found by the firmware in IFD0's
 ///   Software, which a converter overwrites. Its focus points are kept when they fit the picture
 ///   ([`picture::keep_points_that_fit`]). Exif's own MakerNote tag is not read: no
-///   measured file of a Nikon or a Sony camera has it.
+///   measured file of a Nikon or a Sony camera has it. Six of a Canon camera do.
 /// - **The XMP packet** and **the IIM block** are IFD0's, as in the other
 ///   formats on TIFF ([`tiff_xmp`], [`tiff_iim`]). A packet in another
 ///   directory is an entry alone: the one measured describes a mask (4264).

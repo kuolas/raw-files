@@ -172,6 +172,8 @@ fn identifier_kind(identifier: LensIdentifier) -> &'static str {
         LensIdentifier::NikonZ(_) => "Nikon Z",
         LensIdentifier::SonyE(_) => "Sony E",
         LensIdentifier::SonyA(_) => "Sony A",
+        LensIdentifier::CanonEf(_) => "Canon EF",
+        LensIdentifier::CanonRf(_) => "Canon RF",
         _ => "another kind",
     }
 }

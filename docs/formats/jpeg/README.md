@@ -55,7 +55,8 @@ shots I made with my own Z 9, not from a public file.
 
 The MakerNotes that Nikon and Sony write into their JPEGs are described
 with their raw files: the [NEF](../nef/makernote-and-metadata.md) and
-[ARW](../arw/makernote-and-metadata.md) MakerNote pages.
+[ARW](../arw/makernote-and-metadata.md) MakerNote pages. Canon's is
+described [with CR3](../cr3/makernote-and-metadata.md#6-canons-makernote-the-files-measured).
 
 ## Confidence tags
 

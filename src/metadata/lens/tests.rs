@@ -49,6 +49,8 @@ fn each_kind_of_identifier_reads_back_as_set() {
         LensIdentifier::NikonZ(0xE002),
         LensIdentifier::SonyE(32824),
         LensIdentifier::SonyA(61213),
+        LensIdentifier::CanonEf(61182),
+        LensIdentifier::CanonRf(303),
         // Stored as given, though no file gives them.
         LensIdentifier::NikonF([0; 8]),
         LensIdentifier::NikonZ(0),
@@ -62,6 +64,7 @@ fn each_kind_of_identifier_reads_back_as_set() {
     // One number is another identifier in each variant that holds it.
     assert_ne!(LensIdentifier::NikonZ(1), LensIdentifier::SonyE(1));
     assert_ne!(LensIdentifier::SonyE(1), LensIdentifier::SonyA(1));
+    assert_ne!(LensIdentifier::CanonEf(1), LensIdentifier::CanonRf(1));
 }
 
 #[test]
@@ -76,6 +79,9 @@ fn identifiers_order_by_variant_then_by_value() {
         LensIdentifier::SonyE(50503),
         LensIdentifier::SonyA(0),
         LensIdentifier::SonyA(61213),
+        LensIdentifier::CanonEf(1),
+        LensIdentifier::CanonEf(61182),
+        LensIdentifier::CanonRf(0),
     ];
     for pair in ordered.windows(2) {
         assert!(pair[0] < pair[1], "{pair:?}");
@@ -373,6 +379,14 @@ fn neighbors(identifier: LensIdentifier) -> Vec<LensIdentifier> {
         LensIdentifier::SonyA(number) => vec![
             LensIdentifier::SonyA(number.wrapping_add(1)),
             LensIdentifier::SonyA(number.wrapping_sub(1)),
+        ],
+        LensIdentifier::CanonEf(number) => vec![
+            LensIdentifier::CanonEf(number.wrapping_add(1)),
+            LensIdentifier::CanonEf(number.wrapping_sub(1)),
+        ],
+        LensIdentifier::CanonRf(number) => vec![
+            LensIdentifier::CanonRf(number.wrapping_add(1)),
+            LensIdentifier::CanonRf(number.wrapping_sub(1)),
         ],
     }
 }

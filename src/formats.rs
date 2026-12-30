@@ -28,7 +28,7 @@
 //! - `preview_finder` finds the previews and `standard_tags` reads the
 //!   standard tags, for the formats on TIFF, for the TIFF structure in a
 //!   JPEG file's Exif segment and for those in the boxes of a CR3.
-//! - `makernote` reads the Nikon and Sony MakerNotes, apart from the
+//! - `makernote` reads the Nikon, Sony and Canon MakerNotes, apart from the
 //!   formats, so that every format whose files carry one reads it with the
 //!   same reader. Its readers read their IFDs inside the MakerNote with the
 //!   TIFF container's [`ifd_in`](crate::containers::tiff::ifd_in).

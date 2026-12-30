@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 27, 2026-12-30
+- Revision: 28, 2026-12-30
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -211,6 +211,17 @@ block records is read where the files check it, as
   - In a CR3, the settings come from the block that stands for the MakerNote.
     The timed metadata has a copy of some. On 23 files whose raw data is C-RAW,
     that copy names the quality of a JPEG.
+  - Where Exif has none, it gives the serial number, the owner's name, the lens's
+    name and the two focal lengths of the lens. Of the 138 public CR2 files, 36 have
+    their serial number there alone, 13 the owner's name and 60 the focal lengths.
+    The focal lengths equal Exif's on the 184 public CR3 and CR2 files that have both.
+  - The serial number is given in decimal, with no zeros in front, where the MakerNote
+    says that the body prints it so. The file does not say how many digits it prints.
+  - An owner named `unknown` is none. Older bodies write that text where no name is set,
+    as Sony's write a description.
+  - No value is read unless the record that every body writes, CameraSettings, starts
+    with its own length. A program can move a MakerNote and leave its offsets as they
+    were, and they then lead to other bytes, as in a JPEG of mine.
   - What only the timed metadata records is read from there, where the files
     check it. The shutter count that some bodies keep in CameraInfo is such a
     value.
@@ -699,9 +710,10 @@ block records is read where the files check it, as
   - the lens's firmware, as two numbers;
   - the lens's identifier, given as recorded.
 - **The lens's identifier is given as the file records it**, in one enum
-  with a variant for each maker and mount. The variants are an F-mount
-  identifier, a Z-mount number, an E-mount number and Sony's A-mount
-  number, which may be an adapter's. An identifier
+  with a variant for each kind of identifier a maker uses. The variants are an F-mount
+  identifier, a Z-mount number, an E-mount number, Sony's A-mount
+  number, which may be an adapter's, and Canon's two: the number of an RF lens, and
+  that of every other lens. Canon counts them in two lists, in two records. An identifier
   raw-files names no lens for is given all the same
   ([ADR022](adr022-names-as-their-makers-write-them.md)).
 - **A text built from the range** is the last tier of the lens's text to
