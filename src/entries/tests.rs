@@ -25,6 +25,9 @@ fn directories_are_named_and_ordered() {
         Directory::MakerNoteSub(0x00B7),
         Directory::Private,
         Directory::MpIndex,
+        Directory::TimedExif(7),
+        Directory::TimedMakerNote(7),
+        Directory::TimedMakerNote(12),
     ];
     let names: Vec<String> = all.iter().map(ToString::to_string).collect();
     assert_eq!(
@@ -42,7 +45,10 @@ fn directories_are_named_and_ordered() {
             "MakerNote 0x0011",
             "MakerNote 0x00B7",
             "Private",
-            "MP Index"
+            "MP Index",
+            "Timed Exif 7",
+            "Timed MakerNote 7",
+            "Timed MakerNote 12"
         ]
     );
     assert_ordered(&all);

@@ -11,6 +11,7 @@ fn every_row_names_its_constant_in_a_directory_of_its_kind() {
         (Directory::Gps, tags::gps::NAMES),
         (Directory::Interop, tags::interop::NAMES),
         (Directory::MpIndex, tags::mp_index::NAMES),
+        (Directory::TimedExif(7), tags::exif::NAMES),
     ] {
         for &(tag, expected) in table {
             assert_eq!(
@@ -45,6 +46,7 @@ fn a_tag_is_named_in_its_kind_of_directory() {
         (Directory::Interop, 0x0001, "InteroperabilityIndex"),
         (Directory::Interop, 0x1002, "RelatedImageLength"),
         (Directory::MpIndex, 0xB002, "MPEntry"),
+        (Directory::TimedExif(7), 0xA406, "SceneCaptureType"),
     ] {
         assert_eq!(
             name(directory, tag),
@@ -76,6 +78,10 @@ fn a_tag_no_document_names_in_that_kind_of_directory_has_no_name() {
         (Directory::MakerNote, 0x010F),
         (Directory::MakerNote, 0x0011),
         (Directory::MakerNoteSub(0x0011), 0x0201),
+        (Directory::TimedMakerNote(7), 0x0001),
+        (Directory::TimedMakerNote(7), 0x010F),
+        // An Exif directory of a record has the names of Exif's alone.
+        (Directory::TimedExif(7), 0x010F),
         (Directory::Private, 0x7200),
         (Directory::Private, 0x0100),
     ] {
