@@ -617,7 +617,9 @@ are not read. RAW or C-RAW comes from the raw data.
 
 ## 11. The picture style and the processing
 
-**The picture style** is number 10 of ProcessingInfo, on 110 + 117 files: **[F]**
+**The codes of the picture styles** are in number 10 of ProcessingInfo, on 110 + 117
+files. **[F]** Canon's manuals give the eight styles and the three of the user the same
+names. [9] [10] **[P]**
 
 | Code | Picture style | CR3 + CR2 files |
 |---|---|---|
@@ -629,13 +631,21 @@ are not read. RAW or C-RAW comes from the raw data.
 | 134 | Monochrome | 0 + 1 |
 | 135 | Auto | 31 + 36 |
 | 136 | Fine Detail | 2 + 3 |
-| 33, 34, 35 | User Def. 1, 2 and 3 | 1 + 6, 0 + 2, 0 + 8 |
-| 0, 3, 4 | None, High Saturation, Adobe RGB: older bodies, before picture styles | 0 + 4, 0 + 1, 0 + 1 |
-| 65535 | Not recorded: the PowerShot SX70 HS | 8 + 0 |
+| 33 | User Def. 1 | 1 + 6 |
+| 34 | User Def. 2 | 0 + 2 |
+| 35 | User Def. 3 | 0 + 8 |
+| 65 | PC 1 | documented only, but as a base |
+| 66 | PC 2 | documented only, but as a base |
+| 67 | PC 3 | documented only, but as a base |
 
-In this number, 1, 2, 5, 6, 7, 65 to 67 and 255 are documented only. **[S]** Canon's
-manuals give the eight styles and the three of the user the same names. [9] [10]
-**[P]**
+Other codes name no picture style:
+
+- **0 to 7 are of an older setting.** Bodies from before Picture Styles write them. The
+  documentation names them None, Standard, Portrait, High Saturation, Adobe RGB, Low
+  Saturation, and CM Set 1 and 2. [3] **[S]** Files hold 0 (0 + 4), 3 (0 + 1) and 4
+  (0 + 1). **[F]**
+- **65535 is not recorded.** It is on the eight files of the PowerShot SX70 HS. **[F]**
+  255 is documented as the same. **[S]**
 
 **What a user-defined style is based on** is in 0x4008, three SHORT numbers for the
 three styles. They are codes of the same table, with 65 to 67 among them on 4 + 13
@@ -748,6 +758,11 @@ alone. **[I]**
 
 ### What raw-files reads of the processing
 
+- **The Picture Style** of the codes 129 to 136, 33 to 35 and 65 to 67, with its own
+  settings and, for a style of the user, its base.
+  - The older bodies' codes give none, and their contrast and saturation are lost with
+    them.
+  - PictureStylePC (0x4009) and CustomPictureStyleFileName (0x4010) are not read.
 - **The noise reductions** from LightingOpt. Where a body has no such record, or one that
   ends before the number, the long exposure noise reduction is FileInfo 8, whose 0 gives
   none.

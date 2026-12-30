@@ -545,7 +545,7 @@ block records is read where the files check it, as
   settings or a part of the value it belongs to. There is no record of
   its own for how the camera made its JPEG. The white balance and the
   color space, which shape the JPEG too, are camera settings already.
-- **A style's name is the file's text**, cleaned as every text:
+- **A Nikon or a Sony style's name is the file's text**, cleaned as every text:
   `STANDARD`, `Vivid`, or a name the photographer typed. raw-files
   reads nothing into it, so it keeps the plain word
   ([ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md)).
@@ -577,14 +577,19 @@ block records is read where the files check it, as
 
   A code the standard reserves gives `None`. No MakerNote fills one of
   the six: the finer values there are the maker's own.
-- **The picture style** comes from three places:
+- **Canon's Picture Style is a code**, so its kinds are an enum, and its name is
+  Canon's word for the code. A style of the photographer's own has a base, one of
+  the same kinds. A code from before Picture Styles gives none. The values are given
+  as recorded.
+- **The picture style** comes from four places:
   - Nikon's Picture Control record, PictureControlData, which the
     Coolpix bodies write under a second tag;
   - Sony's CreativeStyle text with its contrast, saturation and
     sharpness, given when the file records any of the four;
   - the same four tags as a Creative Look, when the file also records
     the look's five further values. Their presence marks the look, and
-    the values themselves are not given.
+    the values themselves are not given;
+  - Canon's ProcessingInfo, with values from three more records.
 - **Dynamic range optimization** is Nikon's ActiveD-Lighting or Sony's
   0xB025. Sony's 0xB04F, which repeats it in three steps, is not read.
 - **High dynamic range** is Nikon's HDRInfo record or the first half of

@@ -51,6 +51,9 @@ does. An entry that can break a caller opens with **Breaking:**.
     the release mode, bracketing, daylight saving time and the crop to APS-C. `Flash`
     gains its source, control, sync and compensation;
   - how the camera processed the picture:
+    - its Picture Style, as `PictureStyle::Canon`. It holds a `CanonPictureStyle`: the
+      style, such as Landscape, with its sharpness, contrast, saturation and color
+      tone, the effects of a monochrome style, and the base of a user-defined one;
     - the high ISO and long exposure noise reductions. `HighIsoNoiseReduction` gains
       `Standard`, a step of Canon's.
 - `Metadata::aspect_crop` gives the part of a CR3's picture that the camera's aspect

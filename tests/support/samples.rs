@@ -28,17 +28,18 @@ use std::thread;
 
 use raw_files::{
     ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference, BlackLevels,
-    Bracketing, Camera, CameraFile, CfaColor, ChromaticAberrationCorrection, ColorSpace, Contrast,
-    DRangeOptimizer, Directory, DistortionCorrection, DynamicRangeOptimization, ErrorKind,
-    ExposureProgram, FieldType, FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync,
-    FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
-    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
-    ImageArea, IptcCore, JpegCompression, JpegQuality, LensCompensation, LensIdentifier,
-    LongExposureNoiseReduction, Make, MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Mosaic,
-    Orientation, PictureControlValue, PictureStyle, Point, Preview, PreviewFormat, Rating,
-    Rational, RawCompression, RawImage, RawImageSize, Rectangle, ReleaseMode, Saturation, Scene,
-    SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational, Size, SonyPictureStyle,
-    StabilizationMode, VignetteControl, VignettingCorrection, WhiteBalanceMode,
+    Bracketing, Camera, CameraFile, CanonPictureStyleKind, CfaColor, ChromaticAberrationCorrection,
+    ColorSpace, Contrast, DRangeOptimizer, Directory, DistortionCorrection,
+    DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType, FirmwareVersion, FlashControl,
+    FlashMode, FlashSource, FlashSync, FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode,
+    FocusOrigin, Format, GainControl, HdrExposureDifferential, HdrSmoothing, HdrStrength,
+    HighDynamicRange, HighIsoNoiseReduction, ImageArea, IptcCore, JpegCompression, JpegQuality,
+    LensCompensation, LensIdentifier, LongExposureNoiseReduction, Make, MenuItem,
+    MenuSettingOrigin, Metadata, MeteringMode, Mosaic, Orientation, PictureControlValue,
+    PictureStyle, Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImage,
+    RawImageSize, Rectangle, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
+    Sharpness, Shutter, SignedRational, Size, SonyPictureStyle, StabilizationMode, VignetteControl,
+    VignettingCorrection, WhiteBalanceMode,
 };
 
 /// The path of the sample file `name`, or `None`, with a note on stderr,
@@ -1274,7 +1275,9 @@ pub const fn scene_selection(selection: SceneSelection) -> Option<SampleScene> {
 /// which the raw view gives, since the getters do not: its sharpening,
 /// contrast and saturation, the three values its menu offers "auto" for.
 /// A Creative Style and a Creative Look carry their contrast, saturation
-/// and sharpness.
+/// and sharpness. A Canon Picture Style carries its kind, its base and all its
+/// values, the sharpness as its strength, its fineness and its threshold. No
+/// sample has a filter or a toning effect.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SamplePictureStyle {
     PictureControl {
@@ -1295,6 +1298,14 @@ pub enum SamplePictureStyle {
         contrast: Option<i32>,
         saturation: Option<i32>,
         sharpness: Option<i32>,
+    },
+    CanonPictureStyle {
+        kind: CanonPictureStyleKind,
+        base: Option<CanonPictureStyleKind>,
+        sharpness: [Option<i32>; 3],
+        contrast: Option<i32>,
+        saturation: Option<i32>,
+        color_tone: Option<i32>,
     },
 }
 
@@ -2275,6 +2286,37 @@ fn check_picture_style(
             (name, contrast, saturation, sharpness),
             "{label}: Creative Look"
         ),
+        (
+            Some(PictureStyle::Canon(style)),
+            Some(Row::CanonPictureStyle {
+                kind,
+                base,
+                sharpness,
+                contrast,
+                saturation,
+                color_tone,
+            }),
+        ) => {
+            let recorded = [
+                style.sharpness(),
+                style.sharpness_fineness(),
+                style.sharpness_threshold(),
+            ];
+            assert_eq!(
+                (
+                    style.kind(),
+                    style.base(),
+                    recorded,
+                    style.contrast(),
+                    style.saturation(),
+                    style.color_tone()
+                ),
+                (kind, base, sharpness, contrast, saturation, color_tone),
+                "{label}: Picture Style"
+            );
+            let effects = (style.filter_effect(), style.toning_effect());
+            assert_eq!(effects, (None, None), "{label}: the effects");
+        }
         (style, expected) => panic!("{label}: picture style {style:?}, expected {expected:?}"),
     }
 }

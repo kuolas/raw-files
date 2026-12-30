@@ -427,6 +427,144 @@ fn a_later_value_replaces_an_earlier_one() {
     assert_eq!(control, full_control());
 }
 
+/// Canon's Picture Style with every part set, each value different from the
+/// others and from what the builders set in the tests that use it.
+fn full_canon_picture_style() -> CanonPictureStyle {
+    CanonPictureStyle {
+        kind: CanonPictureStyleKind::UserDefined2,
+        base: Some(CanonPictureStyleKind::Portrait),
+        sharpness: Some(5),
+        sharpness_fineness: Some(2),
+        sharpness_threshold: Some(3),
+        contrast: Some(-1),
+        saturation: Some(1),
+        color_tone: Some(-2),
+        filter_effect: Some(CanonPictureStyleFilterEffect::Red),
+        toning_effect: Some(CanonPictureStyleToningEffect::Blue),
+    }
+}
+
+#[test]
+fn a_canon_picture_style_is_built_from_its_kind() {
+    for kind in all_canon_picture_style_kinds() {
+        let style = CanonPictureStyle::new(kind);
+        assert_eq!((style.kind(), style.name()), (kind, kind.name()));
+        assert_eq!(style.base(), None);
+        assert_eq!(style.sharpness(), None);
+        assert_eq!(style.sharpness_fineness(), None);
+        assert_eq!(style.sharpness_threshold(), None);
+        assert_eq!(style.contrast(), None);
+        assert_eq!(style.saturation(), None);
+        assert_eq!(style.color_tone(), None);
+        assert_eq!(style.filter_effect(), None);
+        assert_eq!(style.toning_effect(), None);
+        let shared = PictureStyle::from(style.clone());
+        assert_eq!(shared, PictureStyle::Canon(style));
+        assert_eq!(shared.setting_name(), "Picture Style");
+        assert_eq!(shared.name(), Some(kind.name()));
+    }
+}
+
+#[test]
+fn a_canon_picture_style_gives_what_was_set() {
+    let style = full_canon_picture_style();
+    assert_eq!(style.kind(), CanonPictureStyleKind::UserDefined2);
+    assert_eq!(style.base(), Some(CanonPictureStyleKind::Portrait));
+    assert_eq!(style.sharpness(), Some(5));
+    assert_eq!(style.sharpness_fineness(), Some(2));
+    assert_eq!(style.sharpness_threshold(), Some(3));
+    assert_eq!(style.contrast(), Some(-1));
+    assert_eq!(style.saturation(), Some(1));
+    assert_eq!(style.color_tone(), Some(-2));
+    assert_eq!(
+        style.filter_effect(),
+        Some(CanonPictureStyleFilterEffect::Red)
+    );
+    assert_eq!(
+        style.toning_effect(),
+        Some(CanonPictureStyleToningEffect::Blue)
+    );
+}
+
+#[test]
+fn each_canon_picture_style_builder_sets_its_own_value_and_no_other() {
+    let empty = CanonPictureStyle::new(CanonPictureStyleKind::Auto);
+    for start in [empty, full_canon_picture_style()] {
+        let cases = [
+            (
+                start.clone().with_base(CanonPictureStyleKind::Pc2),
+                CanonPictureStyle {
+                    base: Some(CanonPictureStyleKind::Pc2),
+                    ..start.clone()
+                },
+            ),
+            (
+                start.clone().with_sharpness(7),
+                CanonPictureStyle {
+                    sharpness: Some(7),
+                    ..start.clone()
+                },
+            ),
+            (
+                start.clone().with_sharpness_fineness(1),
+                CanonPictureStyle {
+                    sharpness_fineness: Some(1),
+                    ..start.clone()
+                },
+            ),
+            (
+                start.clone().with_sharpness_threshold(4),
+                CanonPictureStyle {
+                    sharpness_threshold: Some(4),
+                    ..start.clone()
+                },
+            ),
+            (
+                start.clone().with_contrast(4),
+                CanonPictureStyle {
+                    contrast: Some(4),
+                    ..start.clone()
+                },
+            ),
+            (
+                start.clone().with_saturation(-4),
+                CanonPictureStyle {
+                    saturation: Some(-4),
+                    ..start.clone()
+                },
+            ),
+            (
+                start.clone().with_color_tone(3),
+                CanonPictureStyle {
+                    color_tone: Some(3),
+                    ..start.clone()
+                },
+            ),
+            (
+                start
+                    .clone()
+                    .with_filter_effect(CanonPictureStyleFilterEffect::Off),
+                CanonPictureStyle {
+                    filter_effect: Some(CanonPictureStyleFilterEffect::Off),
+                    ..start.clone()
+                },
+            ),
+            (
+                start
+                    .clone()
+                    .with_toning_effect(CanonPictureStyleToningEffect::Off),
+                CanonPictureStyle {
+                    toning_effect: Some(CanonPictureStyleToningEffect::Off),
+                    ..start.clone()
+                },
+            ),
+        ];
+        for (place, (built, expected)) in cases.into_iter().enumerate() {
+            assert_eq!(built, expected, "builder {place} from {start:?}");
+        }
+    }
+}
+
 // Every variant of each enum, in the order of its declaration. Each
 // `match` has no wildcard arm, so a variant added later does not
 // compile until it is listed here too, and the test below then fails
@@ -477,6 +615,55 @@ fn all_picture_control_tonings() -> [PictureControlToning; 10] {
     all
 }
 
+fn all_canon_picture_style_kinds() -> [CanonPictureStyleKind; 14] {
+    use CanonPictureStyleKind::*;
+    let all = [
+        Auto,
+        Standard,
+        Portrait,
+        Landscape,
+        FineDetail,
+        Neutral,
+        Faithful,
+        Monochrome,
+        UserDefined1,
+        UserDefined2,
+        UserDefined3,
+        Pc1,
+        Pc2,
+        Pc3,
+    ];
+    for kind in all {
+        match kind {
+            Auto | Standard | Portrait | Landscape | FineDetail | Neutral | Faithful
+            | Monochrome | UserDefined1 | UserDefined2 | UserDefined3 | Pc1 | Pc2 | Pc3 => {}
+        }
+    }
+    all
+}
+
+fn all_canon_picture_style_filter_effects() -> [CanonPictureStyleFilterEffect; 5] {
+    use CanonPictureStyleFilterEffect::*;
+    let all = [Off, Yellow, Orange, Red, Green];
+    for effect in all {
+        match effect {
+            Off | Yellow | Orange | Red | Green => {}
+        }
+    }
+    all
+}
+
+fn all_canon_picture_style_toning_effects() -> [CanonPictureStyleToningEffect; 5] {
+    use CanonPictureStyleToningEffect::*;
+    let all = [Off, Sepia, Blue, Purple, Green];
+    for effect in all {
+        match effect {
+            Off | Sepia | Blue | Purple | Green => {}
+        }
+    }
+    all
+}
+
 #[test]
 fn every_name_is_the_one_documented_and_display_writes_it() {
     // The names are stable once released: a program may show or store
@@ -507,6 +694,36 @@ fn every_name_is_the_one_documented_and_display_writes_it() {
             "Red purple",
         ],
     );
+    assert_names(
+        &all_canon_picture_style_kinds(),
+        CanonPictureStyleKind::name,
+        &[
+            "Auto",
+            "Standard",
+            "Portrait",
+            "Landscape",
+            "Fine detail",
+            "Neutral",
+            "Faithful",
+            "Monochrome",
+            "User defined 1",
+            "User defined 2",
+            "User defined 3",
+            "PC 1",
+            "PC 2",
+            "PC 3",
+        ],
+    );
+    assert_names(
+        &all_canon_picture_style_filter_effects(),
+        CanonPictureStyleFilterEffect::name,
+        &["None", "Yellow", "Orange", "Red", "Green"],
+    );
+    assert_names(
+        &all_canon_picture_style_toning_effects(),
+        CanonPictureStyleToningEffect::name,
+        &["None", "Sepia", "Blue", "Purple", "Green"],
+    );
 }
 
 #[test]
@@ -516,4 +733,7 @@ fn every_enum_orders_as_its_variants_are_listed() {
     assert_ordered(&all_picture_control_adjustments());
     assert_ordered(&all_picture_control_filter_effects());
     assert_ordered(&all_picture_control_tonings());
+    assert_ordered(&all_canon_picture_style_kinds());
+    assert_ordered(&all_canon_picture_style_filter_effects());
+    assert_ordered(&all_canon_picture_style_toning_effects());
 }
