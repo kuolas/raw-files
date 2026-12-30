@@ -8,12 +8,13 @@
   [ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md), raw sensor
   data as the file stores it
 - Date: 2026-12-24
-- Issue: #395
+- Revision: 2, 2026-12-29
+- Issue: #395; a format published in part, CR3 #420
 
 ## Context
 
-Nikon and Sony publish no description of their raw formats. What
-raw-files knows of NEF and ARW was learned from files, and from what
+Nikon, Sony and Canon publish no description of their raw formats. What
+raw-files knows of them was learned from files, and from what
 others wrote about them. So a layout that no file shows stays unread.
 
 DNG is the first raw format raw-files reads whose owner publishes a
@@ -47,6 +48,15 @@ DNGBackwardVersion names the oldest version that a reader may follow, and
 a reader "should not attempt to read a file" that names a version above its
 own. In the files, it is 1.4 at most.
 
+**A format can also be published in part.** Canon's CR3 is built from the boxes
+of the ISO base media file format, which MP4 and HEIF files share. ISO/IEC
+14496-12 defines them. What Canon puts in boxes of its own, and how it
+compresses the raw data, it does not publish. The 110 public CR3 files do not
+show all that the standard allows. No box in them runs to the end of its file,
+which a size of 0 means
+([CR3 notes](../formats/cr3/container-and-previews.md#2-how-a-box-is-read)). Nor
+does any use the 32-bit form of a table of offsets.
+
 ## Decision
 
 We will read such a format **by its specification, and by the file where
@@ -69,6 +79,18 @@ the two disagree**.
   one or three samples a pixel
   ([ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)). Any other
   data stays refused, in whatever layout.
+- **A format published in part is read by both rules.** In a CR3, the boxes
+  follow the standard, and Canon's own boxes follow the files, as a NEF does.
+  - A box is read with its size in each of the standard's three forms.
+  - The place of a track's data is read in both forms of its table, `stco` and
+    `co64`. So is its size, in `stsz` and `stz2`.
+  - That is for the first sample of a track, whose data lies in the same file, at
+    an offset from the file's start. All 110 files are so. Data that the track
+    places elsewhere gives no picture and no metadata.
+  - A box of a version that the standard does not define is skipped, as the
+    standard says.
+  - raw-files reads no other part of the standard for a CR3, such as movie
+    fragments.
 - **A default of the specification is a level to develop with, not a
   recorded one.** A DNG with no BlackLevel has the black level 0. One with no
   WhiteLevel has the largest number its bits hold. The getters of the
@@ -95,6 +117,8 @@ Rejected:
   first file that has it.
 - **Refusing such a layout by name.** The refusal takes code and a test for
   each layout too, and a program gains nothing from it.
+- **Other people's descriptions of the boxes, without the standard.** A form that
+  no file shows would then rest on another reader's word for it.
 - **The specification over the file.** A picture whose samples are all there
   would be lost, or reported as damaged, for a wrong number beside them.
 - **Accepting any departure that can be made sense of.** A damaged file
@@ -115,8 +139,10 @@ Rejected:
 
 - **Which kinds of data are decoded.** That is
   [ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)'s decision.
-- **Formats that their makers do not publish.** NEF and ARW are read as
-  before.
+- **Formats, and parts of them, that their makers do not publish.** NEF, ARW and
+  Canon's part of a CR3 are read by the files, as
+  [ADR013](adr013-clean-room-and-third-party-code.md) and
+  [ADR011](adr011-metadata-from-standard-tags.md) say.
 - **RawImageDigest**, the older checksum. The specification describes it in
   full, and raw-files gives it as an entry. A check of it can be added without
   a break.
