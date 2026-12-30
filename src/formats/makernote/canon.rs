@@ -55,9 +55,15 @@ use std::io::{Read, Seek};
 use record::Record;
 
 use crate::containers::tiff::Ifd;
+#[cfg(any(test, fuzzing))]
+use crate::containers::tiff::{Block, ifd_in};
 use crate::error::Result;
 use crate::formats::standard_tags::{self, Standard};
+#[cfg(any(test, fuzzing))]
+use crate::io::ByteOrder;
 use crate::io::Source;
+#[cfg(any(test, fuzzing))]
+use crate::limits::Limits;
 use crate::metadata::Metadata;
 
 /// The Canon MakerNote tag of the record of the camera's settings
@@ -185,6 +191,24 @@ fn serial_number(ifd: &Ifd) -> Option<String> {
     let [number] = ifd.held(rules::SERIAL_NUMBER)?;
     let decimal = ifd.held(rules::SERIAL_NUMBER_FORMAT) == Some([DECIMAL]);
     (decimal && number != 0).then(|| number.to_string())
+}
+
+/// Reads `data` as the fuzz target of this reader does: as what follows the header
+/// in a CR3's `CMT3` box, the directory and its values, little-endian, with offsets
+/// that count from the header. `None` when `data` holds no directory.
+///
+/// Reading bytes in memory never fails.
+#[cfg(any(test, fuzzing))]
+pub(in crate::formats) fn fuzz(data: &[u8]) -> Option<Metadata> {
+    /// The length of the header, where the first byte of `data` stood.
+    const HEADER: u64 = 8;
+    let mut src = Source::new(std::io::Cursor::new(data)).expect("bytes in memory have a length");
+    let block = Block::moved(HEADER, 0..src.len());
+    let limits = Limits::default();
+    let ifd = ifd_in(&mut src, &block, HEADER, ByteOrder::Little, &limits)
+        .expect("bytes in memory are read")
+        .ok()?;
+    Some(metadata(&mut src, &ifd, Standard::default()).expect("bytes in memory are read"))
 }
 
 #[cfg(test)]

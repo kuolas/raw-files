@@ -67,6 +67,8 @@ jobs:
             seeds: fuzz/seeds/menu_settings
           - target: menu_block
             seeds: fuzz/seeds/menu_block
+          - target: canon_makernote
+            seeds: fuzz/seeds/canon_makernote
           - target: raw_image
             seeds: fuzz/seeds/raw_image
           - target: lossless_jpeg

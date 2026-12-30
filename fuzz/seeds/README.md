@@ -24,6 +24,9 @@ me, Alvaro Kuolas, who maintains raw-files, as
   JPEGs whose Exif segment holds a MakerNote, all but the RX100 IV's and
   the ILCE-6000's. Each file with an Exif segment comes in both byte
   orders. Beside them:
+  - `canon.jpg`, whose Exif segment holds the Canon MakerNote of an early DSLR.
+    [`tests/support/canon_files.rs`](../../tests/support/canon_files.rs) builds it,
+    in the one byte order that Canon writes.
   - `photoshop-split.jpg`, in one byte order. It holds a list of
     Photoshop's image resources split over two APP13 segments, the cut
     inside its IIM block, with an Exif segment between them.
@@ -40,6 +43,7 @@ me, Alvaro Kuolas, who maintains raw-files, as
   one with HEVC, and one whose boxes have the sizes that the others lack. The
   picture data runs to the end of that file, and a box goes past its parent. Each
   has timed metadata, with a record of every type that all measured files have.
+  `makernote.cr3` is the first with the Canon MakerNote of a body with an RF lens.
 - `open/` seeds the `open` target with the integration tests' fixtures of
   the RAW formats, built in code by
   [`tests/support/nef.rs`](../../tests/support/nef.rs) and
@@ -50,6 +54,8 @@ me, Alvaro Kuolas, who maintains raw-files, as
   57,600 bytes of pixels, as the sample they copy does, so that the
   target reaches a NEF's preview of pixels: 58,718 bytes each, where the
   other layouts stand a few bytes in for each image.
+  - `canon-merged.dng` and `canon-converted.dng` are the small DNG file with a Canon
+    MakerNote, under Exif's tag and in the private data.
   - `nikon-z9-menu-block-le.nef` and `nikon-z9-menu-block-be.nef` are
     small NEF files built there too. Each holds a Z 9 menu block that
     passes its checks, in a ShotInfo encrypted with the key of a made-up
@@ -119,6 +125,11 @@ me, Alvaro Kuolas, who maintains raw-files, as
   the seven bytes that give them: a block of each of the four layouts
   whose copies agree with the plain values. The values are chosen in the
   test's code.
+- `canon_makernote/` seeds the `canon_makernote` target with the two Canon
+  MakerNotes that
+  [`tests/support/canon.rs`](../../tests/support/canon.rs) builds in code: that of a
+  body with an RF lens, and that of an early DSLR. Each is without the TIFF header
+  before it. The names and the serial number are made up.
 - `photoshop/` seeds the `photoshop` target with lists of Photoshop's
   image resources built in code by
   [`tests/support/iim_blocks.rs`](../../tests/support/iim_blocks.rs),
@@ -195,8 +206,8 @@ The files are generated from the fixtures in
 `src/containers/tiff/tests.rs`, the stubs in
 `src/containers/jpeg/tests.rs` and the integration tests' fixtures, built in
 code or committed in `tests/fixtures/`, through `tests/fuzz_seeds.rs`,
-and the records built by the unit tests of the Nikon cipher and of the
-readers of menu settings, never edited by hand, and a test for each folder
+the records built by the unit tests of the Nikon cipher and of the
+readers of menu settings, and the MakerNotes of `tests/support/canon.rs`, never edited by hand, and a test for each folder
 (`the_fuzz_seeds_match_the_fixtures`, `the_jpeg_fuzz_seeds_match_the_stubs`,
 `the_jpeg_segments_fuzz_seeds_match_the_fixtures`,
 `the_boxes_fuzz_seeds_match_the_builder`,
@@ -207,8 +218,9 @@ readers of menu settings, never edited by hand, and a test for each folder
 `the_xmp_fuzz_seeds_match_the_packets`,
 `the_iim_and_photoshop_fuzz_seeds_match_the_blocks`,
 `the_decipher_fuzz_seeds_match_the_records`,
-`the_menu_settings_fuzz_seeds_match_the_records` and
-`the_menu_block_fuzz_seeds_match_the_blocks`) fails when a file is missing or
+`the_menu_settings_fuzz_seeds_match_the_records`,
+`the_menu_block_fuzz_seeds_match_the_blocks` and
+`the_canon_makernote_fuzz_seeds_match_the_notes`) fails when a file is missing or
 differs from what it is generated from. `.gitattributes` keeps Git from
 changing their line ends on checkout, as it does to text files on
 Windows.

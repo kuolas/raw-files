@@ -2,7 +2,9 @@
 
 use super::testing::written;
 use super::*;
-use crate::canon_builder::{EF_NUMBER, RF_NUMBER, SERIAL, older, record, rf, settings};
+use crate::canon_builder::{
+    EF_NUMBER, Note, RF_NUMBER, SERIAL, older, record, rf, settings, structure,
+};
 use crate::metadata::lens::LensIdentifier;
 use crate::testing::fraction;
 use crate::tiff_builder::{IfdId, TiffBuilder};
@@ -173,4 +175,68 @@ fn a_value_of_another_type_costs_itself_alone() {
         metadata.lens().identifier(),
         Some(LensIdentifier::CanonEf(EF_NUMBER))
     );
+}
+
+/// The seeds of the `canon_makernote` fuzz target: each note as a CR3 holds it,
+/// after the header.
+fn seeds() -> [(&'static str, Vec<u8>); 2] {
+    let seed = |note: Note| structure(note)[8..].to_vec();
+    [("rf.bin", seed(rf)), ("older.bin", seed(older))]
+}
+
+/// Where the seeds of the `canon_makernote` fuzz target are committed.
+fn seeds_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fuzz/seeds/canon_makernote")
+}
+
+#[test]
+fn the_fuzz_entry_holds_on_its_seeds() {
+    for (name, seed) in seeds() {
+        let metadata = crate::formats::fuzz_canon_makernote(&seed).expect(name);
+        assert!(metadata.lens().identifier().is_some(), "{name}");
+        // Each seed cut short anywhere, and with any byte turned over, holds too.
+        for at in 0..seed.len() {
+            let _ = crate::formats::fuzz_canon_makernote(&seed[..at]);
+            let mut other = seed.clone();
+            other[at] ^= 0xFF;
+            let _ = crate::formats::fuzz_canon_makernote(&other);
+        }
+    }
+    assert!(crate::formats::fuzz_canon_makernote(b"").is_none());
+}
+
+/// Writes the seeds to `fuzz/seeds/canon_makernote`. Run it by hand after changing a
+/// note: `cargo test write_fuzz_seeds -- --ignored`, which writes the other targets'
+/// seeds too.
+#[test]
+#[ignore = "writes the seed files; run it to regenerate them"]
+fn write_fuzz_seeds() {
+    let dir = seeds_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, bytes) in seeds() {
+        std::fs::write(dir.join(name), bytes).unwrap();
+    }
+}
+
+/// The committed seed files hold the seeds' bytes. Skipped where `fuzz/Cargo.toml`
+/// is missing, as in the packaged crate; with it, every seed file must exist and
+/// match.
+#[test]
+fn the_canon_makernote_fuzz_seeds_match_the_notes() {
+    let fuzz_manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fuzz/Cargo.toml");
+    if !fuzz_manifest.is_file() {
+        eprintln!(
+            "skipped: {} does not exist, as in the packaged crate",
+            fuzz_manifest.display()
+        );
+        return;
+    }
+    for (name, bytes) in seeds() {
+        let committed = std::fs::read(seeds_dir().join(name)).ok();
+        assert!(
+            committed.as_deref() == Some(&bytes[..]),
+            "fuzz/seeds/canon_makernote/{name} is missing or differs from its note: \
+             run `cargo test write_fuzz_seeds -- --ignored`"
+        );
+    }
 }
