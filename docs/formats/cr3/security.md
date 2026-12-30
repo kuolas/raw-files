@@ -11,8 +11,15 @@ structures that raw-files already reads. Their own lists apply unchanged:
 - the JPEG pictures: [the JPEG notes](../jpeg/security.md).
 
 This page is a list of checks to make, from the standard and the measured files. No
-search for published vulnerabilities was made for it, and nothing was fuzzed. All
-of it is a recommendation. **[I]**
+search for published vulnerabilities was made for it. All of it is a
+recommendation. **[I]**
+
+raw-files makes the checks of the first table. `src/formats/cr3.rs` takes the
+first of two boxes, and `src/containers/boxes.rs` makes the others. The caps are
+`Limits::max_boxes` and `Limits::max_box_depth`. The fuzz targets `boxes` and
+`open` run them on damaged files, and so do the robustness tests. The other tables
+are of what it does not read, but for one row: `Limits::max_box_bytes` caps what
+`CameraFile::read_box` reads of any box.
 
 ## What a box can claim
 

@@ -16,11 +16,14 @@
 
 use std::io::{Cursor, Read, Seek};
 
+use crate::containers::boxes;
 use crate::containers::jpeg::{mpf, probe, segments};
 use crate::containers::photoshop;
 use crate::containers::tiff::{FieldType, First, Held, Ifd, Rule, Text, Tree, walk, walk_file};
 use crate::datetime::DateTime;
 use crate::entries::{Entries, Entry, Value};
+use crate::file_box::{self, FileBox};
+use crate::formats::BRANDS;
 use crate::formats::dng::opcode_lists;
 use crate::formats::raw_decoder::lossless_jpeg::HighestCategory;
 use crate::formats::raw_decoder::lossless_jpeg::rows::{Buffers, Rows};
@@ -848,6 +851,59 @@ pub fn jpeg_segments(data: &[u8]) {
     photoshop_resources(&resources);
 }
 
+/// Reads `data` as a file built from boxes, with the default limits. Checks the
+/// boxes against what the docs of [`FileBox`] promise ([`check_boxes`]), and
+/// their number and depth against the caps.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in bounded
+/// time and memory. The boxes of a file of no brand that a format reads are not
+/// read, so every seed is a CR3.
+pub fn file_boxes(data: &[u8]) {
+    let Ok(mut src) = Source::new(Cursor::new(data)) else {
+        return;
+    };
+    let limits = Limits::default();
+    let Ok(Some(found)) = boxes::walk(&mut src, BRANDS, &limits) else {
+        return;
+    };
+    let cap = usize::try_from(limits.max_boxes()).unwrap_or(usize::MAX);
+    assert!(file_box::count(&found.list) <= cap);
+    check_boxes(&found.list, 0, src.len(), limits.max_box_depth());
+}
+
+/// Checks `boxes`, which lie in the bytes from `start` to `end`, and those
+/// inside each. Each is shown too.
+///
+/// - They come in the order of the file and do not overlap.
+/// - Each holds its payload.
+/// - They nest at most `depth` deep.
+/// - Only a `uuid` box has an extended type.
+///
+/// # Panics
+///
+/// When one of these does not hold: a finding.
+fn check_boxes(boxes: &[FileBox], start: u64, end: u64, depth: u32) {
+    assert!(boxes.is_empty() || depth > 0);
+    let mut free = start;
+    for file_box in boxes {
+        let (bytes, payload) = (file_box.byte_range(), file_box.payload_range());
+        assert!(free <= bytes.start && bytes.end <= end);
+        assert!(bytes.start + 8 <= payload.start && payload.start <= payload.end);
+        assert_eq!(payload.end, bytes.end);
+        let box_type = file_box.box_type();
+        let is_uuid = box_type.to_bytes() == *b"uuid";
+        assert_eq!(file_box.extended_type().is_some(), is_uuid);
+        let _ = (box_type.to_string(), format!("{box_type:?}"));
+        check_boxes(
+            file_box.children(),
+            payload.start,
+            payload.end,
+            depth.saturating_sub(1),
+        );
+        free = bytes.end;
+    }
+}
+
 /// Opens `data` as a camera file, a RAW file, a JPEG or a TIFF picture, as a
 /// caller would, then asks it everything the handle
 /// answers: its format, every value of its metadata, formatted as a caller
@@ -855,7 +911,7 @@ pub fn jpeg_segments(data: &[u8]) {
 /// and the layout placed on the picture each placed on it, the smallest
 /// preview at least 1 by 1, the bytes of every preview, read into one buffer,
 /// every entry, with its value read and formatted, and deciphered where its
-/// maker hides it, and the raw data, decoded. The options are the default
+/// maker hides it, every box, read, and the raw data, decoded. The options are the default
 /// ones but for the cap on a raw image ([`limits`]).
 ///
 /// Whatever `data` holds, this must return, never panic, and do so in
@@ -922,6 +978,11 @@ pub fn open(data: &[u8]) {
         if let Ok(Some(value)) = file.read_deciphered_value(entry) {
             read_value(&value);
         }
+    }
+    let mut boxes: Vec<&FileBox> = file.boxes().iter().collect();
+    while let Some(file_box) = boxes.pop() {
+        let _ = file.read_box(file_box);
+        boxes.extend(file_box.children());
     }
     let _ = file.read_raw_image();
 }

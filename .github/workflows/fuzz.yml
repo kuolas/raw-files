@@ -47,11 +47,14 @@ jobs:
             seeds: fuzz/seeds/jpeg_probe
           - target: jpeg_segments
             seeds: fuzz/seeds/jpeg_segments
+          - target: boxes
+            seeds: fuzz/seeds/boxes
           # `open` starts from its own seeds, the Nikon and Sony fixtures,
-          # from the TIFF ones, which a plain TIFF file also needs, and from
-          # the JPEG files of `jpeg_segments` (fuzz/seeds/README.md).
+          # from the TIFF ones, which a plain TIFF file also needs, from the
+          # JPEG files of `jpeg_segments` and from the CR3 files of `boxes`
+          # (fuzz/seeds/README.md).
           - target: open
-            seeds: fuzz/seeds/open fuzz/seeds/tiff_walk fuzz/seeds/jpeg_segments
+            seeds: fuzz/seeds/open fuzz/seeds/tiff_walk fuzz/seeds/jpeg_segments fuzz/seeds/boxes
           - target: xmp
             seeds: fuzz/seeds/xmp
           - target: iim
