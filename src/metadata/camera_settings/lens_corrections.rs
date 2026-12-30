@@ -2,8 +2,10 @@
 
 //! The corrections the camera made for its lens: [`VignettingCorrection`]
 //! and [`DistortionCorrection`], which hold Nikon's [`VignetteControl`] and
-//! [`AutoDistortionControl`] or Sony's [`LensCompensation`], and
-//! [`ChromaticAberrationCorrection`], which holds Sony's alone.
+//! [`AutoDistortionControl`], Sony's [`LensCompensation`] or Canon's
+//! [`LensAberrationCorrection`], and [`ChromaticAberrationCorrection`],
+//! which holds Sony's or Canon's. Canon's [`DigitalLensOptimizer`] is a
+//! setting of its own beside them.
 //! [`CameraSettings`](crate::CameraSettings) gives each for a file through a
 //! getter of its own, such as
 //! [`vignetting_correction`](crate::CameraSettings::vignetting_correction).
@@ -20,12 +22,14 @@ use std::fmt;
 /// - [`Nikon`](Self::Nikon) holds a [`VignetteControl`], Nikon's vignette
 ///   control;
 /// - [`Sony`](Self::Sony) holds Sony's shading compensation, one of its
-///   three [`LensCompensation`]s.
+///   three [`LensCompensation`]s;
+/// - [`Canon`](Self::Canon) holds Canon's peripheral illumination
+///   correction, a [`LensAberrationCorrection`].
 ///
-/// It is the maker's menu setting, read from its MakerNote, and not Exif
-/// 3.1's ShadingCorrection
-/// ([`SHADING_CORRECTION`](crate::tags::exif::SHADING_CORRECTION)),
-/// which says whether the camera applied a correction.
+/// Nikon's and Sony's are the maker's menu setting. Canon's says whether the
+/// camera corrected the picture. All are read from the MakerNote, and none
+/// from Exif 3.1's ShadingCorrection
+/// ([`SHADING_CORRECTION`](crate::tags::exif::SHADING_CORRECTION)).
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`name`](Self::name) the step's
@@ -73,27 +77,33 @@ pub enum VignettingCorrection {
     Nikon(VignetteControl),
     /// Sony's shading compensation.
     Sony(LensCompensation),
+    /// Canon's peripheral illumination correction.
+    Canon(LensAberrationCorrection),
 }
 
 impl VignettingCorrection {
     /// The maker's word for the setting, for a viewer's label: "Vignette
-    /// control", or "Shading Comp.", as the ILCE-7M2's manual writes it.
+    /// control", "Shading Comp.", as the ILCE-7M2's manual writes it, or
+    /// "Peripheral illumination correction".
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             VignettingCorrection::Nikon(_) => "Vignette control",
             VignettingCorrection::Sony(_) => "Shading Comp.",
+            VignettingCorrection::Canon(_) => "Peripheral illumination correction",
         }
     }
 
     /// The step's name, whichever maker's setting it is, such as
     /// "Normal": the `name` of the variant's own type,
-    /// [`VignetteControl::name`] or [`LensCompensation::name`].
+    /// [`VignetteControl::name`], [`LensCompensation::name`] or
+    /// [`LensAberrationCorrection::name`].
     #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
             VignettingCorrection::Nikon(step) => step.name(),
             VignettingCorrection::Sony(compensation) => compensation.name(),
+            VignettingCorrection::Canon(correction) => correction.name(),
         }
     }
 }
@@ -173,12 +183,14 @@ impl fmt::Display for VignetteControl {
 /// - [`Nikon`](Self::Nikon) holds an [`AutoDistortionControl`], Nikon's
 ///   auto distortion control;
 /// - [`Sony`](Self::Sony) holds Sony's distortion compensation, one of its
-///   three [`LensCompensation`]s.
+///   three [`LensCompensation`]s;
+/// - [`Canon`](Self::Canon) holds Canon's distortion correction, a
+///   [`LensAberrationCorrection`].
 ///
-/// It is the maker's menu setting, read from its MakerNote, and not Exif
-/// 3.1's DistortionCorrection
-/// ([`DISTORTION_CORRECTION`](crate::tags::exif::DISTORTION_CORRECTION)),
-/// which says whether the camera applied a correction.
+/// Nikon's and Sony's are the maker's menu setting. Canon's says whether the
+/// camera corrected the picture. All are read from the MakerNote, and none
+/// from Exif 3.1's DistortionCorrection
+/// ([`DISTORTION_CORRECTION`](crate::tags::exif::DISTORTION_CORRECTION)).
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`name`](Self::name) the choice's
@@ -228,28 +240,33 @@ pub enum DistortionCorrection {
     Nikon(AutoDistortionControl),
     /// Sony's distortion compensation.
     Sony(LensCompensation),
+    /// Canon's distortion correction.
+    Canon(LensAberrationCorrection),
 }
 
 impl DistortionCorrection {
     /// The maker's word for the setting, for a viewer's label: "Auto
-    /// distortion control", or "Distortion Comp.", as the ILCE-7M2's
-    /// manual writes it.
+    /// distortion control", "Distortion Comp.", as the ILCE-7M2's manual
+    /// writes it, or "Distortion correction".
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             DistortionCorrection::Nikon(_) => "Auto distortion control",
             DistortionCorrection::Sony(_) => "Distortion Comp.",
+            DistortionCorrection::Canon(_) => "Distortion correction",
         }
     }
 
     /// The choice's name, whichever maker's setting it is, such as "On":
     /// the `name` of the variant's own type,
-    /// [`AutoDistortionControl::name`] or [`LensCompensation::name`].
+    /// [`AutoDistortionControl::name`], [`LensCompensation::name`] or
+    /// [`LensAberrationCorrection::name`].
     #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
             DistortionCorrection::Nikon(control) => control.name(),
             DistortionCorrection::Sony(compensation) => compensation.name(),
+            DistortionCorrection::Canon(correction) => correction.name(),
         }
     }
 }
@@ -321,14 +338,16 @@ impl fmt::Display for AutoDistortionControl {
 /// holds that maker's own type.
 ///
 /// - [`Sony`](Self::Sony) holds Sony's chromatic aberration compensation,
-///   one of its three [`LensCompensation`]s.
+///   one of its three [`LensCompensation`]s;
+/// - [`Canon`](Self::Canon) holds Canon's chromatic aberration correction, a
+///   [`LensAberrationCorrection`].
 ///
 /// Nikon records no such setting in a plain tag, so it has no variant.
 ///
-/// It is the maker's menu setting, read from its MakerNote, and not Exif
-/// 3.1's ChromaticAberrationCorrection
-/// ([`CHROMATIC_ABERRATION_CORRECTION`](crate::tags::exif::CHROMATIC_ABERRATION_CORRECTION)),
-/// which says whether the camera applied a correction.
+/// Sony's is the menu setting. Canon's says whether the camera corrected the
+/// picture. Both are read from the MakerNote, and none from Exif 3.1's
+/// ChromaticAberrationCorrection
+/// ([`CHROMATIC_ABERRATION_CORRECTION`](crate::tags::exif::CHROMATIC_ABERRATION_CORRECTION)).
 ///
 /// [`setting_name`](Self::setting_name) gives the maker's word for the
 /// setting, for a viewer's label, and [`name`](Self::name) the choice's
@@ -339,8 +358,8 @@ impl fmt::Display for AutoDistortionControl {
 /// is `Copy`, and has no `Default`, no `Display` and no `Ord`, as
 /// [`DistortionCorrection`] has none: a setting is always one maker's, a
 /// viewer writes its name and the choice's together, and no order between
-/// two makers' settings means anything. Sony's type converts into it with
-/// `From`.
+/// two makers' settings means anything. Each maker's type converts into it
+/// with `From`.
 ///
 /// # Examples
 ///
@@ -357,24 +376,30 @@ impl fmt::Display for AutoDistortionControl {
 pub enum ChromaticAberrationCorrection {
     /// Sony's chromatic aberration compensation.
     Sony(LensCompensation),
+    /// Canon's chromatic aberration correction.
+    Canon(LensAberrationCorrection),
 }
 
 impl ChromaticAberrationCorrection {
     /// The maker's word for the setting, for a viewer's label: "Chro. Aber.
-    /// Comp.", as the ILCE-7M2's manual writes it.
+    /// Comp.", as the ILCE-7M2's manual writes it, or "Chromatic aberration
+    /// correction".
     #[must_use]
     pub fn setting_name(&self) -> &'static str {
         match self {
             ChromaticAberrationCorrection::Sony(_) => "Chro. Aber. Comp.",
+            ChromaticAberrationCorrection::Canon(_) => "Chromatic aberration correction",
         }
     }
 
     /// The choice's name, such as "Auto": the `name` of the variant's own
-    /// type, [`LensCompensation::name`].
+    /// type, [`LensCompensation::name`] or
+    /// [`LensAberrationCorrection::name`].
     #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
             ChromaticAberrationCorrection::Sony(compensation) => compensation.name(),
+            ChromaticAberrationCorrection::Canon(correction) => correction.name(),
         }
     }
 }
@@ -456,6 +481,148 @@ impl LensCompensation {
 
 impl fmt::Display for LensCompensation {
     /// Writes [`name`](LensCompensation::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl From<LensAberrationCorrection> for VignettingCorrection {
+    /// Canon's lens aberration correction as a vignetting correction, its
+    /// [`Canon`](VignettingCorrection::Canon) variant.
+    fn from(correction: LensAberrationCorrection) -> Self {
+        VignettingCorrection::Canon(correction)
+    }
+}
+
+impl From<LensAberrationCorrection> for DistortionCorrection {
+    /// Canon's lens aberration correction as a distortion correction, its
+    /// [`Canon`](DistortionCorrection::Canon) variant.
+    fn from(correction: LensAberrationCorrection) -> Self {
+        DistortionCorrection::Canon(correction)
+    }
+}
+
+impl From<LensAberrationCorrection> for ChromaticAberrationCorrection {
+    /// Canon's lens aberration correction as a chromatic aberration
+    /// correction, its [`Canon`](ChromaticAberrationCorrection::Canon)
+    /// variant.
+    fn from(correction: LensAberrationCorrection) -> Self {
+        ChromaticAberrationCorrection::Canon(correction)
+    }
+}
+
+/// One of Canon's corrections that its menu groups as Lens aberration
+/// correction: whether the camera corrected the lens's peripheral
+/// illumination, its distortion or its chromatic aberration.
+///
+/// Each is the `Canon` variant of a value of its own:
+///
+/// - the peripheral illumination correction of a [`VignettingCorrection`];
+/// - the distortion correction of a [`DistortionCorrection`];
+/// - the chromatic aberration correction of a
+///   [`ChromaticAberrationCorrection`].
+///
+/// As far as the files show, it is what the camera did, and not only how it
+/// was set: a second record, which seems to hold the settings, has a
+/// correction on in some files where this one is off. So a camera that was
+/// set to correct, and had no data for the lens mounted, gives
+/// [`Off`](Self::Off). The names are those of Canon's menus.
+///
+/// `LensAberrationCorrection` is `#[non_exhaustive]`, so match on it with
+/// a wildcard arm. It orders as its variants are listed, and a new variant
+/// is added after the existing ones, so an order once observed holds. Its
+/// [`name`](Self::name)s, which `Display` writes too, are "Disable" and
+/// "Enable".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::LensAberrationCorrection;
+///
+/// assert_eq!(LensAberrationCorrection::Off.name(), "Disable");
+/// assert_eq!(LensAberrationCorrection::On.to_string(), "Enable");
+/// assert!(LensAberrationCorrection::Off < LensAberrationCorrection::On);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum LensAberrationCorrection {
+    /// The picture was not corrected. Disable is what the menu calls the
+    /// setting that does this.
+    Off,
+    /// The picture was corrected, as under Enable in the menu.
+    On,
+}
+
+impl LensAberrationCorrection {
+    /// The choice's name, for an information panel, such as "Enable"; the
+    /// type's docs list them all.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            LensAberrationCorrection::Off => "Disable",
+            LensAberrationCorrection::On => "Enable",
+        }
+    }
+}
+
+impl fmt::Display for LensAberrationCorrection {
+    /// Writes [`name`](LensAberrationCorrection::name).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Canon's Digital Lens Optimizer: how strongly the camera was set to
+/// correct the lens's aberrations, its diffraction and the softening of
+/// the low-pass filter, or that it was off.
+///
+/// Under it the camera corrects the chromatic aberration too, whatever
+/// that setting of its own says. The names are those of Canon's menus.
+///
+/// `DigitalLensOptimizer` is `#[non_exhaustive]`, so match on it with a
+/// wildcard arm. The steps are listed from the weakest to the strongest,
+/// and `DigitalLensOptimizer` orders as they are listed. A new step is
+/// added where the ladder puts it, between the existing ones if need be,
+/// so two steps keep the order once observed between them. Its
+/// [`name`](Self::name)s, which `Display` writes too, are "Disable",
+/// "Standard" and "High".
+///
+/// # Examples
+///
+/// ```
+/// use raw_files::DigitalLensOptimizer;
+///
+/// assert_eq!(DigitalLensOptimizer::Off.name(), "Disable");
+/// assert_eq!(DigitalLensOptimizer::High.to_string(), "High");
+/// assert!(DigitalLensOptimizer::Off < DigitalLensOptimizer::High);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum DigitalLensOptimizer {
+    /// The optimizer off, Disable in the menu.
+    Off,
+    /// The standard step.
+    Standard,
+    /// The high step, which some later bodies offer. The camera needs
+    /// longer for it.
+    High,
+}
+
+impl DigitalLensOptimizer {
+    /// The step's name, for an information panel, such as "Standard"; the
+    /// type's docs list them all.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            DigitalLensOptimizer::Off => "Disable",
+            DigitalLensOptimizer::Standard => "Standard",
+            DigitalLensOptimizer::High => "High",
+        }
+    }
+}
+
+impl fmt::Display for DigitalLensOptimizer {
+    /// Writes [`name`](DigitalLensOptimizer::name).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }

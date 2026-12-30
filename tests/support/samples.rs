@@ -29,17 +29,17 @@ use std::thread;
 use raw_files::{
     ActiveDLighting, ApsCCapture, AutoDistortionControl, AutoHdrExposureDifference,
     AutoLightingOptimizer, BlackLevels, Bracketing, Camera, CameraFile, CanonPictureStyleKind,
-    CfaColor, ChromaticAberrationCorrection, ColorSpace, Contrast, DRangeOptimizer, Directory,
-    DistortionCorrection, DynamicRangeOptimization, ErrorKind, ExposureProgram, FieldType,
-    FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync, FluorescentLamp,
-    FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
+    CfaColor, ChromaticAberrationCorrection, ColorSpace, Contrast, DRangeOptimizer,
+    DigitalLensOptimizer, Directory, DistortionCorrection, DynamicRangeOptimization, ErrorKind,
+    ExposureProgram, FieldType, FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync,
+    FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
     HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
-    HighlightTonePriority, ImageArea, IptcCore, JpegCompression, JpegQuality, LensCompensation,
-    LensIdentifier, LongExposureNoiseReduction, Make, MenuItem, MenuSettingOrigin, Metadata,
-    MeteringMode, Mosaic, Orientation, PictureControlValue, PictureStyle, Point, Preview,
-    PreviewFormat, Rating, Rational, RawCompression, RawImage, RawImageSize, Rectangle,
-    ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection, Sharpness, Shutter,
-    SignedRational, Size, SonyPictureStyle, StabilizationMode, VignetteControl,
+    HighlightTonePriority, ImageArea, IptcCore, JpegCompression, JpegQuality,
+    LensAberrationCorrection, LensCompensation, LensIdentifier, LongExposureNoiseReduction, Make,
+    MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Mosaic, Orientation, PictureControlValue,
+    PictureStyle, Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImage,
+    RawImageSize, Rectangle, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
+    Sharpness, Shutter, SignedRational, Size, SonyPictureStyle, StabilizationMode, VignetteControl,
     VignettingCorrection, WhiteBalanceMode,
 };
 
@@ -1118,7 +1118,8 @@ pub struct SamplePlacedLayout {
 /// Canon's Highlight tone priority; the high dynamic range setting
 /// ([`SampleHighDynamicRange`]); whether Canon's HDR shooting was on; the high
 /// ISO, long exposure and multi-frame noise reductions; the vignetting,
-/// distortion and chromatic aberration corrections; and the scene
+/// distortion and chromatic aberration corrections; Canon's Digital Lens
+/// Optimizer; and the scene
 /// ([`SampleScene`]).
 ///
 /// Every row writes every field, `None` included, one to a line, so that
@@ -1168,6 +1169,7 @@ pub struct SampleSettings {
     pub vignetting_correction: Option<VignettingCorrection>,
     pub distortion_correction: Option<DistortionCorrection>,
     pub chromatic_aberration_correction: Option<ChromaticAberrationCorrection>,
+    pub digital_lens_optimizer: Option<DigitalLensOptimizer>,
     pub diffraction_compensation: Option<bool>,
     pub scene: Option<SampleScene>,
 }
@@ -1268,6 +1270,28 @@ pub const fn chromatic_aberration_compensation(
     compensation: LensCompensation,
 ) -> Option<ChromaticAberrationCorrection> {
     Some(ChromaticAberrationCorrection::Sony(compensation))
+}
+
+/// Canon's peripheral illumination correction `correction` as the vignetting
+/// correction, for a row.
+pub const fn peripheral_illumination(
+    correction: LensAberrationCorrection,
+) -> Option<VignettingCorrection> {
+    Some(VignettingCorrection::Canon(correction))
+}
+
+/// Canon's distortion correction `correction`, for a row.
+pub const fn canon_distortion(
+    correction: LensAberrationCorrection,
+) -> Option<DistortionCorrection> {
+    Some(DistortionCorrection::Canon(correction))
+}
+
+/// Canon's chromatic aberration correction `correction`, for a row.
+pub const fn canon_chromatic_aberration(
+    correction: LensAberrationCorrection,
+) -> Option<ChromaticAberrationCorrection> {
+    Some(ChromaticAberrationCorrection::Canon(correction))
 }
 
 /// The scene of a sample file, as the reader must give it ([`Scene`]):
@@ -2168,6 +2192,11 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         settings.chromatic_aberration_correction(),
         expected.chromatic_aberration_correction,
         "{label}: chromatic aberration correction"
+    );
+    assert_eq!(
+        settings.digital_lens_optimizer(),
+        expected.digital_lens_optimizer,
+        "{label}: digital lens optimizer"
     );
     assert_eq!(
         settings.diffraction_compensation(),

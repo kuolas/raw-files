@@ -22,6 +22,10 @@ use crate::metadata::camera_settings::dynamic_range_optimization::{
     AutoLightingOptimizer, DynamicRangeOptimization, HighlightTonePriority,
 };
 use crate::metadata::camera_settings::high_dynamic_range::{CanonHdrMode, HighDynamicRange};
+use crate::metadata::camera_settings::lens_corrections::{
+    ChromaticAberrationCorrection, DigitalLensOptimizer, DistortionCorrection,
+    LensAberrationCorrection, VignettingCorrection,
+};
 use crate::metadata::camera_settings::noise_reduction::{
     HighIsoNoiseReduction, LongExposureNoiseReduction,
 };
@@ -75,6 +79,20 @@ mod lighting_places {
     pub(super) const LONG_EXPOSURE_NOISE_REDUCTION: usize = 4;
     /// The high ISO speed noise reduction.
     pub(super) const HIGH_ISO_NOISE_REDUCTION: usize = 5;
+    /// The Digital Lens Optimizer.
+    pub(super) const DIGITAL_LENS_OPTIMIZER: usize = 10;
+}
+
+/// The places in VignettingCorr2 that this file reads. LightingOpt has the same
+/// corrections in its numbers 1, 6 and 7, which seem to say how the camera was set. The
+/// first of them contradicts its documentation, and the others have none.
+mod lens_correction_places {
+    /// The peripheral illumination correction.
+    pub(super) const PERIPHERAL_ILLUMINATION: usize = 5;
+    /// The chromatic aberration correction.
+    pub(super) const CHROMATIC_ABERRATION: usize = 6;
+    /// The distortion correction.
+    pub(super) const DISTORTION: usize = 7;
 }
 
 /// The place in HDRInfo of HDR Mode.
@@ -98,7 +116,10 @@ const NO_VALUE: i32 = 32_767;
 /// - **the long exposure noise reduction** is LightingOpt's ([`long_exposure`]), or
 ///   FileInfo's where LightingOpt is missing or ends before it, as on many EOS bodies
 ///   ([`older_long_exposure`]);
-/// - **the high ISO noise reduction** is LightingOpt's ([`high_iso`]).
+/// - **the high ISO noise reduction** is LightingOpt's ([`high_iso`]);
+/// - **the vignetting, distortion and chromatic aberration corrections** are those of
+///   VignettingCorr2 ([`lens_correction`]);
+/// - **the Digital Lens Optimizer** is LightingOpt's ([`digital_lens_optimizer`]).
 ///
 /// # Errors
 ///
@@ -138,6 +159,20 @@ pub(super) fn processing<R: Read + Seek>(
             None => file_info(file_info_places::LONG_EXPOSURE_NOISE_REDUCTION)
                 .and_then(older_long_exposure),
         };
+    settings.digital_lens_optimizer =
+        lighting(lighting_places::DIGITAL_LENS_OPTIMIZER).and_then(digital_lens_optimizer);
+    let corrections = Record::read(src, ifd, rules::VIGNETTING_CORR_2)?;
+    let correction = |place| {
+        let code = corrections.as_ref()?.number(place)?;
+        lens_correction(code)
+    };
+    settings.vignetting_correction = correction(lens_correction_places::PERIPHERAL_ILLUMINATION)
+        .map(VignettingCorrection::Canon);
+    settings.distortion_correction =
+        correction(lens_correction_places::DISTORTION).map(DistortionCorrection::Canon);
+    settings.chromatic_aberration_correction =
+        correction(lens_correction_places::CHROMATIC_ABERRATION)
+            .map(ChromaticAberrationCorrection::Canon);
     Ok(settings)
 }
 
@@ -339,6 +374,35 @@ fn older_long_exposure(code: u32) -> Option<LongExposureNoiseReduction> {
     Some(match code {
         1 | 3 => LongExposureNoiseReduction::On,
         4 => LongExposureNoiseReduction::Auto,
+        _ => return None,
+    })
+}
+
+/// The lens aberration correction that a `code` of VignettingCorr2 names: 0
+/// [`Off`](LensAberrationCorrection::Off) and 1 [`On`](LensAberrationCorrection::On), each
+/// on files for each of the three. `None` for every other code.
+///
+/// It seems to say what the camera did, where LightingOpt says how it was set. On four
+/// EOS R files LightingOpt has a correction on and this record none. Their lens has no
+/// name in the file, and Canon's guide says that the camera corrects when it has the
+/// lens's data.
+fn lens_correction(code: u32) -> Option<LensAberrationCorrection> {
+    match code {
+        0 => Some(LensAberrationCorrection::Off),
+        1 => Some(LensAberrationCorrection::On),
+        _ => None,
+    }
+}
+
+/// The step of the Digital Lens Optimizer that a `code` of LightingOpt names: 0
+/// [`Off`](DigitalLensOptimizer::Off) and 1 [`Standard`](DigitalLensOptimizer::Standard),
+/// each on files, and 2 [`High`](DigitalLensOptimizer::High), documented only. `None` for
+/// every other code.
+fn digital_lens_optimizer(code: u32) -> Option<DigitalLensOptimizer> {
+    Some(match code {
+        0 => DigitalLensOptimizer::Off,
+        1 => DigitalLensOptimizer::Standard,
+        2 => DigitalLensOptimizer::High,
         _ => return None,
     })
 }

@@ -646,6 +646,12 @@ impl SettingsTally {
                     .map(|step| step.to_string()),
             ),
             ("hdr_pq", settings.hdr_pq().map(|on| on.to_string())),
+            (
+                "digital_lens_optimizer",
+                settings
+                    .digital_lens_optimizer()
+                    .map(|step| step.to_string()),
+            ),
         ];
         for (getter, value) in values {
             if let Some(value) = value {

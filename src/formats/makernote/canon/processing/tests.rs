@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::super::testing::{check_codes, record_of, written};
-use super::super::{FILE_INFO, HDR_INFO, LIGHTING_OPT, PROCESSING_INFO, USER_PICTURE_STYLES};
+use super::super::{
+    FILE_INFO, HDR_INFO, LIGHTING_OPT, PROCESSING_INFO, USER_PICTURE_STYLES, VIGNETTING_CORR_2,
+};
 use super::*;
 use crate::canon_builder::{long_record, record, signed};
 use crate::error::ErrorKind;
@@ -220,6 +222,69 @@ fn the_dynamic_range_settings_are_those_of_their_places() {
 }
 
 #[test]
+fn the_lens_corrections_are_named_by_their_codes() {
+    check_codes(
+        lens_correction,
+        &[
+            (&[0], LensAberrationCorrection::Off),
+            (&[1], LensAberrationCorrection::On),
+        ],
+    );
+    check_codes(
+        digital_lens_optimizer,
+        &[
+            (&[0], DigitalLensOptimizer::Off),
+            (&[1], DigitalLensOptimizer::Standard),
+            (&[2], DigitalLensOptimizer::High),
+        ],
+    );
+}
+
+#[test]
+fn the_lens_corrections_are_those_that_the_camera_made() {
+    let (off, on) = (LensAberrationCorrection::Off, LensAberrationCorrection::On);
+    // Whether the peripheral illumination, the distortion and the chromatic aberration
+    // were corrected, by a record of `count` numbers beside a LightingOpt that has all
+    // three on.
+    let of = |count: usize, numbers: &[(usize, u32)]| {
+        let settings = given(None, |tiff, ifd| {
+            let set = long_record(14, &[(1, 1), (6, 1), (7, 1), (10, 2)]);
+            tiff.long(ifd, VIGNETTING_CORR_2, &long_record(count, numbers))
+                .long(ifd, LIGHTING_OPT, &set);
+        });
+        assert_eq!(
+            settings.digital_lens_optimizer(),
+            Some(DigitalLensOptimizer::High)
+        );
+        (
+            settings.vignetting_correction(),
+            settings.distortion_correction(),
+            settings.chromatic_aberration_correction(),
+        )
+    };
+    let made = |vignetting: LensAberrationCorrection,
+                distortion: LensAberrationCorrection,
+                chromatic: LensAberrationCorrection| {
+        (
+            Some(vignetting.into()),
+            Some(distortion.into()),
+            Some(chromatic.into()),
+        )
+    };
+    assert_eq!(of(10, &[(5, 1)]), made(on, off, off));
+    assert_eq!(of(10, &[(6, 1)]), made(off, off, on));
+    assert_eq!(of(10, &[(7, 1)]), made(off, on, off));
+    // The older bodies' record ends after the first or the second.
+    assert_eq!(of(6, &[(5, 1)]), (Some(on.into()), None, None));
+    assert_eq!(of(7, &[]), (Some(off.into()), None, Some(off.into())));
+    // LightingOpt gives none of them.
+    let settings = lighting(14, &[(1, 1), (6, 1), (7, 1)]);
+    assert_eq!(settings.vignetting_correction(), None);
+    assert_eq!(settings.distortion_correction(), None);
+    assert_eq!(settings.chromatic_aberration_correction(), None);
+}
+
+#[test]
 fn camera_settings_records_some_settings_alone() {
     let with = |numbers: &[(usize, u16)]| {
         let (mut src, ifd) = written(|tiff, ifd| _ = tiff.short(ifd, FILE_INFO, &[2]));
@@ -342,6 +407,7 @@ fn a_reader_that_fails_at_a_record_is_an_error() {
         (USER_PICTURE_STYLES, true),
         (LIGHTING_OPT, false),
         (HDR_INFO, false),
+        (VIGNETTING_CORR_2, false),
     ] {
         fails_at(tag, short);
     }

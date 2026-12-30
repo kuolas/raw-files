@@ -39,12 +39,15 @@
 //! [`HighDynamicRange`] Nikon's [`Hdr`](crate::Hdr), Sony's
 //! [`AutoHdr`](crate::AutoHdr) or Canon's
 //! [`CanonHdrMode`](crate::CanonHdrMode),
-//! [`VignettingCorrection`] Nikon's [`VignetteControl`](crate::VignetteControl)
-//! or Sony's shading compensation, [`DistortionCorrection`] Nikon's
-//! [`AutoDistortionControl`](crate::AutoDistortionControl) or Sony's distortion
-//! compensation, and [`ChromaticAberrationCorrection`] Sony's chromatic
-//! aberration compensation, each of Sony's a
-//! [`LensCompensation`](crate::LensCompensation); and [`Scene`] holds
+//! [`VignettingCorrection`] Nikon's
+//! [`VignetteControl`](crate::VignetteControl), Sony's shading compensation or
+//! Canon's peripheral illumination correction, [`DistortionCorrection`] Nikon's
+//! [`AutoDistortionControl`](crate::AutoDistortionControl), Sony's distortion
+//! compensation or Canon's distortion correction, and
+//! [`ChromaticAberrationCorrection`] Sony's chromatic aberration compensation
+//! or Canon's chromatic aberration correction, each of Sony's a
+//! [`LensCompensation`](crate::LensCompensation) and each of Canon's a
+//! [`LensAberrationCorrection`](crate::LensAberrationCorrection); and [`Scene`] holds
 //! Nikon's scene mode, its own text, or Sony's
 //! [`SceneSelection`](crate::SceneSelection).
 //!
@@ -107,6 +110,8 @@
 //!     source, control, sync and compensation;
 //!   - the Picture Style, Canon's picture style, the Auto Lighting Optimizer,
 //!     Highlight tone priority, HDR Mode and HDR shooting (PQ);
+//!   - the corrections of the lens's peripheral illumination, distortion and
+//!     chromatic aberration, and the Digital Lens Optimizer;
 //!   - the high ISO and long exposure noise reductions;
 //!   - in a raw file, Adobe RGB, where the Exif tags leave the color space unnamed.
 //!
@@ -177,7 +182,9 @@ use focusing::{AfFineTune, FocusAreaMode, FocusMode};
 use high_dynamic_range::HighDynamicRange;
 use image_area::{ApsCCapture, ImageArea};
 use image_quality::{ColorSpace, JpegCompression, JpegQuality, RawCompression, RawImageSize};
-use lens_corrections::{ChromaticAberrationCorrection, DistortionCorrection, VignettingCorrection};
+use lens_corrections::{
+    ChromaticAberrationCorrection, DigitalLensOptimizer, DistortionCorrection, VignettingCorrection,
+};
 use noise_reduction::{HighIsoNoiseReduction, LongExposureNoiseReduction};
 use picture_style::PictureStyle;
 use scene::Scene;
@@ -236,6 +243,7 @@ use crate::rational::SignedRational;
 /// | The vignetting correction | [`vignetting_correction`](Self::vignetting_correction) | [`VignettingCorrection`] |
 /// | The distortion correction | [`distortion_correction`](Self::distortion_correction) | [`DistortionCorrection`] |
 /// | The chromatic aberration correction | [`chromatic_aberration_correction`](Self::chromatic_aberration_correction) | [`ChromaticAberrationCorrection`] |
+/// | Canon's Digital Lens Optimizer | [`digital_lens_optimizer`](Self::digital_lens_optimizer) | [`DigitalLensOptimizer`] |
 /// | Nikon's diffraction compensation | [`diffraction_compensation`](Self::diffraction_compensation) | `bool` |
 /// | The scene the camera was set to, or its auto mode | [`scene`](Self::scene) | [`Scene`] |
 ///
@@ -385,6 +393,7 @@ pub struct CameraSettings {
     pub(crate) vignetting_correction: Option<VignettingCorrection>,
     pub(crate) distortion_correction: Option<DistortionCorrection>,
     pub(crate) chromatic_aberration_correction: Option<ChromaticAberrationCorrection>,
+    pub(crate) digital_lens_optimizer: Option<DigitalLensOptimizer>,
     pub(crate) diffraction_compensation: Option<bool>,
     pub(crate) scene: Option<Scene>,
 }
@@ -1993,13 +2002,15 @@ impl CameraSettings {
 
     /// How the camera corrected the drop in brightness toward the
     /// picture's edges, its vignetting, under its maker's own name:
-    /// Nikon's [`VignetteControl`](crate::VignetteControl) or Sony's shading
-    /// compensation, a [`LensCompensation`](crate::LensCompensation)
+    /// Nikon's [`VignetteControl`](crate::VignetteControl), Sony's shading
+    /// compensation, a [`LensCompensation`](crate::LensCompensation), or
+    /// Canon's peripheral illumination correction, a
+    /// [`LensAberrationCorrection`](crate::LensAberrationCorrection)
     /// ([`VignettingCorrection`]).
     ///
-    /// It is the menu setting: what the camera was set to do. Exif 3.1's
-    /// ShadingCorrection is another value: whether the camera did apply a
-    /// correction to the picture. Only
+    /// Nikon's and Sony's are the menu setting: what the camera was set to do.
+    /// Canon's says whether the camera corrected the picture. Exif 3.1's
+    /// ShadingCorrection, which says that too, is not read here. Only
     /// [`CameraFile::entries`](crate::CameraFile::entries) gives that one, by
     /// its tag
     /// [`SHADING_CORRECTION`](crate::tags::exif::SHADING_CORRECTION).
@@ -2014,6 +2025,9 @@ impl CameraSettings {
     ///   calls VignettingCorrection, one LONG: 0 off and 2 auto. The raw
     ///   SubIFD's own vignetting code is not read: it is not the menu
     ///   setting.
+    /// - Canon's peripheral illumination correction from VignettingCorr2
+    ///   (0x4016), number 5: 0 off and 1 on. LightingOpt has a number for it
+    ///   too, which says the opposite of its documentation, and is not read.
     ///
     /// `None` when:
     ///
@@ -2022,12 +2036,14 @@ impl CameraSettings {
     /// - the code is one its list lacks, such as Nikon's 2, or Sony's
     ///   4294967295, which the documentation calls "n/a" and which the
     ///   fixed-lens bodies write;
-    /// - the tag is not Nikon's one SHORT or Sony's one LONG.
+    /// - the tag is not Nikon's one SHORT, Sony's one LONG or Canon's record.
     ///
     /// What files record is in the NEF notes on
-    /// [vignette control](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing)
-    /// and the ARW notes on
-    /// [the lens compensations](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing).
+    /// [vignette control](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing),
+    /// the ARW notes on
+    /// [the lens compensations](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing)
+    /// and the CR3 notes on
+    /// [the lens corrections](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#the-lens-corrections-are-recorded-twice).
     ///
     /// # Examples
     ///
@@ -2057,13 +2073,15 @@ impl CameraSettings {
     /// How the camera corrected the lens's distortion, the bending of
     /// straight lines toward or away from the picture's center, under its
     /// maker's own name: Nikon's
-    /// [`AutoDistortionControl`](crate::AutoDistortionControl) or Sony's
-    /// distortion compensation, a [`LensCompensation`](crate::LensCompensation)
+    /// [`AutoDistortionControl`](crate::AutoDistortionControl), Sony's
+    /// distortion compensation, a [`LensCompensation`](crate::LensCompensation),
+    /// or Canon's distortion correction, a
+    /// [`LensAberrationCorrection`](crate::LensAberrationCorrection)
     /// ([`DistortionCorrection`]).
     ///
-    /// It is the menu setting: what the camera was set to do. Exif 3.1's
-    /// DistortionCorrection is another value: whether the camera did apply a
-    /// correction to the picture. Only
+    /// Nikon's and Sony's are the menu setting: what the camera was set to do.
+    /// Canon's says whether the camera corrected the picture. Exif 3.1's
+    /// DistortionCorrection, which says that too, is not read here. Only
     /// [`CameraFile::entries`](crate::CameraFile::entries) gives that one, by
     /// its tag
     /// [`DISTORTION_CORRECTION`](crate::tags::exif::DISTORTION_CORRECTION).
@@ -2081,6 +2099,8 @@ impl CameraSettings {
     ///   documentation calls DistortionCorrectionSetting, one LONG: 0 off
     ///   and 2 auto. The raw SubIFD's own distortion code is not read: it
     ///   is not the menu setting.
+    /// - Canon's distortion correction from VignettingCorr2 (0x4016), number
+    ///   7: 0 off and 1 on.
     ///
     /// `None` when:
     ///
@@ -2091,12 +2111,15 @@ impl CameraSettings {
     /// - the code is one its list lacks, such as Nikon's 3, or Sony's
     ///   4294967295, which the documentation calls "n/a" and which the
     ///   fixed-lens bodies write;
-    /// - Sony's tag is not one LONG.
+    /// - Sony's tag is not one LONG;
+    /// - Canon's record ends before the number, as on its older bodies.
     ///
     /// What files record is in the NEF notes on
-    /// [auto distortion control](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing)
-    /// and the ARW notes on
-    /// [the lens compensations](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing).
+    /// [auto distortion control](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#811-picture-style-and-processing),
+    /// the ARW notes on
+    /// [the lens compensations](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing)
+    /// and the CR3 notes on
+    /// [the lens corrections](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#the-lens-corrections-are-recorded-twice).
     ///
     /// # Examples
     ///
@@ -2126,33 +2149,40 @@ impl CameraSettings {
     /// How the camera corrected the lens's chromatic aberration, the color
     /// fringes toward the picture's corners, under its maker's own name:
     /// Sony's chromatic aberration compensation, a
-    /// [`LensCompensation`](crate::LensCompensation)
+    /// [`LensCompensation`](crate::LensCompensation), or Canon's chromatic
+    /// aberration correction, a
+    /// [`LensAberrationCorrection`](crate::LensAberrationCorrection)
     /// ([`ChromaticAberrationCorrection`]). Nikon records no such setting in
     /// a plain tag.
     ///
-    /// It is the menu setting: what the camera was set to do. Exif 3.1's
-    /// ChromaticAberrationCorrection is another value: whether the camera did
-    /// apply a correction to the picture. Only
+    /// Sony's is the menu setting: what the camera was set to do. Canon's says
+    /// whether the camera corrected the picture. Exif 3.1's
+    /// ChromaticAberrationCorrection, which says that too, is not read here.
+    /// Only
     /// [`CameraFile::entries`](crate::CameraFile::entries) gives that one, by
     /// its tag
     /// [`CHROMATIC_ABERRATION_CORRECTION`](crate::tags::exif::CHROMATIC_ABERRATION_CORRECTION).
     ///
-    /// Read from Sony's MakerNote, in a raw file and a JPEG alike, from
-    /// 0x2012, which ExifTool's documentation calls
-    /// LateralChromaticAberration, one LONG, by the list the documentation
-    /// gives, read whole, since files hold part of it: 0 off and 2 auto.
-    /// The raw SubIFD's own chromatic aberration code is not read: it is
-    /// not the menu setting.
+    /// Read from the maker's MakerNote, in a raw file and a JPEG alike, by the
+    /// lists ExifTool's documentation gives:
+    ///
+    /// - Sony's from 0x2012, which the documentation calls
+    ///   LateralChromaticAberration, one LONG, its list read whole, since files
+    ///   hold part of it: 0 off and 2 auto. The raw SubIFD's own chromatic
+    ///   aberration code is not read: it is not the menu setting.
+    /// - Canon's from VignettingCorr2 (0x4016), number 6: 0 off and 1 on.
     ///
     /// `None` when:
     ///
     /// - the file records none, as every file of another maker does;
     /// - the code is one its list lacks, such as 4294967295, which the
     ///   documentation calls "n/a" and which the fixed-lens bodies write;
-    /// - the tag is not one LONG.
+    /// - the tag is not Sony's one LONG or Canon's record.
     ///
     /// What files record is in the ARW notes on
-    /// [the lens compensations](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing).
+    /// [the lens compensations](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#911-picture-style-and-processing)
+    /// and the CR3 notes on
+    /// [the lens corrections](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#the-lens-corrections-are-recorded-twice).
     ///
     /// # Examples
     ///
@@ -2171,6 +2201,28 @@ impl CameraSettings {
     #[must_use]
     pub fn chromatic_aberration_correction(&self) -> Option<ChromaticAberrationCorrection> {
         self.chromatic_aberration_correction
+    }
+
+    /// Canon's Digital Lens Optimizer
+    /// ([`DigitalLensOptimizer`]): how
+    /// strongly the camera was set to correct the lens's aberrations and
+    /// its diffraction. It is the menu setting, where the three
+    /// corrections of a Canon file beside it, such as
+    /// [`vignetting_correction`](Self::vignetting_correction), say what
+    /// the camera did.
+    ///
+    /// Read from Canon's MakerNote, from LightingOpt (0x4018), number 10,
+    /// in a raw file and a JPEG alike: 0 off, 1 standard and 2 high. No
+    /// measured file holds 2.
+    ///
+    /// `None` when the file does not record it, as those of older bodies
+    /// and of every other maker, or the number is any other.
+    ///
+    /// What files record is in the [CR3
+    /// notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#the-lens-corrections-are-recorded-twice).
+    #[must_use]
+    pub fn digital_lens_optimizer(&self) -> Option<DigitalLensOptimizer> {
+        self.digital_lens_optimizer
     }
 
     /// Whether Nikon's camera reduced the softening that diffraction
@@ -2638,6 +2690,14 @@ impl CameraSettings {
         correction: ChromaticAberrationCorrection,
     ) -> Self {
         self.chromatic_aberration_correction = Some(correction);
+        self
+    }
+
+    /// Sets the Digital Lens Optimizer, in place of any value set before;
+    /// [`digital_lens_optimizer`](Self::digital_lens_optimizer) reads it.
+    #[must_use]
+    pub fn with_digital_lens_optimizer(mut self, step: DigitalLensOptimizer) -> Self {
+        self.digital_lens_optimizer = Some(step);
         self
     }
 
