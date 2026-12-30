@@ -66,11 +66,12 @@ impl fmt::Display for Shutter {
 ///
 /// - one frame for each press of the shutter button, Nikon's single
 ///   frame, quiet release and mirror up, which its ShootingMode records
-///   alike, and Sony's normal release: [`Single`](Self::Single);
+///   alike, Sony's normal release, and Canon's single shooting, silent or not:
+///   [`Single`](Self::Single);
 /// - frames for as long as the button is held, Nikon's continuous low and
-///   high speed and Sony's continuous release:
-///   [`Continuous`](Self::Continuous);
-/// - Nikon's self-timer: [`SelfTimer`](Self::SelfTimer);
+///   high speed, Sony's continuous release, and Canon's continuous shooting at any
+///   speed: [`Continuous`](Self::Continuous);
+/// - Nikon's and Canon's self-timer: [`SelfTimer`](Self::SelfTimer);
 /// - Nikon's infrared remote: [`Remote`](Self::Remote).
 ///
 /// A maker's code is named where it is in a list that its published
@@ -131,9 +132,9 @@ impl fmt::Display for ReleaseMode {
 /// that fit any maker. Each maker's kinds fold into one variant:
 ///
 /// - not part of a series: [`Off`](Self::Off);
-/// - the exposure varied, Nikon's exposure bracketing and Exif's auto
-///   bracket: [`Exposure`](Self::Exposure);
-/// - the white balance varied, Nikon's and Sony's white balance
+/// - the exposure varied, Nikon's exposure bracketing, Canon's auto exposure
+///   bracketing and Exif's auto bracket: [`Exposure`](Self::Exposure);
+/// - the white balance varied, Nikon's, Sony's and Canon's white balance
 ///   bracketing: [`WhiteBalance`](Self::WhiteBalance);
 /// - how far shadows and highlights were brought in, Nikon's Active
 ///   D-Lighting bracketing and Sony's DRO bracketing:

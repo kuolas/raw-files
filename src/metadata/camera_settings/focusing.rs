@@ -18,7 +18,8 @@ use std::fmt;
 /// camera; which saved lens it belongs to is not given. A zoom lens can
 /// be tuned at both ends of its range: then [`value`](Self::value) is the
 /// one at the short end, and [`tele_value`](Self::tele_value) the one at
-/// the long end.
+/// the long end. Nikon calls it AF fine-tune, and Canon AF Microadjustment, whose
+/// record holds one value and does not say which end it is for.
 ///
 /// There is no `Default`: a file that records no AF fine-tune gives `None`
 /// for [`CameraSettings::af_fine_tune`](crate::CameraSettings::af_fine_tune). A
@@ -124,15 +125,17 @@ impl AfFineTune {
 ///
 /// Each maker's setting folds into one variant:
 ///
-/// - Nikon's `MANUAL` and Sony's manual focus:
+/// - Nikon's `MANUAL`, and Sony's and Canon's manual focus:
 ///   [`Manual`](Self::Manual);
-/// - AF-S, Nikon's single-servo AF and Sony's: [`Single`](Self::Single);
-/// - AF-C, Nikon's continuous-servo AF and Sony's, and Sony's AF-D,
-///   continuous AF with a depth map assisting:
-///   [`Continuous`](Self::Continuous);
-/// - AF-A, Nikon's auto-servo AF and Sony's:
+/// - AF-S, Nikon's single-servo AF and Sony's, and Canon's One-Shot AF:
+///   [`Single`](Self::Single);
+/// - AF-C, Nikon's continuous-servo AF and Sony's, Sony's AF-D,
+///   continuous AF with a depth map assisting, and Canon's AI Servo AF, which newer
+///   bodies call Servo AF: [`Continuous`](Self::Continuous);
+/// - AF-A, Nikon's auto-servo AF and Sony's, and Canon's AI Focus AF:
 ///   [`Automatic`](Self::Automatic);
-/// - Nikon's AF-F, full-time AF: [`FullTime`](Self::FullTime);
+/// - Nikon's AF-F, full-time AF, and Canon's Movie Servo AF:
+///   [`FullTime`](Self::FullTime);
 /// - Sony's DMF, direct manual focus: [`DirectManual`](Self::DirectManual).
 ///
 /// `FocusMode` is `#[non_exhaustive]`, so match on it with a wildcard arm. It
@@ -211,9 +214,11 @@ impl fmt::Display for FocusMode {
 /// [decision to read the metadata from the standard tags](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr011-metadata-from-standard-tags.md)
 /// says; any other code gives `None`. The notes list the codes named, with
 /// where each meaning comes from: on
-/// [Nikon's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#86-focus-point)
+/// [Nikon's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#86-focus-point),
+/// on
+/// [Sony's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings)
 /// and on
-/// [Sony's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings).
+/// [Canon's settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#10-the-settings).
 ///
 /// `FocusAreaMode` is `#[non_exhaustive]`, so match on it with a wildcard
 /// arm. It orders as its variants are listed, and a new variant is added
@@ -235,27 +240,30 @@ pub enum FocusAreaMode {
     /// One point, which the photographer placed: Nikon's single-point AF,
     /// single area, with the normal or the wide focus frame, and, in a
     /// DSLR's live view, normal area; Sony's center, flexible spot, and on
-    /// its SLT bodies local and spot.
+    /// its SLT bodies local and spot; Canon's 1-point AF.
     Single,
     /// A point the photographer placed, with the points around it standing
     /// in for it when the subject briefly leaves it: Nikon's dynamic-area
     /// AF, of every size and with either focus frame; Sony's expanded
-    /// flexible spot.
+    /// flexible spot; Canon's Expand AF area, of either size.
     Dynamic,
     /// Points the camera chose itself: Nikon's auto-area AF, with people or
     /// animal detection on some bodies, and the older dynamic area with
-    /// the closest subject; Sony's wide.
+    /// the closest subject; Sony's wide; Canon's automatic selection and whole
+    /// area AF, and its face and tracking, which chooses in the whole area where it
+    /// finds no face.
     Auto,
     /// A subject the camera followed from the point where focus started:
     /// Nikon's 3D-tracking and, in a DSLR's live view, subject tracking.
     Tracking,
     /// One point, which the photographer placed, smaller than a single
-    /// point, for a precise spot: Nikon's pinpoint AF.
+    /// point, for a precise spot: Nikon's pinpoint AF, Canon's Spot AF.
     Pinpoint,
     /// An area the photographer placed, larger than a single point,
     /// inside which the camera chose the points: Nikon's wide-area AF,
     /// group-area AF and the older group dynamic, and, in a DSLR's live
-    /// view, wide area; Sony's zone and custom AF area.
+    /// view, wide area; Sony's zone and custom AF area; Canon's Zone AF, Large
+    /// Zone AF and Flexible Zone AF.
     Zone,
 }
 

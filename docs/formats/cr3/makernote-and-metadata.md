@@ -427,7 +427,8 @@ CameraSettings. Number 25 says how many units make a millimeter: 1, 100 or 1,000
 result equals Exif's LensSpecification within half a millimeter on every file that
 has a range in both, 110 + 74. Four more CR2 files have no range in either. **[F]**
 
-**What raw-files reads of these.** The settings, the state and the focus of the later
+**What raw-files reads of these.** It reads the settings of
+[section 10](#10-the-settings) too. The processing, the state and the focus of the later
 sections are not read yet
 ([#420](https://github.com/kuolas/raw-files/issues/420)).
 
@@ -460,10 +461,13 @@ these numbers −1 stands for a setting that the body does not have or did not r
 | Scene mode | CameraSettings 11 | 110 + 138 | seen |
 | Metering | CameraSettings 17 | 110 + 138 | checked by Exif on 245 files |
 | White balance | ShotInfo 7 | 110 + 138 | checked by Exif |
-| White balance correction | ProcessingInfo 12 and 13 | 110 + 117 | seen |
+| White balance correction | ProcessingInfo 12 and 13 | 110 + 117 | checked by the levels |
 | Color temperature | ProcessingInfo 9 | 110 + 117 | seen |
 | Exposure compensation | ShotInfo 6 | 110 + 138 | checked by Exif |
 | Flash exposure compensation | ShotInfo 15 | 110 + 138 | seen on two files |
+| Flash bits | CameraSettings 29 | 110 + 138 | checked by Exif |
+| White balance bracketing, 0 off | FileInfo 9 | 110 + 117 | seen: 0 |
+| Focus bracketing, 0 off and 1 on | FocusBracketingInfo 1 | 34 + 0 | seen: 0 |
 | Exposure bracketing | ShotInfo 16 | 110 + 138 | checked by Exif, on two files |
 | Shutter mode | FileInfo 23 | 110 + 105 | seen |
 | Anti-flicker shooting, 0 off and 1 on | FileInfo 32 | 110 + 42 | seen |
@@ -492,6 +496,7 @@ The two numbers after a code are its files, CR3 + CR2.
 | Shutter mode | 0 mechanical (34 + 83), 1 electronic first curtain (54 + 18), 2 electronic (3 + 0) | none | 3 (19 + 0), 22 (0 + 4) |
 | Image stabilization | 1 on (0 + 4), 2 shoot only (0 + 3), 256 off (16 + 5), 257 on (90 + 14), 258 shoot only (0 + 2) | 0 off, 3, 4, 259 and 260 | −1 (4 + 110), as if not recorded |
 | AF Microadjustment | 0 off (108 + 55), 2 by lens (2 + 10) | 1, all lenses by one amount | 3 (0 + 4) |
+| Exposure bracketing | 0 off (110 + 136), −1 on (0 + 2) | 1, 2 and 3, on, by the shot | none |
 
 What the counts rest on:
 
@@ -501,12 +506,19 @@ What the counts rest on:
   **[F]**
 - **Metering.** On three CR2 files with code 5, Exif says average or unknown. **[F]**
 - **White balance.** Exif's WhiteBalance says auto on every file with code 0 or 23,
-  and manual on every other. **[F]** ProcessingInfo 8 is documented as the white
+  and manual on every other. **[F]** 55 of my JPEGs are otherwise. They are of three
+  compacts, in the scene modes beach, sunset and color accent. Code 0 is there, and Exif
+  says manual. **[F]** So code 0 does not always mean auto. **[I]** Eight of my JPEGs
+  have code 3, tungsten. **[F]** ProcessingInfo 8 is documented as the white
   balance too. It is −1 on 110 + 110 files, so it is no source. **[F]** **[S]**
 - **RAW or C-RAW.** Number 3 is 7 on the 51 CR3 files whose raw data is C-RAW, and 4
   on the other 59. **[F]**
 - **Color space.** 1 is sRGB, 2 is Adobe RGB, and 65535 is neither. The last is on
-  the six files with HDR shooting on. **[F]**
+  the six files with HDR shooting on. **[F]** Code 2 is on 11 + 15 files, where Exif
+  says 65535, uncalibrated. **[F]**
+- **No other place in a raw file names Adobe RGB.** Exif's index for it is `R03`. All
+  138 CR2 files have `R98`, the index of sRGB, whatever the color space. A CR3 has no
+  index. **[F]**
 - **HDR shooting.** Number 52 is 1 on the six files whose pictures are HEVC, and on
   no other. **[F]**
 - **Shutter mode.** All 19 files with code 3 are PowerShots, and they are all the
@@ -515,7 +527,35 @@ What the counts rest on:
   code 22 are of the EOS 7D. **[F]**
 - **AF area.** Code 0 is on 19 files, and all have the focus mode set to manual.
   **[F]** Code 18 is on the eight files of the PowerShot SX70 HS. Code 15 is on the
-  one of the PowerShot G1 X Mark III. **[F]**
+  one of the PowerShot G1 X Mark III. **[F]** Code 5, face detection, is on 126 of my
+  JPEGs of compacts. **[F]**
+- **What the area modes do.** With face and tracking, the camera chooses in the whole
+  area where it finds no face. The expanded areas are one point and those around it. A
+  zone is an area in which the camera chooses. [10] (pp. 265 to 267) **[P]** A DSLR's
+  live view has a mode of many points, in which the camera chooses among all of them or
+  in one of 9 zones. [14] **[P]**
+- **Self-timer.** The drive mode is 0 on every file with a time in number 2, 16 + 14
+  files. **[F]** The number can have 16,384 added, for a time that the photographer set.
+  It is so on 20 of my JPEGs. **[F]** **[S]**
+- **Drive mode.** 1,110 JPEGs of my PowerShot ELPH 110 HS, and two public ones of the
+  PowerShot SX260 HS, have code 11. No documentation names it. **[F]** **[S]**
+
+**The flash bits** say what the flash did. **[S]** Each bit that is set means: [3]
+
+| Bit | Meaning | Files |
+|---|---|---|
+| 0, 1, 2 | Manual, TTL, A-TTL | none |
+| 3 | E-TTL | 110 + 6 |
+| 4, 7, 11 | High-speed sync enabled, second curtain used, high-speed sync used | none |
+| 13 | The built-in flash | 0 + 6 |
+| 14 | An external flash | 1 + 0 |
+
+- **Bit 13 or 14 is set on the seven files where Exif says that the flash fired**, and
+  on no other. **[F]**
+- **Bit 3 says nothing alone.** On 109 CR3 files it is set, and no flash fired. **[F]**
+- CameraSettings 4 is the flash mode, which Exif has too. On one CR2 file, and on 13 of
+  my JPEGs, it says red-eye reduction where Exif does not. **[F]** So it is no source.
+  **[I]**
 
 ### How some numbers count
 
@@ -532,6 +572,10 @@ What the counts rest on:
 - **White balance correction.** Positive is toward amber in number 12, and toward
   green in number 13. [3] **[S]** Number 12 is −9 on two CR3 files and 2 on one CR2
   file. Number 13 is −6 on four CR2 files. **[F]**
+- **The levels agree with both signs.** ColorData has the levels of the picture, and
+  those of the chosen color temperature without a correction. [3] **[S]** Where number
+  13 is −6, the first have less green. Two files of the EOS R5 Mark II have −9 in number 12, and two
+  have 0. The levels of the first two are bluer. **[F]**
 - **AF Microadjustment** is two LONG numbers, a fraction. The files have 10/10, 20/10
   and −150/10. [3] **[F]** The four files with code 3 have 0/0, so a reader has to
   check the divisor. **[F]** Canon's manual gives a range of 20 steps either way. [9]
@@ -545,6 +589,26 @@ What the counts rest on:
   Mark III. Exif's ExposureMode says so on the same two, and ShotInfo 16 is −1, on.
   **[F]** FileInfo 3 is documented for it too, and is 0 on the first. So it is no
   source. **[F]** **[S]**
+- **Off is not known on every file.** The 21 CR2 files with no FileInfo have no place
+  for white balance bracketing. **[F]**
+
+### What raw-files reads of the settings
+
+- **The codes** of the table above, by these rules:
+  - the white balance and the shutter by the codes that a file holds, and the other
+    lists whole;
+  - white balance 0 gives no mode, so Exif's stands;
+  - AF area 5 gives none, since no word of raw-files fits it.
+- **Adobe RGB** in a raw file and in a DNG made from one.
+- **The flash's source, control and sync** from its bits, the last two only with bit 13
+  or 14.
+- **Bracketing as off** only where ShotInfo 16, FileInfo 3 and 9, and
+  FocusBracketingInfo 1 where it is there, are all 0.
+- **The crop to APS-C** ([section 5](#5-the-pictures-size-and-the-aspect-ratio)).
+
+Exif gives the exposure mode, the metering and the exposure compensation. The scene
+mode, the neutral density filter, anti-flicker shooting, HDR shooting and the time zone
+are not read. RAW or C-RAW comes from the raw data.
 
 ## 11. The picture style and the processing
 

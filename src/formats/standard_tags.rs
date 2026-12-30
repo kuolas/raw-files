@@ -279,6 +279,10 @@ pub(crate) struct Standard {
     /// is no Exif IFD, and when the IFD's reader skipped the entry as
     /// damaged ([`Ifd::entry`]), so that the MakerNote may stand in.
     pub(crate) exif_records_color_space: bool,
+    /// Whether Exif's ColorSpace says "uncalibrated", whether or not the
+    /// Interoperability IFD says which color space that is. In a Canon raw file it
+    /// does not, and Canon's MakerNote may.
+    pub(crate) exif_is_uncalibrated: bool,
     /// How the raw data is stored, as the IFD that gives the raw size
     /// records it; empty when there is no raw size. A maker's MakerNote
     /// reader reads its raw compression from it, since the codes beyond
@@ -531,6 +535,7 @@ fn read_with<R: Read + Seek>(
         metadata,
         default_crop,
         exif_records_color_space: exif.is_some_and(|exif| exif.entry(COLOR_SPACE).is_some()),
+        exif_is_uncalibrated: exif.is_some_and(settings::is_uncalibrated),
         raw_storage,
         raw_directories: raw.map(|raw| raw.directory).into_iter().collect(),
     })

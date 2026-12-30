@@ -481,5 +481,10 @@ fn color_space<R: Read + Seek>(
     }
 }
 
+/// Whether the ColorSpace of the Exif IFD `exif` is [`UNCALIBRATED`].
+pub(super) fn is_uncalibrated(exif: &Ifd) -> bool {
+    exif.held(rules::COLOR_SPACE) == Some([UNCALIBRATED])
+}
+
 #[cfg(test)]
 mod tests;

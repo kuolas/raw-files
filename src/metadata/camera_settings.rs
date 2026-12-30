@@ -92,6 +92,15 @@
 //!   distortion and chromatic aberration compensations, and the Scene
 //!   Selection. A Sony raw file says how a compressed raw is compressed in
 //!   codes of Sony's own.
+//! - Canon's MakerNote, in CR3 files, in the JPEGs of Canon cameras and in the DNG
+//!   files made from their raw files, gives:
+//!   - the white balance setting, with its fine-tuning, a chosen color temperature
+//!     and a PowerShot's preset slot;
+//!   - the shutter used, the focus mode, the AF-area mode, AF fine-tune, the
+//!     stabilization, without a mode, the release mode and bracketing;
+//!   - daylight saving time, the image area of a crop to APS-C, and the flash's
+//!     source, control, sync and compensation;
+//!   - in a raw file, Adobe RGB, where the Exif tags leave the color space unnamed.
 //!
 //! Where a Nikon MakerNote records its crop as "off", or holds no crop,
 //! raw-files gives the body's sensor format from a table of its own, for
@@ -110,6 +119,11 @@
 //! - daylight saving time: Sony records none in a plain tag;
 //! - the JPEG compression: it is a setting of Nikon's alone;
 //! - the diffraction compensation: Sony records no such setting.
+//!
+//! On Canon files, the raw image size, auto ISO, the exposure fine-tuning, the JPEG
+//! quality, and the picture style and what follows it in the list above are `None`:
+//! raw-files does not read them yet
+//! ([#420](https://github.com/kuolas/raw-files/issues/420)).
 //!
 //! A program that uses raw-files can build these values for its own
 //! tests, without a camera file: [`CameraSettings`], [`WhiteBalance`],
@@ -245,7 +259,14 @@ use crate::rational::SignedRational;
 /// capture setting and the electronic front curtain setting, the
 /// multi-frame noise reduction and the chromatic aberration correction
 /// for every Nikon file. A Nikon file's long exposure noise reduction is
-/// never `Some(false)`. Each getter says where its value comes from.
+/// never `Some(false)`.
+///
+/// Canon's MakerNote gives the white balance, the shutter used, the focus mode, the
+/// AF-area mode, AF fine-tune, the stabilization, the release mode, bracketing,
+/// daylight saving time, the parts of the flash, the image area of a crop to APS-C, and
+/// a raw file's Adobe RGB. raw-files does not read more of it yet
+/// ([#420](https://github.com/kuolas/raw-files/issues/420)). Each getter says where its
+/// value comes from.
 ///
 /// `CameraSettings::default()` is the empty record, with every value
 /// `None` and an empty [`WhiteBalance`]. A caller's tests start from it and
@@ -400,7 +421,8 @@ impl CameraSettings {
     /// one the camera chose.
     ///
     /// Read from Nikon's MakerNote, its ShutterMode, which the Nikon 1 J1,
-    /// the D850, the D780 and the Z bodies checked record.
+    /// the D850, the D780 and the Z bodies checked record; and from Canon's, its
+    /// FileInfo: 0 mechanical, 1 the electronic front curtain and 2 electronic.
     ///
     /// A Sony body records it only in a block of its MakerNote that Sony
     /// enciphers, whose layout goes with the body. raw-files reads it on
@@ -433,6 +455,8 @@ impl CameraSettings {
     /// - a Sony release was not electronic, and the file records no
     ///   electronic front curtain setting, as on some older bodies, such as
     ///   the NEX-7 and the SLT-A77V;
+    /// - a Canon file records none, as the older bodies' do not, or another code, as
+    ///   the PowerShots with a CR3 do;
     /// - the file is of another maker's camera, but for the Sony-built
     ///   Hasselblad Lunar.
     #[must_use]
@@ -473,8 +497,13 @@ impl CameraSettings {
     /// give from the maker's manual, and a caller cannot tell an area the
     /// table gave from one the file recorded.
     ///
+    /// Read from Canon's MakerNote too, where its AspectInfo says that a full-frame
+    /// body cropped to [`ApsC`](ImageArea::ApsC). An aspect ratio set in the camera gives no
+    /// area.
+    ///
     /// `None` when:
     ///
+    /// - a Canon file records no such crop;
     /// - the crop setting is "off", or the MakerNote holds no CropHiSpeed,
     ///   on a body the table does not hold;
     /// - the crop setting is "off" beside a cropped size smaller than the
@@ -578,6 +607,10 @@ impl CameraSettings {
     /// JPEG, is never overruled by a MakerNote the program left behind,
     /// which may no longer describe the picture.
     ///
+    /// A Canon raw file, or a DNG made from one, is the exception. Its Exif tags say
+    /// "uncalibrated" for Adobe RGB, and no index in the file names it. Canon's
+    /// MakerNote does, and is read there.
+    ///
     /// `None` when:
     ///
     /// - the file records no ColorSpace, neither in its Exif tags nor in a
@@ -585,7 +618,8 @@ impl CameraSettings {
     /// - Exif's ColorSpace is neither 1, sRGB, nor 65535, "uncalibrated",
     ///   such as 2, which Exif does not define;
     /// - Exif's is "uncalibrated", and there is no Interoperability IFD, or
-    ///   its index is missing or is not `R03`, Adobe RGB's;
+    ///   its index is missing or is not `R03`, Adobe RGB's, and it is no Canon raw
+    ///   file whose MakerNote says Adobe RGB. One shot in HDR PQ says neither;
     /// - Exif's is missing, and Nikon's code is neither 1, sRGB, nor 2,
     ///   Adobe RGB, such as 4, BT.2100;
     /// - the ColorSpace read, Exif's where the file holds one, else Nikon's,
@@ -604,7 +638,9 @@ impl CameraSettings {
     /// - Nikon's FocusMode text, without its padding, looked up whole:
     ///   `MANUAL`, `AF-S`, `AF-C`, `AF-A` and `AF-F`;
     /// - Sony's FocusMode code: 0 manual focus, 2 AF-S, 3 AF-C, 4 AF-A,
-    ///   6 DMF and 7 AF-D, continuous AF with a depth map assisting.
+    ///   6 DMF and 7 AF-D, continuous AF with a depth map assisting;
+    /// - Canon's CameraSettings: 0, 4 and 256 single, 1, 5 and 257 continuous, 2 and
+    ///   258 automatic, 3 and 6 manual focus, and 519 full-time AF.
     ///
     /// `None` when:
     ///
@@ -613,6 +649,8 @@ impl CameraSettings {
     ///   the first NEX and SLT bodies, the RX100 and the SR2 and SRF files;
     /// - it records a text outside the list above, or a code the
     ///   documentation does not give, such as Sony's 1 or 5;
+    /// - it records a mode that no variant names, Canon's pan focus or movie snap
+    ///   focus;
     /// - the tag has another type or count than the maker writes.
     ///
     /// What each maker's files record is in the notes on
@@ -657,7 +695,8 @@ impl CameraSettings {
     ///   the Coolpix bodies, AFInfo's first byte;
     /// - Sony's AFAreaModeSetting, by the codes of the body's family,
     ///   which the Model gives: the SLT bodies, the ILCA bodies, or every
-    ///   other body, the E-mount bodies and compacts among them.
+    ///   other body, the E-mount bodies and compacts among them;
+    /// - Canon's AFInfo2, or AFInfo3 on some EOS M bodies and PowerShots.
     ///
     /// `None` when:
     ///
@@ -672,12 +711,15 @@ impl CameraSettings {
     ///   (byte 4 above 2) at those versions;
     /// - AFInfo2 is of a version whose layout raw-files does not read, is
     ///   shorter than its layout, or has another type than Nikon writes;
-    /// - a Sony file has no Model, which gives the body's family.
+    /// - a Sony file has no Model, which gives the body's family;
+    /// - a Canon file was shot in manual focus, where most bodies record no mode, or
+    ///   with face detection alone, or is of a body older than AFInfo2.
     ///
     /// The codes named are in the notes on
-    /// [Nikon's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#86-focus-point)
+    /// [Nikon's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#86-focus-point),
+    /// [Sony's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings)
     /// and
-    /// [Sony's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings).
+    /// [Canon's settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#10-the-settings).
     ///
     /// # Examples
     ///
@@ -707,6 +749,10 @@ impl CameraSettings {
     /// long end, which is given when the first byte says the fine-tune is
     /// on for a zoom. The saved lens's index is not given.
     ///
+    /// Read from Canon's MakerNote too, its AFMicroAdj, where it is on for one amount
+    /// for all lenses or an amount for each lens. The amount is given when it is a
+    /// whole number of steps. The record does not say which end of a zoom it is for.
+    ///
     /// `None` when:
     ///
     /// - the file records no AF fine-tune, as every Sony file does: the
@@ -714,7 +760,8 @@ impl CameraSettings {
     ///   enciphered blocks, and the A-mount bodies in a plain block whose
     ///   layout raw-files does not read;
     /// - the first byte is a code the documentation does not name;
-    /// - AFTune has another type or count than Nikon writes.
+    /// - AFTune has another type or count than Nikon writes;
+    /// - Canon's record holds a code that nothing names, as the EOS 7D's does.
     ///
     /// What the files record is in the notes on
     /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings).
@@ -750,7 +797,9 @@ impl CameraSettings {
     ///   or off, and its seventh byte the mode, read only when on, in the
     ///   version's list of codes. Nikon calls it vibration reduction (VR);
     /// - Sony's ImageStabilization, 1 on and 0 off; no plain Sony tag
-    ///   records a mode.
+    ///   records a mode;
+    /// - Canon's CameraSettings, on or off. Canon's modes, such as the one that
+    ///   stabilizes only while shooting, have no name here and give none.
     ///
     /// Which kind of stabilization it was, in the lens, in the body or
     /// both, is not given.
@@ -762,7 +811,7 @@ impl CameraSettings {
     ///   do;
     /// - Nikon's fifth byte is neither 1 nor 2, as some files hold 0, or
     ///   Sony's value is neither 0 nor 1, as its documented 4294967295,
-    ///   "n/a";
+    ///   "n/a", or Canon's is 65535, as on most of its DSLRs;
     /// - VRInfo is of a version no measured file holds, or of another
     ///   length than its version's, or the tag has another type or count
     ///   than the maker writes.
@@ -920,7 +969,9 @@ impl CameraSettings {
     /// - Nikon's ShootingMode, a value of bits: bit 0 continuous, bit 3
     ///   the self-timer, bit 7 an infrared remote, and none of the three a
     ///   single frame;
-    /// - Sony's ReleaseMode code: 0 a single frame, 2 continuous.
+    /// - Sony's ReleaseMode code: 0 a single frame, 2 continuous;
+    /// - Canon's CameraSettings, its drive mode, or the self-timer where it holds a
+    ///   time. It records no remote.
     ///
     /// `None` when:
     ///
@@ -932,6 +983,8 @@ impl CameraSettings {
     /// - Sony's code records a bracketed series, which does not say
     ///   whether the frames were shot one at a time or as a burst, or is a
     ///   code the documentation does not give;
+    /// - Canon's drive mode is a movie, or a code the documentation does not give, or
+    ///   is a burst beside a self-timer;
     /// - the tag has another type or count than the maker writes, as
     ///   Nikon's D1 bodies, D100 and D2H, which write ShootingMode as one
     ///   BYTE, do.
@@ -976,7 +1029,10 @@ impl CameraSettings {
     ///   the three [`Off`](Bracketing::Off);
     /// - Sony's ReleaseMode code: 6 white balance and 8 DRO bracketing,
     ///   and 0 and 2, a single frame and continuous release,
-    ///   [`Off`](Bracketing::Off).
+    ///   [`Off`](Bracketing::Off);
+    /// - Canon's ShotInfo for exposure and FileInfo for white balance bracketing.
+    ///   It is [`Off`](Bracketing::Off) where every record of a kind of bracketing
+    ///   says so.
     ///
     /// Where the MakerNote gives none, Exif's ExposureMode 2, auto
     /// bracket, gives [`Exposure`](Bracketing::Exposure); Exif records no
@@ -991,6 +1047,9 @@ impl CameraSettings {
     ///   pixel-shift frames too, while the RX100M3 and RX100M6 write it
     ///   with Exif's auto bracket, and so give
     ///   [`Exposure`](Bracketing::Exposure);
+    /// - a Canon file has no FileInfo, as those of the oldest bodies and of many
+    ///   compacts, and exposure bracketing was off: white balance bracketing would
+    ///   not show. Focus bracketing, which no variant names, gives none either;
     /// - the tag has another type or count than its maker writes.
     ///
     /// `None` when neither the MakerNote nor Exif gives one.
@@ -1029,13 +1088,14 @@ impl CameraSettings {
     ///
     /// Read from Nikon's MakerNote, the third byte of its WorldTime, 0 off
     /// and 1 on, which the D300 and every later body checked record, and
-    /// the Coolpix A.
+    /// the Coolpix A; and from Canon's, the minutes that its TimeInfo adds, 0 off and
+    /// 60 on.
     ///
     /// `None` when:
     ///
-    /// - the byte holds any other value;
+    /// - the byte, or Canon's number, holds any other value;
     /// - the file records no WorldTime, as the older Nikon bodies and the
-    ///   other Coolpix bodies do;
+    ///   other Coolpix bodies do, or no TimeInfo, as Canon's older bodies;
     /// - WorldTime has another type or count than Nikon writes;
     /// - the file is a Sony body's, since Sony records no such setting in
     ///   a plain tag.

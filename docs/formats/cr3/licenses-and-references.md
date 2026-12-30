@@ -23,7 +23,7 @@ It says nothing of Canon's own boxes. Canon has not published what they hold.
   tags. ExifTool 13.68 and exiv2 0.28.9 were run on the files as readers, to compare
   with. ExifTool's source was not read.
 - **ExifTool's lists of lenses and of model numbers** were not read.
-- **Canon's manuals** [7] to [13] were read for what Canon says of its settings, and
+- **Canon's manuals** [7] to [14] were read for what Canon says of its settings, and
   for what it calls them.
 
 The measurement was made with scripts of my own, kept outside the repository. No
@@ -60,4 +60,7 @@ program is run by the tests or by CI.
 12. Canon, *PowerShot G5 X Mark II: Advanced User Guide*,
     <https://asia.canon/en/support/0303743601>, read 30 December 2026.
 13. Canon, the contents pages of its online manuals, <https://cam.start.canon/en/>, read 30
+    December 2026.
+14. Canon, *EOS 650D: Instruction Manual*, page 155, on the AF method FlexiZone - Multi,
+    <https://marine.manualsonline.com/manuals/mfg/canon/650d.html?p=155>, read 30
     December 2026.

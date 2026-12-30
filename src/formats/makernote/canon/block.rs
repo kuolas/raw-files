@@ -53,8 +53,8 @@ impl Reader for MakerNote {
     }
 
     /// The metadata of the file: what the standard tags gave, with what the
-    /// MakerNote records, as [`metadata`](fn@super::metadata) reads it. Nothing
-    /// read from it depends on the picture.
+    /// MakerNote records, as [`metadata`](fn@super::metadata) reads it for
+    /// `picture`.
     ///
     /// # Errors
     ///
@@ -63,10 +63,10 @@ impl Reader for MakerNote {
         &self,
         src: &mut Source<R>,
         standard: Standard,
-        _: Picture,
+        picture: Picture,
         _: Cipher,
     ) -> Result<Metadata> {
-        super::metadata(src, &self.ifd, standard)
+        super::metadata(src, &self.ifd, standard, picture)
     }
 
     /// Adds the MakerNote IFD to `entries`, as the directory `MakerNote`. Its

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Whole files of a Canon camera built in code around one MakerNote of
-//! `tests/support/canon.rs`, in each way a file holds one. None of their standard
-//! tags records a value that the MakerNote gives.
+//! `tests/support/canon.rs`, in each way a file holds one. Their Exif tags say that a
+//! flash fired and that the color space is uncalibrated, with no index to name it. No
+//! other standard tag records a value that the MakerNote gives.
 
 use super::canon::{Note, structure};
 use super::cr3;
 use super::dng::{converted_file, dng_file_with};
 use super::jpeg_builder::JpegBuilder;
-use super::tiff_builder::{Order, TiffBuilder};
+use super::tiff_builder::{IfdId, Order, TiffBuilder};
 use super::tiff_picture;
 
 /// The Exif tag of the MakerNote.
@@ -16,6 +17,13 @@ const MAKER_NOTE: u16 = 0x927C;
 
 /// The Model of every file here.
 const MODEL: &str = "Canon EOS R8";
+
+/// Writes what the Exif directory of every file here says: a flash that fired, and an
+/// uncalibrated color space.
+fn exif_settings(tiff: &mut TiffBuilder, exif: IfdId) {
+    tiff.short(exif, 0x9209, &[9])
+        .short(exif, 0xA001, &[0xFFFF]);
+}
 
 /// A JPEG: the MakerNote is the value of Exif's tag, and its offsets count from the
 /// header inside the Exif segment, which is not the start of the file.
@@ -25,6 +33,7 @@ pub fn jpeg(note: Note) -> Vec<u8> {
     tiff.ascii(ifd0, 0x010F, "Canon")
         .ascii(ifd0, 0x0110, MODEL)
         .exif(ifd0, exif);
+    exif_settings(&mut tiff, exif);
     note(&mut tiff, makernote);
     tiff.undefined_ifd(exif, MAKER_NOTE, makernote);
     let mut jpeg = JpegBuilder::new();
@@ -37,6 +46,9 @@ pub fn tiff_picture(note: Note) -> Vec<u8> {
     let mut sample = tiff_picture::sample_sized("Canon", MODEL, (16, 10));
     let makernote = sample.builder.ifd();
     note(&mut sample.builder, makernote);
+    // The sample says sRGB.
+    sample.builder.remove(sample.exif, 0xA001);
+    exif_settings(&mut sample.builder, sample.exif);
     sample
         .builder
         .undefined_ifd(sample.exif, MAKER_NOTE, makernote);
@@ -50,6 +62,7 @@ pub fn merged_dng(note: Note) -> Vec<u8> {
     let file = dng_file_with(builder, "Canon", |builder, ifd0| {
         let (exif, makernote) = (builder.ifd(), builder.ifd());
         note(builder, makernote);
+        exif_settings(builder, exif);
         builder
             .ascii(ifd0, 0x0110, MODEL)
             .exif(ifd0, exif)
@@ -61,7 +74,11 @@ pub fn merged_dng(note: Note) -> Vec<u8> {
 /// A DNG with the MakerNote in its private data, as Adobe's converters keep one.
 /// The offsets are those of the file that [`merged_dng`] gives.
 pub fn converted_dng(note: Note) -> Vec<u8> {
-    converted_file(Order::Little, &merged_dng(note), |_, _, _| {})
+    converted_file(Order::Little, &merged_dng(note), |builder, ifd0, _| {
+        let exif = builder.ifd();
+        exif_settings(builder, exif);
+        builder.exif(ifd0, exif);
+    })
 }
 
 /// A CR3, whose MakerNote is a TIFF structure in a box. Its Exif directory has no
@@ -74,6 +91,7 @@ pub fn cr3(note: Note) -> Vec<u8> {
     let mut exif = TiffBuilder::new(Order::Little);
     let ifd = exif.ifd();
     let (width, height) = cr3::FULL_SIZE;
+    exif_settings(&mut exif, ifd);
     exif.short(ifd, 0xA002, &[width])
         .short(ifd, 0xA003, &[height]);
     canon.child_mut(b"CMT2").before = exif.build().bytes;

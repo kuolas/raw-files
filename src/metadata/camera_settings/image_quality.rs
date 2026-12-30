@@ -66,6 +66,10 @@ impl fmt::Display for RawImageSize {
 /// means Adobe RGB is from ExifTool's published documentation of the tag,
 /// read as documentation, and the camera files checked agree.
 ///
+/// Canon's raw files do not follow it. Their index, where they have one, is `R98`
+/// whatever the color space, and Canon's MakerNote names Adobe RGB
+/// ([`CameraSettings::color_space`](crate::CameraSettings::color_space)).
+///
 /// `ColorSpace` is `#[non_exhaustive]`, so match on it with a wildcard arm. It
 /// orders as its variants are listed, and a new variant is added after the
 /// existing ones, so an order once observed holds. Its [`name`](Self::name)s,

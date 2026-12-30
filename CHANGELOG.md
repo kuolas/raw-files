@@ -24,13 +24,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   - every entry of the directories in its timed metadata, a track of
     the file beside those of its pictures. Some of Canon's tags are only there, such as its record of the
     picture's colors. To list them, opening reads one to three more blocks of
-    64 KiB, far from the others. On the 110 public files it now reads 234 to
-    387 KiB in all, where without them it would read 192 or 256;
+    64 KiB, far from the others. On the 110 public files it reads 234 to
+    396 KiB in all;
   - what the standard tags record: the camera, the times, the exposure, the lens,
     who made the picture and the orientation. A position is read too, though no
     measured file has one;
-  - the lens's identifier, from Canon's MakerNote. The MakerNote's other values, such
-    as the camera's settings, are not read;
+  - from Canon's MakerNote, the lens's identifier and many of the camera's settings;
   - its XMP packet, with the rating;
   - the size of the picture and that of its raw data, which `CameraFile::raw_frames`
     lists as one raw frame;
@@ -45,7 +44,14 @@ does. An entry that can break a caller opens with **Breaking:**.
   - where Exif has none: the camera's serial number, its owner's name, the lens's
     model and its focal lengths;
   - the entries of the MakerNote, as `Directory::MakerNote`. A MakerNote that does not
-    hold together is listed by `Entries::skipped_directories`.
+    hold together is listed by `Entries::skipped_directories`;
+  - how the camera was set. `CameraSettings` gains the white balance setting with its
+    fine-tuning, a chosen color temperature and a PowerShot's preset slot. It also gains
+    the shutter used, the focus mode, the AF-area mode, AF fine-tune, the stabilization,
+    the release mode, bracketing, daylight saving time and the crop to APS-C. `Flash`
+    gains its source, control, sync and compensation.
+- `CameraSettings::color_space` gives Adobe RGB for a Canon raw file and a DNG made from
+  one. Their Exif tags say only "uncalibrated".
 - A DNG's MakerNote is read under Exif's own tag where its private data has none
   ([#427](https://github.com/kuolas/raw-files/issues/427)). A program that merges raw
   files keeps it there. Adobe's software keeps it in the private data.

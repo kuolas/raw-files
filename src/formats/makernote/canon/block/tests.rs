@@ -69,7 +69,13 @@ fn a_makernote_gives_its_values_and_lists_its_entries_as_the_file_has_them() {
     // Not in the order of their tags.
     let listed = entries.in_directory(Directory::MakerNote).iter();
     let tags: Vec<u16> = listed.map(crate::Entry::tag).collect();
-    assert_eq!(tags, [0x0093, 0x0009, 0x0001, 0x0095]);
+    assert_eq!(
+        tags,
+        [
+            0x0093, 0x0004, 0x00A0, 0x0026, 0x00B4, 0x0035, 0x4013, 0x4053, 0x009A, 0x0009, 0x0001,
+            0x0095
+        ]
+    );
     assert_eq!(entries.skipped_entries(Directory::MakerNote), 0);
     let entry = entries.entry(Directory::MakerNote, CAMERA_SETTINGS);
     let value = entry.unwrap().read(&mut src, 1024).unwrap();

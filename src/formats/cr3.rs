@@ -35,7 +35,7 @@ use std::ops::Range;
 
 pub(crate) use raw_track::RawTrack;
 
-use super::makernote::{Cipher, canon as canon_makernote};
+use super::makernote::{Cipher, Picture, canon as canon_makernote};
 use super::raw_source::RawSource;
 use super::standard_tags::{self, Directories};
 use super::{FormatSpec, Parsed, embedded_xmp, preview_finder};
@@ -193,7 +193,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) ->
     metadata.camera_settings.raw_compression = raw.compression();
     // The sizes and the compression are in place, for the MakerNote's reader to find.
     let metadata = match named(Directory::MakerNote) {
-        Some(ifd) => canon_makernote::metadata(src, ifd, standard)?,
+        Some(ifd) => canon_makernote::metadata(src, ifd, standard, Picture::Raw)?,
         None => standard.metadata,
     };
     let candidates = pictures::candidates(src, &boxes.list)?;

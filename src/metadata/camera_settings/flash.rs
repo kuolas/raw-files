@@ -221,7 +221,9 @@ impl Flash {
     ///   or `Optional`, a flash unit;
     /// - Sony's FlashAction code: 2, an external flash fired, and 3, a
     ///   wirelessly controlled flash fired, both
-    ///   [`External`](FlashSource::External).
+    ///   [`External`](FlashSource::External);
+    /// - Canon's flash bits, in its CameraSettings: bit 13 the camera's own and bit
+    ///   14 a flash unit.
     ///
     /// `None` when:
     ///
@@ -233,12 +235,14 @@ impl Flash {
     ///   [`control`](Self::control) together or neither;
     /// - Sony's code is 0, did not fire, or 1, fired, which name no flash,
     ///   or a code the documentation does not give;
+    /// - Canon sets neither bit, as where no flash fired;
     /// - the tag has another type or count than the maker writes.
     ///
     /// What each maker's files record is in the notes on
-    /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings)
+    /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings),
+    /// [Sony's](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings)
     /// and
-    /// [Sony's](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings).
+    /// [Canon's](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#10-the-settings).
     #[must_use]
     pub fn source(&self) -> Option<FlashSource> {
         self.source
@@ -253,9 +257,12 @@ impl Flash {
     /// `RPT&Comdr.`, a repeating flash. Commander mode itself, in which
     /// the camera fires other units, is not given.
     ///
+    /// Read from Canon's flash bits too, where they name the flash's
+    /// [`source`](Self::source): TTL for its TTL, A-TTL and E-TTL, and manual.
+    ///
     /// `None` when:
     ///
-    /// - the file records no FlashType, as a file of any other maker;
+    /// - the file records neither, as a Sony file;
     /// - the text is blank, as when no flash fired, or is one the table of
     ///   texts lacks, such as the D100's `NEW_TTL`. The text is looked up
     ///   whole, so it gives the [`source`](Self::source) and the control
@@ -270,8 +277,8 @@ impl Flash {
     }
 
     /// When in the exposure the flash was set to fire, such as at its end.
-    /// It is the setting, which a camera records whether or not the flash
-    /// fired.
+    /// On a Nikon file it is the setting, which a camera records whether or not the
+    /// flash fired. On a Canon file it is what the flash did.
     ///
     /// Read from Nikon's MakerNote, its FlashSetting text: `NORMAL`,
     /// `REAR`, `SLOW` and `REAR SLOW`, as [`FlashSync`] lists them, and
@@ -280,9 +287,13 @@ impl Flash {
     /// [`FrontCurtain`](FlashSync::FrontCurtain) and turns
     /// [`red_eye_reduction`](Self::red_eye_reduction) on.
     ///
+    /// Read from Canon's flash bits too, which say when the second curtain was used:
+    /// [`RearCurtain`](FlashSync::RearCurtain). They say nothing of the first, and
+    /// high-speed sync has no variant, so both give `None`.
+    ///
     /// `None` when:
     ///
-    /// - the file records no FlashSetting, as a file of any other maker;
+    /// - the file records neither, as a Sony file;
     /// - the text is blank, or is one the table of texts lacks;
     /// - the tag has another type than Nikon writes.
     ///
@@ -306,7 +317,10 @@ impl Flash {
     ///   divisor: `fa 01 06 00` is `-6/6`. It is the camera's setting for
     ///   whichever flash fires. A flash unit's own setting, which Nikon
     ///   records beside it, is not given;
-    /// - Sony's FlashExposureComp, one SRATIONAL, such as `-7/10`.
+    /// - Sony's FlashExposureComp, one SRATIONAL, such as `-7/10`;
+    /// - Canon's ShotInfo, which counts 32 steps to an EV and rounds thirds. A third
+    ///   is given as one, such as `-5/3`, as in Canon's Exif tags, and any other
+    ///   number over 32.
     ///
     /// `None` when:
     ///
@@ -443,12 +457,12 @@ impl fmt::Display for FlashSource {
 pub enum FlashControl {
     /// The camera metered the flash through the lens and set its output:
     /// TTL. Nikon's i-TTL and i-TTL balanced fill-flash (`TTL`,
-    /// `TTL-BL`).
+    /// `TTL-BL`), and Canon's TTL, A-TTL and E-TTL.
     Ttl,
     /// The flash unit metered the light itself and set its output for the
     /// aperture: Nikon's auto aperture (`AA`).
     AutoAperture,
-    /// The photographer set the flash's output: Nikon's `M`.
+    /// The photographer set the flash's output: Nikon's `M`, and Canon's manual.
     Manual,
     /// The flash fired several times during one exposure, as the
     /// photographer set it: Nikon's repeating flash (`RPT`).
@@ -502,7 +516,7 @@ pub enum FlashSync {
     /// [`red_eye_reduction`](Flash::red_eye_reduction).
     FrontCurtain,
     /// The flash fires as the exposure ends: rear-curtain sync. Nikon's
-    /// `REAR`.
+    /// `REAR`, and Canon's second-curtain sync.
     RearCurtain,
     /// The flash fires as the exposure begins, with a slow shutter speed
     /// for the background: slow sync. Nikon's `SLOW`.

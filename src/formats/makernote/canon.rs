@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Canon MakerNote reader: how its directory is found and checked, and
-//! the values of the camera and the lens read from it.
+//! the values of the camera, the lens and the camera's settings read from it.
 //!
 //! The MakerNote is a directory of Canon's tags, an IFD like the file's own,
 //! with no header before it. It lies in a file in three ways:
@@ -30,21 +30,25 @@
 //!
 //! The names of the tags and the meaning of the numbers are ExifTool's, read in its
 //! published tag documentation, and checked on the public files. The CR3 notes say
-//! what the files hold (`docs/formats/cr3/makernote-and-metadata.md`, sections 6 to
-//! 9).
+//! what the files hold (`docs/formats/cr3/makernote-and-metadata.md`, sections 5
+//! to 10).
 //!
 //! The parts in files of their own, in this module's folder:
 //!
 //! - [`block`]: the MakerNote's IFD, read into a [`MakerNote`];
 //! - [`record`]: a record, checked by its length;
-//! - [`lens`]: the lens's identifier and its focal lengths.
+//! - [`lens`]: the lens's identifier and its focal lengths;
+//! - [`settings`]: how the camera was set;
+//! - [`aspect`]: the camera's aspect ratio.
 //!
 //! [`MakerNote::lookup`]: super::Reader::lookup
 //! [`MakerNote::add_entries`]: super::Reader::add_entries
 
+mod aspect;
 mod block;
 mod lens;
 mod record;
+mod settings;
 #[cfg(test)]
 mod testing;
 
@@ -58,6 +62,7 @@ use crate::containers::tiff::Ifd;
 #[cfg(any(test, fuzzing))]
 use crate::containers::tiff::{Block, ifd_in};
 use crate::error::Result;
+use crate::formats::makernote::Picture;
 use crate::formats::standard_tags::{self, Standard};
 #[cfg(any(test, fuzzing))]
 use crate::io::ByteOrder;
@@ -65,10 +70,16 @@ use crate::io::Source;
 #[cfg(any(test, fuzzing))]
 use crate::limits::Limits;
 use crate::metadata::Metadata;
+#[cfg(any(test, fuzzing))]
+use crate::metadata::camera_settings::flash::Flash;
 
 /// The Canon MakerNote tag of the record of the camera's settings
 /// (CameraSettings): SHORTs, 46 to 73 of them. Every measured MakerNote has it.
 const CAMERA_SETTINGS: u16 = 0x0001;
+
+/// The Canon MakerNote tag of the record of the shot (ShotInfo): SHORTs, 34 of them.
+/// It has the white balance, the bracketing and the flash compensation.
+const SHOT_INFO: u16 = 0x0004;
 
 /// The Canon MakerNote tag that records the owner's name (OwnerName): ASCII
 /// text, 32 bytes on every file, empty or [`NO_OWNER`] where no name is set.
@@ -83,13 +94,44 @@ const SERIAL_NUMBER: u16 = 0x000C;
 /// (SerialNumberFormat): one LONG, [`DECIMAL`] on every raw file that has it.
 const SERIAL_NUMBER_FORMAT: u16 = 0x0015;
 
+/// The Canon MakerNote tag of the focus record (AFInfo2): SHORTs, 40 to 4,419 of them.
+/// Its first number after its length is the AF-area mode.
+const AF_INFO_2: u16 = 0x0026;
+
+/// The Canon MakerNote tag of the clock's settings (TimeInfo): four LONGs.
+const TIME_INFO: u16 = 0x0035;
+
+/// The Canon MakerNote tag of the focus record of some EOS M bodies and PowerShots
+/// (AFInfo3): SHORTs, 49 to 218 of them, laid out as [`AF_INFO_2`] is.
+const AF_INFO_3: u16 = 0x003C;
+
 /// The Canon MakerNote tag of the record of the file (FileInfo): SHORTs, 14 to
-/// 91 of them. It has the number of an RF lens.
+/// 91 of them. It has the number of an RF lens, the shutter and the white balance
+/// bracketing.
 const FILE_INFO: u16 = 0x0093;
 
 /// The Canon MakerNote tag that records the lens's model (LensModel): ASCII
 /// text, 64 to 138 bytes with its NULs.
 const LENS_MODEL: u16 = 0x0095;
+
+/// The Canon MakerNote tag of the camera's aspect ratio (AspectInfo): five LONGs, with
+/// no length in front.
+const ASPECT_INFO: u16 = 0x009A;
+
+/// The Canon MakerNote tag of the record of how the picture was processed
+/// (ProcessingInfo): SHORTs, 14 to 19 of them. It has the color temperature and the
+/// white balance correction.
+const PROCESSING_INFO: u16 = 0x00A0;
+
+/// The Canon MakerNote tag that records the color space (ColorSpace): one SHORT.
+const COLOR_SPACE: u16 = 0x00B4;
+
+/// The Canon MakerNote tag of AF Microadjustment (AFMicroAdj): 5 or 11 LONGs.
+const AF_MICRO_ADJ: u16 = 0x4013;
+
+/// The Canon MakerNote tag of focus bracketing (FocusBracketingInfo): nine LONGs. Only
+/// bodies that offer it write it.
+const FOCUS_BRACKETING_INFO: u16 = 0x4053;
 
 /// What a body of the EOS 350D's and 400D's time writes as the owner's name where none
 /// is set: five public CR2 files and a JPEG, of five model names, hold it.
@@ -111,7 +153,17 @@ mod rules {
     const ASCII: &[FieldType] = &[FieldType::Ascii];
 
     pub(super) const CAMERA_SETTINGS: Rule<Vec<u32>> = Rule::new(super::CAMERA_SETTINGS, SHORT);
+    pub(super) const SHOT_INFO: Rule<Vec<u32>> = Rule::new(super::SHOT_INFO, SHORT);
+    pub(super) const AF_INFO_2: Rule<Vec<u32>> = Rule::new(super::AF_INFO_2, SHORT);
+    pub(super) const TIME_INFO: Rule<Vec<u32>> = Rule::new(super::TIME_INFO, LONG);
+    pub(super) const AF_INFO_3: Rule<Vec<u32>> = Rule::new(super::AF_INFO_3, SHORT);
     pub(super) const FILE_INFO: Rule<Vec<u32>> = Rule::new(super::FILE_INFO, SHORT);
+    pub(super) const ASPECT_INFO: Rule<[u32; 5]> = Rule::new(super::ASPECT_INFO, LONG);
+    pub(super) const PROCESSING_INFO: Rule<Vec<u32>> = Rule::new(super::PROCESSING_INFO, SHORT);
+    pub(super) const COLOR_SPACE: Held<[u32; 1]> = Held::new(super::COLOR_SPACE, SHORT);
+    pub(super) const AF_MICRO_ADJ: Rule<Vec<u32>> = Rule::new(super::AF_MICRO_ADJ, LONG);
+    pub(super) const FOCUS_BRACKETING_INFO: Rule<Vec<u32>> =
+        Rule::new(super::FOCUS_BRACKETING_INFO, LONG);
     pub(super) const OWNER_NAME: Rule<Text> = Rule::new(super::OWNER_NAME, ASCII);
     pub(super) const LENS_MODEL: Rule<Text> = Rule::new(super::LENS_MODEL, ASCII);
     pub(super) const SERIAL_NUMBER: Held<[u32; 1]> = Held::new(super::SERIAL_NUMBER, LONG);
@@ -121,8 +173,7 @@ mod rules {
 
 /// The metadata of the file whose Canon MakerNote is the directory `ifd`: the
 /// metadata of `standard`, what the standard tags gave, with what the MakerNote
-/// records that they lack. It is the same whatever kind of picture the file
-/// holds:
+/// records that they lack. `picture` says what kind of picture the file holds:
 ///
 /// - **the serial number**, where Exif has none ([`serial_number`]);
 /// - **the owner's name**, where Exif has none ([`owner_name`]);
@@ -130,7 +181,13 @@ mod rules {
 /// - **the lens's focal lengths**, where Exif gives no value of its range
 ///   ([`lens::range`]);
 /// - **the lens's identifier**, which no standard tag records
-///   ([`lens::identifier`]).
+///   ([`lens::identifier`]);
+/// - **how the camera was set** ([`settings::camera_settings`]). In a raw file, and in
+///   a DNG made from one, the MakerNote names the color space that Exif calls
+///   uncalibrated: a CR3 has no Interoperability IFD, and a CR2's has the index of
+///   sRGB whatever the color space. In a picture file Exif's word stands, since a
+///   program that changed the picture may have written it;
+/// - **the image area**, which the crop to APS-C names ([`aspect::image_area`]).
 ///
 /// The MakerNote gives nothing when it has no sound [`CAMERA_SETTINGS`]
 /// ([`Record::read`]). Every measured MakerNote that is where the camera wrote it has a
@@ -146,8 +203,13 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
     src: &mut Source<R>,
     ifd: &Ifd,
     standard: Standard,
+    picture: Picture,
 ) -> Result<Metadata> {
-    let mut metadata = standard.metadata;
+    let Standard {
+        mut metadata,
+        exif_is_uncalibrated,
+        ..
+    } = standard;
     let Some(settings) = Record::read(src, ifd, rules::CAMERA_SETTINGS)? else {
         return Ok(metadata);
     };
@@ -166,6 +228,21 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         metadata.lens.set_range(lens::range(&settings));
     }
     metadata.lens.identifier = lens::identifier(&settings, file_info.as_ref());
+    // In a picture file, a program may have written Exif's word.
+    let unnamed_color_space = exif_is_uncalibrated
+        && metadata.camera_settings.color_space.is_none()
+        && picture != Picture::Rendered;
+    metadata.camera_settings = settings::camera_settings(
+        src,
+        ifd,
+        metadata.camera_settings,
+        &settings,
+        file_info.as_ref(),
+        unnamed_color_space,
+    )?;
+    if let Some(info) = ifd.get(src, rules::ASPECT_INFO)? {
+        metadata.camera_settings.image_area = aspect::image_area(info);
+    }
     Ok(metadata)
 }
 
@@ -195,7 +272,9 @@ fn serial_number(ifd: &Ifd) -> Option<String> {
 
 /// Reads `data` as the fuzz target of this reader does: as what follows the header
 /// in a CR3's `CMT3` box, the directory and its values, little-endian, with offsets
-/// that count from the header. `None` when `data` holds no directory.
+/// that count from the header. The standard tags gave a flash, so that
+/// what depends on it is read too. `None` when `data` holds no
+/// directory.
 ///
 /// Reading bytes in memory never fails.
 #[cfg(any(test, fuzzing))]
@@ -208,7 +287,13 @@ pub(in crate::formats) fn fuzz(data: &[u8]) -> Option<Metadata> {
     let ifd = ifd_in(&mut src, &block, HEADER, ByteOrder::Little, &limits)
         .expect("bytes in memory are read")
         .ok()?;
-    Some(metadata(&mut src, &ifd, Standard::default()).expect("bytes in memory are read"))
+    let mut standard = Standard {
+        exif_is_uncalibrated: true,
+        ..Standard::default()
+    };
+    standard.metadata.camera_settings.flash = Some(Flash::not_fired());
+    let metadata = metadata(&mut src, &ifd, standard, Picture::Raw);
+    Some(metadata.expect("bytes in memory are read"))
 }
 
 #[cfg(test)]

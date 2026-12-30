@@ -567,7 +567,7 @@ impl Metadata {
     /// in a way that cannot be read, a damaged value costing only itself.
     ///
     /// Files of every format give the settings that their standard tags
-    /// record. The files of Nikon and Sony cameras, raw and pictures, also give
+    /// record. The files of Nikon, Sony and Canon cameras, raw and pictures, also give
     /// those their MakerNote records in plain tags. So do the DNG files that
     /// Adobe's software makes from their raw files.
     /// [`CameraSettings`] says which settings each maker's files give, and

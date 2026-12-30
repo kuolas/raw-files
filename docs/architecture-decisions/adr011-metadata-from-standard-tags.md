@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 28, 2026-12-30
+- Revision: 29, 2026-12-30
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -182,7 +182,7 @@ block records is read where the files check it, as
   The documentation's word reaches the codes of the capture
   settings below: focus, stabilization, exposure and drive, flash and
   image quality. It reaches the codes of the picture style and of the
-  processing settings too. The white balance texts and the shutter,
+  processing settings too. The white balance texts and codes and the shutter,
   image area and raw size codes keep the stricter rule of a standard or
   a measured file.
 - **The standard tags come first.** IFD0, the Exif IFD and the raw IFD
@@ -236,7 +236,9 @@ block records is read where the files check it, as
 - **The capture time is DateTimeOriginal**, with SubSecTimeOriginal and
   OffsetTimeOriginal. When OffsetTimeOriginal gives no offset, a NEF's
   offset is its WorldTime zone, plus an hour under daylight saving
-  time. It is accepted only within ±14:00, since a value rewritten in
+  time. Canon's TimeInfo has a zone with that hour in it already, so a reader of
+  it adds none. It is not read yet: no file checks it on the compacts that write
+  no Exif offset. An offset is accepted only within ±14:00, since a value rewritten in
   the wrong byte order reads as hundreds of hours. The offset is
   reported the same way whichever tag gave it. DateTimeDigitized and
   IFD0's DateTime, which editors change, are never used for it. An
@@ -321,11 +323,15 @@ block records is read where the files check it, as
   MakerNote tags add what Exif does not record:
   - the source, built-in or external, and how the unit was controlled
     (TTL, auto aperture, manual or repeating), from Nikon's FlashType
-    text; an external flash from Sony's FlashAction too;
+    text; an external flash from Sony's FlashAction too. Canon's flash bits
+    give both. Its control is read only with a source, since many bodies say
+    TTL where no flash is;
   - the sync, front or rear curtain and slow, from Nikon's FlashSetting
-    text, whose red-eye reduction text also turns red-eye reduction on;
+    text, whose red-eye reduction text also turns red-eye reduction on. Canon's
+    bits say when the second curtain was used, and nothing of the first;
   - the compensation, in EV as recorded: Nikon's, the camera's setting
-    for whichever flash fires, in sixths of a stop, and Sony's. Nikon's
+    for whichever flash fires, in sixths of a stop, and Sony's. Canon counts 32
+    steps to an EV and rounds thirds, so a third is given as one. Nikon's
     ExternalFlashExposureComp, a flash unit's own setting beside it, is
     not read.
 
@@ -343,11 +349,14 @@ block records is read where the files check it, as
     slot, `PRESET` followed by its number.
   - Sony's is 0x0115, never 0xB054, which says auto on files set to
     shade.
+  - Canon's is in ShotInfo. Its code for auto gives none, so Exif's mode stands.
+    55 JPEGs of compacts have that code in scenes such as beach and sunset, where
+    Exif says manual.
   - The modes form one short list in neutral words (auto, daylight,
     cloudy, shade, tungsten, fluorescent, flash, underwater, custom,
     color temperature). Each maker's finer kinds fold into it.
   - Two parts belong to the white balance. The preset slot is the number
-    after Nikon's `PRESET`. The kind of fluorescent lamp comes from
+    after Nikon's `PRESET`, or that of a PowerShot's two custom white balances. The kind of fluorescent lamp comes from
     Exif's LightSource 12 to 16 under its manual white balance, as the
     mode does; a MakerNote that names another mode drops it. Sony's
     0x0112, which also gives the lamp, is not read, since it repeats
@@ -358,15 +367,19 @@ block records is read where the files check it, as
   white balance the camera applied. When that tag gives none, the
   number of a chosen color temperature's text stands in. Sony's is the
   one chosen under the color-temperature setting, or the custom white
-  balance's own; the mode beside it says which.
+  balance's own; the mode beside it says which. Canon's is read only under a chosen
+  color temperature. Under every other setting the file has a number too, mostly
+  5200, which does not describe the light.
 - **The fine-tuning** is the shift along two axes, amber to blue and
   green to magenta, in the camera's own steps, a recorded zero
   included. Each value is signed as its axis is named, positive towards
   blue and towards magenta. So the reader turns Nikon's green-magenta
-  value and Sony's amber-blue value around. The single value the oldest
+  value, Sony's amber-blue value and both of Canon's around. The levels that Canon's
+  bodies record for the picture agree with its documented signs. The single value the oldest
   Nikon bodies write gives none, since no file shows its axis or sign.
 - **The shutter used** is Nikon's ShutterMode, whose auto codes give
-  the shutter the camera chose; a movie code gives none. Sony's comes
+  the shutter the camera chose; a movie code gives none. Canon's is in FileInfo, by
+  the three codes that are documented. Sony's comes
   from the enciphered 0x9050's shutter words, on the bodies whose layout
   passes its check: all zero is the electronic shutter. Other words end
   the exposure with the mechanical shutter, and Sony's electronic front
@@ -388,7 +401,8 @@ block records is read where the files check it, as
   none, except two that DX bodies write on stills
   ([NEF notes §10](../formats/nef/makernote-and-metadata.md#10-recommendation-for-raw-files)).
   Sony's is none: it records its APS-C capture setting, not the area
-  the picture uses.
+  the picture uses. Canon's AspectInfo names the crop of a full-frame body to APS-C.
+  Its codes for a ratio say nothing of the sensor, and give none.
 - **The raw image size** (large, medium or small) is Nikon's
   ImageSizeRAW on a raw file. Where a raw file records none and the
   table says the body offers no raw sizes, it is large. A JPEG gives
@@ -400,23 +414,27 @@ block records is read where the files check it, as
   ([ADR022](adr022-names-as-their-makers-write-them.md)).
 - **More of how the camera was set**, each a value of the camera
   settings, or a part of the value it belongs to:
-  - **The focus mode**, from Nikon's FocusMode text and Sony's
-    0x201B: manual, single, continuous, automatic, full-time and direct
+  - **The focus mode**, from Nikon's FocusMode text, Sony's
+    0x201B and Canon's CameraSettings: manual, single, continuous, automatic, full-time and direct
     manual focus.
   - **The AF-area mode is a setting**, given whether or not the file
-    records a focus point, and under manual focus too. It comes from
-    three places:
+    records a focus point, and under manual focus too. Most Canon bodies record
+    none then. It comes from four places:
     - Nikon's AFInfo2, at every documented version the files agree
       with ([ADR012](adr012-focus-points-as-the-camera-records-them.md));
     - the first byte of Nikon's older AFInfo, on the bodies without
       AFInfo2;
-    - Sony's 0x201C.
+    - Sony's 0x201C;
+    - Canon's AFInfo2 or AFInfo3. Its face and tracking is automatic, since it
+      chooses in the whole area where it finds no face. Its older face detection
+      gives none, as Nikon's face priority does.
   - **AF fine-tune**, on or off with its value, from Nikon's AFTune,
     and under its "On (Zoom)" code the value at a zoom's long end too.
-    Which saved lens the value belongs to is not read.
+    Which saved lens the value belongs to is not read. Canon's AF Microadjustment
+    is the same setting, with one value, given when it is a whole number of steps.
   - **Stabilization**, on or off with its mode (normal, active or
-    sport), from Nikon's VRInfo at each documented version and Sony's
-    0xB026. Which kind of stabilization, in the lens or the body, is
+    sport), from Nikon's VRInfo at each documented version, Sony's
+    0xB026 and Canon's CameraSettings, whose modes are none of the three. Which kind of stabilization, in the lens or the body, is
     not read.
   - **Auto ISO**, from a bit of Nikon's ShootingMode or the Coolpix
     ISOSelection text, and from Sony's enciphered ISO record at the
@@ -428,10 +446,13 @@ block records is read where the files check it, as
     ([ADR025](adr025-enciphered-and-encrypted-blocks.md)).
   - **The exposure fine-tuning**, in EV as recorded, from Nikon's
     ExposureTuning and Sony's 0x202D.
-  - **The release mode and bracketing**, from Nikon's ShootingMode and
-    Sony's 0xB049. Exif's ExposureMode 2 gives exposure bracketing
-    where no MakerNote says.
-  - **Daylight saving time**, from Nikon's WorldTime.
+  - **The release mode and bracketing**, from Nikon's ShootingMode,
+    Sony's 0xB049 and several of Canon's records. Exif's ExposureMode 2 gives
+    exposure bracketing where no MakerNote says. Canon keeps each kind of bracketing
+    in a place of its own, and its oldest bodies have no place for that of the white
+    balance. So a Canon file says that bracketing was off only where every place
+    does.
+  - **Daylight saving time**, from Nikon's WorldTime and Canon's TimeInfo.
   - **The raw compression**, from the raw IFD's Compression: TIFF's
     uncompressed code whatever the maker, Nikon's compressed form
     refined by its NEFCompression or its record 0x0051, and Sony's own
@@ -598,6 +619,10 @@ block records is read where the files check it, as
   is none. So a program's "uncalibrated" is never overruled by a
   MakerNote it left behind. Only when Exif records none, as on every
   Nikon raw file, does Nikon's MakerNote give sRGB or Adobe RGB.
+  - **A Canon raw file, or a DNG made from one, is the exception.** Its MakerNote
+    gives Adobe RGB beside an "uncalibrated" that names nothing. The 15 public CR2
+    files in Adobe RGB have the index of sRGB, `R98`, and the 11 CR3 files have no
+    index.
 - **The focal length in 35 mm terms** is Exif's; 0 is none.
 - **The software** is IFD0's Software, cleaned like every text: the
   camera's firmware, or the program that last wrote the file. Exif's

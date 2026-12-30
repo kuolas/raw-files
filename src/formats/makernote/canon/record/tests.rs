@@ -18,6 +18,13 @@ fn a_record_that_starts_with_its_length_gives_its_numbers_by_place() {
 }
 
 #[test]
+fn a_short_is_read_as_signed_where_canon_stores_a_negative_number() {
+    let record = record_of(&[8, 32767, 32768, 65535]).unwrap();
+    let numbers = [1, 2, 3, 4].map(|place| record.signed_short(place));
+    assert_eq!(numbers, [Some(32767), Some(-32768), Some(-1), None]);
+}
+
+#[test]
 fn a_record_that_starts_with_another_number_is_none() {
     // The count of its numbers, a byte or a number off either way, and the zeros
     // that a moved MakerNote's offset led to.

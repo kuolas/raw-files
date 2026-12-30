@@ -772,6 +772,29 @@ fn a_color_space_entry_in_the_exif_ifd_is_reported_whatever_it_holds() {
 }
 
 #[test]
+fn an_uncalibrated_color_space_is_told_whether_or_not_an_index_names_it() {
+    let tells = |code: u16, index: Option<&'static str>| {
+        let (mut src, tree) = testing::file(|builder, ifd| {
+            let exif = builder.ifd();
+            builder.exif(ifd, exif).short(exif, COLOR_SPACE, &[code]);
+            if let Some(index) = index {
+                let interop = builder.ifd();
+                builder.interop(exif, interop).ascii(interop, 1, index);
+            }
+        });
+        let standard = read(&mut src, &tree).unwrap();
+        let color_space = standard.metadata.camera_settings.color_space;
+        (standard.exif_is_uncalibrated, color_space.is_some())
+    };
+    assert_eq!(tells(65535, None), (true, false));
+    // The index of sRGB, as Canon's raw files write it beside Adobe RGB.
+    assert_eq!(tells(65535, Some("R98")), (true, false));
+    assert_eq!(tells(65535, Some("R03")), (true, true));
+    assert_eq!(tells(1, Some("R98")), (false, true));
+    assert_eq!(tells(2, None), (false, false));
+}
+
+#[test]
 fn a_color_space_entry_the_exif_ifd_skips_as_damaged_is_not_reported() {
     // A ColorSpace of a type TIFF does not define, and one of four
     // SHORTs whose value lies past the end of the file: the IFD's
