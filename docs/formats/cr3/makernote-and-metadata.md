@@ -1,13 +1,15 @@
 # CR3: the metadata
 
-Where a CR3 file keeps its metadata, and what its sizes mean. Back to
+Where a CR3 file keeps its metadata, what its sizes mean, and what Canon's
+MakerNote records. Sections 6 to 14 are about the MakerNote of every Canon file
+measured, CR2 and DNG files among them. Back to
 [the CR3 overview](README.md), which says what the confidence tags mean and how
 files are cited. Numbers in brackets point to the
 [Sources](licenses-and-references.md#sources).
 
-Every count is over the 110 public CR3 files, unless a sentence says otherwise.
-The values of Canon's MakerNote are not on this page yet. It names only the few
-that say where something lies or how large it is.
+In sections 1 to 5, every count is over the 110 public CR3 files, unless a sentence
+says otherwise. [Section 6](#6-canons-makernote-the-files-measured) says what the
+counts of the later sections are over.
 
 ## Contents
 
@@ -16,6 +18,15 @@ that say where something lies or how large it is.
 3. [The XMP packet](#3-the-xmp-packet)
 4. [The timed metadata](#4-the-timed-metadata)
 5. [The picture's size and the aspect ratio](#5-the-pictures-size-and-the-aspect-ratio)
+6. [Canon's MakerNote: the files measured](#6-canons-makernote-the-files-measured)
+7. [Where the MakerNote lies](#7-where-the-makernote-lies)
+8. [The records](#8-the-records)
+9. [The camera and the lens](#9-the-camera-and-the-lens)
+10. [The settings](#10-the-settings)
+11. [The picture style and the processing](#11-the-picture-style-and-the-processing)
+12. [The camera's state](#12-the-cameras-state)
+13. [The focus](#13-the-focus)
+14. [What is left out](#14-what-is-left-out)
 
 ## 1. The four TIFF blocks
 
@@ -199,6 +210,9 @@ R6 Mark II says that a raw image is made in 3:2. The set ratio is added to it. [
 | 7 | 16:9 | 8 | 8 |
 | 13 | 3:2, the crop to APS-C | 20 | 0 |
 
+ExifTool's documentation names three more codes. 8 is 4:5, 12 is the crop to APS-H, and
+258 is a crop to 4:3. [3] **[S]** No file has them. **[F]**
+
 - **On 25 files the crop is smaller than the picture.** Every picture in the file,
   and Exif's size, are still the whole frame. The crop stands in AspectInfo alone.
   **[F]**
@@ -206,7 +220,643 @@ R6 Mark II says that a raw image is made in 3:2. The set ratio is added to it. [
 - **The ratio's code does not tell whether there is a crop.** The PowerShot SX70
   HS has a 4:3 sensor. So its 4:3 files have none, and its 3:2 files (3277 and
   3281) have one. **[F]**
+- **A CR2 can state a size that is no crop.** Three files of the EOS 5D Mark
+  II and 50D have a reduced raw size. Their rectangle is smaller than the picture and
+  lies at 0,0. Two other CR2 files have a real crop, and it is centered. **[F]** So a
+  reader has to check that the rectangle is centered. **[I]**
 - **The crop to APS-C is another matter.** The camera then records a smaller raw
   image, and all sizes are the smaller ones. **[F]**
 - **Five model names have such files**: the EOS 250D, M6 Mark II and M50, and the
   PowerShot G5 X Mark II and SX70 HS. No full-frame body has one. **[F]**
+
+## 6. Canon's MakerNote: the files measured
+
+Canon's cameras have written one kind of MakerNote since long before CR3. A reader of
+it can serve a CR3, a JPEG, a CR2 and a DNG alike. So I measured every public file
+that has one, of three formats:
+
+| Format | Files | Model names | Where from |
+|---|---|---|---|
+| CR3 | 110 | 29 | raw.pixls.us |
+| CR2 | 138 | 102 | raw.pixls.us, read as the TIFF files they are |
+| DNG | 13 | 2 | raw.pixls.us: converted from CR2 files, or merged from them |
+
+**A pair such as "110 + 138" counts CR3 files, then CR2 files.** The DNG files are
+named only where they differ. **[F]**
+
+A few questions needed JPEGs too. I read 19 public ones, of eight Canon models, that
+[the JPEG notes](../jpeg/test-data.md#7-canon-files-checked-by-hand) list. A sentence
+that rests on them says so.
+
+I have no CR3 and no CR2 file of my own. My files are 5,986 JPEGs of nine Canon
+models, and 5,984 of them have the MakerNote. **[F]**
+
+**The names and the codes are ExifTool's**, from its documentation. [3] **[S]** Canon
+publishes none. The names of the settings follow Canon's manuals where those have
+one. [7] [9] [10] [11] [12] **[P]** ExifTool was also run on the 261 files. It gives
+the same number wherever it and my script read the same place. **[S]**
+
+Each code is marked by how well it is known:
+
+- **checked**: something else in the file says the same, such as an Exif tag, a
+  second record or the picture;
+- **seen**: a file holds the code, and nothing contradicts its documented name;
+- **documented only**: no file measured holds it.
+
+## 7. Where the MakerNote lies
+
+The MakerNote is one TIFF directory, with no header of its own before it. **[F]**
+There are three shapes:
+
+| Shape | Files | An offset counts from |
+|---|---|---|
+| A TIFF block of its own | The 110 CR3 files, in the box `CMT3` ([section 1](#1-the-four-tiff-blocks)) | The first byte of the block |
+| The value of Exif's MakerNote tag (0x927C) | The 138 CR2 files, six DNG files, and a JPEG | The first byte of the file's TIFF structure |
+| Inside DNGPrivateData, as Adobe's converter keeps it | Seven DNG files | The first byte of the original file |
+
+How a converter keeps a MakerNote is in the [DNG notes](../dng/README.md).
+
+- **It is little-endian** on every file. **[F]**
+- **Every value lies inside the MakerNote**, on all 261 files. **[F]**
+- **The entries are not always in the order of their tags.** They are not on 32 + 30
+  files, nor on three of the DNG files. **[F]**
+- **The offset of a next directory is 0 on 257 files.** On four CR2 files it is a
+  number that leads nowhere. They are of the EOS 20D and of the EOS 350D under three
+  names. **[F]**
+
+**Outside a CR3, most end with the MakerNote's own offset.** The last eight bytes are
+`II`, the number 42, and a 32-bit offset. It is where the MakerNote began in the file
+the camera wrote. **[F]**
+
+- 135 of the 138 CR2 files have it, and so have the seven DNG files of Adobe's
+  programs. The offset is right on all of them. **[F]**
+- The three CR2 files without it are one of the EOS 20D and two of the EOS 40D.
+  **[F]**
+- **In a CR3 the offset is 0.** The eight bytes follow the last value, on 104 files
+  at once and on six after ten more bytes. On most files more bytes follow them.
+  **[F]** So they say nothing there, since the directory is at byte 8. **[I]**
+- Outside a CR3, they can show that a program moved the MakerNote and left its
+  offsets as they were. **[I]** None of the 261 files was moved in this way. **[F]**
+
+**The six DNG files with the MakerNote under Exif's tag** were merged from CR2 files
+by one program, HDRMerge. Their offsets are right for the DNG file. **[F]** Three of
+them have the MakerNote as the camera wrote it. The other three have been written
+anew. They hold 15 more tags, 0x2600 to 0x260E, and these are the numbers of the
+focus record 0x0026 taken apart. **[F]** A Canon camera writes no such tag. **[I]**
+
+## 8. The records
+
+The CR3 and CR2 files hold 119 different tags in all, of which ExifTool's
+documentation names 71. **[F]** **[S]**
+
+- The CR3 files hold 78: the 73 of `CMT3`, and five that are in the timed metadata
+  alone. **[F]**
+- The CR2 files hold 95, and 50 of them are in `CMT3` too. **[F]**
+
+Many tags are **records**: a run of numbers of one type, where the place of a number
+says what it is. On this page, *number 7 of CameraSettings* is the eighth, since
+number 0 comes first.
+
+**Number 0 is the length of the record in bytes**, counted with itself, on all files
+of all records in this table but one. **[F]**
+
+| Tag | Record | Type | CR3 + CR2 files | How many numbers |
+|---|---|---|---|---|
+| 0x0001 | CameraSettings | SHORT | 110 + 138 | 46 to 73 |
+| 0x0004 | ShotInfo | SHORT | 110 + 138 | 34 |
+| 0x0012 | AFInfo | SHORT | 0 + 11 | 24 to 119. It has no length in front |
+| 0x0026 | AFInfo2 | SHORT | 110 + 113 | 40 to 4,419 |
+| 0x003C | AFInfo3 | SHORT | 0 + 14 | 49, 159 or 218 |
+| 0x0035 | TimeInfo | LONG | 110 + 85 | 4 |
+| 0x0093 | FileInfo | SHORT | 110 + 117 | 14 to 91 |
+| 0x00A0 | ProcessingInfo | SHORT | 110 + 117 | 14 to 19 |
+| 0x4013 | AFMicroAdj | LONG | 110 + 69 | 5 or 11 |
+| 0x4016 | VignettingCorr2 | LONG | 110 + 97 | 6 to 11 |
+| 0x4018 | LightingOpt | LONG | 110 + 87 | 3 to 16 |
+| 0x4021 | MultiExp | LONG | 57 + 34 | 5 |
+| 0x4025 | HDRInfo | LONG | 100 + 49 | 9 to 12 |
+| 0x4028 | AFConfig | LONG | 57 + 21 | 19 to 37 |
+| 0x403F | RawBurstInfo | LONG | 57 + 0 | 3 |
+| 0x4053 | FocusBracketingInfo | LONG | 34 + 0 | 9 |
+| 0x4059 | LevelInfo | LONG | 9 + 0 | 10 |
+
+- **A record grows at its end.** A newer body writes more numbers, and the earlier
+  ones keep their places. So a reader has to check that the record is long enough for
+  the number it wants. **[F]** **[I]**
+- **A SHORT here can be negative.** The type says unsigned, and the documentation
+  says signed for most of these numbers. The exposure compensation shows it. **[F]**
+  **[S]**
+- **AspectInfo (0x009A) has five LONG numbers and no length.** It is on 110 + 111
+  files. [Section 5](#5-the-pictures-size-and-the-aspect-ratio) describes it. Its
+  first number is 256 on the four files of the EOS 7D, a code with no name. **[F]**
+
+ExifTool counts these numbers the same way, but shows CameraInfo and ColorData by
+bytes or by its own tables. [3] **[S]**
+
+## 9. The camera and the lens
+
+**The kind of camera** is number 26 of ShotInfo. [3] **[S]** Compacts write some
+records in another way than all other cameras, and this number tells them apart:
+**[F]**
+
+| Code | Documented as | Which files have it |
+|---|---|---|
+| 248 | EOS high-end | All 110 CR3 files, the PowerShots among them, and 102 CR2 files |
+| 252 | EOS mid-range | 7 CR2 files, of the EOS 20D, 30D, 350D and 400D |
+| 250 | Compact | 29 CR2 files: all 24 PowerShots, and the EOS M3, M5, M6, M10 and M100 |
+
+On this page, *a compact* is a camera with code 250. ExifTool's documentation names
+two more, 0 for none and 255 for a DV camera. **[S]**
+
+**The serial number.** Exif's BodySerialNumber (0xA431) is the first place to look.
+It is on all 110 CR3 files, and on 81 of the 138 CR2 files. **[F]**
+
+- Canon's 0x000C has the number as a LONG on 43 CR2 files. On 36 of them Exif has
+  none. **[F]**
+- On the other seven, 0x000C is the same number as the Exif text. The text has zeros
+  in front on three of them. **[F]**
+- 0x0015 says how to print it. All 39 files that have it say 0xA0000000, which is the
+  decimal form. The other form is 0x90000000. No raw file has it, and a JPEG of the
+  EOS 300D does, one that a program has changed. **[F]** **[S]**
+- 21 CR2 files have no serial number in either place, and all are PowerShots. **[F]**
+
+**The owner's name** is a text in 0x0009, on 110 + 114 files. It equals Exif's
+CameraOwnerName wherever both are. Exif has none on 41 of those CR2 files, and 18 of
+these have a name in 0x0009. **[F]**
+
+**The lens** is recorded in four places:
+
+| Place | What it holds | Files |
+|---|---|---|
+| Exif's LensModel (0xA434) | The name | 110 + 78. Empty on 25 + 4 |
+| 0x0095, LensModel | The name | 91 + 103. Empty on 6 + 4 |
+| Number 22 of CameraSettings | A number for the lens | All |
+| Number 61 of FileInfo | A number for an RF lens | The CR3 files |
+
+- **The two names are equal** on every file that has both tags. **[F]** 30 CR2 files
+  have 0x0095 alone, and five of EOS M bodies have the Exif tag alone. One of each is
+  empty. **[F]**
+- **A name can be short.** Some lenses of other makers give `24-70mm` and nothing
+  more. **[F]**
+- **An RF lens has 61182 as its first number**, whatever the lens is. Its own number
+  is then in FileInfo. Both are so on the same 28 files, and on no other. **[F]**
+- **65535 stands for no number.** It is on every PowerShot, whose lens is fixed, and
+  on four CR2 files of the EOS 20D and 350D. **[F]**
+- **0 is on seven CR2 files**. Four have no range of focal lengths either. The other
+  three are of the oldest EOS-1D bodies. **[F]**
+- Which lens a number means is not on this page. ExifTool's lists of lenses were not
+  read.
+
+**The focal lengths** are numbers 23, the longest, and 24, the shortest, of
+CameraSettings. Number 25 says how many units make a millimeter: 1, 100 or 1,000. The
+result equals Exif's LensSpecification within half a millimeter on every file that
+has a range in both, 110 + 74. Four more CR2 files have no range in either. **[F]**
+
+## 10. The settings
+
+**A code with no documented name has to be read as not known.** **[I]** In many of
+these numbers −1 stands for a setting that the body does not have or did not record.
+**[F]**
+
+### Where each lies
+
+| Setting | Record and number | Files | How well known |
+|---|---|---|---|
+| Focus mode | CameraSettings 7 | 110 + 138 | seen |
+| AF area mode | AFInfo2 1, AFInfo3 1 | 110 + 127 | seen |
+| Drive mode | CameraSettings 5 | 110 + 138 | seen |
+| Self-timer, in tenths of a second | CameraSettings 2 | 110 + 138 | seen: 0, 20 and 100 |
+| Exposure mode | CameraSettings 20 | 110 + 138 | checked by Exif |
+| Scene mode | CameraSettings 11 | 110 + 138 | seen |
+| Metering | CameraSettings 17 | 110 + 138 | checked by Exif on 245 files |
+| White balance | ShotInfo 7 | 110 + 138 | checked by Exif |
+| White balance correction | ProcessingInfo 12 and 13 | 110 + 117 | seen |
+| Color temperature | ProcessingInfo 9 | 110 + 117 | seen |
+| Exposure compensation | ShotInfo 6 | 110 + 138 | checked by Exif |
+| Flash exposure compensation | ShotInfo 15 | 110 + 138 | seen on two files |
+| Exposure bracketing | ShotInfo 16 | 110 + 138 | checked by Exif, on two files |
+| Shutter mode | FileInfo 23 | 110 + 105 | seen |
+| Anti-flicker shooting, 0 off and 1 on | FileInfo 32 | 110 + 42 | seen |
+| Image stabilization | CameraSettings 34 | 110 + 138 | seen |
+| Neutral density filter, 0 off and 1 on | ShotInfo 28 | 110 + 138 | seen |
+| RAW or C-RAW | CameraSettings 3 | 110 + 138 | checked by the raw data |
+| Color space | 0x00B4, one SHORT | 110 + 103 | checked by Exif |
+| HDR shooting (PQ), 0 off and 1 on | CameraSettings 52 | 76 + 0 | checked by the pictures |
+| AF Microadjustment | AFMicroAdj 1, and 2 with 3 | 110 + 69 | seen |
+| Time zone, in minutes | TimeInfo 1 | 110 + 85 | checked by Exif |
+| Daylight saving time | TimeInfo 3 | 110 + 85 | seen |
+
+### The codes
+
+The two numbers after a code are its files, CR3 + CR2.
+
+| Setting | Seen or checked | Documented only | A file has it, with no name |
+|---|---|---|---|
+| Focus mode | 0 One-Shot AF (52 + 74), 1 AI Servo AF (10 + 8), 2 AI Focus AF (2 + 19), 3 manual focus (8 + 13), 4 single (0 + 18). In live view: 256 One-Shot AF (24 + 5), 257 AI Servo AF (12 + 1), 258 AI Focus AF (2 + 0) | 5 continuous, 6 manual focus, 16 pan focus, 512 and 519 of movies | none |
+| AF area mode | 0 off, for manual focus (8 + 11), 2 one point (7 + 75), 4 automatic (1 + 18), 6 face and tracking (33 + 6), 7 zone (1 + 0), 8 expanded, 4 points (1 + 0), 9 spot (15 + 6), 10 expanded, 8 points (8 + 0), 11 multi, 49 points (0 + 1), 13 single in live view (7 + 8), 14 large zone (0 + 1), 22 whole area (21 + 0) | 1, 5, 12, 16, 17, 19, 20, 21 | 15 (0 + 1), 18 (8 + 0) |
+| Drive mode | 0 single (93 + 94), 1 continuous (3 + 23), 4 low speed (8 + 10), 5 high speed (5 + 7), 8 high speed + (1 + 0), 10 silent continuous (0 + 4) | 2 movie, 3 speed priority, 6 silent single, 9 single, silent | none |
+| Exposure mode | 0 a scene mode (1 + 11), 1 P (23 + 19), 2 Tv (13 + 4), 3 Av (44 + 60), 4 M (25 + 44), 8 Fv (4 + 0) | 5 and 6, depth of field, 7 bulb | none |
+| Scene mode | 0 full auto (0 + 3), 1 none (109 + 127), 2 landscape (0 + 4), 8 portrait (0 + 2), 38 creative auto (0 + 1), 59 scene intelligent auto (0 + 1), 68 food (1 + 0) | 68 more | none |
+| Metering | 1 spot (4 + 6), 3 evaluative (92 + 105), 4 partial (8 + 8), 5 center-weighted (6 + 19) | 0 default, 2 average | none |
+| White balance | 0 auto (86 + 101), 1 daylight (9 + 18), 2 cloudy (1 + 1), 4 fluorescent (0 + 1), 5 flash (0 + 1), 6 custom (4 + 1), 9 a color temperature (1 + 5), 15 and 16 custom 1 and 2 (0 + 1 each), 23 auto, ambience priority (9 + 8) | 3 tungsten, 7, 8 shade, 10, 11, 12, 14, 17 to 21 | none |
+| Shutter mode | 0 mechanical (34 + 83), 1 electronic first curtain (54 + 18), 2 electronic (3 + 0) | none | 3 (19 + 0), 22 (0 + 4) |
+| Image stabilization | 1 on (0 + 4), 2 shoot only (0 + 3), 256 off (16 + 5), 257 on (90 + 14), 258 shoot only (0 + 2) | 0 off, 3, 4, 259 and 260 | −1 (4 + 110), as if not recorded |
+| AF Microadjustment | 0 off (108 + 55), 2 by lens (2 + 10) | 1, all lenses by one amount | 3 (0 + 4) |
+
+What the counts rest on:
+
+- **Exposure mode.** Exif's ExposureProgram says the same on every file whose code is
+  1, 2, 3 or 4 and that has the tag. Under code 8, Exif says 0, not defined. **[F]**
+- **Scene mode.** Number 11 is other than 1 exactly where the exposure mode is 0.
+  **[F]**
+- **Metering.** On three CR2 files with code 5, Exif says average or unknown. **[F]**
+- **White balance.** Exif's WhiteBalance says auto on every file with code 0 or 23,
+  and manual on every other. **[F]** ProcessingInfo 8 is documented as the white
+  balance too. It is −1 on 110 + 110 files, so it is no source. **[F]** **[S]**
+- **RAW or C-RAW.** Number 3 is 7 on the 51 CR3 files whose raw data is C-RAW, and 4
+  on the other 59. **[F]**
+- **Color space.** 1 is sRGB, 2 is Adobe RGB, and 65535 is neither. The last is on
+  the six files with HDR shooting on. **[F]**
+- **HDR shooting.** Number 52 is 1 on the six files whose pictures are HEVC, and on
+  no other. **[F]**
+- **Shutter mode.** All 19 files with code 3 are PowerShots, and they are all the
+  PowerShots among the CR3 files. The manual of one of them, the PowerShot V1, offers
+  a mechanical and an electronic shutter. [11] **[F]** **[P]** The four files with
+  code 22 are of the EOS 7D. **[F]**
+- **AF area.** Code 0 is on 19 files, and all have the focus mode set to manual.
+  **[F]** Code 18 is on the eight files of the PowerShot SX70 HS. Code 15 is on the
+  one of the PowerShot G1 X Mark III. **[F]**
+
+### How some numbers count
+
+- **Exposure compensation** is in steps of 1/32 EV, with thirds rounded: 12 is 1/3
+  and 20 is 2/3. **[F]** **[S]**
+- **Exif's value is the sum of two numbers.** ExposureBiasValue equals ShotInfo 6 and
+  ShotInfo 17 added, on all 248 files. **[F]** Number 17 is documented as the step of
+  the bracketing. [3] **[S]** It is other than 0 on two files, and only one of them
+  has bracketing on. The other is a PowerShot G11 in manual exposure. **[F]** So it
+  is a step only where number 16 says that bracketing is on. **[I]**
+- **The color temperature is a setting only under white balance 9.** 1 + 5 files have
+  that code. The number is there on the others too, mostly 5200, and it does not say
+  what the light was. **[F]** **[I]**
+- **White balance correction.** Positive is toward amber in number 12, and toward
+  green in number 13. [3] **[S]** Number 12 is −9 on two CR3 files and 2 on one CR2
+  file. Number 13 is −6 on four CR2 files. **[F]**
+- **AF Microadjustment** is two LONG numbers, a fraction. The files have 10/10, 20/10
+  and −150/10. [3] **[F]** The four files with code 3 have 0/0, so a reader has to
+  check the divisor. **[F]** Canon's manual gives a range of 20 steps either way. [9]
+  **[P]**
+- **The time zone has daylight saving time in it already.** Number 2 is a code for a
+  city. On 49 + 27 files number 3 is 60 and the city is set. Number 1 is then the
+  city's standard time and 60 minutes more. Number 1 equals Exif's OffsetTime on all
+  110 CR3 files. No CR2 file has that tag. **[F]** So a reader must not add the hour
+  again. **[I]**
+- **Exposure bracketing** is on in two CR2 files, an EOS 400D and a PowerShot G1 X
+  Mark III. Exif's ExposureMode says so on the same two, and ShotInfo 16 is −1, on.
+  **[F]** FileInfo 3 is documented for it too, and is 0 on the first. So it is no
+  source. **[F]** **[S]**
+
+## 11. The picture style and the processing
+
+**The picture style** is number 10 of ProcessingInfo, on 110 + 117 files: **[F]**
+
+| Code | Picture style | CR3 + CR2 files |
+|---|---|---|
+| 129 | Standard | 26 + 36 |
+| 130 | Portrait | 0 + 2 |
+| 131 | Landscape | 28 + 4 |
+| 132 | Neutral | 14 + 11 |
+| 133 | Faithful | 0 + 2 |
+| 134 | Monochrome | 0 + 1 |
+| 135 | Auto | 31 + 36 |
+| 136 | Fine Detail | 2 + 3 |
+| 33, 34, 35 | User Def. 1, 2 and 3 | 1 + 6, 0 + 2, 0 + 8 |
+| 0, 3, 4 | None, High Saturation, Adobe RGB: older bodies, before picture styles | 0 + 4, 0 + 1, 0 + 1 |
+| 65535 | Not recorded: the PowerShot SX70 HS | 8 + 0 |
+
+In this number, 1, 2, 5, 6, 7, 65 to 67 and 255 are documented only. **[S]** Canon's
+manuals give the eight styles and the three of the user the same names. [9] [10]
+**[P]**
+
+**What a user-defined style is based on** is in 0x4008, three SHORT numbers for the
+three styles. They are codes of the same table, with 65 to 67 among them on 4 + 13
+files. The tag is on 102 + 111 files. **[F]**
+
+**The style's own settings** lie in three records:
+
+| Setting | Place | Canon's range [9] |
+|---|---|---|
+| Sharpness: strength | ProcessingInfo 2 | 0 to 7 |
+| Sharpness: fineness | ProcessingInfo 14 | 1 to 5 |
+| Sharpness: threshold | ProcessingInfo 15 | 1 to 5 |
+| Contrast | CameraSettings 13 | −4 to 4 |
+| Saturation | CameraSettings 14 | −4 to 4 |
+| Color tone | CameraSettings 42 | −4 to 4 |
+| Filter effect, of Monochrome | FileInfo 14 | none, yellow, orange, red, green |
+| Toning effect, of Monochrome | FileInfo 15 | none, sepia, blue, purple, green |
+
+- **They are the settings of the style in use.** Many DSLRs keep the settings of
+  every style in CameraInfo (0x000D). Those of the style in use equal these numbers
+  on 46 of 53 files. **[F]** The other seven are of the EOS 7D and the 5D Mark III,
+  whose CameraInfo has moved with the firmware. **[F]** **[S]**
+- **Every value lies in Canon's range.** **[F]**
+- **32767 stands for no value.** Color tone has it on 24 CR2 files. They are 21
+  compacts with no picture style, the one Monochrome file and two of old EOS-1D
+  bodies. The last three have it in the saturation too. **[F]**
+- **Fineness and threshold** are on 110 + 40 files. They are −1 on seven of the CR2
+  files, which stands for no value. **[F]**
+- **−1 stands for no value in the two effects.** It is on 110 + 107 files, and 0,
+  none, on eight. No file has another code. **[F]**
+
+**The other processing settings:**
+
+| Setting | Place | Codes, with CR3 + CR2 files |
+|---|---|---|
+| Auto Lighting Optimizer | LightingOpt 2 | 0 Standard (65 + 38), 1 Low (3 + 4), 2 High (12 + 1), 3 off (30 + 44) |
+| Highlight tone priority | LightingOpt 3 | 0 off (102 + 61), 1 on (8 + 4). 2, Enhanced, is documented only |
+| Long exposure noise reduction | LightingOpt 4 | 0 off (98 + 50), 1 auto (10 + 12), 2 on (2 + 3) |
+| The same, on older bodies | FileInfo 8 | 0 off (0 + 42), 3 on (0 + 6), 4 auto (0 + 4). −1 on every file that has LightingOpt 4 |
+| High ISO speed noise reduction | LightingOpt 5 | 0 Standard (49 + 37), 1 Low (8 + 2), 2 High (26 + 1), 3 off (27 + 25) |
+| Digital Lens Optimizer | LightingOpt 10 | 0 off (37 + 33), 1 Standard (73 + 3). 2, High, is documented only |
+| Dual Pixel RAW | LightingOpt 11 | 0 off (94 + 35), 1 on (16 + 1) |
+| Peripheral illumination correction | VignettingCorr2 5 | 0 off (13 + 47), 1 on (97 + 50) |
+| Chromatic aberration correction | VignettingCorr2 6 | 0 off (12 + 35), 1 on (98 + 30) |
+| Distortion correction | VignettingCorr2 7 | 0 off (48 + 33), 1 on (62 + 9) |
+| Clarity | CameraSettings 51 | 0 (49 + 0), 1 (10 + 0), 32767 for no value (17 + 0) |
+| HDR Mode | HDRInfo 1 | 0 off (100 + 49). 1, auto, and 2, on, are documented only |
+| Multiple exposure | MultiExp 1 | 0 off (57 + 32), 1 on (0 + 2). 2, on for RAW, is documented only |
+
+MultiExp 2 says how the exposures were combined, and MultiExp 3 how many there were:
+2 and 9 on the two files. [3] **[S]** **[F]**
+
+ExifTool's documentation says *Strong* for the code that Canon's menus call High. [3]
+**[S]**
+
+**LightingOpt starts with the EOS 7D.** [3] **[S]** In 22 of its CR2 files it has
+three numbers, and so ends after the Auto Lighting Optimizer. **[F]** Older bodies
+have some of these settings among the custom functions, which are
+[left out](#14-what-is-left-out). **[S]**
+
+**Dual Pixel RAW agrees with the raw data.** It is on in the 16 CR3 files that have a
+second image. **[F]** The count is that of
+[raw-data.md, section 4](raw-data.md#4-dual-pixel-raw).
+
+**Clarity is 0 on all files of 13 models**, from the EOS-1D X Mark III on. **[F]**
+Canon's online manuals of all 13 have a page on the setting. Those of the EOS 850D,
+M50 Mark II and R100 have none, and the files of these three have 32767. [13] **[P]**
+**[F]** The ten files with 1 are all the files of the PowerShot G5 X Mark II and G7 X
+Mark III. The guide of the first has no such setting. [12] **[F]** **[P]** So the
+number is something else there. **[I]**
+
+### The lens corrections are recorded twice
+
+LightingOpt seems to hold what was set, and VignettingCorr2 what the camera did.
+**[I]** The table counts the CR3 and CR2 files that have both numbers: **[F]**
+
+| Correction | Numbers in LightingOpt and in VignettingCorr2 | Both on | LightingOpt alone | VignettingCorr2 alone |
+|---|---|---|---|---|
+| Digital Lens Optimizer | 10 and 9 | 50 | 26 | 0 |
+| Chromatic aberration | 6, which has no documented name, and 6 | 128 | 19 | 0 |
+| Distortion | 7, which has no documented name, and 7 | 71 | 9 | 0 |
+
+- **VignettingCorr2 is never on alone.** **[F]** Canon's guide of the EOS R says that
+  the camera corrects when it has the lens's data. [10] (p. 114) **[P]** Four EOS R
+  files show a set correction that was not made. Their lens has no name in the file,
+  and all four corrections are 0 in VignettingCorr2. **[F]**
+- **The peripheral correction in LightingOpt seems to be the other way around.**
+  Number 1 is documented as 0 off and 1 on. [3] **[S]** Yet it is 0 on all 146 files
+  where VignettingCorr2 has the correction on. It is 1 only on files where it is off,
+  25 of 51. **[F]** The guide gives on as the default. [10] (p. 110) **[P]** So 0 may
+  stand for on there. **[I]**
+- **A third record agrees with VignettingCorr2.** VignettingCorr (0x4015) has the
+  peripheral, distortion and chromatic aberration corrections. In a CR3 it is in the
+  timed metadata. It equals VignettingCorr2 on 100 + 94 files. The other 10 + 3 have
+  a version with another layout. **[F]**
+
+So a reader can take the three corrections from VignettingCorr2: on means that the
+picture was corrected, and off that it was not. It can take the optimizer from
+LightingOpt, the only place with its steps. Number 1 of LightingOpt has to be left
+alone. **[I]**
+
+## 12. The camera's state
+
+**The camera's temperature** is number 12 of ShotInfo, less 128, in degrees Celsius.
+[3] **[S]**
+
+- It is on 110 + 102 files, from 7 to 45 degrees. **[F]**
+- It equals the temperature in CameraInfo on every CR2 file where the documentation
+  gives a place for it there. **[F]**
+- 0 is on 36 CR2 files: all 29 of compacts, and seven of the oldest DSLRs. **[F]** It
+  would be −128 degrees, so it stands for not recorded. **[I]**
+
+**The shutter count** has a documented place in CameraInfo (0x000D) for some bodies.
+In a CR3 that record is in the timed metadata. The place is a byte offset, and the
+count a LONG. [3] **[S]** I compared every place in the record over the files of one
+camera, in the order of their capture times. The last column counts the other places
+whose number rises too. It takes numbers from 1 to 2,000,000 that rise by less than
+2,000 in all, since the files of each camera were taken within days:
+
+| Bodies | Byte | Files of one camera | Rises with time | Other places that do |
+|---|---|---|---|---|
+| EOS R6 Mark II | 3369 | 8 | yes | none |
+| EOS R8 | 3369 | 4 | yes | 33 |
+| EOS R50 | 3369 | 4 | yes | 1 |
+| EOS R5 | 2801 | 8 | yes | 2 |
+| EOS R6 | 2801 | 4 | yes | 1 |
+| EOS R7 | 3219 | 4 | yes | 2 |
+| EOS R10 | 3219 | 3 | yes | 3 |
+| EOS RP | 2400 | 4 | yes | none |
+| PowerShot G5 X Mark II | 2709 | 8 | yes | none |
+| EOS R100 | 2767 | 2 | yes | 80 |
+| EOS R3 | 4009 | 1 | cannot be told | |
+
+- *Rises* means that a later picture has a higher number, on every step. **[F]**
+- **The files check the place on the first nine rows.** Three or more files of one
+  camera rise there. Two files or one, as on the last two rows, are too few. **[I]**
+- Every record of these bodies has one length: 2,560 bytes on the EOS RP, and 4,608
+  on the others. **[F]**
+- The documentation gives a second place for the EOS RP (2396) and for the PowerShot
+  (659). Both hold 0 on every file. **[F]**
+- For the EOS R5 Mark II, R6 Mark III and R50 V it gives no place. **[S]**
+- In a CR2, a count is documented for bodies of the EOS-1D line. There is one public
+  file of each, so nothing can be compared. **[F]** **[S]**
+
+**The roll and the pitch** are numbers 4 and 5 of LevelInfo (0x4059). Nine files have
+it, of the EOS R5 Mark II, R6 Mark III and R50 V. **[F]**
+
+- They are in tenths of a degree, from 0 to 3,600. A number above 1,800 stands for a
+  negative angle: 3,390 is −21 degrees. **[F]** **[S]**
+- Up is positive in the pitch. The roll counts counterclockwise. [3] **[S]**
+- Two of the pictures with a pitch of −37 degrees look down on a table. **[F]**
+
+**The place in a burst** is number 9 of ShotInfo, on some models. [3] **[S]** It is 1
+on five CR2 files of compacts, all in continuous drive, and 0 on every other file.
+**[F]** RawBurstInfo is documented for the RAW burst mode. Its numbers 1 and 2 are 0
+on all 57 files that have it. **[F]**
+
+## 13. The focus
+
+Three records say where the camera focused. Each CR3 and CR2 file has one of them:
+**[F]**
+
+| Record | Files | Bodies |
+|---|---|---|
+| 0x0012, AFInfo | 0 + 11 | DSLRs from the EOS 20D to the EOS 400D |
+| 0x0026, AFInfo2 | 110 + 113 | Later DSLRs, EOS R bodies, some EOS M bodies, and many PowerShots |
+| 0x003C, AFInfo3 | 0 + 14 | The PowerShots and EOS M bodies of type 250 from about 2014 to 2017 |
+
+### The layout
+
+All numbers are SHORT. `n` is how many areas the record has room for. `w` is `n`
+divided by 16, rounded up. The layout is the documentation's, and it fills the record
+on every file. [3] **[S]** **[F]**
+
+| 0x0026 and 0x003C | 0x0012 | What it holds |
+|---|---|---|
+| 0 | | The length in bytes |
+| 1 | | The AF area mode ([section 10](#the-codes)) |
+| 2 | 0 | `n` |
+| 3 | 1 | How many areas are valid |
+| 4 and 5 | 2 and 3 | The width and the height of a picture |
+| 6 and 7 | 4 and 5 | The width and the height of the frame that positions count in |
+| 8, `n` numbers | 6, one number | The width of each area, or of all |
+| then `n` | 7, one number | The height of each area, or of all |
+| then `n` | 8, `n` numbers | X of each area's center, signed |
+| then `n` | then `n` | Y of each area's center, signed |
+| then `w` | then `w` | One bit an area: in focus |
+| then `w` | | One bit an area: selected. It is all 0 on every compact |
+
+Bit 0 of the first number is area 0. A few more numbers follow, the primary area
+among them ([which areas count](#which-areas-count)). **[F]** **[S]**
+
+**On two bodies the record does not fit this layout**: the EOS-1D Mark II and the
+EOS-1Ds Mark II, with one file each. Their 0x0012 has room for 53 areas and says that
+45 are valid. Places without an area lie between the others, and X is one place ahead
+of Y. **[F]** They are the only DSLRs with 0x0012 whose two numbers differ. So a
+reader can leave out a DSLR's record of 0x0012 unless all its areas are valid.
+**[I]**
+
+### The frame
+
+**X and Y count from the middle of the frame.** The frame is numbers 6 and 7, or 4
+and 5. It is not always as large as the picture: **[F]**
+
+| The frame | Files |
+|---|---|
+| The picture's size | 110 + 90 |
+| The picture's shape, at another scale | 0 + 37 |
+| 100 × 100, 100 × 1,000 or 100 × 1,125 | 0 + 11 |
+
+- **The second kind** is mostly a CR2 whose raw data was reduced: the frame is the
+  full size. Some bodies also write the frame of an older one. **[F]**
+- **The third kind** is of compacts. Each axis has its own unit there. An area of 12
+  by 18 is square on a 3:2 picture. **[F]** **[I]**
+- **More such frames exist.** JPEGs of the PowerShot A620 have 1,536 × 230. The
+  PowerShot SX260 HS has the picture's size on some JPEGs and 100 × 100 on others.
+  **[F]**
+- **A frame can be 0 × 0**, as on one JPEG of the A620. It then holds no place.
+  **[F]**
+- **So a reader has to divide X by the frame's width and Y by its height.** That
+  works for all these kinds, and the pictures bear it out. **[F]** **[I]**
+- **The size in numbers 4 and 5 is no substitute.** On many files it is that of a
+  smaller picture. **[F]**
+
+**The frame is that of the picture as stored**, before it is turned upright. On file
+5907, shot upright, the area lies on the subject's head in the picture as stored.
+**[F]**
+
+### Which way Y points
+
+**Y points down on a compact, and up on every other camera.** The camera type of
+[section 9](#9-the-camera-and-the-lens) says which one it is. **[F]** One case rests
+on the documentation alone: no file of type 248 with 0x0012 has an area in focus off
+the middle. **[S]**
+
+The documentation says that Y points up on EOS bodies, and apparently down on
+PowerShots. [3] **[S]** The PowerShots of CR3 are not so. I tested it on the
+pictures. A focus area is where a picture is sharp. So I compared the sharpness at
+each area in focus with that at its mirror image across the middle: **[F]**
+
+| Camera type | Record | Bodies | Sharper with Y up | Sharper with Y down |
+|---|---|---|---|---|
+| 252 | 0x0012 | EOS | 2 | 0 |
+| 248 | 0x0026 | EOS | 47 | 20 |
+| 248 | 0x0026 | EOS M | 12 | 2 |
+| 248 | 0x0026 | PowerShot | 10 | 1 |
+| 250 | 0x003C | EOS M | 0 | 3 |
+| 250 | 0x003C | PowerShot | 0 | 2 |
+
+- The table has the raw files with an area in focus that does not touch the middle
+  line. An area whose mirror image is in focus too is left out, and so are the six
+  files with no JPEG. **[F]**
+- One picture proves little. In many, both places are sharp. **[F]**
+- I also looked at the clearest pictures with the areas drawn on them. Files 4391,
+  8469 and 6645 have areas on sky and clouds if Y points down, and on houses and
+  plants if it points up. File 1758, of a compact, is the other way around. **[F]**
+- **For the DSLRs with 0x0012**, one picture is clear. If Y pointed down, an area in
+  focus of file 1764 would lie on bare snow. JPEGs of the EOS 20D do not decide it.
+  **[F]**
+- **The compacts with 0x0012 and 0x0026** have no area off the middle in any raw
+  file. Their JPEGs do. On two of the PowerShot A620, the area lies on clouds if Y
+  points up. If it points down, it lies on a rock and on a bridge. On one of the
+  PowerShot SX260 HS it frames a car's tail lamp only if Y points down. **[F]**
+- The 20 against are not 20 cases. Eight are one scene of an EOS R5, and three are
+  one of an EOS-1D Mark IV. In both the picture has fine detail at both places.
+  **[F]**
+
+### Which areas count
+
+- **The number of valid areas can be 0, with areas there.** It is so on all 19 CR3
+  files of PowerShots. They hold from 1 to 28 areas with a size, and some are marked
+  as in focus. The areas marked as selected are exactly those with a size. **[F]**
+- **On the EOS R6 it is 0, and no area has a size.** The lens was set to manual
+  focus. **[F]**
+- **Where it is not 0, the places past it can hold leftovers.** On ten CR2 files, all
+  of compacts, there are sizes past it. **[F]**
+- On every other file with 0x0026 or 0x003C, the areas with a size are the valid
+  ones, no more and no fewer. **[F]**
+
+So a reader takes the first areas up to the number of valid ones. If that is 0, it
+takes those with a size, which come first in the list on all 19 files. **[F]**
+**[I]**
+
+| Areas in focus | CR3 files | CR2 files |
+|---|---|---|
+| None | 17 | 28 |
+| One | 44 | 83 |
+| Several | 49 | 27 |
+
+**Manual focus has no area in focus.** The focus mode is 3 on 8 + 13 files, and no
+area is marked on any of them. **[F]**
+
+**Only a compact names a primary area.** The number follows Y after 3 × `w` numbers
+in 0x0026 and 0x003C, and after `w` numbers in 0x0012. [3] **[S]** On every other
+camera the record ends with 65535, for none. **[F]** **[S]** On the compacts, the
+area it names is in focus wherever any is: on 24 CR2 files and on 14 JPEGs. **[F]**
+
+**On the other cameras, the selected areas do not tell it.** When several areas are
+in focus, more than one is selected, on all 68 such files. **[F]**
+
+**The bodies differ in how many areas they have.** The CR3 files have room for 9, 31,
+143, 525, 651 or 1,053 areas, and the CR2 files for 7 to 65. **[F]**
+
+## 14. What is left out
+
+- **The custom functions** (0x0099, and 0x000F on older bodies). They are on every
+  CR3 file. Before LightingOpt, the settings of
+  [section 11](#11-the-picture-style-and-the-processing) are among them: the Auto
+  Lighting Optimizer, the highlight tone priority and the noise reduction. **[S]**
+- **The 48 tags that the documentation does not name**: 28 of the CR3 files' 78, and
+  29 of the CR2 files' 95. Nine are in both. **[F]** **[S]**
+- **Diffraction correction.** Canon's menus have it. [10] (p. 113) **[P]** No
+  documented tag records it. **[S]** The Digital Lens Optimizer includes it. [10] (p.
+  112) **[P]**
+- **The deeper parts of CameraInfo.** Its layout differs by body, and on some by
+  firmware version. [3] **[S]** The EOS 7D and 5D Mark III show it
+  ([section 11](#11-the-picture-style-and-the-processing)). **[F]**
+- **The temperature of compacts**, which CameraInfo has as the third LONG from its
+  end. [3] **[S]** It is a likely number on 27 of the 29 CR2 files. On the EOS M5 and
+  M6 it is 212. **[F]**
+- **AFConfig**, which holds the settings of the focus system.
+- **ColorData** (0x4001), which holds the camera's white balance and color
+  measurements. It belongs with the raw data.
