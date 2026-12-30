@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use super::super::testing::{record_of, written};
+use super::super::testing::{check_codes, record_of, written};
 use super::super::{
     AF_INFO_2, AF_INFO_3, AF_MICRO_ADJ, COLOR_SPACE, PROCESSING_INFO, SHOT_INFO, TIME_INFO,
 };
@@ -35,18 +35,6 @@ fn added(
 /// What the directory that `note` writes gives alone.
 fn alone(note: impl FnOnce(&mut TiffBuilder, IfdId)) -> CameraSettings {
     added(CameraSettings::default(), &long(&[]), None, false, note)
-}
-
-/// Checks that `read` gives the value beside each code, and `None` for every other of
-/// a SHORT's 65,536.
-fn check_codes<T: PartialEq + std::fmt::Debug + Copy>(
-    read: impl Fn(u32) -> Option<T>,
-    named: &[(&[u32], T)],
-) {
-    for code in 0..=0xFFFF {
-        let expected = named.iter().find(|(codes, _)| codes.contains(&code));
-        assert_eq!(read(code), expected.map(|&(_, value)| value), "{code}");
-    }
 }
 
 #[test]

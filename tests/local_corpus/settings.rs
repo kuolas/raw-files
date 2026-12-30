@@ -180,12 +180,12 @@ pub(crate) struct SettingsTally {
     pub(crate) high_dynamic_ranges: BTreeMap<(&'static str, bool), usize>,
     pub(crate) high_dynamic_range_parts: BTreeMap<String, usize>,
     /// Files with a high ISO noise reduction, by step; with a long
-    /// exposure and a multi-frame noise reduction, and how many of each
-    /// say on.
+    /// exposure noise reduction, by choice; and with a multi-frame noise
+    /// reduction, and how many say on.
     pub(crate) high_iso_noise_reduction: usize,
     pub(crate) high_iso_noise_reductions: BTreeMap<&'static str, usize>,
     pub(crate) long_exposure_noise_reduction: usize,
-    pub(crate) long_exposure_noise_reduction_on: usize,
+    pub(crate) long_exposure_noise_reductions: BTreeMap<&'static str, usize>,
     pub(crate) multi_frame_noise_reduction: usize,
     pub(crate) multi_frame_noise_reduction_on: usize,
     /// Files with a vignetting correction, with a distortion correction
@@ -592,9 +592,12 @@ impl SettingsTally {
                 step.name(),
             );
         }
-        if let Some(on) = settings.long_exposure_noise_reduction() {
-            self.long_exposure_noise_reduction += 1;
-            self.long_exposure_noise_reduction_on += usize::from(on);
+        if let Some(choice) = settings.long_exposure_noise_reduction() {
+            count(
+                &mut self.long_exposure_noise_reduction,
+                &mut self.long_exposure_noise_reductions,
+                choice.name(),
+            );
         }
         if let Some(on) = settings.multi_frame_noise_reduction() {
             self.multi_frame_noise_reduction += 1;
@@ -1174,7 +1177,7 @@ fn the_settings_tally_counts_the_picture_style() {
 fn the_settings_tally_counts_the_dynamic_range_and_noise_settings() {
     use raw_files::{
         ActiveDLighting, AutoHdr, CameraSettings, DRangeOptimizer, Hdr, HdrStrength,
-        HighIsoNoiseReduction, Rational,
+        HighIsoNoiseReduction, LongExposureNoiseReduction, Rational,
     };
 
     // Each maker's settings as a file of each might give them, one file
@@ -1183,12 +1186,12 @@ fn the_settings_tally_counts_the_dynamic_range_and_noise_settings() {
         .with_dynamic_range_optimization(ActiveDLighting::Auto.into())
         .with_high_dynamic_range(Hdr::on().with_strength(HdrStrength::Auto).into())
         .with_high_iso_noise_reduction(HighIsoNoiseReduction::Normal)
-        .with_long_exposure_noise_reduction(true);
+        .with_long_exposure_noise_reduction(LongExposureNoiseReduction::On);
     let sony = CameraSettings::default()
         .with_dynamic_range_optimization(DRangeOptimizer::Auto.into())
         .with_high_dynamic_range(AutoHdr::off().into())
         .with_high_iso_noise_reduction(HighIsoNoiseReduction::Normal)
-        .with_long_exposure_noise_reduction(false)
+        .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Off)
         .with_multi_frame_noise_reduction(false);
     let halves = Rational {
         numerator: 5,
@@ -1233,7 +1236,10 @@ fn the_settings_tally_counts_the_dynamic_range_and_noise_settings() {
         BTreeMap::from([("Normal", 2)])
     );
     assert_eq!(tally.long_exposure_noise_reduction, 2);
-    assert_eq!(tally.long_exposure_noise_reduction_on, 1);
+    assert_eq!(
+        tally.long_exposure_noise_reductions,
+        BTreeMap::from([("Off", 1), ("On", 1)])
+    );
     assert_eq!(tally.multi_frame_noise_reduction, 1);
     assert_eq!(tally.multi_frame_noise_reduction_on, 0);
 }

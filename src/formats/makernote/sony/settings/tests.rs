@@ -1803,11 +1803,11 @@ fn the_long_exposure_noise_reduction_is_the_low_half_from_a_long_or_an_slong() {
         // The whole values the documentation names: off, on (unused),
         // on (dark subtracted), and the older DSLRs' off and on with
         // 0xFFFF in the high half; then "n/a".
-        (0x0000_0000, Some(false)),
-        (0x0000_0001, Some(true)),
-        (0x0001_0001, Some(true)),
-        (0xFFFF_0000, Some(false)),
-        (0xFFFF_0001, Some(true)),
+        (0x0000_0000, Some(LongExposureNoiseReduction::Off)),
+        (0x0000_0001, Some(LongExposureNoiseReduction::On)),
+        (0x0001_0001, Some(LongExposureNoiseReduction::On)),
+        (0xFFFF_0000, Some(LongExposureNoiseReduction::Off)),
+        (0xFFFF_0001, Some(LongExposureNoiseReduction::On)),
         (0xFFFF_FFFF, None),
         // Low halves the list lacks.
         (0x0000_0002, None),

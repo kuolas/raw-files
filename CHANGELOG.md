@@ -49,7 +49,10 @@ does. An entry that can break a caller opens with **Breaking:**.
     fine-tuning, a chosen color temperature and a PowerShot's preset slot. It also gains
     the shutter used, the focus mode, the AF-area mode, AF fine-tune, the stabilization,
     the release mode, bracketing, daylight saving time and the crop to APS-C. `Flash`
-    gains its source, control, sync and compensation.
+    gains its source, control, sync and compensation;
+  - how the camera processed the picture:
+    - the high ISO and long exposure noise reductions. `HighIsoNoiseReduction` gains
+      `Standard`, a step of Canon's.
 - `Metadata::aspect_crop` gives the part of a CR3's picture that the camera's aspect
   ratio keeps, such as 1:1, as a `Rectangle`
   ([#420](https://github.com/kuolas/raw-files/issues/420)). The previews and the image
@@ -134,6 +137,19 @@ does. An entry that can break a caller opens with **Breaking:**.
   settings.chromatic_aberration_correction()
       == Some(ChromaticAberrationCorrection::Sony(LensCompensation::Auto));
   settings.with_chromatic_aberration_correction(LensCompensation::Auto.into());
+  ```
+- **Breaking:** `CameraSettings::long_exposure_noise_reduction` gives a
+  `LongExposureNoiseReduction`, `Off`, `On` or `Auto`, where it gave a `bool`
+  ([#420](https://github.com/kuolas/raw-files/issues/420)). Canon's cameras have the
+  third choice. `with_long_exposure_noise_reduction` takes the new type:
+
+  ```rust
+  // 0.13.0
+  settings.long_exposure_noise_reduction() == Some(true);
+  settings.with_long_exposure_noise_reduction(true);
+  // Now
+  settings.long_exposure_noise_reduction() == Some(LongExposureNoiseReduction::On);
+  settings.with_long_exposure_noise_reduction(LongExposureNoiseReduction::On);
   ```
 - The error of a file that is no camera file says that it starts as no TIFF, JPEG
   or CR3 file does. A movie or a picture built from boxes, such as an MP4, has an

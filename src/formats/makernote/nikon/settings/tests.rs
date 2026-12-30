@@ -3243,9 +3243,9 @@ fn a_high_iso_noise_reduction_of_another_shape_gives_none_and_costs_nothing_else
 #[test]
 fn fpnr_gives_the_long_exposure_noise_reduction_on_and_every_other_text_none() {
     // `OFF` says the reduction did not run on this picture, not that it
-    // was set off, so a Nikon file never gives `Some(false)`.
+    // was set off, so a Nikon file never gives `Off`.
     let cases = [
-        ("FPNR", Some(true)),
+        ("FPNR", Some(LongExposureNoiseReduction::On)),
         ("OFF", None),
         ("fpnr", None),
         ("ON", None),

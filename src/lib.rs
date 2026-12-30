@@ -747,7 +747,9 @@ pub use metadata::camera_settings::lens_corrections::{
     AutoDistortionControl, ChromaticAberrationCorrection, DistortionCorrection, LensCompensation,
     VignetteControl, VignettingCorrection,
 };
-pub use metadata::camera_settings::noise_reduction::HighIsoNoiseReduction;
+pub use metadata::camera_settings::noise_reduction::{
+    HighIsoNoiseReduction, LongExposureNoiseReduction,
+};
 pub use metadata::camera_settings::picture_style::{
     CreativeLook, CreativeStyle, PictureControl, PictureControlAdjustment,
     PictureControlFilterEffect, PictureControlToning, PictureControlValue, PictureStyle,

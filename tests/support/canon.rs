@@ -28,6 +28,7 @@ pub const ASPECT_INFO: u16 = 0x009A;
 pub const PROCESSING_INFO: u16 = 0x00A0;
 pub const COLOR_SPACE: u16 = 0x00B4;
 pub const AF_MICRO_ADJ: u16 = 0x4013;
+pub const LIGHTING_OPT: u16 = 0x4018;
 pub const FOCUS_BRACKETING_INFO: u16 = 0x4053;
 
 /// The number of the RF lens of [`rf`].
@@ -44,6 +45,16 @@ pub const SERIAL: u32 = 330_113_864;
 pub fn record(count: usize, numbers: &[(usize, u16)]) -> Vec<u16> {
     let mut record = vec![0; count];
     record[0] = u16::try_from(count * 2).unwrap();
+    for &(place, number) in numbers {
+        record[place] = number;
+    }
+    record
+}
+
+/// The same of `count` LONGs.
+pub fn long_record(count: usize, numbers: &[(usize, u32)]) -> Vec<u32> {
+    let mut record = vec![0; count];
+    record[0] = u32::try_from(count * 4).unwrap();
     for &(place, number) in numbers {
         record[place] = number;
     }
@@ -89,7 +100,8 @@ pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
 /// - a color temperature of 6000 K, corrected by 9 steps to blue and 4 to green;
 /// - the electronic shutter, stabilization, Adobe RGB, and no bracketing;
 /// - a flash unit with E-TTL, at -1 2/3 EV;
-/// - AF Microadjustment by lens, by +2, daylight saving time, and a ratio of 1:1.
+/// - AF Microadjustment by lens, by +2, daylight saving time, and a ratio of 1:1;
+/// - high ISO noise reduction high, and long exposure noise reduction auto.
 pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
     let camera = with(
         settings(73, 61182, 1),
@@ -105,6 +117,7 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
         .short(ifd, COLOR_SPACE, &[2])
         .long(ifd, TIME_INFO, &[16, 60, 20, 60])
         .long(ifd, AF_MICRO_ADJ, &[20, 2, 20, 10, u32::MAX])
+        .long(ifd, LIGHTING_OPT, &long_record(14, &[(4, 1), (5, 2)]))
         .long(ifd, FOCUS_BRACKETING_INFO, &[36, 0, 0, 0, 0, 0, 0, 0, 0])
         .long(ifd, ASPECT_INFO, &[1, width, height, left, top])
         .ascii(ifd, OWNER_NAME, &padded("", 32))
