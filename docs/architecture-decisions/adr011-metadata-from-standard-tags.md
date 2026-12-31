@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 30, 2026-12-30
+- Revision: 31, 2026-12-30
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -10,8 +10,8 @@
   each menu setting comes from #282; the raw size of a file whose raw
   directory is damaged #370 and #372; the raw size of Sony's lossless
   tiles #364; the raw compression of Sony's older DSLRs #386; DNG files
-  #395; CR3 files, Canon's settings and the names of the makers' variants
-  #420
+  #395; CR3 files, Canon's settings and state and the names of the makers'
+  variants #420
 
 ## Context
 
@@ -741,12 +741,20 @@ block records is read where the files check it, as
   picture's place in a burst and the shots since power-up.
 - **A picture's place in a burst or bracket is each maker's plain
   value**, `CameraState::sequence_number()`, 1 for the first frame:
-  Sony's 0xB04A and byte 8 of Nikon's 0x0056, which the recent Z bodies
-  write. Both hold 0 for a picture taken alone, which gives none, since
-  the release mode already says it. Along a run of files in capture
-  order each number rises by one or starts again at 1
+  Sony's 0xB04A, byte 8 of Nikon's 0x0056, which the recent Z bodies
+  write, and number 9 of Canon's ShotInfo, which some compacts write. Sony's
+  and Nikon's hold 0 for a picture taken alone, which gives none, since
+  the release mode already says it. Canon's holds 0 on every EOS body, in
+  continuous drive too. It is read only where the drive mode is a continuous
+  one: PowerShots have a drive mode that nothing names, and write 1 there for
+  pictures taken alone. Along a run of files in capture
+  order Sony's and Nikon's numbers rise by one or start again at 1
   ([ARW notes §9.10](../formats/arw/makernote-and-metadata.md#910-more-capture-settings),
   [NEF notes §8.10](../formats/nef/makernote-and-metadata.md#810-more-capture-settings)).
+- **Canon's camera temperature** is number 12 of ShotInfo, less 128, in degrees
+  Celsius, where the record has the 34 numbers of the bodies that write one. The
+  oldest have 27, and another number there
+  ([CR3 notes §12](../formats/cr3/makernote-and-metadata.md#12-the-cameras-state)).
 - **What the enciphered and encrypted blocks give**, each where the
   files check it. The format notes count it body by body
   ([NEF notes §7](../formats/nef/makernote-and-metadata.md#7-lensdata-and-shotinfo),

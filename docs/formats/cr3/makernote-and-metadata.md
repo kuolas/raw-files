@@ -542,7 +542,8 @@ What the counts rest on:
   files. **[F]** The number can have 16,384 added, for a time that the photographer set.
   It is so on 20 of my JPEGs. **[F]** **[S]**
 - **Drive mode.** 1,110 JPEGs of my PowerShot ELPH 110 HS, and two public ones of the
-  PowerShot SX260 HS, have code 11. No documentation names it. **[F]** **[S]**
+  PowerShot SX260 HS, have code 11. No documentation names it. **[F]** **[S]** A public
+  JPEG of the PowerShot G7 X has code 3. **[F]**
 
 **The flash bits** say what the flash did. **[S]** Each bit that is set means: [3]
 
@@ -885,6 +886,7 @@ alone. **[I]**
 ## 12. The camera's state
 
 **The camera's temperature** is number 12 of ShotInfo, less 128, in degrees Celsius.
+The documentation names the number, and ExifTool, run as a reader, gives these degrees.
 [3] **[S]**
 
 - It is on 110 + 102 files, from 7 to 45 degrees. **[F]**
@@ -892,6 +894,11 @@ alone. **[I]**
   gives a place for it there. **[F]**
 - 0 is on 36 CR2 files: all 29 of compacts, and seven of the oldest DSLRs. **[F]** It
   would be −128 degrees, so it stands for not recorded. **[I]**
+- On 137 JPEGs of my EOS REBEL T5i, it is from 14 to 53. Two of them taken within a minute
+  differ by 0 or 1 on 123 of 125 steps, and by 2 and 5 on the others. **[F]**
+- **It is not in a record of 27 numbers.** The two public TIFF pictures of the EOS-1D and
+  the EOS-1Ds have such a ShotInfo, and hold −5,563 and −1,281 there. Every other file
+  measured has 34 numbers. **[F]**
 
 **The shutter count** has a documented place in CameraInfo (0x000D) for some bodies.
 In a CR3 that record is in the timed metadata. The place is a byte offset, and the
@@ -933,10 +940,26 @@ it, of the EOS R5 Mark II, R6 Mark III and R50 V. **[F]**
 - Up is positive in the pitch. The roll counts counterclockwise. [3] **[S]**
 - Two of the pictures with a pitch of −37 degrees look down on a table. **[F]**
 
-**The place in a burst** is number 9 of ShotInfo, on some models. [3] **[S]** It is 1
-on five CR2 files of compacts, all in continuous drive, and 0 on every other file.
-**[F]** RawBurstInfo is documented for the RAW burst mode. Its numbers 1 and 2 are 0
-on all 57 files that have it. **[F]**
+**The place in a burst** is number 9 of ShotInfo, on some models. [3] **[S]**
+
+- It is 1 on five CR2 files of compacts, all in continuous drive, and 0 on every other
+  raw file. So it is 0 on every EOS body, in continuous drive too. **[F]**
+- It is 2 on a public JPEG of the PowerShot G7 X, in continuous drive. **[F]**
+- **Under drive mode 11 a 1 says nothing.** Of the 1,110 JPEGs of my PowerShot ELPH 110 HS
+  in that mode, 1,108 hold 1, and no two were taken in one second. One holds 2 and
+  one 3. The 4,065 others hold 0. **[F]**
+- **RawBurstInfo** is documented for the RAW burst mode. Its numbers 1 and 2 are 0
+  on all 57 files that have it. **[F]** **[S]**
+- **CameraInfo has a burst number on the EOS R5 Mark II**, BurstShotNumber. It is 1 for a
+  picture taken alone too. [3] **[S]** ExifTool gives 1 on all four files, so nothing
+  shows that its place is right. **[I]**
+
+### What raw-files reads of the state
+
+- **The temperature** from ShotInfo, where it has 34 numbers and number 12 is from 1 to
+  255.
+- **The place in a burst** from ShotInfo, where it is above 0 and the drive mode is one of
+  the continuous ones, 1, 3, 4, 5, 8 or 10, with no self-timer. BurstShotNumber is not read.
 
 ## 13. The focus
 

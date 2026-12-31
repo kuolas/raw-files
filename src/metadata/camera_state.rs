@@ -19,11 +19,12 @@ use crate::rational::Rational;
 ///
 /// - how many times it had released its shutter, and how many of those
 ///   releases were its mechanical shutter's;
-/// - the temperature around it and its own, on some Sony bodies;
+/// - the temperature around it, on some Sony bodies, and its own, on Canon bodies and
+///   the ILCE-7M2;
 /// - the battery level, on the ILCE-7M2;
 /// - how it was held, as its roll, pitch and yaw, on some Nikon bodies;
 /// - the picture's place in a burst or bracket, on Sony and recent Nikon
-///   bodies;
+///   bodies and some Canon compacts;
 /// - the shots it had taken since it was switched on, on the ILCE-7M2.
 ///
 /// Every value is `None` when the file does not record it or records it
@@ -181,24 +182,35 @@ impl CameraState {
         self.ambient_temperature
     }
 
-    /// The camera's own temperature, in degrees Celsius, on an ILCE-7M2
-    /// file.
-    ///
-    /// It is the whole number of degrees that Sony's enciphered record
-    /// 0x9403 holds, deciphered. ExifTool's tag documentation names the
-    /// value and no unit: the values measured say degrees Celsius. On
-    /// 5,135 files of one ILCE-7M2 it runs from 14 to 42, and never moves
-    /// by more than 2 within a minute.
+    /// The camera's own temperature, in degrees Celsius, on a Canon or an
+    /// ILCE-7M2 file.
     /// [`ambient_temperature`](Self::ambient_temperature) gives the
     /// temperature around the camera.
     ///
-    /// Nothing in a file can check this value, so it is read only where
+    /// A Canon file gives number 12 of its MakerNote's ShotInfo, less 128. Every
+    /// body measured that writes CR3 files records it, and so do the EOS DSLRs, but for
+    /// the oldest. ExifTool's tag documentation names the value, and
+    /// ExifTool, run as a reader, gives these degrees. The files measured hold 7 to 53.
+    /// On 137 files of one EOS REBEL T5i it moves by more than 2 within a minute
+    /// once.
+    ///
+    /// An ILCE-7M2 file gives the whole number of degrees that Sony's enciphered
+    /// record 0x9403 holds, deciphered. ExifTool's tag documentation names the
+    /// value and no unit: the values measured say degrees Celsius. On
+    /// 5,135 files of one ILCE-7M2 it runs from 14 to 42, and never moves
+    /// by more than 2 within a minute.
+    /// Nothing in a file can check Sony's value, so it is read only where
     /// enough files show how it behaves: so far, the ILCE-7M2's.
     ///
     /// `None` where the file records no temperature that raw-files reads:
     ///
-    /// - a file of any other body. Some hold a number there that is no
-    ///   temperature, such as −125 on the ILCE-7C;
+    /// - a file of another maker's camera, or of another Sony body. Some of
+    ///   Sony's hold a number there that is no temperature, such as −125 on
+    ///   the ILCE-7C;
+    /// - a PowerShot or an EOS M body that writes no CR3 files, such as the PowerShot
+    ///   G7 X or the EOS M10. Most have a temperature in another record, which
+    ///   raw-files does not read;
+    /// - one of the oldest EOS DSLRs, such as the EOS-1D, 20D or 350D;
     /// - a file that does not hold the record;
     /// - a record that starts with another byte than the ILCE-7M2's
     ///   measured files write, as one that a program enciphered twice.
@@ -342,14 +354,22 @@ impl CameraState {
     /// the Z 8, Z 9, Z f, Z5II, Z6III and Z50II among the files measured.
     /// It numbers the frames of a burst.
     ///
-    /// The number rises by one from frame to frame, and starts again at
-    /// 1 with the next burst. Over 3,161 files of one ILCE-7M2, and 2,544
+    /// A Canon file gives number 9 of its MakerNote's ShotInfo, where the camera was
+    /// in continuous drive. Compacts write it, such as the PowerShot G7 X. The files
+    /// measured hold 1 or 2, and none of them are frames of one burst.
+    ///
+    /// On Sony's and Nikon's files the number rises by one from frame to frame, and
+    /// starts again at 1 with the next burst. Over 3,161 files of one ILCE-7M2, and 2,544
     /// of one Z 9 shot in bursts of up to 154 frames, it never does
     /// anything else.
     ///
     /// `None` where the file gives no place in a burst:
     ///
-    /// - a picture taken alone, for which the camera records 0;
+    /// - a picture taken alone;
+    /// - a Canon EOS body, which records 0 in continuous drive too;
+    /// - a Canon file whose drive mode is not a continuous one that raw-files
+    ///   names. PowerShots have one more, whose code no documentation names, and
+    ///   record 1 there for pictures taken alone;
     /// - a file of another maker's camera, a Sony body that records no
     ///   SequenceNumber, such as the NEX-5 and the DSLR bodies, or one
     ///   that records it as not known, or as other than one SHORT;

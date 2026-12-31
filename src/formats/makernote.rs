@@ -17,7 +17,7 @@
 //! - [`sony`] reads Sony's MakerNote: the focus point and the camera
 //!   settings.
 //! - [`canon`] reads Canon's MakerNote: the camera, the lens, the camera
-//!   settings and how the camera processed the picture.
+//!   settings, how the camera processed the picture and the camera's state.
 //! - [`points`] holds the tables of a body's autofocus points, which no
 //!   file records.
 //!

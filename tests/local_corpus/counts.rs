@@ -42,7 +42,7 @@ pub(crate) const COUNTS: [&str; 4] = [
 /// within [`SAME_RUN`] often, 167 times on my Z 9's files. A reader that
 /// always gives 1 only ties, and one that reads the bytes in the wrong
 /// order still rises. The unit tests hold the reader to each value, and
-/// the sample rows the place in a burst: 3 rows give a later frame's
+/// the sample rows the place in a burst: 4 rows give a later frame's
 /// number, the rest 1 or none. One sample row gives the shots since
 /// power-up, the ILCE-7M2's file 968, and it gives 4.
 const STARTS_AGAIN: [bool; 4] = [false, false, true, true];

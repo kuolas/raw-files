@@ -182,8 +182,8 @@ pub enum Format {
     /// IFD, and Canon's MakerNote. Its metadata is what the standard tags of the
     /// first three record, its XMP packet, the size and the compression of its
     /// raw data, and, from the MakerNote, the lens's identifier, how the camera was
-    /// set and how it processed the picture. The camera's state and the focus points
-    /// are not read from the MakerNote.
+    /// set, how it processed the picture and the state it was in, such as its
+    /// temperature. The focus points are not read from the MakerNote.
     ///
     /// Its raw data is in a compression of Canon's own, CRX, which raw-files does
     /// not decode.

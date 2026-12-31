@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Canon MakerNote reader: how its directory is found and checked, and
-//! the values of the camera, the lens and the camera's settings read from it.
+//! the values read from it: the camera, the lens, how the camera was set, how it
+//! processed the picture and the state it was in.
 //!
 //! The MakerNote is a directory of Canon's tags, an IFD like the file's own,
 //! with no header before it. It lies in a file in three ways:
@@ -31,7 +32,7 @@
 //! The names of the tags and the meaning of the numbers are ExifTool's, read in its
 //! published tag documentation, and checked on the public files. The CR3 notes say
 //! what the files hold (`docs/formats/cr3/makernote-and-metadata.md`, sections 5
-//! to 11).
+//! to 12).
 //!
 //! The parts in files of their own, in this module's folder:
 //!
@@ -40,6 +41,7 @@
 //! - [`lens`]: the lens's identifier and its focal lengths;
 //! - [`settings`]: how the camera was set;
 //! - [`processing`]: how the camera processed the picture;
+//! - [`state`]: the state the camera was in;
 //! - [`aspect`]: the camera's aspect ratio.
 //!
 //! [`MakerNote::lookup`]: super::Reader::lookup
@@ -51,6 +53,7 @@ mod lens;
 mod processing;
 mod record;
 mod settings;
+mod state;
 #[cfg(test)]
 mod testing;
 
@@ -82,7 +85,8 @@ use crate::metadata::camera_settings::flash::Flash;
 const CAMERA_SETTINGS: u16 = 0x0001;
 
 /// The Canon MakerNote tag of the record of the shot (ShotInfo): SHORTs, 34 of them.
-/// It has the white balance, the bracketing and the flash compensation.
+/// It has the white balance, the bracketing, the flash compensation, the camera's
+/// temperature and the place in a burst.
 const SHOT_INFO: u16 = 0x0004;
 
 /// The Canon MakerNote tag that records the owner's name (OwnerName): ASCII
@@ -218,6 +222,7 @@ mod rules {
 ///   sRGB whatever the color space. In a picture file Exif's word stands, since a
 ///   program that changed the picture may have written it;
 /// - **how the camera processed the picture** ([`processing::processing`]);
+/// - **the state the camera was in** ([`state::camera_state`]);
 /// - **the image area**, which the crop to APS-C names ([`aspect::image_area`]);
 /// - **the crop of the aspect ratio** ([`aspect::crop`]), in a raw file alone. The
 ///   camera cuts a JPEG to the ratio itself, and a DNG's own tags say what a
@@ -248,6 +253,7 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         return Ok(metadata);
     };
     let file_info = Record::read(src, ifd, rules::FILE_INFO)?;
+    let shot_info = Record::read(src, ifd, rules::SHOT_INFO)?;
     let camera = &mut metadata.camera;
     if camera.serial_number.is_none() {
         camera.serial_number = serial_number(ifd);
@@ -271,9 +277,12 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         ifd,
         metadata.camera_settings,
         &settings,
+        shot_info.as_ref(),
         file_info.as_ref(),
         unnamed_color_space,
     )?;
+    let release_mode = metadata.camera_settings.release_mode;
+    metadata.camera_state = state::camera_state(shot_info.as_ref(), release_mode);
     metadata.camera_settings = processing::processing(
         src,
         ifd,

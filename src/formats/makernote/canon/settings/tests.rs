@@ -29,7 +29,17 @@ fn added(
     note: impl FnOnce(&mut TiffBuilder, IfdId),
 ) -> CameraSettings {
     let (mut src, ifd) = written(note);
-    camera_settings(&mut src, &ifd, exif, camera, file_info, unnamed_color_space).unwrap()
+    let shot_info = Record::read(&mut src, &ifd, rules::SHOT_INFO).unwrap();
+    camera_settings(
+        &mut src,
+        &ifd,
+        exif,
+        camera,
+        shot_info.as_ref(),
+        file_info,
+        unnamed_color_space,
+    )
+    .unwrap()
 }
 
 /// What the directory that `note` writes gives alone.
@@ -411,7 +421,6 @@ fn a_record_of_another_type_costs_its_own_values_alone() {
 fn a_reader_that_fails_at_a_record_is_an_error() {
     // Each record that is read here, far from the directory.
     for tag in [
-        SHOT_INFO,
         PROCESSING_INFO,
         AF_INFO_2,
         AF_INFO_3,
@@ -433,7 +442,7 @@ fn a_reader_that_fails_at_a_record_is_an_error() {
         let (_, ifd) = super::super::testing::directory(bytes.clone());
         let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
         let settings = CameraSettings::default();
-        let given = camera_settings(&mut src, &ifd, settings, &long(&[]), None, false);
+        let given = camera_settings(&mut src, &ifd, settings, &long(&[]), None, None, false);
         assert_eq!(given.unwrap_err().kind(), ErrorKind::Io, "{tag:#06x}");
     }
 }
