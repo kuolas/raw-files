@@ -703,7 +703,22 @@ documented only.
 - **Bracketing as off** only where ShotInfo 16, FileInfo 3 and 9, and
   FocusBracketingInfo 1 where it is there, are all 0.
 - **The crop of the aspect ratio** ([section 5](#5-the-pictures-size-and-the-aspect-ratio))
-  in a CR3, and the crop to APS-C in every file.
+  in a CR3.
+- **The image area**, by the code of AspectInfo and the format of the body's sensor
+  ([camera names](../camera-names.md#5-canon-bodies)):
+
+  | Code | In a CR3 | In a JPEG | In a DNG |
+  |---|---|---|---|
+  | 0, or no AspectInfo | the sensor's format | the sensor's format | the sensor's format |
+  | 1 and 7 | the sensor's format | 1:1 and 16:9, of that format | none |
+  | 2 and 8 | the sensor's format | none | none |
+  | 13 | APS-C | APS-C | APS-C |
+  | any other | none | none | none |
+
+  91 of the 110 CR3 files have one. The other 19 are of PowerShots, whose sensors no
+  image area names. Two JPEGs of EOS bodies show code 7, an EOS M10 and an EOS REBEL T5i. Both
+  are cut to 5184 × 2912. **[F]** No JPEG of an EOS body has code 1, and no DNG has a
+  code but 0.
 
 - **The scene modes**, all but 1. Super Macro 2, Night 2 and Low Light 2 give the mode
   without the number.

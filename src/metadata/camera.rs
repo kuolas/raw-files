@@ -226,11 +226,14 @@ impl Camera {
     /// The published facts of the body, its sensor format and whether it
     /// offers raw sizes, from raw-files' table, looked up as
     /// [`model`](Self::model) looks up the name: by the maker and the whole
-    /// recorded Model text together. `None` for a body the table holds no
+    /// recorded Model text together. [`BodyFacts::NONE`] for a body the table holds no
     /// facts for, and when the file records no Model or no Make that
     /// raw-files recognizes.
-    pub(crate) fn body_facts(&self) -> Option<BodyFacts> {
-        entry(self.make()?, self.recorded_model.as_deref()?)?.facts
+    pub(crate) fn body_facts(&self) -> BodyFacts {
+        self.make()
+            .zip(self.recorded_model.as_deref())
+            .and_then(|(make, model)| entry(make, model))
+            .map_or(BodyFacts::NONE, |entry| entry.facts)
     }
 
     /// The camera's name to show a person, for every file that records a
@@ -560,34 +563,59 @@ struct Name {
     /// The name, as its maker writes it, without the brand, such as
     /// `Z6III`.
     name: &'static str,
-    /// The body's sensor format and whether it offers raw sizes, for a body
-    /// whose row in section 6 of the notes on camera names gives them;
-    /// `None` for any other. A body may have a name and no facts.
-    facts: Option<BodyFacts>,
+    /// The body's sensor format and whether it offers raw sizes, each where the notes on
+    /// camera names give it. A body may have a name and no facts.
+    facts: BodyFacts,
 }
 
 /// What a body's maker publishes about it that fills two camera settings
 /// its files may not record: the image area and the raw image size. The
-/// Nikon reader gives each where a file does not record it
-/// ([`Camera::body_facts`]).
+/// Nikon reader gives each where a file does not record it, and the Canon reader
+/// the image area ([`Camera::body_facts`]). Each fact rests on its own document, so a
+/// body may have one without the other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BodyFacts {
     /// The format of the body's sensor, as the image area of the whole
-    /// sensor: [`ImageArea::FullFrame`] for what Nikon calls FX, and
-    /// [`ImageArea::ApsC`] for DX.
-    pub(crate) sensor: ImageArea,
+    /// sensor: [`ImageArea::FullFrame`] for what Nikon calls FX and Canon full-frame, and
+    /// [`ImageArea::ApsC`] for DX and APS-C. `None` where the notes give none, or a
+    /// format that [`ImageArea`] has no word for, such as Canon's APS-H.
+    pub(crate) sensor: Option<ImageArea>,
     /// Whether the body offers a raw size other than its largest. A body
-    /// that offers none writes every raw file at the large size.
-    pub(crate) offers_raw_sizes: bool,
+    /// that offers none writes every raw file at the large size. `None` where the notes
+    /// do not say.
+    pub(crate) offers_raw_sizes: Option<bool>,
 }
 
-/// The entry of a Canon body: the Model text its files record and its name.
-const fn canon(recorded_model: &'static str, name: &'static str) -> Name {
+impl BodyFacts {
+    /// What the table gives for a body it holds no facts for.
+    pub(crate) const NONE: BodyFacts = BodyFacts {
+        sensor: None,
+        offers_raw_sizes: None,
+    };
+}
+
+/// The sensor format of a body that Canon calls full-frame.
+const FULL_FRAME: Option<ImageArea> = Some(ImageArea::FullFrame);
+
+/// The sensor format of a body whose sensor Canon calls APS-C in size.
+const APS_C: Option<ImageArea> = Some(ImageArea::ApsC);
+
+/// The entry of a Canon body: the Model text its files record, its name and the format
+/// of its sensor. Whether it offers raw sizes is not read from Canon's pages: a Canon raw
+/// file records its own size.
+const fn canon(
+    recorded_model: &'static str,
+    name: &'static str,
+    sensor: Option<ImageArea>,
+) -> Name {
     Name {
         make: Make::Canon,
         recorded_model,
         name,
-        facts: None,
+        facts: BodyFacts {
+            sensor,
+            offers_raw_sizes: None,
+        },
     }
 }
 
@@ -605,9 +633,8 @@ const fn canon(recorded_model: &'static str, name: &'static str) -> Name {
 /// Canon sells one body under several names, a name a region, and the body writes
 /// another Model text in each. So each text has an entry, with its region's name.
 ///
-/// A body's facts come from the same notes, section 6, which give the
-/// maker's document that states each one; each row's comment names it. A
-/// fact enters only with such a document, so most bodies have none.
+/// A body's facts come from the same notes, sections 5 and 6, which give the
+/// maker's document that states each one. A fact enters only with such a document.
 static NAMES: &[Name] = &[
     // Nikon's D600 User's Manual: its name on page 326 (specifications)
     // of edition 6MB15311-01, its facts on pages 326 and 94 (image size)
@@ -616,10 +643,10 @@ static NAMES: &[Name] = &[
         make: Make::Nikon,
         recorded_model: "NIKON D600",
         name: "D600",
-        facts: Some(BodyFacts {
-            sensor: ImageArea::FullFrame,
-            offers_raw_sizes: false,
-        }),
+        facts: BodyFacts {
+            sensor: Some(ImageArea::FullFrame),
+            offers_raw_sizes: Some(false),
+        },
     },
     // Nikon's D300S User's Manual: pages 385 (specifications) and 69
     // (image size).
@@ -627,10 +654,10 @@ static NAMES: &[Name] = &[
         make: Make::Nikon,
         recorded_model: "NIKON D300S",
         name: "D300S",
-        facts: Some(BodyFacts {
-            sensor: ImageArea::ApsC,
-            offers_raw_sizes: false,
-        }),
+        facts: BodyFacts {
+            sensor: Some(ImageArea::ApsC),
+            offers_raw_sizes: Some(false),
+        },
     },
     // Nikon's D3200 Reference Manual: pages 196 (specifications) and 45
     // (image size).
@@ -638,10 +665,10 @@ static NAMES: &[Name] = &[
         make: Make::Nikon,
         recorded_model: "NIKON D3200",
         name: "D3200",
-        facts: Some(BodyFacts {
-            sensor: ImageArea::ApsC,
-            offers_raw_sizes: false,
-        }),
+        facts: BodyFacts {
+            sensor: Some(ImageArea::ApsC),
+            offers_raw_sizes: Some(false),
+        },
     },
     // Nikon's D3300 Reference Manual: pages 342 (specifications) and 86
     // (image size).
@@ -649,10 +676,10 @@ static NAMES: &[Name] = &[
         make: Make::Nikon,
         recorded_model: "NIKON D3300",
         name: "D3300",
-        facts: Some(BodyFacts {
-            sensor: ImageArea::ApsC,
-            offers_raw_sizes: false,
-        }),
+        facts: BodyFacts {
+            sensor: Some(ImageArea::ApsC),
+            offers_raw_sizes: Some(false),
+        },
     },
     // Nikon's D7100 User's Manual: pages 336 (specifications) and 67
     // (image size).
@@ -660,10 +687,10 @@ static NAMES: &[Name] = &[
         make: Make::Nikon,
         recorded_model: "NIKON D7100",
         name: "D7100",
-        facts: Some(BodyFacts {
-            sensor: ImageArea::ApsC,
-            offers_raw_sizes: false,
-        }),
+        facts: BodyFacts {
+            sensor: Some(ImageArea::ApsC),
+            offers_raw_sizes: Some(false),
+        },
     },
     // Nikon's Z 9 Reference Guide, page 951, its online manual and its
     // product pages.
@@ -671,310 +698,348 @@ static NAMES: &[Name] = &[
         make: Make::Nikon,
         recorded_model: "NIKON Z 9",
         name: "Z 9",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     // The Z bodies below: each one's online manual and product page.
     Name {
         make: Make::Nikon,
         recorded_model: "NIKON Z 6",
         name: "Z 6",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Nikon,
         recorded_model: "NIKON Z 30",
         name: "Z 30",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Nikon,
         recorded_model: "NIKON Z f",
         name: "Z f",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Nikon,
         recorded_model: "NIKON Z fc",
         name: "Z fc",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Nikon,
         recorded_model: "NIKON Z50_2",
         name: "Z50II",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Nikon,
         recorded_model: "NIKON Z5_2",
         name: "Z5II",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Nikon,
         recorded_model: "NIKON Z6_3",
         name: "Z6III",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     // Sony's bodies: each one's page in Sony's photo gallery.
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-1",
         name: "α1",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-1M2",
         name: "α1 II",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-6000",
         name: "α6000",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-6700",
         name: "α6700",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-7M2",
         name: "α7 II",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-7M3",
         name: "α7 III",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-7M4",
         name: "α7 IV",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-7M5",
         name: "α7 V",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-7RM2",
         name: "α7R II",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-7RM3",
         name: "α7R III",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-7S",
         name: "α7S",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-7SM3",
         name: "α7S III",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-9",
         name: "α9",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
     Name {
         make: Make::Sony,
         recorded_model: "ILCE-9M3",
         name: "α9 III",
-        facts: None,
+        facts: BodyFacts::NONE,
     },
-    // Canon's bodies: each one's page in Canon's Camera Museum. The mirrorless bodies
-    // come first, then the DSLRs, then the compacts.
-    canon("Canon EOS R", "EOS R"),
-    canon("Canon EOS RP", "EOS RP"),
-    canon("Canon EOS R5", "EOS R5"),
-    canon("Canon EOS R6", "EOS R6"),
-    canon("Canon EOS R3", "EOS R3"),
-    canon("Canon EOS R7", "EOS R7"),
-    canon("Canon EOS R10", "EOS R10"),
-    canon("Canon EOS R6m2", "EOS R6 Mark II"),
-    canon("Canon EOS R50", "EOS R50"),
-    canon("Canon EOS R8", "EOS R8"),
-    canon("Canon EOS R100", "EOS R100"),
-    canon("Canon EOS R5m2", "EOS R5 Mark II"),
-    canon("Canon EOS R50 V", "EOS R50 V"),
-    canon("Canon EOS R6 Mark III", "EOS R6 Mark III"),
-    canon("Canon EOS M", "EOS M"),
-    canon("Canon EOS M2", "EOS M2"),
-    canon("Canon EOS M3", "EOS M3"),
-    canon("Canon EOS M10", "EOS M10"),
-    canon("Canon EOS M5", "EOS M5"),
-    canon("Canon EOS M6", "EOS M6"),
-    canon("Canon EOS M100", "EOS M100"),
-    canon("Canon EOS KISS M", "EOS Kiss M"),
-    canon("Canon EOS M50", "EOS M50"),
-    canon("Canon EOS M6 Mark II", "EOS M6 Mark II"),
-    canon("Canon EOS M200", "EOS M200"),
-    canon("Canon EOS M50m2", "EOS M50 Mark II"),
-    canon("Canon EOS 300D DIGITAL", "EOS 300D"),
-    canon("Canon EOS-1D Mark II", "EOS-1D Mark II"),
-    canon("Canon EOS 20D", "EOS 20D"),
-    canon("Canon EOS-1Ds Mark II", "EOS-1Ds Mark II"),
-    canon("Canon EOS Kiss Digital N", "EOS Kiss Digital N"),
-    canon("Canon EOS DIGITAL REBEL XT", "EOS Digital Rebel XT"),
-    canon("Canon EOS 350D DIGITAL", "EOS 350D"),
-    canon("Canon EOS-1D Mark II N", "EOS-1D Mark II N"),
-    canon("Canon EOS 5D", "EOS 5D"),
-    canon("Canon EOS 30D", "EOS 30D"),
-    canon("Canon EOS DIGITAL REBEL XTi", "EOS Digital Rebel XTi"),
-    canon("Canon EOS 400D DIGITAL", "EOS 400D"),
-    canon("Canon EOS-1D Mark III", "EOS-1D Mark III"),
-    canon("Canon EOS 40D", "EOS 40D"),
-    canon("Canon EOS-1Ds Mark III", "EOS-1Ds Mark III"),
-    canon("Canon EOS DIGITAL REBEL XSi", "EOS Digital Rebel XSi"),
-    canon("Canon EOS 450D", "EOS 450D"),
-    canon("Canon EOS Kiss F", "EOS Kiss F"),
-    canon("Canon EOS DIGITAL REBEL XS", "EOS Digital Rebel XS"),
-    canon("Canon EOS 1000D", "EOS 1000D"),
-    canon("Canon EOS 50D", "EOS 50D"),
-    canon("Canon EOS 5D Mark II", "EOS 5D Mark II"),
-    canon("Canon EOS Kiss X3", "EOS Kiss X3"),
-    canon("Canon EOS REBEL T1i", "EOS Rebel T1i"),
-    canon("Canon EOS 500D", "EOS 500D"),
-    canon("Canon EOS 7D", "EOS 7D"),
-    canon("Canon EOS-1D Mark IV", "EOS-1D Mark IV"),
-    canon("Canon EOS Kiss X4", "EOS Kiss X4"),
-    canon("Canon EOS REBEL T2i", "EOS Rebel T2i"),
-    canon("Canon EOS 550D", "EOS 550D"),
-    canon("Canon EOS 60D", "EOS 60D"),
-    canon("Canon EOS REBEL T3i", "EOS Rebel T3i"),
-    canon("Canon EOS 600D", "EOS 600D"),
-    canon("Canon EOS REBEL T3", "EOS Rebel T3"),
-    canon("Canon EOS 1100D", "EOS 1100D"),
-    canon("Canon EOS 5D Mark III", "EOS 5D Mark III"),
-    canon("Canon EOS-1D X", "EOS-1D X"),
-    canon("Canon EOS REBEL T4i", "EOS Rebel T4i"),
-    canon("Canon EOS 650D", "EOS 650D"),
-    canon("Canon EOS 6D", "EOS 6D"),
-    canon("Canon EOS REBEL T5i", "EOS Rebel T5i"),
-    canon("Canon EOS 700D", "EOS 700D"),
-    canon("Canon EOS REBEL SL1", "EOS Rebel SL1"),
-    canon("Canon EOS 100D", "EOS 100D"),
-    canon("Canon EOS 70D", "EOS 70D"),
-    canon("Canon EOS REBEL T5", "EOS Rebel T5"),
-    canon("Canon EOS 1200D", "EOS 1200D"),
-    canon("Canon EOS 7D Mark II", "EOS 7D Mark II"),
-    canon("Canon EOS Rebel T6i", "EOS Rebel T6i"),
-    canon("Canon EOS 750D", "EOS 750D"),
-    canon("Canon EOS Rebel T6s", "EOS Rebel T6s"),
-    canon("Canon EOS 760D", "EOS 760D"),
-    canon("Canon EOS 5DS", "EOS 5DS"),
-    canon("Canon EOS 5DS R", "EOS 5DS R"),
-    canon("Canon EOS 80D", "EOS 80D"),
-    canon("Canon EOS-1D X Mark II", "EOS-1D X Mark II"),
-    canon("Canon EOS Kiss X80", "EOS Kiss X80"),
-    canon("Canon EOS Rebel T6", "EOS Rebel T6"),
-    canon("Canon EOS 1300D", "EOS 1300D"),
-    canon("Canon EOS 5D Mark IV", "EOS 5D Mark IV"),
-    canon("Canon EOS 77D", "EOS 77D"),
-    canon("Canon EOS Rebel T7i", "EOS Rebel T7i"),
-    canon("Canon EOS REBEL T7i", "EOS Rebel T7i"),
-    canon("Canon EOS 800D", "EOS 800D"),
-    canon("Canon EOS Kiss X9", "EOS Kiss X9"),
-    canon("Canon EOS Rebel SL2", "EOS Rebel SL2"),
-    canon("Canon EOS 200D", "EOS 200D"),
-    canon("Canon EOS 6D Mark II", "EOS 6D Mark II"),
-    canon("Canon EOS Rebel T7", "EOS Rebel T7"),
-    canon("Canon EOS 2000D", "EOS 2000D"),
-    canon("Canon EOS Rebel SL3", "EOS REBEL SL3"),
-    canon("Canon EOS 250D", "EOS 250D"),
-    canon("Canon EOS 200D II", "EOS 200D II"),
-    canon("Canon EOS 90D", "EOS 90D"),
-    canon("Canon EOS-1D X Mark III", "EOS-1D X Mark III"),
-    canon("Canon EOS 850D", "EOS 850D"),
-    canon("Canon PowerShot A400", "PowerShot A400"),
-    canon("Canon PowerShot S2 IS", "PowerShot S2 IS"),
-    canon("Canon PowerShot SD450", "PowerShot SD450 DIGITAL ELPH"),
-    canon("Canon PowerShot A410", "PowerShot A410"),
-    canon("Canon PowerShot A620", "PowerShot A620"),
-    canon("Canon DIGITAL IXUS 60", "DIGITAL IXUS 60"),
-    canon("Canon PowerShot A540", "PowerShot A540"),
-    canon("Canon PowerShot A640", "PowerShot A640"),
-    canon("Canon PowerShot A460", "PowerShot A460"),
-    canon("Canon PowerShot A550", "PowerShot A550"),
-    canon("Canon PowerShot A570 IS", "PowerShot A570 IS"),
-    canon("Canon PowerShot A560", "PowerShot A560"),
-    canon("Canon PowerShot A720 IS", "PowerShot A720 IS"),
-    canon("Canon PowerShot G9", "PowerShot G9"),
+    // Canon's bodies: each one's page in Canon's Camera Museum, which gives its name
+    // and its sensor format. The mirrorless bodies come first, then the DSLRs, then the
+    // compacts.
+    canon("Canon EOS R", "EOS R", FULL_FRAME),
+    canon("Canon EOS RP", "EOS RP", FULL_FRAME),
+    canon("Canon EOS R5", "EOS R5", FULL_FRAME),
+    canon("Canon EOS R6", "EOS R6", FULL_FRAME),
+    canon("Canon EOS R3", "EOS R3", FULL_FRAME),
+    canon("Canon EOS R7", "EOS R7", APS_C),
+    canon("Canon EOS R10", "EOS R10", APS_C),
+    canon("Canon EOS R6m2", "EOS R6 Mark II", FULL_FRAME),
+    canon("Canon EOS R50", "EOS R50", APS_C),
+    canon("Canon EOS R8", "EOS R8", FULL_FRAME),
+    canon("Canon EOS R100", "EOS R100", APS_C),
+    canon("Canon EOS R5m2", "EOS R5 Mark II", FULL_FRAME),
+    canon("Canon EOS R50 V", "EOS R50 V", APS_C),
+    canon("Canon EOS R6 Mark III", "EOS R6 Mark III", FULL_FRAME),
+    canon("Canon EOS M", "EOS M", APS_C),
+    canon("Canon EOS M2", "EOS M2", APS_C),
+    canon("Canon EOS M3", "EOS M3", APS_C),
+    canon("Canon EOS M10", "EOS M10", APS_C),
+    canon("Canon EOS M5", "EOS M5", APS_C),
+    canon("Canon EOS M6", "EOS M6", APS_C),
+    canon("Canon EOS M100", "EOS M100", APS_C),
+    canon("Canon EOS KISS M", "EOS Kiss M", APS_C),
+    canon("Canon EOS M50", "EOS M50", APS_C),
+    canon("Canon EOS M6 Mark II", "EOS M6 Mark II", APS_C),
+    canon("Canon EOS M200", "EOS M200", APS_C),
+    canon("Canon EOS M50m2", "EOS M50 Mark II", APS_C),
+    canon("Canon EOS 300D DIGITAL", "EOS 300D", None),
+    canon("Canon EOS-1D Mark II", "EOS-1D Mark II", None),
+    canon("Canon EOS 20D", "EOS 20D", APS_C),
+    canon("Canon EOS-1Ds Mark II", "EOS-1Ds Mark II", FULL_FRAME),
+    canon("Canon EOS Kiss Digital N", "EOS Kiss Digital N", APS_C),
+    canon("Canon EOS DIGITAL REBEL XT", "EOS Digital Rebel XT", APS_C),
+    canon("Canon EOS 350D DIGITAL", "EOS 350D", APS_C),
+    canon("Canon EOS-1D Mark II N", "EOS-1D Mark II N", None),
+    canon("Canon EOS 5D", "EOS 5D", FULL_FRAME),
+    canon("Canon EOS 30D", "EOS 30D", APS_C),
+    canon(
+        "Canon EOS DIGITAL REBEL XTi",
+        "EOS Digital Rebel XTi",
+        APS_C,
+    ),
+    canon("Canon EOS 400D DIGITAL", "EOS 400D", APS_C),
+    canon("Canon EOS-1D Mark III", "EOS-1D Mark III", None),
+    canon("Canon EOS 40D", "EOS 40D", APS_C),
+    canon("Canon EOS-1Ds Mark III", "EOS-1Ds Mark III", FULL_FRAME),
+    canon(
+        "Canon EOS DIGITAL REBEL XSi",
+        "EOS Digital Rebel XSi",
+        APS_C,
+    ),
+    canon("Canon EOS 450D", "EOS 450D", APS_C),
+    canon("Canon EOS Kiss F", "EOS Kiss F", APS_C),
+    canon("Canon EOS DIGITAL REBEL XS", "EOS Digital Rebel XS", APS_C),
+    canon("Canon EOS 1000D", "EOS 1000D", APS_C),
+    canon("Canon EOS 50D", "EOS 50D", APS_C),
+    canon("Canon EOS 5D Mark II", "EOS 5D Mark II", FULL_FRAME),
+    canon("Canon EOS Kiss X3", "EOS Kiss X3", APS_C),
+    canon("Canon EOS REBEL T1i", "EOS Rebel T1i", APS_C),
+    canon("Canon EOS 500D", "EOS 500D", APS_C),
+    canon("Canon EOS 7D", "EOS 7D", APS_C),
+    canon("Canon EOS-1D Mark IV", "EOS-1D Mark IV", None),
+    canon("Canon EOS Kiss X4", "EOS Kiss X4", APS_C),
+    canon("Canon EOS REBEL T2i", "EOS Rebel T2i", APS_C),
+    canon("Canon EOS 550D", "EOS 550D", APS_C),
+    canon("Canon EOS 60D", "EOS 60D", APS_C),
+    canon("Canon EOS REBEL T3i", "EOS Rebel T3i", APS_C),
+    canon("Canon EOS 600D", "EOS 600D", APS_C),
+    canon("Canon EOS REBEL T3", "EOS Rebel T3", APS_C),
+    canon("Canon EOS 1100D", "EOS 1100D", APS_C),
+    canon("Canon EOS 5D Mark III", "EOS 5D Mark III", FULL_FRAME),
+    canon("Canon EOS-1D X", "EOS-1D X", FULL_FRAME),
+    canon("Canon EOS REBEL T4i", "EOS Rebel T4i", APS_C),
+    canon("Canon EOS 650D", "EOS 650D", APS_C),
+    canon("Canon EOS 6D", "EOS 6D", FULL_FRAME),
+    canon("Canon EOS REBEL T5i", "EOS Rebel T5i", APS_C),
+    canon("Canon EOS 700D", "EOS 700D", APS_C),
+    canon("Canon EOS REBEL SL1", "EOS Rebel SL1", APS_C),
+    canon("Canon EOS 100D", "EOS 100D", APS_C),
+    canon("Canon EOS 70D", "EOS 70D", APS_C),
+    canon("Canon EOS REBEL T5", "EOS Rebel T5", APS_C),
+    canon("Canon EOS 1200D", "EOS 1200D", APS_C),
+    canon("Canon EOS 7D Mark II", "EOS 7D Mark II", APS_C),
+    canon("Canon EOS Rebel T6i", "EOS Rebel T6i", APS_C),
+    canon("Canon EOS 750D", "EOS 750D", APS_C),
+    canon("Canon EOS Rebel T6s", "EOS Rebel T6s", APS_C),
+    canon("Canon EOS 760D", "EOS 760D", APS_C),
+    canon("Canon EOS 5DS", "EOS 5DS", FULL_FRAME),
+    canon("Canon EOS 5DS R", "EOS 5DS R", FULL_FRAME),
+    canon("Canon EOS 80D", "EOS 80D", APS_C),
+    canon("Canon EOS-1D X Mark II", "EOS-1D X Mark II", FULL_FRAME),
+    canon("Canon EOS Kiss X80", "EOS Kiss X80", APS_C),
+    canon("Canon EOS Rebel T6", "EOS Rebel T6", APS_C),
+    canon("Canon EOS 1300D", "EOS 1300D", APS_C),
+    canon("Canon EOS 5D Mark IV", "EOS 5D Mark IV", FULL_FRAME),
+    canon("Canon EOS 77D", "EOS 77D", APS_C),
+    canon("Canon EOS Rebel T7i", "EOS Rebel T7i", APS_C),
+    canon("Canon EOS REBEL T7i", "EOS Rebel T7i", APS_C),
+    canon("Canon EOS 800D", "EOS 800D", APS_C),
+    canon("Canon EOS Kiss X9", "EOS Kiss X9", APS_C),
+    canon("Canon EOS Rebel SL2", "EOS Rebel SL2", APS_C),
+    canon("Canon EOS 200D", "EOS 200D", APS_C),
+    canon("Canon EOS 6D Mark II", "EOS 6D Mark II", FULL_FRAME),
+    canon("Canon EOS Rebel T7", "EOS Rebel T7", APS_C),
+    canon("Canon EOS 2000D", "EOS 2000D", APS_C),
+    canon("Canon EOS Rebel SL3", "EOS REBEL SL3", APS_C),
+    canon("Canon EOS 250D", "EOS 250D", APS_C),
+    canon("Canon EOS 200D II", "EOS 200D II", APS_C),
+    canon("Canon EOS 90D", "EOS 90D", APS_C),
+    canon("Canon EOS-1D X Mark III", "EOS-1D X Mark III", FULL_FRAME),
+    canon("Canon EOS 850D", "EOS 850D", APS_C),
+    canon("Canon PowerShot A400", "PowerShot A400", None),
+    canon("Canon PowerShot S2 IS", "PowerShot S2 IS", None),
+    canon(
+        "Canon PowerShot SD450",
+        "PowerShot SD450 DIGITAL ELPH",
+        None,
+    ),
+    canon("Canon PowerShot A410", "PowerShot A410", None),
+    canon("Canon PowerShot A620", "PowerShot A620", None),
+    canon("Canon DIGITAL IXUS 60", "DIGITAL IXUS 60", None),
+    canon("Canon PowerShot A540", "PowerShot A540", None),
+    canon("Canon PowerShot A640", "PowerShot A640", None),
+    canon("Canon PowerShot A460", "PowerShot A460", None),
+    canon("Canon PowerShot A550", "PowerShot A550", None),
+    canon("Canon PowerShot A570 IS", "PowerShot A570 IS", None),
+    canon("Canon PowerShot A560", "PowerShot A560", None),
+    canon("Canon PowerShot A720 IS", "PowerShot A720 IS", None),
+    canon("Canon PowerShot G9", "PowerShot G9", None),
     canon(
         "Canon PowerShot SD950 IS",
         "PowerShot SD950 IS DIGITAL ELPH",
+        None,
     ),
-    canon("Canon PowerShot SX100 IS", "PowerShot SX100 IS"),
-    canon("Canon PowerShot G10", "PowerShot G10"),
-    canon("Canon PowerShot SX10 IS", "PowerShot SX10 IS"),
-    canon("Canon PowerShot SX1 IS", "PowerShot SX1 IS"),
-    canon("Canon DIGITAL IXUS 95 IS", "Digital IXUS 95 IS"),
-    canon("Canon PowerShot A480", "PowerShot A480"),
-    canon("Canon PowerShot D10", "PowerShot D10"),
-    canon("Canon PowerShot SX20 IS", "PowerShot SX20 IS"),
-    canon("Canon PowerShot G11", "PowerShot G11"),
-    canon("Canon PowerShot S90", "PowerShot S90"),
-    canon("Canon PowerShot A3100 IS", "PowerShot A3100 IS"),
-    canon("Canon PowerShot A490", "PowerShot A490"),
-    canon("Canon PowerShot S95", "PowerShot S95"),
-    canon("Canon PowerShot SX130 IS", "PowerShot SX130 IS"),
-    canon("Canon PowerShot SX30 IS", "PowerShot SX30 IS"),
-    canon("Canon PowerShot G12", "PowerShot G12"),
-    canon("Canon PowerShot A3200 IS", "PowerShot A3200 IS"),
-    canon("Canon PowerShot SX230 HS", "PowerShot SX230 HS"),
-    canon("Canon PowerShot A3300 IS", "PowerShot A3300 IS"),
-    canon("Canon PowerShot SX40 HS", "PowerShot SX40 HS"),
-    canon("Canon PowerShot ELPH 310 HS", "PowerShot ELPH 310 HS"),
-    canon("Canon PowerShot S100", "PowerShot S100"),
-    canon("Canon PowerShot G1 X", "PowerShot G1 X"),
-    canon("Canon PowerShot SX260 HS", "PowerShot SX260 HS"),
-    canon("Canon IXY 220F", "IXY 220F"),
-    canon("Canon PowerShot ELPH 110 HS", "PowerShot ELPH 110 HS"),
-    canon("Canon PowerShot SX240 HS", "PowerShot SX240 HS"),
-    canon("Canon PowerShot SX50 HS", "PowerShot SX50 HS"),
-    canon("Canon PowerShot SX160 IS", "PowerShot SX160 IS"),
-    canon("Canon PowerShot G15", "PowerShot G15"),
-    canon("Canon PowerShot S110", "PowerShot S110"),
-    canon("Canon PowerShot ELPH 130 IS", "PowerShot ELPH 130 IS"),
-    canon("Canon PowerShot SX510 HS", "PowerShot SX510 HS"),
-    canon("Canon PowerShot G16", "PowerShot G16"),
-    canon("Canon PowerShot S120", "PowerShot S120"),
-    canon("Canon PowerShot G1 X Mark II", "PowerShot G1 X Mark II"),
-    canon("Canon PowerShot G7 X", "PowerShot G7 X"),
-    canon("Canon PowerShot SX60 HS", "PowerShot SX60 HS"),
-    canon("Canon PowerShot ELPH 160", "PowerShot ELPH 160"),
-    canon("Canon PowerShot SX710 HS", "PowerShot SX710 HS"),
-    canon("Canon PowerShot SX530 HS", "PowerShot SX530 HS"),
-    canon("Canon PowerShot G3 X", "PowerShot G3 X"),
-    canon("Canon PowerShot G5 X", "PowerShot G5 X"),
-    canon("Canon PowerShot G9 X", "PowerShot G9 X"),
-    canon("Canon PowerShot ELPH 180", "PowerShot ELPH 180"),
-    canon("Canon PowerShot G7 X Mark II", "PowerShot G7 X Mark II"),
-    canon("Canon PowerShot G9 X Mark II", "PowerShot G9 X Mark II"),
-    canon("Canon PowerShot G1 X Mark III", "PowerShot G1 X Mark III"),
-    canon("Canon PowerShot SX70 HS", "PowerShot SX70 HS"),
-    canon("Canon PowerShot G7 X Mark III", "PowerShot G7 X Mark III"),
-    canon("Canon PowerShot G5 X Mark II", "PowerShot G5 X Mark II"),
-    canon("Canon PowerShot V1", "PowerShot V1"),
+    canon("Canon PowerShot SX100 IS", "PowerShot SX100 IS", None),
+    canon("Canon PowerShot G10", "PowerShot G10", None),
+    canon("Canon PowerShot SX10 IS", "PowerShot SX10 IS", None),
+    canon("Canon PowerShot SX1 IS", "PowerShot SX1 IS", None),
+    canon("Canon DIGITAL IXUS 95 IS", "Digital IXUS 95 IS", None),
+    canon("Canon PowerShot A480", "PowerShot A480", None),
+    canon("Canon PowerShot D10", "PowerShot D10", None),
+    canon("Canon PowerShot SX20 IS", "PowerShot SX20 IS", None),
+    canon("Canon PowerShot G11", "PowerShot G11", None),
+    canon("Canon PowerShot S90", "PowerShot S90", None),
+    canon("Canon PowerShot A3100 IS", "PowerShot A3100 IS", None),
+    canon("Canon PowerShot A490", "PowerShot A490", None),
+    canon("Canon PowerShot S95", "PowerShot S95", None),
+    canon("Canon PowerShot SX130 IS", "PowerShot SX130 IS", None),
+    canon("Canon PowerShot SX30 IS", "PowerShot SX30 IS", None),
+    canon("Canon PowerShot G12", "PowerShot G12", None),
+    canon("Canon PowerShot A3200 IS", "PowerShot A3200 IS", None),
+    canon("Canon PowerShot SX230 HS", "PowerShot SX230 HS", None),
+    canon("Canon PowerShot A3300 IS", "PowerShot A3300 IS", None),
+    canon("Canon PowerShot SX40 HS", "PowerShot SX40 HS", None),
+    canon("Canon PowerShot ELPH 310 HS", "PowerShot ELPH 310 HS", None),
+    canon("Canon PowerShot S100", "PowerShot S100", None),
+    canon("Canon PowerShot G1 X", "PowerShot G1 X", None),
+    canon("Canon PowerShot SX260 HS", "PowerShot SX260 HS", None),
+    canon("Canon IXY 220F", "IXY 220F", None),
+    canon("Canon PowerShot ELPH 110 HS", "PowerShot ELPH 110 HS", None),
+    canon("Canon PowerShot SX240 HS", "PowerShot SX240 HS", None),
+    canon("Canon PowerShot SX50 HS", "PowerShot SX50 HS", None),
+    canon("Canon PowerShot SX160 IS", "PowerShot SX160 IS", None),
+    canon("Canon PowerShot G15", "PowerShot G15", None),
+    canon("Canon PowerShot S110", "PowerShot S110", None),
+    canon("Canon PowerShot ELPH 130 IS", "PowerShot ELPH 130 IS", None),
+    canon("Canon PowerShot SX510 HS", "PowerShot SX510 HS", None),
+    canon("Canon PowerShot G16", "PowerShot G16", None),
+    canon("Canon PowerShot S120", "PowerShot S120", None),
+    canon(
+        "Canon PowerShot G1 X Mark II",
+        "PowerShot G1 X Mark II",
+        None,
+    ),
+    canon("Canon PowerShot G7 X", "PowerShot G7 X", None),
+    canon("Canon PowerShot SX60 HS", "PowerShot SX60 HS", None),
+    canon("Canon PowerShot ELPH 160", "PowerShot ELPH 160", None),
+    canon("Canon PowerShot SX710 HS", "PowerShot SX710 HS", None),
+    canon("Canon PowerShot SX530 HS", "PowerShot SX530 HS", None),
+    canon("Canon PowerShot G3 X", "PowerShot G3 X", None),
+    canon("Canon PowerShot G5 X", "PowerShot G5 X", None),
+    canon("Canon PowerShot G9 X", "PowerShot G9 X", None),
+    canon("Canon PowerShot ELPH 180", "PowerShot ELPH 180", None),
+    canon(
+        "Canon PowerShot G7 X Mark II",
+        "PowerShot G7 X Mark II",
+        None,
+    ),
+    canon(
+        "Canon PowerShot G9 X Mark II",
+        "PowerShot G9 X Mark II",
+        None,
+    ),
+    canon(
+        "Canon PowerShot G1 X Mark III",
+        "PowerShot G1 X Mark III",
+        APS_C,
+    ),
+    canon("Canon PowerShot SX70 HS", "PowerShot SX70 HS", None),
+    canon(
+        "Canon PowerShot G7 X Mark III",
+        "PowerShot G7 X Mark III",
+        None,
+    ),
+    canon(
+        "Canon PowerShot G5 X Mark II",
+        "PowerShot G5 X Mark II",
+        None,
+    ),
+    canon("Canon PowerShot V1", "PowerShot V1", None),
 ];
 
 /// The entry of the body of `make` whose files record the Model text

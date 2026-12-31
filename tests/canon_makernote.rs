@@ -12,7 +12,7 @@ use raw_files::{
     AfFineTune, AutoLightingOptimizer, Bracketing, CameraFile, CameraSettings, CameraState,
     CanonHdrMode, CanonPictureStyle, CanonPictureStyleKind, ColorSpace, DigitalLensOptimizer,
     Directory, Flash, FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode, FocusOrigin,
-    FocusPoint, Format, HighIsoNoiseReduction, HighlightTonePriority, Lens,
+    FocusPoint, Format, HighIsoNoiseReduction, HighlightTonePriority, ImageArea, Lens,
     LensAberrationCorrection, LensIdentifier, LongExposureNoiseReduction, Metadata,
     MultipleExposure, MultipleExposureControl, ReleaseMode, Shutter, SignedRational,
     SpecialSceneMode, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
@@ -130,6 +130,7 @@ fn an_early_bodys_makernote_gives_the_same_in_every_file() {
             .with_focus_mode(FocusMode::Manual)
             .with_release_mode(ReleaseMode::SelfTimer)
             .with_bracketing(Bracketing::Exposure)
+            .with_image_area(ImageArea::FullFrame)
             .with_flash(flash);
         assert_eq!(settings_of(metadata), expected, "{name}");
         assert_eq!(metadata.aspect_crop(), None, "{name}");
@@ -163,7 +164,7 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_contrast(-1)
             .with_saturation(2)
             .with_color_tone(0);
-        let expected = CameraSettings::default()
+        let mut expected = CameraSettings::default()
             .with_picture_style(style.into())
             .with_white_balance(white_balance)
             .with_shutter(Shutter::Electronic)
@@ -194,6 +195,14 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_high_iso_noise_reduction(HighIsoNoiseReduction::High)
             .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Auto)
             .with_flash(flash);
+        // Its ratio is 1:1. It does not cut the picture of a raw file.
+        if let Some(area) = match name {
+            "a CR3" => Some(ImageArea::FullFrame),
+            "a JPEG" | "a TIFF picture" => Some(ImageArea::Square),
+            _ => None,
+        } {
+            expected = expected.with_image_area(area);
+        }
         assert_eq!(settings_of(metadata), expected, "{name}");
         let state = CameraState::default()
             .with_camera_temperature(25)

@@ -238,22 +238,35 @@ impl SettingsTally {
     /// cannot tell, so the raw view does: an image area given where Nikon's
     /// MakerNote holds no CropHiSpeed (0x001B), or one whose first value is
     /// 0, "off", came from the table; so did a raw size given where the
-    /// MakerNote holds no ImageSizeRAW (0x003E). A Sony file never gives
+    /// MakerNote holds no ImageSizeRAW (0x003E). A Canon file's image area came from
+    /// the table unless its AspectInfo (0x009A) says 13, the crop to APS-C. A Sony file never gives
     /// either from the table, and gives neither value at all.
     pub(crate) fn record_table<R: Read + Seek>(&mut self, file: &CameraFile<R>) {
         /// Nikon's CropHiSpeed.
         const CROP_HI_SPEED: u16 = 0x001B;
+        /// Canon's AspectInfo.
+        const ASPECT_INFO: u16 = 0x009A;
         /// Nikon's ImageSizeRAW.
         const IMAGE_SIZE_RAW: u16 = 0x003E;
         let settings = file.metadata().camera_settings();
         let entries = file.entries();
         if settings.image_area().is_some() {
-            let off = match entries.entry(Directory::MakerNote, CROP_HI_SPEED) {
-                None => true,
-                Some(entry) => matches!(
-                    file.read_value(&entry),
-                    Ok(Value::Short(values)) if values.first() == Some(&0)
-                ),
+            let off = if file.metadata().camera().make() == Some(Make::Canon) {
+                let info = entries.entry(Directory::MakerNote, ASPECT_INFO);
+                !info.is_some_and(|entry| {
+                    matches!(
+                        file.read_value(&entry),
+                        Ok(Value::Long(values)) if values.first() == Some(&13)
+                    )
+                })
+            } else {
+                match entries.entry(Directory::MakerNote, CROP_HI_SPEED) {
+                    None => true,
+                    Some(entry) => matches!(
+                        file.read_value(&entry),
+                        Ok(Value::Short(values)) if values.first() == Some(&0)
+                    ),
+                }
             };
             self.image_area_from_table += usize::from(off);
         }

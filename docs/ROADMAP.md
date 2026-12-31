@@ -127,8 +127,8 @@ Step 4 adds these values
 - on `Metadata`: the digitized time, beside the capture time.
 
 A Nikon body that records no image area or raw size gets them from a
-table of bodies, for the bodies the table holds. Each fact in it comes
-from the maker's published specification
+table of bodies, for the bodies the table holds. A Canon body gets its image
+area from it. Each fact in it comes from the maker's published documents
 ([ADR022](architecture-decisions/adr022-names-as-their-makers-write-them.md),
 [the table](formats/camera-names.md)). The format notes say what each
 file records and where each code's meaning comes from

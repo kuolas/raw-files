@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 31, 2026-12-30
+- Revision: 32, 2026-12-31
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -411,16 +411,23 @@ block records is read where the files check it, as
   none, except two that DX bodies write on stills
   ([NEF notes §10](../formats/nef/makernote-and-metadata.md#10-recommendation-for-raw-files)).
   Sony's is none: it records its APS-C capture setting, not the area
-  the picture uses. Canon's AspectInfo names the crop of a full-frame body to APS-C.
-  Its codes for a ratio say nothing of the sensor, and give none.
+  the picture uses. Canon's AspectInfo names the crop of a full-frame body to
+  APS-C. Its other codes name a ratio:
+  - 3:2, or no AspectInfo at all, as on older bodies, gives the body's sensor
+    format from the table;
+  - another ratio gives it too in a raw file, whose picture the ratio does not cut.
+    The aspect crop says what the ratio keeps;
+  - in a JPEG, which the camera cuts, 1:1 and 16:9 give the areas of those shapes,
+    and 4:3 and 4:5 none;
+  - a code nothing names gives none, such as the EOS 7D's 256.
 - **The raw image size** (large, medium or small) is Nikon's
   ImageSizeRAW on a raw file. Where a raw file records none and the
   table says the body offers no raw sizes, it is large. A JPEG gives
   none, whatever its MakerNote says, since it holds no raw. A Sony file
   gives none, since its tag gives an APS-C raw the code of a medium one.
-- **The table of bodies** gives each listed body's sensor format and
-  whether it offers raw sizes. Each row rests on a file and the maker's
-  published specification, by the evidence rule of the table of names
+- **The table of bodies** gives a listed body's sensor format, and whether it
+  offers raw sizes. A body may have one fact without the other. Each fact rests on a
+  file and the maker's published document, by the evidence rule of the table of names
   ([ADR022](adr022-names-as-their-makers-write-them.md)).
 - **More of how the camera was set**, each a value of the camera
   settings, or a part of the value it belongs to:
@@ -1033,6 +1040,9 @@ Rejected:
 - **The table of bodies for the image area alone**, or left until
   every per-body table is decided. The raw size has the same gap, and
   the same evidence closes both.
+- **1:1 or 16:9 as the image area of a Canon raw file** set to that ratio. Its
+  picture is the whole sensor's, so the area would contradict the image size, and
+  repeat the aspect crop.
 - **Only the capture settings the first list of full metadata named**,
   without the release mode and bracketing. The same frames show them,
   and a second round would cost another shoot.
