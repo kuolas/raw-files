@@ -222,15 +222,16 @@ the lists; previews and metadata do not.
 
 ### 4.3 HE and HE*
 
-HE and HE* are built on a licensed third-party codec (intoPIX TicoRAW, a
-JPEG XS variant) and JPEG XS has a royalty-bearing patent pool. [28][29]
-**[S]** Implementing a decoder may need a patent license even though the
-copyright position is clean. That LibRaw's 202611 snapshot decodes these
-files does not settle that question. raw-files detects these files and
-returns a clear unsupported error; see [security.md](security.md). The
-[roadmap](../../ROADMAP.md#releases) names decoding them as next, behind a
-Cargo feature, so that a build can leave it out. The patent question comes
-first.
+HE and HE* are built on a licensed third-party codec, intoPIX's TicoRAW.
+[33] **[P]** Their raw data starts with the markers of JPEG XS
+([raw-data.md](raw-data.md#he-and-he)). **[F]** JPEG XS has a
+royalty-bearing patent pool. [29] **[S]** Implementing a decoder may need a
+patent license even though the copyright position is clean. That LibRaw's
+202611 snapshot decodes these files does not settle that question. raw-files
+detects these files and returns a clear unsupported error; see
+[security.md](security.md). The [roadmap](../../ROADMAP.md#releases) names
+decoding them as next, behind a Cargo feature, so that a build can leave it
+out. The patent question comes first.
 
 ## 5. Community references
 
@@ -315,13 +316,9 @@ cite them; do not copy their tables or prose.
     https://www.photonstophotos.net/NikonInfo/NEF_Compression.htm **[S]**
 [27] RawDigger, Nikon small raw internals —
     https://www.rawdigger.com/howtouse/nikon-small-raw-internals **[S]**
-[28] HE/HE*: pixls.us discussion
-    https://discuss.pixls.us/t/nikon-he-decoder/56955 ; dnglab PR #835
+[28] HE/HE*, the state of two pull requests: dnglab PR #835
     https://github.com/dnglab/dnglab/pull/835 ; LibRaw PR #826
-    https://github.com/LibRaw/LibRaw/pull/826 ; intoPIX TicoRAW and Z 9
-    announcement
-    https://www.intopix.com/blogs/post/TicoRAW-technology-added-with-High-Efficiency-RAW-recording-of-Nikon-Z-9-flagship-mirrorless-camera
-    **[P]** (PR state), **[S]** (rest)
+    https://github.com/LibRaw/LibRaw/pull/826 **[P]**
 [29] intoPIX, Fraunhofer IIS and Vectis, JPEG XS patent pool —
     https://www.intopix.com/blogs/post/intoPIX-and-Fraunhofer-IIS-team-with-Vectis-to-offer-JPEG-XS-patent-pool-license
     **[S]**
@@ -334,4 +331,7 @@ cite them; do not copy their tables or prose.
     of them: https://commons.wikimedia.org/wiki/Category:Taken_with_Nikon_D90 ;
     "Commons:Reusing content outside Wikimedia",
     https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia
+    **[P]**
+[33] intoPIX, TicoRAW in the Nikon Z 9 (press release, 2021-12-07) —
+    https://www.intopix.com/blogs/post/TicoRAW-technology-added-with-High-Efficiency-RAW-recording-of-Nikon-Z-9-flagship-mirrorless-camera
     **[P]**

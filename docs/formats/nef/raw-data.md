@@ -1105,23 +1105,18 @@ edge rule because averaging looks one pair ahead. [11] **[S]**, policy
 
 - **What it is.** Nikon announced intoPIX TicoRAW for the Z 9 in December
   2021, delivered by firmware in 2022. intoPIX calls it patented and gives
-  no algorithm detail. [33] **[P]** It is a modified JPEG XS (ISO/IEC 21122)
-  with a Bayer decorrelation step. [34][35] **[S]** The JPEG XS second
-  edition (2022) added Bayer support, and an amendment defines a CMainBayer
-  profile. [36] **[S]**
+  no algorithm detail. [33] **[P]** The strip starts with the markers of
+  JPEG XS, as "Sniff" says below. **[F]** JPEG XS is the standard ISO/IEC
+  21122. Its second edition (2022) added Bayer support, and an amendment
+  defines a CMainBayer profile. [36] **[S]**
 - **Bodies.** The Z 8, Z 9 (from firmware 2.00 [4] **[S]**), Z f, Z50II,
   Z5II and Z6III: 28 public files, half HE and half HE\*. NEFCompression
   is 13 (HE) or 14 (HE\*), in tag 0x0051. **[F]**
 - **Sniff.** The strip starts with the JPEG XS SOC and CAP markers,
   `FF 10 FF 50`. [4] **[S]** It does so on all 28 files, and on no other
   public file. **[F]**
-- **Reverse-engineered details**, from two unmerged pull requests [34][35]
-  **[S]**: a 5/3 wavelet; four components from a Star-Tetrix-style
-  decorrelation of the Bayer planes, which the header does not signal; the
-  long packet header always; extra sign bits past a short final group;
-  chroma scaling with square-root companding; output is 14-bit RGGB. HE and
-  HE\* reportedly differ in precinct parameter ranges. Some constants were
-  fitted empirically from one scene.
+- **How it is stored** is not described here yet. It will be described from
+  the JPEG XS standard and from measurements of our own.
 
 ### LibRaw's model list
 
@@ -1150,10 +1145,9 @@ The rows on LibRaw and on the two pull requests were checked on 22 December
 | LibRaw, releases | none decodes HE. 0.21 reads the NEFCompression tag for it; 0.22 (Changelog dated 2025-12-25) supports recent Z bodies with "standard compression only"; 0.22.3 (2026-10-26), the latest, is "bugfix-only" [9] | **[P]** |
 | LibRaw PR #826 | closed on 2026-11-06 without being merged, since the snapshot has a decoder; it added one for the Z 9, Z 8, Z f and Z 6III [35] | **[P]** |
 | dnglab (rawler) | returns an error [14] | **[S]** |
-| dnglab PR #835 | experimental decoder, opened 2026-08-30, still open; tested on one body (Z 6III); describes itself as largely AI-written; compared against a C reference decoder; the maintainer wants output to match LibRaw's decoder [34] | **[P]** |
+| dnglab PR #835 | experimental decoder, opened 2026-08-30, still open; tested on one body (Z 6III) [34] | **[P]** |
 | rawspeed, darktable | not supported [38] | **[S]** |
-| RawTherapee | not supported; Adobe DNG Converter suggested as a workaround [39] | **[S]** |
-| Adobe | Camera Raw and DNG Converter decode HE, but not on some ARM platforms, which fits a licensed binary SDK [40] | **[S]** |
+| RawTherapee | not supported [39] | **[S]** |
 
 LibRaw's snapshots are "published every 9-18 months", with an API that "is
 not frozen, and may change". LibRaw says they should not be used in public
@@ -1495,7 +1489,6 @@ Implementation sources are read only; see
 [37] JPEG XS patent pool — https://www.intopix.com/blogs/post/intoPIX-and-Fraunhofer-IIS-team-with-Vectis-to-offer-JPEG-XS-patent-pool-license ; https://jpegxspool.com/
 [38] darktable, camera support — https://www.darktable.org/resources/camera-support/
 [39] discuss.pixls.us, "Nikon Z series high efficiency support" — https://discuss.pixls.us/t/nikon-z-series-high-efficiency-support/50427
-[40] HE decoding in Adobe software: bcgforums — https://bcgforums.com/threads/converting-nef-to-dng.29623/page-2 ; Capture One community — https://support.captureone.com/hc/es/community/posts/4415914839441-Nikon-Z9-RAW-NEF-High-Efficiency?page=4
 [41] Third-party sample sweeps: storytold/photocraft #1310 (2026) — https://github.com/storytold/photocraft ; radialmonster/lightcraft #16 (2026-10-08) — https://github.com/radialmonster/lightcraft (search extracts only)
 [42] NVD, Foveon/X3F Huffman-style vulnerabilities in the LibRaw family — https://nvd.nist.gov/vuln/detail/CVE-2017-6890 ; https://nvd.nist.gov/vuln/detail/CVE-2020-35531
 [43] Licenses: LibRaw README — https://raw.githubusercontent.com/LibRaw/LibRaw/master/README.md ; dcraw COPYING (Debian) — https://sources.debian.org/src/dcraw/9.28-8/COPYING ; dnglab — https://github.com/dnglab/dnglab ; rawspeed — https://github.com/darktable-org/rawspeed ; rawloader — https://github.com/pedrocr/rawloader
