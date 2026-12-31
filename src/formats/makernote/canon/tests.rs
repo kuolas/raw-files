@@ -3,7 +3,8 @@
 use super::testing::{directory, written};
 use super::*;
 use crate::canon_builder::{
-    EF_NUMBER, Note, RF_NUMBER, SERIAL, long_record, older, record, rf, settings, structure,
+    EF_NUMBER, Note, RF_NUMBER, SERIAL, compact, long_record, older, record, rf, settings,
+    structure,
 };
 use crate::error::ErrorKind;
 use crate::metadata::camera_settings::image_area::ImageArea;
@@ -314,9 +315,13 @@ fn an_aspect_info_that_breaks_its_rule_gives_no_crop() {
 
 /// The seeds of the `canon_makernote` fuzz target: each note as a CR3 holds it,
 /// after the header.
-fn seeds() -> [(&'static str, Vec<u8>); 2] {
+fn seeds() -> [(&'static str, Vec<u8>); 3] {
     let seed = |note: Note| structure(note)[8..].to_vec();
-    [("rf.bin", seed(rf)), ("older.bin", seed(older))]
+    [
+        ("rf.bin", seed(rf)),
+        ("older.bin", seed(older)),
+        ("compact.bin", seed(compact)),
+    ]
 }
 
 /// Where the seeds of the `canon_makernote` fuzz target are committed.
@@ -328,7 +333,7 @@ fn seeds_dir() -> std::path::PathBuf {
 fn the_fuzz_entry_holds_on_its_seeds() {
     for (name, seed) in seeds() {
         let metadata = crate::formats::fuzz_canon_makernote(&seed).expect(name);
-        assert!(metadata.lens().identifier().is_some(), "{name}");
+        assert!(metadata.camera_settings().focus_mode().is_some(), "{name}");
         // Each seed cut short anywhere, and with any byte turned over, holds too.
         for at in 0..seed.len() {
             let _ = crate::formats::fuzz_canon_makernote(&seed[..at]);

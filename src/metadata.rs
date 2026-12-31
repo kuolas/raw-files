@@ -831,8 +831,14 @@ impl Metadata {
     ///
     /// It is `None` when there is no list, or the list names no primary:
     ///
-    /// - in a file of a maker other than Nikon or Sony;
+    /// - in a file of a maker other than Nikon, Sony or Canon;
     /// - on a manual-focus shot;
+    /// - on a shot of a Canon camera with several areas in focus, unless it is a compact
+    ///   camera, which says which one is the primary. Then
+    ///   [`focus_points`](Self::focus_points) has the areas, so read that when this is
+    ///   `None`. It is so on 49 of the 110 public CR3 files, and 44 give a focus. A
+    ///   compact camera gives none either if the area it names is not in the list;
+    /// - on a shot of a Canon camera with no area in focus;
     /// - when the file records no position, and names no point that
     ///   raw-files can place. A shot through the viewfinder of a Nikon
     ///   DSLR is one, on a body without a table of points;
@@ -851,6 +857,7 @@ impl Metadata {
     ///
     /// - Nikon: [the notes on Nikon's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#86-focus-point);
     /// - Sony: [the notes on Sony's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#96-focus-point);
+    /// - Canon: [the notes on Canon's focus](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#13-the-focus);
     /// - a camera's JPEG: [the notes on a JPEG's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/container-and-metadata.md#12-recommendation-for-raw-files), item 7.
     ///
     /// # Examples
@@ -889,9 +896,12 @@ impl Metadata {
     /// [`CameraSettings::focus_area_mode`](crate::CameraSettings::focus_area_mode),
     /// given whether or not the file gives points.
     ///
-    /// A position the camera recorded is a list of one point, its primary,
-    /// with no number and the origin
-    /// [`Recorded`](crate::FocusOrigin::Recorded). A point placed from a
+    /// A position that a Nikon or a Sony camera recorded is a list of one point, its
+    /// primary, with no number and the origin
+    /// [`Recorded`](crate::FocusOrigin::Recorded). A Canon camera's list is the same,
+    /// but with every area that was in focus. In a CR3 the areas lie in the whole
+    /// picture, as the previews show it, whatever aspect ratio the camera was set to.
+    /// [`aspect_crop`](Self::aspect_crop) is a part of that picture. A point placed from a
     /// table of the body's points comes with the other points of the table
     /// that the file names as used, in number order. Each has its number
     /// and the table's box, and the list has the origin
@@ -900,8 +910,10 @@ impl Metadata {
     /// [`placed_focus_layout`](Self::placed_focus_layout) gives the body's
     /// whole grid of points in the list's frame.
     ///
-    /// It is `None` for the reasons [`focus`](Self::focus) gives. Every list
-    /// the readers give has a primary.
+    /// It is `None` for the reasons [`focus`](Self::focus) gives, but for the missing
+    /// primary. Every list the readers give has a primary, except a Canon camera's with
+    /// several areas in focus. A compact camera's has one then too, unless the area it
+    /// names is not in the list or its record ends early. No file measured is so.
     ///
     /// # Examples
     ///

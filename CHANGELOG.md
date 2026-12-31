@@ -77,7 +77,11 @@ does. An entry that can break a caller opens with **Breaking:**.
     - its temperature, on the bodies that write CR3 files and on EOS DSLRs, but for the
       oldest;
     - the picture's place in a burst, on some compacts;
-    - its roll and its pitch, on the EOS R5 Mark II, R6 Mark III and R50 V.
+    - its roll and its pitch, on the EOS R5 Mark II, R6 Mark III and R50 V;
+  - where the camera focused, as `Metadata::focus_points`: every area in focus, with its
+    size. `Metadata::focus` gives the one area in focus, or the primary one that a compact
+    camera names. Where another camera has several, the list has no primary, and
+    `Metadata::focus` gives none. Before, every list that a file gave had a primary.
 - `Metadata::aspect_crop` gives the part of a CR3's picture that the camera's aspect
   ratio keeps, such as 1:1, as a `Rectangle`
   ([#420](https://github.com/kuolas/raw-files/issues/420)). The previews and the image

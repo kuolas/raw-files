@@ -430,11 +430,10 @@ CameraSettings. Number 25 says how many units make a millimeter: 1, 100 or 1,000
 result equals Exif's LensSpecification within half a millimeter on every file that
 has a range in both, 110 + 74. Four more CR2 files have no range in either. **[F]**
 
-**What raw-files reads of these.** It reads the settings of
-[section 10](#10-the-settings) and the processing of
-[section 11](#11-the-picture-style-and-the-processing) too. The state and the focus of
-the later sections are not read yet
-([#420](https://github.com/kuolas/raw-files/issues/420)).
+**What raw-files reads of these.** It reads the settings, the processing, the camera's
+state and the focus of sections [10](#10-the-settings),
+[11](#11-the-picture-style-and-the-processing), [12](#12-the-cameras-state) and
+[13](#13-the-focus) too. Each of them says what.
 
 - **No value** where CameraSettings does not start with its length.
 - **The serial number** is 0x000C's where Exif has none, in decimal, with no zeros in
@@ -1106,6 +1105,13 @@ each area in focus with that at its mirror image across the middle: **[F]**
   file. Their JPEGs do. On two of the PowerShot A620, the area lies on clouds if Y
   points up. If it points down, it lies on a rock and on a bridge. On one of the
   PowerShot SX260 HS it frames a car's tail lamp only if Y points down. **[F]**
+- **The face autofocus of compacts settles it.** The area then lies on a face. I cut out
+  both places from 50 JPEGs of my PowerShot A490 and ELPH 110 HS, those whose area lies
+  farthest off the middle for its size. With Y down, 34 show a face there and none at the
+  other place. With Y up, one does. On 15, neither place shows one, or both do. All have
+  0x0026. **[F]**
+- **Sharpness does not settle it on a compact**, whose small sensor has nearly everything
+  in focus. **[I]**
 - The 20 against are not 20 cases. Eight are one scene of an EOS R5, and three are
   one of an EOS-1D Mark IV. In both the picture has fine detail at both places.
   **[F]**
@@ -1126,6 +1132,9 @@ So a reader takes the first areas up to the number of valid ones. If that is 0, 
 takes those with a size, which come first in the list on all 19 files. **[F]**
 **[I]**
 
+**A compact is not so.** One JPEG of the PowerShot A620 marks an area as in focus and has
+no valid area, in a frame of 0 × 0. On a compact 0 then means none. **[F]** **[I]**
+
 | Areas in focus | CR3 files | CR2 files |
 |---|---|---|
 | None | 17 | 28 |
@@ -1134,6 +1143,13 @@ takes those with a size, which come first in the list on all 19 files. **[F]**
 
 **Manual focus has no area in focus.** The focus mode is 3 on 8 + 13 files, and no
 area is marked on any of them. **[F]**
+
+**In autofocus an empty list is no sure sign of a miss.** On 9 CR3 and 15 CR2 files no
+area is in focus, and the focus mode is not manual. A camera of type 248 with 0x0026 then
+marks one area as selected. No documentation says what that means. **[F]** **[S]**
+
+**Two files have areas off the frame**: 6053 and 6054, of the PowerShot G7 X Mark III.
+Three of the areas in focus on each have their center past the right edge. **[F]**
 
 **Only a compact names a primary area.** The number follows Y after 3 × `w` numbers
 in 0x0026 and 0x003C, and after `w` numbers in 0x0012. [3] **[S]** On every other
@@ -1145,6 +1161,21 @@ in focus, more than one is selected, on all 68 such files. **[F]**
 
 **The bodies differ in how many areas they have.** The CR3 files have room for 9, 31,
 143, 525, 651 or 1,053 areas, and the CR2 files for 7 to 65. **[F]**
+
+### What raw-files reads of the focus
+
+- **The areas in focus**, among the first ones up to the number of valid areas. Where that
+  is 0, among all with a size, but on a compact none. A file with none in focus gives no
+  focus point.
+- **Their place** in the record's frame where it has the picture's shape. Else they are
+  scaled onto the size in numbers 4 and 5, where that has it. Else the file gives none. So
+  the six merged DNG files of [section 7](#7-where-the-makernote-lies) give none: their
+  picture is 5,796 by 3,870, and the frame 5,760 by 3,840.
+- **The primary**: the only area in focus, or the one that a compact names.
+- **Nothing where the camera type is not 248, 250 or 252**, since nothing else tells which
+  way Y points. No file has another.
+- **0x0012 of a DSLR** only where all its areas are valid.
+- **Not an area off the frame.** The others of the file are given.
 
 ## 14. What is left out
 

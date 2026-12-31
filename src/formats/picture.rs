@@ -51,7 +51,7 @@ use crate::metadata::camera_settings::CameraSettings;
 /// does an export scaled from it. An export cut to another shape, or
 /// turned upright in its pixels, gives no point, even when it keeps the
 /// camera's MakerNote. The test sees only the points the MakerNote reader
-/// gave, so three cases come out otherwise:
+/// gave, so four cases come out otherwise:
 ///
 /// - a Nikon crop-mode picture cut again passes. Its points are placed on
 ///   the export's own pixels, and are misplaced if the cut changed the
@@ -63,6 +63,8 @@ use crate::metadata::camera_settings::CameraSettings;
 ///   the window is kept for the Medium size alone, and gives no point. At
 ///   about 750 pixels tall or less, the one pixel of rounding passes the
 ///   whole frame, and the point lands under a pixel off.
+/// - a square cut of a Canon compact's picture passes where the focus frame is 100 by
+///   100. Its points are misplaced.
 ///
 /// The notes measure the Medium window and these exports
 /// (`docs/formats/nef/autofocus-points.md`, section 2.9).

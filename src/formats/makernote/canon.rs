@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Canon MakerNote reader: how its directory is found and checked, and
-//! the values read from it: the camera, the lens, how the camera was set, how it
-//! processed the picture and the state it was in.
+//! the values read from it: the camera, the lens, how the camera was set, where it
+//! focused, how it processed the picture and the state it was in.
 //!
 //! The MakerNote is a directory of Canon's tags, an IFD like the file's own,
 //! with no header before it. It lies in a file in three ways:
@@ -32,13 +32,13 @@
 //! The names of the tags and the meaning of the numbers are ExifTool's, read in its
 //! published tag documentation, and checked on the public files. The CR3 notes say
 //! what the files hold (`docs/formats/cr3/makernote-and-metadata.md`, sections 5
-//! to 12).
+//! to 13).
 //!
 //! The parts in files of their own, in this module's folder:
 //!
 //! - [`block`]: the MakerNote's IFD, read into a [`MakerNote`];
 //! - [`record`]: a record, checked by its length;
-//! - [`focus`]: the focus record, which has the AF-area mode;
+//! - [`focus`]: the focus record, which has the AF-area mode and the focus points;
 //! - [`lens`]: the lens's identifier and its focal lengths;
 //! - [`settings`]: how the camera was set;
 //! - [`processing`]: how the camera processed the picture;
@@ -111,8 +111,12 @@ const CAMERA_INFO: u16 = 0x000D;
 /// (SerialNumberFormat): one LONG, [`DECIMAL`] on every raw file that has it.
 const SERIAL_NUMBER_FORMAT: u16 = 0x0015;
 
+/// The Canon MakerNote tag of the focus record of the oldest bodies (AFInfo): SHORTs, 24
+/// to 119 of them, with no length in front.
+const AF_INFO: u16 = 0x0012;
+
 /// The Canon MakerNote tag of the focus record (AFInfo2): SHORTs, 40 to 4,419 of them.
-/// Its first number after its length is the AF-area mode.
+/// It has the AF-area mode and the focus areas.
 const AF_INFO_2: u16 = 0x0026;
 
 /// The Canon MakerNote tag of the clock's settings (TimeInfo): four LONGs.
@@ -195,6 +199,7 @@ mod rules {
 
     pub(super) const CAMERA_SETTINGS: Rule<Vec<u32>> = Rule::new(super::CAMERA_SETTINGS, SHORT);
     pub(super) const SHOT_INFO: Rule<Vec<u32>> = Rule::new(super::SHOT_INFO, SHORT);
+    pub(super) const AF_INFO: Rule<Vec<u32>> = Rule::new(super::AF_INFO, SHORT);
     pub(super) const AF_INFO_2: Rule<Vec<u32>> = Rule::new(super::AF_INFO_2, SHORT);
     pub(super) const TIME_INFO: Rule<Vec<u32>> = Rule::new(super::TIME_INFO, LONG);
     pub(super) const AF_INFO_3: Rule<Vec<u32>> = Rule::new(super::AF_INFO_3, SHORT);
@@ -237,6 +242,7 @@ mod rules {
 ///   program that changed the picture may have written it;
 /// - **the AF-area mode**, from the focus record ([`FocusRecord::area_mode`]). The oldest
 ///   bodies' has none;
+/// - **the focus points**, from the same record ([`FocusRecord::focus_points`]);
 /// - **how the camera processed the picture** ([`processing::processing`]);
 /// - **the state the camera was in** ([`state::camera_state`]), such as its
 ///   temperature;
@@ -299,7 +305,10 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         unnamed_color_space,
     )?;
     let focus_record = FocusRecord::read(src, ifd)?;
-    metadata.camera_settings.focus_area_mode = focus_record.and_then(|record| record.area_mode());
+    if let Some(record) = focus_record {
+        metadata.camera_settings.focus_area_mode = record.area_mode();
+        metadata.focus_points = record.focus_points(shot_info.as_ref(), metadata.image_size);
+    }
     let release_mode = metadata.camera_settings.release_mode;
     metadata.camera_state = state::camera_state(src, ifd, shot_info.as_ref(), release_mode)?;
     metadata.camera_settings = processing::processing(

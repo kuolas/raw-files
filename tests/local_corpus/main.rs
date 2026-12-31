@@ -165,10 +165,11 @@
 //!
 //! ## The focus point, the list and the layout
 //!
-//! - Every list marks a primary.
+//! - Every list marks a primary, but for a recorded one with several points
+//!   in focus, as Canon's.
 //! - The focus point is that primary, in the list's frame and with its
 //!   origin.
-//! - A recorded position is a list of one point without a number.
+//! - A recorded list has one point without a number, or several, each in focus.
 //! - A list placed from a table comes with a layout, for the Model the
 //!   file names.
 //! - Its points are points of that layout, numbered in rising order,
@@ -1201,13 +1202,13 @@ impl Tally {
         )?;
         writeln!(
             out,
-            "files whose focus point is not their list's primary, or whose list has none: {}",
+            "files whose focus point is not their list's primary, or whose list lacks one it should have: {}",
             f.list_not_focus
         )?;
         writeln!(
             out,
-            "files whose recorded position is not a list of one point without a number: {}",
-            f.recorded_not_one_point
+            "files whose recorded points are not one without a number, or several in focus: {}",
+            f.recorded_not_as_given
         )?;
         writeln!(
             out,
@@ -1697,8 +1698,8 @@ fn every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg() {
             "some {format} files' focus point is not their list's primary"
         );
         assert_eq!(
-            f.recorded_not_one_point, 0,
-            "some recorded positions of {format} files are not a list of one point without a number"
+            f.recorded_not_as_given, 0,
+            "some recorded lists of {format} files are not one point without a number, or several in focus"
         );
         assert_eq!(
             f.placed_without_layout, 0,

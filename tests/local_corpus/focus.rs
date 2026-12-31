@@ -46,15 +46,16 @@ pub(crate) struct FocusTally {
     /// and a file whose MakerNote is missing or cannot be read all give
     /// alike, so they are counted together.
     pub(crate) layout_without_point: usize,
-    /// Files whose list and focus point disagree: a list without a
-    /// primary, or a focus point that is not the list's primary, in its
-    /// frame and with its origin. The focus point is the list's primary,
-    /// so this must stay zero.
-    pub(crate) list_not_focus: usize,
-    /// Files whose recorded position is not a list of one point without
-    /// a number, as the library gives every recorded position: this must
+    /// Files whose list and focus point disagree: a focus point that is not
+    /// the list's primary, in its frame and with its origin, or a list that
+    /// lacks a primary where the library always gives one. Only the list of
+    /// a Canon camera with several areas in focus may have none. This must
     /// stay zero.
-    pub(crate) recorded_not_one_point: usize,
+    pub(crate) list_not_focus: usize,
+    /// Files whose recorded points are not as the library gives them: none
+    /// with a number, and one alone but for a Canon camera, whose several
+    /// areas are each in focus. This must stay zero.
+    pub(crate) recorded_not_as_given: usize,
     /// Files whose points are placed from a table and have no layout: the
     /// list and the layout come from the same table, so this must stay
     /// zero.
@@ -184,8 +185,9 @@ impl FocusTally {
         );
         match list.origin() {
             FocusOrigin::Recorded => {
-                let one_point = matches!(points, [point] if point.number().is_none());
-                self.recorded_not_one_point += usize::from(!one_point);
+                let numbered = points.iter().any(|point| point.number().is_some());
+                let as_given = !numbered && (points.len() == 1 || several_in_focus(list));
+                self.recorded_not_as_given += usize::from(!as_given);
             }
             FocusOrigin::Table => {
                 self.single_placed += usize::from(points.len() == 1);
@@ -275,8 +277,9 @@ impl FocusTally {
 /// Whether `metadata`'s focus point is its list's primary, as
 /// `Metadata::focus` documents: both absent, or the focus point at the
 /// primary's center, with its area and whether focus was confirmed, in the
-/// list's frame and with its origin. A list without a primary, which gives
-/// no focus point, does not pass.
+/// list's frame and with its origin. A list without a primary gives no focus
+/// point, and passes only where a camera may record one
+/// ([`several_in_focus`]).
 fn list_gives_focus(metadata: &Metadata) -> bool {
     match (metadata.focus(), metadata.focus_points()) {
         (None, None) => true,
@@ -287,8 +290,18 @@ fn list_gives_focus(metadata: &Metadata) -> bool {
                 && focus.frame() == list.frame()
                 && focus.origin() == list.origin()
         }),
-        _ => false,
+        (None, Some(list)) => list.primary().is_none() && several_in_focus(list),
+        (Some(_), None) => false,
     }
+}
+
+/// Whether `list` holds several recorded points, each in focus, as Canon's
+/// focus record gives them.
+fn several_in_focus(list: &FocusPoints) -> bool {
+    let points = list.points();
+    list.origin() == FocusOrigin::Recorded
+        && points.len() > 1
+        && points.iter().all(|point| point.in_focus() == Some(true))
 }
 
 /// Whether the points of `list`, placed from a table, are points of
@@ -500,7 +513,7 @@ fn the_focus_tally_counts_the_lists_and_layouts_and_checks_them_against_each_oth
     let failures = |tally: &FocusTally| {
         [
             tally.list_not_focus,
-            tally.recorded_not_one_point,
+            tally.recorded_not_as_given,
             tally.placed_without_layout,
             tally.layout_not_for_model,
             tally.placed_not_from_layout,
@@ -509,6 +522,18 @@ fn the_focus_tally_counts_the_lists_and_layouts_and_checks_them_against_each_oth
         ]
     };
     assert_eq!(failures(&tally), [0; 7]);
+
+    // Several areas of a Canon camera, each in focus, with no primary.
+    let in_focus = FocusPoint::new(Point { x: 1812, y: 1705 }).with_in_focus(true);
+    let several = FocusPoints::new(full, FocusOrigin::Recorded)
+        .and_then(|list| list.with_point(in_focus))
+        .and_then(|list| list.with_point(in_focus))
+        .unwrap();
+    let mut canon = FocusTally::default();
+    canon.record(&Metadata::default().with_focus_points(several));
+    assert_eq!(failures(&canon), [0; 7]);
+    let counts = (canon.with_list, canon.with_primary, canon.without_point);
+    assert_eq!(counts, (1, 0, 1));
 
     // Each of these breaks one rule, and is counted under it alone. The
     // rules of the points inside the frame and the preview cannot be

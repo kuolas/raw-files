@@ -82,8 +82,11 @@ use crate::value_error::ValueError;
 ///
 /// # Which files record one
 ///
-/// Nikon mirrorless bodies, Nikon DSLRs in live view, and Sony bodies from
-/// the ILCE-7RM2 on record a position. A Nikon DSLR shot through the
+/// Nikon mirrorless bodies, Nikon DSLRs in live view, Sony bodies from
+/// the ILCE-7RM2 on, and Canon cameras record a position. A Canon camera
+/// records one for each of its focus areas. Where several are in focus, only its
+/// compact cameras say which is the primary. The file of any other then gives
+/// no `Focus`, and [`FocusPoints`] has the areas. A Nikon DSLR shot through the
 /// viewfinder records only the number of an autofocus point, which the
 /// library places in pixels from its table of the body's points, for a
 /// body whose table it has, the Nikon D600: such a `Focus` has the
@@ -95,8 +98,9 @@ use crate::value_error::ValueError;
 ///
 /// What each maker's files record, and which of its values a body leaves
 /// out, is in
-/// [the notes on Nikon's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#86-focus-point)
-/// and [the notes on Sony's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#96-focus-point).
+/// [the notes on Nikon's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#86-focus-point),
+/// [the notes on Sony's](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#96-focus-point)
+/// and [the notes on Canon's](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#13-the-focus).
 ///
 /// The JPEG files ([`Format::Jpeg`](crate::Format::Jpeg)) and TIFF pictures
 /// ([`Format::Tiff`](crate::Format::Tiff)) of those cameras record one too,
@@ -508,7 +512,7 @@ impl Focus {
 pub enum FocusOrigin {
     /// A position the camera measured and wrote: a Nikon mirrorless
     /// body's, a Nikon DSLR's in live view, a Sony body's with a
-    /// FocusLocation.
+    /// FocusLocation, a Canon camera's focus areas.
     Recorded,
     /// A point the camera named by number, placed by raw-files from its
     /// table of the body's autofocus points, measured on frames shot with
@@ -719,12 +723,13 @@ impl FocusPoint {
 /// in the order they were added, and the [`origin`](Self::origin) is the
 /// whole list's.
 ///
-/// A list has one point for a recorded position: the readers give the
-/// position the camera recorded as a list of that one point, its primary,
-/// with no number and the origin [`Recorded`](FocusOrigin::Recorded). A
-/// list placed from a table of the body's points has a point for each
-/// point the camera used, each with its number, and the origin
-/// [`Table`](FocusOrigin::Table);
+/// A list of recorded positions has the origin
+/// [`Recorded`](FocusOrigin::Recorded), and its points have no number. A Nikon or
+/// a Sony camera records one position, which is the primary. A Canon camera records
+/// one for each area in focus. Where it has several, only a compact camera says which
+/// is the primary, and any other's list has none. A list placed from a table of the
+/// body's points has a point for each point the camera used, each with its number, and
+/// the origin [`Table`](FocusOrigin::Table);
 /// [`Metadata::focus_points`](crate::Metadata::focus_points) says which.
 ///
 /// # Equality

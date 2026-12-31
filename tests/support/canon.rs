@@ -4,8 +4,8 @@
 //! the integration tests, which put them into whole files
 //! (`tests/support/canon_files.rs`).
 //!
-//! [`rf`] is laid out as a body with an RF lens writes one, and [`older`] as an
-//! early DSLR does. The names, the texts, the serial number and the settings are made
+//! [`rf`] is laid out as a body with an RF lens writes one, [`older`] as an early DSLR
+//! does, and [`compact`] as a PowerShot. The names, the texts, the serial number and the settings are made
 //! up.
 
 use super::tiff_builder::{IfdId, Order, TiffBuilder};
@@ -19,6 +19,7 @@ pub const SHOT_INFO: u16 = 0x0004;
 pub const OWNER_NAME: u16 = 0x0009;
 pub const SERIAL_NUMBER: u16 = 0x000C;
 pub const SERIAL_NUMBER_FORMAT: u16 = 0x0015;
+pub const AF_INFO: u16 = 0x0012;
 pub const AF_INFO_2: u16 = 0x0026;
 pub const TIME_INFO: u16 = 0x0035;
 pub const AF_INFO_3: u16 = 0x003C;
@@ -94,6 +95,105 @@ pub fn settings(count: usize, lens: u16, units: u16) -> Vec<u16> {
     )
 }
 
+/// What a focus record holds beside its AF-area mode.
+#[derive(Clone, Copy)]
+pub struct FocusAreas<'a> {
+    /// The size of a picture, which the record gives before that of its frame.
+    pub picture: (u16, u16),
+    /// The size of the frame that the areas lie in.
+    pub frame: (u16, u16),
+    /// The number of valid areas, as the record gives it.
+    pub valid: u16,
+    /// Each area that the record has room for: its width and height, then X and Y of its
+    /// center, from the middle of the frame. AFInfo gives the first's size to all.
+    pub areas: &'a [(u16, u16, i16, i16)],
+    /// The areas in focus, by number.
+    pub in_focus: &'a [usize],
+    /// The areas selected. AFInfo does not hold them.
+    pub selected: &'a [usize],
+    /// The number of the primary area, 65535 for none.
+    pub primary: u16,
+}
+
+impl FocusAreas<'_> {
+    /// The numbers that both forms start with, but for AFInfo2's first two.
+    fn head(&self) -> Vec<u16> {
+        let areas = u16::try_from(self.areas.len()).unwrap();
+        let (picture, frame) = (self.picture, self.frame);
+        vec![areas, self.valid, picture.0, picture.1, frame.0, frame.1]
+    }
+
+    /// One bit for each area of the record, set for `areas`.
+    fn bits(&self, areas: &[usize]) -> Vec<u16> {
+        let mut words = vec![0; self.areas.len().div_ceil(16)];
+        for area in areas {
+            words[area / 16] |= 1 << (area % 16);
+        }
+        words
+    }
+
+    /// X of every center, then Y of every center.
+    fn centers(&self) -> impl Iterator<Item = u16> {
+        let xs = self.areas.iter().map(|area| signed(area.2));
+        xs.chain(self.areas.iter().map(|area| signed(area.3)))
+    }
+
+    /// The record as AFInfo2 and AFInfo3 are laid out, under the AF-area mode `mode`. A
+    /// run of numbers that no part here names, one bit an area, lies before the primary.
+    pub fn record(&self, mode: u16) -> Vec<u16> {
+        let mut record = vec![0, mode];
+        record.extend(self.head());
+        record.extend(self.areas.iter().map(|area| area.0));
+        record.extend(self.areas.iter().map(|area| area.1));
+        record.extend(self.centers());
+        record.extend(self.bits(self.in_focus));
+        record.extend(self.bits(self.selected));
+        record.extend(self.bits(&[]));
+        record.push(self.primary);
+        record[0] = u16::try_from(record.len() * 2).unwrap();
+        record
+    }
+
+    /// The same as AFInfo is laid out.
+    pub fn old_record(&self) -> Vec<u16> {
+        let mut record = self.head();
+        record.extend([self.areas[0].0, self.areas[0].1]);
+        record.extend(self.centers());
+        record.extend(self.bits(self.in_focus));
+        record.push(self.primary);
+        record
+    }
+}
+
+/// The focus areas of [`rf`]: of its three valid ones, the second and the third are in
+/// focus. The first alone lies below the middle.
+pub const RF_AREAS: FocusAreas = FocusAreas {
+    picture: (6000, 4000),
+    frame: (6000, 4000),
+    valid: 3,
+    areas: &[
+        (360, 300, -390, -1365),
+        (360, 300, 390, 1024),
+        (360, 300, 780, 1024),
+        (0, 0, 0, 0),
+    ],
+    in_focus: &[1, 2],
+    selected: &[0, 1, 2],
+    primary: u16::MAX,
+};
+
+/// The focus areas of [`compact`], in a frame where each axis has a unit of its own. The
+/// second is the primary.
+pub const COMPACT_AREAS: FocusAreas = FocusAreas {
+    picture: (6000, 4000),
+    frame: (100, 1000),
+    valid: 2,
+    areas: &[(10, 123, 10, -123), (10, 123, 20, -123)],
+    in_focus: &[0, 1],
+    selected: &[],
+    primary: 1,
+};
+
 /// The part that [`rf`]'s aspect ratio of 1:1 keeps of the picture of 6000 by 4000
 /// pixels that a built CR3 says it holds: its corner and its size.
 pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
@@ -115,6 +215,8 @@ pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
 /// - Dual Pixel RAW, anti-flicker shooting, nine exposures merged by their average, a
 ///   Clarity of -1, and the scene food;
 /// - high ISO noise reduction high, and long exposure noise reduction auto.
+///
+/// It focused on two areas, side by side and above the middle.
 ///
 /// The camera had a temperature of 25 degrees, was turned 3.5 degrees clockwise and looked
 /// up by 2.1.
@@ -164,11 +266,14 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
         .short(
             ifd,
             SHOT_INFO,
-            &record(34, &[(7, 9), (9, 2), (12, 153), (15, signed(-52))]),
+            &record(
+                34,
+                &[(7, 9), (9, 2), (12, 153), (15, signed(-52)), (26, 248)],
+            ),
         )
         .short(ifd, PROCESSING_INFO, &processing)
         .short(ifd, USER_PICTURE_STYLES, &[135, 131, 65])
-        .short(ifd, AF_INFO_2, &record(48, &[(1, 22)]))
+        .short(ifd, AF_INFO_2, &RF_AREAS.record(22))
         .short(ifd, COLOR_SPACE, &[2])
         .long(ifd, TIME_INFO, &[16, 60, 20, 60])
         .long(ifd, AF_MICRO_ADJ, &[20, 2, 20, 10, u32::MAX])
@@ -198,13 +303,30 @@ pub fn older(tiff: &mut TiffBuilder, ifd: IfdId) {
         settings(46, EF_NUMBER, 1),
         &[(2, 100), (7, 3), (11, 1), (29, 0x2008), (34, signed(-1))],
     );
-    let shot = record(34, &[(7, 1), (15, 12), (16, signed(-1))]);
+    let shot = record(34, &[(7, 1), (15, 12), (16, signed(-1)), (26, 252)]);
+    // One size for nine areas, none of them in focus.
+    let areas = FocusAreas {
+        valid: 9,
+        areas: &[(182, 182, 0, 0); 9],
+        in_focus: &[],
+        ..RF_AREAS
+    };
     tiff.short(ifd, CAMERA_SETTINGS, &camera)
         .short(ifd, SHOT_INFO, &shot)
+        .short(ifd, AF_INFO, &areas.old_record())
         .ascii(ifd, OWNER_NAME, &padded("Claude Monet", 32))
         .long(ifd, SERIAL_NUMBER, &[SERIAL])
         .long(ifd, SERIAL_NUMBER_FORMAT, &[0xA000_0000])
         .ascii(ifd, LENS_MODEL, &padded("EF24-105mm f/4L IS USM", 64));
+}
+
+/// The MakerNote of a compact, as far as the focus goes: the camera's kind, one-shot AF
+/// and the focus record of its own.
+pub fn compact(tiff: &mut TiffBuilder, ifd: IfdId) {
+    let camera = with(settings(48, 0xFFFF, 100), &[(7, 4)]);
+    tiff.short(ifd, CAMERA_SETTINGS, &camera)
+        .short(ifd, SHOT_INFO, &record(34, &[(26, 250)]))
+        .short(ifd, AF_INFO_3, &COMPACT_AREAS.record(6));
 }
 
 /// `note` as a TIFF structure of its own, as the `CMT3` box of a CR3 holds one.
