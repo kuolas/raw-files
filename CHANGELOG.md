@@ -70,7 +70,11 @@ does. An entry that can break a caller opens with **Breaking:**.
       `LensAberrationCorrection`. The Digital Lens Optimizer has a getter of its own,
       `CameraSettings::digital_lens_optimizer`, which gives a `DigitalLensOptimizer`;
     - the high ISO and long exposure noise reductions. `HighIsoNoiseReduction` gains
-      `Standard`, a step of Canon's.
+      `Standard`, a step of Canon's;
+  - the state the camera was in, as `CameraState`:
+    - its temperature, on the bodies that write CR3 files and on EOS DSLRs, but for the
+      oldest;
+    - the picture's place in a burst, on some compacts.
 - `Metadata::aspect_crop` gives the part of a CR3's picture that the camera's aspect
   ratio keeps, such as 1:1, as a `Rectangle`
   ([#420](https://github.com/kuolas/raw-files/issues/420)). The previews and the image

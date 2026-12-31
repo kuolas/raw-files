@@ -9,10 +9,10 @@
 mod support;
 
 use raw_files::{
-    AfFineTune, AutoLightingOptimizer, Bracketing, CameraFile, CameraSettings, CanonHdrMode,
-    CanonPictureStyle, CanonPictureStyleKind, ColorSpace, DigitalLensOptimizer, Directory, Flash,
-    FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode, Format, HighIsoNoiseReduction,
-    HighlightTonePriority, Lens, LensAberrationCorrection, LensIdentifier,
+    AfFineTune, AutoLightingOptimizer, Bracketing, CameraFile, CameraSettings, CameraState,
+    CanonHdrMode, CanonPictureStyle, CanonPictureStyleKind, ColorSpace, DigitalLensOptimizer,
+    Directory, Flash, FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode, Format,
+    HighIsoNoiseReduction, HighlightTonePriority, Lens, LensAberrationCorrection, LensIdentifier,
     LongExposureNoiseReduction, Metadata, MultipleExposure, MultipleExposureControl, ReleaseMode,
     Shutter, SignedRational, SpecialSceneMode, Stabilization, Value, WhiteBalance,
     WhiteBalanceFineTune, WhiteBalanceMode,
@@ -133,6 +133,7 @@ fn an_early_bodys_makernote_gives_the_same_in_every_file() {
             .with_flash(flash);
         assert_eq!(settings_of(metadata), expected, "{name}");
         assert_eq!(metadata.aspect_crop(), None, "{name}");
+        assert_eq!(metadata.camera_state(), &CameraState::default(), "{name}");
     });
 }
 
@@ -194,6 +195,10 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_long_exposure_noise_reduction(LongExposureNoiseReduction::Auto)
             .with_flash(flash);
         assert_eq!(settings_of(metadata), expected, "{name}");
+        let state = CameraState::default()
+            .with_camera_temperature(25)
+            .with_sequence_number(2);
+        assert_eq!(metadata.camera_state(), &state, "{name}");
     });
 }
 

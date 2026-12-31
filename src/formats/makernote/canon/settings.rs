@@ -89,8 +89,9 @@ const CHOSEN_COLOR_TEMPERATURE: u32 = 9;
 const ADOBE_RGB: u32 = 2;
 
 /// How the camera was set for the picture: `settings`, what the standard tags gave,
-/// with what the MakerNote's directory `ifd` records. `camera_settings` and
-/// `file_info` are its records CameraSettings and FileInfo, which its caller has read.
+/// with what the MakerNote's directory `ifd` records. `camera_settings`, `shot_info` and
+/// `file_info` are its records CameraSettings, ShotInfo and FileInfo, which its caller
+/// has read.
 /// Each value is read by its own rule, so that a damaged one costs only itself:
 ///
 /// - **the white balance** is ShotInfo's and ProcessingInfo's ([`white_balance`]);
@@ -120,11 +121,10 @@ pub(super) fn camera_settings<R: Read + Seek>(
     ifd: &Ifd,
     mut settings: CameraSettings,
     camera_settings: &Record,
+    shot_info: Option<&Record>,
     file_info: Option<&Record>,
     unnamed_color_space: bool,
 ) -> Result<CameraSettings> {
-    let shot_info = Record::read(src, ifd, rules::SHOT_INFO)?;
-    let shot_info = shot_info.as_ref();
     let processing_info = Record::read(src, ifd, rules::PROCESSING_INFO)?;
     settings.white_balance = white_balance(
         settings.white_balance,

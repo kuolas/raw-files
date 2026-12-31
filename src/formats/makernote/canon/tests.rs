@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use super::testing::written;
+use super::testing::{directory, written};
 use super::*;
 use crate::canon_builder::{
     EF_NUMBER, Note, RF_NUMBER, SERIAL, older, record, rf, settings, structure,
 };
+use crate::error::ErrorKind;
 use crate::metadata::camera_settings::image_area::ImageArea;
 use crate::metadata::camera_settings::image_quality::ColorSpace;
+use crate::metadata::camera_state::CameraState;
 use crate::metadata::lens::LensIdentifier;
-use crate::testing::fraction;
-use crate::tiff_builder::{IfdId, TiffBuilder};
+use crate::testing::{FAR, FailsFar, fraction};
+use crate::tiff_builder::{IfdId, Order, TiffBuilder};
+use std::io::Cursor;
 
 /// What the MakerNote that `note` writes adds to `standard`.
 fn added_to(standard: Metadata, note: impl FnOnce(&mut TiffBuilder, IfdId)) -> Metadata {
@@ -179,6 +182,36 @@ fn a_value_of_another_type_costs_itself_alone() {
         metadata.lens().identifier(),
         Some(LensIdentifier::CanonEf(EF_NUMBER))
     );
+}
+
+#[test]
+fn a_makernote_gives_the_cameras_state() {
+    let state = |note: Note| alone(note).camera_state().clone();
+    let expected = CameraState::default()
+        .with_camera_temperature(25)
+        .with_sequence_number(2);
+    assert_eq!(state(rf), expected);
+    // Its ShotInfo has a 0 in both places.
+    assert_eq!(state(older), CameraState::default());
+}
+
+/// CameraSettings lies near the directory, and each record that is read after it far
+/// away.
+#[test]
+fn a_reader_that_fails_at_a_record_is_an_error() {
+    for tag in [FILE_INFO, SHOT_INFO] {
+        let mut tiff = TiffBuilder::new(Order::Little);
+        let ifd = tiff.ifd();
+        tiff.unsorted(ifd)
+            .short(ifd, CAMERA_SETTINGS, &settings(46, EF_NUMBER, 1))
+            .undefined(ifd, 0x4001, &vec![0; usize::try_from(FAR).unwrap()])
+            .short(ifd, tag, &record(34, &[]));
+        let bytes = tiff.build().bytes;
+        let (_, ifd) = directory(bytes.clone());
+        let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();
+        let given = metadata(&mut src, &ifd, Standard::default(), Picture::Raw);
+        assert_eq!(given.unwrap_err().kind(), ErrorKind::Io, "{tag:#06x}");
+    }
 }
 
 /// What `note` gives in a file whose picture has 6000 by 4000 pixels, of the kind

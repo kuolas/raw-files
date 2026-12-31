@@ -70,8 +70,8 @@ What a viewer or a file renamer needs next to the preview, as
   cameras. A Canon CR3's comes from the standard tags, from its MakerNote, and from
   the box that describes its raw data.
 - **What is read of Canon's MakerNote.** The camera's serial number and owner, the
-  lens, how the camera was set for the shot and how it processed the picture, on bodies of
-  every generation. The camera's state and the focus points come next
+  lens, how the camera was set for the shot, how it processed the picture and the state it
+  was in, on bodies of every generation. The focus points come next
   ([#420](https://github.com/kuolas/raw-files/issues/420)).
 - **What it is checked on.** The files each format's notes list, such
   as the
@@ -204,9 +204,10 @@ and name what raw-files does not read
 - the shutter counts, from Nikon's plain tags and an enciphered record
   of Sony's;
 - the temperature around the camera, the camera's own, the battery
-  level and the shots since power-up, from Sony's enciphered records;
+  level and the shots since power-up, from Sony's enciphered records, and the
+  camera's own temperature from Canon's MakerNote;
 - the camera's roll, pitch and yaw, from Nikon's encrypted ShotInfo;
-- the picture's place in a burst or bracket, from both makers' plain
+- the picture's place in a burst or bracket, from the three makers' plain
   tags.
 
 **What else a maker records only in enciphered or encrypted blocks** is
@@ -383,8 +384,8 @@ raw-files opens six formats, and refuses any other file with the
   [format notes](formats/dng/README.md)).
 - **CR3**, the raw format of Canon's newer cameras: its previews, its standard
   metadata, its entries and the boxes it is built from. Of Canon's MakerNote, the
-  camera, the lens, the settings of the shot and the picture's processing are read, and
-  the rest comes next
+  camera, the lens, the settings of the shot, the picture's processing and the camera's
+  state are read, and the focus points come next
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
 

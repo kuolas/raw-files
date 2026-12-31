@@ -100,7 +100,7 @@ pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
 /// The MakerNote of a body with an RF lens: no serial number and no name of an
 /// owner, and entries out of the order of their tags. The camera was set to:
 ///
-/// - continuous drive, AI Servo AF in live view and the whole area;
+/// - continuous drive, in which the picture is the second of its burst, AI Servo AF in live view and the whole area;
 /// - a color temperature of 6000 K, corrected by 9 steps to blue and 4 to green;
 /// - the electronic shutter, stabilization, Adobe RGB, and no bracketing;
 /// - a flash unit with E-TTL, at -1 2/3 EV;
@@ -114,6 +114,8 @@ pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
 /// - Dual Pixel RAW, anti-flicker shooting, nine exposures merged by their average, a
 ///   Clarity of -1, and the scene food;
 /// - high ISO noise reduction high, and long exposure noise reduction auto.
+///
+/// The camera had a temperature of 25 degrees.
 pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
     let camera = with(
         settings(73, 61182, 1),
@@ -157,7 +159,11 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
                 ],
             ),
         )
-        .short(ifd, SHOT_INFO, &record(34, &[(7, 9), (15, signed(-52))]))
+        .short(
+            ifd,
+            SHOT_INFO,
+            &record(34, &[(7, 9), (9, 2), (12, 153), (15, signed(-52))]),
+        )
         .short(ifd, PROCESSING_INFO, &processing)
         .short(ifd, USER_PICTURE_STYLES, &[135, 131, 65])
         .short(ifd, AF_INFO_2, &record(48, &[(1, 22)]))
@@ -182,7 +188,8 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
 /// The MakerNote of an early DSLR: the serial number and the owner's name are here
 /// alone, and there is no FileInfo. The camera was set to a self-timer of ten seconds,
 /// manual focus, daylight and exposure bracketing, and fired its own flash at
-/// +1/3 EV. It records no stabilization.
+/// +1/3 EV. It records no stabilization
+/// and no temperature.
 pub fn older(tiff: &mut TiffBuilder, ifd: IfdId) {
     let camera = with(
         settings(46, EF_NUMBER, 1),
