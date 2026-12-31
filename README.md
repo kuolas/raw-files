@@ -13,11 +13,12 @@
   <img src="https://raw.githubusercontent.com/kuolas/raw-files/master/docs/images/hero.webp" width="880" alt="An airliner seen from below, its thumbnail behind it, and amber brackets where the camera focused. A magnifier shows that area closer, and a panel lists the camera, the lens and the exposure.">
 </p>
 
-Read Nikon, Sony and DNG raw files, and camera JPEGs and TIFFs, in pure Rust.
+Read Nikon, Sony, Canon and DNG raw files, and camera JPEGs and TIFFs, in pure Rust.
 
-raw-files opens Nikon, Sony and DNG raw files, and the JPEG and TIFF
+raw-files opens Nikon, Sony, Canon CR3 and DNG raw files, and the JPEG and TIFF
 pictures cameras write. It gives their previews, what the camera recorded
-about each picture, where it focused, and the raw sensor data, decoded. It
+about each picture and where it focused. It also decodes the raw sensor data,
+but not yet that of a CR3. It
 is made for programs that show, sort or rename photos, such as viewers,
 catalogs and file renamers. It also serves programs that develop raw files
 with a demosaic algorithm of their own.
@@ -31,7 +32,7 @@ its NEF and from a JPEG developed from it.
 [docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
 **Status: early.** raw-files decodes raw sensor data, and does not develop it
-into a picture. A few layouts are not decoded, such as Nikon's High
+into a picture. A few layouts are not decoded, such as Canon's CR3, Nikon's High
 Efficiency, Sony's ARW 6.0 and the lossy JPEG of some DNG files. Such a file
 still gives its previews and its metadata.
 The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
@@ -111,8 +112,9 @@ lists them:
 [NEF](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files),
-[TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files) and
-[DNG](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/test-data.md#the-sample-files).
+[TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files),
+[DNG](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/test-data.md#the-sample-files) and
+[CR3](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/test-data.md#which-files-are-samples).
 
 ## Example
 
@@ -176,8 +178,8 @@ Everyone taking part is expected to follow the
   examples and the guarantees.
 - [Roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md): what raw-files aims for and what comes
   next.
-- [Format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md): what NEF, ARW, DNG, camera JPEG
-  and TIFF files hold, and where each fact comes from.
+- [Format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md): what NEF, ARW, CR3, DNG, camera
+  JPEG and TIFF files hold, and where each fact comes from.
 - [CHANGELOG.md](https://github.com/kuolas/raw-files/blob/master/CHANGELOG.md): what changed in each release.
 - For working on raw-files: [CONTRIBUTING.md](https://github.com/kuolas/raw-files/blob/master/CONTRIBUTING.md),
   [docs/TESTING.md](https://github.com/kuolas/raw-files/blob/master/docs/TESTING.md),

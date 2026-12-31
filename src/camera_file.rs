@@ -404,8 +404,10 @@ impl<R: Read + Seek> CameraFile<R> {
     /// and three MakerNote directories on every file measured. Records a maker enciphers are
     /// entries like any other, whose bytes are given as stored. Each entry was checked when the
     /// file was opened; one that could not be is left out, and counted by
-    /// [`Entries::skipped_entries`]. A directory that could not be read is
-    /// left out whole, and listed by [`Entries::skipped_directories`].
+    /// [`Entries::skipped_entries`]. A directory that a link leads to and that
+    /// could not be read is left out whole, and listed by
+    /// [`Entries::skipped_directories`]. A CR3's directories lie in boxes and in
+    /// its timed metadata, with no link to them, so one left out is not listed.
     ///
     /// Reading the entries reads nothing from the file, so it never fails;
     /// [`read_value`](Self::read_value) reads an entry's value.

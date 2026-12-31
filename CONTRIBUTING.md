@@ -250,7 +250,7 @@ Before a release, go through four things.
      an `Iter`. Every type is at the crate's root, where `Iter` would not
      say of what (C-ITER-TY);
    - some types lack a common trait (C-COMMON-TRAITS):
-     - a record, such as `Metadata`, `Preview` or `Flash`, has no
+     - a record, such as `Metadata`, `Preview`, `FileBox` or `Flash`, has no
        `Display` and no `Ord`. The decision on the public API's shape says
        why (ADR009);
      - `DateTime`, `Rational`, `SignedRational`, `Rating`,
@@ -295,8 +295,9 @@ Before a release, go through four things.
      `Value`, has none, since its name says what the value is.
      `OpcodeParameters` has none either: its records come only from
      `Opcode::parameters`, which gives the enum (C-CONV-TRAITS);
-   - `Entries` has no `FromIterator` or `Extend`: an `Entry` comes only
-     from a file, as the crate docs say (C-COLLECT);
+   - `Entries` has no `FromIterator` or `Extend`, and nor has `FileBox`, which
+     holds the boxes inside it: an `Entry` and a `FileBox` come only from a
+     file, as the crate docs say (C-COLLECT);
    - `Xmp`, `Iim` and `MenuSettings` have no `FromIterator` or `Extend`
      either: each is a record, built from `default()` with its `with_…`
      methods, as their docs say;
@@ -347,8 +348,9 @@ Before a release, go through four things.
    - the Status sections of the [NEF](docs/formats/nef/README.md#status),
      [ARW](docs/formats/arw/README.md#status),
      [JPEG](docs/formats/jpeg/README.md#status),
-     [TIFF](docs/formats/tiff/README.md#status) and
-     [DNG](docs/formats/dng/README.md#status) notes, which say what
+     [TIFF](docs/formats/tiff/README.md#status),
+     [DNG](docs/formats/dng/README.md#status) and
+     [CR3](docs/formats/cr3/README.md#status) notes, which say what
      has been checked against sample files.
 3. **The changelog.** Write the release's opening in
    [CHANGELOG.md](CHANGELOG.md), as the conventions under
