@@ -9,13 +9,16 @@ use std::io::Cursor;
 /// The 16 bytes of the `uuid` box that the tests' maker has boxes in.
 const MAKER: [u8; 16] = *b"a maker's own id";
 
+/// The characters of [`MAKER`], as a type prints them.
+const MAKER_TEXT: &str = "61206d61-6b65-7227-7320-6f776e206964";
+
 /// A made-up brand, whose maker has two types of box that hold boxes: a `uuid`
 /// box, and `VERS` in version 1 after 16 bytes.
 const TEST_BRANDS: &[Brand] = &[Brand {
     code: *b"test",
     holders: &[
-        Holder::of_extended(MAKER).after(8),
-        Holder::of(BoxType::new(*b"VERS"))
+        Holder::of(BoxType::Extended(MAKER)).after(8),
+        Holder::of(BoxType::Compact(*b"VERS"))
             .after(16)
             .in_versions(&[1]),
     ],
@@ -96,12 +99,12 @@ fn a_uuid_box_has_its_16_bytes_before_its_payload() {
         BoxBuilder::uuid(id).sized(SizeForm::Bits64),
         empty(b"free"),
     ]);
-    assert_eq!(list[0].extended_type(), Some(id));
+    assert_eq!(list[0].box_type(), BoxType::Extended(id));
     assert_eq!(list[0].byte_range(), FTYP..53);
     assert_eq!(list[0].payload_range(), 48..53);
-    assert_eq!(list[1].extended_type(), Some(id));
+    assert_eq!(list[1].box_type(), BoxType::Extended(id));
     assert_eq!(list[1].payload_range(), 85..85);
-    assert_eq!(list[2].extended_type(), None);
+    assert_eq!(list[2].box_type(), BoxType::Compact(*b"free"));
 }
 
 /// Sizes that no box can have: smaller than its own header, or past the end.
@@ -237,7 +240,8 @@ fn a_makers_uuid_box_holds_boxes_after_its_fields_and_another_none() {
             .with(&[0; 8])
             .holding(inside()),
     ]);
-    assert_eq!(names(&list), "uuid(PICT) uuid");
+    let other = "616e6f74-6865-7220-6d61-6b6572206964";
+    assert_eq!(names(&list), format!("{MAKER_TEXT}(PICT) {other}"));
     assert_eq!(list[0].children()[0].byte_range(), 56..64);
 }
 
@@ -251,7 +255,7 @@ fn a_box_too_short_for_its_fields_has_no_children() {
             BoxBuilder::uuid(MAKER).with(&fields[..len.min(8)]),
             empty(b"last"),
         ]);
-        assert_eq!(names(&list), "VERS uuid last", "{len}");
+        assert_eq!(names(&list), format!("VERS {MAKER_TEXT} last"), "{len}");
     }
     // With no byte after it, so none to take for its version.
     assert_eq!(names(&read(&[empty(b"VERS")])), "VERS");

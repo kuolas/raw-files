@@ -59,8 +59,8 @@ use crate::xmp::Xmp;
 pub(super) const BRAND: Brand = Brand {
     code: *b"crx ",
     holders: &[
-        Holder::of_extended(extended::CANON),
-        Holder::of_extended(extended::CANON_PREVIEW).after(8),
+        Holder::of(extended::CANON),
+        Holder::of(extended::CANON_PREVIEW).after(8),
         Holder::of(canon::CCTP).after(12),
         Holder::of(canon::CRAW).after(82),
         Holder::of(canon::CDI1).after(4).in_versions(&[0]),
@@ -112,10 +112,7 @@ fn movie(boxes: &[FileBox]) -> Option<&FileBox> {
 /// Canon's box, which lies inside `moov`: the first, where a damaged file has
 /// two.
 fn canon_box(boxes: &[FileBox]) -> Option<&FileBox> {
-    movie(boxes)?
-        .children()
-        .iter()
-        .find(|file_box| file_box.extended_type() == Some(extended::CANON))
+    movie(boxes)?.child(extended::CANON)
 }
 
 /// Whether the file whose boxes are `boxes` is a CR3: whether its brand is
@@ -246,7 +243,7 @@ fn xmp<R: Read + Seek>(
 ) -> Result<Option<Xmp>> {
     let packet = boxes
         .iter()
-        .find(|file_box| file_box.extended_type() == Some(extended::XMP));
+        .find(|file_box| file_box.box_type() == extended::XMP);
     match packet {
         Some(packet) => embedded_xmp(src, packet.payload_range(), limits),
         None => Ok(None),

@@ -4,20 +4,21 @@
 //! for.
 //!
 //! A file such as a Canon CR3 is built from boxes, each a
-//! [`FileBox`](crate::FileBox) with a type of four characters. Each constant
-//! here is one such type, named after its characters: `iso::MOOV` is `moov`.
+//! [`FileBox`](crate::FileBox) with a [`BoxType`](crate::BoxType). Each constant
+//! here is one such type. One of four characters is named after them:
+//! `iso::MOOV` is `moov`.
 //!
 //! | Module | Whose boxes |
 //! |---|---|
 //! | [`iso`] | Those that ISO/IEC 14496-12 defines, the standard that MP4 and HEIF files follow too |
 //! | [`canon`] | Canon's own, in CR3 files |
-//! | [`extended`] | The boxes of type `uuid`, told apart by 16 bytes more |
+//! | [`extended`] | Those that companies define, with a type of 16 bytes |
 //!
 //! The modules keep apart what capitals would hide: `free` is a box of the
 //! standard's, and `CRAW` one of Canon's.
 //!
 //! A type has a constant when raw-files itself looks for it. A program writes
-//! any other as [`BoxType::new(*b"mdat")`](crate::BoxType::new).
+//! any other as [`BoxType::Compact(*b"mdat")`](crate::BoxType::Compact).
 //!
 //! A maker's boxes have constants, though its [`tags`](crate::tags) have none.
 //! A tag is a number, whose name would come from another reader. The type of a
@@ -56,7 +57,7 @@ macro_rules! box_types {
 
             $(
                 #[doc = $holds]
-                pub const $constant: BoxType = BoxType::new(*$characters);
+                pub const $constant: BoxType = BoxType::Compact(*$characters);
             )*
 
             /// Every constant of the module, with its name.
@@ -84,7 +85,6 @@ box_types! {
         b"stsz" STSZ "`stsz`, the size of each sample of a track (8.7.3).",
         b"stz2" STZ2 "`stz2`, the same for small sizes, in 4, 8 or 16 bits (8.7.3).",
         b"trak" TRAK "`trak`, one track (8.3.1).",
-        b"uuid" UUID "`uuid`, a box that a company defines, which 16 bytes more name (4.2.2).",
     }
 }
 
@@ -110,31 +110,32 @@ box_types! {
     }
 }
 
-/// The 16 bytes that say which box a `uuid` box is, as
-/// [`FileBox::extended_type`](crate::FileBox::extended_type) gives them. The
+/// The types of 16 bytes, each an [`Extended`](crate::BoxType::Extended) one. The
 /// file has no name for these boxes, so the names are raw-files' own.
 pub mod extended {
+    use crate::BoxType;
+
     /// Canon's box inside `moov`, which holds the version text, the metadata
     /// and the thumbnail of a CR3 file:
     /// `85c0b687-820f-11e0-8111-f4ce462b6a48`.
-    pub const CANON: [u8; 16] = [
+    pub const CANON: BoxType = BoxType::Extended([
         0x85, 0xC0, 0xB6, 0x87, 0x82, 0x0F, 0x11, 0xE0, 0x81, 0x11, 0xF4, 0xCE, 0x46, 0x2B, 0x6A,
         0x48,
-    ];
+    ]);
 
     /// The box that holds the preview of a CR3 file, in a `PRVW` box:
     /// `eaf42b5e-1c98-4b88-b9fb-b7dc406e4d16`.
-    pub const CANON_PREVIEW: [u8; 16] = [
+    pub const CANON_PREVIEW: BoxType = BoxType::Extended([
         0xEA, 0xF4, 0x2B, 0x5E, 0x1C, 0x98, 0x4B, 0x88, 0xB9, 0xFB, 0xB7, 0xDC, 0x40, 0x6E, 0x4D,
         0x16,
-    ];
+    ]);
 
     /// The box that holds the XMP packet of a file built from boxes, by the type
     /// that XMP's specification gives it: `be7acfcb-97a9-42e8-9c71-999491e3afac`.
-    pub const XMP: [u8; 16] = [
+    pub const XMP: BoxType = BoxType::Extended([
         0xBE, 0x7A, 0xCF, 0xCB, 0x97, 0xA9, 0x42, 0xE8, 0x9C, 0x71, 0x99, 0x94, 0x91, 0xE3, 0xAF,
         0xAC,
-    ];
+    ]);
 }
 
 #[cfg(test)]

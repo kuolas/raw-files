@@ -50,9 +50,9 @@ fn the_tracks_are_those_of_moov_with_how_each_is_coded() {
     let read = boxes::walk(&mut src, BRANDS, &Limits::default());
     let list = read.unwrap().unwrap().list;
     let coded: Vec<_> = tracks(&list)
-        .map(|track| description(track).unwrap().box_type().to_bytes())
+        .map(|track| description(track).unwrap().box_type().to_string())
         .collect();
-    assert_eq!(coded, [*b"CRAW", *b"CRAW", *b"CRAW", *b"CTMD"]);
+    assert_eq!(coded, ["CRAW", "CRAW", "CRAW", "CTMD"]);
     let first = tracks(&list).next().and_then(description).unwrap();
     assert!(first.child(canon::JPEG).is_some());
 }
