@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::super::testing::{check_codes, record_of, written};
-use super::super::{
-    AF_INFO_2, AF_INFO_3, AF_MICRO_ADJ, COLOR_SPACE, PROCESSING_INFO, SHOT_INFO, TIME_INFO,
-};
+use super::super::{AF_MICRO_ADJ, COLOR_SPACE, PROCESSING_INFO, SHOT_INFO, TIME_INFO};
 use super::*;
 use crate::canon_builder::{record, signed};
 use crate::error::ErrorKind;
@@ -82,16 +80,6 @@ fn the_shutter_the_focus_and_the_stabilization_are_named_by_their_codes() {
             (&[2, 258], FocusMode::Automatic),
             (&[3, 6], FocusMode::Manual),
             (&[519], FocusMode::FullTime),
-        ],
-    );
-    check_codes(
-        area_mode,
-        &[
-            (&[2, 13], FocusAreaMode::Single),
-            (&[9], FocusAreaMode::Pinpoint),
-            (&[1, 8, 10], FocusAreaMode::Dynamic),
-            (&[4, 6, 11, 22], FocusAreaMode::Auto),
-            (&[7, 12, 14, 16, 17, 19, 20, 21], FocusAreaMode::Zone),
         ],
     );
     check_codes(
@@ -321,18 +309,6 @@ fn af_microadjustment_gives_a_whole_number_of_steps() {
 }
 
 #[test]
-fn the_area_mode_is_that_of_the_focus_record_the_body_writes() {
-    let of = |tag, code| {
-        let settings = alone(|tiff, ifd| _ = tiff.short(ifd, tag, &record(49, &[(1, code)])));
-        settings.focus_area_mode()
-    };
-    assert_eq!(of(AF_INFO_2, 9), Some(FocusAreaMode::Pinpoint));
-    assert_eq!(of(AF_INFO_3, 6), Some(FocusAreaMode::Auto));
-    // The oldest bodies' record has no mode.
-    assert_eq!(of(0x0012, 9), None);
-}
-
-#[test]
 fn the_flash_gains_its_source_control_and_sync_from_its_bits() {
     let parts = |bits: u16| {
         let flash = flash(Flash::fired(), &long(&[(29, bits)]), None);
@@ -405,7 +381,6 @@ fn a_record_of_another_type_costs_its_own_values_alone() {
     let settings = alone(|tiff, ifd| {
         tiff.long(ifd, SHOT_INFO, &[8, 1])
             .long(ifd, PROCESSING_INFO, &[8, 1])
-            .long(ifd, AF_INFO_2, &[8, 2])
             .short(ifd, AF_MICRO_ADJ, &[10, 0, 0, 10, 0])
             .short(ifd, TIME_INFO, &[8, 0, 0, 60]);
     });
@@ -422,8 +397,6 @@ fn a_reader_that_fails_at_a_record_is_an_error() {
     // Each record that is read here, far from the directory.
     for tag in [
         PROCESSING_INFO,
-        AF_INFO_2,
-        AF_INFO_3,
         AF_MICRO_ADJ,
         FOCUS_BRACKETING_INFO,
         TIME_INFO,

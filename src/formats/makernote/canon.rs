@@ -38,6 +38,7 @@
 //!
 //! - [`block`]: the MakerNote's IFD, read into a [`MakerNote`];
 //! - [`record`]: a record, checked by its length;
+//! - [`focus`]: the focus record, which has the AF-area mode;
 //! - [`lens`]: the lens's identifier and its focal lengths;
 //! - [`settings`]: how the camera was set;
 //! - [`processing`]: how the camera processed the picture;
@@ -49,6 +50,7 @@
 
 mod aspect;
 mod block;
+mod focus;
 mod lens;
 mod processing;
 mod record;
@@ -62,6 +64,7 @@ pub(in crate::formats) use state::shutter_count;
 
 use std::io::{Read, Seek};
 
+use focus::FocusRecord;
 use record::Record;
 
 use crate::containers::tiff::Ifd;
@@ -232,6 +235,8 @@ mod rules {
 ///   uncalibrated: a CR3 has no Interoperability IFD, and a CR2's has the index of
 ///   sRGB whatever the color space. In a picture file Exif's word stands, since a
 ///   program that changed the picture may have written it;
+/// - **the AF-area mode**, from the focus record ([`FocusRecord::area_mode`]). The oldest
+///   bodies' has none;
 /// - **how the camera processed the picture** ([`processing::processing`]);
 /// - **the state the camera was in** ([`state::camera_state`]), such as its
 ///   temperature;
@@ -293,6 +298,8 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         file_info.as_ref(),
         unnamed_color_space,
     )?;
+    let focus_record = FocusRecord::read(src, ifd)?;
+    metadata.camera_settings.focus_area_mode = focus_record.and_then(|record| record.area_mode());
     let release_mode = metadata.camera_settings.release_mode;
     metadata.camera_state = state::camera_state(src, ifd, shot_info.as_ref(), release_mode)?;
     metadata.camera_settings = processing::processing(
