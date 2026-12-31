@@ -89,6 +89,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   text gives its own: `EOS 800D` or `EOS Rebel T7i`. The names are those of Canon's
   Camera Museum, listed in the
   [notes on camera names](docs/formats/camera-names.md#5-canon-bodies).
+- `CameraSettings::image_area` gives the area of most Canon pictures, such as
+  `ImageArea::FullFrame` for an uncropped one of an EOS R5
+  ([#420](https://github.com/kuolas/raw-files/issues/420)). Canon's files do not record
+  the format of the sensor, so it comes from the table of bodies. A raw file gives it
+  whatever the aspect ratio. A JPEG that the camera cut to 16:9 or 1:1 gives the area of
+  that shape. A body with an APS-H sensor, and most compacts, give none.
 - `Metadata::aspect_crop` gives the part of a CR3's picture that the camera's aspect
   ratio keeps, such as 1:1, as a `Rectangle`
   ([#420](https://github.com/kuolas/raw-files/issues/420)). The previews and the image

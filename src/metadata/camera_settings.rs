@@ -551,13 +551,25 @@ impl CameraSettings {
     /// give from the maker's manual, and a caller cannot tell an area the
     /// table gave from one the file recorded.
     ///
-    /// Read from Canon's MakerNote too, where its AspectInfo says that a full-frame
-    /// body cropped to [`ApsC`](ImageArea::ApsC). An aspect ratio set in the camera is
-    /// [`Metadata::aspect_crop`](crate::Metadata::aspect_crop), and gives no area.
+    /// Read from Canon's MakerNote too, whose AspectInfo has the camera's aspect ratio
+    /// and the crop of a full-frame body to [`ApsC`](ImageArea::ApsC):
+    ///
+    /// - a picture in 3:2, or of an older body with no ratio to set, has the body's sensor
+    ///   format, from the same table;
+    /// - so has a raw file at any other ratio. The ratio does not cut its picture;
+    ///   [`Metadata::aspect_crop`](crate::Metadata::aspect_crop) gives the part it keeps;
+    /// - a JPEG is cut by the camera. At 16:9 it gives [`Wide`](ImageArea::Wide) or
+    ///   [`ApsCWide`](ImageArea::ApsCWide), and at 1:1 [`Square`](ImageArea::Square) or
+    ///   [`ApsCSquare`](ImageArea::ApsCSquare).
     ///
     /// `None` when:
     ///
-    /// - a Canon file records no such crop;
+    /// - the table gives the Canon body no sensor format: one with an APS-H sensor, most
+    ///   compacts, or a body it does not hold;
+    /// - a Canon JPEG is in 4:3 or 4:5, which no [`ImageArea`] names, or a DNG made from a
+    ///   Canon raw file has a ratio other than 3:2;
+    /// - a Canon file has another code, as every file of the EOS 7D has, or an AspectInfo
+    ///   that cannot be read;
     /// - the crop setting is "off", or the MakerNote holds no CropHiSpeed,
     ///   on a body the table does not hold;
     /// - the crop setting is "off" beside a cropped size smaller than the

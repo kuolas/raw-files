@@ -12,7 +12,7 @@ use crate::metadata::camera_settings::image_quality::ColorSpace;
 use crate::metadata::camera_state::CameraState;
 use crate::metadata::lens::LensIdentifier;
 use crate::testing::{FAR, FailsFar, fraction};
-use crate::tiff_builder::{IfdId, Order, TiffBuilder};
+use crate::tiff_builder::{IfdId, Order, RawValue, TiffBuilder};
 use std::io::Cursor;
 
 /// What the MakerNote that `note` writes adds to `standard`.
@@ -278,8 +278,56 @@ fn a_crop_to_aps_c_names_the_image_area_whatever_the_picture() {
         assert_eq!(area, Some(ImageArea::ApsC), "{picture:?}");
         assert_eq!(metadata.aspect_crop(), None, "{picture:?}");
     }
+    // A body that the table of bodies does not hold: its sensor is not known.
     let ratio = in_a(Picture::Raw, rf);
     assert_eq!(ratio.camera_settings().image_area(), None);
+}
+
+/// The image area of a raw file of the body whose Model text is `model`, from the
+/// MakerNote that `note` writes.
+fn image_area_of(model: &str, note: impl FnOnce(&mut TiffBuilder, IfdId)) -> Option<ImageArea> {
+    let mut standard = Metadata::default();
+    standard.camera.recorded_make = Some("Canon".to_owned());
+    standard.camera.recorded_model = Some(model.to_owned());
+    added_to(standard, note).camera_settings().image_area()
+}
+
+#[test]
+fn the_table_of_bodies_gives_the_sensor_that_the_image_area_names() {
+    let uncropped = |tiff: &mut TiffBuilder, ifd| {
+        older(tiff, ifd);
+        tiff.long(ifd, ASPECT_INFO, &[0, 6000, 4000, 0, 0]);
+    };
+    let of = |model| image_area_of(model, uncropped);
+    assert_eq!(of("Canon EOS R6m2"), Some(ImageArea::FullFrame));
+    assert_eq!(of("Canon EOS R7"), Some(ImageArea::ApsC));
+    // APS-H, a compact, and a body with no row.
+    assert_eq!(of("Canon EOS-1D Mark IV"), None);
+    assert_eq!(of("Canon PowerShot SX70 HS"), None);
+    assert_eq!(of("Canon EOS 4000D"), None);
+}
+
+#[test]
+fn a_makernote_with_no_aspect_info_is_of_the_whole_sensor() {
+    let of = |note: Note| image_area_of("Canon EOS 5D", note);
+    assert_eq!(of(older), Some(ImageArea::FullFrame));
+    // One of four numbers may have named a crop. So may one that the walk skipped.
+    let short: Note = |tiff, ifd| {
+        older(tiff, ifd);
+        tiff.long(ifd, ASPECT_INFO, &[0, 6000, 4000, 0]);
+    };
+    assert_eq!(of(short), None);
+    let damaged: Note = |tiff, ifd| {
+        older(tiff, ifd);
+        tiff.raw(ifd, ASPECT_INFO, 99, 5, RawValue::Offset(8));
+    };
+    assert_eq!(of(damaged), None);
+    // And one with no sound CameraSettings gives nothing.
+    let unsound: Note = |tiff, ifd| {
+        older(tiff, ifd);
+        tiff.remove(ifd, CAMERA_SETTINGS);
+    };
+    assert_eq!(of(unsound), None);
 }
 
 #[test]

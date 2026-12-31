@@ -47,10 +47,62 @@ fn a_rectangle_that_is_no_crop_gives_none() {
     }
 }
 
+/// The image area of a picture of `code`, on a body with the format `sensor`.
+fn area(code: u32, sensor: Option<ImageArea>, picture: Picture) -> Option<ImageArea> {
+    image_area([code, 6000, 4000, 0, 0], sensor, picture)
+}
+
+const PICTURES: [Picture; 3] = [Picture::Raw, Picture::Rendered, Picture::Converted];
+
 #[test]
-fn only_the_crop_to_aps_c_names_an_image_area() {
-    assert_eq!(image_area([13, 3408, 2272, 0, 0]), Some(ImageArea::ApsC));
-    for code in [0, 1, 2, 7, 8, 12, 14, 256, 258] {
-        assert_eq!(image_area([code, 6000, 4000, 0, 0]), None, "{code}");
+fn the_crop_to_aps_c_names_its_area_whatever_the_sensor_and_the_picture() {
+    for picture in PICTURES {
+        for sensor in [Some(ImageArea::FullFrame), None] {
+            assert_eq!(area(13, sensor, picture), Some(ImageArea::ApsC));
+        }
+    }
+}
+
+#[test]
+fn an_uncut_picture_has_the_format_of_the_sensor() {
+    for sensor in [Some(ImageArea::FullFrame), Some(ImageArea::ApsC), None] {
+        for picture in PICTURES {
+            assert_eq!(area(0, sensor, picture), sensor, "{picture:?}");
+        }
+        // The ratio does not cut a raw file's picture.
+        for code in [1, 2, 7, 8] {
+            assert_eq!(area(code, sensor, Picture::Raw), sensor, "{code}");
+        }
+    }
+}
+
+#[test]
+fn a_picture_file_cut_to_a_ratio_has_the_area_of_its_shape() {
+    let of = |code, sensor| area(code, Some(sensor), Picture::Rendered);
+    // 16:9, as an EOS M10 and an EOS REBEL T5i write it.
+    assert_eq!(of(7, ImageArea::ApsC), Some(ImageArea::ApsCWide));
+    assert_eq!(of(7, ImageArea::FullFrame), Some(ImageArea::Wide));
+    assert_eq!(of(1, ImageArea::ApsC), Some(ImageArea::ApsCSquare));
+    assert_eq!(of(1, ImageArea::FullFrame), Some(ImageArea::Square));
+    for code in [2, 8] {
+        assert_eq!(of(code, ImageArea::ApsC), None, "{code}");
+        assert_eq!(of(code, ImageArea::FullFrame), None, "{code}");
+    }
+    for code in [1, 2, 7, 8] {
+        assert_eq!(area(code, None, Picture::Rendered), None, "{code}");
+    }
+}
+
+#[test]
+fn a_ratio_in_a_dng_and_a_code_nothing_names_give_no_area() {
+    for sensor in [Some(ImageArea::FullFrame), Some(ImageArea::ApsC)] {
+        for code in [1, 2, 7, 8] {
+            assert_eq!(area(code, sensor, Picture::Converted), None, "{code}");
+        }
+        for picture in PICTURES {
+            for code in [3, 12, 14, 256, 258] {
+                assert_eq!(area(code, sensor, picture), None, "{code} {picture:?}");
+            }
+        }
     }
 }

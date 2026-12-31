@@ -246,7 +246,9 @@ mod rules {
 /// - **how the camera processed the picture** ([`processing::processing`]);
 /// - **the state the camera was in** ([`state::camera_state`]), such as its
 ///   temperature;
-/// - **the image area**, which the crop to APS-C names ([`aspect::image_area`]);
+/// - **the image area** ([`aspect::image_area`]). A MakerNote with no AspectInfo is of a
+///   body with no ratio to set, whose picture has the format of the sensor. One that
+///   cannot be read may have named a crop, and gives none;
 /// - **the crop of the aspect ratio** ([`aspect::crop`]), in a raw file alone. The
 ///   camera cuts a JPEG to the ratio itself, and a DNG's own tags say what a
 ///   converter kept.
@@ -319,12 +321,16 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         file_info.as_ref(),
         metadata.camera.recorded_model.as_deref(),
     )?;
+    let sensor = metadata.camera.body_facts().sensor;
     if let Some(info) = ifd.get(src, rules::ASPECT_INFO)? {
-        metadata.camera_settings.image_area = aspect::image_area(info);
+        metadata.camera_settings.image_area = aspect::image_area(info, sensor, picture);
         metadata.aspect_crop = metadata
             .image_size
             .filter(|_| picture == Picture::Raw)
             .and_then(|image_size| aspect::crop(info, image_size));
+    } else if !ifd.records(ASPECT_INFO) {
+        // A body with no ratio to set, whose pictures are of the whole sensor.
+        metadata.camera_settings.image_area = sensor;
     }
     Ok(metadata)
 }

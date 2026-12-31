@@ -124,10 +124,10 @@ pub(super) struct FromStandardTags<'a> {
     /// The Model, read by the text rule, if any.
     pub(super) model: Option<&'a str>,
     /// The published facts of the body the Make and Model name, from
-    /// raw-files' table ([`Camera::body_facts`]), if it holds any.
+    /// raw-files' table ([`Camera::body_facts`]).
     ///
     /// [`Camera::body_facts`]: crate::metadata::camera::Camera::body_facts
-    pub(super) body: Option<BodyFacts>,
+    pub(super) body: BodyFacts,
     /// Whether the file holds raw data: the standard tags gave a raw size.
     /// A TIFF image a Nikon body or program wrote is read as a raw file
     /// too, and holds none.
@@ -302,22 +302,21 @@ pub(super) fn camera_settings<R: Read + Seek>(
     settings.shutter = ifd
         .held(rules::SHUTTER_MODE)
         .and_then(|[code]| shutter(code));
-    let sensor = body.map(|facts| facts.sensor);
     settings.image_area = match crop_hi_speed {
         // "Off" says nothing of the sensor; the body's facts do, for a
         // picture the crop kept whole.
-        Some(crop @ CropHiSpeed { mode: 0, .. }) if crop.is_uncropped() => sensor,
+        Some(crop @ CropHiSpeed { mode: 0, .. }) if crop.is_uncropped() => body.sensor,
         Some(CropHiSpeed { mode: 0, .. }) => None,
         Some(crop) => image_area(crop.mode),
-        None if holds_no(ifd, super::CROP_HI_SPEED) => sensor,
+        None if holds_no(ifd, super::CROP_HI_SPEED) => body.sensor,
         None => None,
     };
     settings.raw_image_size = match picture {
         // A body that offers no raw sizes writes every raw file at its
         // large one.
-        Picture::Raw | Picture::Converted if holds_no(ifd, super::IMAGE_SIZE_RAW) => body
-            .filter(|facts| holds_raw_data && !facts.offers_raw_sizes)
-            .map(|_| RawImageSize::Large),
+        Picture::Raw | Picture::Converted if holds_no(ifd, super::IMAGE_SIZE_RAW) => {
+            (holds_raw_data && body.offers_raw_sizes == Some(false)).then_some(RawImageSize::Large)
+        }
         Picture::Raw | Picture::Converted => ifd
             .held(rules::IMAGE_SIZE_RAW)
             .and_then(|[code]| raw_image_size(code)),

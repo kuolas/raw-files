@@ -37,7 +37,12 @@ use std::fmt;
 /// crop and its other movie crops have no variant either. A Sony body records
 /// its APS-C capture setting, not the area the picture uses
 /// ([`CameraSettings::aps_c_capture_setting`](crate::CameraSettings::aps_c_capture_setting)).
-/// Canon's crop of a full-frame body to APS-C gives [`ApsC`](Self::ApsC).
+///
+/// Canon records an aspect ratio, and the crop of a full-frame body to APS-C, which
+/// gives [`ApsC`](Self::ApsC). An uncropped picture gives the body's sensor format,
+/// from the same table. So does a raw file at any ratio, since the ratio does not cut
+/// its picture. The camera does cut a JPEG: 1:1 and 16:9 give the four areas of those
+/// shapes.
 ///
 /// `ImageArea` is `#[non_exhaustive]`, so match on it with a wildcard arm. It
 /// orders as its variants are listed, and a new variant is added after the

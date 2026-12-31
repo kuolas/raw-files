@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The camera's aspect ratio, from Canon's AspectInfo: the part of the picture that
-//! the ratio keeps, and the crop to APS-C.
+//! the ratio keeps, and the part of the sensor that the picture uses.
 //!
 //! AspectInfo is five LONGs: a code, then the width, the height, the left and the top
 //! of the cropped picture. It has no length in front, unlike Canon's records.
@@ -9,11 +9,21 @@
 //! The CR3 notes say what the files hold
 //! (`docs/formats/cr3/makernote-and-metadata.md`, section 5).
 
+use crate::formats::makernote::Picture;
 use crate::geometry::{Point, Rectangle, Size};
 use crate::metadata::camera_settings::image_area::ImageArea;
 
-/// The code of a full-frame body's crop to APS-C.
-const APS_C_CROP: u32 = 13;
+/// The codes of AspectInfo that name an image area, as the CR3 notes list them.
+mod code {
+    /// 3:2, the shape of an EOS body's sensor.
+    pub(super) const THREE_BY_TWO: u32 = 0;
+    pub(super) const SQUARE: u32 = 1;
+    pub(super) const FOUR_BY_THREE: u32 = 2;
+    pub(super) const WIDE: u32 = 7;
+    pub(super) const FOUR_BY_FIVE: u32 = 8;
+    /// A full-frame body's crop to APS-C.
+    pub(super) const APS_C_CROP: u32 = 13;
+}
 
 /// The rectangle that the camera's aspect ratio keeps of a picture of `image_size`,
 /// from AspectInfo, `info`.
@@ -39,14 +49,42 @@ pub(super) fn crop(info: [u32; 5], image_size: Size) -> Option<Rectangle> {
     (!empty && centered && crop.size != image_size).then_some(crop)
 }
 
-/// The image area that AspectInfo, `info`, names: [`ApsC`](ImageArea::ApsC) for
-/// [`APS_C_CROP`], a full-frame body's crop to that size.
+/// The image area of the picture of a file, from AspectInfo, `info`, and the format of
+/// the body's `sensor`, `None` where raw-files' table of bodies has none:
 ///
-/// `None` for every other code. The ratios say nothing of the sensor, and an
-/// [`ImageArea`] names both.
-pub(super) fn image_area(info: [u32; 5]) -> Option<ImageArea> {
+/// - the crop to APS-C gives [`ApsC`](ImageArea::ApsC), whatever the sensor;
+/// - 3:2 gives the sensor's format;
+/// - another ratio gives the sensor's format in a raw file, whose picture the ratio does
+///   not cut. [`crop`] says what the ratio keeps;
+/// - the camera cuts a picture file to the ratio, so 1:1 and 16:9 give the areas of those
+///   shapes. An [`ImageArea`] has no word for 4:3 and 4:5.
+///
+/// `None` for every other code: 256, which the EOS 7D writes and nothing names, the crop
+/// to APS-H and the crop to 4:3. `None` too for a ratio in a DNG, which no file read has.
+pub(super) fn image_area(
+    info: [u32; 5],
+    sensor: Option<ImageArea>,
+    picture: Picture,
+) -> Option<ImageArea> {
     let [code, ..] = info;
-    (code == APS_C_CROP).then_some(ImageArea::ApsC)
+    match (code, picture) {
+        (code::APS_C_CROP, _) => Some(ImageArea::ApsC),
+        (code::THREE_BY_TWO, _)
+        | (code::SQUARE | code::FOUR_BY_THREE | code::WIDE | code::FOUR_BY_FIVE, Picture::Raw) => {
+            sensor
+        }
+        (code::SQUARE, Picture::Rendered) => match sensor? {
+            ImageArea::FullFrame => Some(ImageArea::Square),
+            ImageArea::ApsC => Some(ImageArea::ApsCSquare),
+            _ => None,
+        },
+        (code::WIDE, Picture::Rendered) => match sensor? {
+            ImageArea::FullFrame => Some(ImageArea::Wide),
+            ImageArea::ApsC => Some(ImageArea::ApsCWide),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 #[cfg(test)]

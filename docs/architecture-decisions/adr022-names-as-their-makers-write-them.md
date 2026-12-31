@@ -7,11 +7,11 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-02
-- Revision: 8, 2026-12-29
+- Revision: 9, 2026-12-31
 - Issue: #49; a body's published facts #214; the lens by name #263;
   Nikon's menu settings #247; whose words name a menu setting #271; a
   sign printed for an icon, an icon with no one word #270; the makers of
-  still cameras alone #395
+  still cameras alone #395; a body with one fact, Canon's bodies #420
 
 ## Context
 
@@ -98,7 +98,8 @@ of its maker that gives its name**. A fact enters only with a document
 of its maker that states it. Both are recorded in the format notes
 before the code, on a page of their own
 ([camera-names.md](../formats/camera-names.md)). That page gives each
-listed body's name, sensor format and offer of raw sizes.
+listed body's name, and its sensor format and offer of raw sizes where a document
+states them. A body may have one of the two facts, or neither.
 
 A lens enters the table of lenses with **a file, a statement and a
 document**. The file shows its identifier. The statement says which lens

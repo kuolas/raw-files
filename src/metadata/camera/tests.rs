@@ -624,27 +624,28 @@ fn the_facts_are_the_ones_the_notes_list_in_their_order() {
         return;
     };
     // Both ways, and in order: every row of section 6 is a body of the
-    // table with those facts, and every body with facts a row. Each
+    // table with those facts, and every body with facts a row, but for
+    // Canon's, whose own table has them. Each
     // fact is written as the notes write it: the sensor format by
     // Nikon's name, and "none" for a body that offers no raw sizes.
     let table: Vec<(String, Vec<String>)> = NAMES
         .iter()
-        .filter_map(|entry| {
-            let facts = entry.facts?;
-            let sensor = match facts.sensor {
-                ImageArea::FullFrame => "FX",
-                ImageArea::ApsC => "DX",
+        .filter(|entry| entry.make != Make::Canon && entry.facts != BodyFacts::NONE)
+        .map(|entry| {
+            let sensor = match entry.facts.sensor {
+                Some(ImageArea::FullFrame) => "FX",
+                Some(ImageArea::ApsC) => "DX",
                 other => panic!("{:?}: {other:?} is no sensor format", entry.recorded_model),
             };
-            let raw_sizes = if facts.offers_raw_sizes {
-                "offered"
-            } else {
-                "none"
+            let raw_sizes = match entry.facts.offers_raw_sizes {
+                Some(true) => "offered",
+                Some(false) => "none",
+                None => panic!("{:?}: no word on raw sizes", entry.recorded_model),
             };
-            Some((
+            (
                 entry.recorded_model.to_owned(),
                 vec![sensor.to_owned(), raw_sizes.to_owned()],
-            ))
+            )
         })
         .collect();
     let listed: Vec<(String, Vec<String>)> = cells_under(&notes, "6. Sensor format and raw sizes")
@@ -654,6 +655,39 @@ fn the_facts_are_the_ones_the_notes_list_in_their_order() {
                 panic!("the row of {model:?} has fewer than three cells");
             };
             (model, facts.to_vec())
+        })
+        .collect();
+    assert_eq!(table, listed);
+}
+
+#[test]
+fn the_sensor_formats_of_canons_bodies_are_the_ones_the_notes_list() {
+    let Some(notes) = notes() else {
+        return;
+    };
+    // A dash is a format that the page does not say or an image area has no
+    // word for, and APS-H one with no word.
+    let listed: Vec<(String, Option<ImageArea>)> = cells_under(&notes, "5. Canon bodies")
+        .into_iter()
+        .map(|(model, cells)| {
+            let sensor = match cells.get(2).map(String::as_str) {
+                Some("full-frame") => Some(ImageArea::FullFrame),
+                Some("APS-C") => Some(ImageArea::ApsC),
+                Some("APS-H" | "—") => None,
+                other => panic!("the row of {model:?} has the sensor format {other:?}"),
+            };
+            (model, sensor)
+        })
+        .collect();
+    let canon = NAMES.iter().filter(|entry| entry.make == Make::Canon);
+    let table: Vec<(String, Option<ImageArea>)> = canon
+        .map(|entry| {
+            let BodyFacts {
+                sensor,
+                offers_raw_sizes,
+            } = entry.facts;
+            assert_eq!(offers_raw_sizes, None, "{:?}", entry.recorded_model);
+            (entry.recorded_model.to_owned(), sensor)
         })
         .collect();
     assert_eq!(table, listed);
@@ -679,8 +713,8 @@ fn every_body_of_the_table_gives_its_facts_by_its_texts() {
 #[test]
 fn the_facts_need_the_maker_and_the_whole_model_text() {
     let d600 = BodyFacts {
-        sensor: ImageArea::FullFrame,
-        offers_raw_sizes: false,
+        sensor: Some(ImageArea::FullFrame),
+        offers_raw_sizes: Some(false),
     };
     let camera = |make: Option<&str>, model: Option<&str>| {
         let mut camera = Camera::default();
@@ -692,11 +726,8 @@ fn the_facts_need_the_maker_and_the_whole_model_text() {
         }
         camera.body_facts()
     };
-    assert_eq!(
-        camera(Some("NIKON CORPORATION"), Some("NIKON D600")),
-        Some(d600)
-    );
-    assert_eq!(camera(Some("NIKON"), Some("NIKON D600")), Some(d600));
+    assert_eq!(camera(Some("NIKON CORPORATION"), Some("NIKON D600")), d600);
+    assert_eq!(camera(Some("NIKON"), Some("NIKON D600")), d600);
     // Under another maker, under a Make no maker is recognized from,
     // without a Make or a Model, and for a text in another case, part
     // of the text or more than it: none.
@@ -710,12 +741,18 @@ fn the_facts_need_the_maker_and_the_whole_model_text() {
         (Some("NIKON CORPORATION"), Some("NIKON D600 ")),
     ];
     for (make, model) in none {
-        assert_eq!(camera(make, model), None, "{make:?} {model:?}");
+        assert_eq!(camera(make, model), BodyFacts::NONE, "{make:?} {model:?}");
     }
     // A body with a name and no facts, and one with neither.
-    assert_eq!(camera(Some("NIKON CORPORATION"), Some("NIKON Z 9")), None);
-    assert_eq!(camera(Some("SONY"), Some("ILCE-7M2")), None);
-    assert_eq!(camera(Some("NIKON CORPORATION"), Some("NIKON D7200")), None);
+    assert_eq!(
+        camera(Some("NIKON CORPORATION"), Some("NIKON Z 9")),
+        BodyFacts::NONE
+    );
+    assert_eq!(camera(Some("SONY"), Some("ILCE-7M2")), BodyFacts::NONE);
+    assert_eq!(
+        camera(Some("NIKON CORPORATION"), Some("NIKON D7200")),
+        BodyFacts::NONE
+    );
 }
 
 #[test]
