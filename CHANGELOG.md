@@ -18,6 +18,10 @@ does. An entry that can break a caller opens with **Breaking:**.
   the image was done, so a preview read on another thread waited for all of it. Now
   they take the lock for each read. A decode takes up to 256 KiB more memory, for a
   cache of its own.
+- `CameraFile::read_raw_image` and `read_raw_frame` try a `seek` again when the
+  reader fails it with `Interrupted`
+  ([#458](https://github.com/kuolas/raw-files/issues/458)). They returned an `Io`
+  error. A `read` that fails so was already tried again.
 
 ## [0.14.0] - 2026-12-31
 
