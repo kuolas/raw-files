@@ -219,6 +219,10 @@ does. An entry that can break a caller opens with **Breaking:**.
       let copy = Metadata::default().with_focus_points(focus.into());
   }
   ```
+- **Breaking:** `HighIsoNoiseReduction::MediumHigh`, `High` and `Auto` cast to an
+  integer give 6, 7 and 8, where they gave 5, 6 and 7
+  ([#420](https://github.com/kuolas/raw-files/issues/420)). Canon's `Standard`
+  comes before them. The order of the steps stays, and so do their names.
 - The error of a file that is no camera file says that it starts as no TIFF, JPEG
   or CR3 file does. A movie or a picture built from boxes, such as an MP4, has an
   error text of its own. The kind of both is `UnknownFormat`, as before.
