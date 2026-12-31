@@ -310,9 +310,9 @@ through a re-export. A cell may leave out:
 | `src/datasets.rs` | `datasets`: the keys of the IIM datasets raw-files reads, the one that declares the character set and those of IPTC Core, one constant each, under the name IIM 4.2 gives it. | `iim` (for `IimKey`) |
 | `src/iptc_core.rs` | `IptcCore`, `CreatorContactInfo`, `LanguageAlternative` and its iterator: the IPTC Photo Metadata Standard's Core properties under the IPTC's names, from one source, each built through `with_…` methods. | `datetime` |
 | `src/namespaces.rs` | `namespaces`: the URIs of the XMP namespaces of the rating, the label, IPTC Core and the qualifiers `xml:lang` and `rdf:type`, one constant each, cited to its standard. | — |
-| `src/box_types.rs` | `box_types`: a constant for each type of box raw-files looks for, the standard's and Canon's, and for the 16-byte types of `uuid` boxes. | `file_box` |
+| `src/box_types.rs` | `box_types`: a constant for each type of box raw-files looks for: the standard's, Canon's, and the extended types, of 16 bytes. | `file_box` |
 | `src/format.rs` | `Format`: the camera file formats the library reads, NEF, ARW, JPEG, TIFF, DNG and CR3, with their names, extensions and whether each holds raw data. | — |
-| `src/file_box.rs` | `FileBox`, one box of a file built from boxes, with its place, its payload's and the boxes inside it; and `BoxType`, the four characters of its type. | — |
+| `src/file_box.rs` | `FileBox`, one box of a file built from boxes, with its place, its payload's and the boxes inside it; and `BoxType`, its type, of four characters or of 16 bytes. | — |
 
 ### The tests
 

@@ -48,7 +48,7 @@ pub(super) fn candidates<R: Read + Seek>(
     let thumbnail = canon_box(boxes).and_then(|canon| canon.child(canon::THMB));
     let preview = boxes
         .iter()
-        .find(|file_box| file_box.extended_type() == Some(extended::CANON_PREVIEW))
+        .find(|file_box| file_box.box_type() == extended::CANON_PREVIEW)
         .and_then(|holder| holder.child(canon::PRVW));
     let mut candidates = Vec::new();
     for (picture, length_at) in [

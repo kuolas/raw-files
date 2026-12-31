@@ -22,7 +22,7 @@ use crate::containers::photoshop;
 use crate::containers::tiff::{FieldType, First, Held, Ifd, Rule, Text, Tree, walk, walk_file};
 use crate::datetime::DateTime;
 use crate::entries::{Entries, Entry, Value};
-use crate::file_box::{self, FileBox};
+use crate::file_box::{self, BoxType, FileBox};
 use crate::formats::BRANDS;
 use crate::formats::dng::opcode_lists;
 use crate::formats::raw_decoder::lossless_jpeg::HighestCategory;
@@ -879,7 +879,7 @@ pub fn file_boxes(data: &[u8]) {
 /// - They come in the order of the file and do not overlap.
 /// - Each holds its payload.
 /// - They nest at most `depth` deep.
-/// - Only a `uuid` box has an extended type.
+/// - None has the type `uuid`, which stands for an extended one.
 ///
 /// # Panics
 ///
@@ -893,8 +893,7 @@ fn check_boxes(boxes: &[FileBox], start: u64, end: u64, depth: u32) {
         assert!(bytes.start + 8 <= payload.start && payload.start <= payload.end);
         assert_eq!(payload.end, bytes.end);
         let box_type = file_box.box_type();
-        let is_uuid = box_type.to_bytes() == *b"uuid";
-        assert_eq!(file_box.extended_type().is_some(), is_uuid);
+        assert_ne!(box_type, BoxType::Compact(*b"uuid"));
         let _ = (box_type.to_string(), format!("{box_type:?}"));
         check_boxes(
             file_box.children(),

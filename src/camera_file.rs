@@ -1001,10 +1001,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///     let file = CameraFile::open("IMG_0001.CR3")?;
     ///     let movie = file.boxes().iter().find(|found| found.box_type() == iso::MOOV);
     ///     let version = movie
-    ///         .and_then(|movie| {
-    ///             let mut inside = movie.children().iter();
-    ///             inside.find(|found| found.extended_type() == Some(extended::CANON))
-    ///         })
+    ///         .and_then(|movie| movie.child(extended::CANON))
     ///         .and_then(|canon_box| canon_box.child(canon::CNCV));
     ///     if let Some(version) = version {
     ///         println!("{}", String::from_utf8_lossy(&file.read_box(version)?));

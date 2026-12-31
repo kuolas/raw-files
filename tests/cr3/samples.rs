@@ -4,6 +4,12 @@
 //! directories. `every_cr3_sample_lists_the_boxes_it_holds` and
 //! `every_cr3_sample_gives_its_previews_and_its_entries` check them.
 
+use raw_files::BoxType;
+use raw_files::box_types::{extended, iso};
+
+const FREE: BoxType = BoxType::Compact(*b"free");
+const MDAT: BoxType = BoxType::Compact(*b"mdat");
+
 /// What one sample must give.
 pub(crate) struct Sample {
     pub(crate) file: &'static str,
@@ -12,7 +18,7 @@ pub(crate) struct Sample {
     /// How deep they nest, the file's own at depth 1.
     pub(crate) depth: usize,
     /// Those of the file itself: the type of each, and where it starts and ends.
-    pub(crate) of_file: &'static [(&'static [u8; 4], u64, u64)],
+    pub(crate) of_file: &'static [(BoxType, u64, u64)],
     /// Its previews, smallest first: where each starts and ends, its width and its
     /// height. A file whose pictures are HEVC has none.
     pub(crate) previews: &'static [(u64, u64, u32, u32)],
@@ -34,12 +40,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 106,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 36_560),
-            (b"uuid", 36_560, 102_120),
-            (b"uuid", 102_120, 491_632),
-            (b"free", 491_632, 492_016),
-            (b"mdat", 492_016, 5_273_174),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 36_560),
+            (extended::XMP, 36_560, 102_120),
+            (extended::CANON_PREVIEW, 102_120, 491_632),
+            (FREE, 491_632, 492_016),
+            (MDAT, 492_016, 5_273_174),
         ],
         previews: &[
             (18_288, 34_293, 160, 120),
@@ -56,12 +62,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 106,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 36_000),
-            (b"uuid", 36_000, 101_560),
-            (b"uuid", 101_560, 355_816),
-            (b"free", 355_816, 355_824),
-            (b"mdat", 355_824, 6_975_574),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 36_000),
+            (extended::XMP, 36_000, 101_560),
+            (extended::CANON_PREVIEW, 101_560, 355_816),
+            (FREE, 355_816, 355_824),
+            (MDAT, 355_824, 6_975_574),
         ],
         previews: &[
             (19_824, 33_736, 160, 120),
@@ -78,12 +84,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 106,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 49_152),
-            (b"uuid", 49_152, 114_712),
-            (b"uuid", 114_712, 539_680),
-            (b"free", 539_680, 540_144),
-            (b"mdat", 540_144, 7_065_300),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 49_152),
+            (extended::XMP, 49_152, 114_712),
+            (extended::CANON_PREVIEW, 114_712, 539_680),
+            (FREE, 539_680, 540_144),
+            (MDAT, 540_144, 7_065_300),
         ],
         previews: &[
             (27_504, 46_878, 160, 120),
@@ -100,12 +106,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 106,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 60_000),
-            (b"uuid", 60_000, 125_560),
-            (b"uuid", 125_560, 680_096),
-            (b"free", 680_096, 680_432),
-            (b"mdat", 680_432, 7_919_762),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 60_000),
+            (extended::XMP, 60_000, 125_560),
+            (extended::CANON_PREVIEW, 125_560, 680_096),
+            (FREE, 680_096, 680_432),
+            (MDAT, 680_432, 7_919_762),
         ],
         previews: &[
             (40_816, 57_736, 160, 120),
@@ -122,11 +128,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 102,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 32_976),
-            (b"uuid", 32_976, 98_536),
-            (b"uuid", 98_536, 412_583),
-            (b"mdat", 412_583, 7_997_663),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 32_976),
+            (extended::XMP, 32_976, 98_536),
+            (extended::CANON_PREVIEW, 98_536, 412_583),
+            (MDAT, 412_583, 7_997_663),
         ],
         previews: &[
             (13_720, 30_754, 160, 120),
@@ -143,12 +149,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 106,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 38_680),
-            (b"uuid", 38_680, 104_240),
-            (b"uuid", 104_240, 562_912),
-            (b"free", 562_912, 563_184),
-            (b"mdat", 563_184, 10_173_528),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 38_680),
+            (extended::XMP, 38_680, 104_240),
+            (extended::CANON_PREVIEW, 104_240, 562_912),
+            (FREE, 562_912, 563_184),
+            (MDAT, 563_184, 10_173_528),
         ],
         previews: &[
             (14_192, 36_415, 160, 120),
@@ -165,12 +171,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 106,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 28_816),
-            (b"uuid", 28_816, 94_376),
-            (b"uuid", 94_376, 301_728),
-            (b"free", 301_728, 302_064),
-            (b"mdat", 302_064, 11_423_648),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 28_816),
+            (extended::XMP, 28_816, 94_376),
+            (extended::CANON_PREVIEW, 94_376, 301_728),
+            (FREE, 301_728, 302_064),
+            (MDAT, 302_064, 11_423_648),
         ],
         previews: &[
             (15_216, 26_540, 160, 120),
@@ -187,12 +193,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 130,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 36_760),
-            (b"uuid", 36_760, 102_320),
-            (b"uuid", 102_320, 371_912),
-            (b"free", 371_912, 372_208),
-            (b"mdat", 372_208, 11_416_376),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 36_760),
+            (extended::XMP, 36_760, 102_320),
+            (extended::CANON_PREVIEW, 102_320, 371_912),
+            (FREE, 371_912, 372_208),
+            (MDAT, 372_208, 11_416_376),
         ],
         previews: &[
             (19_848, 33_876, 160, 120),
@@ -209,11 +215,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 105,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 27_072),
-            (b"uuid", 27_072, 92_632),
-            (b"uuid", 92_632, 435_275),
-            (b"mdat", 435_275, 14_070_011),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 27_072),
+            (extended::XMP, 27_072, 92_632),
+            (extended::CANON_PREVIEW, 92_632, 435_275),
+            (MDAT, 435_275, 14_070_011),
         ],
         previews: &[
             (9_488, 24_808, 160, 120),
@@ -230,11 +236,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 105,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 27_256),
-            (b"uuid", 27_256, 92_816),
-            (b"uuid", 92_816, 441_067),
-            (b"mdat", 441_067, 14_449_571),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 27_256),
+            (extended::XMP, 27_256, 92_816),
+            (extended::CANON_PREVIEW, 92_816, 441_067),
+            (MDAT, 441_067, 14_449_571),
         ],
         previews: &[
             (9_488, 24_990, 160, 120),
@@ -251,12 +257,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 122,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 90_112),
-            (b"uuid", 90_112, 155_672),
-            (b"uuid", 155_672, 941_064),
-            (b"free", 941_064, 941_552),
-            (b"mdat", 941_552, 14_606_994),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 90_112),
+            (extended::XMP, 90_112, 155_672),
+            (extended::CANON_PREVIEW, 155_672, 941_064),
+            (FREE, 941_064, 941_552),
+            (MDAT, 941_552, 14_606_994),
         ],
         previews: &[],
         orientation: 1,
@@ -269,11 +275,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 105,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 27_648),
-            (b"uuid", 27_648, 93_208),
-            (b"uuid", 93_208, 447_043),
-            (b"mdat", 447_043, 14_926_795),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 27_648),
+            (extended::XMP, 27_648, 93_208),
+            (extended::CANON_PREVIEW, 93_208, 447_043),
+            (MDAT, 447_043, 14_926_795),
         ],
         previews: &[
             (9_488, 25_383, 160, 120),
@@ -290,12 +296,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 106,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 36_392),
-            (b"uuid", 36_392, 101_952),
-            (b"uuid", 101_952, 422_808),
-            (b"free", 422_808, 422_896),
-            (b"mdat", 422_896, 9_815_638),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 36_392),
+            (extended::XMP, 36_392, 101_952),
+            (extended::CANON_PREVIEW, 101_952, 422_808),
+            (FREE, 422_808, 422_896),
+            (MDAT, 422_896, 9_815_638),
         ],
         previews: &[
             (18_288, 34_127, 160, 120),
@@ -312,12 +318,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 106,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 35_976),
-            (b"uuid", 35_976, 101_536),
-            (b"uuid", 101_536, 653_512),
-            (b"free", 653_512, 653_808),
-            (b"mdat", 653_808, 21_818_220),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 35_976),
+            (extended::XMP, 35_976, 101_536),
+            (extended::CANON_PREVIEW, 101_536, 653_512),
+            (FREE, 653_512, 653_808),
+            (MDAT, 653_808, 21_818_220),
         ],
         previews: &[
             (16_752, 33_712, 160, 120),
@@ -334,11 +340,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 102,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 30_184),
-            (b"uuid", 30_184, 95_744),
-            (b"uuid", 95_744, 410_254),
-            (b"mdat", 410_254, 27_575_430),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 30_184),
+            (extended::XMP, 30_184, 95_744),
+            (extended::CANON_PREVIEW, 95_744, 410_254),
+            (MDAT, 410_254, 27_575_430),
         ],
         previews: &[
             (8_760, 27_966, 160, 120),
@@ -355,12 +361,12 @@ pub(crate) const SAMPLES: &[Sample] = &[
         count: 106,
         depth: 9,
         of_file: &[
-            (b"ftyp", 0, 24),
-            (b"moov", 24, 33_832),
-            (b"uuid", 33_832, 99_392),
-            (b"uuid", 99_392, 384_552),
-            (b"free", 384_552, 385_008),
-            (b"mdat", 385_008, 30_161_242),
+            (iso::FTYP, 0, 24),
+            (iso::MOOV, 24, 33_832),
+            (extended::XMP, 33_832, 99_392),
+            (extended::CANON_PREVIEW, 99_392, 384_552),
+            (FREE, 384_552, 385_008),
+            (MDAT, 385_008, 30_161_242),
         ],
         previews: &[
             (17_264, 31_561, 160, 120),

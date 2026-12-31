@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 18, 2026-12-29
+- Revision: 19, 2026-12-31
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
   walk's cap #144; pixels as previews #302; changed defaults #308; the
@@ -107,23 +107,30 @@ file or a picture file, a JPEG or a TIFF picture
   Which boxes are listed is
   [ADR023](adr023-every-entry-a-file-records.md)'s decision.
 - **A `FileBox` says what a box is and where it lies.** It gives:
-  - its type, and the 16 bytes more that name a `uuid` box;
+  - its type;
   - its range in the file;
-  - the range of its payload, which is every byte after the size, the type and
-    those 16 bytes. In some boxes the payload starts with a version and flags,
-    which nothing before it shows.
+  - the range of its payload, which is every byte after the size and the type. In
+    some boxes the payload starts with a version and flags, which nothing before
+    it shows.
 
   A `FileBox` owns its children, so it is `Clone` and not `Copy`. Only a file
   gives one, as it does a `Preview`.
 - **`CameraFile::read_box` reads a box's payload**, as `read_preview` reads a
   preview. A program with the file in memory slices it by the payload's range.
-- **A box's type is a `BoxType`**, the standard's own word. It is built from
-  four bytes and gives them back, and `Display` writes them as text: `moov`.
+- **A box's type is a `BoxType`**, the standard's own word. It is an enum of the
+  standard's two forms: `Compact`, four characters, and `Extended`, the 16 bytes
+  that a company chose for a box of its own.
+  - One value says what a box is, so one lookup finds a box of either form.
+  - In a file, the four characters `uuid` say that an extended type follows. They
+    are the type of no box.
+  - `Display` writes a compact type as text, `moov`, and an extended one as a
+    UUID.
+  - The enum is not `#[non_exhaustive]`, since the standard has no third form.
 - **The public module `box_types` has a constant for each type raw-files
-  reads.** It holds the standard's types, Canon's, and the 16-byte types of
-  the `uuid` boxes. A maker's tags have no constants, since their names come
+  reads.** It holds the standard's types, Canon's, and the extended ones. A
+  maker's tags have no constants, since their names come
   from other readers ([ADR023](adr023-every-entry-a-file-records.md)). A box's
-  type is its own name, as the file writes it.
+  type of four characters is its own name, as the file writes it.
 - No third-party types in the public API. Conversions to other crates' types
   can come later behind optional features.
 - A preview is bytes the file holds, exactly as stored, never bytes
@@ -287,6 +294,11 @@ Rejected:
   the first. The second leaves out that the value has a place and children.
 - **`FourCc`** in place of `BoxType`. It is the usual name in other crates, but
   it is shortened, and says how the value is stored rather than what it is.
+- **An extended type as a value of its own**, beside a `BoxType` of four
+  characters. No lookup by `BoxType` could find such a box, and the walk of the
+  boxes needed both in one value itself.
+- **A `BoxType` with private bytes**, and a constructor for each form. Its getters
+  would stand in for the two variants.
 - **No constants for the types of boxes**, since four letters read as they are
   written. A slip in one of them would compile and find nothing.
 - **`Limits::max_value_bytes` as the cap of `read_box`.** Its default is 1 MiB,

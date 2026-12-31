@@ -4,8 +4,8 @@
 //! raw-files reads them.
 //!
 //! ISO/IEC 14496-12 defines the boxes. MP4 and HEIF files are built from them,
-//! and so is Canon's CR3. A box has a size, a type of four characters and a
-//! payload, and the payload of some boxes is more boxes.
+//! and so is Canon's CR3. A box has a size, a type and a payload, and the
+//! payload of some boxes is more boxes.
 //!
 //! - [`walk`] reads the boxes of a file whose first box is `ftyp`. That box
 //!   names the kind of file by a *brand*, four characters too.
@@ -40,7 +40,10 @@ const SHORT_HEADER: u64 = 8;
 /// The bytes of a box's size in its 64-bit form, which follows the type.
 const LONG_SIZE: u64 = 8;
 
-/// The bytes that say which box a `uuid` box is.
+/// The four characters that say that an extended type follows the size.
+const UUID: [u8; 4] = *b"uuid";
+
+/// The bytes of an extended type.
 const EXTENDED_TYPE: u64 = 16;
 
 /// A kind of file built from boxes that a format reads.
@@ -54,7 +57,7 @@ pub(crate) struct Brand {
 /// A type of box that holds boxes.
 pub(crate) struct Holder {
     /// The type of the box.
-    pub kind: Kind,
+    pub box_type: BoxType,
     /// The versions of the box that hold boxes. `None` for a box with no
     /// version. A box of any other version has no children: the standard says
     /// to skip one that a reader does not know.
@@ -63,29 +66,11 @@ pub(crate) struct Holder {
     pub before: u64,
 }
 
-/// How a [`Holder`] names a type of box.
-#[derive(PartialEq, Eq)]
-pub(crate) enum Kind {
-    /// By its four characters.
-    Compact(BoxType),
-    /// A `uuid` box, by its 16 bytes.
-    Extended([u8; 16]),
-}
-
 impl Holder {
     /// A box whose payload is boxes from its first byte.
     pub(crate) const fn of(box_type: BoxType) -> Self {
         Self {
-            kind: Kind::Compact(box_type),
-            versions: None,
-            before: 0,
-        }
-    }
-
-    /// A `uuid` box whose payload is boxes from its first byte.
-    pub(crate) const fn of_extended(extended_type: [u8; 16]) -> Self {
-        Self {
-            kind: Kind::Extended(extended_type),
+            box_type,
             versions: None,
             before: 0,
         }
@@ -101,14 +86,6 @@ impl Holder {
     pub(crate) const fn in_versions(mut self, versions: &'static [u8]) -> Self {
         self.versions = Some(versions);
         self
-    }
-
-    /// Whether `file_box` is of this type.
-    fn is_type_of(&self, file_box: &FileBox) -> bool {
-        match self.kind {
-            Kind::Compact(box_type) => file_box.box_type() == box_type,
-            Kind::Extended(extended_type) => file_box.extended_type() == Some(extended_type),
-        }
     }
 }
 
@@ -160,7 +137,7 @@ pub(crate) fn walk<R: Read + Seek>(
     brands: &[Brand],
     limits: &Limits,
 ) -> Result<Option<Boxes>> {
-    if src.len() < SHORT_HEADER || type_at(src, 4)? != iso::FTYP {
+    if src.len() < SHORT_HEADER || BoxType::Compact(characters_at(src, 4)?) != iso::FTYP {
         return Ok(None);
     }
     let brand = major_brand(src)?;
@@ -187,7 +164,7 @@ fn major_brand<R: Read + Seek>(src: &mut Source<R>) -> Result<Option<[u8; 4]>> {
     if within(payload.start, 4, payload.end).is_none() {
         return Ok(None);
     }
-    Ok(Some(type_at(src, payload.start)?.to_bytes()))
+    Ok(Some(characters_at(src, payload.start)?))
 }
 
 /// A place whose boxes are being read: the file, or a box that holds boxes.
@@ -279,7 +256,7 @@ fn first_child<R: Read + Seek>(
     holders: &[Holder],
 ) -> Result<Option<u64>> {
     let mut known = STANDARD_HOLDERS.iter().chain(holders);
-    let Some(holder) = known.find(|holder| holder.is_type_of(file_box)) else {
+    let Some(holder) = known.find(|holder| holder.box_type == file_box.box_type()) else {
         return Ok(None);
     };
     let payload = file_box.payload_range();
@@ -313,7 +290,7 @@ fn next_box<R: Read + Seek>(
     let Some(mut payload) = within(start, SHORT_HEADER, end) else {
         return Ok(None);
     };
-    let box_type = type_at(src, start + 4)?;
+    let characters = characters_at(src, start + 4)?;
     let size = match src.u32_at(start, ByteOrder::Big)? {
         0 if of_file => end - start,
         1 => {
@@ -326,8 +303,8 @@ fn next_box<R: Read + Seek>(
         }
         size => u64::from(size),
     };
-    let mut extended_type = None;
-    if box_type == iso::UUID {
+    let mut box_type = BoxType::Compact(characters);
+    if characters == UUID {
         let at = payload;
         match within(at, EXTENDED_TYPE, end) {
             Some(after) => payload = after,
@@ -335,11 +312,11 @@ fn next_box<R: Read + Seek>(
         }
         let mut bytes = [0; 16];
         bytes.copy_from_slice(&src.bytes(at, EXTENDED_TYPE)?);
-        extended_type = Some(bytes);
+        box_type = BoxType::Extended(bytes);
     }
     Ok(within(start, size, end)
         .filter(|&box_end| payload <= box_end)
-        .map(|box_end| FileBox::new(box_type, extended_type, start..box_end, payload)))
+        .map(|box_end| FileBox::new(box_type, start..box_end, payload)))
 }
 
 /// The four characters at `offset` in `src`.
@@ -347,9 +324,8 @@ fn next_box<R: Read + Seek>(
 /// # Errors
 ///
 /// As for [`Source::u32_at`].
-fn type_at<R: Read + Seek>(src: &mut Source<R>, offset: u64) -> Result<BoxType> {
-    let characters = src.u32_at(offset, ByteOrder::Big)?;
-    Ok(BoxType::new(characters.to_be_bytes()))
+fn characters_at<R: Read + Seek>(src: &mut Source<R>, offset: u64) -> Result<[u8; 4]> {
+    Ok(src.u32_at(offset, ByteOrder::Big)?.to_be_bytes())
 }
 
 #[cfg(test)]

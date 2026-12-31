@@ -86,7 +86,7 @@ fn expected(thumbnail: &str, picture: &str, preview: &str) -> Vec<String> {
     let text = format!(
         "ftyp
 moov
-  uuid
+  85c0b687-820f-11e0-8111-f4ce462b6a48
     CNCV
     CCTP
       CCDT
@@ -101,8 +101,8 @@ moov
     {thumbnail}
   mvhd
 {}
-uuid
-uuid
+be7acfcb-97a9-42e8-9c71-999491e3afac
+eaf42b5e-1c98-4b88-b9fb-b7dc406e4d16
   {preview}
 mdat",
         tracks.join("\n")
@@ -755,15 +755,14 @@ fn a_box_is_found_by_its_type_and_read() {
         boxes.find(|found| found.box_type() == box_type).unwrap()
     };
     let canon_box = of_file(iso::MOOV)
-        .child(iso::UUID)
-        .filter(|found| found.extended_type() == Some(extended::CANON))
+        .child(extended::CANON)
         .expect("Canon's box");
     let version = canon_box.child(canon::CNCV).unwrap();
     assert_eq!(opened.read_box(version).unwrap(), VERSION);
 
     // `mdat` has its size in 64 bits, which its payload leaves out.
     let data_bytes = [stub(FULL_SIZE), timed()].concat();
-    let data = of_file(BoxType::new(*b"mdat"));
+    let data = of_file(BoxType::Compact(*b"mdat"));
     assert_eq!(opened.read_box(data).unwrap(), data_bytes);
     let (whole, payload) = (data.byte_range(), data.payload_range());
     assert_eq!(payload.start - whole.start, 16);
@@ -912,15 +911,10 @@ fn every_cr3_sample_lists_the_boxes_it_holds() {
                     (found.box_type(), bytes.start, bytes.end)
                 })
                 .collect();
-            let listed: Vec<_> = expected
-                .of_file
-                .iter()
-                .map(|&(kind, start, end)| (BoxType::new(*kind), start, end))
-                .collect();
-            assert_eq!(of_file, listed);
+            assert_eq!(of_file, expected.of_file);
             for found in opened.boxes() {
                 let read = opened.read_box(found);
-                let is_data = found.box_type() == BoxType::new(*b"mdat");
+                let is_data = found.box_type() == BoxType::Compact(*b"mdat");
                 assert_eq!(read.is_err(), is_data, "{}", found.box_type());
             }
         },

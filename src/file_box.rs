@@ -2,7 +2,7 @@
 
 //! The boxes of a file built from boxes, as a Canon CR3 is: [`FileBox`], one
 //! box with its place in the file and the boxes inside it, and [`BoxType`],
-//! the four characters that say what a box is.
+//! which says what a box is.
 
 use std::fmt;
 use std::mem;
@@ -11,9 +11,8 @@ use std::ops::Range;
 /// One box of a file built from boxes, as a Canon CR3 is.
 ///
 /// MP4 and HEIF files are built from boxes too, which ISO/IEC 14496-12
-/// defines. A box has a size, a type of four characters and a payload. The
-/// payload of some boxes is more boxes, which [`children`](Self::children)
-/// gives.
+/// defines. A box has a size, a type and a payload. The payload of some boxes
+/// is more boxes, which [`children`](Self::children) gives.
 ///
 /// [`CameraFile::boxes`](crate::CameraFile::boxes) lists the boxes of a file,
 /// and [`CameraFile::read_box`](crate::CameraFile::read_box) reads the payload
@@ -45,7 +44,6 @@ use std::ops::Range;
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FileBox {
     box_type: BoxType,
-    extended_type: Option<[u8; 16]>,
     start: u64,
     payload_start: u64,
     end: u64,
@@ -53,22 +51,15 @@ pub struct FileBox {
 }
 
 impl FileBox {
-    /// The box of type `box_type`, and of `extended_type` when it is a `uuid`
-    /// box, that lies at `bytes` in the file and whose payload starts at
-    /// `payload_start`. It holds no boxes until
+    /// The box of type `box_type` that lies at `bytes` in the file and whose
+    /// payload starts at `payload_start`. It holds no boxes until
     /// [`set_children`](Self::set_children) gives it some.
     ///
     /// The payload starts inside `bytes` or at its end, which the box walk
     /// checks.
-    pub(crate) fn new(
-        box_type: BoxType,
-        extended_type: Option<[u8; 16]>,
-        bytes: Range<u64>,
-        payload_start: u64,
-    ) -> Self {
+    pub(crate) fn new(box_type: BoxType, bytes: Range<u64>, payload_start: u64) -> Self {
         Self {
             box_type,
-            extended_type,
             start: bytes.start,
             payload_start,
             end: bytes.end,
@@ -81,23 +72,11 @@ impl FileBox {
         self.children = children;
     }
 
-    /// The four characters that say what the box is, such as `moov`.
-    ///
-    /// The type `uuid` says only that a company defined the box:
-    /// [`extended_type`](Self::extended_type) says which box it is.
+    /// What the box is: four characters, such as `moov`, or the 16 bytes of a box
+    /// that a company defined.
     #[must_use]
     pub fn box_type(&self) -> BoxType {
         self.box_type
-    }
-
-    /// The 16 bytes that say which box a `uuid` box is. `None` for a box of any
-    /// other type.
-    ///
-    /// [`box_types::extended`](crate::box_types::extended) names those that
-    /// raw-files reads.
-    #[must_use]
-    pub fn extended_type(&self) -> Option<[u8; 16]> {
-        self.extended_type
     }
 
     /// Where the whole box lies in the file, its size and its type included.
@@ -107,8 +86,8 @@ impl FileBox {
     }
 
     /// Where the payload of the box lies in the file: every byte after its
-    /// size, its type and, in a `uuid` box, its
-    /// [`extended_type`](Self::extended_type).
+    /// size and its type. An [`Extended`](BoxType::Extended) type takes 20 bytes
+    /// there, the four of `uuid` and its own 16.
     ///
     /// Many boxes start their payload with a version and flags, four bytes that
     /// are part of this range. The standard has a narrower payload for such a
@@ -148,9 +127,6 @@ impl FileBox {
 
     /// The first box of type `box_type` among the [`children`](Self::children).
     ///
-    /// Two `uuid` boxes have one `BoxType`, so a program finds one of them by
-    /// its [`extended_type`](Self::extended_type).
-    ///
     /// # Examples
     ///
     /// Find the box where a CR3 file keeps the version text of its format:
@@ -163,10 +139,7 @@ impl FileBox {
     ///     let file = CameraFile::open("IMG_0001.CR3")?;
     ///     let movie = file.boxes().iter().find(|found| found.box_type() == iso::MOOV);
     ///     let version = movie
-    ///         .and_then(|movie| {
-    ///             let mut inside = movie.children().iter();
-    ///             inside.find(|found| found.extended_type() == Some(extended::CANON))
-    ///         })
+    ///         .and_then(|movie| movie.child(extended::CANON))
     ///         .and_then(|canon_box| canon_box.child(canon::CNCV));
     ///     if let Some(version) = version {
     ///         let text = file.read_box(version)?;
@@ -209,12 +182,19 @@ pub(crate) fn count(boxes: &[FileBox]) -> usize {
     counted
 }
 
-/// The type of a box: the four characters that say what it is, such as
-/// `moov`.
+/// The type of a box, which says what the box is: four characters, such as
+/// `moov`, or the 16 bytes of a box that a company defined.
 ///
-/// It prints as those characters. The standard has them from the space to the
-/// tilde of ASCII. Any other byte, and the backslash, prints as `\x` and two
-/// digits, such as `\xA9`.
+/// The standard has these two forms and no other, so a `match` needs no
+/// wildcard arm.
+///
+/// - A [`Compact`](Self::Compact) type prints as its characters. The standard has
+///   them from the space to the tilde of ASCII. Any other byte, and the
+///   backslash, prints as `\x` and two digits, such as `\xA9`.
+/// - An [`Extended`](Self::Extended) type prints as a UUID does, such as
+///   `85c0b687-820f-11e0-8111-f4ce462b6a48`.
+///
+/// Types are ordered by their bytes, the compact ones first.
 ///
 /// [`box_types`](crate::box_types) has a constant for each type that raw-files
 /// reads.
@@ -224,46 +204,62 @@ pub(crate) fn count(boxes: &[FileBox]) -> usize {
 /// ```
 /// use raw_files::{BoxType, box_types};
 ///
-/// let movie = BoxType::new(*b"moov");
+/// let movie = BoxType::Compact(*b"moov");
 /// assert_eq!(movie, box_types::iso::MOOV);
 /// assert_eq!(movie.to_string(), "moov");
-/// assert_eq!(movie.to_bytes(), [0x6D, 0x6F, 0x6F, 0x76]);
+///
+/// let canon = box_types::extended::CANON;
+/// assert!(matches!(canon, BoxType::Extended(_)));
+/// assert_eq!(canon.to_string(), "85c0b687-820f-11e0-8111-f4ce462b6a48");
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct BoxType([u8; 4]);
-
-impl BoxType {
-    /// The type whose four characters are `bytes`, in the order of the file.
-    #[must_use]
-    pub const fn new(bytes: [u8; 4]) -> Self {
-        Self(bytes)
-    }
-
-    /// The four characters, in the order of the file.
-    #[must_use]
-    pub const fn to_bytes(self) -> [u8; 4] {
-        self.0
-    }
+pub enum BoxType {
+    /// Four characters, in the order of the file. The boxes of the standard have
+    /// such a type, and so do most of Canon's.
+    ///
+    /// No box has the type `uuid`. In a file those four characters say that an
+    /// [`Extended`](Self::Extended) type follows.
+    Compact([u8; 4]),
+    /// The 16 bytes, a UUID, that a company chose for a box of its own, in the
+    /// order of the file.
+    Extended([u8; 16]),
 }
 
 impl fmt::Display for BoxType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for byte in self.0 {
-            match byte {
-                b'\\' => f.write_str("\\x5C")?,
-                0x20..=0x7E => write!(f, "{}", char::from(byte))?,
-                _ => write!(f, "\\x{byte:02X}")?,
+        match self {
+            BoxType::Compact(characters) => {
+                for &byte in characters {
+                    match byte {
+                        b'\\' => f.write_str("\\x5C")?,
+                        0x20..=0x7E => write!(f, "{}", char::from(byte))?,
+                        _ => write!(f, "\\x{byte:02X}")?,
+                    }
+                }
+            }
+            BoxType::Extended(bytes) => {
+                for (at, byte) in bytes.iter().enumerate() {
+                    if matches!(at, 4 | 6 | 8 | 10) {
+                        f.write_str("-")?;
+                    }
+                    write!(f, "{byte:02x}")?;
+                }
             }
         }
         Ok(())
     }
 }
 
-/// Shows the characters as text, such as `BoxType("moov")`.
+/// Shows the variant with its bytes as `Display` writes them, such as
+/// `Compact("moov")`.
 impl fmt::Debug for BoxType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let form = match self {
+            BoxType::Compact(_) => "Compact",
+            BoxType::Extended(_) => "Extended",
+        };
         let text = self.to_string().replace('"', "\\\"");
-        write!(f, "BoxType(\"{text}\")")
+        write!(f, "{form}(\"{text}\")")
     }
 }
 
