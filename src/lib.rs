@@ -71,8 +71,8 @@
 //! | The size of the raw data | [`Metadata::raw_size`] | [`Size`] |
 //! | The size of the visible image | [`Metadata::image_size`] | [`Size`] |
 //! | The part of it that the camera's aspect ratio keeps | [`Metadata::aspect_crop`] | [`Rectangle`] |
-//! | Where the camera focused | [`Metadata::focus`] | [`Focus`] |
-//! | The autofocus points it used | [`Metadata::focus_points`] | [`FocusPoints`] |
+//! | Where the camera focused: every point it used | [`Metadata::focus_points`] | [`FocusPoints`] of [`FocusPoint`] |
+//! | The primary one of them, where the file names one | [`FocusPoints::primary_focus`] | [`Focus`] |
 //! | The layout of the body's autofocus points | [`Metadata::focus_layout`] | [`FocusLayout`] |
 //! | That layout placed on the picture | [`Metadata::placed_focus_layout`] | [`PlacedFocusLayout`] |
 //!
@@ -278,30 +278,37 @@
 //! ```
 //!
 //! Find where the camera focused on the largest preview, shown upright.
-//! That is the window in which to measure how sharp the picture is. A file
-//! that records no focus point gives `None`, and a point recorded without
-//! its area has no [`Focus::size`]:
+//! That is where to measure how sharp the picture is. A file can record several
+//! points and name none of them the primary, as most Canon files with several areas
+//! in focus do. So the example takes the primary where there is one, and else every
+//! point. A point recorded without its area has no [`FocusPoint::size`]:
 //!
 //! ```no_run
 //! use raw_files::CameraFile;
 //!
 //! # fn main() -> raw_files::Result<()> {
 //! let file = CameraFile::open("photo.nef")?;
-//! // The camera measures the point in its own frame; scale it to the
-//! // preview, then turn it as a viewer turns the preview upright.
+//! // The camera measures the points in its own frame; scale them to the
+//! // preview, then turn them as a viewer turns the preview upright.
 //! let upright = file
 //!     .largest_preview()
-//!     .zip(file.metadata().focus())
-//!     .and_then(|(preview, focus)| {
-//!         let on_preview = focus.scaled_to(preview.size()).ok()?;
+//!     .zip(file.metadata().focus_points())
+//!     .and_then(|(preview, points)| {
+//!         let on_preview = points.scaled_to(preview.size()).ok()?;
 //!         Some(on_preview.turned_by(preview.orientation()))
 //!     });
 //! match upright {
-//!     Some(focus) => {
-//!         let (center, frame) = (focus.center(), focus.frame());
-//!         println!("focused at {center} on the upright {frame} preview");
-//!         if let Some(size) = focus.size() {
-//!             println!("measure sharpness in the {size} area around it");
+//!     Some(points) => {
+//!         println!("on the upright {} preview:", points.frame());
+//!         let chosen = match points.primary() {
+//!             Some(primary) => vec![primary],
+//!             None => points.points().to_vec(),
+//!         };
+//!         for point in chosen {
+//!             println!("focused at {}", point.center());
+//!             if let Some(size) = point.size() {
+//!                 println!("measure sharpness in the {size} area around it");
+//!             }
 //!         }
 //!     }
 //!     None => println!("no focus point to show"),
@@ -324,7 +331,7 @@
 //!
 //! # fn main() -> Result<(), raw_files::ValueError> {
 //!
-//! /// A caption for the point the camera focused on, if the file names one.
+//! /// A caption for the primary point, if the file names one.
 //! fn caption(metadata: &Metadata) -> Option<String> {
 //!     let points = metadata.focus_points()?;
 //!     let primary = points.primary()?;
@@ -341,7 +348,7 @@
 //! // A Nikon Z 9 records the position it focused at.
 //! let frame = Size { width: 8256, height: 5504 };
 //! let recorded = Focus::new(frame, Point { x: 4905, y: 2461 }, FocusOrigin::Recorded)?;
-//! let z9 = Metadata::default().with_focus(recorded);
+//! let z9 = Metadata::default().with_focus_points(FocusPoints::from(recorded));
 //! assert_eq!(caption(&z9).as_deref(), Some("Recorded: at (4905, 2461)"));
 //!
 //! // A Nikon D600 shot through the viewfinder names point 38, which

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
+use crate::FocusPoints;
 use crate::containers::tiff::tags::{
     BITS_PER_SAMPLE, CONTRAST, CUSTOM_RENDERED, DNG_PRIVATE_DATA, DNG_VERSION, GAIN_CONTROL, MAKE,
     MAKER_NOTE, NEW_SUBFILE_TYPE, SATURATION, SCENE_CAPTURE_TYPE, SHARPNESS, STRIP_BYTE_COUNTS,
@@ -231,7 +232,10 @@ fn parsed_focus(prefix: &[u8]) -> Option<Focus> {
     });
     assert!(claims(&mut src, &tree).unwrap());
     let parsed = parse(&mut src, &tree, &Limits::default()).unwrap();
-    parsed.metadata.focus()
+    parsed
+        .metadata
+        .focus_points()
+        .and_then(FocusPoints::primary_focus)
 }
 
 #[test]
@@ -261,7 +265,7 @@ fn a_file_without_a_makernote_gives_no_focus_point() {
         builder.undefined(exif, 0x9000, b"0232");
     });
     let parsed = parse(&mut src, &tree, &Limits::default()).unwrap();
-    assert_eq!(parsed.metadata.focus(), None);
+    assert_eq!(parsed.metadata.focus_points(), None);
 }
 
 #[test]

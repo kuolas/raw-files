@@ -82,9 +82,9 @@ does. An entry that can break a caller opens with **Breaking:**.
     - the picture's place in a burst, on some compacts;
     - its roll and its pitch, on the EOS R5 Mark II, R6 Mark III and R50 V;
   - where the camera focused, as `Metadata::focus_points`: every area in focus, with its
-    size. `Metadata::focus` gives the one area in focus, or the primary one that a compact
-    camera names. Where another camera has several, the list has no primary, and
-    `Metadata::focus` gives none. Before, every list that a file gave had a primary.
+    size. The primary is the one area in focus, or the one that a compact camera names.
+    Where another camera has several, the list has no primary. Before, every list that a
+    file gave had one.
 - `Camera::model` names Canon's bodies, from 169 Model texts, such as
   `EOS R6 Mark II` from `Canon EOS R6m2`
   ([#420](https://github.com/kuolas/raw-files/issues/420)). `Camera::display_name` then
@@ -202,6 +202,22 @@ does. An entry that can break a caller opens with **Breaking:**.
   // Now
   settings.long_exposure_noise_reduction() == Some(LongExposureNoiseReduction::On);
   settings.with_long_exposure_noise_reduction(LongExposureNoiseReduction::On);
+  ```
+- **Breaking:** `Metadata::focus` and `Metadata::with_focus` are gone, and
+  `FocusPoints::primary_focus` gives the primary point as a `Focus`
+  ([#420](https://github.com/kuolas/raw-files/issues/420)). The list of a Canon file can
+  have several points and no primary. `Metadata::focus` was then `None`, as for a file with
+  no focus point. A `Focus` converts into a list of one point with `From`:
+
+  ```rust
+  // 0.13.0
+  if let Some(focus) = metadata.focus() {
+      let copy = Metadata::default().with_focus(focus);
+  }
+  // Now
+  if let Some(focus) = metadata.focus_points().and_then(FocusPoints::primary_focus) {
+      let copy = Metadata::default().with_focus_points(focus.into());
+  }
   ```
 - The error of a file that is no camera file says that it starts as no TIFF, JPEG
   or CR3 file does. A movie or a picture built from boxes, such as an MP4, has an

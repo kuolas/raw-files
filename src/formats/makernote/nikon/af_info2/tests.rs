@@ -31,7 +31,9 @@ const MADE_UP_0101: Recorded = Recorded {
 /// The focus of a file in byte order `order` whose MakerNote holds what
 /// `tags` adds to its MakerNote IFD.
 fn focus_of(order: Order, tags: impl FnOnce(&mut TiffBuilder, IfdId)) -> Option<Focus> {
-    makernote_metadata(order, tags).focus()
+    makernote_metadata(order, tags)
+        .focus_points()
+        .and_then(FocusPoints::primary_focus)
 }
 
 /// The focus of a file in byte order `order` whose MakerNote holds the
@@ -236,7 +238,11 @@ fn an_af_info2_in_the_other_byte_order_from_the_files_is_read() {
         })
         .0;
         let metadata = exif_metadata(file, &block, |_, _| {});
-        assert_eq!(metadata.focus(), Some(expected(Z9, Some(true))), "{file:?}");
+        assert_eq!(
+            metadata.focus_points().and_then(FocusPoints::primary_focus),
+            Some(expected(Z9, Some(true))),
+            "{file:?}"
+        );
     }
 }
 
@@ -307,12 +313,14 @@ fn an_af_info2_past_the_block_is_not_read() {
         // Declared one byte short: the value's last byte lies in the
         // file, after the block.
         let file = exif_file(order, &block, whole(&block) - 1, |_, _| {});
-        assert_eq!(metadata_of(file).focus(), None, "{order:?}");
+        assert_eq!(metadata_of(file).focus_points(), None, "{order:?}");
 
         // The control: declared whole, the same bytes are used.
         let file = exif_file(order, &block, whole(&block), |_, _| {});
         assert_eq!(
-            metadata_of(file).focus(),
+            metadata_of(file)
+                .focus_points()
+                .and_then(FocusPoints::primary_focus),
             Some(expected(Z9, Some(true))),
             "{order:?}"
         );
@@ -329,7 +337,7 @@ fn an_af_info2_of_another_type_is_not_read() {
         });
         let block = retyped(order, block, entry, BYTE, 80);
         let metadata = exif_metadata(order, &block, |_, _| {});
-        assert_eq!(metadata.focus(), None, "{order:?}");
+        assert_eq!(metadata.focus_points(), None, "{order:?}");
     }
 }
 
@@ -393,7 +401,7 @@ fn a_focus_mode_of_another_type_is_not_read() {
         let block = retyped(order, block, entry, UNDEFINED, 7);
         let metadata = exif_metadata(order, &block, |_, _| {});
         assert_eq!(
-            metadata.focus(),
+            metadata.focus_points().and_then(FocusPoints::primary_focus),
             Some(expected(Z9, Some(true))),
             "{order:?}"
         );
@@ -878,7 +886,11 @@ fn a_record_of_a_position_keeps_the_recorded_path_whatever_it_names() {
         let value = naming(af_info2(order, "0100", live_view), 3, 38, &[37]);
         let metadata = shot(order, "NIKON D600", &value, Some(D600_FX));
         let focus = Some(expected(live_view, Some(true)));
-        assert_eq!(metadata.focus(), focus, "{order:?}");
+        assert_eq!(
+            metadata.focus_points().and_then(FocusPoints::primary_focus),
+            focus,
+            "{order:?}"
+        );
         assert_eq!(
             metadata.focus_points(),
             focus.map(FocusPoints::from).as_ref(),

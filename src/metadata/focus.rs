@@ -5,21 +5,21 @@
 //! A viewer can mark on a preview the place where the camera focused. The
 //! camera records it as the center of the focus area, the area's size when
 //! it records one, the frame the two are measured in, which has the
-//! previews' framing, and, when the file says, whether focus was confirmed.
+//! picture's framing, and, when the file says, whether focus was confirmed.
 //! [`Focus`] holds them, with where the point came from, a
 //! [`FocusOrigin`], and a caller's tests build one through its checked
 //! constructors.
 //!
-//! The camera may use several autofocus points for one picture, one of
-//! them the primary. [`FocusPoints`] holds them all, each a
+//! The camera may use several autofocus points for one picture, and may name
+//! one of them the primary. [`FocusPoints`] holds them all, each a
 //! [`FocusPoint`], in one frame, with the primary marked and where they
 //! came from. The AF-area mode the camera was set to is a camera setting,
 //! [`CameraSettings::focus_area_mode`](crate::CameraSettings::focus_area_mode).
 //!
-//! [`Metadata::focus`](crate::Metadata::focus) gives the focus point of a
-//! file, if it records one,
-//! [`Metadata::focus_points`](crate::Metadata::focus_points) the points
-//! it used, and [`Metadata::focus_layout`](crate::Metadata::focus_layout)
+//! [`Metadata::focus_points`](crate::Metadata::focus_points) gives the points a
+//! file records, if any, and
+//! [`FocusPoints::primary_focus`] the primary alone, as a [`Focus`].
+//! [`Metadata::focus_layout`](crate::Metadata::focus_layout) gives
 //! every point of the body, a [`FocusLayout`] of [`FocusLayoutPoint`]s,
 //! where raw-files has its table of them.
 
@@ -68,8 +68,10 @@ use crate::value_error::ValueError;
 /// inside the frame. [`top_left`](Self::top_left) gives the corner so
 /// placed.
 ///
-/// The frame has the framing of the previews, at whatever scale the file
-/// records. To place the focus on a preview, scale x and the width by the
+/// The frame has the framing of the picture, at whatever scale the file
+/// records. A preview of the picture's shape has it too. A thumbnail may not:
+/// most CR3 files have one of 160 × 120, with black bars above and below a 3:2
+/// picture. To place the focus on a preview, scale x and the width by the
 /// preview's width over the frame's, and y and the height by the heights;
 /// [`scaled_to`](Self::scaled_to) does it, and says how far a preview's
 /// shape may be from the frame's. Do not assume that the frame
@@ -104,8 +106,8 @@ use crate::value_error::ValueError;
 ///
 /// The JPEG files ([`Format::Jpeg`](crate::Format::Jpeg)) and TIFF pictures
 /// ([`Format::Tiff`](crate::Format::Tiff)) of those cameras record one too,
-/// given under the shape rule that [`Metadata::focus`](crate::Metadata::focus)
-/// states.
+/// given under the shape rule that
+/// [`Metadata::focus_points`](crate::Metadata::focus_points) states.
 ///
 /// # Equality
 ///
@@ -143,11 +145,12 @@ use crate::value_error::ValueError;
 /// Where the camera focused on a file's largest preview:
 ///
 /// ```no_run
-/// use raw_files::CameraFile;
+/// use raw_files::{CameraFile, FocusPoints};
 ///
 /// # fn main() -> raw_files::Result<()> {
 /// let file = CameraFile::open("photo.nef")?;
-/// let focus = file.metadata().focus();
+/// let points = file.metadata().focus_points();
+/// let focus = points.and_then(FocusPoints::primary_focus);
 /// if let (Some(focus), Some(preview)) = (focus, file.largest_preview()) {
 ///     if let Ok(focus) = focus.scaled_to(preview.size()) {
 ///         let center = focus.center();
@@ -708,16 +711,17 @@ impl FocusPoint {
 
 /// The autofocus points the camera used for a picture: every point, each a
 /// [`FocusPoint`], in the one frame they are all measured in; which of them
-/// is the primary, the point [`Metadata::focus`](crate::Metadata::focus)
-/// reports; and where the points came from.
+/// is the primary, when the file names one; and where the points came from.
 ///
 /// A viewer draws the points over a preview, marks the primary and labels
 /// them with the AF-area mode, a camera setting
-/// ([`CameraSettings::focus_area_mode`](crate::CameraSettings::focus_area_mode));
-/// a caller that wants only one point reads
-/// [`Metadata::focus`](crate::Metadata::focus) instead. The frame and the
+/// ([`CameraSettings::focus_area_mode`](crate::CameraSettings::focus_area_mode)).
+/// A caller that wants only one point reads
+/// [`primary_focus`](Self::primary_focus). It is `None` where the file does not
+/// say which of several points is the primary, and the caller then chooses among
+/// [`points`](Self::points) by a rule of its own. The frame and the
 /// points follow the rules of [`Focus`]: the frame has the framing of the
-/// previews and no zero side, every center lies on the frame, its edges
+/// picture and no zero side, every center lies on the frame, its edges
 /// included, and every area fits inside the frame around its center.
 /// [`scaled_to`](Self::scaled_to) places the points on a preview. They are
 /// in the order they were added, and the [`origin`](Self::origin) is the
@@ -826,9 +830,8 @@ impl FocusPoints {
     }
 
     /// This list with the point at `index`, counted from 0 in the order the
-    /// points were added, marked as the primary, the one
-    /// [`Metadata::focus`](crate::Metadata::focus) reports, in place of any
-    /// marked before. [`primary_index`](Self::primary_index) reads the
+    /// points were added, marked as the primary, in place of any marked
+    /// before. [`primary_index`](Self::primary_index) reads the
     /// index back, and [`primary`](Self::primary) the point.
     ///
     /// # Errors
@@ -869,9 +872,9 @@ impl FocusPoints {
         &self.points
     }
 
-    /// The primary point, the one [`Metadata::focus`](crate::Metadata::focus)
-    /// reports, or `None` when no point is marked as the primary.
-    /// [`with_primary_index`](Self::with_primary_index) marks it.
+    /// The primary point, or `None` when no point is marked as the primary.
+    /// [`with_primary_index`](Self::with_primary_index) marks it, and
+    /// [`primary_focus`](Self::primary_focus) gives it with its frame.
     #[must_use]
     pub fn primary(&self) -> Option<FocusPoint> {
         self.points.get(self.primary?).copied()
@@ -1015,10 +1018,34 @@ impl FocusPoints {
         }
     }
 
-    /// The primary point as a [`Focus`], in this list's frame and with its
-    /// origin: what [`Metadata::focus`](crate::Metadata::focus) gives. `None`
-    /// when no point is the primary.
-    pub(crate) fn primary_focus(&self) -> Option<Focus> {
+    /// The primary point as a [`Focus`], which holds this list's frame and its
+    /// origin too, so that it is scaled and turned alone. `None` when no point is
+    /// the primary.
+    ///
+    /// # Examples
+    ///
+    /// Where the camera focused, and whether it confirmed focus there:
+    ///
+    /// ```no_run
+    /// use raw_files::{CameraFile, FocusPoints};
+    ///
+    /// # fn main() -> raw_files::Result<()> {
+    /// let file = CameraFile::open("photo.nef")?;
+    /// let points = file.metadata().focus_points();
+    /// if let Some(focus) = points.and_then(FocusPoints::primary_focus) {
+    ///     let (center, frame) = (focus.center(), focus.frame());
+    ///     println!("focused at {center} on a frame of {frame} pixels");
+    ///     match focus.in_focus() {
+    ///         Some(true) => println!("in focus"),
+    ///         Some(false) => println!("missed focus"),
+    ///         None => println!("focus not recorded"),
+    ///     }
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn primary_focus(&self) -> Option<Focus> {
         let point = self.primary()?;
         // `with_point` checked the point by the rules `Focus::new` and
         // `Focus::with_size` apply, in this frame, which has no zero side,

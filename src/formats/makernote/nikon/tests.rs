@@ -233,7 +233,9 @@ fn a_reader_failure_while_reading_af_info2_is_an_error() {
     });
     // The file is sound, for a reader that does not fail.
     assert_eq!(
-        metadata_of(bytes.clone()).focus(),
+        metadata_of(bytes.clone())
+            .focus_points()
+            .and_then(FocusPoints::primary_focus),
         Some(expected(Z9, Some(true)))
     );
 

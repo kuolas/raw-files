@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use super::focus::Focus;
 use super::*;
 use crate::geometry::Point;
 use crate::metadata::camera_settings::exposure_control::{ExposureProgram, MeteringMode};
@@ -329,7 +330,6 @@ fn default_metadata_is_empty() {
     assert_eq!(metadata.raw_size(), None);
     assert_eq!(metadata.image_size(), None);
     assert_eq!(metadata.aspect_crop(), None);
-    assert_eq!(metadata.focus(), None);
     assert_eq!(metadata.focus_points(), None);
     assert_eq!(metadata.focus_layout(), None);
     assert_eq!(metadata.placed_focus_layout(), None);
@@ -371,7 +371,10 @@ fn metadata_getters_return_what_was_set() {
         })
     );
     assert_eq!(metadata.aspect_crop(), Some(z9_square()));
-    assert_eq!(metadata.focus(), Some(z9_focus()));
+    assert_eq!(
+        metadata.focus_points().and_then(FocusPoints::primary_focus),
+        Some(z9_focus())
+    );
     assert_eq!(
         metadata.focus_points(),
         Some(&FocusPoints::from(z9_focus()))
@@ -395,14 +398,20 @@ fn focus_is_the_primary_of_the_points() {
     let focus = Focus::new(size(6_016, 4_016), point(3_008, 2_008), FocusOrigin::Table)
         .and_then(|focus| focus.with_size(size(164, 164)))
         .unwrap();
-    assert_eq!(metadata.focus(), Some(focus));
+    assert_eq!(
+        metadata.focus_points().and_then(FocusPoints::primary_focus),
+        Some(focus)
+    );
     assert_eq!(metadata.focus_points(), Some(&two_points()));
 
     // The first point as the primary gives that one instead.
     let first = two_points().with_primary_index(0).unwrap();
     let metadata = Metadata::default().with_focus_points(first);
     let focus = Focus::new(size(6_016, 4_016), point(1_000, 1_000), FocusOrigin::Table).unwrap();
-    assert_eq!(metadata.focus(), Some(focus));
+    assert_eq!(
+        metadata.focus_points().and_then(FocusPoints::primary_focus),
+        Some(focus)
+    );
 }
 
 #[test]
@@ -411,20 +420,26 @@ fn a_list_without_a_primary_gives_no_focus() {
         .and_then(|list| list.with_point(FocusPoint::new(point(3_008, 2_008))))
         .unwrap();
     let metadata = Metadata::default().with_focus_points(unmarked.clone());
-    assert_eq!(metadata.focus(), None);
+    assert_eq!(
+        metadata.focus_points().and_then(FocusPoints::primary_focus),
+        None
+    );
     assert_eq!(metadata.focus_points(), Some(&unmarked));
     // Nor does an empty list.
     let empty = FocusPoints::new(size(6_016, 4_016), FocusOrigin::Recorded).unwrap();
     let metadata = Metadata::default().with_focus_points(empty);
-    assert_eq!(metadata.focus(), None);
+    assert_eq!(
+        metadata.focus_points().and_then(FocusPoints::primary_focus),
+        None
+    );
     assert!(metadata.focus_points().is_some());
 }
 
 #[test]
-fn with_focus_stores_a_list_of_that_one_point() {
+fn a_focus_makes_a_list_of_that_one_point() {
     let without_area = Focus::new(size(7, 3), point(6, 0), FocusOrigin::Recorded).unwrap();
     for focus in [z9_focus(), z9_focus_from(FocusOrigin::Table), without_area] {
-        let metadata = Metadata::default().with_focus(focus);
+        let metadata = Metadata::default().with_focus_points(FocusPoints::from(focus));
         let points = metadata.focus_points().unwrap();
         assert_eq!(points.frame(), focus.frame(), "{focus:?}");
         assert_eq!(points.origin(), focus.origin(), "{focus:?}");
@@ -440,7 +455,11 @@ fn with_focus_stores_a_list_of_that_one_point() {
         assert_eq!(points.points(), [only], "{focus:?}");
         assert_eq!(points.primary(), Some(only), "{focus:?}");
         assert_eq!(points.primary().unwrap().number(), None, "{focus:?}");
-        assert_eq!(metadata.focus(), Some(focus), "{focus:?}");
+        assert_eq!(
+            metadata.focus_points().and_then(FocusPoints::primary_focus),
+            Some(focus),
+            "{focus:?}"
+        );
     }
 }
 
@@ -451,22 +470,28 @@ fn the_layout_and_the_points_used_are_set_apart() {
     let alone = Metadata::default().with_focus_layout(layout);
     assert_eq!(alone.focus_layout(), Some(layout));
     assert_eq!(alone.focus_points(), None);
-    assert_eq!(alone.focus(), None);
     // A layout set after the points, or after the focus, leaves them.
     let listed = Metadata::default()
         .with_focus_points(list.clone())
         .with_focus_layout(layout);
     assert_eq!(listed.focus_points(), Some(&list));
     assert_eq!(listed.focus_layout(), Some(layout));
-    let focused = Metadata::default().with_focus(z9).with_focus_layout(layout);
-    assert_eq!(focused.focus(), Some(z9));
+    let focused = Metadata::default()
+        .with_focus_points(FocusPoints::from(z9))
+        .with_focus_layout(layout);
+    assert_eq!(
+        focused.focus_points().and_then(FocusPoints::primary_focus),
+        Some(z9)
+    );
     assert_eq!(focused.focus_layout(), Some(layout));
     // The points, or the focus, set after the layout leave it.
     let listed_after = Metadata::default()
         .with_focus_layout(layout)
         .with_focus_points(list.clone());
     assert_eq!(listed_after, listed);
-    let focused_after = Metadata::default().with_focus_layout(layout).with_focus(z9);
+    let focused_after = Metadata::default()
+        .with_focus_layout(layout)
+        .with_focus_points(FocusPoints::from(z9));
     assert_eq!(focused_after, focused);
 }
 
@@ -479,7 +504,6 @@ fn the_placed_layout_is_set_apart_from_the_layout_and_the_points() {
     assert_eq!(alone.placed_focus_layout(), Some(&placed));
     assert_eq!(alone.focus_layout(), None);
     assert_eq!(alone.focus_points(), None);
-    assert_eq!(alone.focus(), None);
     // Set before or after the layout and the points, each setter
     // leaves the others.
     let after = Metadata::default()
@@ -506,14 +530,18 @@ fn a_later_focus_or_list_replaces_the_earlier_one() {
     let z9 = z9_focus();
     let list = two_points();
     // Each pair in turn, the later one kept whatever the earlier.
-    let by_focus = |metadata: Metadata| metadata.with_focus(z9);
+    let by_focus = |metadata: Metadata| metadata.with_focus_points(FocusPoints::from(z9));
     let by_list = |metadata: Metadata| metadata.with_focus_points(list.clone());
     for earlier in [
-        Metadata::default().with_focus(one),
+        Metadata::default().with_focus_points(FocusPoints::from(one)),
         Metadata::default().with_focus_points(list.clone().with_primary_index(0).unwrap()),
     ] {
         let focused = by_focus(earlier.clone());
-        assert_eq!(focused.focus(), Some(z9), "{earlier:?}");
+        assert_eq!(
+            focused.focus_points().and_then(FocusPoints::primary_focus),
+            Some(z9),
+            "{earlier:?}"
+        );
         assert_eq!(
             focused.focus_points(),
             Some(&FocusPoints::from(z9)),
@@ -521,7 +549,11 @@ fn a_later_focus_or_list_replaces_the_earlier_one() {
         );
         let listed = by_list(earlier.clone());
         assert_eq!(listed.focus_points(), Some(&list), "{earlier:?}");
-        assert_eq!(listed.focus(), list.primary_focus(), "{earlier:?}");
+        assert_eq!(
+            listed.focus_points().and_then(FocusPoints::primary_focus),
+            list.primary_focus(),
+            "{earlier:?}"
+        );
     }
 }
 
@@ -771,7 +803,7 @@ fn each_metadata_builder_sets_its_own_value_and_no_other() {
                 },
             ),
             (
-                start.clone().with_focus(focus),
+                start.clone().with_focus_points(FocusPoints::from(focus)),
                 Metadata {
                     focus_points: Some(FocusPoints::from(focus)),
                     ..start.clone()
@@ -824,7 +856,7 @@ fn z9_metadata_built() -> Metadata {
         .with_raw_size(size(8_280, 5_520))
         .with_image_size(size(8_256, 5_504))
         .with_aspect_crop(z9_square())
-        .with_focus(z9_focus())
+        .with_focus_points(FocusPoints::from(z9_focus()))
 }
 
 /// [`z9_camera_state`] built through its builders.
@@ -967,7 +999,11 @@ fn a_later_exposure_or_metadata_value_replaces_an_earlier_one() {
         .with_raw_size(z9.raw_size.unwrap())
         .with_image_size(z9.image_size.unwrap())
         .with_aspect_crop(z9.aspect_crop.unwrap())
-        .with_focus(z9.focus().unwrap())
+        .with_focus_points(FocusPoints::from(
+            z9.focus_points()
+                .and_then(FocusPoints::primary_focus)
+                .unwrap(),
+        ))
         .with_focus_layout(d600_layout());
     assert_eq!(metadata, z9);
 }

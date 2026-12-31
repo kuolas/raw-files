@@ -136,7 +136,12 @@ impl FocusTally {
         if let Some(layout) = layout {
             self.with_layout += 1;
             *self.layout_sizes.entry(layout.points().len()).or_default() += 1;
-            self.layout_without_point += usize::from(metadata.focus().is_none());
+            self.layout_without_point += usize::from(
+                metadata
+                    .focus_points()
+                    .and_then(FocusPoints::primary_focus)
+                    .is_none(),
+            );
             self.layout_not_for_model +=
                 usize::from(metadata.camera().recorded_model() != Some(layout.recorded_model()));
         }
@@ -145,7 +150,7 @@ impl FocusTally {
         }
         self.record_placed_layout(metadata);
         self.list_not_focus += usize::from(!list_gives_focus(metadata));
-        let Some(focus) = metadata.focus() else {
+        let Some(focus) = metadata.focus_points().and_then(FocusPoints::primary_focus) else {
             self.without_point += 1;
             return;
         };
@@ -244,7 +249,7 @@ impl FocusTally {
     /// `metadata` on a largest preview of size `preview`, and counts
     /// whether that worked and kept every point inside the preview.
     pub(crate) fn record_scaled(&mut self, metadata: &Metadata, preview: Size) {
-        if let Some(focus) = metadata.focus() {
+        if let Some(focus) = metadata.focus_points().and_then(FocusPoints::primary_focus) {
             match focus.scaled_to(preview) {
                 Ok(scaled) => {
                     self.scaled_outside_frame +=
@@ -275,13 +280,16 @@ impl FocusTally {
 }
 
 /// Whether `metadata`'s focus point is its list's primary, as
-/// `Metadata::focus` documents: both absent, or the focus point at the
+/// `FocusPoints::primary_focus` documents: both absent, or the focus point at the
 /// primary's center, with its area and whether focus was confirmed, in the
 /// list's frame and with its origin. A list without a primary gives no focus
 /// point, and passes only where a camera may record one
 /// ([`several_in_focus`]).
 fn list_gives_focus(metadata: &Metadata) -> bool {
-    match (metadata.focus(), metadata.focus_points()) {
+    match (
+        metadata.focus_points().and_then(FocusPoints::primary_focus),
+        metadata.focus_points(),
+    ) {
         (None, None) => true,
         (Some(focus), Some(list)) => list.primary().is_some_and(|primary| {
             focus.center() == primary.center()
@@ -487,7 +495,7 @@ fn the_focus_tally_counts_the_lists_and_layouts_and_checks_them_against_each_oth
     let files = [
         d600().with_focus_points(auto_area),
         d600().with_focus_points(dx),
-        Metadata::default().with_focus(recorded),
+        Metadata::default().with_focus_points(FocusPoints::from(recorded)),
         d600(),
     ];
     let mut tally = FocusTally::default();

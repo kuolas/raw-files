@@ -28,7 +28,10 @@ fn a_crop_lists_the_placed_point() {
             let raw = Size { width, height };
             let file = raw_file_of(order, raw, &block, whole(&block), |_, _| {});
             let metadata = metadata_of(file);
-            let placed = metadata.focus().expect(what);
+            let placed = metadata
+                .focus_points()
+                .and_then(FocusPoints::primary_focus)
+                .expect(what);
             let expected = FocusPoints::from(placed);
             assert_eq!(
                 metadata.focus_points(),
@@ -40,7 +43,10 @@ fn a_crop_lists_the_placed_point() {
             assert_ne!(placed.frame(), Size { width, height }, "{order:?}, {what}");
         }
         let metadata = jpeg_metadata(order, order, in_a_jpeg(Z9_DX), Z9_DX_CORNER, [4032, 2688]);
-        let placed = metadata.focus().expect("a JPEG's DX point");
+        let placed = metadata
+            .focus_points()
+            .and_then(FocusPoints::primary_focus)
+            .expect("a JPEG's DX point");
         assert_eq!(
             placed.frame(),
             Size {
@@ -142,7 +148,11 @@ fn a_d600_viewfinder_shot_gives_the_point_it_names_placed_from_the_table() {
         for crop in [Some(D600_FX), None] {
             let what = format!("{order:?}, {crop:?}");
             let metadata = shot(order, "NIKON D600", &d600_viewfinder(order), crop);
-            assert_eq!(metadata.focus(), Some(expected), "{what}");
+            assert_eq!(
+                metadata.focus_points().and_then(FocusPoints::primary_focus),
+                Some(expected),
+                "{what}"
+            );
             assert_eq!(
                 metadata.focus_points(),
                 Some(&placed_list([6016, 4016], &[B1], 38)),
@@ -194,7 +204,7 @@ fn a_named_point_is_placed_only_under_every_condition() {
             cases.push((what, shot(order, "NIKON D600", &value, Some(D600_FX))));
         }
         for (what, metadata) in cases {
-            assert_eq!(metadata.focus(), None, "{order:?}, {what}");
+            assert_eq!(metadata.focus_points(), None, "{order:?}, {what}");
             assert_eq!(metadata.focus_points(), None, "{order:?}, {what}");
         }
     }
@@ -258,7 +268,10 @@ fn the_mask_names_the_points_used_in_number_order() {
         );
         assert_eq!(metadata.focus_points(), Some(&expected), "{order:?}");
         assert_eq!(
-            metadata.focus().map(|focus| focus.center()),
+            metadata
+                .focus_points()
+                .and_then(FocusPoints::primary_focus)
+                .map(|focus| focus.center()),
             Some(Point { x: 1812, y: 1705 }),
             "{order:?}"
         );
@@ -945,7 +958,7 @@ fn focus_in(order: Order, raw: [u32; 2], block: &[u8], count: u64) -> Option<Foc
     let size = Size { width, height };
     let metadata = metadata_of(raw_file_of(order, size, block, count, |_, _| {}));
     assert_eq!(metadata.raw_size, Some(size), "{order:?}");
-    metadata.focus()
+    metadata.focus_points().and_then(FocusPoints::primary_focus)
 }
 
 /// The focus of a file in byte order `order` that holds `crop` and an
@@ -1236,7 +1249,11 @@ fn a_crop_without_a_raw_size_gives_none_when_it_has_a_crop_area() {
         ] {
             let metadata = metadata_of(with_makernote(order, UNDEFINED, &block, whole(&block)));
             assert_eq!(metadata.raw_size, None, "{order:?}, {what}");
-            assert_eq!(metadata.focus(), focus, "{order:?}, {what}");
+            assert_eq!(
+                metadata.focus_points().and_then(FocusPoints::primary_focus),
+                focus,
+                "{order:?}, {what}"
+            );
         }
     }
 }
@@ -1719,7 +1736,7 @@ fn a_default_crop_leaves_the_crop_area_to_the_focus() {
             "{order:?}"
         );
         assert_eq!(
-            metadata.focus(),
+            metadata.focus_points().and_then(FocusPoints::primary_focus),
             Some(focus_at(
                 [4032, 4032],
                 [2015, 2016],
@@ -1778,7 +1795,9 @@ fn jpeg_metadata(
 /// The focus point of the JPEG [`jpeg_metadata`] reads, its file and
 /// its MakerNote both in byte order `order`.
 fn jpeg_focus(order: Order, crop: Crop, recorded: Recorded, pixels: [u32; 2]) -> Option<Focus> {
-    jpeg_metadata(order, order, crop, recorded, pixels).focus()
+    jpeg_metadata(order, order, crop, recorded, pixels)
+        .focus_points()
+        .and_then(FocusPoints::primary_focus)
 }
 
 #[test]
@@ -1815,7 +1834,9 @@ fn a_jpegs_dx_crop_is_scaled_onto_its_pixels() {
             ([4032, 2688], middle),
         ] {
             assert_eq!(
-                jpeg_metadata(file, order, in_a_jpeg(Z9_DX), Z9_DX_CORNER, pixels).focus(),
+                jpeg_metadata(file, order, in_a_jpeg(Z9_DX), Z9_DX_CORNER, pixels)
+                    .focus_points()
+                    .and_then(FocusPoints::primary_focus),
                 Some(focus),
                 "{file:?}, MakerNote {order:?}, {pixels:?}"
             );
@@ -1952,7 +1973,11 @@ fn a_jpegs_crop_area_gives_no_image_size_and_no_point_on_a_crop() {
                 Some(Size { width, height }),
                 "{order:?}, {what}"
             );
-            assert_eq!(metadata.focus(), focus, "{order:?}, {what}");
+            assert_eq!(
+                metadata.focus_points().and_then(FocusPoints::primary_focus),
+                focus,
+                "{order:?}, {what}"
+            );
         }
     }
 }

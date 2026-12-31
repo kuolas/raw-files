@@ -15,7 +15,7 @@
 //! the packet and the block, [`Exposure`] and [`Lens`] the
 //! exposure and the lens as the file records them, fractions with the
 //! numerator and denominator it stored, [`CameraSettings`] the camera's
-//! settings, [`CameraState`] the state it was in, [`Focus`] where the
+//! settings, [`CameraState`] the state it was in, [`Focus`](crate::Focus) where the
 //! camera's autofocus aimed, as the camera recorded it, [`FocusPoints`]
 //! the autofocus points it used, and [`FocusLayout`] every autofocus point
 //! of the body, where raw-files has its table of them.
@@ -29,7 +29,7 @@
 //! without a camera file: [`Metadata`], [`Camera`], [`Authorship`],
 //! [`Exposure`], [`Lens`], [`CameraSettings`], [`CameraState`],
 //! [`FocusPoints`], [`Location`], [`Xmp`] and [`Iim`] through their
-//! `with_…` methods, and a [`Focus`], a [`FocusLayout`], a [`DateTime`],
+//! `with_…` methods, and a [`Focus`](crate::Focus), a [`FocusLayout`], a [`DateTime`],
 //! a [`Rational`](crate::Rational) and a location's coordinates through
 //! their checked constructors. [`Metadata`]'s docs show how.
 //!
@@ -54,7 +54,7 @@ use camera::Camera;
 use camera_settings::CameraSettings;
 use camera_state::CameraState;
 use exposure::Exposure;
-use focus::{Focus, FocusLayout, FocusPoints, PlacedFocusLayout};
+use focus::{FocusLayout, FocusPoints, PlacedFocusLayout};
 use lens::Lens;
 use location::Location;
 use menu_settings::MenuSettings;
@@ -84,7 +84,7 @@ use crate::xmp::Xmp;
 ///   none that can be read, or a value that is not one of Exif's eight,
 ///   such as 0.
 /// - **Every other part is an `Option`**. A text, a time, a size, the
-///   location and a [`Focus`] have no empty state. The XMP packet and the
+///   location and a [`Focus`](crate::Focus) have no empty state. The XMP packet and the
 ///   IPTC block are each a block the file holds or does not hold. A part is
 ///   `None` when the file does not record it, or records it in a way that
 ///   cannot be read. The focus, its points and the layouts are `None` in
@@ -140,8 +140,8 @@ use crate::xmp::Xmp;
 ///
 /// ```
 /// use raw_files::{
-///     Camera, CameraSettings, DateTime, Exposure, Focus, FocusOrigin, Lens, Metadata, MeteringMode,
-///     Point, Rational, Size,
+///     Camera, CameraSettings, DateTime, Exposure, Focus, FocusOrigin, FocusPoints, Lens, Metadata,
+///     MeteringMode, Point, Rational, Size,
 /// };
 ///
 /// # fn main() -> Result<(), raw_files::ValueError> {
@@ -163,7 +163,7 @@ use crate::xmp::Xmp;
 ///         CameraSettings::default().with_metering_mode(MeteringMode::MultiSegment),
 ///     )
 ///     .with_lens(Lens::default().with_recorded_model("NIKKOR Z 14-30mm f/4 S"))
-///     .with_focus(focus);
+///     .with_focus_points(FocusPoints::from(focus));
 ///
 /// assert_eq!(metadata.camera().recorded_model(), Some("NIKON Z 9"));
 /// assert_eq!(
@@ -178,18 +178,10 @@ use crate::xmp::Xmp;
 /// );
 /// assert_eq!(metadata.camera_settings().white_balance().mode(), None);
 /// assert_eq!(metadata.lens().recorded_model(), Some("NIKKOR Z 14-30mm f/4 S"));
-/// assert_eq!(
-///     metadata.focus().map(|focus| focus.center()),
-///     Some(Point { x: 4905, y: 2461 })
-/// );
-/// // The focus is a list of that one point, its primary.
+/// // A list of that one point, its primary.
 /// let points = metadata.focus_points();
 /// assert_eq!(points.map(|points| points.points().len()), Some(1));
-/// let primary = points.and_then(|points| points.primary());
-/// assert_eq!(
-///     primary.map(|point| point.center()),
-///     Some(Point { x: 4905, y: 2461 })
-/// );
+/// assert_eq!(points.and_then(FocusPoints::primary_focus), Some(focus));
 /// assert_eq!(metadata.camera().serial_number(), None);
 /// assert_eq!(metadata.exposure().f_number(), None);
 /// # Ok(())
@@ -822,22 +814,46 @@ impl Metadata {
         self.aspect_crop
     }
 
-    /// Where the camera focused, as the file records it: the camera's own
-    /// record only, never an estimate from the picture.
+    /// Where the camera focused, as the file records it: the autofocus points the
+    /// camera used, in one frame. It is the camera's own record only, never an
+    /// estimate from the picture. The docs of [`Focus`](crate::Focus) say which cameras record
+    /// one.
     ///
-    /// It is the primary point of [`focus_points`](Self::focus_points) as
-    /// a [`Focus`], with the list's frame and origin. The docs of
-    /// [`Focus`] say which cameras record one.
+    /// Each [`FocusPoint`](crate::FocusPoint) has:
     ///
-    /// It is `None` when there is no list, or the list names no primary:
+    /// - its number, when the file gives one;
+    /// - the center of its area, and the area's size when recorded;
+    /// - whether the camera confirmed focus there, when the file says.
+    ///
+    /// The list says where the points came from, and which one is the primary, when
+    /// the file names one. [`FocusPoints::primary_focus`] gives that one alone. The
+    /// AF-area mode the camera was set to is a camera setting,
+    /// [`CameraSettings::focus_area_mode`](crate::CameraSettings::focus_area_mode),
+    /// given whether or not the file gives points.
+    ///
+    /// - **A position that the camera recorded** has no number and the origin
+    ///   [`Recorded`](crate::FocusOrigin::Recorded). A Nikon or a Sony camera records
+    ///   one, the primary. A Canon camera records one for each area that was in focus.
+    /// - **A point placed from a table** of the body's points comes with the other
+    ///   points of the table that the file names as used, in number order. Each has its
+    ///   number and the table's box, and the list has the origin
+    ///   [`Table`](crate::FocusOrigin::Table). On a crop, a point the crop's window
+    ///   leaves out is not in the list, and
+    ///   [`placed_focus_layout`](Self::placed_focus_layout) gives the body's whole
+    ///   grid of points in the list's frame.
+    ///
+    /// **A list can have no primary.** So it is where a Canon camera had several areas
+    /// in focus, on 49 of the 110 public CR3 files. A compact Canon camera does name
+    /// one of them. Its list has no primary if the area it names is not in the list, or
+    /// if its record ends early, and no file measured is so.
+    ///
+    /// In a CR3 the areas lie in the whole picture, whatever aspect ratio the camera was
+    /// set to. [`aspect_crop`](Self::aspect_crop) is a part of that picture.
+    ///
+    /// It is `None`:
     ///
     /// - in a file of a maker other than Nikon, Sony or Canon;
     /// - on a manual-focus shot;
-    /// - on a shot of a Canon camera with several areas in focus, unless it is a compact
-    ///   camera, which says which one is the primary. Then
-    ///   [`focus_points`](Self::focus_points) has the areas, so read that when this is
-    ///   `None`. It is so on 49 of the 110 public CR3 files, and 44 give a focus. A
-    ///   compact camera gives none either if the area it names is not in the list;
     /// - on a shot of a Canon camera with no area in focus;
     /// - when the file records no position, and names no point that
     ///   raw-files can place. A shot through the viewfinder of a Nikon
@@ -859,61 +875,6 @@ impl Metadata {
     /// - Sony: [the notes on Sony's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#96-focus-point);
     /// - Canon: [the notes on Canon's focus](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#13-the-focus);
     /// - a camera's JPEG: [the notes on a JPEG's focus point](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/container-and-metadata.md#12-recommendation-for-raw-files), item 7.
-    ///
-    /// # Examples
-    ///
-    /// Where the camera focused, and whether it confirmed focus there:
-    ///
-    /// ```no_run
-    /// use raw_files::CameraFile;
-    ///
-    /// # fn main() -> raw_files::Result<()> {
-    /// let file = CameraFile::open("photo.nef")?;
-    /// if let Some(focus) = file.metadata().focus() {
-    ///     let (center, frame) = (focus.center(), focus.frame());
-    ///     println!("focused at {center} on a frame of {frame} pixels");
-    ///     match focus.in_focus() {
-    ///         Some(true) => println!("in focus"),
-    ///         Some(false) => println!("missed focus"),
-    ///         None => println!("focus not recorded"),
-    ///     }
-    /// }
-    /// # Ok(())
-    /// # }
-    /// ```
-    #[must_use]
-    pub fn focus(&self) -> Option<Focus> {
-        self.focus_points.as_ref()?.primary_focus()
-    }
-
-    /// The autofocus points the camera used for the picture, in one frame
-    /// (see [`FocusPoints`]): each with its number when the file gives one,
-    /// the center of its area, the area's size when recorded, and whether
-    /// the camera confirmed focus there when the file says; which of them
-    /// is the primary, the one [`focus`](Self::focus) reports; and where
-    /// the points came from. The AF-area mode the camera was set to is a
-    /// camera setting,
-    /// [`CameraSettings::focus_area_mode`](crate::CameraSettings::focus_area_mode),
-    /// given whether or not the file gives points.
-    ///
-    /// A position that a Nikon or a Sony camera recorded is a list of one point, its
-    /// primary, with no number and the origin
-    /// [`Recorded`](crate::FocusOrigin::Recorded). A Canon camera's list is the same,
-    /// but with every area that was in focus. In a CR3 the areas lie in the whole
-    /// picture, as the previews show it, whatever aspect ratio the camera was set to.
-    /// [`aspect_crop`](Self::aspect_crop) is a part of that picture. A point placed from a
-    /// table of the body's points comes with the other points of the table
-    /// that the file names as used, in number order. Each has its number
-    /// and the table's box, and the list has the origin
-    /// [`Table`](crate::FocusOrigin::Table). On a crop, a point the crop's
-    /// window leaves out is not in the list, and
-    /// [`placed_focus_layout`](Self::placed_focus_layout) gives the body's
-    /// whole grid of points in the list's frame.
-    ///
-    /// It is `None` for the reasons [`focus`](Self::focus) gives, but for the missing
-    /// primary. Every list the readers give has a primary, except a Canon camera's with
-    /// several areas in focus. A compact camera's has one then too, unless the area it
-    /// names is not in the list or its record ends early. No file measured is so.
     ///
     /// # Examples
     ///
@@ -1010,8 +971,9 @@ impl Metadata {
     /// of the body that the picture shows, each with its number, the
     /// center of its box and the box's size, in the part of the table's
     /// frame that the picture shows. That frame has the framing of the
-    /// picture and its previews, though not always the picture's size, so
-    /// the layout is scaled onto any of them, the picture itself included.
+    /// picture, and of each preview that has the picture's shape, though not
+    /// always the picture's size. So the layout is scaled onto any of them, the
+    /// picture itself included.
     ///
     /// A viewer draws it on a preview with
     /// [`PlacedFocusLayout::scaled_to`], a crop's included, and marks on it
@@ -1227,23 +1189,10 @@ impl Metadata {
         self
     }
 
-    /// Sets where the camera focused, as a list of that one point, in
-    /// place of any focus or list set before: the point with no number, as
-    /// the primary, in the focus's frame and with its origin, and no area
-    /// mode, as [`FocusPoints::from(focus)`](FocusPoints::from) makes it.
-    /// [`focus`](Self::focus) reads the focus back as given, and
-    /// [`focus_points`](Self::focus_points) gives the list; a later
-    /// `with_focus` or [`with_focus_points`](Self::with_focus_points)
-    /// replaces it.
-    #[must_use]
-    pub fn with_focus(mut self, focus: Focus) -> Self {
-        self.focus_points = Some(FocusPoints::from(focus));
-        self
-    }
-
-    /// Sets the autofocus points the camera used, in place of any list or
-    /// focus set before; [`focus_points`](Self::focus_points) reads it, and
-    /// [`focus`](Self::focus) gives its primary.
+    /// Sets the autofocus points the camera used, in place of any list set
+    /// before; [`focus_points`](Self::focus_points) reads it.
+    /// [`FocusPoints::from(focus)`](FocusPoints::from) makes the list of one
+    /// [`Focus`](crate::Focus).
     #[must_use]
     pub fn with_focus_points(mut self, points: FocusPoints) -> Self {
         self.focus_points = Some(points);
@@ -1251,9 +1200,8 @@ impl Metadata {
     }
 
     /// Sets the layout of the body's autofocus points, in place of any set
-    /// before; [`focus_layout`](Self::focus_layout) reads it. The focus,
-    /// the points and the placed layout are left as they were, as
-    /// [`with_focus`](Self::with_focus),
+    /// before; [`focus_layout`](Self::focus_layout) reads it. The points and
+    /// the placed layout are left as they were, as
     /// [`with_focus_points`](Self::with_focus_points) and
     /// [`with_placed_focus_layout`](Self::with_placed_focus_layout) leave
     /// this one.
@@ -1266,8 +1214,8 @@ impl Metadata {
     /// Sets the layout of the body's autofocus points placed on the
     /// picture, in place of any set before;
     /// [`placed_focus_layout`](Self::placed_focus_layout) reads it. The
-    /// focus, the points and the layout in the table's frame are left as
-    /// they were, as their setters leave this one.
+    /// points and the layout in the table's frame are left as they were, as
+    /// their setters leave this one.
     #[must_use]
     pub fn with_placed_focus_layout(mut self, layout: PlacedFocusLayout) -> Self {
         self.placed_focus_layout = Some(layout);
