@@ -49,26 +49,27 @@ use std::fmt;
 /// Each maker's setting, labeled for a viewer and read by its variant:
 ///
 /// ```
-/// use raw_files::{LensCompensation, VignetteControl, VignettingCorrection};
+/// use raw_files::{
+///     LensAberrationCorrection, LensCompensation, VignetteControl, VignettingCorrection,
+/// };
 ///
 /// let nikon = VignettingCorrection::from(VignetteControl::Normal);
 /// let sony = VignettingCorrection::from(LensCompensation::Auto);
+/// let canon = VignettingCorrection::from(LensAberrationCorrection::On);
 ///
-/// for correction in [nikon, sony] {
+/// for correction in [nikon, sony, canon] {
 ///     println!("{}: {}", correction.setting_name(), correction.name());
-///     let corrected = match correction {
-///         VignettingCorrection::Nikon(step) => step != VignetteControl::Off,
-///         VignettingCorrection::Sony(compensation) => {
-///             compensation != LensCompensation::Off
-///         }
-///         _ => false,
-///     };
-///     assert!(corrected);
+///     assert!(correction.is_on());
+///     if let VignettingCorrection::Nikon(VignetteControl::High) = correction {
+///         println!("the strongest that Nikon's menu has");
+///     }
 /// }
 /// assert_eq!(nikon.setting_name(), "Vignette control");
 /// assert_eq!(nikon.name(), "Normal");
 /// assert_eq!(sony.setting_name(), "Shading Comp.");
 /// assert_eq!(sony.name(), "Auto");
+/// assert_eq!(canon.setting_name(), "Peripheral illumination correction");
+/// assert_eq!(canon.name(), "On");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -104,6 +105,21 @@ impl VignettingCorrection {
             VignettingCorrection::Nikon(step) => step.name(),
             VignettingCorrection::Sony(compensation) => compensation.name(),
             VignettingCorrection::Canon(correction) => correction.name(),
+        }
+    }
+
+    /// Whether the correction was on, whichever maker's it is: `false` for
+    /// the maker's off, and `true` for any other value.
+    ///
+    /// For Nikon and Sony that is how the camera was set. For Canon it is
+    /// whether the camera corrected the picture. A Canon camera that was set
+    /// to correct, and had no data for the lens mounted, gives `false`.
+    #[must_use]
+    pub fn is_on(&self) -> bool {
+        match self {
+            VignettingCorrection::Nikon(step) => *step != VignetteControl::Off,
+            VignettingCorrection::Sony(compensation) => *compensation != LensCompensation::Off,
+            VignettingCorrection::Canon(correction) => *correction != LensAberrationCorrection::Off,
         }
     }
 }
@@ -210,28 +226,27 @@ impl fmt::Display for VignetteControl {
 /// Each maker's setting, labeled for a viewer and read by its variant:
 ///
 /// ```
-/// use raw_files::{AutoDistortionControl, DistortionCorrection, LensCompensation};
+/// use raw_files::{
+///     AutoDistortionControl, DistortionCorrection, LensAberrationCorrection, LensCompensation,
+/// };
 ///
-/// let nikon = DistortionCorrection::from(AutoDistortionControl::On);
+/// let nikon = DistortionCorrection::from(AutoDistortionControl::OnUnderwater);
 /// let sony = DistortionCorrection::from(LensCompensation::Off);
+/// let canon = DistortionCorrection::from(LensAberrationCorrection::On);
 ///
-/// for correction in [nikon, sony] {
+/// for correction in [nikon, sony, canon] {
 ///     println!("{}: {}", correction.setting_name(), correction.name());
-///     let corrected = match correction {
-///         DistortionCorrection::Nikon(control) => {
-///             control != AutoDistortionControl::Off
-///         }
-///         DistortionCorrection::Sony(compensation) => {
-///             compensation != LensCompensation::Off
-///         }
-///         _ => false,
-///     };
-///     println!("corrected: {corrected}");
+///     if let DistortionCorrection::Nikon(AutoDistortionControl::OnUnderwater) = correction {
+///         println!("taken under water");
+///     }
 /// }
 /// assert_eq!(nikon.setting_name(), "Auto distortion control");
-/// assert_eq!(nikon.name(), "On");
+/// assert_eq!(nikon.name(), "On (underwater)");
 /// assert_eq!(sony.setting_name(), "Distortion Comp.");
 /// assert_eq!(sony.name(), "Off");
+/// assert_eq!(canon.setting_name(), "Distortion correction");
+/// assert_eq!(canon.name(), "On");
+/// assert!(nikon.is_on() && !sony.is_on() && canon.is_on());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -267,6 +282,18 @@ impl DistortionCorrection {
             DistortionCorrection::Nikon(control) => control.name(),
             DistortionCorrection::Sony(compensation) => compensation.name(),
             DistortionCorrection::Canon(correction) => correction.name(),
+        }
+    }
+
+    /// Whether the correction was on, whichever maker's it is: `false` for
+    /// the maker's off, and `true` for any other value. What that says of each
+    /// maker's file is as for [`VignettingCorrection::is_on`].
+    #[must_use]
+    pub fn is_on(&self) -> bool {
+        match self {
+            DistortionCorrection::Nikon(control) => *control != AutoDistortionControl::Off,
+            DistortionCorrection::Sony(compensation) => *compensation != LensCompensation::Off,
+            DistortionCorrection::Canon(correction) => *correction != LensAberrationCorrection::Off,
         }
     }
 }
@@ -364,12 +391,17 @@ impl fmt::Display for AutoDistortionControl {
 /// # Examples
 ///
 /// ```
-/// use raw_files::{ChromaticAberrationCorrection, LensCompensation};
+/// use raw_files::{ChromaticAberrationCorrection, LensAberrationCorrection, LensCompensation};
 ///
 /// let sony = ChromaticAberrationCorrection::from(LensCompensation::Auto);
 /// assert_eq!(sony, ChromaticAberrationCorrection::Sony(LensCompensation::Auto));
 /// assert_eq!(sony.setting_name(), "Chro. Aber. Comp.");
 /// assert_eq!(sony.name(), "Auto");
+///
+/// let canon = ChromaticAberrationCorrection::from(LensAberrationCorrection::Off);
+/// assert_eq!(canon.setting_name(), "Chromatic aberration correction");
+/// assert_eq!(canon.name(), "Off");
+/// assert!(sony.is_on() && !canon.is_on());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -400,6 +432,21 @@ impl ChromaticAberrationCorrection {
         match self {
             ChromaticAberrationCorrection::Sony(compensation) => compensation.name(),
             ChromaticAberrationCorrection::Canon(correction) => correction.name(),
+        }
+    }
+
+    /// Whether the correction was on, whichever maker's it is: `false` for
+    /// the maker's off, and `true` for any other value. What that says of each
+    /// maker's file is as for [`VignettingCorrection::is_on`].
+    #[must_use]
+    pub fn is_on(&self) -> bool {
+        match self {
+            ChromaticAberrationCorrection::Sony(compensation) => {
+                *compensation != LensCompensation::Off
+            }
+            ChromaticAberrationCorrection::Canon(correction) => {
+                *correction != LensAberrationCorrection::Off
+            }
         }
     }
 }

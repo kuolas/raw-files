@@ -1757,7 +1757,11 @@ fn read_sony_picture_style(style: &SonyPictureStyle) {
 /// Calls every getter of the dynamic range optimization `optimization`,
 /// whichever maker's it is.
 fn read_dynamic_range_optimization(optimization: DynamicRangeOptimization) {
-    let _ = (optimization.setting_name(), optimization.name());
+    let _ = (
+        optimization.setting_name(),
+        optimization.name(),
+        optimization.is_on(),
+    );
     match optimization {
         DynamicRangeOptimization::Nikon(step) => {
             let _ = step.to_string();
@@ -1774,7 +1778,11 @@ fn read_dynamic_range_optimization(optimization: DynamicRangeOptimization) {
 /// Calls every getter of the vignetting correction `correction`,
 /// whichever maker's it is.
 fn read_vignetting_correction(correction: VignettingCorrection) {
-    let _ = (correction.setting_name(), correction.name());
+    let _ = (
+        correction.setting_name(),
+        correction.name(),
+        correction.is_on(),
+    );
     match correction {
         VignettingCorrection::Nikon(step) => {
             let _ = step.to_string();
@@ -1791,7 +1799,11 @@ fn read_vignetting_correction(correction: VignettingCorrection) {
 /// Calls every getter of the distortion correction `correction`,
 /// whichever maker's it is.
 fn read_distortion_correction(correction: DistortionCorrection) {
-    let _ = (correction.setting_name(), correction.name());
+    let _ = (
+        correction.setting_name(),
+        correction.name(),
+        correction.is_on(),
+    );
     match correction {
         DistortionCorrection::Nikon(control) => {
             let _ = control.to_string();
@@ -1808,7 +1820,11 @@ fn read_distortion_correction(correction: DistortionCorrection) {
 /// Calls every getter of the chromatic aberration correction `correction`,
 /// whichever maker's it is.
 fn read_chromatic_aberration_correction(correction: ChromaticAberrationCorrection) {
-    let _ = (correction.setting_name(), correction.name());
+    let _ = (
+        correction.setting_name(),
+        correction.name(),
+        correction.is_on(),
+    );
     match correction {
         ChromaticAberrationCorrection::Sony(compensation) => {
             let _ = compensation.to_string();

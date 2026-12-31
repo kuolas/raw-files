@@ -45,16 +45,18 @@ use std::fmt;
 /// Each maker's setting, labeled for a viewer and read by its variant:
 ///
 /// ```
-/// use raw_files::{Scene, SceneSelection};
+/// use raw_files::{Scene, SceneSelection, SpecialSceneMode};
 ///
 /// let nikon = Scene::Nikon("PORTRAIT".to_owned());
 /// let sony = Scene::from(SceneSelection::Portrait);
+/// let canon = Scene::from(SpecialSceneMode::Portrait);
 ///
-/// for scene in [&nikon, &sony] {
+/// for scene in [&nikon, &sony, &canon] {
 ///     println!("{}: {}", scene.setting_name(), scene.name());
 ///     let portrait = match scene {
 ///         Scene::Nikon(text) => text == "PORTRAIT",
 ///         Scene::Sony(selection) => *selection == SceneSelection::Portrait,
+///         Scene::Canon(mode) => *mode == SpecialSceneMode::Portrait,
 ///         _ => false,
 ///     };
 ///     assert!(portrait);
@@ -63,6 +65,8 @@ use std::fmt;
 /// assert_eq!(nikon.name(), "PORTRAIT");
 /// assert_eq!(sony.setting_name(), "Scene Selection");
 /// assert_eq!(sony.name(), "Portrait");
+/// assert_eq!(canon.setting_name(), "Special scene mode");
+/// assert_eq!(canon.name(), "Portrait");
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]

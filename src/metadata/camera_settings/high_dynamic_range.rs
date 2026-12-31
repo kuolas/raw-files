@@ -42,16 +42,18 @@ use crate::rational::Rational;
 /// Each maker's setting, labeled for a viewer and read by its variant:
 ///
 /// ```
-/// use raw_files::{AutoHdr, Hdr, HdrStrength, HighDynamicRange};
+/// use raw_files::{AutoHdr, CanonHdrMode, Hdr, HdrStrength, HighDynamicRange};
 ///
 /// let nikon = HighDynamicRange::from(Hdr::on().with_strength(HdrStrength::Auto));
 /// let sony = HighDynamicRange::from(AutoHdr::off());
+/// let canon = HighDynamicRange::from(CanonHdrMode::on());
 ///
-/// for setting in [nikon, sony] {
+/// for setting in [nikon, sony, canon] {
 ///     let state = if setting.is_on() { "on" } else { "off" };
 ///     let detail = match setting {
 ///         HighDynamicRange::Nikon(hdr) => format!("{:?}", hdr.strength()),
 ///         HighDynamicRange::Sony(auto_hdr) => format!("{:?}", auto_hdr.exposure_difference()),
+///         // Canon's says no more than whether it was on.
 ///         _ => String::new(),
 ///     };
 ///     println!("{}: {state} {detail}", setting.setting_name());
@@ -60,6 +62,8 @@ use crate::rational::Rational;
 /// assert!(nikon.is_on());
 /// assert_eq!(sony.setting_name(), "Auto HDR");
 /// assert!(!sony.is_on());
+/// assert_eq!(canon.setting_name(), "HDR Mode");
+/// assert!(canon.is_on());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]

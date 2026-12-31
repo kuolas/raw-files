@@ -8,18 +8,21 @@ fn a_dynamic_range_optimization_gives_its_makers_word_and_its_step() {
     for step in all_active_d_lightings() {
         let optimization = DynamicRangeOptimization::from(step);
         assert_eq!(optimization, DynamicRangeOptimization::Nikon(step));
+        assert_eq!(optimization.is_on(), step != ActiveDLighting::Off);
         assert_eq!(optimization.setting_name(), "Active D-Lighting");
         assert_eq!(optimization.name(), step.name());
     }
     for step in all_d_range_optimizers() {
         let optimization = DynamicRangeOptimization::from(step);
         assert_eq!(optimization, DynamicRangeOptimization::Sony(step));
+        assert_eq!(optimization.is_on(), step != DRangeOptimizer::Off);
         assert_eq!(optimization.setting_name(), "D-Range Optimizer");
         assert_eq!(optimization.name(), step.name());
     }
     for step in all_auto_lighting_optimizers() {
         let optimization = DynamicRangeOptimization::from(step);
         assert_eq!(optimization, DynamicRangeOptimization::Canon(step));
+        assert_eq!(optimization.is_on(), step != AutoLightingOptimizer::Off);
         assert_eq!(optimization.setting_name(), "Auto Lighting Optimizer");
         assert_eq!(optimization.name(), step.name());
     }
