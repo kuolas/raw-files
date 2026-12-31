@@ -155,7 +155,7 @@ fn every_name_is_the_one_documented_and_display_writes_it() {
     assert_names(
         &all_lens_aberration_corrections(),
         LensAberrationCorrection::name,
-        &["Disable", "Enable"],
+        &["Off", "On"],
     );
     assert_names(
         &all_digital_lens_optimizers(),
