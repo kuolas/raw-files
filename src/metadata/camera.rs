@@ -166,7 +166,8 @@ impl Camera {
     }
 
     /// The name the camera's maker sells the body under, such as `Z6III`
-    /// for a file whose Model is `NIKON Z6_3`, or `α7 II` for `ILCE-7M2`.
+    /// for a file whose Model is `NIKON Z6_3`, `α7 II` for `ILCE-7M2`, or
+    /// `EOS R6 Mark II` for `Canon EOS R6m2`.
     /// `None` for a body raw-files' table of names does not hold. For a text
     /// to show a person, use [`display_name`](Self::display_name).
     ///
@@ -177,6 +178,10 @@ impl Camera {
     /// without one, and with Sony's Greek letter α, so it is not always
     /// ASCII; a program that needs ASCII uses
     /// [`recorded_model`](Self::recorded_model).
+    ///
+    /// Canon sells one body under several names, by the region: the EOS 800D is
+    /// the EOS Rebel T7i in the Americas. The body writes another Model text in
+    /// each region, and the name is that region's.
     ///
     /// It comes from raw-files' table of names, looked up by the maker and
     /// the whole recorded Model text together, case included. The table
@@ -556,7 +561,7 @@ struct Name {
     /// `Z6III`.
     name: &'static str,
     /// The body's sensor format and whether it offers raw sizes, for a body
-    /// whose row in section 5 of the notes on camera names gives them;
+    /// whose row in section 6 of the notes on camera names gives them;
     /// `None` for any other. A body may have a name and no facts.
     facts: Option<BodyFacts>,
 }
@@ -576,10 +581,20 @@ pub(crate) struct BodyFacts {
     pub(crate) offers_raw_sizes: bool,
 }
 
+/// The entry of a Canon body: the Model text its files record and its name.
+const fn canon(recorded_model: &'static str, name: &'static str) -> Name {
+    Name {
+        make: Make::Canon,
+        recorded_model,
+        name,
+        facts: None,
+    }
+}
+
 /// The name of every body raw-files names, by its maker and its recorded
 /// Model text, in the order the notes on camera names
-/// (`docs/formats/camera-names.md`) list them, Nikon's bodies and then
-/// Sony's. The notes record, for every entry, a file that shows its Model
+/// (`docs/formats/camera-names.md`) list them: Nikon's bodies, Sony's and
+/// then Canon's. The notes record, for every entry, a file that shows its Model
 /// text and the maker's document that gives its name, and an entry needs
 /// both
 /// ([the decision to take names and published facts as their makers write them](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr022-names-as-their-makers-write-them.md),
@@ -587,7 +602,10 @@ pub(crate) struct BodyFacts {
 /// spaces plain U+0020 spaces and Sony's α the Greek small letter alpha,
 /// U+03B1.
 ///
-/// A body's facts come from the same notes, section 5, which give the
+/// Canon sells one body under several names, a name a region, and the body writes
+/// another Model text in each. So each text has an entry, with its region's name.
+///
+/// A body's facts come from the same notes, section 6, which give the
 /// maker's document that states each one; each row's comment names it. A
 /// fact enters only with such a document, so most bodies have none.
 static NAMES: &[Name] = &[
@@ -783,6 +801,180 @@ static NAMES: &[Name] = &[
         name: "α9 III",
         facts: None,
     },
+    // Canon's bodies: each one's page in Canon's Camera Museum. The mirrorless bodies
+    // come first, then the DSLRs, then the compacts.
+    canon("Canon EOS R", "EOS R"),
+    canon("Canon EOS RP", "EOS RP"),
+    canon("Canon EOS R5", "EOS R5"),
+    canon("Canon EOS R6", "EOS R6"),
+    canon("Canon EOS R3", "EOS R3"),
+    canon("Canon EOS R7", "EOS R7"),
+    canon("Canon EOS R10", "EOS R10"),
+    canon("Canon EOS R6m2", "EOS R6 Mark II"),
+    canon("Canon EOS R50", "EOS R50"),
+    canon("Canon EOS R8", "EOS R8"),
+    canon("Canon EOS R100", "EOS R100"),
+    canon("Canon EOS R5m2", "EOS R5 Mark II"),
+    canon("Canon EOS R50 V", "EOS R50 V"),
+    canon("Canon EOS R6 Mark III", "EOS R6 Mark III"),
+    canon("Canon EOS M", "EOS M"),
+    canon("Canon EOS M2", "EOS M2"),
+    canon("Canon EOS M3", "EOS M3"),
+    canon("Canon EOS M10", "EOS M10"),
+    canon("Canon EOS M5", "EOS M5"),
+    canon("Canon EOS M6", "EOS M6"),
+    canon("Canon EOS M100", "EOS M100"),
+    canon("Canon EOS KISS M", "EOS Kiss M"),
+    canon("Canon EOS M50", "EOS M50"),
+    canon("Canon EOS M6 Mark II", "EOS M6 Mark II"),
+    canon("Canon EOS M200", "EOS M200"),
+    canon("Canon EOS M50m2", "EOS M50 Mark II"),
+    canon("Canon EOS 300D DIGITAL", "EOS 300D"),
+    canon("Canon EOS-1D Mark II", "EOS-1D Mark II"),
+    canon("Canon EOS 20D", "EOS 20D"),
+    canon("Canon EOS-1Ds Mark II", "EOS-1Ds Mark II"),
+    canon("Canon EOS Kiss Digital N", "EOS Kiss Digital N"),
+    canon("Canon EOS DIGITAL REBEL XT", "EOS Digital Rebel XT"),
+    canon("Canon EOS 350D DIGITAL", "EOS 350D"),
+    canon("Canon EOS-1D Mark II N", "EOS-1D Mark II N"),
+    canon("Canon EOS 5D", "EOS 5D"),
+    canon("Canon EOS 30D", "EOS 30D"),
+    canon("Canon EOS DIGITAL REBEL XTi", "EOS Digital Rebel XTi"),
+    canon("Canon EOS 400D DIGITAL", "EOS 400D"),
+    canon("Canon EOS-1D Mark III", "EOS-1D Mark III"),
+    canon("Canon EOS 40D", "EOS 40D"),
+    canon("Canon EOS-1Ds Mark III", "EOS-1Ds Mark III"),
+    canon("Canon EOS DIGITAL REBEL XSi", "EOS Digital Rebel XSi"),
+    canon("Canon EOS 450D", "EOS 450D"),
+    canon("Canon EOS Kiss F", "EOS Kiss F"),
+    canon("Canon EOS DIGITAL REBEL XS", "EOS Digital Rebel XS"),
+    canon("Canon EOS 1000D", "EOS 1000D"),
+    canon("Canon EOS 50D", "EOS 50D"),
+    canon("Canon EOS 5D Mark II", "EOS 5D Mark II"),
+    canon("Canon EOS Kiss X3", "EOS Kiss X3"),
+    canon("Canon EOS REBEL T1i", "EOS Rebel T1i"),
+    canon("Canon EOS 500D", "EOS 500D"),
+    canon("Canon EOS 7D", "EOS 7D"),
+    canon("Canon EOS-1D Mark IV", "EOS-1D Mark IV"),
+    canon("Canon EOS Kiss X4", "EOS Kiss X4"),
+    canon("Canon EOS REBEL T2i", "EOS Rebel T2i"),
+    canon("Canon EOS 550D", "EOS 550D"),
+    canon("Canon EOS 60D", "EOS 60D"),
+    canon("Canon EOS REBEL T3i", "EOS Rebel T3i"),
+    canon("Canon EOS 600D", "EOS 600D"),
+    canon("Canon EOS REBEL T3", "EOS Rebel T3"),
+    canon("Canon EOS 1100D", "EOS 1100D"),
+    canon("Canon EOS 5D Mark III", "EOS 5D Mark III"),
+    canon("Canon EOS-1D X", "EOS-1D X"),
+    canon("Canon EOS REBEL T4i", "EOS Rebel T4i"),
+    canon("Canon EOS 650D", "EOS 650D"),
+    canon("Canon EOS 6D", "EOS 6D"),
+    canon("Canon EOS REBEL T5i", "EOS Rebel T5i"),
+    canon("Canon EOS 700D", "EOS 700D"),
+    canon("Canon EOS REBEL SL1", "EOS Rebel SL1"),
+    canon("Canon EOS 100D", "EOS 100D"),
+    canon("Canon EOS 70D", "EOS 70D"),
+    canon("Canon EOS REBEL T5", "EOS Rebel T5"),
+    canon("Canon EOS 1200D", "EOS 1200D"),
+    canon("Canon EOS 7D Mark II", "EOS 7D Mark II"),
+    canon("Canon EOS Rebel T6i", "EOS Rebel T6i"),
+    canon("Canon EOS 750D", "EOS 750D"),
+    canon("Canon EOS Rebel T6s", "EOS Rebel T6s"),
+    canon("Canon EOS 760D", "EOS 760D"),
+    canon("Canon EOS 5DS", "EOS 5DS"),
+    canon("Canon EOS 5DS R", "EOS 5DS R"),
+    canon("Canon EOS 80D", "EOS 80D"),
+    canon("Canon EOS-1D X Mark II", "EOS-1D X Mark II"),
+    canon("Canon EOS Kiss X80", "EOS Kiss X80"),
+    canon("Canon EOS Rebel T6", "EOS Rebel T6"),
+    canon("Canon EOS 1300D", "EOS 1300D"),
+    canon("Canon EOS 5D Mark IV", "EOS 5D Mark IV"),
+    canon("Canon EOS 77D", "EOS 77D"),
+    canon("Canon EOS Rebel T7i", "EOS Rebel T7i"),
+    canon("Canon EOS REBEL T7i", "EOS Rebel T7i"),
+    canon("Canon EOS 800D", "EOS 800D"),
+    canon("Canon EOS Kiss X9", "EOS Kiss X9"),
+    canon("Canon EOS Rebel SL2", "EOS Rebel SL2"),
+    canon("Canon EOS 200D", "EOS 200D"),
+    canon("Canon EOS 6D Mark II", "EOS 6D Mark II"),
+    canon("Canon EOS Rebel T7", "EOS Rebel T7"),
+    canon("Canon EOS 2000D", "EOS 2000D"),
+    canon("Canon EOS Rebel SL3", "EOS REBEL SL3"),
+    canon("Canon EOS 250D", "EOS 250D"),
+    canon("Canon EOS 200D II", "EOS 200D II"),
+    canon("Canon EOS 90D", "EOS 90D"),
+    canon("Canon EOS-1D X Mark III", "EOS-1D X Mark III"),
+    canon("Canon EOS 850D", "EOS 850D"),
+    canon("Canon PowerShot A400", "PowerShot A400"),
+    canon("Canon PowerShot S2 IS", "PowerShot S2 IS"),
+    canon("Canon PowerShot SD450", "PowerShot SD450 DIGITAL ELPH"),
+    canon("Canon PowerShot A410", "PowerShot A410"),
+    canon("Canon PowerShot A620", "PowerShot A620"),
+    canon("Canon DIGITAL IXUS 60", "DIGITAL IXUS 60"),
+    canon("Canon PowerShot A540", "PowerShot A540"),
+    canon("Canon PowerShot A640", "PowerShot A640"),
+    canon("Canon PowerShot A460", "PowerShot A460"),
+    canon("Canon PowerShot A550", "PowerShot A550"),
+    canon("Canon PowerShot A570 IS", "PowerShot A570 IS"),
+    canon("Canon PowerShot A560", "PowerShot A560"),
+    canon("Canon PowerShot A720 IS", "PowerShot A720 IS"),
+    canon("Canon PowerShot G9", "PowerShot G9"),
+    canon(
+        "Canon PowerShot SD950 IS",
+        "PowerShot SD950 IS DIGITAL ELPH",
+    ),
+    canon("Canon PowerShot SX100 IS", "PowerShot SX100 IS"),
+    canon("Canon PowerShot G10", "PowerShot G10"),
+    canon("Canon PowerShot SX10 IS", "PowerShot SX10 IS"),
+    canon("Canon PowerShot SX1 IS", "PowerShot SX1 IS"),
+    canon("Canon DIGITAL IXUS 95 IS", "Digital IXUS 95 IS"),
+    canon("Canon PowerShot A480", "PowerShot A480"),
+    canon("Canon PowerShot D10", "PowerShot D10"),
+    canon("Canon PowerShot SX20 IS", "PowerShot SX20 IS"),
+    canon("Canon PowerShot G11", "PowerShot G11"),
+    canon("Canon PowerShot S90", "PowerShot S90"),
+    canon("Canon PowerShot A3100 IS", "PowerShot A3100 IS"),
+    canon("Canon PowerShot A490", "PowerShot A490"),
+    canon("Canon PowerShot S95", "PowerShot S95"),
+    canon("Canon PowerShot SX130 IS", "PowerShot SX130 IS"),
+    canon("Canon PowerShot SX30 IS", "PowerShot SX30 IS"),
+    canon("Canon PowerShot G12", "PowerShot G12"),
+    canon("Canon PowerShot A3200 IS", "PowerShot A3200 IS"),
+    canon("Canon PowerShot SX230 HS", "PowerShot SX230 HS"),
+    canon("Canon PowerShot A3300 IS", "PowerShot A3300 IS"),
+    canon("Canon PowerShot SX40 HS", "PowerShot SX40 HS"),
+    canon("Canon PowerShot ELPH 310 HS", "PowerShot ELPH 310 HS"),
+    canon("Canon PowerShot S100", "PowerShot S100"),
+    canon("Canon PowerShot G1 X", "PowerShot G1 X"),
+    canon("Canon PowerShot SX260 HS", "PowerShot SX260 HS"),
+    canon("Canon IXY 220F", "IXY 220F"),
+    canon("Canon PowerShot ELPH 110 HS", "PowerShot ELPH 110 HS"),
+    canon("Canon PowerShot SX240 HS", "PowerShot SX240 HS"),
+    canon("Canon PowerShot SX50 HS", "PowerShot SX50 HS"),
+    canon("Canon PowerShot SX160 IS", "PowerShot SX160 IS"),
+    canon("Canon PowerShot G15", "PowerShot G15"),
+    canon("Canon PowerShot S110", "PowerShot S110"),
+    canon("Canon PowerShot ELPH 130 IS", "PowerShot ELPH 130 IS"),
+    canon("Canon PowerShot SX510 HS", "PowerShot SX510 HS"),
+    canon("Canon PowerShot G16", "PowerShot G16"),
+    canon("Canon PowerShot S120", "PowerShot S120"),
+    canon("Canon PowerShot G1 X Mark II", "PowerShot G1 X Mark II"),
+    canon("Canon PowerShot G7 X", "PowerShot G7 X"),
+    canon("Canon PowerShot SX60 HS", "PowerShot SX60 HS"),
+    canon("Canon PowerShot ELPH 160", "PowerShot ELPH 160"),
+    canon("Canon PowerShot SX710 HS", "PowerShot SX710 HS"),
+    canon("Canon PowerShot SX530 HS", "PowerShot SX530 HS"),
+    canon("Canon PowerShot G3 X", "PowerShot G3 X"),
+    canon("Canon PowerShot G5 X", "PowerShot G5 X"),
+    canon("Canon PowerShot G9 X", "PowerShot G9 X"),
+    canon("Canon PowerShot ELPH 180", "PowerShot ELPH 180"),
+    canon("Canon PowerShot G7 X Mark II", "PowerShot G7 X Mark II"),
+    canon("Canon PowerShot G9 X Mark II", "PowerShot G9 X Mark II"),
+    canon("Canon PowerShot G1 X Mark III", "PowerShot G1 X Mark III"),
+    canon("Canon PowerShot SX70 HS", "PowerShot SX70 HS"),
+    canon("Canon PowerShot G7 X Mark III", "PowerShot G7 X Mark III"),
+    canon("Canon PowerShot G5 X Mark II", "PowerShot G5 X Mark II"),
+    canon("Canon PowerShot V1", "PowerShot V1"),
 ];
 
 /// The entry of the body of `make` whose files record the Model text

@@ -538,6 +538,7 @@ fn the_table_holds_the_bodies_the_notes_list_in_their_order() {
     for (heading, make) in [
         ("3. Nikon bodies", Make::Nikon),
         ("4. Sony bodies", Make::Sony),
+        ("5. Canon bodies", Make::Canon),
     ] {
         for (model, name) in rows_under(&notes, heading) {
             listed.push((make, model, name));
@@ -558,12 +559,71 @@ fn the_table_holds_the_bodies_the_notes_list_in_their_order() {
     assert_eq!(table, listed);
 }
 
+/// The name of the Canon body whose files record the Model text `recorded_model`.
+fn canon_name(recorded_model: &str) -> Option<&'static str> {
+    Camera::default()
+        .with_recorded_make("Canon")
+        .with_recorded_model(recorded_model)
+        .model()
+}
+
+#[test]
+fn every_body_of_the_public_cr3_files_has_its_name() {
+    // The 29 Model texts of the 110 files on raw.pixls.us.
+    let bodies = [
+        ("Canon EOS R", "EOS R"),
+        ("Canon EOS RP", "EOS RP"),
+        ("Canon EOS R5", "EOS R5"),
+        ("Canon EOS R6", "EOS R6"),
+        ("Canon EOS R3", "EOS R3"),
+        ("Canon EOS R7", "EOS R7"),
+        ("Canon EOS R10", "EOS R10"),
+        ("Canon EOS R6m2", "EOS R6 Mark II"),
+        ("Canon EOS R50", "EOS R50"),
+        ("Canon EOS R8", "EOS R8"),
+        ("Canon EOS R100", "EOS R100"),
+        ("Canon EOS R5m2", "EOS R5 Mark II"),
+        ("Canon EOS R50 V", "EOS R50 V"),
+        ("Canon EOS R6 Mark III", "EOS R6 Mark III"),
+        ("Canon EOS KISS M", "EOS Kiss M"),
+        ("Canon EOS M50", "EOS M50"),
+        ("Canon EOS M6 Mark II", "EOS M6 Mark II"),
+        ("Canon EOS M200", "EOS M200"),
+        ("Canon EOS M50m2", "EOS M50 Mark II"),
+        ("Canon EOS Rebel SL3", "EOS REBEL SL3"),
+        ("Canon EOS 250D", "EOS 250D"),
+        ("Canon EOS 200D II", "EOS 200D II"),
+        ("Canon EOS 90D", "EOS 90D"),
+        ("Canon EOS-1D X Mark III", "EOS-1D X Mark III"),
+        ("Canon EOS 850D", "EOS 850D"),
+        ("Canon PowerShot SX70 HS", "PowerShot SX70 HS"),
+        ("Canon PowerShot G7 X Mark III", "PowerShot G7 X Mark III"),
+        ("Canon PowerShot G5 X Mark II", "PowerShot G5 X Mark II"),
+        ("Canon PowerShot V1", "PowerShot V1"),
+    ];
+    for (recorded_model, name) in bodies {
+        assert_eq!(canon_name(recorded_model), Some(name), "{recorded_model}");
+    }
+}
+
+#[test]
+fn a_canon_body_has_the_name_of_the_region_its_text_is_for() {
+    // One body, on one page of Canon's, with three texts in the files.
+    assert_eq!(canon_name("Canon EOS 800D"), Some("EOS 800D"));
+    assert_eq!(canon_name("Canon EOS REBEL T7i"), Some("EOS Rebel T7i"));
+    assert_eq!(canon_name("Canon EOS Rebel T7i"), Some("EOS Rebel T7i"));
+    // The name itself is no text of a file, and a text no page of Canon's names
+    // gives none.
+    assert_eq!(canon_name("EOS 800D"), None);
+    assert_eq!(canon_name("Canon EOS 4000D"), None);
+}
+
 #[test]
 fn the_facts_are_the_ones_the_notes_list_in_their_order() {
     let Some(notes) = notes() else {
         return;
     };
-    // Both ways, and in order: every row of section 5 is a body of the
+    // Both ways, and in order: every row of section 6 is a body of the
     // table with those facts, and every body with facts a row. Each
     // fact is written as the notes write it: the sensor format by
     // Nikon's name, and "none" for a body that offers no raw sizes.
@@ -587,7 +647,7 @@ fn the_facts_are_the_ones_the_notes_list_in_their_order() {
             ))
         })
         .collect();
-    let listed: Vec<(String, Vec<String>)> = cells_under(&notes, "5. Sensor format and raw sizes")
+    let listed: Vec<(String, Vec<String>)> = cells_under(&notes, "6. Sensor format and raw sizes")
         .into_iter()
         .map(|(model, cells)| {
             let Some(facts) = cells.get(..2) else {
@@ -678,7 +738,7 @@ fn every_make_text_the_notes_list_without_a_maker_gives_none() {
     let Some(notes) = notes() else {
         return;
     };
-    let listed = cells_under(&notes, "7. Make texts that name no maker");
+    let listed = cells_under(&notes, "8. Make texts that name no maker");
     assert!(!listed.is_empty(), "the notes list no text");
     for (text, _) in listed {
         let camera = Camera::default().with_recorded_make(text.as_str());

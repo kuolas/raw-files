@@ -36,7 +36,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r6-craw-crop.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R6"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R6"),
         software: None,
@@ -164,7 +164,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r5-craw-crop.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R5"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R5"),
         software: None,
@@ -301,7 +301,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r6-mark-iii-craw.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R6 Mark III"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R6 Mark III"),
         software: None,
@@ -434,7 +434,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r6-mark-ii-craw.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R6 Mark II"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R6m2"),
         software: None,
@@ -571,7 +571,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r-craw.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R"),
         software: None,
@@ -699,7 +699,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-1d-x-mark-iii-craw.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS-1D X Mark III"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS-1D X Mark III"),
         software: None,
@@ -836,7 +836,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-powershot-v1-craw.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("PowerShot V1"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon PowerShot V1"),
         software: None,
@@ -973,7 +973,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r5-dual-pixel-raw.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R5"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R5"),
         software: None,
@@ -1110,7 +1110,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-250d-1x1.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS 250D"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS 250D"),
         software: None,
@@ -1247,7 +1247,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-250d-16x9.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS 250D"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS 250D"),
         software: None,
@@ -1384,7 +1384,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r8-hevc.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R8"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R8"),
         software: None,
@@ -1521,7 +1521,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-250d-4x3.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS 250D"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS 250D"),
         software: None,
@@ -1658,7 +1658,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r6-raw-crop.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R6"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R6"),
         software: None,
@@ -1786,7 +1786,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r50-craw.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R50"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R50"),
         software: None,
@@ -1923,7 +1923,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-kiss-m.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS Kiss M"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS KISS M"),
         software: None,
@@ -2060,7 +2060,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r10-portrait.cr3",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R10"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R10"),
         software: None,

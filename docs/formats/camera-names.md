@@ -12,7 +12,7 @@ from, as
 asks: for each body, a file that shows its text and a document of its
 maker that gives its name. For five Nikon bodies, it also gives the
 sensor's format and whether the body offers raw sizes, from the maker's
-documents (§5). The code is written from this page.
+documents (§6). The code is written from this page.
 
 Where this page says *I* or *my own* files, it is me, Alvaro Kuolas,
 who maintains raw-files, writing about my own cameras and shots: they
@@ -24,10 +24,11 @@ Make and Model texts in its raw files and its JPEGs.
 ## 1. How the facts were gathered
 
 **The texts.** Every Make and Model text below is one that raw-files
-reads from the files named, cleaned as every text value is: cut at the
-first NUL and trimmed of spaces at both ends. The tests check each of
-them but four, Nikon DSLRs whose public files are not among the tests'
-samples. The tables of the public samples ([NEF](nef/test-data.md),
+reads from the files named, but for Canon's CR2 files, which it does not
+open. A text is cleaned as every text value is: cut at the first NUL and
+trimmed of spaces at both ends. The tests check each text of Nikon's and
+Sony's bodies but four, Nikon DSLRs whose public files are not among the
+tests' samples. The tables of the public samples ([NEF](nef/test-data.md),
 [ARW](arw/test-data.md), [JPEG](jpeg/test-data.md#2-the-sample-files))
 expect each file's Make and Model, and the fixtures' tests their Model.
 ExifTool, run on the same files as a reader to compare with on 30
@@ -40,10 +41,16 @@ own files of the D300S, D3200, D3300 and D7100 were read on 20 November
 2026 by raw-files alone, and the public files of the same bodies on 24
 November 2026, by raw-files alone too.
 
+The texts of Canon's bodies were read from 29 to 31 December 2026: those of the
+CR3, CR2 and DNG files and of 5,984 JPEGs of mine. A script of my own read the
+public files, and ExifTool, run as a reader, gives the same text on all 307 of them. It
+alone read my JPEGs. raw-files read the texts of the samples, which the tests
+check. The tests also check that each text of the public CR3 files has its name.
+
 The texts that only DNG files write were read on 29 December 2026 by
 raw-files, from every public file that is a DNG. The tests check two of the
 makers' texts on a sample file: `SIGMA` and `Leica Camera AG`. The samples also
-hold seven of the texts in §7. The other texts of DNG files are checked against
+hold seven of the texts in §8. The other texts of DNG files are checked against
 this page alone.
 
 **The names.** Every name was read from the maker's own published
@@ -51,14 +58,15 @@ documents. A product page or manual page on the maker's website was
 fetched and read as text, with the name checked in the page's title.
 In a manual in PDF, the name was checked on the page given. The names
 of the D300S, D3200, D3300 and D7100 were read on 20 November 2026, those
-of the makers that only DNG files name on 29 December 2026, and the others
-on 30 October 2026. A page that its maker no longer serves was read from the
-Internet Archive, and its row gives the date of the capture. Where a maker's documents spell a name
-differently, the name its product pages give is the one taken, and the other spellings are
-recorded beside it (ADR022). No name is taken from another reader's
+of the makers that only DNG files name on 29 December 2026, Canon's on 31
+December 2026, and the others on 30 October 2026. A page that its maker no
+longer serves was read from the Internet Archive, and its row gives the date
+of the capture. Where a maker's documents spell a name differently, the name
+its product pages give is the one taken, and the other spellings are recorded
+beside it (ADR022). No name is taken from another reader's
 table, a retailer, a review or an encyclopedia.
 
-**The sensor formats and raw sizes.** Each fact in §5 was read on 20
+**The sensor formats and raw sizes.** Each fact in §6 was read on 20
 November 2026 from the body's manual in PDF, as Nikon's download center
 (downloadcenter.nikonimglib.com) gives it. The sensor format is the one
 the manual's specifications name, Nikon's FX or DX. Whether the body
@@ -78,7 +86,7 @@ maker.
 A text enters the table once a still camera writes it. Every file with that
 text then has the maker, whatever device wrote it. A text that only phones,
 drones, action, 360 or video cameras, scanners or boards write names no maker.
-Those of the DNG files are in [§7](#7-make-texts-that-name-no-maker).
+Those of the DNG files are in [§8](#8-make-texts-that-name-no-maker).
 
 Which maker's reader opens a file is decided by a looser test: a Make
 that starts with `NIKON` or `SONY`, in any case, once trimmed, or, in a
@@ -95,7 +103,7 @@ recorded Make names no maker, so a new text shows there.
 | `SONY` | the Sony raw samples from the DSC-F828 to the ILCE-7M5, the five Sony camera JPEGs | Sony | [sony.net](https://www.sony.net/), title "Sony Corporation - Home" |
 | `HASSELBLAD` | file 4051 (Lunar) | Hasselblad | [hasselblad.com](https://www.hasselblad.com/), title "Hasselblad" |
 | `Hasselblad` | DNG files 3009 (L1D-20c) and 5140 (L2D-20c), of the cameras on two DJI drones; the still cameras' files are below | Hasselblad | as above |
-| `Canon` | `canon-powershot-g7x.jpg`; 61 DNG files | Canon | [global.canon](https://global.canon/en/), title "Canon Global" |
+| `Canon` | every CR3 file, 61 DNG files and the Canon camera JPEGs | Canon | [global.canon](https://global.canon/en/), title "Canon Global" |
 | `SIGMA` | files 7273 and 7278 to 7283 (fp), 6949 (fp L) and 6757 (sd Quattro) | Sigma | [sigma-global.com](https://www.sigma-global.com/en/), title "Sigma" |
 | `FUJIFILM` | file 2644 (X100S) | Fujifilm | [global.fujifilm.com](https://global.fujifilm.com/en), title "Fujifilm [Global]" |
 | `Leica Camera AG` | files 2988 (M8), 752 and 753 (M9), 974 (M Monochrom), 1087 (M Monochrom Typ 246), 2317 and 2318 (M Typ 240), 1603 (M10) and 7853 (M10-R) | Leica | [leica-camera.com](https://leica-camera.com/en-int), title "Leica Camera – Official \| International" |
@@ -180,7 +188,222 @@ Guide's spelling is in the last column.
 | `ILCE-9` | files 1541 and 1542 | α9 | [ILCE-9](https://www.sony.net/Products/di_photo-gallery/camera/ILCE-9/) | [α9](https://helpguide.sony.net/ilc/1650/v1/en/index.html) |
 | `ILCE-9M3` | files 7361 and 7364 | α9 III | [ILCE-9M3](https://www.sony.net/Products/di_photo-gallery/camera/ILCE-9M3/) | [α9III](https://helpguide.sony.net/ilc/2380/v1/en/index.html) |
 
-## 5. Sensor format and raw sizes
+## 5. Canon bodies
+
+Canon's Camera Museum, on global.canon, has a page for nearly every camera
+that Canon has sold. The page gives the name in Japan, in the Americas, and in Europe,
+Asia and Oceania. Many EOS bodies have a name of their own in each: the EOS
+800D is the EOS Rebel T7i in the Americas and the EOS Kiss X9i in Japan.
+
+**Each name has a row of its own.** The body writes another Model text in each
+region, such as `Canon EOS 800D` and `Canon EOS REBEL T7i`. The row gives the
+name that the page has for that region.
+
+**The name is spelled as the page spells it.** The text a body writes often
+differs in more than the brand:
+
+- in its capitals: `Canon EOS REBEL T2i` is the EOS Rebel T2i, and
+  `Canon EOS KISS M` the EOS Kiss M. The other way round, `Canon EOS Rebel SL3` is
+  the EOS REBEL SL3, since its page has the word in capitals, unlike the pages
+  of the older Rebels;
+- in a short form of the version: `Canon EOS R6m2` is the EOS R6 Mark II;
+- in the word DIGITAL: `Canon EOS 350D DIGITAL` is the EOS 350D, and
+  `Canon PowerShot SD950 IS` the PowerShot SD950 IS DIGITAL ELPH.
+
+One name can have two texts: `Canon EOS Rebel T7i` and `Canon EOS REBEL T7i`
+are both in files.
+
+Three pages need a word more:
+
+- the page of the EOS 5DS and 5DS R has "EOS 5Ds" for Japan. The spelling of
+  the other two regions is taken, which the texts have too;
+- the page of the EOS 250D has "EOS 250D / 200D II" for Europe, Asia and
+  Oceania, so the second name is EOS 200D II;
+- the museum has two cameras named S100, and two named S110. The older ones
+  are the PowerShot S100 DIGITAL ELPH and S110 DIGITAL ELPH. No file of either
+  was read, so what text they write is not known.
+
+The last column links the page, by its number in the museum. The numbers after
+CR3, CR2 and DNG are raw.pixls.us ids.
+
+**A program wrote the text of a DNG.** On 41 of the DNG files it was CHDK, an add-on
+that runs on the camera. The others were converted or merged on a computer. Ten
+bodies have both a DNG and a file of the camera's own, and the two texts are the same
+on each. 33 rows rest on a DNG alone.
+
+| Model text | Files | Name | Canon's page |
+|---|---|---|---|
+| `Canon EOS R` | CR3 4515, 4543, 4611, 4643, 4663, 4664, 4667 and 4668 | EOS R | [dslr877](https://global.canon/en/c-museum/product/dslr877.html) |
+| `Canon EOS RP` | CR3 4671 to 4674 | EOS RP | [dslr880](https://global.canon/en/c-museum/product/dslr880.html) |
+| `Canon EOS R5` | CR3 4691 to 4698 | EOS R5 | [dslr894](https://global.canon/en/c-museum/product/dslr894.html) |
+| `Canon EOS R6` | CR3 4659 to 4662; `canon-eos-r6.jpg` | EOS R6 | [dslr895](https://global.canon/en/c-museum/product/dslr895.html) |
+| `Canon EOS R3` | CR3 5051 | EOS R3 | [dslr899](https://global.canon/en/c-museum/product/dslr899.html) |
+| `Canon EOS R7` | CR3 5633 to 5636 | EOS R7 | [dslr901](https://global.canon/en/c-museum/product/dslr901.html) |
+| `Canon EOS R10` | CR3 5871, 5873, 5907 and 8185 | EOS R10 | [dslr902](https://global.canon/en/c-museum/product/dslr902.html) |
+| `Canon EOS R6m2` | CR3 6402 to 6409 | EOS R6 Mark II | [dslr905](https://global.canon/en/c-museum/product/dslr905.html) |
+| `Canon EOS R50` | CR3 6645 to 6648 | EOS R50 | [dslr906](https://global.canon/en/c-museum/product/dslr906.html) |
+| `Canon EOS R8` | CR3 6585 and 6587 to 6589 | EOS R8 | [dslr907](https://global.canon/en/c-museum/product/dslr907.html) |
+| `Canon EOS R100` | CR3 7896 and 7897 | EOS R100 | [dslr908](https://global.canon/en/c-museum/product/dslr908.html) |
+| `Canon EOS R5m2` | CR3 7881 to 7884 | EOS R5 Mark II | [dslr910](https://global.canon/en/c-museum/product/dslr910.html) |
+| `Canon EOS R50 V` | CR3 8403 | EOS R50 V | [dslr915](https://global.canon/en/c-museum/product/dslr915.html) |
+| `Canon EOS R6 Mark III` | CR3 8961 to 8964 | EOS R6 Mark III | [ml917](https://global.canon/en/c-museum/product/ml917.html) |
+| `Canon EOS M` | CR2 1224 | EOS M | [dslr812](https://global.canon/en/c-museum/product/dslr812.html) |
+| `Canon EOS M2` | CR2 5067 | EOS M2 | [dslr817](https://global.canon/en/c-museum/product/dslr817.html) |
+| `Canon EOS M3` | CR2 1002 | EOS M3 | [dslr820](https://global.canon/en/c-museum/product/dslr820.html) |
+| `Canon EOS M10` | CR2 1758; `canon-eos-m10.jpg` | EOS M10 | [dslr835](https://global.canon/en/c-museum/product/dslr835.html) |
+| `Canon EOS M5` | CR2 2935 | EOS M5 | [dslr854](https://global.canon/en/c-museum/product/dslr854.html) |
+| `Canon EOS M6` | CR2 1382 | EOS M6 | [dslr855](https://global.canon/en/c-museum/product/dslr855.html) |
+| `Canon EOS M100` | CR2 3531 | EOS M100 | [dslr867](https://global.canon/en/c-museum/product/dslr867.html) |
+| `Canon EOS KISS M` | CR3 3332 | EOS Kiss M | [dslr874](https://global.canon/en/c-museum/product/dslr874.html) |
+| `Canon EOS M50` | CR3 2663, 4656 and 4657 | EOS M50 | [dslr874](https://global.canon/en/c-museum/product/dslr874.html) |
+| `Canon EOS M6 Mark II` | CR3 3711 and 3713 to 3719 | EOS M6 Mark II | [dslr886](https://global.canon/en/c-museum/product/dslr886.html) |
+| `Canon EOS M200` | CR3 8469 and 8470 | EOS M200 | [dslr888](https://global.canon/en/c-museum/product/dslr888.html) |
+| `Canon EOS M50m2` | CR3 4430 | EOS M50 Mark II | [dslr897](https://global.canon/en/c-museum/product/dslr897.html) |
+| `Canon EOS 300D DIGITAL` | 1 JPEG of my own | EOS 300D | [dslr784](https://global.canon/en/c-museum/product/dslr784.html) |
+| `Canon EOS-1D Mark II` | CR2 166 | EOS-1D Mark II | [dslr785](https://global.canon/en/c-museum/product/dslr785.html) |
+| `Canon EOS 20D` | CR2 1018 | EOS 20D | [dslr786](https://global.canon/en/c-museum/product/dslr786.html) |
+| `Canon EOS-1Ds Mark II` | CR2 135 | EOS-1Ds Mark II | [dslr787](https://global.canon/en/c-museum/product/dslr787.html) |
+| `Canon EOS Kiss Digital N` | CR2 1185 | EOS Kiss Digital N | [dslr789](https://global.canon/en/c-museum/product/dslr789.html) |
+| `Canon EOS DIGITAL REBEL XT` | CR2 1230 | EOS Digital Rebel XT | [dslr789](https://global.canon/en/c-museum/product/dslr789.html) |
+| `Canon EOS 350D DIGITAL` | CR2 758; `canon-eos-350d.jpg` | EOS 350D | [dslr789](https://global.canon/en/c-museum/product/dslr789.html) |
+| `Canon EOS-1D Mark II N` | CR2 1781 | EOS-1D Mark II N | [dslr790](https://global.canon/en/c-museum/product/dslr790.html) |
+| `Canon EOS 5D` | CR2 1346 | EOS 5D | [dslr791](https://global.canon/en/c-museum/product/dslr791.html) |
+| `Canon EOS 30D` | CR2 1791 | EOS 30D | [dslr792](https://global.canon/en/c-museum/product/dslr792.html) |
+| `Canon EOS DIGITAL REBEL XTi` | CR2 930 | EOS Digital Rebel XTi | [dslr793](https://global.canon/en/c-museum/product/dslr793.html) |
+| `Canon EOS 400D DIGITAL` | CR2 1764 | EOS 400D | [dslr793](https://global.canon/en/c-museum/product/dslr793.html) |
+| `Canon EOS-1D Mark III` | CR2 2037 | EOS-1D Mark III | [dslr794](https://global.canon/en/c-museum/product/dslr794.html) |
+| `Canon EOS 40D` | CR2 2101 and 2102 | EOS 40D | [dslr795](https://global.canon/en/c-museum/product/dslr795.html) |
+| `Canon EOS-1Ds Mark III` | CR2 165; 1 JPEG of my own | EOS-1Ds Mark III | [dslr796](https://global.canon/en/c-museum/product/dslr796.html) |
+| `Canon EOS DIGITAL REBEL XSi` | CR2 1202 | EOS Digital Rebel XSi | [dslr797](https://global.canon/en/c-museum/product/dslr797.html) |
+| `Canon EOS 450D` | CR2 1353 | EOS 450D | [dslr797](https://global.canon/en/c-museum/product/dslr797.html) |
+| `Canon EOS Kiss F` | CR2 6457 | EOS Kiss F | [dslr798](https://global.canon/en/c-museum/product/dslr798.html) |
+| `Canon EOS DIGITAL REBEL XS` | CR2 158 | EOS Digital Rebel XS | [dslr798](https://global.canon/en/c-museum/product/dslr798.html) |
+| `Canon EOS 1000D` | CR2 1616 | EOS 1000D | [dslr798](https://global.canon/en/c-museum/product/dslr798.html) |
+| `Canon EOS 50D` | CR2 1792 to 1794 | EOS 50D | [dslr799](https://global.canon/en/c-museum/product/dslr799.html) |
+| `Canon EOS 5D Mark II` | CR2 1182 and 1593 to 1595 | EOS 5D Mark II | [dslr800](https://global.canon/en/c-museum/product/dslr800.html) |
+| `Canon EOS Kiss X3` | CR2 1258 | EOS Kiss X3 | [dslr801](https://global.canon/en/c-museum/product/dslr801.html) |
+| `Canon EOS REBEL T1i` | CR2 1222 | EOS Rebel T1i | [dslr801](https://global.canon/en/c-museum/product/dslr801.html) |
+| `Canon EOS 500D` | CR2 911 | EOS 500D | [dslr801](https://global.canon/en/c-museum/product/dslr801.html) |
+| `Canon EOS 7D` | CR2 129 to 131 and 1183 | EOS 7D | [dslr802](https://global.canon/en/c-museum/product/dslr802.html) |
+| `Canon EOS-1D Mark IV` | CR2 4258 to 4260 | EOS-1D Mark IV | [dslr803](https://global.canon/en/c-museum/product/dslr803.html) |
+| `Canon EOS Kiss X4` | CR2 1210 | EOS Kiss X4 | [dslr804](https://global.canon/en/c-museum/product/dslr804.html) |
+| `Canon EOS REBEL T2i` | CR2 1227 | EOS Rebel T2i | [dslr804](https://global.canon/en/c-museum/product/dslr804.html) |
+| `Canon EOS 550D` | CR2 1035 | EOS 550D | [dslr804](https://global.canon/en/c-museum/product/dslr804.html) |
+| `Canon EOS 60D` | CR2 993 to 995; DNG 2671 | EOS 60D | [dslr805](https://global.canon/en/c-museum/product/dslr805.html) |
+| `Canon EOS REBEL T3i` | CR2 1280 | EOS Rebel T3i | [dslr806](https://global.canon/en/c-museum/product/dslr806.html) |
+| `Canon EOS 600D` | CR2 1586 | EOS 600D | [dslr806](https://global.canon/en/c-museum/product/dslr806.html) |
+| `Canon EOS REBEL T3` | CR2 3920 | EOS Rebel T3 | [dslr807](https://global.canon/en/c-museum/product/dslr807.html) |
+| `Canon EOS 1100D` | CR2 1744 | EOS 1100D | [dslr807](https://global.canon/en/c-museum/product/dslr807.html) |
+| `Canon EOS 5D Mark III` | CR2 771 to 773; DNG 883 to 885, 1022 to 1024, 1031 to 1033, 2204, 2649, 4178, 4181 and 4183 | EOS 5D Mark III | [dslr808](https://global.canon/en/c-museum/product/dslr808.html) |
+| `Canon EOS-1D X` | CR2 169; DNG 6584 | EOS-1D X | [dslr809](https://global.canon/en/c-museum/product/dslr809.html) |
+| `Canon EOS REBEL T4i` | CR2 2203 | EOS Rebel T4i | [dslr811](https://global.canon/en/c-museum/product/dslr811.html) |
+| `Canon EOS 650D` | CR2 862 | EOS 650D | [dslr811](https://global.canon/en/c-museum/product/dslr811.html) |
+| `Canon EOS 6D` | CR2 799 to 801 and 1427 | EOS 6D | [dslr813](https://global.canon/en/c-museum/product/dslr813.html) |
+| `Canon EOS REBEL T5i` | CR2 2651; 137 JPEGs of my own | EOS Rebel T5i | [dslr814](https://global.canon/en/c-museum/product/dslr814.html) |
+| `Canon EOS 700D` | CR2 1474 | EOS 700D | [dslr814](https://global.canon/en/c-museum/product/dslr814.html) |
+| `Canon EOS REBEL SL1` | CR2 1201 | EOS Rebel SL1 | [dslr815](https://global.canon/en/c-museum/product/dslr815.html) |
+| `Canon EOS 100D` | CR2 866 | EOS 100D | [dslr815](https://global.canon/en/c-museum/product/dslr815.html) |
+| `Canon EOS 70D` | CR2 784 to 786 | EOS 70D | [dslr816](https://global.canon/en/c-museum/product/dslr816.html) |
+| `Canon EOS REBEL T5` | CR2 1411 | EOS Rebel T5 | [dslr818](https://global.canon/en/c-museum/product/dslr818.html) |
+| `Canon EOS 1200D` | CR2 4391 | EOS 1200D | [dslr818](https://global.canon/en/c-museum/product/dslr818.html) |
+| `Canon EOS 7D Mark II` | CR2 1064 to 1066; DNG 7023 | EOS 7D Mark II | [dslr819](https://global.canon/en/c-museum/product/dslr819.html) |
+| `Canon EOS Rebel T6i` | CR2 2189 | EOS Rebel T6i | [dslr826](https://global.canon/en/c-museum/product/dslr826.html) |
+| `Canon EOS 750D` | CR2 1982 | EOS 750D | [dslr826](https://global.canon/en/c-museum/product/dslr826.html) |
+| `Canon EOS Rebel T6s` | CR2 2140 | EOS Rebel T6s | [dslr827](https://global.canon/en/c-museum/product/dslr827.html) |
+| `Canon EOS 760D` | CR2 2094 | EOS 760D | [dslr827](https://global.canon/en/c-museum/product/dslr827.html) |
+| `Canon EOS 5DS` | CR2 2083 to 2085 | EOS 5DS | [dslr828](https://global.canon/en/c-museum/product/dslr828.html) |
+| `Canon EOS 5DS R` | CR2 2974 to 2976 | EOS 5DS R | [dslr828](https://global.canon/en/c-museum/product/dslr828.html) |
+| `Canon EOS 80D` | CR2 1294 to 1296 | EOS 80D | [dslr844](https://global.canon/en/c-museum/product/dslr844.html) |
+| `Canon EOS-1D X Mark II` | CR2 1058 to 1060 | EOS-1D X Mark II | [dslr846](https://global.canon/en/c-museum/product/dslr846.html) |
+| `Canon EOS Kiss X80` | CR2 3099 | EOS Kiss X80 | [dslr848](https://global.canon/en/c-museum/product/dslr848.html) |
+| `Canon EOS Rebel T6` | CR2 1208 | EOS Rebel T6 | [dslr848](https://global.canon/en/c-museum/product/dslr848.html) |
+| `Canon EOS 1300D` | CR2 1555 | EOS 1300D | [dslr848](https://global.canon/en/c-museum/product/dslr848.html) |
+| `Canon EOS 5D Mark IV` | CR2 980 to 983 and 986 | EOS 5D Mark IV | [dslr849](https://global.canon/en/c-museum/product/dslr849.html) |
+| `Canon EOS 77D` | CR2 1332 | EOS 77D | [dslr852](https://global.canon/en/c-museum/product/dslr852.html) |
+| `Canon EOS Rebel T7i` | CR2 3437 | EOS Rebel T7i | [dslr853](https://global.canon/en/c-museum/product/dslr853.html) |
+| `Canon EOS REBEL T7i` | CR2 4067 | EOS Rebel T7i | [dslr853](https://global.canon/en/c-museum/product/dslr853.html) |
+| `Canon EOS 800D` | CR2 1599 | EOS 800D | [dslr853](https://global.canon/en/c-museum/product/dslr853.html) |
+| `Canon EOS Kiss X9` | CR2 2062 | EOS Kiss X9 | [dslr865](https://global.canon/en/c-museum/product/dslr865.html) |
+| `Canon EOS Rebel SL2` | CR2 3761 | EOS Rebel SL2 | [dslr865](https://global.canon/en/c-museum/product/dslr865.html) |
+| `Canon EOS 200D` | CR2 2428 | EOS 200D | [dslr865](https://global.canon/en/c-museum/product/dslr865.html) |
+| `Canon EOS 6D Mark II` | CR2 1623 to 1625 | EOS 6D Mark II | [dslr866](https://global.canon/en/c-museum/product/dslr866.html) |
+| `Canon EOS Rebel T7` | CR2 3329 | EOS Rebel T7 | [dslr873](https://global.canon/en/c-museum/product/dslr873.html) |
+| `Canon EOS 2000D` | CR2 2612 | EOS 2000D | [dslr873](https://global.canon/en/c-museum/product/dslr873.html) |
+| `Canon EOS Rebel SL3` | CR3 3738 | EOS REBEL SL3 | [dslr883](https://global.canon/en/c-museum/product/dslr883.html) |
+| `Canon EOS 250D` | CR3 3382 to 3389; `canon-eos-250d.jpg` | EOS 250D | [dslr883](https://global.canon/en/c-museum/product/dslr883.html) |
+| `Canon EOS 200D II` | CR3 5869 | EOS 200D II | [dslr883](https://global.canon/en/c-museum/product/dslr883.html) |
+| `Canon EOS 90D` | CR3 4649 and 4650 | EOS 90D | [dslr887](https://global.canon/en/c-museum/product/dslr887.html) |
+| `Canon EOS-1D X Mark III` | CR3 4654 and 4655 | EOS-1D X Mark III | [dslr891](https://global.canon/en/c-museum/product/dslr891.html) |
+| `Canon EOS 850D` | CR3 4867 and 4868 | EOS 850D | [dslr892](https://global.canon/en/c-museum/product/dslr892.html) |
+| `Canon PowerShot A400` | 1 JPEG of my own | PowerShot A400 | [dcc503](https://global.canon/en/c-museum/product/dcc503.html) |
+| `Canon PowerShot S2 IS` | DNG 941 and 943 | PowerShot S2 IS | [dcc511](https://global.canon/en/c-museum/product/dcc511.html) |
+| `Canon PowerShot SD450` | DNG 661 | PowerShot SD450 DIGITAL ELPH | [dcc513](https://global.canon/en/c-museum/product/dcc513.html) |
+| `Canon PowerShot A410` | DNG 1327 | PowerShot A410 | [dcc514](https://global.canon/en/c-museum/product/dcc514.html) |
+| `Canon PowerShot A620` | `canon-powershot-a620.jpg` | PowerShot A620 | [dcc517](https://global.canon/en/c-museum/product/dcc517.html) |
+| `Canon DIGITAL IXUS 60` | DNG 2909 | DIGITAL IXUS 60 | [dcc521](https://global.canon/en/c-museum/product/dcc521.html) |
+| `Canon PowerShot A540` | DNG 1272 | PowerShot A540 | [dcc524](https://global.canon/en/c-museum/product/dcc524.html) |
+| `Canon PowerShot A640` | DNG 1980 | PowerShot A640 | [dcc530](https://global.canon/en/c-museum/product/dcc530.html) |
+| `Canon PowerShot A460` | 1 JPEG of my own | PowerShot A460 | [dcc537](https://global.canon/en/c-museum/product/dcc537.html) |
+| `Canon PowerShot A550` | DNG 2389 | PowerShot A550 | [dcc538](https://global.canon/en/c-museum/product/dcc538.html) |
+| `Canon PowerShot A570 IS` | DNG 2011 | PowerShot A570 IS | [dcc542](https://global.canon/en/c-museum/product/dcc542.html) |
+| `Canon PowerShot A560` | DNG 2918 | PowerShot A560 | [dcc545](https://global.canon/en/c-museum/product/dcc545.html) |
+| `Canon PowerShot A720 IS` | DNG 2882 | PowerShot A720 IS | [dcc547](https://global.canon/en/c-museum/product/dcc547.html) |
+| `Canon PowerShot G9` | CR2 760 | PowerShot G9 | [dcc548](https://global.canon/en/c-museum/product/dcc548.html) |
+| `Canon PowerShot SD950 IS` | 332 JPEGs of my own | PowerShot SD950 IS DIGITAL ELPH | [dcc549](https://global.canon/en/c-museum/product/dcc549.html) |
+| `Canon PowerShot SX100 IS` | DNG 3823 | PowerShot SX100 IS | [dcc551](https://global.canon/en/c-museum/product/dcc551.html) |
+| `Canon PowerShot G10` | CR2 170 | PowerShot G10 | [dcc565](https://global.canon/en/c-museum/product/dcc565.html) |
+| `Canon PowerShot SX10 IS` | DNG 905 | PowerShot SX10 IS | [dcc566](https://global.canon/en/c-museum/product/dcc566.html) |
+| `Canon PowerShot SX1 IS` | CR2 163 | PowerShot SX1 IS | [dcc567](https://global.canon/en/c-museum/product/dcc567.html) |
+| `Canon DIGITAL IXUS 95 IS` | DNG 3524 | Digital IXUS 95 IS | [dcc570](https://global.canon/en/c-museum/product/dcc570.html) |
+| `Canon PowerShot A480` | DNG 2814 | PowerShot A480 | [dcc572](https://global.canon/en/c-museum/product/dcc572.html) |
+| `Canon PowerShot D10` | DNG 1268 | PowerShot D10 | [dcc576](https://global.canon/en/c-museum/product/dcc576.html) |
+| `Canon PowerShot SX20 IS` | DNG 3156 | PowerShot SX20 IS | [dcc578](https://global.canon/en/c-museum/product/dcc578.html) |
+| `Canon PowerShot G11` | CR2 2755 | PowerShot G11 | [dcc581](https://global.canon/en/c-museum/product/dcc581.html) |
+| `Canon PowerShot S90` | CR2 146 | PowerShot S90 | [dcc582](https://global.canon/en/c-museum/product/dcc582.html) |
+| `Canon PowerShot A3100 IS` | DNG 2335 | PowerShot A3100 IS | [dcc584](https://global.canon/en/c-museum/product/dcc584.html) |
+| `Canon PowerShot A490` | 333 JPEGs of my own | PowerShot A490 | [dcc585](https://global.canon/en/c-museum/product/dcc585.html) |
+| `Canon PowerShot S95` | CR2 1742 | PowerShot S95 | [dcc592](https://global.canon/en/c-museum/product/dcc592.html) |
+| `Canon PowerShot SX130 IS` | DNG 5126 | PowerShot SX130 IS | [dcc593](https://global.canon/en/c-museum/product/dcc593.html) |
+| `Canon PowerShot SX30 IS` | DNG 2128 | PowerShot SX30 IS | [dcc594](https://global.canon/en/c-museum/product/dcc594.html) |
+| `Canon PowerShot G12` | CR2 1767 | PowerShot G12 | [dcc596](https://global.canon/en/c-museum/product/dcc596.html) |
+| `Canon PowerShot A3200 IS` | DNG 646 | PowerShot A3200 IS | [dcc597](https://global.canon/en/c-museum/product/dcc597.html) |
+| `Canon PowerShot SX230 HS` | DNG 1683 | PowerShot SX230 HS | [dcc601](https://global.canon/en/c-museum/product/dcc601.html) |
+| `Canon PowerShot A3300 IS` | DNG 4116 | PowerShot A3300 IS | [dcc604](https://global.canon/en/c-museum/product/dcc604.html) |
+| `Canon PowerShot SX40 HS` | DNG 748 | PowerShot SX40 HS | [dcc606](https://global.canon/en/c-museum/product/dcc606.html) |
+| `Canon PowerShot ELPH 310 HS` | DNG 2241 | PowerShot ELPH 310 HS | [dcc608](https://global.canon/en/c-museum/product/dcc608.html) |
+| `Canon PowerShot S100` | CR2 1357; DNG 1358 | PowerShot S100 | [dcc611](https://global.canon/en/c-museum/product/dcc611.html) |
+| `Canon PowerShot G1 X` | CR2 1588; DNG 1589 | PowerShot G1 X | [dcc612](https://global.canon/en/c-museum/product/dcc612.html) |
+| `Canon PowerShot SX260 HS` | DNG 2025; `canon-powershot-sx260-hs-nine-areas.jpg`; `canon-powershot-sx260-hs-one-area.jpg` | PowerShot SX260 HS | [dcc613](https://global.canon/en/c-museum/product/dcc613.html) |
+| `Canon IXY 220F` | DNG 6984 | IXY 220F | [dcc619](https://global.canon/en/c-museum/product/dcc619.html) |
+| `Canon PowerShot ELPH 110 HS` | 5,178 JPEGs of my own | PowerShot ELPH 110 HS | [dcc619](https://global.canon/en/c-museum/product/dcc619.html) |
+| `Canon PowerShot SX240 HS` | DNG 3522 | PowerShot SX240 HS | [dcc620](https://global.canon/en/c-museum/product/dcc620.html) |
+| `Canon PowerShot SX50 HS` | CR2 3152; DNG 3155 | PowerShot SX50 HS | [dcc627](https://global.canon/en/c-museum/product/dcc627.html) |
+| `Canon PowerShot SX160 IS` | DNG 1276 | PowerShot SX160 IS | [dcc629](https://global.canon/en/c-museum/product/dcc629.html) |
+| `Canon PowerShot G15` | CR2 1986 | PowerShot G15 | [dcc630](https://global.canon/en/c-museum/product/dcc630.html) |
+| `Canon PowerShot S110` | CR2 909 | PowerShot S110 | [dcc631](https://global.canon/en/c-museum/product/dcc631.html) |
+| `Canon PowerShot ELPH 130 IS` | DNG 1270 | PowerShot ELPH 130 IS | [dcc633](https://global.canon/en/c-museum/product/dcc633.html) |
+| `Canon PowerShot SX510 HS` | DNG 657 | PowerShot SX510 HS | [dcc639](https://global.canon/en/c-museum/product/dcc639.html) |
+| `Canon PowerShot G16` | CR2 1114 | PowerShot G16 | [dcc644](https://global.canon/en/c-museum/product/dcc644.html) |
+| `Canon PowerShot S120` | CR2 1694 | PowerShot S120 | [dcc645](https://global.canon/en/c-museum/product/dcc645.html) |
+| `Canon PowerShot G1 X Mark II` | CR2 2186 | PowerShot G1 X Mark II | [dcc653](https://global.canon/en/c-museum/product/dcc653.html) |
+| `Canon PowerShot G7 X` | CR2 1277; DNG 1275; `canon-powershot-g7x.jpg` | PowerShot G7 X | [dcc657](https://global.canon/en/c-museum/product/dcc657.html) |
+| `Canon PowerShot SX60 HS` | CR2 4942; DNG 4943 | PowerShot SX60 HS | [dcc658](https://global.canon/en/c-museum/product/dcc658.html) |
+| `Canon PowerShot ELPH 160` | DNG 1279 | PowerShot ELPH 160 | [dcc659](https://global.canon/en/c-museum/product/dcc659.html) |
+| `Canon PowerShot SX710 HS` | DNG 2925 | PowerShot SX710 HS | [dcc661](https://global.canon/en/c-museum/product/dcc661.html) |
+| `Canon PowerShot SX530 HS` | DNG 4751 | PowerShot SX530 HS | [dcc663](https://global.canon/en/c-museum/product/dcc663.html) |
+| `Canon PowerShot G3 X` | CR2 1509 | PowerShot G3 X | [dcc831](https://global.canon/en/c-museum/product/dcc831.html) |
+| `Canon PowerShot G5 X` | CR2 4257 | PowerShot G5 X | [dcc836](https://global.canon/en/c-museum/product/dcc836.html) |
+| `Canon PowerShot G9 X` | CR2 2154 | PowerShot G9 X | [dcc837](https://global.canon/en/c-museum/product/dcc837.html) |
+| `Canon PowerShot ELPH 180` | DNG 2923 and 5222 | PowerShot ELPH 180 | [dcc840](https://global.canon/en/c-museum/product/dcc840.html) |
+| `Canon PowerShot G7 X Mark II` | CR2 1682 | PowerShot G7 X Mark II | [dcc847](https://global.canon/en/c-museum/product/dcc847.html) |
+| `Canon PowerShot G9 X Mark II` | CR2 1575 | PowerShot G9 X Mark II | [dcc856](https://global.canon/en/c-museum/product/dcc856.html) |
+| `Canon PowerShot G1 X Mark III` | CR2 2695 | PowerShot G1 X Mark III | [dcc872](https://global.canon/en/c-museum/product/dcc872.html) |
+| `Canon PowerShot SX70 HS` | CR3 3276 to 3282 and 3284 | PowerShot SX70 HS | [dcc879](https://global.canon/en/c-museum/product/dcc879.html) |
+| `Canon PowerShot G7 X Mark III` | CR3 6053 and 6054 | PowerShot G7 X Mark III | [dcc884](https://global.canon/en/c-museum/product/dcc884.html) |
+| `Canon PowerShot G5 X Mark II` | CR3 3505 to 3512 | PowerShot G5 X Mark II | [dcc885](https://global.canon/en/c-museum/product/dcc885.html) |
+| `Canon PowerShot V1` | CR3 8500 | PowerShot V1 | [dcc914](https://global.canon/en/c-museum/product/dcc914.html) |
+
+## 6. Sensor format and raw sizes
 
 Some Nikon files record no image area or no raw size. raw-files then
 takes each one it lacks from the body's row below
@@ -192,7 +415,7 @@ takes each one it lacks from the body's row below
   raw size is large.
 
 Each row joins a body to the manual that states its two facts.
-The other bodies of §3 and §4 have no row yet, so this table gives them
+The other bodies of §3 to §5 have no row yet, so this table gives them
 neither fact.
 
 | Model text | Sensor format | Raw sizes | Maker's document |
@@ -210,7 +433,7 @@ manual says so: a NEF (RAW) image keeps one size, whatever the setting.
 The D600's facts come from the edition Nikon's download center gives,
 6MB15211-06; §3 cites the edition 6MB15311-01 for its name.
 
-## 6. Bodies without a name
+## 7. Bodies without a name
 
 Every body not listed above has no name in raw-files: the program
 reading its file gets the recorded text alone. The table holds:
@@ -219,7 +442,9 @@ reading its file gets the recorded text alone. The table holds:
   fixtures show;
 - Nikon's D300S, D3200, D3300 and D7100, which public files and my own
   show;
-- my own D600 and ILCE-7M2.
+- my own D600 and ILCE-7M2;
+- the Canon bodies that the public CR3, CR2 and DNG files, the camera JPEGs and
+  my own JPEGs show, but for four.
 
 The other bodies the samples show wait for an entry of their own:
 
@@ -227,11 +452,27 @@ The other bodies the samples show wait for an entry of their own:
 - Sony's SLT-A55V and SLT-A99V;
 - three more mirrorless bodies, Nikon's 1 J1, Sony's NEX-5 and
   Hasselblad's Lunar;
-- Canon's PowerShot G7 X;
 - the bodies of the makers that only DNG files show, such as Leica's and
   Pentax's.
 
-## 7. Make texts that name no maker
+Four Canon texts have no name, since I could read no page of Canon's that gives
+it. The Camera Museum has no page for them, and Canon's sites for Europe and the
+Americas turn automated readers away:
+
+| Model text | File |
+|---|---|
+| `Canon EOS 4000D` | CR2 3241 |
+| `Canon EOS Rebel T100` | CR2 4750 |
+| `Canon PowerShot S100V` | CR2 2492 |
+| `Canon PowerShot SX220 HS` | DNG 3296 |
+
+A fifth text, `Canon PowerShotS3IS` of DNG 5098, has no row in either table. A
+program wrote it: a PowerShot's own text has spaces.
+
+Canon's raw formats before CR2 were not read for this page: 51 public CRW files,
+and the TIFF files of the EOS-1D, 1Ds and D2000C.
+
+## 8. Make texts that name no maker
 
 The public DNG files hold 50 Make texts, and another 12 files record none. §2
 has 16 of the texts. The 34 below name no maker. No still camera writes them in

@@ -1233,7 +1233,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-powershot-g7x.jpg",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("PowerShot G7 X"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon PowerShot G7 X"),
         software: None,
@@ -1355,7 +1355,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-350d.jpg",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS 350D"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS 350D DIGITAL"),
         software: None,
@@ -1483,7 +1483,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-powershot-a620.jpg",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("PowerShot A620"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon PowerShot A620"),
         software: None,
@@ -1605,7 +1605,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-powershot-sx260-hs-one-area.jpg",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("PowerShot SX260 HS"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon PowerShot SX260 HS"),
         software: None,
@@ -1727,7 +1727,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-powershot-sx260-hs-nine-areas.jpg",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("PowerShot SX260 HS"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon PowerShot SX260 HS"),
         software: None,
@@ -1849,7 +1849,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-m10.jpg",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS M10"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS M10"),
         software: None,
@@ -1986,7 +1986,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-250d.jpg",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS 250D"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS 250D"),
         software: None,
@@ -2114,7 +2114,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-r6.jpg",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS R6"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS R6"),
         software: None,
