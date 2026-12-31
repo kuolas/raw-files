@@ -123,6 +123,9 @@ does. An entry that can break a caller opens with **Breaking:**.
   program that chooses files by their extension passed over them. They give
   their metadata and their entries. No measured one holds a preview, and their
   raw data is not decoded.
+- `DynamicRangeOptimization`, `VignettingCorrection`, `DistortionCorrection` and
+  `ChromaticAberrationCorrection` have an `is_on()`, as `HighDynamicRange` has. It
+  says whether the setting was on, whichever maker's it is.
 - `SonyPictureStyle` holds Sony's `CreativeStyle` or its `CreativeLook`, and is
   what `PictureStyle::Sony` holds. It has a `setting_name()` and a `name()`, and
   each of the two converts into it with `From`.

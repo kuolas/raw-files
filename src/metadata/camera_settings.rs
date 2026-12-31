@@ -264,7 +264,8 @@ use crate::rational::SignedRational;
 /// or where its values are not on and off, as
 /// [`LensCompensation`](crate::LensCompensation). Where the setting has parts
 /// of its own, it is a struct built by `on()` and `off()`, as
-/// [`Stabilization`] and [`AfFineTune`].
+/// [`Stabilization`] and [`AfFineTune`]. A maker's value inside an enum with a
+/// variant per maker takes the shape of the other makers' values there.
 ///
 /// Every value is `None` when the file does not record it or records it in
 /// a way that cannot be read, such as a code that no variant names. A
@@ -2150,18 +2151,14 @@ impl CameraSettings {
     /// # Examples
     ///
     /// ```no_run
-    /// use raw_files::{CameraFile, LensCompensation, VignetteControl, VignettingCorrection};
+    /// use raw_files::CameraFile;
     ///
     /// # fn main() -> raw_files::Result<()> {
     /// let file = CameraFile::open("photo.nef")?;
     /// if let Some(correction) = file.metadata().camera_settings().vignetting_correction() {
     ///     println!("{}: {}", correction.setting_name(), correction.name());
-    ///     match correction {
-    ///         VignettingCorrection::Nikon(VignetteControl::Off)
-    ///         | VignettingCorrection::Sony(LensCompensation::Off) => {
-    ///             println!("the edges left as the lens drew them");
-    ///         }
-    ///         _ => {}
+    ///     if !correction.is_on() {
+    ///         println!("the edges left as the lens drew them");
     ///     }
     /// }
     /// # Ok(())
@@ -2226,18 +2223,14 @@ impl CameraSettings {
     /// # Examples
     ///
     /// ```no_run
-    /// use raw_files::{AutoDistortionControl, CameraFile, DistortionCorrection, LensCompensation};
+    /// use raw_files::CameraFile;
     ///
     /// # fn main() -> raw_files::Result<()> {
     /// let file = CameraFile::open("photo.arw")?;
     /// if let Some(correction) = file.metadata().camera_settings().distortion_correction() {
     ///     println!("{}: {}", correction.setting_name(), correction.name());
-    ///     match correction {
-    ///         DistortionCorrection::Nikon(AutoDistortionControl::Off)
-    ///         | DistortionCorrection::Sony(LensCompensation::Off) => {
-    ///             println!("the lines left as the lens drew them");
-    ///         }
-    ///         _ => {}
+    ///     if !correction.is_on() {
+    ///         println!("the lines left as the lens drew them");
     ///     }
     /// }
     /// # Ok(())

@@ -8,12 +8,14 @@ fn a_vignetting_correction_gives_its_makers_word_and_its_step() {
     for step in all_vignette_controls() {
         let correction = VignettingCorrection::from(step);
         assert_eq!(correction, VignettingCorrection::Nikon(step));
+        assert_eq!(correction.is_on(), step != VignetteControl::Off);
         assert_eq!(correction.setting_name(), "Vignette control");
         assert_eq!(correction.name(), step.name());
     }
     for compensation in all_lens_compensations() {
         let correction = VignettingCorrection::from(compensation);
         assert_eq!(correction, VignettingCorrection::Sony(compensation));
+        assert_eq!(correction.is_on(), compensation != LensCompensation::Off);
         assert_eq!(correction.setting_name(), "Shading Comp.");
         assert_eq!(correction.name(), compensation.name());
     }
@@ -24,12 +26,14 @@ fn a_distortion_correction_gives_its_makers_word_and_its_choice() {
     for control in all_auto_distortion_controls() {
         let correction = DistortionCorrection::from(control);
         assert_eq!(correction, DistortionCorrection::Nikon(control));
+        assert_eq!(correction.is_on(), control != AutoDistortionControl::Off);
         assert_eq!(correction.setting_name(), "Auto distortion control");
         assert_eq!(correction.name(), control.name());
     }
     for compensation in all_lens_compensations() {
         let correction = DistortionCorrection::from(compensation);
         assert_eq!(correction, DistortionCorrection::Sony(compensation));
+        assert_eq!(correction.is_on(), compensation != LensCompensation::Off);
         assert_eq!(correction.setting_name(), "Distortion Comp.");
         assert_eq!(correction.name(), compensation.name());
     }
@@ -43,6 +47,7 @@ fn a_chromatic_aberration_correction_gives_its_makers_word_and_its_choice() {
             correction,
             ChromaticAberrationCorrection::Sony(compensation)
         );
+        assert_eq!(correction.is_on(), compensation != LensCompensation::Off);
         assert_eq!(correction.setting_name(), "Chro. Aber. Comp.");
         assert_eq!(correction.name(), compensation.name());
     }
@@ -70,6 +75,8 @@ fn canons_correction_is_one_type_that_three_values_share() {
         assert_eq!(words, expected);
         let names = [vignetting.name(), distortion.name(), chromatic.name()];
         assert_eq!(names, [choice.name(); 3]);
+        let on = [vignetting.is_on(), distortion.is_on(), chromatic.is_on()];
+        assert_eq!(on, [choice != LensAberrationCorrection::Off; 3]);
     }
 }
 

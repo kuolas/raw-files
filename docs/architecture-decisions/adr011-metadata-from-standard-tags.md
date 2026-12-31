@@ -542,6 +542,10 @@ block records is read where the files check it, as
 - **A setting that is off is `Off`**, whatever its maker calls that, so that a caller
   asks it alike of every maker. `name()` gives the maker's word. Canon's menus say
   Disable and Enable, so `HighlightTonePriority::Off` is "Disable".
+- **An enum with a variant per maker has `is_on()`** where every maker's setting can
+  be off: the high dynamic range, the dynamic range optimization and the three lens
+  corrections. A caller's own `match` needs a wildcard arm, and gives a wrong answer
+  there for a maker that is added later.
 - **A value that says what the camera did is not named by the menu.**
   `LensAberrationCorrection` is "Off" and "On". Canon's record says whether the
   picture was corrected. In some files the menu was at Enable, and the picture was

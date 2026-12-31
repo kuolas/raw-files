@@ -44,16 +44,20 @@ use std::fmt;
 /// Each maker's setting, labeled for a viewer and read by its variant:
 ///
 /// ```
-/// use raw_files::{ActiveDLighting, DRangeOptimizer, DynamicRangeOptimization};
+/// use raw_files::{
+///     ActiveDLighting, AutoLightingOptimizer, DRangeOptimizer, DynamicRangeOptimization,
+/// };
 ///
 /// let nikon = DynamicRangeOptimization::from(ActiveDLighting::Auto);
 /// let sony = DynamicRangeOptimization::from(DRangeOptimizer::Level3);
+/// let canon = DynamicRangeOptimization::from(AutoLightingOptimizer::Off);
 ///
-/// for optimization in [nikon, sony] {
+/// for optimization in [nikon, sony, canon] {
 ///     println!("{}: {}", optimization.setting_name(), optimization.name());
 ///     let chosen_by_the_camera = match optimization {
 ///         DynamicRangeOptimization::Nikon(step) => step == ActiveDLighting::Auto,
 ///         DynamicRangeOptimization::Sony(step) => step == DRangeOptimizer::Auto,
+///         // Canon's steps have no auto.
 ///         _ => false,
 ///     };
 ///     println!("chosen by the camera: {chosen_by_the_camera}");
@@ -62,6 +66,9 @@ use std::fmt;
 /// assert_eq!(nikon.name(), "Auto");
 /// assert_eq!(sony.setting_name(), "D-Range Optimizer");
 /// assert_eq!(sony.name(), "Level 3");
+/// assert_eq!(canon.setting_name(), "Auto Lighting Optimizer");
+/// assert_eq!(canon.name(), "Disable");
+/// assert!(nikon.is_on() && sony.is_on() && !canon.is_on());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -95,6 +102,20 @@ impl DynamicRangeOptimization {
             DynamicRangeOptimization::Nikon(step) => step.name(),
             DynamicRangeOptimization::Sony(step) => step.name(),
             DynamicRangeOptimization::Canon(step) => step.name(),
+        }
+    }
+
+    /// Whether the optimization was on, whichever maker's it is: `false` for
+    /// the maker's off, and `true` for any other step, auto included.
+    ///
+    /// It says that the setting was on, and not that the picture changed.
+    /// Under auto the camera chooses the strength.
+    #[must_use]
+    pub fn is_on(&self) -> bool {
+        match self {
+            DynamicRangeOptimization::Nikon(step) => *step != ActiveDLighting::Off,
+            DynamicRangeOptimization::Sony(step) => *step != DRangeOptimizer::Off,
+            DynamicRangeOptimization::Canon(step) => *step != AutoLightingOptimizer::Off,
         }
     }
 }

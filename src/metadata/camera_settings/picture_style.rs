@@ -46,8 +46,8 @@ use crate::rational::SignedRational;
 ///
 /// ```
 /// use raw_files::{
-///     CreativeStyle, PictureControl, PictureControlValue, PictureStyle, SignedRational,
-///     SonyPictureStyle,
+///     CanonPictureStyle, CanonPictureStyleKind, CreativeStyle, PictureControl,
+///     PictureControlValue, PictureStyle, SignedRational, SonyPictureStyle,
 /// };
 ///
 /// let five = PictureControlValue::Steps(SignedRational { numerator: 20, denominator: 4 });
@@ -58,14 +58,18 @@ use crate::rational::SignedRational;
 ///         .with_sharpening(five),
 /// );
 /// let sony = PictureStyle::from(CreativeStyle::default().with_name("Vivid").with_sharpness(1));
+/// let canon = PictureStyle::from(
+///     CanonPictureStyle::new(CanonPictureStyleKind::Landscape).with_sharpness(4),
+/// );
 ///
-/// for style in [&nikon, &sony] {
+/// for style in [&nikon, &sony, &canon] {
 ///     let name = style.name().unwrap_or("unnamed");
 ///     let sharpness = match style {
 ///         PictureStyle::Nikon(control) => format!("{:?}", control.sharpening()),
 ///         PictureStyle::Sony(SonyPictureStyle::CreativeStyle(creative)) => {
 ///             format!("{:?}", creative.sharpness())
 ///         }
+///         PictureStyle::Canon(canon) => format!("{:?}", canon.sharpness()),
 ///         _ => String::new(),
 ///     };
 ///     println!("{}: {name} {sharpness}", style.setting_name());
@@ -73,6 +77,8 @@ use crate::rational::SignedRational;
 /// assert_eq!(nikon.setting_name(), "Picture Control");
 /// assert_eq!(sony.setting_name(), "Creative Style");
 /// assert_eq!(sony.name(), Some("Vivid"));
+/// assert_eq!(canon.setting_name(), "Picture Style");
+/// assert_eq!(canon.name(), Some("Landscape"));
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
