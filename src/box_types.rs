@@ -26,17 +26,15 @@
 //!
 //! # Examples
 //!
-//! Find the box that holds the tracks of a CR3 file:
+//! Count the boxes inside the one that holds the tracks of a CR3 file:
 //!
 //! ```no_run
 //! use raw_files::{CameraFile, box_types};
 //!
 //! fn main() -> raw_files::Result<()> {
 //!     let file = CameraFile::open("IMG_0001.CR3")?;
-//!     for file_box in file.boxes() {
-//!         if file_box.box_type() == box_types::iso::MOOV {
-//!             println!("{} boxes inside moov", file_box.children().len());
-//!         }
+//!     if let Some(movie) = file.first_box(box_types::iso::MOOV) {
+//!         println!("{} boxes inside moov", movie.children().len());
 //!     }
 //!     Ok(())
 //! }

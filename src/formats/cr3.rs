@@ -44,7 +44,7 @@ use crate::containers::boxes::{Boxes, Brand, Holder};
 use crate::containers::tiff::{Block, Ifd, ifd_in, parse_header};
 use crate::entries::{Directory, Entries};
 use crate::error::{Result, skip_damage};
-use crate::file_box::{BoxType, FileBox};
+use crate::file_box::{BoxType, FileBox, first_of};
 use crate::format::Format;
 use crate::io::Source;
 use crate::limits::Limits;
@@ -104,15 +104,13 @@ pub(super) fn spec<R: Read + Seek>() -> FormatSpec<R, Boxes> {
 /// The `moov` box of the file whose boxes are `boxes`, which holds Canon's box
 /// and the tracks: the first, where a damaged file has two.
 fn movie(boxes: &[FileBox]) -> Option<&FileBox> {
-    boxes
-        .iter()
-        .find(|file_box| file_box.box_type() == iso::MOOV)
+    first_of(boxes, iso::MOOV)
 }
 
 /// Canon's box, which lies inside `moov`: the first, where a damaged file has
 /// two.
 fn canon_box(boxes: &[FileBox]) -> Option<&FileBox> {
-    movie(boxes)?.child(extended::CANON)
+    movie(boxes)?.first_child(extended::CANON)
 }
 
 /// Whether the file whose boxes are `boxes` is a CR3: whether its brand is
@@ -130,7 +128,8 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes) -> Result<bool> {
     if boxes.brand != Some(BRAND.code) {
         return Ok(false);
     }
-    let Some(version) = canon_box(&boxes.list).and_then(|canon| canon.child(canon::CNCV)) else {
+    let Some(version) = canon_box(&boxes.list).and_then(|canon| canon.first_child(canon::CNCV))
+    else {
         return Ok(false);
     };
     let text = version.payload_range();
@@ -163,7 +162,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) ->
     let mut directories = Vec::new();
     let max_ifds = usize::try_from(limits.max_ifds()).unwrap_or(usize::MAX);
     let in_boxes = canon_box(&boxes.list).into_iter().flat_map(|canon| {
-        let structure = |(kind, name)| Some((name, canon.child(kind)?.payload_range()));
+        let structure = |(kind, name)| Some((name, canon.first_child(kind)?.payload_range()));
         DIRECTORIES.into_iter().filter_map(structure)
     });
     let mut left = max_ifds;
@@ -241,10 +240,7 @@ fn xmp<R: Read + Seek>(
     boxes: &[FileBox],
     limits: &Limits,
 ) -> Result<Option<Xmp>> {
-    let packet = boxes
-        .iter()
-        .find(|file_box| file_box.box_type() == extended::XMP);
-    match packet {
+    match first_of(boxes, extended::XMP) {
         Some(packet) => embedded_xmp(src, packet.payload_range(), limits),
         None => Ok(None),
     }

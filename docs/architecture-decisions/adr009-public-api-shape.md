@@ -117,6 +117,9 @@ file or a picture file, a JPEG or a TIFF picture
   gives one, as it does a `Preview`.
 - **`CameraFile::read_box` reads a box's payload**, as `read_preview` reads a
   preview. A program with the file in memory slices it by the payload's range.
+- **A box is looked up one level at a time.** `CameraFile::first_box` finds one of
+  the file's own, and `FileBox::first_child` one inside another. Each name says
+  "first", since several boxes can have one type, as a file's tracks have.
 - **A box's type is a `BoxType`**, the standard's own word. It is an enum of the
   standard's two forms: `Compact`, four characters, and `Extended`, the 16 bytes
   that a company chose for a box of its own.
@@ -294,6 +297,8 @@ Rejected:
   the first. The second leaves out that the value has a place and children.
 - **`FourCc`** in place of `BoxType`. It is the usual name in other crates, but
   it is shortened, and says how the value is stored rather than what it is.
+- **A lookup by a path of types**, from the file to a box. A path reaches only the
+  first box of each type, so of a CR3's tracks it reaches one.
 - **An extended type as a value of its own**, beside a `BoxType` of four
   characters. No lookup by `BoxType` could find such a box, and the walk of the
   boxes needed both in one value itself.

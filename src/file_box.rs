@@ -100,6 +100,14 @@ impl FileBox {
         self.payload_start..self.end
     }
 
+    /// How many bytes the payload takes: what
+    /// [`CameraFile::read_box`](crate::CameraFile::read_box) reads, and what
+    /// [`Limits::max_box_bytes`](crate::Limits::max_box_bytes) caps.
+    #[must_use]
+    pub fn payload_len(&self) -> u64 {
+        self.end - self.payload_start
+    }
+
     /// The boxes inside this one, in the order of the file.
     ///
     /// Empty for a box that raw-files does not know to hold boxes. That is one
@@ -127,6 +135,11 @@ impl FileBox {
 
     /// The first box of type `box_type` among the [`children`](Self::children).
     ///
+    /// A box can hold several of one type, as `moov` holds a `trak` for each
+    /// track. The [`children`](Self::children) give them all.
+    /// [`CameraFile::first_box`](crate::CameraFile::first_box) finds a box of the
+    /// file itself.
+    ///
     /// # Examples
     ///
     /// Find the box where a CR3 file keeps the version text of its format:
@@ -137,10 +150,10 @@ impl FileBox {
     ///
     /// fn main() -> raw_files::Result<()> {
     ///     let file = CameraFile::open("IMG_0001.CR3")?;
-    ///     let movie = file.boxes().iter().find(|found| found.box_type() == iso::MOOV);
-    ///     let version = movie
-    ///         .and_then(|movie| movie.child(extended::CANON))
-    ///         .and_then(|canon_box| canon_box.child(canon::CNCV));
+    ///     let version = file
+    ///         .first_box(iso::MOOV)
+    ///         .and_then(|movie| movie.first_child(extended::CANON))
+    ///         .and_then(|canon_box| canon_box.first_child(canon::CNCV));
     ///     if let Some(version) = version {
     ///         let text = file.read_box(version)?;
     ///         println!("{}", String::from_utf8_lossy(&text));
@@ -149,11 +162,14 @@ impl FileBox {
     /// }
     /// ```
     #[must_use]
-    pub fn child(&self, box_type: BoxType) -> Option<&FileBox> {
-        self.children
-            .iter()
-            .find(|child| child.box_type == box_type)
+    pub fn first_child(&self, box_type: BoxType) -> Option<&FileBox> {
+        first_of(&self.children, box_type)
     }
+}
+
+/// The first box of type `box_type` in `boxes`, not one inside them.
+pub(crate) fn first_of(boxes: &[FileBox], box_type: BoxType) -> Option<&FileBox> {
+    boxes.iter().find(|file_box| file_box.box_type == box_type)
 }
 
 /// Drops the boxes inside from a list, not each inside the drop of the one

@@ -750,14 +750,13 @@ fn a_cr3_with_no_sound_raw_size_lists_no_frame() {
 fn a_box_is_found_by_its_type_and_read() {
     let bytes = file(&cr3());
     let opened = CameraFile::from_bytes(&bytes).unwrap();
-    let of_file = |box_type: BoxType| {
-        let mut boxes = opened.boxes().iter();
-        boxes.find(|found| found.box_type() == box_type).unwrap()
-    };
+    let of_file = |box_type: BoxType| opened.first_box(box_type).unwrap();
     let canon_box = of_file(iso::MOOV)
-        .child(extended::CANON)
+        .first_child(extended::CANON)
         .expect("Canon's box");
-    let version = canon_box.child(canon::CNCV).unwrap();
+    // Canon's box is inside `moov`, and is none of the file's own.
+    assert_eq!(opened.first_box(extended::CANON), None);
+    let version = canon_box.first_child(canon::CNCV).unwrap();
     assert_eq!(opened.read_box(version).unwrap(), VERSION);
 
     // `mdat` has its size in 64 bits, which its payload leaves out.
@@ -766,6 +765,8 @@ fn a_box_is_found_by_its_type_and_read() {
     assert_eq!(opened.read_box(data).unwrap(), data_bytes);
     let (whole, payload) = (data.byte_range(), data.payload_range());
     assert_eq!(payload.start - whole.start, 16);
+    assert_eq!(data.payload_len(), payload.end - payload.start);
+    assert_eq!(usize::try_from(data.payload_len()), Ok(data_bytes.len()));
     assert_eq!(whole.end, u64::try_from(bytes.len()).unwrap());
     let range = usize::try_from(payload.start).unwrap()..usize::try_from(payload.end).unwrap();
     assert_eq!(bytes[range], data_bytes);

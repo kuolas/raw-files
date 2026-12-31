@@ -36,7 +36,7 @@ pub(super) fn tracks(boxes: &[FileBox]) -> impl Iterator<Item = &FileBox> {
 /// The box that describes how the first sample of `track` is coded, such as
 /// `CRAW`.
 pub(super) fn description(track: &FileBox) -> Option<&FileBox> {
-    tables(track)?.child(iso::STSD)?.children().first()
+    tables(track)?.first_child(iso::STSD)?.children().first()
 }
 
 /// Where the first sample of `track` lies in the file.
@@ -73,7 +73,10 @@ pub(super) fn first_sample<R: Read + Seek>(
 
 /// The box that holds the tables of `track`.
 fn tables(track: &FileBox) -> Option<&FileBox> {
-    track.child(iso::MDIA)?.child(iso::MINF)?.child(iso::STBL)
+    track
+        .first_child(iso::MDIA)?
+        .first_child(iso::MINF)?
+        .first_child(iso::STBL)
 }
 
 /// Whether the first description of `track` leads to an entry of its `dref` that
@@ -83,9 +86,12 @@ fn tables(track: &FileBox) -> Option<&FileBox> {
 ///
 /// `Io` when the reader fails.
 fn is_in_this_file<R: Read + Seek>(src: &mut Source<R>, track: &FileBox) -> Result<bool> {
-    let entries = track
-        .child(iso::MDIA)
-        .and_then(|media| media.child(iso::MINF)?.child(iso::DINF)?.child(iso::DREF));
+    let entries = track.first_child(iso::MDIA).and_then(|media| {
+        media
+            .first_child(iso::MINF)?
+            .first_child(iso::DINF)?
+            .first_child(iso::DREF)
+    });
     let (Some(description), Some(entries)) = (description(track), entries) else {
         return Ok(false);
     };
@@ -110,13 +116,13 @@ fn is_in_this_file<R: Read + Seek>(src: &mut Source<R>, track: &FileBox) -> Resu
 ///
 /// `Io` when the reader fails.
 fn first_offset<R: Read + Seek>(src: &mut Source<R>, tables: &FileBox) -> Result<Option<u64>> {
-    if let Some(table) = tables.child(iso::STCO) {
+    if let Some(table) = tables.first_child(iso::STCO) {
         if !holds_an_entry(src, table, 4)? {
             return Ok(None);
         }
         return Ok(u32_in(src, table, 8)?.map(u64::from));
     }
-    let Some(table) = tables.child(iso::CO64) else {
+    let Some(table) = tables.first_child(iso::CO64) else {
         return Ok(None);
     };
     if !holds_an_entry(src, table, 4)? {
@@ -135,7 +141,7 @@ fn first_offset<R: Read + Seek>(src: &mut Source<R>, tables: &FileBox) -> Result
 ///
 /// `Io` when the reader fails.
 fn first_size<R: Read + Seek>(src: &mut Source<R>, tables: &FileBox) -> Result<Option<u64>> {
-    if let Some(table) = tables.child(iso::STSZ) {
+    if let Some(table) = tables.first_child(iso::STSZ) {
         if !holds_an_entry(src, table, 8)? {
             return Ok(None);
         }
@@ -146,7 +152,7 @@ fn first_size<R: Read + Seek>(src: &mut Source<R>, tables: &FileBox) -> Result<O
         };
         return Ok(size.map(u64::from));
     }
-    let Some(table) = tables.child(iso::STZ2) else {
+    let Some(table) = tables.first_child(iso::STZ2) else {
         return Ok(None);
     };
     if !holds_an_entry(src, table, 8)? {

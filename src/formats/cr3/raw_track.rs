@@ -76,7 +76,7 @@ impl RawTrack {
             .nth(FULL_SIZE)
             .and_then(description)
             .filter(|coded| coded.box_type() == canon::CRAW)
-            .and_then(|coded| coded.child(canon::CMP1));
+            .and_then(|coded| coded.first_child(canon::CMP1));
         let (Some(coding), Some(picture)) = (coding, picture) else {
             return Ok(unknown);
         };

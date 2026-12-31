@@ -109,6 +109,8 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `CameraFile::boxes` lists the boxes of a file, each a `FileBox`, and
   `CameraFile::read_box` reads one.
   - A `FileBox` gives its type, its place in the file and the boxes inside it.
+  - `CameraFile::first_box` finds one by its type, and `FileBox::first_child` one
+    inside another.
   - `BoxType` is the type of a box: four characters, or the 16 bytes of a box that
     a company defined. The module `box_types` has a constant for each type raw-files
     looks for.
