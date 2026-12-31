@@ -331,6 +331,31 @@ use crate::rational::SignedRational;
 /// # }
 /// ```
 ///
+/// Canon has settings of its own beside those it shares with other makers. Each
+/// is `None` for another maker's file:
+///
+/// ```no_run
+/// use raw_files::CameraFile;
+///
+/// # fn main() -> raw_files::Result<()> {
+/// let file = CameraFile::open("photo.cr3")?;
+/// let settings = file.metadata().camera_settings();
+/// if let Some(priority) = settings.highlight_tone_priority() {
+///     println!("Highlight tone priority: {priority}");
+/// }
+/// if let Some(optimizer) = settings.digital_lens_optimizer() {
+///     println!("Digital Lens Optimizer: {optimizer}");
+/// }
+/// if settings.dual_pixel_raw() == Some(true) {
+///     println!("a Dual Pixel RAW");
+/// }
+/// if let Some(level) = settings.clarity().filter(|&level| level != 0) {
+///     println!("Clarity: {level:+}");
+/// }
+/// # Ok(())
+/// # }
+/// ```
+///
 /// A program's tests build the settings without a camera file, from the
 /// empty record, and read back what they set; what they do not set stays
 /// `None`:

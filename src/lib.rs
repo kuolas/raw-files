@@ -2,16 +2,14 @@
 
 //! raw-files: a camera RAW library in pure Rust.
 //!
-//! raw-files reads Nikon NEF, Sony ARW and Adobe DNG raw files, and the JPEG
-//! and TIFF pictures cameras write. It gives their previews, their metadata
-//! and where the camera focused. It decodes the raw sensor data, and does not
-//! develop it into a picture. A few layouts are not decoded, such as Nikon's
+//! raw-files reads Nikon NEF, Sony ARW, Canon CR3 and Adobe DNG raw files, and
+//! the JPEG and TIFF pictures cameras write. It gives their previews, their
+//! metadata and where the camera focused. It decodes the raw sensor data of NEF,
+//! ARW and DNG files, and does not develop it into a picture. That of a CR3 is
+//! not decoded. Nor are a few other layouts, such as Nikon's
 //! High Efficiency, Sony's ARW 6.0 and the lossy JPEG of some DNG files. Such a
 //! file still gives its previews and its metadata.
-//! [`CameraFile::read_raw_image`] lists the layouts it decodes. Of a Canon CR3
-//! raw-files gives the previews, the metadata of the standard tags, the lens's
-//! identifier and many of the camera's settings, the entries and the boxes it is built
-//! from. The
+//! [`CameraFile::read_raw_image`] lists the layouts it decodes. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
 //! [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md)
@@ -43,7 +41,7 @@
 //! | One entry's value | [`CameraFile::read_value`] | [`Value`] |
 //! | A MakerNote record a maker hides, deciphered | [`CameraFile::read_deciphered_value`] | [`Value`] |
 //! | A value's short form, to print | [`Value::display`] | [`ValueDisplay`] |
-//! | The directories left out, which could not be read | [`Entries::skipped_directories`] | [`SkippedDirectory`] |
+//! | The directories left out, which could not be read, but for a CR3's | [`Entries::skipped_directories`] | [`SkippedDirectory`] |
 //! | The boxes of a CR3 file | [`CameraFile::boxes`] | [`FileBox`], with its [`BoxType`] |
 //! | One of those boxes, by a type of [`box_types`] | [`CameraFile::first_box`] | [`FileBox`] |
 //! | The boxes inside one | [`FileBox::children`], or [`FileBox::first_child`] by a type | [`FileBox`] |
@@ -610,8 +608,9 @@
 //! lists the files it is checked on: [NEF](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
 //! [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
 //! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files),
-//! [TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files) and
-//! [DNG](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/test-data.md#the-sample-files).
+//! [TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files),
+//! [DNG](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/test-data.md#the-sample-files) and
+//! [CR3](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/test-data.md#which-files-are-samples).
 
 // The logo docs.rs shows at the top of the sidebar. Published docs fetch
 // it from this path on master, so the file keeps its name and place.

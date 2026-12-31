@@ -323,7 +323,8 @@ impl PictureControl {
         self.mid_range_sharpening
     }
 
-    /// Clarity, in steps, or [`Auto`](PictureControlValue::Auto).
+    /// Clarity, in steps, or [`Auto`](PictureControlValue::Auto). Canon's is a
+    /// setting of its own, [`CameraSettings::clarity`](crate::CameraSettings::clarity).
     ///
     /// `None` when:
     ///

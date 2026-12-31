@@ -782,9 +782,14 @@ impl Metadata {
     /// orientation is applied. The previews and the raw data are not cut to it. A
     /// viewer that shows the picture as it was framed cuts them itself.
     ///
-    /// Read from Canon's MakerNote, its AspectInfo, in a CR3. The file's full-size
-    /// picture has the size of `image_size`, so the rectangle fits it as it is. A
-    /// smaller preview needs it scaled.
+    /// Read from Canon's MakerNote, its AspectInfo, in a CR3. How the rectangle fits
+    /// each of the file's previews:
+    ///
+    /// - the full-size picture has the size of `image_size`, and takes it as it is;
+    /// - the smaller preview, of 1620 × 1080 or 1440 × 1080, has the picture's shape,
+    ///   and takes it scaled;
+    /// - the thumbnail, of 160 × 120, has black bars above and below a 3:2 picture. A
+    ///   rectangle scaled to it lies up to 6 rows off.
     ///
     /// `None` when:
     ///
