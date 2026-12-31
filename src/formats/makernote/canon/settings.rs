@@ -12,14 +12,14 @@
 use std::io::{Read, Seek};
 
 use super::record::Record;
-use super::{AF_INFO_2, FOCUS_BRACKETING_INFO, rules};
+use super::{FOCUS_BRACKETING_INFO, rules};
 use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::makernote::checked_color_temperature;
 use crate::io::Source;
 use crate::metadata::camera_settings::CameraSettings;
 use crate::metadata::camera_settings::flash::{Flash, FlashControl, FlashSource, FlashSync};
-use crate::metadata::camera_settings::focusing::{AfFineTune, FocusAreaMode, FocusMode};
+use crate::metadata::camera_settings::focusing::{AfFineTune, FocusMode};
 use crate::metadata::camera_settings::image_quality::ColorSpace;
 use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 use crate::metadata::camera_settings::stabilization::Stabilization;
@@ -79,9 +79,6 @@ const FOCUS_BRACKETING: usize = 1;
 /// The place in TimeInfo of daylight saving time, in minutes.
 const DAYLIGHT_SAVING: usize = 3;
 
-/// The place in AFInfo2 and in AFInfo3 of the AF-area mode.
-const AREA_MODE: usize = 1;
-
 /// The white balance code for a color temperature that the photographer chose.
 const CHOSEN_COLOR_TEMPERATURE: u32 = 9;
 
@@ -101,8 +98,6 @@ const ADOBE_RGB: u32 = 2;
 ///   files hold there;
 /// - **the focus mode** ([`focus_mode`]), **the release mode** ([`release_mode`]) and
 ///   **the stabilization** ([`stabilization`]) are CameraSettings';
-/// - **the AF-area mode** is the focus record's, AFInfo2 or on a few bodies AFInfo3
-///   ([`area_mode`]). The oldest bodies' AFInfo has none;
 /// - **AF fine-tune** is AFMicroAdj's ([`af_fine_tune`]);
 /// - **the bracketing** takes the place of the Exif tags' where the MakerNote gives
 ///   one ([`bracketing`]);
@@ -110,7 +105,9 @@ const ADOBE_RGB: u32 = 2;
 /// - **the flash** that the Exif tags gave gains the parts that the MakerNote records
 ///   ([`flash`]). A file whose Exif tags give no flash gets none.
 ///
-/// The raw compression is not read here. Canon's Quality names it, and a DNG made from
+/// The AF-area mode is not read here. It is the focus record's
+/// ([`focus::FocusRecord::area_mode`](super::focus::FocusRecord::area_mode)). Nor is the
+/// raw compression. Canon's Quality names it, and a DNG made from
 /// a CR3 keeps that number whatever its own raw data is.
 ///
 /// # Errors
@@ -140,14 +137,6 @@ pub(super) fn camera_settings<R: Read + Seek>(
     settings.focus_mode = camera_settings
         .number(camera_settings_places::FOCUS_MODE)
         .and_then(focus_mode);
-    // No measured file has both.
-    let focus_record = match ifd.entry(AF_INFO_2) {
-        Some(_) => Record::read(src, ifd, rules::AF_INFO_2)?,
-        None => Record::read(src, ifd, rules::AF_INFO_3)?,
-    };
-    settings.focus_area_mode = focus_record
-        .and_then(|record| record.number(AREA_MODE))
-        .and_then(area_mode);
     settings.af_fine_tune =
         Record::read(src, ifd, rules::AF_MICRO_ADJ)?.and_then(|record| af_fine_tune(&record));
     settings.stabilization = camera_settings
@@ -299,33 +288,6 @@ fn focus_mode(code: u32) -> Option<FocusMode> {
         2 | 258 => FocusMode::Automatic,
         3 | 6 => FocusMode::Manual,
         519 => FocusMode::FullTime,
-        _ => return None,
-    })
-}
-
-/// The AF-area mode that a `code` of AFInfo2 or AFInfo3 names:
-///
-/// - 2, one point, and 13, one point in live view, [`Single`](FocusAreaMode::Single);
-/// - 9, spot AF, a point smaller than one point, [`Pinpoint`](FocusAreaMode::Pinpoint);
-/// - 1, 8 and 10, a point expanded to those around it,
-///   [`Dynamic`](FocusAreaMode::Dynamic);
-/// - 4, automatic, 22, the whole area, and 11, live view's 49 points, among which the
-///   camera chooses, [`Auto`](FocusAreaMode::Auto). So is 6, face and tracking: where
-///   the camera finds no face, it chooses in the whole area;
-/// - 7, zone, 12, the 9 zones of live view, 14, 16 and 17, the large zones, and 19 to
-///   21, the flexible zones, [`Zone`](FocusAreaMode::Zone).
-///
-/// 1, 12, 16, 17 and 19 to 21 are documented only. `None` for 0, which the camera
-/// writes under manual focus, and 5, face detection, which no neutral word fits, as
-/// Nikon's face priority. `None` too for 15 and 18, which nothing names, and for every
-/// other code.
-fn area_mode(code: u32) -> Option<FocusAreaMode> {
-    Some(match code {
-        2 | 13 => FocusAreaMode::Single,
-        9 => FocusAreaMode::Pinpoint,
-        1 | 8 | 10 => FocusAreaMode::Dynamic,
-        4 | 6 | 11 | 22 => FocusAreaMode::Auto,
-        7 | 12 | 14 | 16 | 17 | 19..=21 => FocusAreaMode::Zone,
         _ => return None,
     })
 }
