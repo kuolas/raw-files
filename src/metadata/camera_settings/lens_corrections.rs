@@ -526,41 +526,40 @@ impl From<LensAberrationCorrection> for ChromaticAberrationCorrection {
 /// was set: a second record, which seems to hold the settings, has a
 /// correction on in some files where this one is off. So a camera that was
 /// set to correct, and had no data for the lens mounted, gives
-/// [`Off`](Self::Off). The names are those of Canon's menus.
+/// [`Off`](Self::Off). So the names are not Disable and Enable, the menus'
+/// words for the setting.
 ///
 /// `LensAberrationCorrection` is `#[non_exhaustive]`, so match on it with
 /// a wildcard arm. It orders as its variants are listed, and a new variant
 /// is added after the existing ones, so an order once observed holds. Its
-/// [`name`](Self::name)s, which `Display` writes too, are "Disable" and
-/// "Enable".
+/// [`name`](Self::name)s, which `Display` writes too, are "Off" and "On".
 ///
 /// # Examples
 ///
 /// ```
 /// use raw_files::LensAberrationCorrection;
 ///
-/// assert_eq!(LensAberrationCorrection::Off.name(), "Disable");
-/// assert_eq!(LensAberrationCorrection::On.to_string(), "Enable");
+/// assert_eq!(LensAberrationCorrection::Off.name(), "Off");
+/// assert_eq!(LensAberrationCorrection::On.to_string(), "On");
 /// assert!(LensAberrationCorrection::Off < LensAberrationCorrection::On);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum LensAberrationCorrection {
-    /// The picture was not corrected. Disable is what the menu calls the
-    /// setting that does this.
+    /// The picture was not corrected.
     Off,
-    /// The picture was corrected, as under Enable in the menu.
+    /// The picture was corrected.
     On,
 }
 
 impl LensAberrationCorrection {
-    /// The choice's name, for an information panel, such as "Enable"; the
+    /// The choice's name, for an information panel, such as "On"; the
     /// type's docs list them all.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
-            LensAberrationCorrection::Off => "Disable",
-            LensAberrationCorrection::On => "Enable",
+            LensAberrationCorrection::Off => "Off",
+            LensAberrationCorrection::On => "On",
         }
     }
 }

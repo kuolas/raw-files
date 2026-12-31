@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 32, 2026-12-31
+- Revision: 33, 2026-12-31
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -542,6 +542,10 @@ block records is read where the files check it, as
 - **A setting that is off is `Off`**, whatever its maker calls that, so that a caller
   asks it alike of every maker. `name()` gives the maker's word. Canon's menus say
   Disable and Enable, so `HighlightTonePriority::Off` is "Disable".
+- **A value that says what the camera did is not named by the menu.**
+  `LensAberrationCorrection` is "Off" and "On". Canon's record says whether the
+  picture was corrected. In some files the menu was at Enable, and the picture was
+  not corrected.
 - **Two settings of one maker for one thing** go two ways:
   - Where later bodies have one in the other's place, the maker's variant holds
     either. Sony's holds a `SonyPictureStyle`, which is a `CreativeStyle` or a
