@@ -25,7 +25,7 @@ does. An entry that can break a caller opens with **Breaking:**.
     the file beside those of its pictures. Some of Canon's tags are only there, such as its record of the
     picture's colors. To list them, opening reads one to three more blocks of
     64 KiB, far from the others. On the 110 public files it reads 234 to
-    396 KiB in all;
+    395 KiB in all;
   - what the standard tags record: the camera, the times, the exposure, the lens,
     who made the picture and the orientation. A position is read too, though no
     measured file has one;
