@@ -197,7 +197,9 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
         assert_eq!(settings_of(metadata), expected, "{name}");
         let state = CameraState::default()
             .with_camera_temperature(25)
-            .with_sequence_number(2);
+            .with_sequence_number(2)
+            .with_roll(fraction(3565, 10))
+            .with_pitch(fraction(21, 10));
         assert_eq!(metadata.camera_state(), &state, "{name}");
     });
 }

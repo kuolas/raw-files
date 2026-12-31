@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::super::testing::{directory, record_of, written};
+use super::super::{LEVEL_INFO, SHOT_INFO};
 use super::*;
-use crate::canon_builder::{record, signed};
+use crate::canon_builder::{long_record, record, signed};
 use crate::error::ErrorKind;
-use crate::testing::{FAR, FailsFar};
+use crate::testing::{FAR, FailsFar, fraction};
 use crate::tiff_builder::{Order, TiffBuilder};
 use std::io::Cursor;
 
 /// The state that a ShotInfo of `count` numbers gives, with `numbers` at their places,
 /// for a picture of the release mode `release_mode`.
 fn state(count: usize, numbers: &[(usize, u16)], release_mode: Option<ReleaseMode>) -> CameraState {
-    let shot_info = record_of(&record(count, numbers)).unwrap();
-    camera_state(Some(&shot_info), release_mode)
+    let numbers = record(count, numbers);
+    let shot_info = record_of(&numbers).unwrap();
+    let (mut src, ifd) = written(|tiff, ifd| _ = tiff.short(ifd, SHOT_INFO, &numbers));
+    camera_state(&mut src, &ifd, Some(&shot_info), release_mode).unwrap()
 }
 
 #[test]
@@ -55,8 +58,41 @@ fn the_place_in_a_burst_is_given_in_continuous_drive_alone() {
 
 #[test]
 fn a_file_without_shot_info_gives_no_state() {
-    let state = camera_state(None, Some(ReleaseMode::Continuous));
-    assert_eq!(state, CameraState::default());
+    let (mut src, ifd) = written(|tiff, ifd| _ = tiff.short(ifd, 0x4001, &[1]));
+    let state = camera_state(&mut src, &ifd, None, Some(ReleaseMode::Continuous));
+    assert_eq!(state.unwrap(), CameraState::default());
+}
+
+/// The roll and the pitch that the LevelInfo `numbers` gives.
+fn held(numbers: &[u32]) -> (Option<Rational>, Option<Rational>) {
+    let (mut src, ifd) = written(|tiff, ifd| _ = tiff.long(ifd, LEVEL_INFO, numbers));
+    let state = camera_state(&mut src, &ifd, None, None).unwrap();
+    assert_eq!(state.yaw(), None);
+    (state.roll(), state.pitch())
+}
+
+#[test]
+fn the_roll_and_the_pitch_are_given_in_degrees_as_stored() {
+    let of = |roll, pitch| held(&long_record(10, &[(4, roll), (5, pitch)]));
+    let both = |roll, pitch| (Some(fraction(roll, 10)), Some(fraction(pitch, 10)));
+    // An EOS R6 Mark III turned 3.5 degrees clockwise, and an EOS R5 Mark II that looks
+    // down.
+    assert_eq!(of(3565, 2), both(3565, 2));
+    assert_eq!(of(31, 3233), both(31, 3233));
+    assert_eq!(of(0, 0), both(0, 0));
+    assert_eq!(of(3599, 3599), both(3599, 3599));
+    // A full turn, or more, in either.
+    for (roll, pitch) in [(3600, 2), (2, 3600), (u32::MAX, 2)] {
+        assert_eq!(of(roll, pitch), (None, None), "{roll}, {pitch}");
+    }
+}
+
+#[test]
+fn a_level_info_that_is_not_sound_gives_no_angles() {
+    let sound = long_record(10, &[(4, 31), (5, 32)]);
+    assert!(held(&sound).0.is_some());
+    assert_eq!(held(&sound[1..]), (None, None));
+    assert_eq!(held(&long_record(5, &[(4, 31)])), (None, None));
 }
 
 /// What a file of `model` gave, whose temperature is 25 degrees.

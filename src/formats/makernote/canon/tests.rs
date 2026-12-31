@@ -3,7 +3,7 @@
 use super::testing::{directory, written};
 use super::*;
 use crate::canon_builder::{
-    EF_NUMBER, Note, RF_NUMBER, SERIAL, older, record, rf, settings, structure,
+    EF_NUMBER, Note, RF_NUMBER, SERIAL, long_record, older, record, rf, settings, structure,
 };
 use crate::error::ErrorKind;
 use crate::metadata::camera_settings::image_area::ImageArea;
@@ -189,7 +189,9 @@ fn a_makernote_gives_the_cameras_state() {
     let state = |note: Note| alone(note).camera_state().clone();
     let expected = CameraState::default()
         .with_camera_temperature(25)
-        .with_sequence_number(2);
+        .with_sequence_number(2)
+        .with_roll(fraction(3565, 10))
+        .with_pitch(fraction(21, 10));
     assert_eq!(state(rf), expected);
     // Its ShotInfo has a 0 in both places.
     assert_eq!(state(older), CameraState::default());
@@ -199,13 +201,16 @@ fn a_makernote_gives_the_cameras_state() {
 /// away.
 #[test]
 fn a_reader_that_fails_at_a_record_is_an_error() {
-    for tag in [FILE_INFO, SHOT_INFO] {
+    for tag in [FILE_INFO, SHOT_INFO, LEVEL_INFO] {
         let mut tiff = TiffBuilder::new(Order::Little);
         let ifd = tiff.ifd();
         tiff.unsorted(ifd)
             .short(ifd, CAMERA_SETTINGS, &settings(46, EF_NUMBER, 1))
-            .undefined(ifd, 0x4001, &vec![0; usize::try_from(FAR).unwrap()])
-            .short(ifd, tag, &record(34, &[]));
+            .undefined(ifd, 0x4001, &vec![0; usize::try_from(FAR).unwrap()]);
+        match tag {
+            LEVEL_INFO => tiff.long(ifd, tag, &long_record(10, &[])),
+            _ => tiff.short(ifd, tag, &record(34, &[])),
+        };
         let bytes = tiff.build().bytes;
         let (_, ifd) = directory(bytes.clone());
         let mut src = Source::new(FailsFar(Cursor::new(bytes))).unwrap();

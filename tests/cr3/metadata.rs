@@ -12,8 +12,8 @@ use raw_files::{
 };
 
 use crate::support::samples::{
-    HDR_MODE_OFF, SampleFineTune, SampleFlash, SampleLens, SampleMetadata, SamplePictureStyle,
-    SampleSettings, SerialShape, Text, UNRATED, XMP, auto_lighting_optimizer,
+    HDR_MODE_OFF, SampleAngles, SampleFineTune, SampleFlash, SampleLens, SampleMetadata,
+    SamplePictureStyle, SampleSettings, SerialShape, Text, UNRATED, XMP, auto_lighting_optimizer,
     canon_chromatic_aberration, canon_distortion, packet, peripheral_illumination,
 };
 
@@ -336,7 +336,12 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
         ambient_temperature: None,
         camera_temperature: Some(28),
         battery_level: None,
-        angles: None,
+        angles: Some(SampleAngles {
+            denominator: 10,
+            roll: 3566,
+            pitch: Some(2),
+            yaw: None,
+        }),
         sequence_number: None,
         shots_since_power_up: None,
         menu_settings: None,

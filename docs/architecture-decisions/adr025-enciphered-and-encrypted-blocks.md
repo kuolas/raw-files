@@ -11,7 +11,7 @@
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-29
-- Revision: 7, 2026-12-08
+- Revision: 8, 2026-12-30
 - Issue: #247
 
 ## Context
@@ -322,7 +322,9 @@ We rejected:
   values, until a file of it is measured. A firmware no measured file
   holds gives them only where each file checks its own record, or
   where the record carries the version measured for the body. A body
-  whose files are all upright gives no camera angles.
+  whose files are all upright gives no camera angles from such a block. Canon's
+  LevelInfo is plain, and read by
+  [ADR011](adr011-metadata-from-standard-tags.md).
 - A Z body at a firmware no measured file holds gives no setting from
   its menu block, however the block is laid out. Each firmware needs
   files measured before it is read.

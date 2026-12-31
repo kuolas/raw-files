@@ -91,8 +91,10 @@
 //!
 //! Each format's section judges its own files. A Nikon file records how
 //! far the camera was turned about the axis of its lens, its roll, in an
-//! encrypted record, at a place that goes with the body. A file whose
-//! orientation is a quarter turn, with no mirror, checks that place: its
+//! encrypted record, at a place that goes with the body. Some Canon files
+//! record it in a plain record of their own, and no measured one is turned a
+//! quarter turn. A file whose
+//! orientation is a quarter turn, with no mirror, checks the place: its
 //! roll must lie within 45 degrees of a full turn less the orientation's
 //! turn clockwise. An upright file checks nothing, and is not judged: a
 //! camera whose rotation setting is off records an upright orientation

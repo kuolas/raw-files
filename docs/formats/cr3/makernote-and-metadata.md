@@ -960,10 +960,20 @@ More on the places:
 **The roll and the pitch** are numbers 4 and 5 of LevelInfo (0x4059). Nine files have
 it, of the EOS R5 Mark II, R6 Mark III and R50 V. **[F]**
 
-- They are in tenths of a degree, from 0 to 3,600. A number above 1,800 stands for a
-  negative angle: 3,390 is −21 degrees. **[F]** **[S]**
-- Up is positive in the pitch. The roll counts counterclockwise. [3] **[S]**
-- Two of the pictures with a pitch of −37 degrees look down on a table. **[F]**
+- They are in tenths of a degree, from 0 up to a full turn. The files hold 1 to 3,594.
+  Number 3,390 in the pitch is −21 degrees. The documentation names the two numbers, and
+  ExifTool, run as a reader, gives the scale. **[F]** [3] **[S]**
+- **The roll counts counterclockwise**, so that turning the picture counterclockwise by it
+  sets the picture upright. The documentation has ExifTool give the angle clockwise, and
+  ExifTool turns the stored number's sign around to do so. [3] **[S]** Four pictures of the EOS
+  R6 Mark III check it. They record 3,565 and 3,566, or 3.5 degrees clockwise, with a pitch of
+  0.1 or 0.2. The strongest upright edges in them lean by as much as those of a test picture turned by 3.5 degrees, and to the
+  same side. **[F]**
+- **Up is positive in the pitch.** [3] **[S]** Two pictures of the EOS R5 Mark II with a
+  pitch of −37 degrees look down on a table. **[F]**
+- The other rolls cannot be checked. That of the EOS R50 V is 0.6 degrees. The EOS R5 Mark
+  II was tilted, and then what is upright leans to both sides. **[I]**
+- Every one of the nine files is upright. **[F]**
 
 **The place in a burst** is number 9 of ShotInfo, on some models. [3] **[S]**
 
@@ -981,6 +991,8 @@ it, of the EOS R5 Mark II, R6 Mark III and R50 V. **[F]**
 
 ### What raw-files reads of the state
 
+- **The roll and the pitch** from LevelInfo, on every body that writes it, where both are
+  below 3,600.
 - **The shutter count** in a CR3, on the nine bodies, where the temperature in CameraInfo
   equals ShotInfo's. 0 and 65,535 give none.
 - **The temperature** from ShotInfo, where it has 34 numbers and number 12 is from 1 to

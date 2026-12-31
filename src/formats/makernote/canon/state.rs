@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The camera's state that Canon's MakerNote records: the camera's temperature, the
-//! picture's place in a burst and, in a CR3, how many times the shutter was released.
+//! picture's place in a burst, how the camera was held and, in a CR3, how many times the
+//! shutter was released.
 //!
 //! The CR3 notes say where each value lies, and what checks it on files
 //! (`docs/formats/cr3/makernote-and-metadata.md`, section 12). The places are
@@ -11,14 +12,15 @@
 
 use std::io::{Read, Seek};
 
-use super::CAMERA_INFO;
 use super::record::Record;
+use super::{CAMERA_INFO, rules};
 use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::io::Source;
 use crate::metadata::Metadata;
 use crate::metadata::camera_settings::shutter_release::ReleaseMode;
 use crate::metadata::camera_state::CameraState;
+use crate::rational::Rational;
 
 /// The places in ShotInfo that this file reads.
 mod shot_info_places {
@@ -28,6 +30,14 @@ mod shot_info_places {
     pub(super) const CAMERA_TEMPERATURE: usize = 12;
     /// The last place of a ShotInfo of 34 numbers.
     pub(super) const LAST: usize = 33;
+}
+
+/// The places in LevelInfo that this file reads.
+mod level_info_places {
+    /// The camera's roll.
+    pub(super) const ROLL: usize = 4;
+    /// Its pitch.
+    pub(super) const PITCH: usize = 5;
 }
 
 /// The number that stands for 0 degrees: what Canon adds to a temperature in degrees Celsius, so that it stores no negative
@@ -123,22 +133,50 @@ pub(in crate::formats) fn shutter_count<R: Read + Seek>(
     Ok(count.filter(|count| !NO_COUNT.contains(count)))
 }
 
-/// The state the camera was in, from its record ShotInfo, `shot_info`, which its caller
-/// has read. `release_mode` is the one that the same MakerNote gave:
+/// The state the camera was in, from what the MakerNote's directory `ifd` records.
+/// `shot_info` is its record ShotInfo, which its caller has read, and `release_mode` the
+/// one that the same MakerNote gave:
 ///
 /// - **the camera's temperature** ([`camera_temperature`]);
-/// - **the place in a burst** ([`sequence_number`]).
-pub(super) fn camera_state(
+/// - **the place in a burst** ([`sequence_number`]);
+/// - **the roll and the pitch** ([`angles`]).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn camera_state<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
     shot_info: Option<&Record>,
     release_mode: Option<ReleaseMode>,
-) -> CameraState {
-    CameraState {
+) -> Result<CameraState> {
+    let level_info = Record::read(src, ifd, rules::LEVEL_INFO)?;
+    let (roll, pitch) = level_info.as_ref().and_then(angles).unzip();
+    Ok(CameraState {
         camera_temperature: shot_info.and_then(camera_temperature),
         sequence_number: shot_info
             .filter(|_| release_mode == Some(ReleaseMode::Continuous))
             .and_then(sequence_number),
+        roll,
+        pitch,
         ..CameraState::default()
-    }
+    })
+}
+
+/// The camera's roll and its pitch in degrees, from LevelInfo, `level_info`, which
+/// stores each in tenths of a degree, from 0 up to 3,600. Both are given as stored,
+/// over 10.
+///
+/// `None` where either is a full turn or more, or where the record ends before them.
+fn angles(level_info: &Record) -> Option<(Rational, Rational)> {
+    let angle = |place| {
+        let tenths = level_info.number(place)?;
+        (tenths < 3600).then_some(Rational {
+            numerator: tenths,
+            denominator: 10,
+        })
+    };
+    angle(level_info_places::ROLL).zip(angle(level_info_places::PITCH))
 }
 
 /// The camera's temperature in degrees Celsius: number 12 of `shot_info` less 128, where
