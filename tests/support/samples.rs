@@ -885,10 +885,11 @@ pub struct SampleMenuSettings {
 
 /// The camera's roll, pitch and yaw that a sample file gives
 /// ([`CameraState::roll`](raw_files::CameraState::roll)), each as the
-/// 32-bit number the file stores: the reader gives it over 65,536, in
-/// degrees. A file that gives a pitch or a yaw gives a roll, so the roll
+/// 32-bit number the file stores. The reader gives it over `denominator`, in
+/// degrees: 65,536 for a Nikon file and 10 for a Canon one. A file that gives a pitch or a yaw gives a roll, so the roll
 /// is not optional here.
 pub struct SampleAngles {
+    pub denominator: u32,
     pub roll: u32,
     pub pitch: Option<u32>,
     pub yaw: Option<u32>,
@@ -1780,10 +1781,14 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         expected.battery_level,
         "{label}: battery level"
     );
-    // Each angle is the stored number over 65,536.
     let numerator = |angle: Option<Rational>| {
         angle.map(|angle| {
-            assert_eq!(angle.denominator, 65_536, "{label}: an angle's denominator");
+            let stored_over = expected.angles.as_ref().map(|angles| angles.denominator);
+            assert_eq!(
+                Some(angle.denominator),
+                stored_over,
+                "{label}: an angle's denominator"
+            );
             angle.numerator
         })
     };

@@ -206,7 +206,8 @@ and name what raw-files does not read
 - the temperature around the camera, the camera's own, the battery
   level and the shots since power-up, from Sony's enciphered records, and the
   camera's own temperature from Canon's MakerNote;
-- the camera's roll, pitch and yaw, from Nikon's encrypted ShotInfo;
+- the camera's roll, pitch and yaw, from Nikon's encrypted ShotInfo, and its
+  roll and pitch from the MakerNote of recent Canon bodies;
 - the picture's place in a burst or bracket, from the three makers' plain
   tags.
 

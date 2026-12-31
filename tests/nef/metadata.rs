@@ -113,6 +113,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: Some(SampleAngles {
+            denominator: 65_536,
             roll: 23_552_570,
             pitch: Some(23_454_374),
             yaw: Some(17_356_662),
@@ -258,6 +259,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: Some(SampleAngles {
+            denominator: 65_536,
             roll: 23_524_716,
             pitch: Some(23_465_732),
             yaw: Some(16_536_062),
@@ -403,6 +405,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: Some(SampleAngles {
+            denominator: 65_536,
             roll: 23_582_558,
             pitch: Some(23_466_562),
             yaw: Some(18_214_142),
@@ -4661,6 +4664,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
         camera_temperature: None,
         battery_level: None,
         angles: Some(SampleAngles {
+            denominator: 65_536,
             roll: 5_800_039,
             pitch: Some(17_979_645),
             yaw: Some(22_421_182),

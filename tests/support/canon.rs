@@ -34,6 +34,7 @@ pub const LIGHTING_OPT: u16 = 0x4018;
 pub const MULTI_EXP: u16 = 0x4021;
 pub const HDR_INFO: u16 = 0x4025;
 pub const FOCUS_BRACKETING_INFO: u16 = 0x4053;
+pub const LEVEL_INFO: u16 = 0x4059;
 
 /// The number of the RF lens of [`rf`].
 pub const RF_NUMBER: u16 = 303;
@@ -115,7 +116,8 @@ pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
 ///   Clarity of -1, and the scene food;
 /// - high ISO noise reduction high, and long exposure noise reduction auto.
 ///
-/// The camera had a temperature of 25 degrees.
+/// The camera had a temperature of 25 degrees, was turned 3.5 degrees clockwise and looked
+/// up by 2.1.
 pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
     let camera = with(
         settings(73, 61182, 1),
@@ -179,6 +181,7 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
         .long(ifd, MULTI_EXP, &long_record(5, &[(1, 1), (2, 1), (3, 9)]))
         .long(ifd, HDR_INFO, &long_record(9, &[]))
         .long(ifd, FOCUS_BRACKETING_INFO, &[36, 0, 0, 0, 0, 0, 0, 0, 0])
+        .long(ifd, LEVEL_INFO, &long_record(10, &[(4, 3565), (5, 21)]))
         .long(ifd, ASPECT_INFO, &[1, width, height, left, top])
         .ascii(ifd, OWNER_NAME, &padded("", 32))
         .short(ifd, CAMERA_SETTINGS, &camera)

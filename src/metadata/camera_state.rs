@@ -22,7 +22,8 @@ use crate::rational::Rational;
 /// - the temperature around it, on some Sony bodies, and its own, on Canon bodies and
 ///   the ILCE-7M2;
 /// - the battery level, on the ILCE-7M2;
-/// - how it was held, as its roll, pitch and yaw, on some Nikon bodies;
+/// - how it was held, as its roll and pitch, on some Nikon and recent Canon bodies, and
+///   its yaw, on some Nikon bodies;
 /// - the picture's place in a burst or bracket, on Sony and recent Nikon
 ///   bodies and some Canon compacts;
 /// - the shots it had taken since it was switched on, on the ILCE-7M2.
@@ -262,23 +263,12 @@ impl CameraState {
     }
 
     /// How far the camera was turned about the axis of its lens, in
-    /// degrees, on a Nikon file: from 0, held level, up to 360.
-    ///
-    /// It is the first number of the orientation record in Nikon's
-    /// encrypted ShotInfo, decrypted, as stored: a 32-bit number over
-    /// 65,536. [`Rational::to_f64`] gives the degrees. It is read on the
-    /// D7200, the Z 9 and the Z 30, the bodies whose files single out the
-    /// record's place, as the
-    /// [NEF notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#7-lensdata-and-shotinfo)
-    /// describe.
+    /// degrees, on a Nikon or a Canon file: from 0, held level, up to 360.
+    /// [`Rational::to_f64`] gives the degrees.
     ///
     /// Turning the picture counterclockwise by the roll sets it upright.
-    /// A camera turned a quarter turn records a roll near 90 where the
-    /// picture's [`Orientation`](crate::Orientation) is `Rotate270`, and
-    /// near 270 where it is `Rotate90`: the measured files check the
-    /// roll at these two turns. A camera held almost level records a
-    /// roll near 0 or near 360, so a caller that levels a picture folds
-    /// the number first:
+    /// A camera held almost level records a roll near 0 or near 360, so a
+    /// caller that levels a picture folds the number first:
     ///
     /// ```
     /// use raw_files::{CameraState, Rational};
@@ -298,32 +288,57 @@ impl CameraState {
     /// the camera's rotation setting off records an upright orientation
     /// whatever its roll.
     ///
+    /// A Nikon file gives the first number of the orientation record in
+    /// Nikon's encrypted ShotInfo, decrypted, as stored: a 32-bit number over
+    /// 65,536. It is read on the
+    /// D7200, the Z 9 and the Z 30, the bodies whose files single out the
+    /// record's place, as the
+    /// [NEF notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#7-lensdata-and-shotinfo)
+    /// describe. A camera turned a quarter turn records a roll near 90 where the
+    /// picture's [`Orientation`](crate::Orientation) is `Rotate270`, and
+    /// near 270 where it is `Rotate90`: the measured files check the
+    /// roll at these two turns.
+    ///
+    /// A Canon file gives number 4 of its MakerNote's LevelInfo, as stored: tenths of a
+    /// degree, over 10. The EOS R5 Mark II, R6 Mark III and R50 V write that record, among
+    /// the bodies measured. Four pictures of an EOS R6 Mark III check the roll. They
+    /// record 356.5 degrees, a turn of 3.5 the other way, and what stands upright in them
+    /// leans by that much. No measured file is turned a quarter turn.
+    ///
     /// `None` where the file records no roll that raw-files reads:
     ///
     /// - a file of another maker's camera;
+    /// - a Canon body that does not write LevelInfo, which most do not;
     /// - a Nikon body other than the three, whose measured files are all
     ///   upright, or record nothing there;
-    /// - a file that holds no ShotInfo, or gives no key to decrypt it with;
-    /// - a ShotInfo of another version than the body's measured files
+    /// - a Nikon file that holds no ShotInfo, or gives no key to decrypt it with;
+    /// - a Nikon ShotInfo of another version than the body's measured files
     ///   write, or one that holds no orientation record, as some D7200
     ///   JPEGs' does;
-    /// - a record whose three numbers are all zero, or whose roll is 360
-    ///   degrees or more.
+    /// - a Nikon record whose three numbers are all zero, or whose roll is 360
+    ///   degrees or more;
+    /// - a Canon record whose roll or pitch is 360 degrees or more.
     #[must_use]
     pub fn roll(&self) -> Option<Rational> {
         self.roll
     }
 
     /// How far the camera was tilted up or down, in degrees, on a Nikon
-    /// file: from 0, held level, up to 360.
+    /// or a Canon file: from 0, held level, up to 360.
     ///
-    /// It is the second number of the record that [`roll`](Self::roll)
-    /// describes, as stored: a 32-bit number over 65,536. A camera
-    /// tilted a little one way records a pitch near 0, and the other way
-    /// one near 360, to fold as the roll is. ExifTool's tag
-    /// documentation calls it the upward tilt. No measured file checks
-    /// which way it runs: only the roll is checked, and the pitch is
-    /// read beside it.
+    /// A camera tilted a little one way records a pitch near 0, and the other
+    /// way one near 360, to fold as the roll is.
+    ///
+    /// A Nikon file gives the second number of the record that
+    /// [`roll`](Self::roll) describes, as stored: a 32-bit number over 65,536.
+    /// ExifTool's tag documentation calls it the upward tilt. No measured
+    /// Nikon file checks which way it runs: only the roll is checked, and the
+    /// pitch is read beside it.
+    ///
+    /// A Canon file gives number 5 of LevelInfo, as stored, over 10. A camera that looks up
+    /// records a pitch near 0, and one that looks down one near 360. Two pictures of an
+    /// EOS R5 Mark II check which way it runs: they look down on a table, and record 323
+    /// degrees, which is 37 below level.
     ///
     /// `None` where the file gives no [`roll`](Self::roll), and on the
     /// D7200, which records the roll alone.
@@ -340,8 +355,9 @@ impl CameraState {
     /// portrait orientation. No measured file checks what it measures:
     /// only the roll is checked, and the yaw is read beside it.
     ///
-    /// `None` where the file gives no [`roll`](Self::roll), and on the
-    /// D7200, which records the roll alone.
+    /// `None` where the file gives no [`roll`](Self::roll), on the
+    /// D7200, which records the roll alone, and on a Canon file, whose record has no
+    /// yaw.
     #[must_use]
     pub fn yaw(&self) -> Option<Rational> {
         self.yaw

@@ -761,6 +761,11 @@ block records is read where the files check it, as
   Celsius, where the record has the 34 numbers of the bodies that write one. The
   oldest have 27, and another number there
   ([CR3 notes §12](../formats/cr3/makernote-and-metadata.md#12-the-cameras-state)).
+- **Canon's roll and pitch** are numbers 4 and 5 of LevelInfo, a plain record, in tenths
+  of a degree as stored. The roll runs the way Nikon's does, so that turning the
+  picture counterclockwise by it sets the picture upright. The lean of upright things in the
+  pictures checks that. Every file that has the record is upright. The record names its own
+  length and its place is documented, so it is read on every body that writes it.
 - **What the enciphered and encrypted blocks give**, each where the
   files check it. The format notes count it body by body
   ([NEF notes §7](../formats/nef/makernote-and-metadata.md#7-lensdata-and-shotinfo),

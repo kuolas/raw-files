@@ -76,7 +76,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   - the state the camera was in, as `CameraState`:
     - its temperature, on the bodies that write CR3 files and on EOS DSLRs, but for the
       oldest;
-    - the picture's place in a burst, on some compacts.
+    - the picture's place in a burst, on some compacts;
+    - its roll and its pitch, on the EOS R5 Mark II, R6 Mark III and R50 V.
 - `Metadata::aspect_crop` gives the part of a CR3's picture that the camera's aspect
   ratio keeps, such as 1:1, as a `Rectangle`
   ([#420](https://github.com/kuolas/raw-files/issues/420)). The previews and the image

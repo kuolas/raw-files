@@ -167,6 +167,10 @@ const HDR_INFO: u16 = 0x4025;
 /// bodies that offer it write it.
 const FOCUS_BRACKETING_INFO: u16 = 0x4053;
 
+/// The Canon MakerNote tag of how the camera was held (LevelInfo): ten LONGs. Three
+/// recent bodies write it.
+const LEVEL_INFO: u16 = 0x4059;
+
 /// What a body of the EOS 350D's and 400D's time writes as the owner's name where none
 /// is set: five public CR2 files and a JPEG, of five model names, hold it.
 const NO_OWNER: &str = "unknown";
@@ -204,6 +208,7 @@ mod rules {
     pub(super) const HDR_INFO: Rule<Vec<u32>> = Rule::new(super::HDR_INFO, LONG);
     pub(super) const FOCUS_BRACKETING_INFO: Rule<Vec<u32>> =
         Rule::new(super::FOCUS_BRACKETING_INFO, LONG);
+    pub(super) const LEVEL_INFO: Rule<Vec<u32>> = Rule::new(super::LEVEL_INFO, LONG);
     pub(super) const OWNER_NAME: Rule<Text> = Rule::new(super::OWNER_NAME, ASCII);
     pub(super) const LENS_MODEL: Rule<Text> = Rule::new(super::LENS_MODEL, ASCII);
     pub(super) const SERIAL_NUMBER: Held<[u32; 1]> = Held::new(super::SERIAL_NUMBER, LONG);
@@ -228,7 +233,8 @@ mod rules {
 ///   sRGB whatever the color space. In a picture file Exif's word stands, since a
 ///   program that changed the picture may have written it;
 /// - **how the camera processed the picture** ([`processing::processing`]);
-/// - **the state the camera was in** ([`state::camera_state`]);
+/// - **the state the camera was in** ([`state::camera_state`]), such as its
+///   temperature;
 /// - **the image area**, which the crop to APS-C names ([`aspect::image_area`]);
 /// - **the crop of the aspect ratio** ([`aspect::crop`]), in a raw file alone. The
 ///   camera cuts a JPEG to the ratio itself, and a DNG's own tags say what a
@@ -288,7 +294,7 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         unnamed_color_space,
     )?;
     let release_mode = metadata.camera_settings.release_mode;
-    metadata.camera_state = state::camera_state(shot_info.as_ref(), release_mode);
+    metadata.camera_state = state::camera_state(src, ifd, shot_info.as_ref(), release_mode)?;
     metadata.camera_settings = processing::processing(
         src,
         ifd,
