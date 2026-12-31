@@ -10,6 +10,15 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ## [Unreleased]
 
+### Changed
+
+- `CameraFile::read_raw_image` and `read_raw_frame` let other threads read from the
+  same handle while they decode
+  ([#458](https://github.com/kuolas/raw-files/issues/458)). They held its lock until
+  the image was done, so a preview read on another thread waited for all of it. Now
+  they take the lock for each read. A decode takes up to 256 KiB more memory, for a
+  cache of its own.
+
 ## [0.14.0] - 2026-12-31
 
 The fourteenth release opens Canon's CR3 files, as a sixth format

@@ -17,7 +17,7 @@ use crate::file_box::{self, BoxType, FileBox};
 use crate::format::Format;
 use crate::formats::{self, Cipher, RawSource};
 use crate::geometry::Size;
-use crate::io::Source;
+use crate::io::{self, SharedReader, Source};
 use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::options::Options;
@@ -60,9 +60,19 @@ use crate::raw_image::RawImage;
 ///
 /// A `CameraFile<R>` is [`Send`] when `R` is, and [`Sync`] when `R` is
 /// [`Send`]: the reader sits behind a lock, and the library keeps no global
-/// state, so files can be opened and read on a thread pool. Threads that
-/// share one handle read from the file one at a time; a program that wants
-/// two reads at once opens the file twice.
+/// state, so files can be opened and read on a thread pool.
+///
+/// Threads that share one handle read from the file one at a time. How long
+/// one waits for another depends on what the other does:
+///
+/// - Reading a preview, an entry's value or a box is one read. Another thread's
+///   read waits until it ends.
+/// - Decoding raw data, with [`read_raw_image`](Self::read_raw_image) or
+///   [`read_raw_frame`](Self::read_raw_frame), takes many reads, and works on
+///   the bytes between them. Another thread's read waits for such a read, not
+///   for the image. So a program can show a preview while it decodes.
+///
+/// A program that wants two reads at once opens the file twice.
 ///
 /// # Examples
 ///
@@ -805,7 +815,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// program that wants no image with known damage checks it.
     ///
     /// Each call reads and decodes the whole raw data again, tens of
-    /// megabytes of it, so a program keeps the image.
+    /// megabytes of it, so a program keeps the image. Other threads can read
+    /// from the same handle meanwhile, as [`CameraFile`] says.
     ///
     /// # Errors
     ///
@@ -867,7 +878,9 @@ impl<R: Read + Seek> CameraFile<R> {
     /// ```
     pub fn read_raw_image(&self) -> Result<Option<RawImage>> {
         match &self.raw {
-            Some(raw) => raw.read(&mut self.source(), &self.limits).map(Some),
+            Some(raw) => raw
+                .read(&mut SharedReader::source(&self.src), &self.limits)
+                .map(Some),
             None => Ok(None),
         }
     }
@@ -936,7 +949,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - Otherwise as for [`read_raw_image`](Self::read_raw_image).
     pub fn read_raw_frame(&self, frame: &RawFrame) -> Result<RawImage> {
         match &self.raw {
-            Some(raw) => raw.read_frame(&mut self.source(), frame, &self.limits),
+            Some(raw) => raw.read_frame(&mut SharedReader::source(&self.src), frame, &self.limits),
             None => Err(formats::foreign_frame()),
         }
     }
@@ -1069,18 +1082,14 @@ impl<R: Read + Seek> CameraFile<R> {
     /// The source, locked for one read; the lock is released when the
     /// guard is dropped, at the end of the read's statement.
     ///
-    /// A lock left poisoned by a read that panicked, in the reader or in
-    /// raw-files, is taken all the same. Such a read leaves raw-files'
-    /// own state whole: every read seeks before it reads, so the reader's
-    /// position means nothing, and the block cache adds a block only once
-    /// its load has returned it whole. What a reader that panicked keeps
-    /// of its own state is the reader's, as it is after a read that
-    /// returned an error.
+    /// A lock left poisoned by a read that panicked is taken all the same, as
+    /// [`io::lock`] says. Decoding raw data takes many reads, so it locks the
+    /// source for each of them, through a [`SharedReader`].
     ///
     /// Nothing called while the guard is held reaches the handle, so a
     /// thread never waits for a lock it holds.
     fn source(&self) -> MutexGuard<'_, Source<R>> {
-        self.src.lock().unwrap_or_else(PoisonError::into_inner)
+        io::lock(&self.src)
     }
 }
 

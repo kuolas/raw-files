@@ -15,8 +15,13 @@
 //! `BufReader` would not do this: it discards its buffer on every seek
 //! (ADR009). Payload reads, such as a preview's bytes, bypass the cache
 //! ([`Source::read_into`]).
+//!
+//! A source that several threads share sits behind a lock. [`lock`] takes it
+//! for one read, and [`SharedReader`] makes a source of it that takes it for
+//! each read alone, for the work of many reads that decoding raw data is.
 
 use std::io::{self, Read, Seek, SeekFrom};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::error::{Error, Result};
 
@@ -85,7 +90,7 @@ impl ByteOrder {
 /// Every call seeks before it reads, so the reader's position after any call
 /// is unspecified.
 pub(crate) struct Source<R> {
-    inner: R,
+    inner: Positioned<R>,
     len: u64,
     cache: BlockCache,
 }
@@ -99,7 +104,7 @@ impl<R: Read + Seek> Source<R> {
     pub(crate) fn new(mut inner: R) -> Result<Self> {
         let len = inner.seek(SeekFrom::End(0))?;
         Ok(Self {
-            inner,
+            inner: Positioned::new(inner),
             len,
             cache: BlockCache::new(),
         })
@@ -112,7 +117,7 @@ impl<R: Read + Seek> Source<R> {
 
     /// Returns the reader.
     pub(crate) fn into_inner(self) -> R {
-        self.inner
+        self.inner.reader
     }
 
     /// Reads the `len` bytes at `offset` into `buf`, straight from the reader.
@@ -139,7 +144,7 @@ impl<R: Read + Seek> Source<R> {
         // abort when the allocation fails.
         buf.try_reserve_exact(n).map_err(|_| too_large(offset))?;
         buf.resize(n, 0);
-        let result = read_exact_at(&mut self.inner, offset, buf, offset);
+        let result = self.inner.read_exact_at(offset, buf, offset);
         if result.is_err() {
             buf.clear();
         }
@@ -304,6 +309,80 @@ impl<R: Read + Seek> Source<R> {
     }
 }
 
+/// Locks `src` until the guard is dropped.
+///
+/// A lock left poisoned by a read that panicked, in the reader or in
+/// raw-files, is taken all the same. Such a read leaves raw-files' own
+/// state whole: the reader's position is taken as unknown, so the next read
+/// seeks, and the block cache adds a block only once its load has returned it
+/// whole. What a reader that panicked keeps of its own state is
+/// the reader's, as it is after a read that returned an error.
+pub(crate) fn lock<R>(src: &Mutex<Source<R>>) -> MutexGuard<'_, Source<R>> {
+    src.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The reader of a [`Source`] behind a lock, which it holds for one read at a
+/// time. Between two reads, another thread can take the lock.
+///
+/// It has a position of its own, since another thread may move the reader. It
+/// seeks the reader there for the first read after a [`seek`](Seek::seek), as
+/// [`Source`] does for each of its reads. A reader that gives a few bytes at a
+/// time is read again for the rest, and then it seeks only if the reader was
+/// moved in between: a seek may be costly, as over a network.
+pub(crate) struct SharedReader<'a, R> {
+    src: &'a Mutex<Source<R>>,
+    position: u64,
+    /// Whether the last call was a read, which the next one goes on from.
+    goes_on: bool,
+    len: u64,
+}
+
+impl<'a, R: Read + Seek> SharedReader<'a, R> {
+    /// A source of the same file as `src`, whose every read locks `src`.
+    ///
+    /// Its block cache is its own and starts empty, so it holds up to
+    /// [`BLOCKS`] blocks beside those of `src`, and evicts none of them. A
+    /// read that its cache serves takes no lock.
+    pub(crate) fn source(src: &'a Mutex<Source<R>>) -> Source<Self> {
+        let len = lock(src).len;
+        Source {
+            inner: Positioned::new(Self {
+                src,
+                position: 0,
+                goes_on: false,
+                len,
+            }),
+            len,
+            cache: BlockCache::new(),
+        }
+    }
+}
+
+impl<R: Read + Seek> Read for SharedReader<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let mut src = lock(self.src);
+        let read = src.inner.read_at(self.position, buf, self.goes_on)?;
+        self.position = self.position.saturating_add(read as u64);
+        self.goes_on = true;
+        Ok(read)
+    }
+}
+
+impl<R> Seek for SharedReader<'_, R> {
+    /// Moves the position alone: the reader is not touched, so no lock is
+    /// taken.
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        let position = match to {
+            SeekFrom::Start(position) => Some(position),
+            SeekFrom::End(by) => self.len.checked_add_signed(by),
+            SeekFrom::Current(by) => self.position.checked_add_signed(by),
+        };
+        self.position = position.ok_or(io::ErrorKind::InvalidInput)?;
+        self.goes_on = false;
+        Ok(self.position)
+    }
+}
+
 /// `pos + n` if the sum does not overflow and is at most `end`. That is
 /// the end of the `n` bytes at `pos` when they lie inside a range ending at
 /// `end`.
@@ -390,7 +469,7 @@ impl BlockCache {
 /// left of a file of `file_len` bytes, never more. Errors carry `at`, the
 /// offset of the read the block is for.
 fn load_block<R: Read + Seek>(
-    inner: &mut R,
+    inner: &mut Positioned<R>,
     file_len: u64,
     start: u64,
     at: u64,
@@ -399,25 +478,60 @@ fn load_block<R: Read + Seek>(
     // At most `BLOCK_SIZE` bytes, a bound set here and not by the file, so
     // this allocation need not be fallible as `read_into` is.
     let mut data = vec![0; to_usize(len, at)?];
-    read_exact_at(inner, start, &mut data, at)?;
+    inner.read_exact_at(start, &mut data, at)?;
     Ok(data)
 }
 
-/// Seeks to `start` and fills `buf`.
+/// The reader of a [`Source`], and where it is when that is known.
 ///
-/// A reader that ends early means the file shrank after its length was
-/// taken. That is an `Io` error at `at`, the offset of the caller's read,
-/// with the reader's error as its source. Other reader errors become `Io`
-/// errors as they are.
-fn read_exact_at<R: Read + Seek>(inner: &mut R, start: u64, buf: &mut [u8], at: u64) -> Result<()> {
-    inner.seek(SeekFrom::Start(start))?;
-    inner.read_exact(buf).map_err(|err| {
-        if err.kind() == io::ErrorKind::UnexpectedEof {
-            Error::io_at(err, at)
-        } else {
-            Error::from(err)
+/// Every read of the reader goes through its two methods, so that none can move
+/// it unnoticed.
+struct Positioned<R> {
+    reader: R,
+    /// Where the last [`read_at`](Self::read_at) left the reader. `None` after
+    /// anything else, a read that failed or panicked included.
+    position: Option<u64>,
+}
+
+impl<R: Read + Seek> Positioned<R> {
+    fn new(reader: R) -> Self {
+        Self {
+            reader,
+            position: None,
         }
-    })
+    }
+
+    /// Seeks to `start` and fills `buf`.
+    ///
+    /// A reader that ends early means the file shrank after its length was
+    /// taken. That is an `Io` error at `at`, the offset of the caller's read,
+    /// with the reader's error as its source. Other reader errors become `Io`
+    /// errors as they are.
+    fn read_exact_at(&mut self, start: u64, buf: &mut [u8], at: u64) -> Result<()> {
+        self.position = None;
+        self.reader.seek(SeekFrom::Start(start))?;
+        self.reader.read_exact(buf).map_err(|err| {
+            if err.kind() == io::ErrorKind::UnexpectedEof {
+                Error::io_at(err, at)
+            } else {
+                Error::from(err)
+            }
+        })
+    }
+
+    /// Reads into `buf` from `start` once, and returns how many bytes it got.
+    ///
+    /// It seeks there first, unless the read `goes_on` from one before it and
+    /// nothing has moved the reader since.
+    fn read_at(&mut self, start: u64, buf: &mut [u8], goes_on: bool) -> io::Result<usize> {
+        let is_there = self.position.take() == Some(start);
+        if !(goes_on && is_there) {
+            self.reader.seek(SeekFrom::Start(start))?;
+        }
+        let read = self.reader.read(buf)?;
+        self.position = start.checked_add(read as u64);
+        Ok(read)
+    }
 }
 
 /// Converts the length of a read at `offset` to `usize`.
