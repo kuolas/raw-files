@@ -21,7 +21,7 @@ use super::canon_box;
 use super::tracks::{description, first_sample, place, tracks, u8_in, u32_in};
 use crate::box_types::{canon, extended};
 use crate::error::Result;
-use crate::file_box::FileBox;
+use crate::file_box::{FileBox, first_of};
 use crate::formats::preview_finder::Candidate;
 use crate::io::Source;
 
@@ -45,11 +45,9 @@ pub(super) fn candidates<R: Read + Seek>(
     src: &mut Source<R>,
     boxes: &[FileBox],
 ) -> Result<Vec<Candidate>> {
-    let thumbnail = canon_box(boxes).and_then(|canon| canon.child(canon::THMB));
-    let preview = boxes
-        .iter()
-        .find(|file_box| file_box.box_type() == extended::CANON_PREVIEW)
-        .and_then(|holder| holder.child(canon::PRVW));
+    let thumbnail = canon_box(boxes).and_then(|canon| canon.first_child(canon::THMB));
+    let preview =
+        first_of(boxes, extended::CANON_PREVIEW).and_then(|holder| holder.first_child(canon::PRVW));
     let mut candidates = Vec::new();
     for (picture, length_at) in [
         (thumbnail, THUMBNAIL_LENGTH_AT),
@@ -96,8 +94,9 @@ fn full_size<R: Read + Seek>(src: &mut Source<R>, boxes: &[FileBox]) -> Result<O
     let Some(track) = tracks(boxes).next() else {
         return Ok(None);
     };
-    let is_jpeg = description(track)
-        .is_some_and(|coded| coded.box_type() == canon::CRAW && coded.child(canon::JPEG).is_some());
+    let is_jpeg = description(track).is_some_and(|coded| {
+        coded.box_type() == canon::CRAW && coded.first_child(canon::JPEG).is_some()
+    });
     if !is_jpeg {
         return Ok(None);
     }

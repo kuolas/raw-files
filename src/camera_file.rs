@@ -13,7 +13,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use crate::containers::Structure;
 use crate::entries::{Directory, Entries, Entry, FieldType, Value};
 use crate::error::{Error, Result};
-use crate::file_box::{self, FileBox};
+use crate::file_box::{self, BoxType, FileBox};
 use crate::format::Format;
 use crate::formats::{self, Cipher, RawSource};
 use crate::geometry::Size;
@@ -952,7 +952,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///
     /// # Examples
     ///
-    /// Say how large each box of the file is:
+    /// Say how much each box of the file holds:
     ///
     /// ```no_run
     /// use raw_files::CameraFile;
@@ -960,8 +960,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// fn main() -> raw_files::Result<()> {
     ///     let file = CameraFile::open("IMG_0001.CR3")?;
     ///     for file_box in file.boxes() {
-    ///         let bytes = file_box.byte_range();
-    ///         println!("{}: {} bytes", file_box.box_type(), bytes.end - bytes.start);
+    ///         println!("{}: {} bytes", file_box.box_type(), file_box.payload_len());
     ///     }
     ///     Ok(())
     /// }
@@ -969,6 +968,35 @@ impl<R: Read + Seek> CameraFile<R> {
     #[must_use]
     pub fn boxes(&self) -> &[FileBox] {
         &self.boxes
+    }
+
+    /// The first box of type `box_type` among the [`boxes`](Self::boxes) of the
+    /// file itself. `None` for a file that has none, such as a NEF.
+    ///
+    /// It does not look inside a box. [`FileBox::first_child`] does, one level
+    /// at a time.
+    ///
+    /// # Examples
+    ///
+    /// Count the tracks of a CR3, which are inside its `moov` box:
+    ///
+    /// ```no_run
+    /// use raw_files::CameraFile;
+    /// use raw_files::box_types::iso;
+    ///
+    /// fn main() -> raw_files::Result<()> {
+    ///     let file = CameraFile::open("IMG_0001.CR3")?;
+    ///     if let Some(movie) = file.first_box(iso::MOOV) {
+    ///         let inside = movie.children().iter();
+    ///         let tracks = inside.filter(|found| found.box_type() == iso::TRAK);
+    ///         println!("{} tracks", tracks.count());
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    #[must_use]
+    pub fn first_box(&self, box_type: BoxType) -> Option<&FileBox> {
+        file_box::first_of(&self.boxes, box_type)
     }
 
     /// Reads the payload of `file_box`, exactly as the file stores it: the bytes
@@ -999,10 +1027,10 @@ impl<R: Read + Seek> CameraFile<R> {
     ///
     /// fn main() -> raw_files::Result<()> {
     ///     let file = CameraFile::open("IMG_0001.CR3")?;
-    ///     let movie = file.boxes().iter().find(|found| found.box_type() == iso::MOOV);
-    ///     let version = movie
-    ///         .and_then(|movie| movie.child(extended::CANON))
-    ///         .and_then(|canon_box| canon_box.child(canon::CNCV));
+    ///     let version = file
+    ///         .first_box(iso::MOOV)
+    ///         .and_then(|movie| movie.first_child(extended::CANON))
+    ///         .and_then(|canon_box| canon_box.first_child(canon::CNCV));
     ///     if let Some(version) = version {
     ///         println!("{}", String::from_utf8_lossy(&file.read_box(version)?));
     ///     }
@@ -1010,16 +1038,16 @@ impl<R: Read + Seek> CameraFile<R> {
     /// }
     /// ```
     pub fn read_box(&self, file_box: &FileBox) -> Result<Vec<u8>> {
-        let payload = file_box.payload_range();
-        let len = payload.end - payload.start;
+        let start = file_box.payload_range().start;
+        let len = file_box.payload_len();
         if len > self.limits.max_box_bytes() {
             return Err(Error::limit(
                 "the box is longer than max_box_bytes allows",
-                payload.start,
+                start,
             ));
         }
         let mut bytes = Vec::new();
-        self.source().read_into(payload.start, len, &mut bytes)?;
+        self.source().read_into(start, len, &mut bytes)?;
         Ok(bytes)
     }
 

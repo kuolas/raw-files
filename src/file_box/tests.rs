@@ -58,9 +58,11 @@ fn a_child_is_the_first_of_its_type_and_not_one_further_down() {
         inner,
         file_box(b"tkhd", 40..56),
     ]);
-    let found = parent.child(BoxType::Compact(*b"tkhd")).expect("a tkhd");
+    let found = parent
+        .first_child(BoxType::Compact(*b"tkhd"))
+        .expect("a tkhd");
     assert_eq!(found.byte_range(), 8..24);
-    assert_eq!(parent.child(BoxType::Compact(*b"hdlr")), None);
+    assert_eq!(parent.first_child(BoxType::Compact(*b"hdlr")), None);
 }
 
 #[test]
@@ -72,10 +74,10 @@ fn a_child_of_an_extended_type_is_found_by_its_16_bytes() {
     let mut parent = file_box(b"moov", 0..56);
     parent.set_children(vec![of_company(1, 8..32), of_company(2, 32..56)]);
     let found = parent
-        .child(BoxType::Extended([2; 16]))
+        .first_child(BoxType::Extended([2; 16]))
         .expect("the second");
     assert_eq!(found.byte_range(), 32..56);
-    assert_eq!(parent.child(BoxType::Compact(*b"uuid")), None);
+    assert_eq!(parent.first_child(BoxType::Compact(*b"uuid")), None);
 }
 
 #[test]

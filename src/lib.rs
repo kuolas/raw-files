@@ -45,7 +45,8 @@
 //! | A value's short form, to print | [`Value::display`] | [`ValueDisplay`] |
 //! | The directories left out, which could not be read | [`Entries::skipped_directories`] | [`SkippedDirectory`] |
 //! | The boxes of a CR3 file | [`CameraFile::boxes`] | [`FileBox`], with its [`BoxType`] |
-//! | The boxes inside one | [`FileBox::children`], or [`FileBox::child`] by a type of [`box_types`] | [`FileBox`] |
+//! | One of those boxes, by a type of [`box_types`] | [`CameraFile::first_box`] | [`FileBox`] |
+//! | The boxes inside one | [`FileBox::children`], or [`FileBox::first_child`] by a type | [`FileBox`] |
 //! | What is in one box | [`CameraFile::read_box`] | bytes |
 //!
 //! The metadata is read when the file is opened. Each of its values comes

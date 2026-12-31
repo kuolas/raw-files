@@ -54,7 +54,7 @@ fn the_tracks_are_those_of_moov_with_how_each_is_coded() {
         .collect();
     assert_eq!(coded, ["CRAW", "CRAW", "CRAW", "CTMD"]);
     let first = tracks(&list).next().and_then(description).unwrap();
-    assert!(first.child(canon::JPEG).is_some());
+    assert!(first.first_child(canon::JPEG).is_some());
 }
 
 #[test]
