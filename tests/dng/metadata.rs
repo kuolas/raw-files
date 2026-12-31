@@ -22,7 +22,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-60d-mosaic-jpeg.dng",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS 60D"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS 60D"),
         software: Some("MLV App"),
@@ -113,7 +113,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-5d-mark-iii-mosaic-jpeg.dng",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS 5D Mark III"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS 5D Mark III"),
         software: Some("MLVFS"),
@@ -409,7 +409,7 @@ pub(crate) const METADATA: &[SampleMetadata] = &[
     SampleMetadata {
         file: "canon-eos-1d-x-linear.dng",
         make: Some(Make::Canon),
-        model: None,
+        model: Some("EOS-1D X"),
         recorded_make: Some("Canon"),
         recorded_model: Some("Canon EOS-1D X"),
         software: Some("Topaz Photo AI 1.3.4"),

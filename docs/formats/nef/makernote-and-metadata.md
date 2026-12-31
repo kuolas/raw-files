@@ -2208,7 +2208,7 @@ checked files hold **[F]**:
 
 So 0 does not say which sensor the body has: the D700 (FX) and the
 D300 (DX) both write it. The five bodies of raw-files' table of bodies
-([camera-names.md](../camera-names.md), section 5), the D600, D300S,
+([camera-names.md](../camera-names.md), section 6), the D600, D300S,
 D3200, D3300 and D7100, write 0 on every shot that uses the whole
 sensor: on 16 public files (916 to 919, 3049, 3052 to 3056, 743, 1734,
 1855 to 1858) and 17,215 of mine, CropHiSpeed's cropped size equals its
@@ -2240,7 +2240,7 @@ size ([raw-data.md](raw-data.md#reduced-size-raws-on-later-bodies)). The Z 9 mak
 no medium or small raw: on firmware 5.30 its menu
 offers the large, medium and small sizes for the JPEG only, when it
 shoots a raw file and a JPEG together. The five bodies of raw-files'
-table of bodies ([camera-names.md](../camera-names.md), section 5),
+table of bodies ([camera-names.md](../camera-names.md), section 6),
 which offer no raw sizes, write no ImageSizeRAW: not on their 16
 public raw files, nor on 5,989 of mine **[F]**. raw-files gives their
 raw files the large size from the table. The size in pixels is

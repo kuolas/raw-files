@@ -82,6 +82,13 @@ does. An entry that can break a caller opens with **Breaking:**.
     size. `Metadata::focus` gives the one area in focus, or the primary one that a compact
     camera names. Where another camera has several, the list has no primary, and
     `Metadata::focus` gives none. Before, every list that a file gave had a primary.
+- `Camera::model` names Canon's bodies, from 169 Model texts, such as
+  `EOS R6 Mark II` from `Canon EOS R6m2`
+  ([#420](https://github.com/kuolas/raw-files/issues/420)). `Camera::display_name` then
+  gives "Canon EOS R6 Mark II". Where Canon sells a body under a name a region, each
+  text gives its own: `EOS 800D` or `EOS Rebel T7i`. The names are those of Canon's
+  Camera Museum, listed in the
+  [notes on camera names](docs/formats/camera-names.md#5-canon-bodies).
 - `Metadata::aspect_crop` gives the part of a CR3's picture that the camera's aspect
   ratio keeps, such as 1:1, as a `Rectangle`
   ([#420](https://github.com/kuolas/raw-files/issues/420)). The previews and the image
