@@ -32,15 +32,15 @@ use raw_files::{
     CfaColor, ChromaticAberrationCorrection, ColorSpace, Contrast, DRangeOptimizer,
     DigitalLensOptimizer, Directory, DistortionCorrection, DynamicRangeOptimization, ErrorKind,
     ExposureProgram, FieldType, FirmwareVersion, FlashControl, FlashMode, FlashSource, FlashSync,
-    FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, Format, GainControl,
-    HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange, HighIsoNoiseReduction,
-    HighlightTonePriority, ImageArea, IptcCore, JpegCompression, JpegQuality,
-    LensAberrationCorrection, LensCompensation, LensIdentifier, LongExposureNoiseReduction, Make,
-    MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Mosaic, Orientation, PictureControlValue,
-    PictureStyle, Point, Preview, PreviewFormat, Rating, Rational, RawCompression, RawImage,
-    RawImageSize, Rectangle, ReleaseMode, Saturation, Scene, SceneCaptureType, SceneSelection,
-    Sharpness, Shutter, SignedRational, Size, SonyPictureStyle, SpecialSceneMode,
-    StabilizationMode, VignetteControl, VignettingCorrection, WhiteBalanceMode,
+    FluorescentLamp, FocusAreaMode, FocusLayoutPoint, FocusMode, FocusOrigin, FocusPoints, Format,
+    GainControl, HdrExposureDifferential, HdrSmoothing, HdrStrength, HighDynamicRange,
+    HighIsoNoiseReduction, HighlightTonePriority, ImageArea, IptcCore, JpegCompression,
+    JpegQuality, LensAberrationCorrection, LensCompensation, LensIdentifier,
+    LongExposureNoiseReduction, Make, MenuItem, MenuSettingOrigin, Metadata, MeteringMode, Mosaic,
+    Orientation, PictureControlValue, PictureStyle, Point, Preview, PreviewFormat, Rating,
+    Rational, RawCompression, RawImage, RawImageSize, Rectangle, ReleaseMode, Saturation, Scene,
+    SceneCaptureType, SceneSelection, Sharpness, Shutter, SignedRational, Size, SonyPictureStyle,
+    SpecialSceneMode, StabilizationMode, VignetteControl, VignettingCorrection, WhiteBalanceMode,
 };
 
 /// The path of the sample file `name`, or `None`, with a note on stderr,
@@ -1926,10 +1926,13 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         )
     });
     assert_eq!(given, expected_points, "{label}: focus points");
-    let of_focus = metadata.focus().map(|focus| {
-        let area = (focus.center(), focus.size(), focus.in_focus());
-        (focus.frame(), focus.origin(), area)
-    });
+    let of_focus = metadata
+        .focus_points()
+        .and_then(FocusPoints::primary_focus)
+        .map(|focus| {
+            let area = (focus.center(), focus.size(), focus.in_focus());
+            (focus.frame(), focus.origin(), area)
+        });
     let of_primary = points.and_then(|list| {
         let primary = list.primary()?;
         let area = (primary.center(), primary.size(), primary.in_focus());

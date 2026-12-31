@@ -378,7 +378,10 @@ fn the_z6iii_file_gives_its_focus_point_on_the_cropped_picture() {
             Some(as_size(Z6III_IMAGE)),
             "{order:?}"
         );
-        let focus = metadata.focus().unwrap();
+        let focus = metadata
+            .focus_points()
+            .and_then(FocusPoints::primary_focus)
+            .unwrap();
         assert_eq!(focus.frame(), as_size(Z6III_FOCUS_FRAME), "{order:?}");
         let (x, y) = Z6III_FOCUS_CENTER;
         assert_eq!(focus.center(), Point { x, y }, "{order:?}");
@@ -616,7 +619,7 @@ fn the_d300_file_gives_what_its_exif_tags_lack_from_the_makernote() {
             // A shot through the viewfinder in manual focus, as on the
             // sample: AFInfo2 records a zero frame, and FocusMode `MANUAL`,
             // so no focus point.
-            assert_eq!(metadata.focus(), None, "{label}");
+            assert_eq!(metadata.focus_points(), None, "{label}");
             // No layout: raw-files has no table of the D300's points.
             assert_eq!(metadata.focus_layout(), None, "{label}");
             // The fixture writes no settings tag but FocusMode, `MANUAL`,
@@ -842,7 +845,7 @@ fn the_d1h_file_gives_what_its_exif_tags_lack_from_its_headerless_makernote() {
             None,
             "{order:?}"
         );
-        assert_eq!(metadata.focus(), None, "{order:?}");
+        assert_eq!(metadata.focus_points(), None, "{order:?}");
         // No layout: raw-files has no table of the D1H's points.
         assert_eq!(metadata.focus_layout(), None, "{order:?}");
     }
@@ -1099,7 +1102,7 @@ fn every_frame_of_the_d600_session_gives_what_its_bytes_record() {
 fn check_d600_focus(label: &str, metadata: &Metadata, focus: D600Focus) {
     match focus {
         ManualFocus => {
-            assert_eq!(metadata.focus(), None, "{label}");
+            assert_eq!(metadata.focus_points(), None, "{label}");
             assert_eq!(metadata.focus_points(), None, "{label}");
             assert_eq!(
                 metadata.camera_settings().focus_area_mode(),
@@ -1116,7 +1119,8 @@ fn check_d600_focus(label: &str, metadata: &Metadata, focus: D600Focus) {
                 .find(|(number, _)| *number == primary_number)
                 .unwrap_or_else(|| panic!("{label}: the primary is not among the points"));
             let focus = metadata
-                .focus()
+                .focus_points()
+                .and_then(FocusPoints::primary_focus)
                 .unwrap_or_else(|| panic!("{label}: no focus point"));
             assert_eq!(focus.frame(), as_size(frame), "{label}");
             assert_eq!(focus.center(), Point { x, y }, "{label}");
@@ -1155,7 +1159,8 @@ fn check_d600_focus(label: &str, metadata: &Metadata, focus: D600Focus) {
         }
         LiveView((x, y), in_focus) => {
             let focus = metadata
-                .focus()
+                .focus_points()
+                .and_then(FocusPoints::primary_focus)
                 .unwrap_or_else(|| panic!("{label}: no focus point"));
             assert_eq!(focus.frame(), as_size((6016, 4016)), "{label}");
             assert_eq!(focus.center(), Point { x, y }, "{label}");
@@ -1248,7 +1253,8 @@ fn the_d600_dx_frame_49_gives_the_layout_placed_in_the_crop_window() {
     assert_eq!(point_38.center(), Point { x: 772, y: 1009 }, "{label}");
     assert_eq!(point_38.size(), as_size((164, 164)), "{label}");
     let focus = metadata
-        .focus()
+        .focus_points()
+        .and_then(FocusPoints::primary_focus)
         .unwrap_or_else(|| panic!("{label}: no focus point"));
     assert_eq!(focus.frame(), window, "{label}");
     assert_eq!(focus.center(), point_38.center(), "{label}");
@@ -1320,7 +1326,7 @@ fn the_d600_frame_4_gives_the_layout_without_a_readable_makernote() {
             Some("NIKON D600"),
             "{label}, {what}"
         );
-        assert_eq!(metadata.focus(), None, "{label}, {what}");
+        assert_eq!(metadata.focus_points(), None, "{label}, {what}");
         assert_eq!(metadata.focus_points(), None, "{label}, {what}");
         assert_eq!(metadata.placed_focus_layout(), None, "{label}, {what}");
         let layout = metadata

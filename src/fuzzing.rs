@@ -925,8 +925,12 @@ pub fn open(data: &[u8]) {
     let _ = file.format();
     read_metadata(file.metadata());
     let largest = file.largest_preview();
-    if let (Some(focus), Some(preview)) = (file.metadata().focus(), largest)
-        && let Ok(on_preview) = focus.scaled_to(preview.size())
+    if let (Some(focus), Some(preview)) = (
+        file.metadata()
+            .focus_points()
+            .and_then(FocusPoints::primary_focus),
+        largest,
+    ) && let Ok(on_preview) = focus.scaled_to(preview.size())
     {
         read_focus(&on_preview);
         for orientation in orientations() {
@@ -1590,7 +1594,7 @@ fn read_metadata(metadata: &Metadata) {
         width: 1,
         height: 1,
     };
-    if let Some(focus) = metadata.focus() {
+    if let Some(focus) = metadata.focus_points().and_then(FocusPoints::primary_focus) {
         read_focus(&focus);
         if let Ok(on_tiny) = focus.scaled_to(tiny) {
             read_focus(&on_tiny);

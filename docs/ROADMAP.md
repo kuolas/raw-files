@@ -275,7 +275,7 @@ they have no getter: `CameraFile::entries` would give one as an entry.
 ### Focus points
 
 Where the camera focused, in coordinates that place it on a preview, to
-judge sharpness where the photographer focused. `Metadata::focus` gives
+judge sharpness where the photographer focused. `Metadata::focus_points` gives
 it, and its docs say which shots give none.
 
 - **Read from the MakerNote** of Nikon mirrorless bodies, Nikon DSLRs

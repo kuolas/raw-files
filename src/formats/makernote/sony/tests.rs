@@ -55,7 +55,7 @@ fn metadata_gives_the_makernotes_settings_and_focus_point() {
         );
         let expected = standard
             .with_camera_settings(with_settings_tags(exif_settings()))
-            .with_focus(focus_7m4());
+            .with_focus_points(FocusPoints::from(focus_7m4()));
         assert_eq!(found, expected, "{order:?}");
         // The point as a list of one, its primary, recorded.
         let points = found.focus_points().expect("a list");
@@ -67,7 +67,11 @@ fn metadata_gives_the_makernotes_settings_and_focus_point() {
         );
         assert_eq!(points.primary().unwrap().number(), None, "{order:?}");
         assert_eq!(points.origin(), FocusOrigin::Recorded, "{order:?}");
-        assert_eq!(found.focus(), Some(focus_7m4()), "{order:?}");
+        assert_eq!(
+            found.focus_points().and_then(FocusPoints::primary_focus),
+            Some(focus_7m4()),
+            "{order:?}"
+        );
     }
 }
 

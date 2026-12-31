@@ -32,8 +32,8 @@ mod support;
 use std::io::Cursor;
 
 use raw_files::{
-    CameraFile, Directory, ErrorKind, Format, Limits, Options, Orientation, Point, Preview,
-    PreviewFormat, Size, Xmp,
+    CameraFile, Directory, ErrorKind, FocusPoints, Format, Limits, Options, Orientation, Point,
+    Preview, PreviewFormat, Size, Xmp,
 };
 use support::nef::{PREVIEW_JPEG, Z9_FOCUS_CENTER, Z9_FOCUS_FRAME};
 use support::nikon_tiff::{NIKON, nikon_tiff};
@@ -136,7 +136,11 @@ fn a_nikon_picture_gives_its_makernotes_jpeg_and_focus_point() {
             ]
         );
         assert_eq!(previews[2].byte_range(), jpeg);
-        let focus = file.metadata().focus().expect("the AFInfo2's point");
+        let focus = file
+            .metadata()
+            .focus_points()
+            .and_then(FocusPoints::primary_focus)
+            .expect("the AFInfo2's point");
         assert_eq!(focus.frame(), size(Z9_FOCUS_FRAME));
         let (x, y) = Z9_FOCUS_CENTER;
         assert_eq!(focus.center(), Point { x, y });
@@ -209,7 +213,7 @@ fn a_picture_of_another_shape_than_the_makernotes_frame_gives_no_focus_point() {
     let (bytes, _) = nikon_tiff(PICTURE);
     let file = open(bytes);
     assert_a_picture(&file, PICTURE, "4:3");
-    assert_eq!(file.metadata().focus(), None);
+    assert_eq!(file.metadata().focus_points(), None);
 }
 
 #[test]

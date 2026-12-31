@@ -9,7 +9,7 @@
   [ADR015](adr015-the-focus-point-of-a-crop-mode-jpeg.md), the focus
   point of a JPEG
 - Date: 2026-10-26
-- Revision: 5, 2026-12-30
+- Revision: 6, 2026-12-31
 - Issue: #57; each crop's and JPEG size's window #62; the layout placed
   on the picture #65; the area mode a camera setting #214;
   lists of several recorded areas #420
@@ -142,8 +142,7 @@ layout.
 - **The points the camera used are reported**, through
   `Metadata::focus_points`: each with its number when the file gives
   one, its center, its box, and whether focus was confirmed when the
-  file says. The list marks the primary, the one `Metadata::focus`
-  reports.
+  file says. The list marks the primary, where the file names one.
   - For a placed point, the list holds one point per set bit of the
     mask whose number the table has, in number order, or the primary
     alone when the mask is empty. A set bit the table lacks is skipped
@@ -205,15 +204,21 @@ layout.
   `PlacedFocusLayout::new` takes its points by value, as the guidelines
   ask of a function that keeps what it is given (C-CALLER-CONTROL). The
   guidelines and the three crates were read as documentation only.
-- **`Metadata::focus` keeps its shape and meaning** for every file that
-  had a point. A recorded position is reported as before, with origin
-  `Recorded`, and `Focus` stays `Copy`. A placed point is still the
+- **The list is the one way to the focus point.** `Metadata` has no getter
+  for the primary alone. `FocusPoints::primary_focus` gives it as a `Focus`,
+  with the list's frame and origin, and `Focus` stays `Copy`. So a caller
+  that wants one point meets the list first, and sees that it may name no
+  primary. A placed point is still the
   camera's record, read through the table, and nothing estimated from
   the picture. A position found by analyzing the pixels is a different
   value with a name of its own, as ADR012 says.
 
 Rejected:
 
+- **A getter of `Metadata` for the primary**, `Metadata::focus`, as before. It
+  gave none beside a list of points on 49 of the 110 public CR3 files, and a
+  caller took that for a file with no focus point. A clearer name would have left
+  two ways to one value.
 - **A placed point presented as the camera's record, with no origin.**
   A culler could not tell a measured position from a table's estimate,
   and the two differ in error and in meaning.
@@ -339,9 +344,8 @@ Rejected:
   ([autofocus-points.md §3](../formats/nef/autofocus-points.md#3-bodies-without-a-table)).
 - A placed point carries the table's tolerance, a few pixels, which the
   notes state. A viewer's box is far larger.
-- A caller that wants only the one point reads `Metadata::focus` as
-  before. One that wants the origin, the list, the mode or the layout
-  reads the new getters. Nothing a caller had changes shape.
+- A caller that wants only the one point goes through
+  `Metadata::focus_points` to `FocusPoints::primary_focus`.
 - A viewer draws the grid of the body's points on any preview of a file
   with a placed layout, a crop's included, by scaling it, and finds the
   points used in it by number. It repeats none of the reader's rules.

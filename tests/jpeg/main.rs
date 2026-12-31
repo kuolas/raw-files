@@ -431,7 +431,7 @@ fn a_jpeg_without_exif_opens_with_the_file_as_its_one_preview() {
     assert_eq!(read.capture_time(), None);
     assert_eq!(read.exposure().exposure_time(), None);
     assert_eq!(read.lens(), &Lens::default());
-    assert_eq!(read.focus(), None);
+    assert_eq!(read.focus_points(), None);
 }
 
 #[test]
@@ -555,7 +555,7 @@ fn a_camera_jpeg_gives_every_value_its_exif_segment_records() {
     );
     assert_eq!(read.raw_size(), None);
     assert_eq!(read.image_size(), Some(size_of(MAIN)));
-    assert_eq!(read.focus(), None);
+    assert_eq!(read.focus_points(), None);
     // The file writes no settings tag, so the settings are the empty
     // record.
     assert_eq!(read.camera_settings(), &CameraSettings::default());
@@ -1943,7 +1943,7 @@ fn sony_metadata(
     .with_image_size(size_of(main));
     let metadata = with_focus_mode(metadata, focus_mode);
     match focus {
-        Some(focus) => metadata.with_focus(focus),
+        Some(focus) => metadata.with_focus_points(FocusPoints::from(focus)),
         None => metadata,
     }
 }
@@ -2330,7 +2330,7 @@ fn a_jpeg_opens_under_a_value_cap_of_zero_and_its_entries_hold_their_values() {
         let options = Options::new().with_limits(Limits::default().with_max_value_bytes(0));
         let opened = options.from_bytes(&file.built.bytes).unwrap();
         assert_eq!(opened.format(), Format::Jpeg, "{order:?}");
-        assert_eq!(opened.metadata().focus(), None, "{order:?}");
+        assert_eq!(opened.metadata().focus_points(), None, "{order:?}");
         let entries = opened.entries();
         let orientation = entries.entry(Directory::Ifd(0), 0x0112).unwrap();
         let make = entries.entry(Directory::Ifd(0), 0x010F).unwrap();
@@ -2550,7 +2550,11 @@ fn check_d600_jpeg_point_1(
     let placed = Focus::new(frame, center, FocusOrigin::Table)
         .and_then(|focus| focus.with_size(box_164))
         .ok();
-    assert_eq!(metadata.focus(), placed, "{label}");
+    assert_eq!(
+        metadata.focus_points().and_then(FocusPoints::primary_focus),
+        placed,
+        "{label}"
+    );
     let points = FocusPoints::new(frame, FocusOrigin::Table)
         .and_then(|points| {
             points.with_point(FocusPoint::new(center).with_number(1).with_size(box_164))

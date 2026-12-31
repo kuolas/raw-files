@@ -4,7 +4,7 @@
 - Builds on: [ADR011](adr011-metadata-from-standard-tags.md), metadata
   from the standard tags
 - Date: 2026-10-19
-- Revision: 6, 2026-12-30
+- Revision: 7, 2026-12-31
 - Issue: #25; the points named by number and the points used #57;
   every documented AFInfo2 version and the area mode as a setting #214;
   Canon's focus records #420
@@ -167,17 +167,18 @@ is placed from it as
 decides, building on this record, and a body without a table gives
 none.
 
-- **Only what the file records.** `Metadata::focus` holds the camera's
+- **Only what the file records.** `Metadata::focus_points` holds the camera's
   record and nothing estimated from the picture. A position found by
   analyzing the pixels, by any method, is a different value and gets a
   name of its own, so that a caller always knows which one it has.
-- **What it is.** `Metadata::focus` returns a `Focus`: the center of the
+- **What it is.** Each point has the center of the
   focus area as a `Point`, the area's size when the file records one,
   the frame the two are measured in, and whether the camera confirmed
   focus, when the file says. Coordinates count pixels from the left and
   top of the frame, in the orientation of the stored image, like every
   size and preview raw-files reports.
-- **The frame has the framing of the previews.** It is the picture as the
+- **The frame has the framing of the picture**, and so of a preview of the
+  picture's shape. It is the picture as the
   camera framed it, at whatever scale the file records. To place the
   point on a preview, a caller multiplies x and the width by the
   preview's width over the frame's, and y and the height by the heights;
@@ -224,7 +225,7 @@ none.
   - Each area marked as in focus is a point of `Metadata::focus_points`, with its size,
     and confirmed.
   - The primary is the only area in focus, or the one that a compact camera names. Any
-    other list has no primary, and `Metadata::focus` gives none.
+    other list has no primary, and `FocusPoints::primary_focus` gives none.
   - No area in focus gives no point, in manual focus and in autofocus alike.
   - The frame is the record's where it has the picture's shape. Where it does not, the
     points are scaled onto the size of a picture that the record gives, if that has the
@@ -346,9 +347,10 @@ and do not change it.
   is known. No open source of the layouts of Sony's A-mount, NEX and
   early ILCE bodies, or of the Nikon bodies older than the D3 and the
   D300, is known to us, so those may stay without a focus point.
-- A list may have no primary. A caller that wants one place reads `Metadata::focus`, and
-  where it is `None`, chooses among `Metadata::focus_points` by a rule of its own. Of the
-  110 public CR3 files, 44 give a focus, and 49 more a list alone.
+- A list may have no primary. A caller that wants one place reads
+  `FocusPoints::primary_focus`, and where it is `None`, chooses among the points by a
+  rule of its own. Of the 110 public CR3 files, 44 name a primary, and 49 more give a
+  list without one.
 - A square cut of a compact Canon camera's picture, whose frame is 100 by 100, has the shape of
   that frame, and its points are misplaced. No measured file is one.
 - A caller scales the point onto the preview it shows, and must not

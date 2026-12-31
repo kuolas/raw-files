@@ -32,8 +32,8 @@ use metadata::{LARGE_METADATA, METADATA};
 use raw::RAW;
 use raw_files::{
     CameraFile, CameraSettings, CfaColor, Directory, ErrorKind, Exposure, FocusMode, FocusOrigin,
-    Format, Lens, Limits, Metadata, Options, Orientation, Point, PreviewFormat, RawCompression,
-    RawImage, SignedRational, Size, Value,
+    FocusPoints, Format, Lens, Limits, Metadata, Options, Orientation, Point, PreviewFormat,
+    RawCompression, RawImage, SignedRational, Size, Value,
 };
 use samples::{LARGE_SAMPLES, SAMPLES};
 use support::arw::{
@@ -297,7 +297,8 @@ fn assert_the_arw4_lens(lens: &Lens, label: &str) {
 /// failure.
 fn assert_the_arw4_focus(metadata: &Metadata, label: &str) {
     let focus = metadata
-        .focus()
+        .focus_points()
+        .and_then(FocusPoints::primary_focus)
         .unwrap_or_else(|| panic!("{label}: no focus point"));
     let (x, y) = ARW4_FOCUS_CENTER;
     let center = Point {
@@ -506,7 +507,7 @@ fn every_layout_gives_the_metadata_its_fixture_records() {
             } else {
                 assert_eq!(metadata.exposure(), &Exposure::default(), "{label}");
                 assert_eq!(metadata.lens(), &Lens::default(), "{label}");
-                assert_eq!(metadata.focus(), None, "{label}");
+                assert_eq!(metadata.focus_points(), None, "{label}");
                 assert_eq!(metadata.focus_points(), None, "{label}");
             }
             assert_eq!(metadata.raw_size(), raw_size, "{label}");

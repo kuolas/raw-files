@@ -12,7 +12,7 @@ use raw_files::{
     AfFineTune, AutoLightingOptimizer, Bracketing, CameraFile, CameraSettings, CameraState,
     CanonHdrMode, CanonPictureStyle, CanonPictureStyleKind, ColorSpace, DigitalLensOptimizer,
     Directory, Flash, FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode, FocusOrigin,
-    FocusPoint, Format, HighIsoNoiseReduction, HighlightTonePriority, ImageArea, Lens,
+    FocusPoint, FocusPoints, Format, HighIsoNoiseReduction, HighlightTonePriority, ImageArea, Lens,
     LensAberrationCorrection, LensIdentifier, LongExposureNoiseReduction, Metadata,
     MultipleExposure, MultipleExposureBlendMode, ReleaseMode, Shutter, SignedRational,
     SpecialSceneMode, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
@@ -322,7 +322,11 @@ fn the_focus_points_are_given_where_their_frame_fits_the_picture() {
         });
         assert_eq!(points(metadata), expected, "{name}");
         // Two areas are in focus, and nothing says which is the primary.
-        assert_eq!(metadata.focus(), None, "{name}");
+        assert_eq!(
+            metadata.focus_points().and_then(FocusPoints::primary_focus),
+            None,
+            "{name}"
+        );
     }
 }
 
@@ -338,7 +342,10 @@ fn a_compacts_focus_point_is_the_primary_it_names() {
     );
     let metadata = file.metadata();
     assert_eq!(points(metadata), Some(expected));
-    let focus = metadata.focus().unwrap();
+    let focus = metadata
+        .focus_points()
+        .and_then(FocusPoints::primary_focus)
+        .unwrap();
     assert_eq!(focus.center().to_string(), "(4200, 1508)");
     assert_eq!(focus.in_focus(), Some(true));
     assert_eq!(focus.origin(), FocusOrigin::Recorded);

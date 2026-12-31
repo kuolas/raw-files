@@ -652,7 +652,7 @@ fn show_metadata(metadata: &Metadata, out: &mut String) {
     {
         let _ = write!(out, " {}x{}", size.width, size.height);
     }
-    if let Some(focus) = metadata.focus() {
+    if let Some(focus) = metadata.focus_points().and_then(FocusPoints::primary_focus) {
         show_focus(focus, out);
         // Placed on a small preview's frame, and on its own, which scales
         // by one.
@@ -962,7 +962,13 @@ fn assert_all_but_the_times(damaged: &Metadata, undamaged: &Metadata, what: &str
     assert_eq!(damaged.lens(), undamaged.lens(), "{what}");
     assert_eq!(damaged.raw_size(), undamaged.raw_size(), "{what}");
     assert_eq!(damaged.image_size(), undamaged.image_size(), "{what}");
-    assert_eq!(damaged.focus(), undamaged.focus(), "{what}");
+    assert_eq!(
+        damaged.focus_points().and_then(FocusPoints::primary_focus),
+        undamaged
+            .focus_points()
+            .and_then(FocusPoints::primary_focus),
+        "{what}"
+    );
     assert_eq!(damaged.focus_points(), undamaged.focus_points(), "{what}");
     assert_eq!(damaged.focus_layout(), undamaged.focus_layout(), "{what}");
 }

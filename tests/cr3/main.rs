@@ -23,8 +23,8 @@ use std::rc::Rc;
 use metadata::{ASPECT_CROPS, METADATA};
 use raw_files::box_types::{canon, extended, iso};
 use raw_files::{
-    BoxType, CameraFile, CameraState, Directory, ErrorKind, FileBox, Format, Limits, Make, Options,
-    Orientation, PreviewFormat, Rating, RawCompression, Size, Value, Xmp, tags,
+    BoxType, CameraFile, CameraState, Directory, ErrorKind, FileBox, FocusPoints, Format, Limits,
+    Make, Options, Orientation, PreviewFormat, Rating, RawCompression, Size, Value, Xmp, tags,
 };
 use samples::SAMPLES;
 use support::canon::{rf, structure};
@@ -622,7 +622,13 @@ fn a_cr3_gives_what_its_standard_tags_record() {
     assert_eq!(metadata.camera_settings().scene_capture_type(), None);
     // Nothing is read from the MakerNote, and there is no IIM block to read.
     assert_eq!(metadata.camera_state(), &CameraState::default());
-    assert!(metadata.focus().is_none() && metadata.iim().is_none());
+    assert!(
+        metadata
+            .focus_points()
+            .and_then(FocusPoints::primary_focus)
+            .is_none()
+            && metadata.iim().is_none()
+    );
 }
 
 /// The image size is Exif's, and the raw size the third track's, whose border is
