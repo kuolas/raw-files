@@ -1566,7 +1566,7 @@ fn read_metadata(metadata: &Metadata) {
     let _ = settings.multiple_exposure().map(|value| {
         (
             value.is_on(),
-            value.control().map(|control| control.to_string()),
+            value.blend_mode().map(|mode| mode.to_string()),
             value.exposure_count(),
         )
     });

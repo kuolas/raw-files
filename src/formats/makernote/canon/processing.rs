@@ -29,7 +29,7 @@ use crate::metadata::camera_settings::lens_corrections::{
     LensAberrationCorrection, VignettingCorrection,
 };
 use crate::metadata::camera_settings::multiple_exposure::{
-    MultipleExposure, MultipleExposureControl,
+    MultipleExposure, MultipleExposureBlendMode,
 };
 use crate::metadata::camera_settings::noise_reduction::{
     HighIsoNoiseReduction, LongExposureNoiseReduction,
@@ -102,7 +102,7 @@ mod multiple_exposure_places {
     /// Whether the picture was merged from several exposures.
     pub(super) const MULTIPLE_EXPOSURE: usize = 1;
     /// How they were merged.
-    pub(super) const CONTROL: usize = 2;
+    pub(super) const BLEND_MODE: usize = 2;
     /// How many there were.
     pub(super) const EXPOSURE_COUNT: usize = 3;
 }
@@ -475,33 +475,33 @@ fn digital_lens_optimizer(code: u32) -> Option<DigitalLensOptimizer> {
 /// The multiple exposure of the record MultiExp: off for 0, and on for 1, which two files
 /// hold, and 2, on for RAW, documented only. `None` for every other number.
 ///
-/// Where it is on, the record says how the exposures were merged ([`exposure_control`])
+/// Where it is on, the record says how the exposures were blended ([`exposure_blend_mode`])
 /// and how many there were.
 fn multiple_exposure(record: &Record) -> Option<MultipleExposure> {
     match record.number(multiple_exposure_places::MULTIPLE_EXPOSURE)? {
         0 => Some(MultipleExposure::off()),
         1 | 2 => Some(MultipleExposure {
             on: true,
-            control: record
-                .number(multiple_exposure_places::CONTROL)
-                .and_then(exposure_control),
+            blend_mode: record
+                .number(multiple_exposure_places::BLEND_MODE)
+                .and_then(exposure_blend_mode),
             exposure_count: record.number(multiple_exposure_places::EXPOSURE_COUNT),
         }),
         _ => None,
     }
 }
 
-/// How the exposures were merged, as a `code` of MultiExp names it: 0
-/// [`Additive`](MultipleExposureControl::Additive) and 1
-/// [`Average`](MultipleExposureControl::Average), each on a file, and 2
-/// [`Bright`](MultipleExposureControl::Bright) and 3
-/// [`Dark`](MultipleExposureControl::Dark), documented only. `None` for every other code.
-fn exposure_control(code: u32) -> Option<MultipleExposureControl> {
+/// How the exposures were blended, as a `code` of MultiExp names it: 0
+/// [`Additive`](MultipleExposureBlendMode::Additive) and 1
+/// [`Average`](MultipleExposureBlendMode::Average), each on a file, and 2
+/// [`Bright`](MultipleExposureBlendMode::Bright) and 3
+/// [`Dark`](MultipleExposureBlendMode::Dark), documented only. `None` for every other code.
+fn exposure_blend_mode(code: u32) -> Option<MultipleExposureBlendMode> {
     Some(match code {
-        0 => MultipleExposureControl::Additive,
-        1 => MultipleExposureControl::Average,
-        2 => MultipleExposureControl::Bright,
-        3 => MultipleExposureControl::Dark,
+        0 => MultipleExposureBlendMode::Additive,
+        1 => MultipleExposureBlendMode::Average,
+        2 => MultipleExposureBlendMode::Bright,
+        3 => MultipleExposureBlendMode::Dark,
         _ => return None,
     })
 }

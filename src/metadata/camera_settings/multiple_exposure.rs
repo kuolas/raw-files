@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The multiple exposure, a picture that the camera merged from several:
-//! [`MultipleExposure`], with how the exposures were merged,
-//! [`MultipleExposureControl`].
+//! [`MultipleExposure`], with how the exposures were blended,
+//! [`MultipleExposureBlendMode`].
 //!
 //! [`CameraSettings::multiple_exposure`](crate::CameraSettings::multiple_exposure)
 //! gives it for a file.
 
 use std::fmt;
 
-/// Canon's multiple exposure: whether the camera merged several exposures
-/// into this picture, and, when it did, how, and how many.
+/// A multiple exposure: whether the camera merged several exposures into this
+/// picture, and, when it did, how, and how many.
+///
+/// Read from Canon's MakerNote. Nikon's cameras record one too, which
+/// raw-files does not read.
 ///
 /// There is no `Default`: a file that records no multiple exposure gives
 /// `None` for
@@ -21,13 +24,13 @@ use std::fmt;
 /// # Examples
 ///
 /// ```
-/// use raw_files::{MultipleExposure, MultipleExposureControl};
+/// use raw_files::{MultipleExposure, MultipleExposureBlendMode};
 ///
 /// let merged = MultipleExposure::on()
-///     .with_control(MultipleExposureControl::Average)
+///     .with_blend_mode(MultipleExposureBlendMode::Average)
 ///     .with_exposure_count(9);
 /// assert!(merged.is_on());
-/// assert_eq!(merged.control(), Some(MultipleExposureControl::Average));
+/// assert_eq!(merged.blend_mode(), Some(MultipleExposureBlendMode::Average));
 /// assert_eq!(merged.exposure_count(), Some(9));
 ///
 /// assert!(!MultipleExposure::off().is_on());
@@ -35,7 +38,7 @@ use std::fmt;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct MultipleExposure {
     pub(crate) on: bool,
-    pub(crate) control: Option<MultipleExposureControl>,
+    pub(crate) blend_mode: Option<MultipleExposureBlendMode>,
     pub(crate) exposure_count: Option<u32>,
 }
 
@@ -46,7 +49,7 @@ impl MultipleExposure {
     pub fn on() -> Self {
         Self {
             on: true,
-            control: None,
+            blend_mode: None,
             exposure_count: None,
         }
     }
@@ -60,19 +63,19 @@ impl MultipleExposure {
         }
     }
 
-    /// This multiple exposure with the control `control`, in place of any it
+    /// This multiple exposure with the blend mode `mode`, in place of any it
     /// had. It is stored as given, whether or not multiple exposure is on: the
     /// readers give a part only when it is.
     #[must_use]
-    pub fn with_control(self, control: MultipleExposureControl) -> Self {
+    pub fn with_blend_mode(self, mode: MultipleExposureBlendMode) -> Self {
         Self {
-            control: Some(control),
+            blend_mode: Some(mode),
             ..self
         }
     }
 
     /// This multiple exposure with the number of exposures `count`, in place of
-    /// any it had, stored as given, as [`with_control`](Self::with_control)
+    /// any it had, stored as given, as [`with_blend_mode`](Self::with_blend_mode)
     /// stores its part.
     #[must_use]
     pub fn with_exposure_count(self, count: u32) -> Self {
@@ -88,13 +91,14 @@ impl MultipleExposure {
         self.on
     }
 
-    /// How the camera merged the exposures, the Multi-expos ctrl of its menu.
+    /// How the camera blended the exposures. Canon's menu calls it Multi-expos
+    /// ctrl.
     ///
     /// `None` when multiple exposure was off, or the file holds a code the list
     /// does not name.
     #[must_use]
-    pub fn control(&self) -> Option<MultipleExposureControl> {
-        self.control
+    pub fn blend_mode(&self) -> Option<MultipleExposureBlendMode> {
+        self.blend_mode
     }
 
     /// How many exposures the picture has, from 2 to 9 in the menu, or `None`
@@ -105,12 +109,13 @@ impl MultipleExposure {
     }
 }
 
-/// How a Canon camera merged the exposures of a [`MultipleExposure`], as
-/// its manuals name the choices.
+/// How the camera blended the exposures of a [`MultipleExposure`] into one
+/// picture.
 ///
-/// The measured files hold additive and average.
+/// The words are those of Canon's manuals. The measured files hold additive and
+/// average.
 ///
-/// `MultipleExposureControl` is `#[non_exhaustive]`, so match on it with a
+/// `MultipleExposureBlendMode` is `#[non_exhaustive]`, so match on it with a
 /// wildcard arm. It orders as its variants are listed, and a new variant
 /// is added after the existing ones, so an order once observed holds. Its
 /// [`name`](Self::name)s, which `Display` writes too, are "Additive",
@@ -119,15 +124,15 @@ impl MultipleExposure {
 /// # Examples
 ///
 /// ```
-/// use raw_files::MultipleExposureControl;
+/// use raw_files::MultipleExposureBlendMode;
 ///
-/// assert_eq!(MultipleExposureControl::Additive.name(), "Additive");
-/// assert_eq!(MultipleExposureControl::Dark.to_string(), "Dark");
-/// assert!(MultipleExposureControl::Additive < MultipleExposureControl::Dark);
+/// assert_eq!(MultipleExposureBlendMode::Additive.name(), "Additive");
+/// assert_eq!(MultipleExposureBlendMode::Dark.to_string(), "Dark");
+/// assert!(MultipleExposureBlendMode::Additive < MultipleExposureBlendMode::Dark);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
-pub enum MultipleExposureControl {
+pub enum MultipleExposureBlendMode {
     /// The exposures were added up.
     Additive,
     /// The exposures were averaged, as each was made darker by their
@@ -139,22 +144,22 @@ pub enum MultipleExposureControl {
     Dark,
 }
 
-impl MultipleExposureControl {
+impl MultipleExposureBlendMode {
     /// The choice's name, for an information panel, such as "Average"; the
     /// type's docs list them all.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
-            MultipleExposureControl::Additive => "Additive",
-            MultipleExposureControl::Average => "Average",
-            MultipleExposureControl::Bright => "Bright",
-            MultipleExposureControl::Dark => "Dark",
+            MultipleExposureBlendMode::Additive => "Additive",
+            MultipleExposureBlendMode::Average => "Average",
+            MultipleExposureBlendMode::Bright => "Bright",
+            MultipleExposureBlendMode::Dark => "Dark",
         }
     }
 }
 
-impl fmt::Display for MultipleExposureControl {
-    /// Writes [`name`](MultipleExposureControl::name).
+impl fmt::Display for MultipleExposureBlendMode {
+    /// Writes [`name`](MultipleExposureBlendMode::name).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }

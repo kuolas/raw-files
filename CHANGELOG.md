@@ -63,9 +63,12 @@ does. An entry that can break a caller opens with **Breaking:**.
       a `SpecialSceneMode`;
     - the settings that Canon alone has, each a getter of `CameraSettings` with its
       `with_…` method: `highlight_tone_priority`, which gives a
-      `HighlightTonePriority`, `hdr_pq`, `clarity`, `dual_pixel_raw`,
-      `anti_flicker_shooting`, and `multiple_exposure`, which gives a
-      `MultipleExposure`;
+      `HighlightTonePriority`, `hdr_pq`, `clarity`, `dual_pixel_raw` and
+      `anti_flicker_shooting`;
+    - whether the picture is a multiple exposure, as
+      `CameraSettings::multiple_exposure`. A `MultipleExposure` says how many
+      exposures there were, and how they were blended, as a
+      `MultipleExposureBlendMode`;
     - whether it corrected the lens's peripheral illumination, distortion and chromatic
       aberration, as the `Canon` variants of `VignettingCorrection`,
       `DistortionCorrection` and `ChromaticAberrationCorrection`. All three hold a

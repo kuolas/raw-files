@@ -14,7 +14,7 @@ use raw_files::{
     Directory, Flash, FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode, FocusOrigin,
     FocusPoint, Format, HighIsoNoiseReduction, HighlightTonePriority, ImageArea, Lens,
     LensAberrationCorrection, LensIdentifier, LongExposureNoiseReduction, Metadata,
-    MultipleExposure, MultipleExposureControl, ReleaseMode, Shutter, SignedRational,
+    MultipleExposure, MultipleExposureBlendMode, ReleaseMode, Shutter, SignedRational,
     SpecialSceneMode, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
 use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, SQUARE, compact, older, rf};
@@ -188,7 +188,7 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_anti_flicker_shooting(true)
             .with_multiple_exposure(
                 MultipleExposure::on()
-                    .with_control(MultipleExposureControl::Average)
+                    .with_blend_mode(MultipleExposureBlendMode::Average)
                     .with_exposure_count(9),
             )
             .with_scene(SpecialSceneMode::Food.into())

@@ -560,9 +560,11 @@ block records is read where the files check it, as
     of Active D-Lighting is our reading of the makers' manuals. No file says it.
 - **A plain getter where one maker alone has the setting**, such as Sony's
   multi-frame noise reduction and Canon's Highlight tone priority, HDR
-  shooting (PQ), Digital Lens Optimizer, Clarity, Dual Pixel RAW, anti-flicker
-  shooting and multiple exposure.
-- **One getter where the makers use the same words.** Nikon and Sony both call
+  shooting (PQ), Digital Lens Optimizer, Clarity, Dual Pixel RAW and anti-flicker
+  shooting.
+- **One getter where the makers use the same words.** Canon and Nikon both record
+  a multiple exposure. `MultipleExposure` and its `MultipleExposureBlendMode` are
+  named for neither, and are read from Canon's files alone. Nikon and Sony both call
   them High ISO NR and Long exposure NR. Canon's words are nearly the same: High
   ISO speed NR and Long exp. noise reduction. The makers' high ISO steps
   are variants of one enum, as the JPEG quality's are.
