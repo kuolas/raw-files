@@ -751,7 +751,9 @@ pub use metadata::camera_settings::lens_corrections::{
     DistortionCorrection, LensAberrationCorrection, LensCompensation, VignetteControl,
     VignettingCorrection,
 };
-pub use metadata::camera_settings::multiple_exposure::{MultipleExposure, MultipleExposureControl};
+pub use metadata::camera_settings::multiple_exposure::{
+    MultipleExposure, MultipleExposureBlendMode,
+};
 pub use metadata::camera_settings::noise_reduction::{
     HighIsoNoiseReduction, LongExposureNoiseReduction,
 };

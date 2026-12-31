@@ -317,23 +317,23 @@ fn a_scene_has_the_name_that_the_notes_give_its_code() {
 #[test]
 fn a_multiple_exposure_has_its_parts_where_it_was_on() {
     check_codes(
-        exposure_control,
+        exposure_blend_mode,
         &[
-            (&[0], MultipleExposureControl::Additive),
-            (&[1], MultipleExposureControl::Average),
-            (&[2], MultipleExposureControl::Bright),
-            (&[3], MultipleExposureControl::Dark),
+            (&[0], MultipleExposureBlendMode::Additive),
+            (&[1], MultipleExposureBlendMode::Average),
+            (&[2], MultipleExposureBlendMode::Bright),
+            (&[3], MultipleExposureBlendMode::Dark),
         ],
     );
     let of = |numbers: [u32; 4]| {
         let settings = given(None, |tiff, ifd| {
-            let [on, control, count, more] = numbers;
-            tiff.long(ifd, MULTI_EXP, &[20, on, control, count, more]);
+            let [on, mode, count, more] = numbers;
+            tiff.long(ifd, MULTI_EXP, &[20, on, mode, count, more]);
         });
         settings.multiple_exposure()
     };
     let on = MultipleExposure::on();
-    let additive = on.with_control(MultipleExposureControl::Additive);
+    let additive = on.with_blend_mode(MultipleExposureBlendMode::Additive);
     // As an EOS 5D Mark IV writes one, and with the documentation's on for RAW.
     assert_eq!(of([1, 0, 2, 2]), Some(additive.with_exposure_count(2)));
     assert_eq!(of([2, 0, 3, 3]), Some(additive.with_exposure_count(3)));

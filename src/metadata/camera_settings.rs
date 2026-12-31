@@ -228,7 +228,7 @@ use crate::rational::SignedRational;
 /// | The fine-tuning of the metering, in EV | [`exposure_fine_tune`](Self::exposure_fine_tune) | [`SignedRational`] |
 /// | The release mode, such as continuous | [`release_mode`](Self::release_mode) | [`ReleaseMode`] |
 /// | Bracketing | [`bracketing`](Self::bracketing) | [`Bracketing`] |
-/// | Canon's multiple exposure | [`multiple_exposure`](Self::multiple_exposure) | [`MultipleExposure`] |
+/// | Whether the picture is a multiple exposure | [`multiple_exposure`](Self::multiple_exposure) | [`MultipleExposure`] |
 /// | Daylight saving time on the camera's clock | [`daylight_saving_time`](Self::daylight_saving_time) | `bool` |
 /// | The bits of each raw sample | [`raw_bit_depth`](Self::raw_bit_depth) | `u32` |
 /// | How the raw data is compressed | [`raw_compression`](Self::raw_compression) | [`RawCompression`] |
@@ -1144,18 +1144,21 @@ impl CameraSettings {
         self.bracketing
     }
 
-    /// Canon's multiple exposure ([`MultipleExposure`]): whether the
-    /// camera merged several exposures into this picture, with how it did
-    /// and how many there were.
+    /// Whether the camera merged several exposures into this picture, with how
+    /// it blended them and how many there were ([`MultipleExposure`]).
     ///
     /// Read from Canon's MakerNote, from MultiExp (0x4021), in a raw file
     /// and a JPEG alike. Its number 1 is 0 off, and 1 and 2 on, which the
     /// documentation tells apart as on and on for RAW. Where it is on,
-    /// number 2 is the [`control`](MultipleExposure::control) and number 3
+    /// number 2 is the [`blend_mode`](MultipleExposure::blend_mode) and number 3
     /// the [`exposure_count`](MultipleExposure::exposure_count).
     ///
-    /// `None` when the file does not record it, as those of many bodies
-    /// and of every other maker, or number 1 is any other.
+    /// `None` when:
+    ///
+    /// - the file does not record it, as those of many Canon bodies;
+    /// - number 1 is any other;
+    /// - another maker's camera wrote the file. Nikon's record one too, which
+    ///   raw-files does not read.
     ///
     /// What files record is in the [CR3
     /// notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
