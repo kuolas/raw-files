@@ -601,3 +601,158 @@ fn read_into_replaces_the_buffer() {
     assert_malformed_at(source.read_into(FILE_LEN_U64, 1, &mut buf), FILE_LEN_U64);
     assert!(buf.is_empty(), "a failed read leaves the buffer empty");
 }
+
+#[test]
+fn a_shared_source_reads_as_the_source_does() {
+    let data = data();
+    let shared = Mutex::new(open(&data));
+    let mut source = SharedReader::source(&shared);
+    assert_eq!(source.len(), FILE_LEN_U64);
+    // Through its cache, past it, and across the short last block.
+    assert_eq!(source.bytes(10, 20).unwrap(), at(&data, 10, 20));
+    assert_eq!(source.bytes(100, 9_000).unwrap(), at(&data, 100, 9_000));
+    let last = LAST_BLOCK - 5;
+    assert_eq!(source.bytes(last, 10).unwrap(), at(&data, last, 10));
+    assert_malformed_at(source.bytes(FILE_LEN_U64 - 1, 2), FILE_LEN_U64 - 1);
+}
+
+#[test]
+fn a_shared_source_leaves_the_lock_free_between_its_reads() {
+    let data = data();
+    let shared = Mutex::new(open(&data));
+    let mut source = SharedReader::source(&shared);
+    for offset in [5_000, 100_000, 200_000] {
+        assert_eq!(source.bytes(offset, 8).unwrap(), at(&data, offset, 8));
+        assert_eq!(
+            source.bytes(offset, 5_000).unwrap(),
+            at(&data, offset, 5_000)
+        );
+        // Another read moves the reader, which the next one here must not
+        // notice.
+        let mut other = shared.try_lock().expect("no read is under way");
+        assert_eq!(
+            other.bytes(offset + 9, 8).unwrap(),
+            at(&data, offset + 9, 8)
+        );
+    }
+}
+
+#[test]
+fn a_shared_source_leaves_the_blocks_of_the_source_cached() {
+    let (source, counters) = counting();
+    let shared = Mutex::new(source);
+    lock(&shared).u8_at(0).unwrap();
+    let mut source = SharedReader::source(&shared);
+    for block in 0..5 {
+        source.u8_at(block * BLOCK_SIZE).unwrap();
+    }
+    let reads = counters.reads();
+    lock(&shared).u8_at(1).unwrap();
+    assert_eq!(counters.reads(), reads, "the first block is still cached");
+}
+
+#[test]
+fn a_shared_source_gives_the_readers_errors() {
+    // A file that has shrunk gives the offset of the read.
+    let shared = Mutex::new(Source::new(Endless).unwrap());
+    let mut source = SharedReader::source(&shared);
+    assert_shrank_at(source.bytes(70, 8), 70);
+    assert_shrank_at(source.bytes(80, 5_000), 80);
+
+    // Any other error is given as it is.
+    let shared = Mutex::new(
+        Source::new(Failing {
+            kind: io::ErrorKind::PermissionDenied,
+            seeks: true,
+        })
+        .unwrap(),
+    );
+    let err = SharedReader::source(&shared).u8_at(10).unwrap_err();
+    assert_eq!((err.kind(), err.offset()), (ErrorKind::Io, None));
+    assert_eq!(io::Error::from(err).kind(), io::ErrorKind::PermissionDenied);
+}
+
+/// A reader that gives at most 1,000 bytes at a time, counts its seeks and
+/// fails its reads from `FAILS_FROM` on.
+struct Short<'a> {
+    inner: Cursor<Vec<u8>>,
+    seeks: &'a Cell<usize>,
+}
+
+const FAILS_FROM: u64 = 250_000;
+
+impl Read for Short<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.inner.position() >= FAILS_FROM {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let len = buf.len().min(1_000);
+        self.inner.read(&mut buf[..len])
+    }
+}
+
+impl Seek for Short<'_> {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.seeks.set(self.seeks.get() + 1);
+        self.inner.seek(pos)
+    }
+}
+
+#[test]
+fn a_shared_source_seeks_once_for_a_read_given_in_parts() {
+    let seeks = Cell::new(0);
+    let reader = Short {
+        inner: Cursor::new(data()),
+        seeks: &seeks,
+    };
+    let shared = Mutex::new(Source::new(reader).unwrap());
+    let mut source = SharedReader::source(&shared);
+    seeks.set(0);
+    // The second read starts where the first ended. It seeks all the same: what
+    // the caller did with the reader in between is not known.
+    for (count, offset) in [(1, 0), (2, 10_000)] {
+        let expected = at(&data(), offset, 10_000).to_vec();
+        assert_eq!(source.bytes(offset, 10_000).unwrap(), expected);
+        assert_eq!(seeks.get(), count);
+    }
+}
+
+#[test]
+fn a_shared_read_given_in_parts_goes_on_after_another_moved_the_reader() {
+    let seeks = Cell::new(0);
+    let reader = Short {
+        inner: Cursor::new(data()),
+        seeks: &seeks,
+    };
+    let shared = Mutex::new(Source::new(reader).unwrap());
+    let mut source = SharedReader::source(&shared);
+    let part = &mut [0; 5_000];
+    let reader = &mut source.inner.reader;
+    reader.seek(SeekFrom::Start(70_000)).unwrap();
+    assert_eq!(reader.read(part).unwrap(), 1_000);
+    lock(&shared).bytes(200_000, 5_000).unwrap();
+    seeks.set(0);
+    for (seeks_so_far, offset) in [(1, 71_000), (1, 72_000)] {
+        assert_eq!(reader.read(part).unwrap(), 1_000);
+        assert_eq!(&part[..1_000], at(&data(), offset, 1_000));
+        assert_eq!(seeks.get(), seeks_so_far, "{offset}");
+    }
+}
+
+#[test]
+fn a_shared_read_given_in_parts_goes_on_after_another_moved_the_reader_and_failed() {
+    let seeks = Cell::new(0);
+    let reader = Short {
+        inner: Cursor::new(data()),
+        seeks: &seeks,
+    };
+    let shared = Mutex::new(Source::new(reader).unwrap());
+    let [mut one, mut other] = [(); 2].map(|()| SharedReader::source(&shared));
+    let part = &mut [0; 5_000];
+    let one = &mut one.inner.reader;
+    one.seek(SeekFrom::Start(70_000)).unwrap();
+    assert_eq!(one.read(part).unwrap(), 1_000);
+    other.bytes(FAILS_FROM, 5_000).unwrap_err();
+    assert_eq!(one.read(part).unwrap(), 1_000);
+    assert_eq!(&part[..1_000], at(&data(), 71_000, 1_000));
+}

@@ -15,6 +15,11 @@
 
 mod support;
 
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
+use std::time::{Duration, Instant};
+
 use raw_files::{
     CameraFile, CfaColor, Directory, Error, ErrorKind, Limits, Mosaic, Options, Point, RawDamage,
     RawFrame, RawImage, Rectangle, Size,
@@ -24,6 +29,7 @@ use support::built_raw::{
     MadeBy, PHOTOMETRIC_INTERPRETATION, RAW_IMAGE_SIZE, RawFile, SAMPLES_PER_PIXEL,
     STRIP_BYTE_COUNTS, STRIP_OFFSETS, TILE_OFFSETS, words,
 };
+use support::raw_dng::{Cut, RawDng};
 use support::tiff_builder::{IfdId, ORDERS, Order, RawValue, TiffBuilder};
 
 /// What reading the raw data of the file `bytes` gives, which must open.
@@ -1011,4 +1017,126 @@ fn a_raw_image_reads_twice_and_after_the_reader_was_used() {
         file.read_value(entry).unwrap();
     }
     assert_eq!(file.read_raw_image().unwrap(), first);
+}
+
+/// What a [`HoldsTheDecode`] was asked for, and what it does next.
+struct Watch {
+    /// Where the preview starts.
+    preview_at: u64,
+    /// Told of the first read of the decode; `None` until the file is open.
+    under_way: Option<mpsc::Sender<()>>,
+    /// The reads served since then: whether each was the preview's.
+    served: Vec<bool>,
+    /// When the decode was first held up.
+    held_since: Option<Instant>,
+}
+
+/// A reader that serves the first read of a decode, and no other until the
+/// preview has been read.
+///
+/// It holds the decode up with the error `Interrupted`, after which
+/// `Read::read_exact` asks again. It cannot wait inside a read, since the
+/// library then has the handle locked and the preview would wait too.
+struct HoldsTheDecode {
+    inner: Cursor<Vec<u8>>,
+    watch: Arc<Mutex<Watch>>,
+}
+
+/// How long the decode is held up before the test fails. No test that passes
+/// waits for it.
+const AT_MOST: Duration = Duration::from_secs(30);
+
+impl Read for HoldsTheDecode {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let mut watch = self.watch.lock().unwrap();
+        if let Some(under_way) = &watch.under_way {
+            let of_preview = self.inner.position() == watch.preview_at;
+            if watch.served.is_empty() {
+                under_way.send(()).unwrap();
+            } else if !of_preview && !watch.served.contains(&true) {
+                let since = *watch.held_since.get_or_insert_with(Instant::now);
+                return Err(if since.elapsed() < AT_MOST {
+                    io::ErrorKind::Interrupted.into()
+                } else {
+                    io::Error::other("no preview was read during the decode")
+                });
+            }
+            watch.served.push(of_preview);
+        }
+        self.inner.read(buf)
+    }
+}
+
+impl Seek for HoldsTheDecode {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        self.inner.seek(to)
+    }
+}
+
+/// Checks that a preview is read between two reads of `decode`.
+fn assert_a_preview_is_read_during(
+    decode: impl Fn(&CameraFile<HoldsTheDecode>) -> Result<RawImage, Error> + Sync,
+) {
+    // A DNG of two strips, with a JPEG preview past them.
+    let jpeg = support::jpeg_stub::stub((16, 8));
+    let dng = RawDng::uncompressed(Order::Little, &ramp(8), 4, Cut::Strips(1), 16, 0);
+    let bytes = dng.build_with(|builder, ifd0| {
+        let preview = builder.ifd();
+        let blob = builder.blob_at(300_000, &jpeg);
+        builder
+            .subifds(ifd0, &[preview])
+            .long(preview, 0x00FE, &[1])
+            .long(preview, IMAGE_WIDTH, &[16])
+            .long(preview, IMAGE_LENGTH, &[8])
+            .short(preview, BITS_PER_SAMPLE, &[8; 3])
+            .short(preview, COMPRESSION, &[7])
+            .short(preview, PHOTOMETRIC_INTERPRETATION, &[6])
+            .short(preview, SAMPLES_PER_PIXEL, &[3])
+            .long_blob(preview, STRIP_OFFSETS, blob)
+            .long_blob_len(preview, STRIP_BYTE_COUNTS, blob);
+    });
+    let expected = read(&bytes).unwrap().unwrap();
+
+    let (sender, under_way) = mpsc::channel();
+    let watch = Arc::new(Mutex::new(Watch {
+        preview_at: 0,
+        under_way: None,
+        served: Vec::new(),
+        held_since: None,
+    }));
+    let file = CameraFile::from_reader(HoldsTheDecode {
+        inner: Cursor::new(bytes),
+        watch: Arc::clone(&watch),
+    })
+    .unwrap();
+    let [preview] = file.previews() else {
+        panic!("one preview: {:?}", file.previews());
+    };
+    {
+        let mut watch = watch.lock().unwrap();
+        watch.preview_at = preview.byte_range().start;
+        watch.under_way = Some(sender);
+    }
+
+    let image = thread::scope(|scope| {
+        let decoding = scope.spawn(|| decode(&file));
+        under_way.recv_timeout(AT_MOST).expect("a decode under way");
+        assert_eq!(file.read_preview(preview).unwrap(), jpeg);
+        decoding.join().unwrap()
+    });
+    assert_eq!(image.unwrap(), expected);
+    let served = &watch.lock().unwrap().served;
+    let preview = served.iter().position(|&of_preview| of_preview);
+    assert_eq!(preview, Some(1), "{served:?}");
+    assert!(served.len() > 2, "the decode went on after it: {served:?}");
+}
+
+#[test]
+fn a_preview_is_read_while_another_thread_decodes_the_raw_image() {
+    assert_a_preview_is_read_during(|file| Ok(file.read_raw_image()?.expect("an image")));
+}
+
+#[test]
+fn a_preview_is_read_while_another_thread_decodes_a_raw_frame() {
+    assert_a_preview_is_read_during(|file| file.read_raw_frame(&file.raw_frames()[0]));
 }

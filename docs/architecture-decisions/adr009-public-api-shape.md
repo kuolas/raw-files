@@ -2,14 +2,15 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 19, 2026-12-31
+- Revision: 20, 2026-12-31
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
   walk's cap #144; pixels as previews #302; changed defaults #308; the
   lists of strips read #312; a record's text and order, which values are
   records and how one grows #343; no `unstable` feature, and the setters of
   a decoded image #364; what a new format adds, and 64-bit
-  counts and lengths #395; the boxes of a file #420
+  counts and lengths #395; the boxes of a file #420; the lock a decode takes
+  for each read #458
 
 ## Context
 
@@ -87,6 +88,11 @@ file or a picture file, a JPEG or a TIFF picture
   in turn, and a value an entry holds itself is read without the lock.
   A lock that a panicking read left poisoned is taken all the same,
   since a read that fails leaves the block cache as it was.
+- **Decoding raw data locks the reader for each of its reads**, not until the
+  image is done. So a program can show a preview while another thread decodes
+  the same file. A preview, an entry's value or a box is one read, and holds the
+  lock while it lasts. Each decode has a block cache of its own, of at most
+  256 KiB, so the handle keeps the directories it has cached.
 - Opening reads the file's structure, and its metadata as
   [ADR011](adr011-metadata-from-standard-tags.md) decides. Each other
   capability, such as the previews or the raw data, then succeeds or fails
@@ -262,6 +268,12 @@ Rejected:
   code for each platform, and the block cache would still need a lock.
   Those three APIs' docs were read for their signatures; none of their
   code was.
+- **The lock held until a whole raw image is decoded**, as before. A preview
+  read on another thread then waited for the image: a quarter of a second or
+  more on a file of a Nikon Z 9, whose preview alone takes a few milliseconds.
+- **The file opened a second time** to show a preview during a decode. Every
+  program that shares a handle would have to know it, and a reader that is no
+  file may not open twice.
 - **An iterator that yields each entry with its value.** It serves only
   a program that reads every value, and leaves the previews as they
   were.
@@ -379,7 +391,8 @@ Rejected:
   share or in memory.
 - `CameraFile<R>` is `Send` when `R` is, and `Sync` when `R` is `Send`,
   so files can be opened and read on a thread pool. Threads that share
-  one handle read from the file one at a time; a program that wants two
+  one handle read from the file one at a time, and wait for a read of
+  another, not for a whole decode. A program that wants two
   reads at once opens the file twice.
 - Raw data and development arrive as new methods and types, as metadata
   did, and new formats as new `Format` variants, without changing what
