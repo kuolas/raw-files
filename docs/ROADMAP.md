@@ -201,8 +201,8 @@ and name what raw-files does not read
 ([ADR011](architecture-decisions/adr011-metadata-from-standard-tags.md),
 [#247](https://github.com/kuolas/raw-files/issues/247)):
 
-- the shutter counts, from Nikon's plain tags and an enciphered record
-  of Sony's;
+- the shutter counts, from Nikon's plain tags, an enciphered record
+  of Sony's and, on nine bodies, the timed metadata of a Canon CR3;
 - the temperature around the camera, the camera's own, the battery
   level and the shots since power-up, from Sony's enciphered records, and the
   camera's own temperature from Canon's MakerNote;

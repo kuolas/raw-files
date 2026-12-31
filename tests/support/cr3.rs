@@ -402,15 +402,35 @@ pub fn tiff_block(tag: u32, tiff: &[u8]) -> Vec<u8> {
 /// them. `entries` are the tags, in the file's order, each with its values of type
 /// SHORT.
 pub fn bare_tiff(entries: &[(u16, &[u16])]) -> Vec<u8> {
+    let bytes = |shorts: &[u16]| {
+        shorts
+            .iter()
+            .flat_map(|short| short.to_le_bytes())
+            .collect()
+    };
+    let entries: Vec<(u16, Vec<u8>)> = entries.iter().map(|&(tag, of)| (tag, bytes(of))).collect();
+    let entries: Vec<_> = entries
+        .iter()
+        .map(|(tag, value)| (*tag, SHORT, &value[..]))
+        .collect();
+    bare_tiff_of(&entries)
+}
+
+/// The type of a SHORT, and that of UNDEFINED bytes.
+pub const SHORT: u16 = 3;
+pub const UNDEFINED: u16 = 7;
+
+/// The same, where each entry has the type [`SHORT`] or [`UNDEFINED`] and its value as
+/// bytes.
+pub fn bare_tiff_of(entries: &[(u16, u16, &[u8])]) -> Vec<u8> {
     let mut bytes = b"II*\0\x08\0\0\0".to_vec();
     bytes.extend(u16::try_from(entries.len()).unwrap().to_le_bytes());
     let mut values = Vec::new();
     let values_at = bytes.len() + 12 * entries.len();
-    for &(tag, shorts) in entries {
-        let mut value: Vec<u8> = shorts
-            .iter()
-            .flat_map(|short| short.to_le_bytes())
-            .collect();
+    for &(tag, field_type, value) in entries {
+        let size = if field_type == SHORT { 2 } else { 1 };
+        let count = u32::try_from(value.len() / size).unwrap();
+        let mut value = value.to_vec();
         if value.len() > 4 {
             let at = u32::try_from(values_at + values.len()).unwrap();
             values.append(&mut value);
@@ -418,9 +438,8 @@ pub fn bare_tiff(entries: &[(u16, &[u16])]) -> Vec<u8> {
         }
         value.resize(4, 0);
         bytes.extend(tag.to_le_bytes());
-        // Type 3 is SHORT.
-        bytes.extend(3_u16.to_le_bytes());
-        bytes.extend(u32::try_from(shorts.len()).unwrap().to_le_bytes());
+        bytes.extend(field_type.to_le_bytes());
+        bytes.extend(count.to_le_bytes());
         bytes.extend(value);
     }
     [bytes, values].concat()

@@ -101,6 +101,15 @@ impl CameraState {
     /// The count can fall from one picture to the next: it does twice in
     /// 5,135 files of one ILCE-7M2.
     ///
+    /// A Canon CR3 gives the count that its timed metadata has in the record CameraInfo,
+    /// on nine bodies: the EOS R5, R6, R6 Mark II, R7, R8, R10, R50 and RP, and the
+    /// PowerShot G5 X Mark II. On each, the count rises from picture to picture over
+    /// three files or more of one camera. It is read only where the temperature in the
+    /// same record agrees with the camera's
+    /// [`camera_temperature`](Self::camera_temperature).
+    /// ExifTool's tag documentation says that it counts the electronic shutter's
+    /// releases too.
+    ///
     /// `None` where the file records no count that raw-files reads:
     ///
     /// - a Nikon body that records none, such as the D100;
@@ -117,6 +126,13 @@ impl CameraState {
     ///   or whose Exif records no exposure time;
     /// - a Sony count whose three bytes are all `FF`, as on a record mostly
     ///   filled with them;
+    /// - a Canon JPEG, TIFF picture or DNG, or a CR3 of another body than the nine;
+    /// - a CR3 that records no temperature or no CameraInfo, or one that ends before
+    ///   the count;
+    /// - a CR3 whose two temperatures do not agree, as after a firmware update that
+    ///   moved them;
+    /// - a CR3 that records 0 or 65,535, which ExifTool's tag documentation says
+    ///   stand for no count on some of the nine;
     /// - a file of another maker's camera, but for the Sony-built
     ///   Hasselblad Lunar's.
     #[must_use]

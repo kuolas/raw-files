@@ -58,6 +58,7 @@ mod state;
 mod testing;
 
 pub(in crate::formats) use block::MakerNote;
+pub(in crate::formats) use state::shutter_count;
 
 use std::io::{Read, Seek};
 
@@ -97,6 +98,11 @@ const OWNER_NAME: u16 = 0x0009;
 /// (SerialNumber): one LONG. Older bodies write it, and most of them write none
 /// in Exif's tag.
 const SERIAL_NUMBER: u16 = 0x000C;
+
+/// The Canon MakerNote tag of a record whose layout differs from body to body
+/// (CameraInfo): UNDEFINED bytes in a CR3, 1,536 to 4,608 of them. There it is in the
+/// timed metadata, and has the shutter count of some bodies.
+const CAMERA_INFO: u16 = 0x000D;
 
 /// The Canon MakerNote tag that says how the camera prints its serial number
 /// (SerialNumberFormat): one LONG, [`DECIMAL`] on every raw file that has it.

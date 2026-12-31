@@ -224,7 +224,12 @@ block records is read where the files check it, as
     were, and they then lead to other bytes, as in a JPEG of mine.
   - What only the timed metadata records is read from there, where the files
     check it. The shutter count that some bodies keep in CameraInfo is such a
-    value.
+    value. Its place is chosen by the model, where it rises over at least three files
+    of one camera. The record has no version, so each file checks its own: a second
+    copy of the camera's temperature, before the count, has to equal ShotInfo's. The
+    length of the record is no such check, since bodies that keep the count at other
+    places write the same length. Asking for the firmware versions measured would leave
+    most owners with no count.
 - **The MakerNote that a converter kept in a DNG** is read as in the original raw
   file, Nikon's, Sony's or Canon's
   ([ADR023](adr023-every-entry-a-file-records.md)). A code that means something
@@ -733,7 +738,8 @@ block records is read where the files check it, as
   files print counts only.
 - **The shutter counts are Nikon's plain tags**, 0x00A7 and the
   mechanical shutter's 0x0037, which the Z bodies and a few others
-  write, where Sony's comes from an enciphered block.
+  write, where Sony's comes from an enciphered block and Canon's from the timed
+  metadata of a CR3.
 - **The body's state is a record of its own**, `CameraState`, reached
   by `Metadata::camera_state()`. It holds what is neither the camera's
   identity nor a setting the photographer made. That is the shutter
