@@ -403,8 +403,8 @@ them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-i
 Other formats come in this order. Formats that are alike are together, so
 that one makes the next easier to read:
 
-1. **Canon**: the rest of CR3 ([#420](https://github.com/kuolas/raw-files/issues/420),
-   [format notes](formats/cr3/README.md)), then CR2.
+1. **Canon**: CR2, and the raw data of CR3
+   ([format notes](formats/cr3/raw-data.md)).
 2. **Metadata in an embedded JPEG**: Fujifilm's RAF, then Panasonic's RW2,
    with Leica's RWL and the older `.raw` files of both.
 3. **TIFF with a MakerNote of its own**: the ORF of Olympus and OM System,
@@ -414,11 +414,10 @@ that one makes the next easier to read:
 6. **Formats with a container of their own**: CRW, MRW and X3F.
 7. **HEIF**, the pictures some cameras write in place of a JPEG.
 
-Here too the work aims first at mirrorless bodies. So Canon's CR3, the
-format of its EOS R bodies, comes before CR2. What the formats share was
-seen in how their files are laid out. How each stores its raw data is not
-measured yet, and may change the order. The order is a plan, not a promise.
-A change of direction is recorded in the architecture decisions.
+What the formats share was seen in how their files are laid out. How each
+stores its raw data is not measured yet, and may change the order. The order
+is a plan, not a promise. A change of direction is recorded in the
+architecture decisions.
 
 ## Releases
 
@@ -473,15 +472,18 @@ release's changes.
 - **0.13.0**: DNG as a fifth format, with the raw data it stores as whole
   numbers without loss, and the steps of processing it asks for
   ([#395](https://github.com/kuolas/raw-files/issues/395)).
-- **Next**: Canon's CR3, its previews and its metadata. After it comes the raw
-  data of Nikon's High Efficiency files, decoded behind a Cargo feature, so
-  that a build can leave it out. Then come the other [formats](#formats), as
-  many as possible before the developed image. It is a plan, not a promise.
+- **0.14.0**: Canon's CR3 as a sixth format, without its raw data, and Canon's
+  MakerNote, in JPEG, TIFF and DNG files too
+  ([#420](https://github.com/kuolas/raw-files/issues/420)).
+- **Next**: the raw data of Nikon's High Efficiency files, decoded behind a
+  Cargo feature, so that a build can leave it out. After it come the other
+  [formats](#formats), Canon's CR2 first, as many as possible before the
+  developed image. It is a plan, not a promise.
 
 ## Open questions
 
-- **Where Canon's raw data goes.** CR3's previews and metadata come before
-  High Efficiency. Its raw data may come before or after it.
+- **When the raw data of CR3 comes.** It comes after High Efficiency, in the
+  release that reads CR2 or in a later one.
 
 Ideas and camera support requests are welcome as
 [feature requests](https://github.com/kuolas/raw-files/issues/new/choose).

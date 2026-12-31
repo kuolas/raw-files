@@ -10,6 +10,43 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-31
+
+The fourteenth release opens Canon's CR3 files, as a sixth format
+([#420](https://github.com/kuolas/raw-files/issues/420)). It gives their
+previews, their metadata, their entries and the boxes they are built from.
+
+It also reads Canon's MakerNote, in a CR3, a JPEG, a TIFF picture and a DNG made
+from a Canon raw file. From it come the lens, how the camera was set, how it
+processed the picture, the state it was in and where it focused.
+
+`CameraFile::read_raw_image` refuses the raw data of a CR3, which is in Canon's
+CRX compression. A CR3 taken with HDR PQ on holds its pictures as HEVC, and gives
+no preview. The rest of such a file still reads.
+
+Five entries under Changed are marked **Breaking**. Four change a name or a
+signature, and the fifth what an enum is as an integer:
+
+- The settings that hold either maker's value, such as `PictureStyle`, name their
+  variants `Nikon` and `Sony`. A program that matches on one takes the new names.
+- `CameraSettings::chromatic_aberration_compensation` is
+  `chromatic_aberration_correction`, and gives a type of its own.
+- `CameraSettings::long_exposure_noise_reduction` gives a
+  `LongExposureNoiseReduction`, where it gave a `bool`.
+- `Metadata::focus` and `Metadata::with_focus` are gone.
+  `FocusPoints::primary_focus` gives the primary point.
+- `HighIsoNoiseReduction::MediumHigh`, `High` and `Auto` are other numbers as
+  integers. A program that stored one can store its `name()` instead.
+
+A program that matches on `Format`, `Directory`, `LensIdentifier`,
+`HighIsoNoiseReduction` or a setting that holds either maker's value meets new
+variants in its wildcard arm. One that opens every file it is given gets CR3 files
+too. One that shows `Camera::display_name` shows Canon's sales names, such as
+"Canon EOS R6 Mark II".
+
+The [API docs of 0.14.0](https://docs.rs/raw-files/0.14.0/raw_files/)
+hold the rules of each item named below.
+
 ### Added
 
 - `Format::Cr3`, for the raw files of Canon's cameras since 2018
@@ -3082,7 +3119,8 @@ the rules of each item named below.
 - A DNG is of no known format, whatever camera maker its Make names.
   Converters and the phones that write DNG keep the maker's name.
 
-[Unreleased]: https://github.com/kuolas/raw-files/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/kuolas/raw-files/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/kuolas/raw-files/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/kuolas/raw-files/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/kuolas/raw-files/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/kuolas/raw-files/compare/v0.10.0...v0.11.0
