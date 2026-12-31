@@ -924,11 +924,36 @@ whose number rises too. It takes numbers from 1 to 2,000,000 that rise by less t
 - *Rises* means that a later picture has a higher number, on every step. **[F]**
 - **The files check the place on the first nine rows.** Three or more files of one
   camera rise there. Two files or one, as on the last two rows, are too few. **[I]**
-- Every record of these bodies has one length: 2,560 bytes on the EOS RP, and 4,608
-  on the others. **[F]**
+- **The length of the record tells no two layouts apart.** It is 2,560 bytes on the EOS RP,
+  and 4,608 on the others, whose counts are at six places. **[F]**
+
+**CameraInfo has a copy of the temperature**, in one byte, as ShotInfo stores it. On each
+of the nine bodies, one byte alone equals ShotInfo's number 12 on every file: **[F]**
+
+| Bodies | Byte of the temperature | Byte of the count | Files | Temperatures |
+|---|---|---|---|---|
+| EOS R5, R6 | 2522 | 2801 | 12 | 7 |
+| EOS R6 Mark II, R8, R50 | 3058 | 3369 | 16 | 7 |
+| EOS R7, R10 | 2912 | 3219 | 8 | 5 |
+| EOS RP | 83 | 2400 | 4 | 4 |
+| PowerShot G5 X Mark II | 2438 | 2709 | 8 | 4 |
+
+- The documentation has the first place. [3] **[S]** I measured the others.
+- Bodies that share the place of the count share this one too. **[F]**
+- So a file can check that its record is laid out as the measured ones. The check is weaker
+  on the EOS RP, where the two bytes are far apart. **[I]**
+- The files of each body are of one firmware version, but for the EOS R10. Its files are of
+  versions 1.0.1 and 1.3.0, and hold both bytes at the same places. **[F]**
+
+More on the places:
+
+- The count has the electronic shutter's releases in it too, by the documentation. The EOS
+  R8 and R50 have no fully mechanical shutter. [3] **[S]**
 - The documentation gives a second place for the EOS RP (2396) and for the PowerShot
   (659). Both hold 0 on every file. **[F]**
 - For the EOS R5 Mark II, R6 Mark III and R50 V it gives no place. **[S]**
+- It says that pictures merged from several, such as panorama JPEGs, hold 0 or 65,535 on
+  bodies like the EOS R7. [3] **[S]** No CR3 file holds either. **[F]**
 - In a CR2, a count is documented for bodies of the EOS-1D line. There is one public
   file of each, so nothing can be compared. **[F]** **[S]**
 
@@ -956,6 +981,8 @@ it, of the EOS R5 Mark II, R6 Mark III and R50 V. **[F]**
 
 ### What raw-files reads of the state
 
+- **The shutter count** in a CR3, on the nine bodies, where the temperature in CameraInfo
+  equals ShotInfo's. 0 and 65,535 give none.
 - **The temperature** from ShotInfo, where it has 34 numbers and number 12 is from 1 to
   255.
 - **The place in a burst** from ShotInfo, where it is above 0 and the drive mode is one of

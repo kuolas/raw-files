@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The camera's state that Canon's MakerNote records: the camera's temperature and the
-//! picture's place in a burst.
+//! The camera's state that Canon's MakerNote records: the camera's temperature, the
+//! picture's place in a burst and, in a CR3, how many times the shutter was released.
 //!
 //! The CR3 notes say where each value lies, and what checks it on files
 //! (`docs/formats/cr3/makernote-and-metadata.md`, section 12). The places are
-//! ExifTool's, read in its published tag documentation.
+//! ExifTool's, read in its published tag documentation. I measured four more on the public
+//! files: those of the temperature in CameraInfo, on seven of the bodies in
+//! [`COUNT_PLACES`].
 
+use std::io::{Read, Seek};
+
+use super::CAMERA_INFO;
 use super::record::Record;
+use crate::containers::tiff::Ifd;
+use crate::error::Result;
+use crate::io::Source;
+use crate::metadata::Metadata;
 use crate::metadata::camera_settings::shutter_release::ReleaseMode;
 use crate::metadata::camera_state::CameraState;
 
@@ -19,6 +28,99 @@ mod shot_info_places {
     pub(super) const CAMERA_TEMPERATURE: usize = 12;
     /// The last place of a ShotInfo of 34 numbers.
     pub(super) const LAST: usize = 33;
+}
+
+/// The number that stands for 0 degrees: what Canon adds to a temperature in degrees Celsius, so that it stores no negative
+/// number.
+const TEMPERATURE_OF_0: i32 = 128;
+
+/// Where the record CameraInfo of some bodies holds the shutter count, and the byte that
+/// checks it.
+struct CountPlace {
+    /// The models, by the name their files record.
+    models: &'static [&'static str],
+    /// The byte that holds the camera's temperature plus 128, as number 12 of ShotInfo
+    /// does.
+    temperature_at: u64,
+    /// The first byte of the count, 32 bits long.
+    count_at: u64,
+}
+
+/// The bodies whose shutter count is read.
+///
+/// A body is listed where the count rises from picture to picture, over three files or
+/// more of one camera, and where one byte alone equals ShotInfo's temperature on every
+/// file. The documentation has a place for two more, the EOS R3 and R100, and there are
+/// too few files of them.
+const COUNT_PLACES: [CountPlace; 5] = [
+    CountPlace {
+        models: &["Canon EOS R5", "Canon EOS R6"],
+        temperature_at: 2522,
+        count_at: 2801,
+    },
+    CountPlace {
+        models: &["Canon EOS R6m2", "Canon EOS R8", "Canon EOS R50"],
+        temperature_at: 3058,
+        count_at: 3369,
+    },
+    CountPlace {
+        models: &["Canon EOS R7", "Canon EOS R10"],
+        temperature_at: 2912,
+        count_at: 3219,
+    },
+    CountPlace {
+        models: &["Canon EOS RP"],
+        temperature_at: 83,
+        count_at: 2400,
+    },
+    CountPlace {
+        models: &["Canon PowerShot G5 X Mark II"],
+        temperature_at: 2438,
+        count_at: 2709,
+    },
+];
+
+/// What stands for no count. The documentation says so of the EOS R7, for pictures merged
+/// from several, such as panoramas. No measured CR3 holds either. A camera whose count is
+/// 65,535 gives none for that one picture.
+const NO_COUNT: [u32; 2] = [0, 65_535];
+
+/// How many times the camera had released its shutter, from the record CameraInfo of
+/// `ifd`, a directory of the timed metadata of a CR3. `metadata` is what the rest of the
+/// file gave: the camera's model, which says where the count lies ([`COUNT_PLACES`]), and
+/// its temperature.
+///
+/// The record says nothing of its own layout, which differs from body to body. So the
+/// file has to check it: the temperature in CameraInfo has to equal ShotInfo's. A
+/// firmware that moved the count and not the temperature would still give a wrong count.
+///
+/// `None` for another model, where the two differ or ShotInfo has none, where the
+/// record is missing or ends before the count, and for the numbers of [`NO_COUNT`].
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(in crate::formats) fn shutter_count<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    metadata: &Metadata,
+) -> Result<Option<u32>> {
+    let Some(model) = metadata.camera.recorded_model.as_deref() else {
+        return Ok(None);
+    };
+    let place = COUNT_PLACES.iter().find(|of| of.models.contains(&model));
+    let (Some(place), Some(temperature)) = (place, metadata.camera_state.camera_temperature) else {
+        return Ok(None);
+    };
+    let copy = ifd.part(src, CAMERA_INFO, place.temperature_at, 1)?;
+    let copy = copy.and_then(|copy| copy.first().copied());
+    if copy.map(|copy| i32::from(copy) - TEMPERATURE_OF_0) != Some(temperature) {
+        return Ok(None);
+    }
+    let count = ifd.part(src, CAMERA_INFO, place.count_at, 4)?;
+    let count = count.and_then(|count| <[u8; 4]>::try_from(count).ok());
+    let count = count.map(|count| ifd.order().u32(count));
+    Ok(count.filter(|count| !NO_COUNT.contains(count)))
 }
 
 /// The state the camera was in, from its record ShotInfo, `shot_info`, which its caller
@@ -49,7 +151,7 @@ fn camera_temperature(shot_info: &Record) -> Option<i32> {
     shot_info.number(shot_info_places::LAST)?;
     let number = shot_info.number(shot_info_places::CAMERA_TEMPERATURE)?;
     let number = u8::try_from(number).ok().filter(|&number| number != 0)?;
-    Some(i32::from(number) - 128)
+    Some(i32::from(number) - TEMPERATURE_OF_0)
 }
 
 /// The picture's place in its burst: number 9 of `shot_info`, where it is above 0.

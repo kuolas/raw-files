@@ -81,6 +81,10 @@ const DIRECTORIES: [(BoxType, Directory); 4] = [
     (canon::CMT3, Directory::MakerNote),
 ];
 
+/// The directory of the timed metadata that has Canon's CameraInfo on every measured
+/// file.
+const CAMERA_INFO_DIRECTORY: Directory = Directory::TimedMakerNote(8);
+
 /// The length of the header of a TIFF structure. No directory starts inside it.
 const TIFF_HEADER: u64 = 8;
 
@@ -147,7 +151,9 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes) -> Result<bool> {
 ///   directories are read.
 /// - **The metadata** that the shared reader reads from the standard tags of
 ///   the [`DIRECTORIES`], with what Canon's MakerNote adds
-///   ([`canon_makernote::metadata`]), and the XMP packet ([`xmp`]). No timed directory stands in for one of them.
+///   ([`canon_makernote::metadata`]), and the XMP packet ([`xmp`]). No timed directory
+///   stands in for one of them. One value comes from the timed metadata, the shutter
+///   count of some bodies ([`canon_makernote::shutter_count`]).
 /// - **The sizes.** The image size is Exif's, which is the full-size picture's on
 ///   every measured file. The raw size is that of the full-size raw image, where
 ///   it holds the whole picture ([`RawTrack`], ADR011). Its track says how it is
@@ -192,7 +198,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) ->
     metadata.raw_size = raw.frames().first().map(RawFrame::size);
     metadata.camera_settings.raw_compression = raw.compression();
     // The sizes and the compression are in place, for the MakerNote's reader to find.
-    let metadata = match named(Directory::MakerNote) {
+    let mut metadata = match named(Directory::MakerNote) {
         Some(ifd) => canon_makernote::metadata(src, ifd, standard, Picture::Raw)?,
         None => standard.metadata,
     };
@@ -208,6 +214,10 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, boxes: &Boxes, limits: &Limits) ->
         if let Some(ifd) = directory(src, structure, limits)? {
             directories.push((name, ifd));
         }
+    }
+    let mut timed_directories = directories.iter();
+    if let Some((_, ifd)) = timed_directories.find(|(name, _)| *name == CAMERA_INFO_DIRECTORY) {
+        metadata.camera_state.shutter_count = canon_makernote::shutter_count(src, ifd, &metadata)?;
     }
     let mut entries = Entries::new();
     for (name, ifd) in &directories {

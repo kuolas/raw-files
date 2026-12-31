@@ -27,10 +27,12 @@ use raw_files::{
     Orientation, PreviewFormat, Rating, RawCompression, Size, Value, Xmp, tags,
 };
 use samples::SAMPLES;
+use support::canon::{rf, structure};
 use support::cr3::{
     BoxBuilder, EXIF, FULL_SIZE, MAKER_NOTE, PREVIEW_SIZE, RATING, RAW_SIZE, SMALL_RAW_SIZE,
-    SizeForm, THUMBNAIL_SIZE, VERSION, XMP, at_mut, bare_tiff, coding, coding_mut, cr3, file,
-    first_mut, ftyp, hevc_cr3, place, preview_mut, record, tiff_block, timed,
+    SizeForm, THUMBNAIL_SIZE, UNDEFINED, VERSION, XMP, at_mut, bare_tiff, bare_tiff_of, coding,
+    coding_mut, cr3, file, first_mut, ftyp, hevc_cr3, place, preview_mut, record, tiff_block,
+    timed,
 };
 use support::jpeg_stub::{jpeg_stub, stub};
 use support::samples::{Folder, check_every, check_metadata, check_tables, path, sides};
@@ -412,6 +414,55 @@ impl Seek for Noting {
     }
 }
 
+/// The bytes of the CameraInfo of an EOS R8, the body of the small CR3, whose
+/// temperature is that of [`rf`]. It holds the shutter count 149.
+fn camera_info() -> Vec<u8> {
+    let mut info = vec![0; 4608];
+    info[3058] = 153;
+    info[3369] = 149;
+    info
+}
+
+/// The small CR3 with the MakerNote [`rf`] and `records` as its timed metadata.
+fn with_timed(records: &[Vec<u8>]) -> Vec<BoxBuilder> {
+    let mut boxes = cr3();
+    at_mut(&mut boxes, &[b"moov", b"uuid", b"CMT3"]).before = structure(rf);
+    first_mut(&mut boxes, b"mdat").after = records.concat();
+    place(&mut boxes);
+    boxes
+}
+
+/// CameraInfo has the count in the timed metadata, in the directory of record type 8, as
+/// on every measured file. Nowhere else is it read.
+#[test]
+fn the_shutter_count_comes_from_the_timed_metadata() {
+    let count = |boxes: &[BoxBuilder]| {
+        let bytes = file(boxes);
+        let opened = CameraFile::from_bytes(&bytes).unwrap();
+        let state = opened.metadata().camera_state();
+        assert_eq!(state.camera_temperature(), Some(25));
+        assert_eq!(state.mechanical_shutter_count(), None);
+        state.shutter_count()
+    };
+    let info = tiff_block(
+        MAKER_NOTE,
+        &bare_tiff_of(&[(0x000D, UNDEFINED, &camera_info())]),
+    );
+    assert_eq!(count(&with_timed(&[record(8, &info)])), Some(149));
+    for kind in [7, 9] {
+        assert_eq!(count(&with_timed(&[record(kind, &info)])), None, "{kind}");
+    }
+    assert_eq!(count(&with_timed(&[])), None);
+    // Five measured files have one in the box of the MakerNote too.
+    let mut boxes = with_timed(&[]);
+    at_mut(&mut boxes, &[b"moov", b"uuid", b"CMT3"]).before = structure(|tiff, ifd| {
+        rf(tiff, ifd);
+        tiff.undefined(ifd, 0x000D, &camera_info());
+    });
+    place(&mut boxes);
+    assert_eq!(count(&boxes), None);
+}
+
 /// The timed metadata fills three of the four blocks of the cache on some files. It
 /// is read last, so that no block is read twice.
 #[test]
@@ -422,11 +473,15 @@ fn opening_a_cr3_reads_no_block_twice() {
     for index in [2, 4, 6] {
         boxes.insert(index, BoxBuilder::new(b"free").with(&vec![0; BLOCK]));
     }
+    // The shutter count is read after every directory.
+    at_mut(&mut boxes, &[b"moov", b"uuid", b"CMT3"]).before = structure(rf);
     let directory = bare_tiff(&[(0x4001, &[1, 2, 3, 4])]);
     let long = [directory.clone(), vec![0; BLOCK]].concat();
+    let info = bare_tiff_of(&[(0x000D, UNDEFINED, &camera_info())]);
+    let info = [info, vec![0; BLOCK]].concat();
     let records = [
         record(7, &tiff_block(MAKER_NOTE, &long)),
-        record(8, &tiff_block(MAKER_NOTE, &long)),
+        record(8, &tiff_block(MAKER_NOTE, &info)),
         record(9, &tiff_block(MAKER_NOTE, &directory)),
     ];
     first_mut(&mut boxes, b"mdat").after = records.concat();
@@ -443,6 +498,7 @@ fn opening_a_cr3_reads_no_block_twice() {
     );
     assert_eq!(opened.previews().len(), 3);
     assert!(opened.metadata().xmp().is_some());
+    assert_eq!(opened.metadata().camera_state().shutter_count(), Some(149));
     let read = starts.borrow();
     let blocks: BTreeSet<_> = read.iter().collect();
     assert!(blocks.len() >= 6, "{read:?}");

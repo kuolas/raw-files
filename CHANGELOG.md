@@ -30,6 +30,8 @@ does. An entry that can break a caller opens with **Breaking:**.
     who made the picture and the orientation. A position is read too, though no
     measured file has one;
   - from Canon's MakerNote, the lens's identifier and many of the camera's settings;
+  - the shutter count, from the timed metadata, on nine bodies: the EOS R5, R6, R6 Mark
+    II, R7, R8, R10, R50 and RP, and the PowerShot G5 X Mark II;
   - its XMP packet, with the rating;
   - the size of the picture and that of its raw data, which `CameraFile::raw_frames`
     lists as one raw frame;
