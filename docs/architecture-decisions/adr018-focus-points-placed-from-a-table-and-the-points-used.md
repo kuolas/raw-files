@@ -9,9 +9,10 @@
   [ADR015](adr015-the-focus-point-of-a-crop-mode-jpeg.md), the focus
   point of a JPEG
 - Date: 2026-10-26
-- Revision: 4, 2026-11-20
+- Revision: 5, 2026-12-30
 - Issue: #57; each crop's and JPEG size's window #62; the layout placed
-  on the picture #65; the area mode a camera setting #214
+  on the picture #65; the area mode a camera setting #214;
+  lists of several recorded areas #420
 
 ## Context
 
@@ -147,7 +148,10 @@ layout.
     mask whose number the table has, in number order, or the primary
     alone when the mask is empty. A set bit the table lacks is skipped
     and counted, never a reason to give none.
-  - For a recorded position, the list is that one point.
+  - For a recorded position, the list is that one point. A Canon camera records several
+    areas, and its list has each that was in focus. It may have no primary, where the
+    file names none
+    ([ADR012](adr012-focus-points-as-the-camera-records-them.md)).
   - On a crop, and in a JPEG size's window, every point of the list
     shifts as the primary does.
 - **The area mode labels the points, as a camera setting.** It is

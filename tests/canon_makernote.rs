@@ -11,13 +11,13 @@ mod support;
 use raw_files::{
     AfFineTune, AutoLightingOptimizer, Bracketing, CameraFile, CameraSettings, CameraState,
     CanonHdrMode, CanonPictureStyle, CanonPictureStyleKind, ColorSpace, DigitalLensOptimizer,
-    Directory, Flash, FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode, Format,
-    HighIsoNoiseReduction, HighlightTonePriority, Lens, LensAberrationCorrection, LensIdentifier,
-    LongExposureNoiseReduction, Metadata, MultipleExposure, MultipleExposureControl, ReleaseMode,
-    Shutter, SignedRational, SpecialSceneMode, Stabilization, Value, WhiteBalance,
-    WhiteBalanceFineTune, WhiteBalanceMode,
+    Directory, Flash, FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode, FocusOrigin,
+    FocusPoint, Format, HighIsoNoiseReduction, HighlightTonePriority, Lens,
+    LensAberrationCorrection, LensIdentifier, LongExposureNoiseReduction, Metadata,
+    MultipleExposure, MultipleExposureControl, ReleaseMode, Shutter, SignedRational,
+    SpecialSceneMode, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
-use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, SQUARE, older, rf};
+use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, SQUARE, compact, older, rf};
 use support::canon_files::{converted_dng, in_every_file, merged_dng};
 use support::dng::converted_file;
 use support::fraction;
@@ -272,4 +272,65 @@ fn the_makernote_in_the_private_data_comes_before_the_one_under_exifs_tag() {
     assert!(file.entries().entry(Directory::Exif, 0x927C).is_some());
     let identifier = file.metadata().lens().identifier();
     assert_eq!(identifier, Some(LensIdentifier::CanonEf(EF_NUMBER)));
+}
+
+/// The points of `metadata`: their frame, each center with its area, and the index of the
+/// primary.
+fn points(metadata: &Metadata) -> Option<(String, Vec<String>, Option<usize>)> {
+    let list = metadata.focus_points()?;
+    assert_eq!(list.origin(), FocusOrigin::Recorded);
+    let shown = |point: &FocusPoint| {
+        assert_eq!((point.in_focus(), point.number()), (Some(true), None));
+        format!("{} at {}", point.size().unwrap(), point.center())
+    };
+    let shown = list.points().iter().map(shown).collect();
+    Some((list.frame().to_string(), shown, list.primary_index()))
+}
+
+/// The size of the picture of each file of [`in_every_file`], in its order, and whether it
+/// has the shape of 6000 by 4000, to within a pixel.
+const PICTURES: [(&str, bool); 5] = [
+    ("640x480", false),
+    ("16x10", true),
+    ("16x12", false),
+    ("16x12", false),
+    ("6000x4000", true),
+];
+
+#[test]
+fn the_focus_points_are_given_where_their_frame_fits_the_picture() {
+    for ((name, bytes), (size, fits)) in in_every_file(rf).into_iter().zip(PICTURES) {
+        let file = CameraFile::from_bytes(&bytes).unwrap();
+        let metadata = file.metadata();
+        assert_eq!(metadata.image_size().unwrap().to_string(), size, "{name}");
+        let expected = fits.then(|| {
+            let areas = ["360x300 at (3390, 976)", "360x300 at (3780, 976)"];
+            (
+                "6000x4000".to_owned(),
+                areas.map(str::to_owned).to_vec(),
+                None,
+            )
+        });
+        assert_eq!(points(metadata), expected, "{name}");
+        // Two areas are in focus, and nothing says which is the primary.
+        assert_eq!(metadata.focus(), None, "{name}");
+    }
+}
+
+#[test]
+fn a_compacts_focus_point_is_the_primary_it_names() {
+    let bytes = support::canon_files::cr3(compact);
+    let file = CameraFile::from_bytes(&bytes).unwrap();
+    let areas = ["600x492 at (3600, 1508)", "600x492 at (4200, 1508)"];
+    let expected = (
+        "6000x4000".to_owned(),
+        areas.map(str::to_owned).to_vec(),
+        Some(1),
+    );
+    let metadata = file.metadata();
+    assert_eq!(points(metadata), Some(expected));
+    let focus = metadata.focus().unwrap();
+    assert_eq!(focus.center().to_string(), "(4200, 1508)");
+    assert_eq!(focus.in_focus(), Some(true));
+    assert_eq!(focus.origin(), FocusOrigin::Recorded);
 }

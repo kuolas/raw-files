@@ -4,7 +4,7 @@
 - Builds on: [ADR011](adr011-metadata-from-standard-tags.md), metadata
   from the standard tags
 - Date: 2026-10-19
-- Revision: 5, 2026-12-30
+- Revision: 6, 2026-12-30
 - Issue: #25; the points named by number and the points used #57;
   every documented AFInfo2 version and the area mode as a setting #214;
   Canon's focus records #420
@@ -145,6 +145,13 @@ those of ExifTool's documentation.
 - **The CR2 files have three kinds of record**: AFInfo2 on 113, AFInfo (0x0012)
   on 11, and a third (0x003C) on 14. On 41 of the 113 the frame is not the
   picture's size.
+- **Many compact cameras have a frame of another shape**, such as 100 by 100, where each
+  axis has a unit of its own. The record also gives the size of a picture, and that has
+  the shape of the file's own picture on every such file.
+- **Only compact cameras name a primary area.** Where several areas are in focus on
+  another camera, nothing tells one from the rest.
+- **No area is in focus in manual focus**, on all 21 such files. In autofocus none is on
+  24 more CR3 and CR2 files.
 
 ## Decision
 
@@ -213,8 +220,16 @@ none.
   with such a record needs a table of its points. Which records are read, body
   by body, follows the rule for documented codes of
   [ADR011](adr011-metadata-from-standard-tags.md). A record that the files do
-  not check gives no focus point. Nor does one whose frame is not known to have
-  the picture's framing.
+  not check gives no focus point.
+  - Each area marked as in focus is a point of `Metadata::focus_points`, with its size,
+    and confirmed.
+  - The primary is the only area in focus, or the one that a compact camera names. Any
+    other list has no primary, and `Metadata::focus` gives none.
+  - No area in focus gives no point, in manual focus and in autofocus alike.
+  - The frame is the record's where it has the picture's shape. Where it does not, the
+    points are scaled onto the size of a picture that the record gives, if that has the
+    shape. Else the file gives none.
+  - An area that does not lie inside the frame is left out, and the others stay.
 - **Whether focus was confirmed** is Nikon's FocusResult on the 04xx
   versions and ContrastDetectAFInFocus on 0100 and 0101: 1 is yes, 0 is
   no, any other value unknown. Version 03xx and Sony files do not say.
@@ -248,7 +263,8 @@ none.
 - **None either when what the file records cannot be used**, on every
   format: a value shorter than its layout, a frame with a zero side, a
   center outside the frame, or an area that does not fit inside the
-  frame around its center.
+  frame around its center. In a list of several areas, such an area costs itself
+  alone.
 - **Read when the file is opened, inside the MakerNote.** A value is
   read only when it lies inside the MakerNote's declared length; Sony's
   offsets count from the start of the file, Nikon's from the MakerNote's
@@ -289,6 +305,15 @@ Rejected:
   confirm.** The Nikon 1 versions, and the layouts of 0101 and 0301,
   would give nothing, though the documentation lays them out and the
   files agree.
+- **A primary for each Canon list**: the first area in focus, the one nearest to the
+  middle, or a box around all. Each would be raw-files' choice, given as the camera's
+  record.
+- **The selected area of a Canon camera where none is in focus**, as a miss. No
+  documentation says that the camera missed. It may not have focused for that picture at
+  all, as when another button starts the autofocus. And a compact camera marks no area as
+  selected.
+- **Canon's frame as recorded where its axes have units of their own.** `Focus` gives
+  pixels, and a square 100 by 100 has not the shape of the picture.
 - **Reporting the point of a manual-focus shot**, with a focus mode
   beside it: a point the camera did not focus on, which a caller would
   measure for nothing, and a maker's value in a type shared by every
@@ -309,15 +334,6 @@ file that records no focus point (for example, take the point of the
 next frame of a burst) are separate decisions. They build on this one
 and do not change it.
 
-Two questions about Canon's records are open. The
-[notes](../formats/cr3/makernote-and-metadata.md#13-the-focus) have the facts for
-them:
-
-- which area is the primary point, where a file has several in focus. Only compact
-  cameras name one;
-- what a shot in manual focus gives. No area is marked as in focus on any of the
-  21 such files measured.
-
 ## Consequences
 
 - Nikon mirrorless bodies, Nikon DSLRs in live view and Sony bodies from
@@ -330,6 +346,11 @@ them:
   is known. No open source of the layouts of Sony's A-mount, NEX and
   early ILCE bodies, or of the Nikon bodies older than the D3 and the
   D300, is known to us, so those may stay without a focus point.
+- A list may have no primary. A caller that wants one place reads `Metadata::focus`, and
+  where it is `None`, chooses among `Metadata::focus_points` by a rule of its own. Of the
+  110 public CR3 files, 44 give a focus, and 49 more a list alone.
+- A square cut of a compact Canon camera's picture, whose frame is 100 by 100, has the shape of
+  that frame, and its points are misplaced. No measured file is one.
 - A caller scales the point onto the preview it shows, and must not
   assume that the frame equals the image size.
 - The coordinates are those of the stored image: a viewer that rotates

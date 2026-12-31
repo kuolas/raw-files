@@ -13,7 +13,7 @@ use crate::containers::tiff::{Ifd, Rule};
 use crate::error::Result;
 use crate::io::Source;
 
-/// The numbers of a record whose length was checked.
+/// The numbers of a record, whose length was checked where it has one.
 #[derive(Debug)]
 pub(super) struct Record(Vec<u32>);
 
@@ -39,6 +39,22 @@ impl Record {
         let recorded = numbers.first().map(|&len| u64::from(len));
         let len = ifd.entry(rule.tag()).map(|entry| entry.value_len());
         Ok((recorded.is_some() && recorded == len).then_some(Self(numbers)))
+    }
+
+    /// The numbers of the tag that `rule` names in `ifd`, which has no length in front.
+    /// So nothing says that they are where the camera wrote them.
+    ///
+    /// `None` when the tag is missing or breaks its rule.
+    ///
+    /// # Errors
+    ///
+    /// `Io` when the reader fails.
+    pub(super) fn without_length<R: Read + Seek>(
+        src: &mut Source<R>,
+        ifd: &Ifd,
+        rule: Rule<Vec<u32>>,
+    ) -> Result<Option<Self>> {
+        Ok(ifd.get(src, rule)?.map(Self))
     }
 
     /// The number at `place`, as stored. `None` past the record's end: a newer body

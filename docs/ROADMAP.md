@@ -70,8 +70,8 @@ What a viewer or a file renamer needs next to the preview, as
   cameras. A Canon CR3's comes from the standard tags, from its MakerNote, and from
   the box that describes its raw data.
 - **What is read of Canon's MakerNote.** The camera's serial number and owner, the
-  lens, how the camera was set for the shot, how it processed the picture and the state it
-  was in, on bodies of every generation. The focus points come next
+  lens, how the camera was set for the shot, how it processed the picture, the state it
+  was in and where it focused, on bodies of every generation
   ([#420](https://github.com/kuolas/raw-files/issues/420)).
 - **What it is checked on.** The files each format's notes list, such
   as the
@@ -279,9 +279,11 @@ judge sharpness where the photographer focused. `Metadata::focus` gives
 it, and its docs say which shots give none.
 
 - **Read from the MakerNote** of Nikon mirrorless bodies, Nikon DSLRs
-  in live view and Sony bodies from the ILCE-7RM2 on. With the point
-  come the points the camera used.
-- **From a camera JPEG**, of a Nikon or Sony body, only when the
+  in live view, Sony bodies from the ILCE-7RM2 on, and Canon cameras. With the point
+  come the points the camera used. A Canon camera records every area in focus, and
+  often not which is the primary
+  ([ADR012](architecture-decisions/adr012-focus-points-as-the-camera-records-them.md)).
+- **From a camera JPEG**, of a Nikon, Sony or Canon body, only when the
   point's frame has the picture's shape.
 - **From a table of the body's points**, for a shot that records only
   a point's number, such as a DSLR's through the viewfinder. The project
@@ -385,8 +387,8 @@ raw-files opens six formats, and refuses any other file with the
   [format notes](formats/dng/README.md)).
 - **CR3**, the raw format of Canon's newer cameras: its previews, its standard
   metadata, its entries and the boxes it is built from. Of Canon's MakerNote, the
-  camera, the lens, the settings of the shot, the picture's processing and the camera's
-  state are read, and the focus points come next
+  camera, the lens, the settings of the shot, the picture's processing, the camera's
+  state and the focus points are read
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
 

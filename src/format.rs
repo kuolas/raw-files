@@ -82,8 +82,8 @@ pub enum Format {
     /// it has no raw size.
     ///
     /// Its focus point comes from the MakerNote of a Nikon camera, placed
-    /// on the picture on a crop mode, or of a Sony camera, as in an ARW. It
-    /// is given only when its frame has the picture's shape.
+    /// on the picture on a crop mode, of a Sony camera, as in an ARW, or of a
+    /// Canon camera, as in a CR3. It is given only when its frame has the picture's shape.
     Jpeg,
     /// TIFF: a picture stored in a TIFF file, as some cameras write it in
     /// place of a JPEG, and as editors export it. The Exif standard calls
@@ -183,7 +183,7 @@ pub enum Format {
     /// first three record, its XMP packet, the size and the compression of its
     /// raw data, and, from the MakerNote, the lens's identifier, how the camera was
     /// set, how it processed the picture and the state it was in, such as its
-    /// temperature. The focus points are not read from the MakerNote.
+    /// temperature, and the areas it focused on.
     ///
     /// Its raw data is in a compression of Canon's own, CRX, which raw-files does
     /// not decode.

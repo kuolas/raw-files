@@ -1420,9 +1420,13 @@ pub struct SampleFineTune {
 /// Then what the reader gives of the autofocus points
 /// ([`FocusPoints`](raw_files::FocusPoints)), whose primary the point above
 /// is, by construction, so that the values above check it: where they
-/// came from; how many there are, the length of the list; and the
-/// primary's number, `None` when the file gives it none, as for a recorded
-/// position.
+/// came from; how many there are, the length of the list; whether one is the
+/// primary; and the primary's number, `None` when the file gives it none, as
+/// for a recorded position.
+///
+/// A list may have no primary, where several areas of a Canon camera are in
+/// focus. The file then gives no focus, and the values above are those of the
+/// first point.
 pub struct SampleFocus {
     pub frame: (u32, u32),
     pub center: (u32, u32),
@@ -1430,6 +1434,7 @@ pub struct SampleFocus {
     pub in_focus: Option<bool>,
     pub origin: FocusOrigin,
     pub points: usize,
+    pub has_primary: bool,
     pub primary_number: Option<u16>,
 }
 
@@ -1898,64 +1903,42 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         assert_eq!(metadata.aspect_crop(), None, "{label}: aspect crop");
     }
 
-    let focus = metadata.focus().map(|focus| {
-        let center = focus.center();
-        (
-            size(focus.frame()),
-            (center.x, center.y),
-            focus.size().map(size),
-            focus.in_focus(),
-        )
-    });
-    let expected_focus = expected
-        .focus
-        .as_ref()
-        .map(|focus| (focus.frame, focus.center, focus.size, focus.in_focus));
-    assert_eq!(focus, expected_focus, "{label}: focus");
-
-    // The points: a list exactly when there is a focus, whose primary the
-    // focus is, in the list's frame and from the list's origin, so that
-    // the row's `focus` values above check the primary.
+    // The focus is the primary of the list, in its frame and with its origin, and there is
+    // none where the list has none. So the row gives the list, and the point it shows is the
+    // primary, or else the first.
     let points = metadata.focus_points();
-    assert_eq!(
-        points.is_some(),
-        metadata.focus().is_some(),
-        "{label}: focus points beside the focus"
-    );
-    if let (Some(focus), Some(points)) = (metadata.focus(), points) {
-        let primary = points
-            .primary()
-            .unwrap_or_else(|| panic!("{label}: focus points without a primary"));
-        assert_eq!(
-            (
-                points.frame(),
-                points.origin(),
-                primary.center(),
-                primary.size(),
-                primary.in_focus()
-            ),
-            (
-                focus.frame(),
-                focus.origin(),
-                focus.center(),
-                focus.size(),
-                focus.in_focus()
-            ),
-            "{label}: the focus is the primary point"
-        );
-    }
-    let points = points.map(|points| {
+    let given = points.map(|list| {
+        let shown = list.primary().unwrap_or_else(|| list.points()[0]);
+        let center = shown.center();
         (
-            points.origin(),
-            points.points().len(),
-            points.primary().and_then(|point| point.number()),
+            (size(list.frame()), (center.x, center.y)),
+            (shown.size().map(size), shown.in_focus()),
+            (list.origin(), list.points().len()),
+            (list.primary().is_some(), shown.number()),
         )
     });
-    let expected_points = expected
-        .focus
-        .as_ref()
-        .map(|focus| (focus.origin, focus.points, focus.primary_number));
-    assert_eq!(points, expected_points, "{label}: focus points");
+    let expected_points = expected.focus.as_ref().map(|focus| {
+        (
+            (focus.frame, focus.center),
+            (focus.size, focus.in_focus),
+            (focus.origin, focus.points),
+            (focus.has_primary, focus.primary_number),
+        )
+    });
+    assert_eq!(given, expected_points, "{label}: focus points");
+    let of_focus = metadata.focus().map(|focus| {
+        let area = (focus.center(), focus.size(), focus.in_focus());
+        (focus.frame(), focus.origin(), area)
+    });
+    let of_primary = points.and_then(|list| {
+        let primary = list.primary()?;
+        let area = (primary.center(), primary.size(), primary.in_focus());
+        Some((list.frame(), list.origin(), area))
+    });
+    assert_eq!(
+        of_focus, of_primary,
+        "{label}: the focus is the primary point"
+    );
     assert_eq!(
         metadata
             .focus_layout()
