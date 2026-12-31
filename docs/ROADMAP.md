@@ -231,11 +231,11 @@ its lens
 ([ADR022](architecture-decisions/adr022-names-as-their-makers-write-them.md),
 [#263](https://github.com/kuolas/raw-files/issues/263)):
 
-- `Lens::identifier` gives the identifier, from Nikon's LensData or
-  Sony's MakerNote, as recorded;
+- `Lens::identifier` gives the identifier, from Nikon's LensData or from
+  Sony's or Canon's MakerNote, as recorded;
 - `Lens::make` and `Lens::model` give the lens's maker and its name, for
   the lenses raw-files' table holds. A Sony A-mount number names no
-  lens;
+  lens, and the table has no row for a Canon one;
 - `Lens::display_name` gives a text to show: the maker's name and the
   lens's, else the model the file records, else a text built from the
   lens's whole range.

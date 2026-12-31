@@ -107,7 +107,7 @@ planned, in the order the [roadmap](https://github.com/kuolas/raw-files/blob/mas
 Where this page says *my own*, it is me, Alvaro Kuolas, who maintains
 raw-files. raw-files is checked on public sample files from
 [raw.pixls.us](https://raw.pixls.us/) and Wikimedia Commons, and on
-files from my own Nikon and Sony cameras. Each format's test data
+files of my own, from Nikon, Sony and Canon cameras. Each format's test data
 lists them:
 [NEF](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
@@ -189,12 +189,12 @@ Everyone taking part is expected to follow the
 ## Acknowledgments
 
 - **Phil Harvey**, the creator of [ExifTool](https://exiftool.org/).
-  raw-files learned most of what the format notes record of the Nikon
-  and Sony MakerNotes from its published tag documentation, and its Perl
-  source was read to settle facts the documentation left open. The
-  program, run on the sample files as an independent reader, has checked
-  what raw-files reads again and again. None of its code or tables is in
-  raw-files, which is written from the notes under its clean-room rule
+  raw-files learned most of what the format notes record of the Nikon,
+  Sony and Canon MakerNotes from its published tag documentation. Its Perl
+  source was read to settle facts the documentation left open, but not for
+  Canon's. The program, run on the sample files as an independent reader, has
+  checked what raw-files reads again and again. None of its code or tables is
+  in raw-files, which is written from the notes under its clean-room rule
   ([ADR013](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr013-clean-room-and-third-party-code.md)).
 - The **exiv2** project. The notes also draw on its
   [MakerNote documentation](https://exiv2.org/makernote.html), and its
@@ -203,8 +203,10 @@ Everyone taking part is expected to follow the
 - **Laurent Clévy**, for the
   [NEF file format notes](http://lclevy.free.fr/nef/). They are the
   backbone of what the notes record of the NEF container: its byte
-  order, its IFD tree and where its previews sit. The Sony raw notes of
-  the same site serve the ARW pages the same way.
+  order, its IFD tree and where its previews sit. His notes on
+  [Sony's raw files](https://github.com/lclevy/sony_raw) and on
+  [CR3](https://github.com/lclevy/canon_cr3) serve the ARW and the CR3
+  pages the same way.
 - The other community notes the format pages cite, among them the
   pixls.us forum threads, ozhiker's Nikon tag notes and DPReview's
   article on Nikon's white balance encryption.
@@ -229,10 +231,10 @@ Everyone taking part is expected to follow the
 
 ## Trademarks
 
-Nikon and NEF, Sony and ARW, Hasselblad, and the other camera and format
-names in this repository are trademarks of their owners. raw-files is an
-independent project. It is not affiliated with, endorsed by or sponsored
-by Nikon, Sony, Hasselblad or any other camera maker. The formats it
+Nikon and NEF, Sony and ARW, Canon and CR3, Hasselblad, and the other camera
+and format names in this repository are trademarks of their owners. raw-files
+is an independent project. It is not affiliated with, endorsed by or sponsored
+by Nikon, Sony, Canon, Hasselblad or any other camera maker. The formats it
 reads are described from public sources and public sample files, as the
 format notes record.
 
