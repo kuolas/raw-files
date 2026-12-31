@@ -801,7 +801,16 @@ pub fn z9_file_with_blobs(order: Order, orientation: u16) -> (Built, Z9Blobs) {
 /// `makernote_order`, which may differ from the file's: a MakerNote's
 /// numbers follow its own TIFF header.
 pub fn z9_file_with(order: Order, orientation: u16, makernote_order: Order) -> (Built, Z9Blobs) {
-    let mut builder = TiffBuilder::new(order);
+    z9_file_in(TiffBuilder::new(order), orientation, makernote_order)
+}
+
+/// As [`z9_file_with`], in the file that `builder` starts, whose byte order
+/// and layout it keeps.
+pub fn z9_file_in(
+    mut builder: TiffBuilder,
+    orientation: u16,
+    makernote_order: Order,
+) -> (Built, Z9Blobs) {
     let ifd0 = builder.ifd();
     let subs: Vec<IfdId> = (0..6).map(|_| builder.ifd()).collect();
     let exif = builder.ifd();

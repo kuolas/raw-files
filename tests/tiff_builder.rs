@@ -466,6 +466,40 @@ fn pad_to_and_truncated() {
 }
 
 #[test]
+fn parts_laid_apart_have_a_gap_before_each() {
+    const GAP: u64 = 1000;
+    let mut builder = TiffBuilder::new(Order::Little);
+    let (ifd0, ifd1) = (builder.ifd(), builder.ifd());
+    let blob = builder.blob(b"a blob");
+    builder
+        .apart(GAP)
+        .ascii(ifd0, 0x010F, "Nikon")
+        .ascii(ifd0, 0x0110, "NIKON D600")
+        .next(ifd0, Some(ifd1))
+        .short(ifd1, 0x0112, &[1]);
+    let built = builder.build();
+    // The header, then each part: its place and its length.
+    let value_at = |at| u32_le(&built.bytes, built.ifd_offset(ifd0) + 2 + at).into();
+    let parts = [
+        (0, 8),
+        (built.ifd_offset(ifd0), 2 + 2 * 12 + 4),
+        (value_at(8), 6),
+        (value_at(12 + 8), 11),
+        (built.ifd_offset(ifd1), 2 + 12 + 4),
+        (built.blob_offset(blob), 6),
+    ];
+    for pair in parts.windows(2) {
+        let [(at, len), (next, _)] = pair else {
+            unreachable!("windows of two");
+        };
+        // An odd end takes one byte more.
+        let gap = next - (at + len);
+        assert!((GAP..=GAP + 1).contains(&gap), "{gap} before {next}");
+    }
+    assert_eq!(tags_le(&built.bytes, built.ifd_offset(ifd1)), [0x0112]);
+}
+
+#[test]
 fn subifd_and_exif_offsets_resolve() {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();

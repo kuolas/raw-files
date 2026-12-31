@@ -295,6 +295,8 @@ pub struct TiffBuilder {
     ifd0_offset: Option<u64>,
     ifds: Vec<Ifd>,
     blobs: Vec<Blob>,
+    /// How many bytes are left before each part of the file.
+    gap: u64,
     min_len: u64,
 }
 
@@ -312,6 +314,7 @@ impl TiffBuilder {
             ifd0_offset: None,
             ifds: Vec::new(),
             blobs: Vec::new(),
+            gap: 0,
             min_len: 0,
         }
     }
@@ -699,6 +702,15 @@ impl TiffBuilder {
         self
     }
 
+    /// Leaves `gap` zeros before each IFD, each value stored out of line and
+    /// each blob that [`blob`](Self::blob) adds. With a gap as long as the
+    /// blocks a reader caches, no two of them share a block, so that each takes
+    /// a read of its own.
+    pub fn apart(&mut self, gap: u64) -> &mut Self {
+        self.gap = gap;
+        self
+    }
+
     /// Makes the file at least `len` bytes long, padding it with zeros.
     pub fn pad_to(&mut self, len: u64) -> &mut Self {
         self.min_len = len;
@@ -849,14 +861,14 @@ impl TiffBuilder {
             // The prefix ends where the IFD starts, at an even offset; it
             // starts at or after `pos`.
             let prefix = to_u64(ifd.prefix.len());
-            pos = even(pos + prefix);
+            pos = even(pos + self.gap + prefix);
             ifds.push(pos);
             let start = pos - prefix;
             pos += ifd.len(self.big);
             let mut placed = Vec::new();
             for entry in ifd.written() {
                 if entry.value.out_of_line(self.offset_len()) {
-                    pos = even(pos);
+                    pos = even(pos + self.gap);
                     placed.push(Some(pos));
                     pos += to_u64(entry.value.len(self.offset_len()).unwrap_or(0));
                 } else {
@@ -870,7 +882,7 @@ impl TiffBuilder {
         let mut blobs = vec![0; self.blobs.len()];
         for (blob, at) in self.blobs.iter().zip(&mut blobs) {
             if blob.at.is_none() {
-                pos = even(pos);
+                pos = even(pos + self.gap);
                 *at = pos;
                 pos += to_u64(blob.bytes.len());
             }
