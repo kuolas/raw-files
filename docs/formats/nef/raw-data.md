@@ -2,9 +2,9 @@
 
 How a Nikon NEF stores its sensor data: where the strip is, the compressed
 (Huffman plus curve) scheme used by most bodies, the packed and unpacked
-layouts, the small and reduced-size raws, and the HE/HE\* codec that raw-files
-cannot decode. It ends with the checks a decoder of untrusted input needs and
-a recommendation for decoding the raw sensor data.
+layouts, and the small and reduced-size raws. It also says how HE/HE\* files are
+told, which raw-files cannot decode yet. It ends with the checks a decoder of
+untrusted input needs and a recommendation for decoding the raw sensor data.
 
 Back to [the NEF overview](README.md).
 
@@ -1115,8 +1115,9 @@ edge rule because averaging looks one pair ahead. [11] **[S]**, policy
 - **Sniff.** The strip starts with the JPEG XS SOC and CAP markers,
   `FF 10 FF 50`. [4] **[S]** It does so on all 28 files, and on no other
   public file. **[F]**
-- **How it is stored** is not described here yet. It will be described from
-  the JPEG XS standard and from measurements of our own.
+- **How it is stored** is in [high-efficiency.md](high-efficiency.md): the
+  stream, its coding and the steps to the 14-bit samples. raw-files does not
+  decode it yet.
 
 ### LibRaw's model list
 

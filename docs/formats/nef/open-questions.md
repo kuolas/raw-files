@@ -151,6 +151,11 @@ checked.
   ([raw-data.md](raw-data.md#the-0x008c-block)).
 - **NEFCompression 5.** Which bodies write it, and how their samples lie.
   None of the 289 public files holds it.
+- **High Efficiency raw data** ([high-efficiency.md](high-efficiency.md#16-what-is-not-known)):
+  - what most of the bytes mean that its header has beside the standard's;
+  - what a file with another header holds. The 28 public files and 14,173 of my
+    own have one header;
+  - how a size is stored that is no multiple of 8 each way.
 - **The byte order of 0x0051.** Which order the sources mean for its value
   on a big-endian MakerNote. All 59 public files that hold it are
   little-endian.
@@ -183,6 +188,12 @@ These were settled by the three CC0 Z 9 files of the CI set:
   and length differ; and the MakerNote IFD differs by one tag, 0x0096,
   present in the lossless file only (files 5146 to 5148)
   ([container-and-previews.md](container-and-previews.md)).
+
+This one was settled by the 28 public files of the two modes and the JPEG XS
+standard. A raw converter, run as a program, gave the rest:
+
+- **How HE and HE\* store the raw data**
+  ([high-efficiency.md](high-efficiency.md)).
 
 These were settled by the other 20 NEF files of the CI set, of 18 bodies
 from the D1H to the Z6III, listed in

@@ -232,7 +232,10 @@ sensor data or an encrypted block (see [the roadmap](../../ROADMAP.md)).
     Before its 202611 snapshot, LibRaw refused the HE files of a handful of
     bodies [11] **[S]**, and gave noise for those of others [12] **[S]**.
     raw-files checks every
-    file. See [licenses-and-references.md](licenses-and-references.md#43-he-and-he)
+    file. What each field of a damaged HE stream can claim, for a decoder of
+    it, is in
+    [high-efficiency.md](high-efficiency.md#14-what-a-damaged-stream-can-claim).
+    See [licenses-and-references.md](licenses-and-references.md#43-he-and-he)
     for the patent question that an HE decoder raises.
 12. **Treat the embedded JPEG as opaque.** For previews, check that the
     declared range holds a start-of-image marker and walk markers with length

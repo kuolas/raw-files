@@ -222,9 +222,28 @@ the lists; previews and metadata do not.
 
 ### 4.3 HE and HE*
 
-HE and HE* are built on a licensed third-party codec, intoPIX's TicoRAW.
-[33] **[P]** Their raw data starts with the markers of JPEG XS
-([raw-data.md](raw-data.md#he-and-he)). **[F]** JPEG XS has a
+intoPIX announced its codec TicoRAW for the Z 9. [33] **[P]** The 28
+public files of HE and HE*, of six bodies, have one header. It holds the text
+`CONTACT_INTOPIX_`. **[F]** The data is a form of JPEG XS, and leaves the standard in
+places ([high-efficiency.md](high-efficiency.md#4-where-the-files-leave-the-standard)).
+**[F]**
+
+What [high-efficiency.md](high-efficiency.md) says of how the data is stored
+comes from three sources, each used in one way:
+
+- **The standard, ISO/IEC 21122-1:2022** [34], was read. The page states it in
+  its own words and cites the clause. It holds no text and no table of it.
+- **Sample files** were read by scripts of my own.
+- **A raw converter that decodes these files** was run as a program, on files
+  and on copies whose raw data I had changed. Only its output was read. It was
+  never taken apart, and the page does not name it.
+
+No fact of that page comes from another decoder's code or documentation. LibRaw
+decodes these files too, and was not run for it. What
+[raw-data.md](raw-data.md#he-and-he) says of other decoders, and of how they
+tell these files, still cites their source.
+
+**Patents.** JPEG XS has a
 royalty-bearing patent pool. [29] **[S]** Implementing a decoder may need a
 patent license even though the copyright position is clean. That LibRaw's
 202611 snapshot decodes these files does not settle that question. raw-files
@@ -335,3 +354,6 @@ cite them; do not copy their tables or prose.
 [33] intoPIX, TicoRAW in the Nikon Z 9 (press release, 2021-12-07) —
     https://www.intopix.com/blogs/post/TicoRAW-technology-added-with-High-Efficiency-RAW-recording-of-Nikon-Z-9-flagship-mirrorless-camera
     **[P]**
+[34] ISO/IEC 21122-1:2022, "Information technology — JPEG XS low-latency
+    lightweight image coding system — Part 1: Core coding system", second
+    edition, March 2022, read December 2026 **[P]**

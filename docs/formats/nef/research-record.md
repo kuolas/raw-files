@@ -140,6 +140,16 @@ their IFDs and embedded JPEGs. What they show is tagged **[F]** in
 checked then; the [Status](README.md#status) says what has been checked
 since.
 
+## Later measurement of High Efficiency
+
+In December 2026 I worked out how HE and HE\* files store their raw data, for
+[high-efficiency.md](high-efficiency.md). The sources were the standard ISO/IEC
+21122-1:2022, sample files, and a raw converter that decodes these files, run as
+a program. [Its section 15](high-efficiency.md#15-how-it-was-measured) says what
+was done with each. No fact of that page comes from the code or the documentation
+of another decoder. What these notes had said of the storage from such sources
+was taken out first.
+
 ## Extending this documentation
 
 Follow the same rules:
