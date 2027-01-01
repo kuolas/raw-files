@@ -22,6 +22,7 @@ mean and how files are cited. Numbers in brackets point to the
 - **The Exif directory is on all 138 files.** Its size tags, PixelXDimension and
   PixelYDimension, give the size of the photo. On a small raw that is the small
   size. **[F]**
+- **The Exif directory leads to an Interoperability directory** on every file. **[F]**
 - **No file has Exif's offsets from UTC**, tags 0x9010 to 0x9012. **[F]** The
   MakerNote's TimeInfo records the time zone on
   [85 files](../cr3/makernote-and-metadata.md#8-the-records). **[F]**
