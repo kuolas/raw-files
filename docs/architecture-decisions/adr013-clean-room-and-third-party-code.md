@@ -5,9 +5,10 @@
   [ADR006](adr006-ai-assisted-contributions.md), who is accountable for
   a contribution; [ADR007](adr007-pure-rust-cross-platform.md), pure Rust
 - Date: 2026-10-20
-- Revision: 4, 2026-12-29
+- Revision: 5, 2026-12-31
 - Issue: the lists of NEF's compression #364; the published description of
-  CR3, and the standard of its container #420
+  CR3, and the standard of its container #420; measuring with a program, and the
+  expected samples of a raw image #461
 
 This record states how the project reads the licenses it meets. It is not
 legal advice.
@@ -62,9 +63,11 @@ Programs such as ExifTool and exiv2 can also be run on the same files to
 show what they read, and sample archives publish such output for the
 files they host. That output states, in the program's own words, what the
 program found in a file. Running a program, or reading what it printed,
-is not copying it. A camera's firmware and a maker's own software hold
-the formats too, but only as compiled code, and some makers' terms forbid
-taking them apart.
+is not copying it. A program that decodes a format can show more when its input
+is made for the purpose, such as a copy of a file with one bit changed. What
+changes in its output tells of that bit. A camera's firmware and a
+maker's own software hold the formats too, but only as compiled code, and some
+makers' terms forbid taking them apart.
 
 The data tables a decoder needs, such as the Huffman symbol lists of NEF's
 compression and the substitution tables of its encrypted blocks, are
@@ -115,9 +118,18 @@ We will build raw-files as a clean-room implementation.
   [ADR006](adr006-ai-assisted-contributions.md) says.
 - **No program is taken apart.** Camera firmware, a maker's software and
   any other program are never disassembled, decompiled or otherwise read
-  as compiled code to learn a format. Observing a program from outside,
-  by giving it inputs and reading its outputs, is allowed, and the method
-  is recorded in the notes so that a reader can repeat it.
+  as compiled code to learn a format. Nor do we use a fact that we know was first
+  learned that way, whoever did it. We measure it ourselves, or go without.
+- **A program may be observed from outside**, by giving it inputs and reading its
+  outputs. The inputs may be ones we make: copies of a file with bytes changed,
+  or data that we write. The notes say:
+  - what kind of program it is;
+  - what was done to its input;
+  - what was read of its output;
+  - which facts rest on such runs.
+
+  A decoder written from those facts is also compared with another program, sample
+  by sample.
 - **Permissively licensed code enters only by a recorded decision, with
   attribution.** Code under the MIT, BSD, Apache-2.0 or a like license may
   be copied into the repository when a decision recorded in an ADR, or in
@@ -127,9 +139,9 @@ We will build raw-files as a clean-room implementation.
   without that, however small. A Cargo dependency is not code copied in;
   it stays under its own license, and which licenses a dependency may
   have is [ADR002](adr002-license-mit-or-apache-2.md)'s decision.
-- **Third-party programs are run, and their output read, only as a source
-  to compare with.** ExifTool, exiv2 and like tools may be run on files,
-  and their published output for a named file may be read, to see what
+- **Third-party programs are run, and their output read, only as a source**, to
+  measure a format by or to compare with. ExifTool, exiv2 and like tools may be
+  run on files, and their published output for a named file may be read, to see what
   another reader found in that file. What they report is a source like
   documentation, recorded under the notes' tags and confirmed on the
   file's bytes where the file is available; the words they print are not
@@ -138,10 +150,20 @@ We will build raw-files as a clean-room implementation.
   it takes follow [ADR002](adr002-license-mit-or-apache-2.md) and
   [ADR007](adr007-pure-rust-cross-platform.md). A comparison is a step a
   person takes and records, not a check the suite runs.
+- **The expected samples of a raw image rest on such a comparison.** The suite
+  holds a hash of them for each file. We commit it once another program, run by
+  hand, gives the same samples. Where no program gives them as stored, a script
+  written apart from raw-files does. The tests name the program and its version,
+  or the script, and the suite runs raw-files alone.
+  - For a lossless file, the files are evidence too. An uncompressed shot of the
+    same scene shows a wrong sample.
+  - For raw data stored with loss, the file shows much less. A small mistake in
+    the arithmetic still gives a picture that looks right. So the comparison is
+    what shows that every sample is.
 - **Prose says how a source was used.** A commit message, a pull request,
   a doc page or a comment that names another project as a source says
   whether its documentation was read, its source code read to settle a
-  fact, a file confirmed the fact, or the program was run as a reader to
+  fact, a file confirmed the fact, or a program was run, to measure with or to
   compare with.
 
 Rejected:
@@ -161,9 +183,16 @@ Rejected:
 - **Running ExifTool or exiv2 in the test suite or CI as a cross-check.**
   Their licenses would allow it, but every contributor and every CI runner
   would need the tool installed, and the tables of expected values would
-  rest on another program's output rather than on the files. The samples
+  rest on another program's output rather than on the files. The sample files
   are the evidence; a comparison with another reader is extra assurance,
-  recorded where it was made.
+  recorded where it was made. Decoded samples are the exception that the decision
+  above states, since no byte of a file states them. Even there the suite runs
+  no other program.
+- **Silence about a program that we measured with.** The notes would seem to rest
+  on the files alone, which is false.
+- **A published fact that someone learned by taking a program apart**, used once
+  a file confirms it. The file would show that it is right, and not where it came
+  from.
 
 ## What this decision does not cover
 
@@ -190,6 +219,8 @@ build on this one and do not change it.
   checking the focus points of the Nikon samples, stays a recorded step in
   a commit message or the notes; it adds assurance without adding a
   dependency.
+- A fact that only such a run showed is ours to vouch for. The notes mark it, and
+  a reader who doubts it has the files and other readers to go by.
 - Every mention of another project as a source says how it was used, so
   that a reader of the public repository is not left to guess whether code
   was copied.
