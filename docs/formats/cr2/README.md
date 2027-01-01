@@ -17,8 +17,7 @@ the work. The code will be written from these pages
 
 I measured all 138 CR2 files in a copy of
 [raw.pixls.us](https://raw.pixls.us/) made on 3 November 2026. The measurement read
-the directories, the tags, the sizes and the JPEG pictures. The small picture of the
-third directory was also compared with the raw samples, as LibRaw decodes them.
+the directories, the tags, the sizes and the JPEG pictures, and decoded the raw data.
 
 | Topic | Checked against files | Where |
 |---|---|---|
@@ -27,9 +26,11 @@ third directory was also compared with the raw samples, as LibRaw decodes them.
 | The small picture that is not a JPEG | Its place and size on the 138 files. Its numbers on the 107 that LibRaw decodes | [container-and-previews.md, section 7](container-and-previews.md#7-the-small-picture) |
 | The standard metadata and where the MakerNote lies | The 138 files | [makernote-and-metadata.md](makernote-and-metadata.md) |
 | The values of Canon's MakerNote | The 138 files, by one walker | [The CR3 notes, sections 6 to 14](../cr3/makernote-and-metadata.md#6-canons-makernote-the-files-measured) |
+| How the raw data is stored | The 138 files, by a decoder written for these notes. LibRaw gives the same samples of the 107 mosaics, and places one file's two columns further left | [raw-data.md](raw-data.md) |
+| The levels and the white balance | The samples of the 107 mosaics | [raw-data.md, sections 5 to 7](raw-data.md#5-colordata) |
+| The numbers of the small raws | The 31 files, against their pictures, and 12 of them against a mosaic of the same scene | [raw-data.md, section 8](raw-data.md#8-small-raws) |
 
-How the raw data is stored is not in these notes yet.
-[open-questions.md](open-questions.md) lists what else is unknown.
+[open-questions.md](open-questions.md) lists what is unknown.
 
 ## Pages
 
@@ -37,6 +38,7 @@ How the raw data is stored is not in these notes yet.
 |---|---|
 | [container-and-previews.md](container-and-previews.md) | How a CR2 is recognized, its directories, and where its three pictures lie |
 | [makernote-and-metadata.md](makernote-and-metadata.md) | Where the metadata lies, and the sizes that Canon's MakerNote gives |
+| [raw-data.md](raw-data.md) | How the samples are stored, where the levels and the white balance are, and what a small raw holds |
 | [test-data.md](test-data.md) | The public files, their terms, and which can be sample files |
 | [security.md](security.md) | What a damaged or hostile file can claim, and what a reader has to check |
 | [licenses-and-references.md](licenses-and-references.md) | How each source was used, and the sources |
@@ -75,5 +77,8 @@ color for each pixel. A *small raw* is one that Canon calls sRAW or mRAW.
   and larger on 30 of the 31 small raws. **[F]**
 - **The small picture is not ready to show.** Most are linear, with the black level
   in them. **[F]**
+- **The raw data is a lossless JPEG**, whose samples fill the image in vertical slices. **[F]**
+- **A small raw holds luma and two color differences**, linear and with a white balance in
+  them. **[F]**
 - **The metadata is where a TIFF picture has it**: in the first directory, the Exif
   directory and Canon's MakerNote. **[F]**

@@ -67,6 +67,35 @@ smaller file of the table shows:
 | 983 | EOS 5D Mark IV | 32.33 | A small picture of the whole sensor, with gains |
 | 980 | EOS 5D Mark IV | 59.07 | Dual Pixel RAW, with five directories |
 
+### What their raw data decodes to
+
+My own [decoder](raw-data.md) gives these images. LibRaw's `unprocessed_raw`, run as a program,
+gives the same samples for each that is no small raw. **[F]**
+
+| File | Size | Components | Slices | Hash of the samples |
+|---|---|---|---|---|
+| 2102 | 1944x1296 | 3 of 15 bits, 2x1 | 4 | `a1ed0c39cd0356da` |
+| 1230 | 3516x2328 | 2 of 12 bits | 2 | `5f55c21f1b9469ad` |
+| 1018 | 3596x2360 | 2 of 12 bits | 1 | `20bfcfd03ec37915` |
+| 6457 | 3948x2622 | 2 of 12 bits | 2 | `7b75cc388ef09535` |
+| 1794 | 2376x1584 | 3 of 15 bits, 2x1 | 4 | `e5760653673ca70a` |
+| 1767 | 3744x2784 | 2 of 12 bits | 2 | `d5e2266bd0665db0` |
+| 2101 | 3944x2622 | 2 of 14 bits | 2 | `d5467de0da70ff47` |
+| 760 | 4104x3048 | 2 of 12 bits | 2 | `ee20d24464ec8952` |
+| 1793 | 3344x2178 | 3 of 15 bits, 2x2 | 8 | `875b7a2fe23ad8f8` |
+| 1357 | 4160x3124 | 2 of 12 bits | 2 | `0f169e9592e64275` |
+| 1065 | 4104x2736 | 3 of 15 bits, 2x2 | 6 | `5d9398fc3024c313` |
+| 1744 | 4352x2874 | 4 of 14 bits | 3 | `fcd2debbd036fdd6` |
+| 1277 | 5632x3710 | 2 of 12 bits | 1 | `e47b2d8a25669a60` |
+| 1758 | 5280x3528 | 2 of 14 bits | 1 | `312a47092c94f887` |
+| 983 | 6880x4544 | 4 of 14 bits | 2 | `a2e7761fff0d4b9a` |
+| 980 | 6880x4544 | 4 of 14 bits | 2 | `f62ee9b96976b2cf` |
+| 980, the second image | 6880x4544 | 4 of 14 bits | 2 | `01cd172c138c0a11` |
+
+The hash is the 64-bit FNV-1a of the samples, each as two bytes with the low one first. A
+mosaic's are in the order of the image. A small raw's are the luma, then the blue and then the
+red differences, each plane in rows. The tests of the other formats compute the same one.
+
 **File 980 is large, and is a sample like the others.** It is the one public file with a
 second raw image, and the samples of other formats have larger files. A built file is to
 stand beside it, for what 980 cannot show, such as a fifth directory without the two
