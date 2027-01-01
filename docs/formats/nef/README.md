@@ -34,6 +34,7 @@ is tagged **[F]**.
 | The directories a file holds | Counted on the same kinds of file | [makernote-and-metadata.md, section 12](makernote-and-metadata.md#12-the-directories-a-file-holds) |
 | The XMP packet and the IPTC block | Counted on the NEF and NRW files of raw.pixls.us and on my own. Each property and dataset of IPTC Core is marked as observed on files or documented only. The tests check each sample's packet: its property count, its namespaces, its rating and its IPTC Core values. No committed or downloaded sample holds an IPTC block or an IPTC Core value, so the tests check those on files built in the tests | [The XMP and IPTC notes](../xmp-and-iptc.md), which give the counts; where the packet lies: [makernote-and-metadata.md, section 12.5](makernote-and-metadata.md#125-what-the-view-leaves-out) |
 | The raw data | Counted on the 289 NEF and NRW files of raw.pixls.us: the raw IFD's tags, the size and first bytes of the raw data, and the MakerNote's compression, size and black level tags. The 16 files of 14-bit samples in 16-bit words, the 33 of packed samples, the 192 of Huffman data and the 16 of compact cameras were decoded, and compared with LibRaw's output. The two small raws were decoded, and compared with a script's output | [raw-data.md](raw-data.md#how-to-read-this-page) |
+| High Efficiency raw data | The header and the lengths on the 28 public files, and the header on 14,173 files of my own Z 9. The coded values of 27 public files and nine of my own were decoded. The steps after them were measured on streams I wrote, by running a raw converter as a program. raw-files does not decode this data yet, so no test checks it | [high-efficiency.md](high-efficiency.md#1-how-to-read-this-page); the files: [test-data.md, section 2.5](test-data.md#25-the-high-efficiency-files) |
 | The encrypted blocks and their decryption, LensData and ShotInfo: the lens's identifier and firmware, the roll, pitch and yaw, and a Z body's menu block with its diffraction compensation | Measured on the NEF and NRW files of raw.pixls.us and on my own, and Nikon's first key table also on the first bytes of Nikon JPEG files of Wikimedia Commons: each file's key, Nikon's two key tables, where each record starts to be encrypted, and each field's check; the menu block on the four pairs of body and firmware that files single out. The tests check each value on the CI set. The white balance levels are checked against 0x000C, and on the bodies without it against their files' own pictures. | [makernote-and-metadata.md, sections 4 to 7](makernote-and-metadata.md#4-encrypted-blocks), and [section 12.4](makernote-and-metadata.md#124-the-encrypted-records) for what the files give; the tables: [key-tables.md](key-tables.md) |
 | The lens by name: the lens's maker and name, and its text to show | Each row of the table of lenses on files of my own, each lens stated by me, and its maker's page; the text built from the range compared with the model a Nikon body records, on the NEF and NRW files of raw.pixls.us and on my own. The tests check each sample's maker, name and text to show, and the table against the notes | [lens-names.md](../lens-names.md), which gives the rows, the identifiers with no name and the counts |
 | Nikon's menu settings by name | Each setting matched to a Nikon guide's item; each value counted on the NEF and NRW files of raw.pixls.us and, as counts only, on my own, and marked observed or documented only. The tests check each sample's list, by its length and three of its settings, and the code's tables against the settings page and the roles page | [menu-settings.md](menu-settings.md), which gives the settings, the values and the counts |
@@ -58,7 +59,8 @@ done and what it could not reach.
 | [button-roles.md](button-roles.md) | The roles of Nikon's buttons: each code of the documented lists of 0x004E and the menu blocks, its role in the words of Nikon's guides, and the files that hold it (full metadata) |
 | [key-tables.md](key-tables.md) | Nikon's two key tables for the encrypted records, the procedure that measured them, and every entry with its count of files (full metadata) |
 | [autofocus-points.md](autofocus-points.md) | The procedure by which a body's autofocus points are measured, and the record of each body measured, the D600 first (focus points) |
-| [raw-data.md](raw-data.md) | How the sensor data is stored: Huffman compression, packed layouts, small raws, HE/HE\* (raw sensor data) |
+| [raw-data.md](raw-data.md) | How the sensor data is stored: Huffman compression, packed layouts, small raws, and how HE/HE\* is told (raw sensor data) |
+| [high-efficiency.md](high-efficiency.md) | How HE and HE\* files store their raw data, from the stream to the 14-bit samples (raw sensor data) |
 | [security.md](security.md) | Past vulnerabilities in NEF parsers and the checklist that follows from them |
 | [licenses-and-references.md](licenses-and-references.md) | Standards, existing implementations and their licenses, and what raw-files may reuse |
 | [test-data.md](test-data.md) | Where sample files come from, which may be committed, and which bodies to cover |
@@ -84,6 +86,9 @@ Claims carry a tag:
   taken from a single unconfirmed report, or a recommendation. Treat it
   as a hypothesis to test on sample files.
 - **[F]**: measured on a named sample file.
+
+[high-efficiency.md](high-efficiency.md#1-how-to-read-this-page) adds a tag of
+its own, **[M]**, for what was measured by running a program.
 
 Where a sample contradicts a source, the pages follow the sample and
 record the disagreement.
@@ -128,7 +133,8 @@ lists them with their SHA-256.
   covered by a patent pool; whether it applies to HE is a legal question.
   LibRaw decodes HE files since its 202611 snapshot, but in no numbered
   release. raw-files should detect them and refuse them
-  [P/S].
+  [P/S]. How the data is stored is in
+  [high-efficiency.md](high-efficiency.md).
 - **No mature NEF implementation is copied into raw-files.** They are GPL,
   LGPL, CDDL or under dcraw's own terms, and the clean-room rule takes no
   code from any of them, whatever their license allows. Small permissively
@@ -160,7 +166,8 @@ lists them with their SHA-256.
   - [makernote-and-metadata.md](makernote-and-metadata.md), the focus
     point section, with what the samples cover and what they do not.
 - **Raw sensor data:**
-  - [raw-data.md](raw-data.md).
+  - [raw-data.md](raw-data.md), and [high-efficiency.md](high-efficiency.md)
+    for HE and HE\*.
   - [makernote-and-metadata.md](makernote-and-metadata.md), for black level,
     white balance and decryption.
   - [open-questions.md](open-questions.md), for the decisions still open.
