@@ -25,8 +25,8 @@
 //!   file whose pixels are the picture.
 //! - `raw_decoder` decodes the raw data of a file on TIFF, when a caller
 //!   asks for it, by the layout the maker's own table gives (`nef`'s and
-//!   `arw`'s `raw_layout`). `raw_source` is what the handle asks for it, or for
-//!   a CR3's, which is refused.
+//!   `arw`'s `raw_layout`). A CR2's is refused, and so is a CR3's, which is in no
+//!   directory. `raw_source` is what the handle asks for either.
 //! - `preview_finder` finds the previews and `standard_tags` reads the
 //!   standard tags, for the formats on TIFF, for the TIFF structure in a
 //!   JPEG file's Exif segment and for those in the boxes of a CR3.

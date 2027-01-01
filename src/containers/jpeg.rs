@@ -88,14 +88,17 @@ const PHOTOSHOP_ID: &[u8] = b"Photoshop 3.0\0";
 /// (CIPA DC-007 5.2.1 and Figure 4, pp. 10 to 11).
 const MPF_ID: &[u8] = b"MPF\0";
 
-/// The frame header of a JPEG stream: the size of the image and how it is
-/// coded.
+/// The frame header of a JPEG stream: the size of the image, the bits of a sample
+/// and how it is coded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Frame {
     /// The width of the image in pixels; never 0.
     pub width: u16,
     /// The height of the image in pixels; never 0.
     pub height: u16,
+    /// The bits of a sample, as the header gives them: 8 in a picture, and more in most
+    /// raw data. Nothing checks the number here.
+    pub precision: u8,
     /// The code of the frame header's marker, from `C0` to `CF`, which says
     /// how the image is coded: `C0` for a baseline JPEG, `C2` for a
     /// progressive one, `C3` for a lossless one, and so on. See
@@ -361,11 +364,11 @@ fn frame_size<R: Read + Seek>(src: &mut Source<R>, segment: &Segment) -> Result<
     if within(at, size_len, segment.payload.end).is_none() {
         return Ok(None);
     }
-    // The sample precision, 1 byte, which sizing does not need, then the
-    // height and the width.
+    // The sample precision, 1 byte, then the height and the width.
     let (Some(height_at), Some(width_at)) = (at.checked_add(1), at.checked_add(3)) else {
         return Ok(None);
     };
+    let precision = src.u8_at(at)?;
     let height = src.u16_at(height_at, ByteOrder::Big)?;
     let width = src.u16_at(width_at, ByteOrder::Big)?;
     // A height of 0 is legal JPEG, meaning that a DNL segment after the
@@ -377,6 +380,7 @@ fn frame_size<R: Read + Seek>(src: &mut Source<R>, segment: &Segment) -> Result<
     Ok(Some(Frame {
         width,
         height,
+        precision,
         marker: segment.marker,
     }))
 }

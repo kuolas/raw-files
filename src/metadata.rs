@@ -344,7 +344,7 @@ impl Metadata {
     /// - when the packet is longer than the cap on one value
     ///   ([`Limits::max_value_bytes`](crate::Limits::max_value_bytes));
     /// - when it does not parse, as [`Xmp::from_bytes`] would refuse it. A
-    ///   NEF's, ARW's, DNG's or TIFF's stays reachable as the bytes of IFD0's
+    ///   NEF's, ARW's, DNG's, CR2's or TIFF's stays reachable as the bytes of IFD0's
     ///   0x02BC, from [`CameraFile::entries`](crate::CameraFile::entries). A
     ///   JPEG's is not reachable through raw-files: its segments are not
     ///   entries. A CR3's is, with
@@ -676,7 +676,8 @@ impl Metadata {
     /// - **The DSLR-A100**, whose file has no such directory.
     ///
     /// A CR3 has no such directory. Its raw size is the one that the box of its
-    /// full-size raw image gives.
+    /// full-size raw image gives. A CR2 has one, and most of them do not write the size
+    /// there. Its raw size is the one that Canon's MakerNote gives, in its SensorInfo.
     ///
     /// Of a DNG, it is the first directory that says it holds the raw data at
     /// its full size and gives its width and height, whatever the size of the
@@ -686,7 +687,9 @@ impl Metadata {
     ///
     /// `None` for a JPEG file or a TIFF picture, which holds no raw data; for a CR3
     /// that gives no size of its raw image, or one that does not hold the whole
-    /// picture, or that has no [image size](Self::image_size); and for any other raw file none of whose directories describes
+    /// picture, or that has no [image size](Self::image_size); for a CR2 whose header
+    /// leads to no directory of raw data, or whose MakerNote does not give the size; and
+    /// for any other raw file none of whose directories describes
     /// raw data and gives its width and height. A directory marked as a reduced copy
     /// of another does not count. Nor does the small copy in a Coolpix E5700's
     /// file, which is not marked.
@@ -699,8 +702,8 @@ impl Metadata {
     /// applied.
     ///
     /// It is the default crop the file records, when that lies inside the
-    /// raw data: DNG's DefaultCropSize, which Sony writes, or Nikon's crop
-    /// area. Otherwise it is the [raw size](Self::raw_size), which then
+    /// raw data: DNG's DefaultCropSize, which Sony writes, Nikon's crop
+    /// area, or in a CR2 the picture's borders in Canon's SensorInfo. Otherwise it is the [raw size](Self::raw_size), which then
     /// includes the border pixels: older Nikon bodies, before the D850,
     /// record no crop, and on the raw.pixls.us samples their stored raw is
     /// up to 64 pixels wider and 24 taller than the camera's own full-size

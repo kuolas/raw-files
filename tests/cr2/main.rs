@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The CR2 reader from outside the crate, on small files built in code: how a CR2 is
-//! told from other files on TIFF, and which previews, entries and metadata it gives.
+//! told from other files on TIFF, which previews, entries and metadata it gives, and
+//! where its raw data is found.
 
 #[path = "../support/mod.rs"]
 mod support;
 
-use raw_files::{CameraFile, Directory, ErrorKind, Format, Orientation, PreviewFormat, Size};
+use raw_files::{
+    CameraFile, Directory, ErrorKind, Format, Limits, Options, Orientation, PreviewFormat,
+    RawCompression, Size,
+};
+use support::canon::{sensor_info, with};
 use support::cr2::{
-    BITS_PER_SAMPLE, COMPRESSION, Cr2File, JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH,
-    MAKE, MAKER_NOTE, MARK, ORIENTATION, PADDING, PICTURE_SIZE, SMALL_SIZE, STRIP_BYTE_COUNTS,
-    STRIP_OFFSETS, THUMBNAIL_SIZE, cr2, cr2_with,
+    BITS, BITS_PER_SAMPLE, BORDERS, COMPRESSION, Cr2File, JPEG_INTERCHANGE_FORMAT,
+    JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE, MAKER_NOTE, MARK, ORIENTATION, PADDING, PATTERN,
+    PHOTO_SIZE, PICTURE_SIZE, RAW_MARK, RAW_SIZE, SMALL_SIZE, STRIP_BYTE_COUNTS, STRIP_OFFSETS,
+    THUMBNAIL_SIZE, cr2, cr2_with, stream,
 };
 use support::jpeg_builder::JpegBuilder;
 use support::jpeg_stub::stub;
@@ -269,4 +275,218 @@ fn a_makernote_that_cannot_be_read_costs_itself_alone() {
         panic!("one directory is left out");
     };
     assert_eq!(skipped.tag(), Some(MAKER_NOTE));
+}
+
+#[test]
+fn a_cr2_lists_the_raw_data_that_its_header_leads_to() {
+    let opened = opened(&cr2());
+    let [frame] = opened.raw_frames() else {
+        panic!("one raw frame");
+    };
+    assert_eq!(frame.size(), size_of(RAW_SIZE));
+    assert_eq!(frame.directory(), Some(Directory::Ifd(3)));
+    let metadata = opened.metadata();
+    assert_eq!(metadata.raw_size(), Some(size_of(RAW_SIZE)));
+    assert_eq!(metadata.image_size(), Some(size_of(PHOTO_SIZE)));
+    let settings = metadata.camera_settings();
+    assert_eq!(settings.raw_bit_depth(), Some(u32::from(BITS)));
+    assert_eq!(settings.raw_compression(), Some(RawCompression::Lossless));
+    for error in [
+        opened.read_raw_image().unwrap_err(),
+        opened.read_raw_frame(frame).unwrap_err(),
+    ] {
+        assert_eq!(error.kind(), ErrorKind::Unsupported);
+        let text = error.to_string();
+        assert!(
+            text.contains("a CR2's, compressed as lossless JPEG"),
+            "{text}"
+        );
+    }
+}
+
+/// Checks that `file` opens with its previews, and gives no raw frame and nothing that
+/// only raw data has. Reading the raw data says why.
+fn has_no_raw_data(file: &Cr2File, previews: usize, what: &str) {
+    let opened = opened(file);
+    assert_eq!(opened.format(), Format::Cr2, "{what}");
+    assert_eq!(opened.previews().len(), previews, "{what}");
+    assert!(opened.raw_frames().is_empty(), "{what}");
+    let metadata = opened.metadata();
+    assert_eq!(metadata.raw_size(), None, "{what}");
+    assert_eq!(metadata.image_size(), None, "{what}");
+    assert_eq!(metadata.camera_settings().raw_bit_depth(), None, "{what}");
+    assert_eq!(metadata.camera_settings().raw_compression(), None, "{what}");
+    let error = opened.read_raw_image().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Malformed, "{what}");
+    assert!(
+        error.to_string().contains("the CR2's header"),
+        "{what}: {error}"
+    );
+}
+
+#[test]
+fn a_header_that_leads_to_no_raw_directory_gives_no_raw_data() {
+    for count in 1..4 {
+        let mut file = cr2();
+        file.end_chain_after(count);
+        has_no_raw_data(&file, count.min(2), &format!("a chain of {count}"));
+    }
+    // The header leads to another directory: two of the chain, and one beside it.
+    let mut file = cr2();
+    for other in [file.chain[0], file.chain[2], file.exif] {
+        file.tiff.after_header(&MARK, Some(other));
+        has_no_raw_data(&file, 2, "another directory");
+    }
+    // It leads past the end of the file, or to the middle of the raw directory.
+    let at = u32::try_from(cr2().build().ifd_offset(file.chain[3])).unwrap();
+    for offset in [0, at + 2, u32::MAX] {
+        let mark = [&MARK[..], &offset.to_le_bytes()].concat();
+        file.tiff.after_header(&mark, None);
+        has_no_raw_data(&file, 2, &format!("offset {offset}"));
+    }
+}
+
+#[test]
+fn a_raw_directory_outside_the_chain_is_not_taken() {
+    // One with both tags, where only the Exif tag leads.
+    let mut file = cr2();
+    let exif = file.exif;
+    file.tiff
+        .long(exif, RAW_MARK, &[1])
+        .long(exif, PATTERN, &[1])
+        .after_header(&MARK, Some(exif));
+    has_no_raw_data(&file, 2, "the Exif directory");
+}
+
+#[test]
+fn a_raw_directory_without_one_of_its_two_tags_is_not_taken() {
+    for tag in [RAW_MARK, PATTERN] {
+        let mut file = cr2();
+        let raw = file.chain[3];
+        file.tiff.remove(raw, tag);
+        has_no_raw_data(&file, 2, &format!("without {tag:04X}"));
+    }
+}
+
+#[test]
+fn a_cr2_without_a_sound_sensor_info_gives_no_raw_data() {
+    let sound = sensor_info(RAW_SIZE, BORDERS);
+    let mut file = cr2();
+    has_no_raw_data(file.sensor_info(None), 2, "none");
+    has_no_raw_data(
+        file.sensor_info(Some(&with(sound.clone(), &[(1, 0)]))),
+        2,
+        "no width",
+    );
+    has_no_raw_data(
+        file.sensor_info(Some(&with(sound, &[(0, 2)]))),
+        2,
+        "another length",
+    );
+    // The size that Exif gives does not stand in.
+    let exif = file.exif;
+    file.sensor_info(Some(&sensor_info(RAW_SIZE, BORDERS)));
+    file.tiff.remove(exif, MAKER_NOTE);
+    has_no_raw_data(&file, 2, "no MakerNote");
+}
+
+#[test]
+fn a_makernote_that_a_cap_left_out_says_so_of_the_raw_data() {
+    let mut file = cr2();
+    for tag in 0x5000..0x5020 {
+        file.tiff.short(file.makernote, tag, &[0]);
+    }
+    let bytes = file.bytes();
+    let kind = |cap| {
+        let limits = Limits::default().with_max_ifd_entries(cap);
+        let opened = Options::new()
+            .with_limits(limits)
+            .from_bytes(&bytes)
+            .unwrap();
+        assert_eq!(opened.previews().len(), 2);
+        opened.read_raw_image().unwrap_err().kind()
+    };
+    assert_eq!(kind(30), ErrorKind::LimitExceeded);
+    // Under a cap that the MakerNote keeps, its raw data is refused by its layout.
+    assert_eq!(kind(60), ErrorKind::Unsupported);
+}
+
+#[test]
+fn a_cap_on_a_directory_that_raw_data_does_not_need_is_not_blamed() {
+    // The header leads nowhere, and a cap leaves the Interoperability directory out.
+    let mut file = cr2();
+    file.tiff.after_header(&[&MARK[..], &[0; 4]].concat(), None);
+    for tag in 0x5000..0x5020 {
+        file.tiff.short(file.interop, tag, &[0]);
+    }
+    let limits = Limits::default().with_max_ifd_entries(30);
+    let bytes = file.bytes();
+    let opened = Options::new()
+        .with_limits(limits)
+        .from_bytes(&bytes)
+        .unwrap();
+    let [skipped] = opened.entries().skipped_directories() else {
+        panic!("one directory is left out");
+    };
+    assert_eq!(skipped.kind(), ErrorKind::LimitExceeded);
+    let error = opened.read_raw_image().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Malformed, "{error}");
+}
+
+#[test]
+fn borders_outside_the_raw_data_leave_the_image_its_size() {
+    let mut file = cr2();
+    file.sensor_info(Some(&sensor_info(RAW_SIZE, [4, 2, 24, 13])));
+    let opened = opened(&file);
+    assert_eq!(opened.metadata().raw_size(), Some(size_of(RAW_SIZE)));
+    assert_eq!(opened.metadata().image_size(), Some(size_of(RAW_SIZE)));
+}
+
+#[test]
+fn raw_data_that_is_no_lossless_jpeg_has_no_depth_and_no_compression() {
+    let of = |bytes: Vec<u8>| {
+        let mut file = cr2();
+        let (raw, blob) = (file.chain[3], file.tiff.blob(&bytes));
+        file.tiff
+            .remove(raw, STRIP_OFFSETS)
+            .long_blob(raw, STRIP_OFFSETS, blob)
+            .remove(raw, STRIP_BYTE_COUNTS)
+            .long_blob_len(raw, STRIP_BYTE_COUNTS, blob);
+        let opened = opened(&file);
+        // The directory and the size are sound, so the frame is listed.
+        assert_eq!(opened.raw_frames().len(), 1);
+        assert_eq!(opened.previews().len(), 2);
+        let settings = opened.metadata().camera_settings();
+        (settings.raw_bit_depth(), settings.raw_compression())
+    };
+    // The standard allows 2 to 16 bits.
+    for bits in [0, 1, 2, 12, 15, 16, 17, 255] {
+        let mut bytes = stream(RAW_SIZE, BITS);
+        let header = bytes.windows(2).position(|at| at == [0xFF, 0xC3]).unwrap();
+        assert_eq!(bytes[header + 4], BITS);
+        bytes[header + 4] = bits;
+        let sound = (2..=16).contains(&bits);
+        let compression = sound.then_some(RawCompression::Lossless);
+        assert_eq!(
+            of(bytes),
+            (sound.then_some(bits.into()), compression),
+            "{bits}"
+        );
+    }
+    assert_eq!(of(stub((640, 480))), (None, None));
+    assert_eq!(of(vec![0; 64]), (None, None));
+}
+
+#[test]
+fn a_directory_after_the_raw_one_is_listed_and_changes_nothing() {
+    let first = opened(&cr2());
+    for size in [None, Some(RAW_SIZE), Some((400, 300))] {
+        let mut file = cr2();
+        file.second_raw(size);
+        let opened = opened(&file);
+        assert!(opened.entries().directories().contains(&Directory::Ifd(4)));
+        assert_eq!(opened.raw_frames(), first.raw_frames(), "{size:?}");
+        assert_eq!(opened.metadata(), first.metadata(), "{size:?}");
+        assert_eq!(opened.previews().len(), 2, "{size:?}");
+    }
 }

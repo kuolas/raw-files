@@ -12,7 +12,7 @@
 //! - Each maker's table tells how the data is laid out, by the directory's
 //!   tags and the size of the data: [`nef::raw_layout`] and
 //!   [`arw::raw_layout`]. A DNG's is told by its specification
-//!   ([`dng::raw_layout`]). A table gives a [`Layout`], one for each row of the
+//!   ([`dng::raw_layout`]). A CR2 has one layout for now, which is not decoded. A table gives a [`Layout`], one for each row of the
 //!   format notes, whether or not the crate decodes it.
 //! - [`RawDirectories::read`] matches on the layout once. Each layout the
 //!   crate decodes has an arm of its own, which calls its decoder:
@@ -75,7 +75,7 @@ use super::makernote::nikon::cipher::Key;
 use super::makernote::nikon::compression_block::CompressionBlock;
 use super::makernote::{Cipher, nikon, sony};
 use super::{arw, dng, nef, standard_tags};
-use crate::containers::tiff::tags::SUB_IFDS;
+use crate::containers::tiff::tags::{EXIF_IFD, MAKER_NOTE, SUB_IFDS};
 use crate::containers::tiff::{Held, Ifd, Link, Tree};
 use crate::entries::{Entries, Lookup};
 use crate::error::{Error, ErrorKind, Result};
@@ -130,11 +130,12 @@ const DSLR_A100: &str = "DSLR-A100";
 /// standard tags chose it.
 #[derive(Clone, Debug)]
 pub(super) struct RawDirectory {
-    /// How the walk reached it: IFD0 itself, or a SubIFD.
+    /// How the walk reached it: IFD0 itself, a SubIFD, or in a CR2 the chain.
     pub(super) link: Link,
     /// The directory, whose entries say how the data is stored.
     pub(super) ifd: Ifd,
-    /// Its ImageWidth and ImageLength.
+    /// Its ImageWidth and ImageLength. In a CR2 it is the raw size too, since most of
+    /// those files have neither tag.
     pub(super) stored: Size,
     /// The raw size: neither side is zero. It is `stored`, unless the maker
     /// records the size of the raw data apart.
@@ -340,6 +341,12 @@ enum Missing {
         /// Where that directory is, or IFD0 when that is not known.
         offset: u64,
     },
+    /// It is a CR2 whose header leads to no directory of raw data, or whose MakerNote
+    /// does not give the size of the data.
+    Cr2 {
+        /// Where IFD0 is.
+        offset: u64,
+    },
 }
 
 /// What the handle of a raw file keeps to read its raw data later: the
@@ -388,6 +395,22 @@ impl RawDirectories {
         let missing = if matches!(maker, Maker::Sony { .. }) && model.as_deref() == Some(DSLR_A100)
         {
             Missing::DslrA100
+        } else if matches!(maker, Maker::Canon) {
+            // Its raw directory is in the chain, and its raw size in the MakerNote, which
+            // the Exif directory leads to. A cap that left out one of them says why.
+            let hides = |tag| matches!(tag, None | Some(EXIF_IFD | MAKER_NOTE));
+            let mut skipped = entries.skipped_directories().iter();
+            let skipped = skipped
+                .find(|skipped| skipped.kind() == ErrorKind::LimitExceeded && hides(skipped.tag()));
+            match skipped {
+                Some(skipped) => Missing::Unreadable {
+                    kind: skipped.kind(),
+                    offset: skipped.offset().unwrap_or(tree.ifd0().offset()),
+                },
+                None => Missing::Cr2 {
+                    offset: tree.ifd0().offset(),
+                },
+            }
         } else {
             // Raw data is described in a SubIFD, so the first one that
             // could not be read says why.
@@ -653,11 +676,16 @@ impl Missing {
                 kind: ErrorKind::LimitExceeded,
                 offset,
             } => Error::limit(
-                "a limit stopped the reading of the file before its raw data's directory",
+                "a limit stopped the reading of the file before all that describes its raw data",
                 offset,
             ),
             Self::Unreadable { offset, .. } => Error::malformed(
                 "no directory of the raw file describes raw data of a width and a height",
+                offset,
+            ),
+            Self::Cr2 { offset } => Error::malformed(
+                "the CR2's header leads to no directory of raw data, or its MakerNote gives \
+                 no size of the data",
                 offset,
             ),
         }

@@ -43,7 +43,8 @@
 //! - [`settings`]: how the camera was set;
 //! - [`processing`]: how the camera processed the picture;
 //! - [`state`]: the state the camera was in;
-//! - [`aspect`]: the camera's aspect ratio.
+//! - [`aspect`]: the camera's aspect ratio;
+//! - [`sensor_info`]: the size of a CR2's raw data, and where the picture lies in it.
 //!
 //! [`MakerNote::lookup`]: super::Reader::lookup
 //! [`MakerNote::add_entries`]: super::Reader::add_entries
@@ -54,6 +55,7 @@ mod focus;
 mod lens;
 mod processing;
 mod record;
+mod sensor_info;
 mod settings;
 mod state;
 #[cfg(test)]
@@ -147,6 +149,10 @@ const PROCESSING_INFO: u16 = 0x00A0;
 /// The Canon MakerNote tag that records the color space (ColorSpace): one SHORT.
 const COLOR_SPACE: u16 = 0x00B4;
 
+/// The Canon MakerNote tag of the record of the sensor (SensorInfo): 17 SHORTs. It has the
+/// size of the raw data, and the borders of the picture in it.
+const SENSOR_INFO: u16 = 0x00E0;
+
 /// The Canon MakerNote tag of the styles that the photographer's three Picture Styles
 /// were made from (PictureStyleUserDef): three SHORTs, with no length in front.
 const USER_PICTURE_STYLES: u16 = 0x4008;
@@ -207,6 +213,7 @@ mod rules {
     pub(super) const ASPECT_INFO: Rule<[u32; 5]> = Rule::new(super::ASPECT_INFO, LONG);
     pub(super) const PROCESSING_INFO: Rule<Vec<u32>> = Rule::new(super::PROCESSING_INFO, SHORT);
     pub(super) const COLOR_SPACE: Held<[u32; 1]> = Held::new(super::COLOR_SPACE, SHORT);
+    pub(super) const SENSOR_INFO: Rule<Vec<u32>> = Rule::new(super::SENSOR_INFO, SHORT);
     pub(super) const USER_PICTURE_STYLES: Rule<[u32; 3]> =
         Rule::new(super::USER_PICTURE_STYLES, SHORT);
     pub(super) const AF_MICRO_ADJ: Rule<Vec<u32>> = Rule::new(super::AF_MICRO_ADJ, LONG);

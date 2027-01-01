@@ -33,7 +33,8 @@ use crate::raw_image::RawImage;
 /// ARW and Adobe's DNG, and the JPEG and TIFF pictures cameras write beside
 /// them or instead of them. Of a Canon CR3 it gives the previews, the metadata of
 /// the standard tags, the lens's identifier, the camera's settings and its state, the
-/// entries and the [boxes](Self::boxes).
+/// entries and the [boxes](Self::boxes). Of a Canon CR2 it gives the previews, the metadata
+/// of the standard tags and the entries.
 /// [`format`](Self::format) says which a file is, and [`Format::is_raw`] whether it holds raw data. A JPEG file is one of
 /// its own previews, its whole byte range. A preview may also be pixels,
 /// as the file stores them: a TIFF picture's picture, or the small
@@ -301,7 +302,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// small thumbnail most NEF files and many DNG files keep as pixels
     /// ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)). A DNG may hold
     /// none, and [`Format::Dng`] says which of its images are none. A CR3 has
-    /// three, or none when its pictures are HEVC. A TIFF
+    /// three, or none when its pictures are HEVC. A CR2 has two, or three where a large
+    /// thumbnail lies behind its JPEG picture. A TIFF
     /// picture's are its picture and its thumbnail, each when the file
     /// stores it as one run of uncompressed 8-bit RGB pixels, and the JPEGs
     /// it holds, such as the preview in a Nikon MakerNote. A JPEG file's
@@ -692,7 +694,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// The raw data of a Canon CR3 is not decoded, whatever the camera. The error
     /// names its compression, CRX, and says whether it is lossless or lossy where
     /// [`CameraSettings::raw_compression`](crate::CameraSettings::raw_compression)
-    /// does.
+    /// does. Nor is that of a Canon CR2 decoded yet.
     ///
     /// This version decodes these layouts:
     ///
@@ -903,13 +905,15 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - A CR3 has one, its full-size raw image, which no directory describes. The
     ///   smaller copy beside it is no raw frame. The second image of a Dual Pixel RAW
     ///   file is not listed, since what it holds is not known.
+    /// - A CR2 has one, in the directory that its header leads to. The second image of a
+    ///   Dual Pixel RAW file is not listed yet.
     ///
     /// The first is the one [`read_raw_image`](Self::read_raw_image) decodes,
     /// and [`Metadata::raw_size`] is its size.
     ///
     /// Listing a raw frame reads nothing from the file, and does not promise
     /// that this version decodes it. The list is also empty for a raw file
-    /// whose raw data no sound directory describes, and for a CR3 with no
+    /// whose raw data no sound directory describes, and for a CR3 or a CR2 with no
     /// [`Metadata::raw_size`]. [`Format::is_raw`] tells such a file from a picture.
     /// [`read_raw_image`](Self::read_raw_image) gives the error that says why, but
     /// for a CR3, whose raw data is refused by its compression in any case.

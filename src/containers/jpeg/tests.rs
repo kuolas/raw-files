@@ -18,6 +18,7 @@ fn baseline(width: u16, height: u16) -> Option<Frame> {
     Some(Frame {
         width,
         height,
+        precision: 8,
         marker: 0xC0,
     })
 }
@@ -1098,10 +1099,26 @@ fn a_lossless_frame_is_kept_as_found() {
         Frame {
             width: 512,
             height: 256,
+            precision: 8,
             marker: 0xC3
         }
     );
     assert!(frame.is_lossless());
+}
+
+#[test]
+fn the_precision_is_the_one_the_frame_header_gives() {
+    // A number no process allows is given all the same.
+    for precision in [0, 2, 12, 16, 255] {
+        let mut payload = frame_payload(100, 50);
+        payload[0] = precision;
+        let mut builder = JpegBuilder::new();
+        builder.segment(0xC3, &payload);
+        let bytes = builder.build().bytes;
+        let frame = probe_in(&bytes, 0, bytes.len() as u64).unwrap().unwrap();
+        assert_eq!((frame.width, frame.height), (100, 50));
+        assert_eq!(frame.precision, precision);
+    }
 }
 
 #[test]
@@ -1115,6 +1132,7 @@ fn only_the_first_frame_header_is_looked_at() {
         Some(Frame {
             width: 100,
             height: 50,
+            precision: 8,
             marker: 0xC2
         })
     );
