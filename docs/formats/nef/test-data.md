@@ -518,8 +518,8 @@ section says where the two files of a shot differ.
 
 These are all the HE and HE\* files of raw.pixls.us, read for
 [high-efficiency.md](high-efficiency.md). 14 are HE and 14 are HE\*. "Strip" is
-the length of the raw data in bytes. **[F]** The hashes of their samples are not
-here: raw-files does not decode them yet.
+the length of the raw data in bytes. **[F]** The hashes of their samples are in
+the second table.
 
 | File | Body | Mode | Raw size | Strip | SHA-256 of the file |
 |---|---|---|---|---|---|
@@ -552,8 +552,44 @@ here: raw-files does not decode them yet.
 | 7814 | Z6III | HE\* | 4000 × 2672 | 6,679,552 | `1c7be7b9081fcbd8bb75b28a8432531fae4dc56acda6b7f41a32625fb2555600` |
 | 7815 | Z6III | HE\* | 6064 × 4040 | 15,311,360 | `10eea35531eb5427c171ab5158d064b79844a9fe039f8ca971b20c4f3be36cfd` |
 
-The coded values were decoded on all of them but 6886, whose header and lengths
-alone were read. Files 7737 and 7742 were copied to carry the streams I wrote,
+The next table has the SHA-256 of each file's samples. They are 16-bit words, the
+least significant byte first, over the whole raw size, in rows from the top.
+LibRaw gives these samples, run as a program in its development version of 31
+December 2026 (commit 237a617d). **[S]** raw-files gives the same. **[F]**
+
+| File | SHA-256 of the samples |
+|---|---|
+| 5147 | `4fe6c59e56b3b9b148d6a06e3542b19be78b14e82e6df9ce7eef62ca4a97abfa` |
+| 5148 | `d6540f56eed3c5ea46425be9823591289e6461aeb0f8824a2c9342182c768206` |
+| 6616 | `a273a25f3b3f99be4c4ded39a8c8646464b92d29e98ceffcb47a4e0dd7b46ae1` |
+| 6618 | `e4c31118fad3aa09ecf221fdaf1e9e3cb5c9a58e9a6859b902af8ac704bc8ab4` |
+| 6886 | `27a14dec4a9003383e0fd54d3d782b56f64281b493632b199cf552cbc37b3316` |
+| 6887 | `e42a53f4278285e97525d32f806cf2d273608c59fc0d5114b6bf5cf3e1b17764` |
+| 7735 | `1d642854161456fe4c927328bfa60d378403b7ae97282d0a18538be37464c844` |
+| 7736 | `703c7c15f366a52b419319cf7ee1744aacbc6484ba8a4ecaae041b748e333994` |
+| 7737 | `090d6e66ca9b65997120b129492f07fd977b2948e6a8d501c79e89c1dd43c0a2` |
+| 7738 | `cc8439d8ac026c9f4e085a40e1b364bb82690bd91ed4d4ec924bb3979073a6e5` |
+| 7740 | `9014140fd54c00c7fa2a5ef8c6309d16694995849f1b11c298da2adb87d5a1ad` |
+| 7741 | `a16e52433efac5c942a09e7d098c099f84a6087197448531d30aba28ea75dbdb` |
+| 7742 | `d59e7ea4250ff32d1152265126e5ed22987d3e71e3b2d4f1ceca87dada5fee0b` |
+| 7743 | `2e0248af6a801d2586d0089b69836dd00b8059dae01d75c41ae5e4e37f4a6804` |
+| 7763 | `9c73b6e0be35e9d0951470e35ec3962f7ccd6627d3fba301ea32ca80ef5430f7` |
+| 7764 | `046f78f95763f43cb9888a40cf2bb2d50c29b8268ca82f000a30516f5da6d846` |
+| 7766 | `e055639a8e37af49ddf7b80cb8b390903857b43ced770d47ffa9853515c779c9` |
+| 7767 | `da094caa3aca1da0920e4134a76f761445423090bcc9a965f8fb9032a077a56f` |
+| 7769 | `486fb80e85b62b2efa274ca0cd871e66e9245015b53774515fd67810f7909ec3` |
+| 7770 | `9f3552b1748d50ecef3b0b9c8add56aba8c9318734ac5ceccf1bbd069bd0a700` |
+| 7808 | `0ad89618eb9d7de52383ce5d9be58cb7c10671cbea604343c662db5fc23a4cb4` |
+| 7809 | `6c56878b48e6d0c481bd7fb9a4f14efc3a3bc65a1a0f0a14bf0292174450866c` |
+| 7810 | `aed484eb6349cbfad85dfa842713bd7ea4ba5d7c31ce457ba115f0f92dc43a26` |
+| 7811 | `86129de7c4038a647ea70ce75bceeda057a1bd979cbac204111a9a3c4b77a964` |
+| 7812 | `36c769b2a70201ff51efdce3732a269e002b316f1d7187955c4b37437c79cd51` |
+| 7813 | `d5a5380e2b22bf5f2765d7fa5c478342dd323dc0aeaedfca8ddb776d718649e3` |
+| 7814 | `38b3eb13ff682d548e0b80fee9fc0cdfd637e6419120e21f0023137af8b309b9` |
+| 7815 | `cb24120adb87e3361f374df47dacd95856e278a4146d92ed0cbf42964922d6f7` |
+
+For the notes, the coded values were decoded on all of them but 6886, whose header
+and lengths alone were read. Files 7737 and 7742 were copied to carry the streams I wrote,
 and 7810 to carry one of them.
 
 Nine files of my own Z 9, all HE\*, were decoded too. They add three raw sizes:
@@ -596,7 +632,7 @@ body exercises.
 | 2012 to 2016 | D800 or D810, D850 | Several SubIFDs and previews; D810 has the YCbCr small-raw variant; D850 has M and S sizes |
 | Flagship | D5, D6 | Newer MakerNote revisions; D6 has the 14-bit uncompressed packed layout |
 | Mirrorless | Z 6, Z 7 | Z-mount MakerNote; the lossy curve of version bytes 0x44 0x40; 12-bit uncompressed |
-| High efficiency | Z 9 (all three files), optionally Z 8 | The only way to test that HE and HE* are detected and refused |
+| High efficiency | Z 9 (all three files), optionally Z 8 | The only way to test that HE and HE\* are told and decoded |
 | Recent | Z f | Newest body in the set |
 | Compact | Coolpix A or P7000 (NRW), E5700 or E8800 (NEF) | The NRW variant, and 2003-era E-series layouts (even rows first, CMYG on some) |
 | Scanner | Coolscan V ED | A TIFF-like "NEF" with no CFA; contents unverified |
