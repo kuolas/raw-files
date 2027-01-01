@@ -22,11 +22,19 @@
 //! The module is compiled with the Cargo feature `jpeg-xs` alone.
 
 mod coefficients;
+#[cfg(test)]
+mod components;
 mod header;
 mod layout;
+#[cfg(test)]
+mod output;
 mod packets;
 mod part;
+#[cfg(test)]
+mod picture;
 mod values;
+#[cfg(test)]
+mod wavelet;
 
 use std::io::{Read, Seek};
 
