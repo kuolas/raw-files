@@ -34,7 +34,7 @@ its NEF and from a JPEG developed from it.
 **Status: early.** raw-files decodes raw sensor data, and does not develop it
 into a picture. A few layouts are not decoded, such as Canon's CR3, Sony's ARW
 6.0 and the lossy JPEG of some DNG files. Nikon's High Efficiency is decoded
-[only when a build asks for it](#patents). A file whose raw data is not decoded
+[only when a build asks for it](#install). A file whose raw data is not decoded
 still gives its previews and its metadata.
 The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
 
@@ -47,7 +47,8 @@ The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) s
 - **Raw data.** The sensor's samples, decoded and not developed: Nikon's and
   Sony's compressed raws, lossless and lossy, their uncompressed ones, those
   of Nikon's compact cameras, and the raw data a DNG stores without loss as
-  whole numbers. With them come the color filter pattern, and the levels and
+  whole numbers. Nikon's High Efficiency is decoded too, in a build with the
+  Cargo feature [`jpeg-xs`](#install). With them come the color filter pattern, and the levels and
   white balance gains the file records. A program that
   demosaics for itself can get the samples balanced: black removed, scaled to
   white, and each color multiplied by its gain. The small raws that a camera
@@ -157,6 +158,13 @@ cargo add raw-files
 ```
 
 It needs Rust 1.95 or later, and depends on no other crate.
+
+The raw data of Nikon's High Efficiency and High Efficiency\* files needs the
+Cargo feature `jpeg-xs`, which is off by default. [Patents](#patents) says why:
+
+```sh
+cargo add raw-files --features jpeg-xs
+```
 
 ## Get involved
 

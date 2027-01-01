@@ -4,7 +4,7 @@ version = "0.14.0"
 authors = ["Alvaro Kuolas <kuolas@gmail.com>"]
 edition = "2024"
 rust-version = "1.95"
-description = "Pure-Rust camera RAW library: reads the previews, metadata and focus points of Nikon NEF, Sony ARW, Canon CR3 and Adobe DNG files, and of camera JPEGs and TIFFs, and decodes the raw sensor data of NEF, ARW and DNG"
+description = "Pure-Rust camera RAW library: reads the previews, metadata and focus points of Nikon NEF, Sony ARW, Canon CR3 and Adobe DNG files, and of camera JPEGs and TIFFs, and decodes the raw sensor data of NEF, ARW and DNG, with Nikon's High Efficiency behind a feature"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/kuolas/raw-files"
 # Where the API documentation is read; docs.rs builds it from each release.
