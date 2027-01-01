@@ -453,8 +453,7 @@ A14. **ARW 6.0: detect and refuse before any decoding (when relevant).**
      Decide on Compression alone, not on FileFormat: an ARW 6.0 file can be
      lossless Compression 7, which is fine to decode (file 8848), while
      files 8846 and 8847 use 32766. **[F]** Previews and metadata from ARW
-     6.0 files are unaffected. This is the same posture as NEF HE (NEF item
-     11); why ARW 6.0 is out of scope is in
+     6.0 files are unaffected. Why ARW 6.0 is out of scope is in
      [licenses-and-references.md](licenses-and-references.md). If the
      refusal is ever lifted, LibRaw's new decoder (section 2.1) is the only
      public implementation, so expect new bugs: bound the tile count and

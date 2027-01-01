@@ -132,9 +132,10 @@ lists them with their SHA-256.
 - **HE and HE\*** (Z 9 and later) are a JPEG XS-based codec. JPEG XS is
   covered by a patent pool; whether it applies to HE is a legal question.
   LibRaw decodes HE files since its 202611 snapshot, but in no numbered
-  release. raw-files should detect them and refuse them
-  [P/S]. How the data is stored is in
-  [high-efficiency.md](high-efficiency.md).
+  release [P/S]. raw-files detects them and refuses their raw data, until its own
+  decoder is there
+  ([ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
+  How the data is stored is in [high-efficiency.md](high-efficiency.md).
 - **No mature NEF implementation is copied into raw-files.** They are GPL,
   LGPL, CDDL or under dcraw's own terms, and the clean-room rule takes no
   code from any of them, whatever their license allows. Small permissively

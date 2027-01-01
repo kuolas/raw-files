@@ -227,16 +227,18 @@ sensor data or an encrypted block (see [the roadmap](../../ROADMAP.md)).
     substitution tables with values that cannot go out of range.
 11. **Gate HE and HE\* before any decoding (when relevant).** Detect the
     High Efficiency formats by the first bytes of the raw strip (the two
-    JPEG XS markers `FF 10 FF 50`) and by the compression value, and return
-    a typed unsupported error. Never fall through to the Huffman path.
+    JPEG XS markers `FF 10 FF 50`) and by the compression value. Hand them to
+    their own decoder, or return a typed unsupported error where the build has
+    none. Never fall through to the Huffman path.
     Before its 202611 snapshot, LibRaw refused the HE files of a handful of
     bodies [11] **[S]**, and gave noise for those of others [12] **[S]**.
     raw-files checks every
     file. What each field of a damaged HE stream can claim, for a decoder of
     it, is in
     [high-efficiency.md](high-efficiency.md#14-what-a-damaged-stream-can-claim).
-    See [licenses-and-references.md](licenses-and-references.md#43-he-and-he)
-    for the patent question that an HE decoder raises.
+    What raw-files does with a damaged stream is
+    [ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)'s
+    decision. What is known of patents is in [PATENTS.md](../../PATENTS.md).
 12. **Treat the embedded JPEG as opaque.** For previews, check that the
     declared range holds a start-of-image marker and walk markers with length
     checks to the first frame header, inside the range only. Do not trust

@@ -236,21 +236,24 @@ comes from three sources, each used in one way:
 - **Sample files** were read by scripts of my own.
 - **A raw converter that decodes these files** was run as a program, on files
   and on copies whose raw data I had changed. Only its output was read. It was
-  never taken apart, and the page does not name it.
+  never taken apart.
 
 No fact of that page comes from another decoder's code or documentation. LibRaw
 decodes these files too, and was not run for it. What
 [raw-data.md](raw-data.md#he-and-he) says of other decoders, and of how they
 tell these files, still cites their source.
 
-**Patents.** JPEG XS has a
-royalty-bearing patent pool. [29] **[S]** Implementing a decoder may need a
-patent license even though the copyright position is clean. That LibRaw's
-202611 snapshot decodes these files does not settle that question. raw-files
-detects these files and returns a clear unsupported error; see
-[security.md](security.md). The [roadmap](../../ROADMAP.md#releases) names
-decoding them as next, behind a Cargo feature, so that a build can leave it
-out. The patent question comes first.
+**What raw-files does.** It refuses the raw data of these files with a clear
+unsupported error; see [security.md](security.md). A decoder of its own is
+decided on, and is [next](../../ROADMAP.md#releases). It is behind a Cargo
+feature that is off unless a build turns it on
+([ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
+
+**Patents.** JPEG XS has a royalty-bearing patent pool. [29] **[S]** A decoder
+may need a patent license even though the copyright position is clean. That
+LibRaw's 202611 snapshot decodes these files does not settle that question. Nor
+does raw-files: [PATENTS.md](../../PATENTS.md) says what is known, and that no
+patent was read to write the decoder.
 
 ## 5. Community references
 
