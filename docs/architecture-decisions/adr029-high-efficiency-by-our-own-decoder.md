@@ -80,7 +80,9 @@ own, written from the format notes**. raw-files still depends on no other crate.
   - a quantization Q from 16 to 31;
   - filler bytes at the end of a packet's parts.
 
-  Only the standard says how the last three are read.
+  The last three are read as the standard says, since the measurements do not show
+  them. LibRaw, run to compare, reads them the same way, but refuses filler in every
+  packet.
 - **These values, which Annex C forbids, are damage:**
   - a Q over 31, or a refinement R over 24;
   - a bitplane count over 15;

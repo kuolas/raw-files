@@ -5,8 +5,8 @@ How a NEF stores its raw data as High Efficiency (HE) or High Efficiency\*
 [raw-data.md](raw-data.md#he-and-he) says which bodies write it and how such
 a file is told. Back to [the NEF overview](README.md).
 
-raw-files does not decode this data yet. Its decoder will be written from this
-page.
+raw-files decodes this data in a build with the Cargo feature `jpeg-xs`. Its
+decoder is written from this page.
 
 ## Contents
 
@@ -48,8 +48,9 @@ and a tag says which:
 
 No fact on this page comes from another decoder's code or documentation. Each
 comes from the standard, the files or the converter's output, as its tag says.
-LibRaw was not run for this page. The converter was run as a program and never
-taken apart.
+The converter was run as a program and never taken apart. LibRaw was run too, once
+raw-files' decoder was written, and only to compare. What it gave is marked
+**[S]** ([section 15](#the-check-against-libraw)).
 
 **What was counted.** The [28 public files](test-data.md#25-the-high-efficiency-files)
 of six bodies, half of them HE and half HE\*. The lengths and the headers are
@@ -188,7 +189,7 @@ of byte 66.
 
 So three fields are known: the offset, the scale and the turning point of the
 last step. The files show nothing of a header with other values. So raw-files
-will accept these bytes as they are and refuse a file that has others.
+accepts these bytes as they are and refuses a file that has others.
 
 ### The component table
 
@@ -364,7 +365,9 @@ between two bands. **[P]** (C.5) **[F]** Two things can follow in a part, and a
 decoder passes over both: **[P]** (A.1.2, C.5)
 
 - bits that fill the last byte. They are zero in the files. **[F]**
-- whole filler bytes, in the last three parts. No file has one. **[F]**
+- whole filler bytes, in the last three parts. No file has one. **[F]** LibRaw
+  passes over them where one packet of the picture has some. It refuses a stream
+  with a filler byte in every packet. **[S]**
 
 **The lengths prove this layout.** Followed from the first slice, they end at
 the end marker on all 28 files, over 1,708 slices, 27,008 precincts and
@@ -486,8 +489,8 @@ the second that it is predicted from the line above. **[P]** (C.2, C.6.5, C.6.6)
 |---|---|---|---|
 | 3 | yes | as above | in every file |
 | 2 | yes | T on every line | in no file; the converter reads it so **[M]** |
-| 1 | no | as above | in no file; the converter refuses it **[M]** |
-| 0 | no | T on every line | in no file; the converter refuses it **[M]** |
+| 1 | no | as above | in no file; the converter refuses it **[M]**, and LibRaw reads it so **[S]** |
+| 0 | no | T on every line | in no file; the same |
 
 In a band without flags, every code group has a code. **[P]** (C.6.5, C.6.6)
 
@@ -670,6 +673,14 @@ sample = 1008 + ((w + 163840) >> 18), held to 0 … 16383
 - **Sound files go past both ends** of the 16 bits of v. The holds are part of
   the decoding, and no sign of damage. **[F]**
 
+  | Files | Past the upper end | Past the lower end |
+  |---|---|---|
+  | The 28 public ones | 21 files, 1,097,174 samples | none |
+  | 24 of my own Z 9 | 17 files, 1,341,645 samples | 4 files, 620 samples |
+
+  Nearly all of the public ones are in two files of the Z 8, 6616 and 6618. The
+  28 files have 625,602,304 samples together.
+
 The measurement covers every value of x from −32768 to 32767, and values out to
 −523,200 and 524,272. All 373,054 pairs of a value and a sample fit. **[M]**
 
@@ -745,8 +756,8 @@ than the files do:
 
 The converter takes a Q of 15 and refuses 16, where the standard goes to 31. It
 takes an R of 255, which refines every band, where the standard stops at 24.
-**[M]** These are one program's limits in December 2026, not the format's. What
-raw-files does with such values is the decision record's to say
+**[M]** These are one program's limits in December 2026, not the format's. LibRaw
+reads a Q from 16 to 31 as the standard has it. **[S]** What raw-files does with such values is the decision record's to say
 ([ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
 
 ## 15. How it was measured
@@ -793,9 +804,25 @@ single coefficients and the streams with Q above 0. Wrong readings do not:
   It does. With division that rounds toward zero, 5,300 values give more than
   one. With neighbors taken inside a cell's own two rows, 23,594 do.
 
-Whole High Efficiency files were converted too. This page does not give how many
-of them these steps match in every sample. The check to be recorded is raw-files'
-own output against LibRaw's, run as a program, once raw-files decodes these files.
+### The check against LibRaw
+
+LibRaw had no part in the measuring. On 1 January 2027, with raw-files' decoder
+written from this page, I ran LibRaw as a program and compared the samples of the
+two. It was the development version of 31 December 2026 (commit 237a617d). Its
+source was not read. **[S]**
+
+| Files | Result |
+|---|---|
+| The 28 public ones | every sample equal ([their hashes](test-data.md#25-the-high-efficiency-files)) |
+| 24 of my own Z 9, of four sizes | every sample equal |
+| 11 streams that I wrote | every sample equal |
+| 12 more, with filler in one packet | every sample equal |
+| 12 more, with filler in every packet | LibRaw refuses them |
+
+The streams stand in copies of file 7737, and were written by the encoder of
+raw-files' tests. They hold what no camera file does: the modes 0 to 2, raw mode, and a
+Q over 7. The filler was 1, 2, 3 or 40 bytes, after the bitplane counts, the
+data or the signs.
 
 ## 16. What is not known
 
@@ -808,9 +835,10 @@ own output against LibRaw's, run as a program, once raw-files decodes these file
 - **What a file with another header holds.** I have seen none.
 - **A size that is no multiple of 8** each way. No file has one. Under 40 columns
   a band would also be empty, and the filter has no rule for that. **[I]**
-- **A Q from 16 to 31.** The standard allows it, the converter refuses it, and no
-  file has one.
-- **A band without significance flags.** Only the standard says how it is read.
+- **Whether a camera ever writes the forms that no file shows**: a Q over 7, a band
+  in another mode than 3, a packet in raw mode, or filler after a part. The
+  standard allows each. For each, another program reads it as the standard has it
+  ([section 15](#the-check-against-libraw)), filler in every packet left out.
 
 ## Sources
 

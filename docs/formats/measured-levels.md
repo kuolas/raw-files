@@ -150,6 +150,10 @@ nor does the D3200's one file.
   [ARW notes](arw/raw-data.md#white-level) look for the highest value that
   many samples have, so they give others, 16376 and 16380. The ILCE-7M2's
   compressed files are two public ones. None of mine is compressed.
+- **High Efficiency files**, of the Z 9 too. Their compression loses
+  detail, and no file shows that they clip where the lossless ones do. None is
+  measured yet
+  ([#466](https://github.com/kuolas/raw-files/issues/466)).
 - **ISO settings outside the range**, and files that record no ISO, such as
   those Nikon's DSLRs shoot at "Lo 1". The D800's public files at that
   setting clip lower in green, at 15758 to 15779, than in red and blue. **[F]**
