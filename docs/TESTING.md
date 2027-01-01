@@ -51,7 +51,7 @@ and runs none of them.
 | `every_file_of_the_local_corpus_opens_and_gives_a_whole_jpeg`, in `tests/local_corpus/main.rs` | Runs the reader over a folder of your own camera files | As [the local corpus test](#the-local-corpus-test) says |
 | `write_fuzz_seeds`, in `src/containers/tiff/tests.rs` | Writes the seeds of the `tiff_walk` fuzz target again | `cargo test write_fuzz_seeds -- --ignored` |
 | `write_fuzz_seeds`, in `src/containers/jpeg/tests.rs` | Writes the seeds of the `jpeg_probe` fuzz target again | The same command |
-| `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `boxes`, `raw_image`, `lossless_jpeg`, `opcode_list`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
+| `write_fuzz_seeds`, in `tests/fuzz_seeds.rs` | Writes the seeds of the `open`, `jpeg_segments`, `boxes`, `raw_image`, `lossless_jpeg`, `high_efficiency`, `opcode_list`, `xmp`, `iim` and `photoshop` fuzz targets again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/cipher/tests.rs` | Writes the seeds of the `decipher` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_settings/tests.rs` | Writes the seeds of the `menu_settings` fuzz target again | The same command |
 | `write_fuzz_seeds`, in `src/formats/makernote/nikon/menu_block/tests.rs` | Writes the seeds of the `menu_block` fuzz target again | The same command |
@@ -230,7 +230,7 @@ rustup toolchain install nightly
 cargo install cargo-fuzz
 ```
 
-There are sixteen targets:
+There are seventeen targets:
 
 | Target | What it reads | Its seeds |
 |---|---|---|
@@ -248,6 +248,7 @@ There are sixteen targets:
 | `canon_makernote` | The input as the directory of a Canon MakerNote with its values, as a CR3 holds them after a header: its records checked and read, and the metadata asked for everything it gives | `fuzz/seeds/canon_makernote` |
 | `raw_image` | The raw data of the input, opened as a camera file under a lower cap on a raw image: the layout, the pattern and every sample, with the image checked against what its docs promise, and balanced | `fuzz/seeds/raw_image` |
 | `lossless_jpeg` | The input as a lossless JPEG, after a first byte that picks which kind: its headers, then every row of its samples, with the rows and their places in the file checked against what the decoder's docs promise | `fuzz/seeds/lossless_jpeg` |
+| `high_efficiency` | The input as the slices of a High Efficiency stream, after two bytes that pick the size: every sample, with what is missing and the place of the damage checked against what the decoder's docs promise | `fuzz/seeds/high_efficiency` |
 | `opcode_list` | The input as an opcode list of a DNG: the count and each opcode, written again and checked against the bytes they were read from; and the parameters of each, checked against what their docs say | `fuzz/seeds/opcode_list` |
 | `raw_image_values` | No file: the input as the numbers a program builds a raw image from, each value that is accepted read back, and checked against the main rules of its docs, and a mosaic balanced | none, since any bytes build values |
 
@@ -270,7 +271,7 @@ committed, and libFuzzer refuses to start when it does not exist, hence
 the `mkdir`. The directories after it hold the seeds it starts from.
 The targets `jpeg_probe`, `boxes`, `xmp`, `iim` and `photoshop` run the same
 way, each with its name in place of `tiff_walk` throughout. So do
-`decipher`, `menu_settings`, `menu_block`, `canon_makernote`, `raw_image`, `lossless_jpeg` and `opcode_list`. `raw_image_values`
+`decipher`, `menu_settings`, `menu_block`, `canon_makernote`, `raw_image`, `lossless_jpeg`, `high_efficiency` and `opcode_list`. `raw_image_values`
 runs the same way without the last directory, since it has no seeds. The other two:
 
 ```sh

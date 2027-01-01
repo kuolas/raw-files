@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The seeds of the `open`, `jpeg_segments`, `boxes`, `raw_image`, `lossless_jpeg`,
-//! `opcode_list`, `xmp`, `iim` and `photoshop` fuzz targets, written from the integration tests' fixtures: the RAW
+//! `high_efficiency`, `opcode_list`, `xmp`, `iim` and `photoshop` fuzz targets, written from the integration tests' fixtures: the RAW
 //! files into `fuzz/seeds/open/`, the JPEG files into
 //! `fuzz/seeds/jpeg_segments/`, the CR3 files into `fuzz/seeds/boxes/`, the tiny raw files into
-//! `fuzz/seeds/raw_image/`, the streams into `fuzz/seeds/lossless_jpeg/`, the
-//! opcode lists into `fuzz/seeds/opcode_list/`, the
+//! `fuzz/seeds/raw_image/`, the streams into `fuzz/seeds/lossless_jpeg/` and
+//! `fuzz/seeds/high_efficiency/`, the opcode lists into `fuzz/seeds/opcode_list/`, the
 //! XMP packets into `fuzz/seeds/xmp/`,
 //! the IIM blocks into `fuzz/seeds/iim/` and the lists of Photoshop's
 //! image resources into `fuzz/seeds/photoshop/`.
@@ -39,7 +39,8 @@
 //! `tests/support/built_raw.rs` and `tests/support/raw_dng.rs`, one for each
 //! layout that is decoded and one for each way its data can be damaged. The
 //! `lossless_jpeg` target starts from streams of
-//! `tests/support/lossless_jpeg.rs`, and the `opcode_list` target from short lists
+//! `tests/support/lossless_jpeg.rs`, the `high_efficiency` target from streams of
+//! `tests/support/high_efficiency.rs`, and the `opcode_list` target from short lists
 //! built here.
 //!
 //! The `xmp` target starts from the packets of `tests/support/xmp_packets.rs`:
@@ -49,7 +50,7 @@
 //! `tests/support/iim_blocks.rs`.
 //!
 //! [`open_seeds`], [`jpeg_segments_seeds`], [`boxes_seeds`], [`raw_image_seeds`],
-//! [`lossless_jpeg_seeds`], [`opcode_list_seeds`],
+//! [`lossless_jpeg_seeds`], [`high_efficiency_seeds`], [`opcode_list_seeds`],
 //! [`xmp_seeds`], [`iim_seeds`] and [`photoshop_seeds`] list them. The `open` target
 //! takes the `jpeg_segments` and the `boxes` seeds too, as JPEG and CR3 files are
 //! something it must open, and reaches the Nikon, Sony and Canon MakerNote readers through
@@ -63,6 +64,7 @@
 //! `the_boxes_fuzz_seeds_match_the_builder` and
 //! `the_raw_image_fuzz_seeds_match_the_files`,
 //! `the_lossless_jpeg_fuzz_seeds_match_the_streams`,
+//! `the_high_efficiency_fuzz_seeds_match_the_streams`,
 //! `the_opcode_list_fuzz_seeds_match_the_lists`,
 //! `the_xmp_fuzz_seeds_match_the_packets` and
 //! `the_iim_and_photoshop_fuzz_seeds_match_the_blocks` fail when a file
@@ -72,7 +74,9 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
-use raw_files::{CameraFile, MenuItem, MenuSettingOrigin, Opcode, PreviewFormat, RawImage};
+use raw_files::{
+    CameraFile, ErrorKind, MenuItem, MenuSettingOrigin, Opcode, PreviewFormat, RawImage,
+};
 
 use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
@@ -86,6 +90,7 @@ use support::fixtures::{
     D600_FRAME_4_JPEG, Z9_1X1, Z9_16X9_JPEG, Z9_DX, Z9_DX_JPEG, Z9_FX_JPEG, Z9_PINPOINT,
     Z9_PINPOINT_JPEG, d600_frame, read_fixture,
 };
+use support::high_efficiency::{Coding, HighEfficiency};
 use support::jpeg_builder::JpegBuilder;
 use support::jpeg_files::{
     CAMERA_MAKE, ILCE7M3_MAIN, MAIN, Z9Mode, a100_jpeg, camera_jpeg, camera_jpeg_with_metadata,
@@ -348,6 +353,21 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
         let block = block(Order::Little, [0x44, 0x20], &anchors, Some(3));
         compressed(12, strip, block)
     };
+    let high_efficiency_file = RawFile {
+        compression: Some(34713),
+        made_by: MadeBy::Nikon {
+            crop_area: Some([2, 2, 36, 4]),
+        },
+        ..RawFile::nikon(
+            Order::Little,
+            (40, 8),
+            vec![
+                high_efficiency((40, 8), |_| Coding::new(4, 12))
+                    .write()
+                    .bytes,
+            ],
+        )
+    };
     // The black level and the gains, these from an encrypted record.
     let mut color_balance = b"0205".to_vec();
     color_balance.resize(18, 0);
@@ -581,6 +601,7 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
         ("nikon-levels-color-balance.nef", levels),
         ("nikon-levels-wb-rb.nef", wb_rb_levels),
         ("nikon-lossless.nef", lossless.build()),
+        ("nikon-high-efficiency.nef", high_efficiency_file.build()),
         ("nikon-lossy-split.nef", lossy(strip.clone()).build()),
         (
             "nikon-lossy-damaged.nef",
@@ -945,6 +966,72 @@ fn lossless_jpeg_seeds() -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
+/// A small High Efficiency stream of `size` with indices of up to five bits, each
+/// precinct coded as `coding` says.
+fn high_efficiency(size: (u16, u16), coding: impl Fn(usize) -> Coding) -> HighEfficiency {
+    HighEfficiency::of_indices(size, &coding, |precinct, packet, band, place| {
+        let drawn = (precinct * 31 + packet * 17 + band * 7 + place) * 7919 % 199;
+        // Most are small, and a stretch of every band is zero.
+        let size = if place % 40 < 8 {
+            0
+        } else {
+            (drawn % 32) >> (drawn % 5)
+        };
+        // A bitplane count is 15 at the most.
+        let bits = 15 - coding(precinct).truncation(band);
+        let size = i32::try_from(size).unwrap() & ((1 << bits) - 1);
+        if drawn % 2 == 0 { size } else { -size }
+    })
+}
+
+/// The streams of the `high_efficiency` target, each with its name and its size:
+///
+/// - two in the files' way of coding, one of two slices and a wide one;
+/// - one of every other way of coding, and one of many quantizations;
+/// - two with a fault, the second of which also loses the slice after it.
+fn high_efficiency_streams() -> [(&'static str, HighEfficiency); 6] {
+    let as_in_files = |_| Coding::new(4, 12);
+    let two_slices = high_efficiency((40, 72), as_in_files);
+    let mut damaged = two_slices.clone();
+    damaged.precincts[3].quantization = 32;
+    let mut lost = two_slices.clone();
+    lost.precincts[3].length_off_by = 1;
+    let every_way = |precinct: usize| {
+        let mut coding = Coding::new(3, 9);
+        coding.modes = std::array::from_fn(|band| ((band + precinct) % 4) as u8);
+        // The two packets of component 2 agree.
+        coding.raw_modes = std::array::from_fn(|packet| (packet % 4 + precinct) % 3 == 0);
+        coding
+    };
+    let every_quantization = |precinct: usize| Coding::new(precinct as u8 * 2, 24);
+    [
+        ("two-slices", two_slices),
+        ("wide", high_efficiency((288, 16), as_in_files)),
+        ("codings", high_efficiency((64, 48), every_way)),
+        (
+            "quantizations",
+            high_efficiency((48, 64), every_quantization),
+        ),
+        ("damaged", damaged),
+        ("damaged-and-lost", lost),
+    ]
+}
+
+/// The inputs of the `high_efficiency` target: two bytes that pick the size, then a
+/// stream without the 149 bytes of its header.
+fn high_efficiency_seeds() -> Vec<(String, Vec<u8>)> {
+    high_efficiency_streams()
+        .into_iter()
+        .map(|(name, stream)| {
+            let (width, height) = stream.size;
+            let steps = [(width - 40) / 8, (height - 8) / 8];
+            let steps = steps.map(|steps| u8::try_from(steps).unwrap());
+            let bytes = [&steps[..], &stream.write().bytes[149..]].concat();
+            (format!("{name}.bin"), bytes)
+        })
+        .collect()
+}
+
 /// The small CR3 files as starting inputs for the `boxes` target, and for the
 /// `open` target too: each file name with the bytes of the file it holds. The
 /// first two are the builder's files. The `mdat` of the third runs to the end of
@@ -1006,7 +1093,8 @@ fn seeds_dir(target: &str) -> PathBuf {
 /// Writes the fixtures to `fuzz/seeds/open/`, the JPEG files to
 /// `fuzz/seeds/jpeg_segments/`, the CR3 files to `fuzz/seeds/boxes/`, the tiny
 /// raw files to
-/// `fuzz/seeds/raw_image/`, the XMP packets to `fuzz/seeds/xmp/`, the
+/// `fuzz/seeds/raw_image/`, the streams to `fuzz/seeds/lossless_jpeg/` and
+/// `fuzz/seeds/high_efficiency/`, the XMP packets to `fuzz/seeds/xmp/`, the
 /// IIM blocks to `fuzz/seeds/iim/` and the resource lists to
 /// `fuzz/seeds/photoshop/`, where the fuzz targets start from them.
 /// Ignored, as it writes to the source tree; run it after changing a
@@ -1021,6 +1109,7 @@ fn write_fuzz_seeds() {
         ("boxes", boxes_seeds()),
         ("raw_image", raw_image_seeds()),
         ("lossless_jpeg", lossless_jpeg_seeds()),
+        ("high_efficiency", high_efficiency_seeds()),
         ("opcode_list", opcode_list_seeds()),
         ("xmp", xmp_seeds()),
         ("iim", iim_seeds()),
@@ -1182,6 +1271,42 @@ fn the_lossless_jpeg_fuzz_seeds_match_the_streams() {
     assert_committed("lossless_jpeg", lossless_jpeg_seeds());
 }
 
+/// The same of the `high_efficiency` target. Its streams are written in a build
+/// without the decoder too.
+#[test]
+fn the_high_efficiency_fuzz_seeds_match_the_streams() {
+    assert_committed("high_efficiency", high_efficiency_seeds());
+}
+
+/// Each of those streams is whole, or damaged where its name says so.
+#[cfg(feature = "jpeg-xs")]
+#[test]
+fn every_high_efficiency_seed_decodes() {
+    for (name, stream) in high_efficiency_streams() {
+        let (width, height) = stream.size;
+        let file = RawFile {
+            compression: Some(34713),
+            ..RawFile::nikon(
+                Order::Little,
+                (width.into(), height.into()),
+                vec![stream.write().bytes],
+            )
+        };
+        let image = CameraFile::from_bytes(&file.build())
+            .unwrap()
+            .read_raw_image();
+        let image = image.unwrap().unwrap();
+        // Of the slice, all rows but the first eight. Then those of the next slice.
+        let missing = image.damage().map(|damage| damage.missing_samples() / 40);
+        let expected = match name {
+            "damaged" => Some(62),
+            "damaged-and-lost" => Some(60),
+            _ => None,
+        };
+        assert_eq!(missing, expected, "{name}");
+    }
+}
+
 /// The same of the `opcode_list` target.
 #[test]
 fn the_opcode_list_fuzz_seeds_match_the_lists() {
@@ -1193,6 +1318,10 @@ fn every_raw_image_seed_decodes() {
     // A seed that is refused would leave the decoder unfuzzed.
     for (name, bytes) in raw_image_seeds() {
         let image = CameraFile::from_bytes(&bytes).unwrap().read_raw_image();
+        if name.contains("high-efficiency") && !cfg!(feature = "jpeg-xs") {
+            assert_eq!(image.unwrap_err().kind(), ErrorKind::Unsupported, "{name}");
+            continue;
+        }
         let image = image.unwrap().unwrap();
         let damaged = name.contains("damaged");
         assert_eq!(image.damage().is_some(), damaged, "{name}");

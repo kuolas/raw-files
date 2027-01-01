@@ -73,6 +73,8 @@ jobs:
             seeds: fuzz/seeds/raw_image
           - target: lossless_jpeg
             seeds: fuzz/seeds/lossless_jpeg
+          - target: high_efficiency
+            seeds: fuzz/seeds/high_efficiency
           - target: opcode_list
             seeds: fuzz/seeds/opcode_list
           # Any bytes build values, so it needs no seed.
