@@ -1128,8 +1128,9 @@ It did not recognize them on the Z5 II, the Z50 II or the ZR. [4] **[S]**
 On such a body LibRaw returned noise and a "data corrupted" warning, not an
 error. [31] **[S]**
 
-The snapshot decodes HE files of the same four bodies (below). How it
-treats the others was not read.
+The snapshot decodes HE files of the same four bodies, by its Changelog (below).
+On 31 December 2026 I ran LibRaw's development version on the 28 public files,
+of six bodies. It decoded them all, those of the Z5II and the Z50II too. **[S]**
 
 The lesson: look for `FF 10 FF 50` at the strip start of every NEF,
 whatever the model and the strip count, before choosing any other path.
@@ -1154,8 +1155,9 @@ LibRaw's snapshots are "published every 9-18 months", with an API that "is
 not frozen, and may change". LibRaw says they should not be used in public
 services that process files of unknown provenance. [46] **[P]**
 
-None of this changes what raw-files does: it refuses HE and HE\* files
-([ADR026](../../architecture-decisions/adr026-raw-sensor-data-as-the-file-stores-it.md)).
+None of this changes what raw-files does. It refuses the raw data of HE and HE\*
+files until its own decoder is there
+([ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
 
 ### Patents: a legal question
 
@@ -1164,9 +1166,9 @@ administered by Vectis, announced 1 March 2022); rates are not public.
 [37] **[S]** intoPIX describes TicoRAW as patented. [33] **[P]** An MIT or
 Apache-2.0 crate with a JPEG XS decoder might still need a patent license
 in some jurisdictions; copyright is a separate matter. **[I]** That is a
-legal question, not an engineering one, and it comes before any decoder; see
-[open-questions.md](open-questions.md) and
-[licenses-and-references.md](licenses-and-references.md).
+legal question, not an engineering one, and these notes do not answer it.
+[PATENTS.md](../../PATENTS.md) says what is known, and what raw-files does about
+it.
 
 ## Levels, CFA, crop and white balance
 
@@ -1358,8 +1360,9 @@ scaling described under [Per-body quirks](#per-body-quirks).
 Derived from the decoders' own guards and from past vulnerabilities; the
 full history is in [security.md](security.md).
 
-1. **Gate HE first.** Sniff `FF 10 FF 50` at every strip start and return a
-   typed unsupported error. Never fall through to the Huffman decoder.
+1. **Gate HE first.** Sniff `FF 10 FF 50` at every strip start. Hand the strip to
+   the decoder of that data, or return a typed unsupported error where the build
+   has none. Never fall through to the Huffman decoder.
 2. **Checked size arithmetic.** Compute W · H · b, ⌈W/10⌉ · 16 · H,
    ceil16(⌈14W/8⌉) · H and the other candidates with checked operations.
    Reject zero or absurd dimensions before allocating, and bound every
@@ -1408,8 +1411,9 @@ For the raw sensor data capability: **[I]**
 - **Scope.** Decode the Huffman path (lossless, lossy type 1 and type 2,
   including split files), the uncompressed and packed layouts of DSLRs and
   Z bodies, and the compact cameras' layouts. Return sNEF as three planes
-  of YCbCr. Refuse HE/HE\* with a typed error. Leave Coolpix
-  diagnostic raws out.
+  of YCbCr. Refuse HE/HE\* with a typed error in a build without their decoder
+  ([ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
+  Leave Coolpix diagnostic raws out.
 - **Output.** The undemosaiced samples at raw dimensions, plus the crop,
   the CFA pattern stated relative to a named origin, and black and white
   levels. No dithering. Development to a linear image builds on this
@@ -1441,7 +1445,8 @@ These are also tracked in [open-questions.md](open-questions.md).
   D3 and D300.
 - **An implementation conflict** to settle with samples: the sNEF
   conversion.
-- **HE/HE\***: the patent question that a decoder raises (a legal question).
+- **HE/HE\***: whether a patent covers a decoder, which is a legal question
+  ([PATENTS.md](../../PATENTS.md)).
 
 ## Sources
 

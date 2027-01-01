@@ -475,8 +475,11 @@ release's changes.
 - **0.14.0**: Canon's CR3 as a sixth format, without its raw data, and Canon's
   MakerNote, in JPEG, TIFF and DNG files too
   ([#420](https://github.com/kuolas/raw-files/issues/420)).
-- **Next**: the raw data of Nikon's High Efficiency files, decoded behind a
-  Cargo feature, so that a build can leave it out. After it come the other
+- **Next**: the raw data of Nikon's High Efficiency files
+  ([#461](https://github.com/kuolas/raw-files/issues/461)). The decoder is
+  behind a Cargo feature, `jpeg-xs`, which is off unless a build turns it on
+  ([ADR029](architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
+  After it come the other
   [formats](#formats), Canon's CR2 first, as many as possible before the
   developed image. It is a plan, not a promise.
 

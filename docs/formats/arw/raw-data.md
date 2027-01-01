@@ -839,9 +839,7 @@ ignores it in favor of its table. [4][12][18] **[S]** LibRaw's
 **raw-files will detect and refuse these files** with a typed unsupported
 error for raw decoding, until two questions are decided: the provenance of
 the 4096-entry curve that the file does not store, and the patent position.
-This is the same posture as Nikon's HE/HE\* (see
-[../nef/raw-data.md](../nef/raw-data.md)). Previews from ARW 6.0 files are
-unaffected.
+Previews from ARW 6.0 files are unaffected.
 
 ### What is known
 

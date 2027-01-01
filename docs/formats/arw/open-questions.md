@@ -61,8 +61,7 @@ that would answer Part 2.
    Sony; that link is an inference, and the JPEG XS patent pool may be
    relevant if the codec uses JPEG XS techniques
    ([licenses-and-references.md](licenses-and-references.md)). These are
-   legal questions, not engineering ones, and the same posture as NEF
-   HE/HE\*.
+   legal questions, not engineering ones.
 3. **Strictness and output where implementations disagree.** One
    behavior should be picked and tested for each
    ([raw-data.md](raw-data.md),

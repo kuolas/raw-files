@@ -49,7 +49,7 @@ and a tag says which:
 No fact on this page comes from another decoder's code or documentation. Each
 comes from the standard, the files or the converter's output, as its tag says.
 LibRaw was not run for this page. The converter was run as a program and never
-taken apart. This page does not name it.
+taken apart.
 
 **What was counted.** The [28 public files](test-data.md#25-the-high-efficiency-files)
 of six bodies, half of them HE and half HE\*. The lengths and the headers are
@@ -746,7 +746,8 @@ than the files do:
 The converter takes a Q of 15 and refuses 16, where the standard goes to 31. It
 takes an R of 255, which refines every band, where the standard stops at 24.
 **[M]** These are one program's limits in December 2026, not the format's. What
-raw-files will do with such values is not decided here.
+raw-files does with such values is the decision record's to say
+([ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
 
 ## 15. How it was measured
 
@@ -793,9 +794,8 @@ single coefficients and the streams with Q above 0. Wrong readings do not:
   one. With neighbors taken inside a cell's own two rows, 23,594 do.
 
 Whole High Efficiency files were converted too. This page does not give how many
-of them these steps match in every sample. A reader could not repeat that check,
-since the program is not named. The check to be recorded is raw-files' own output
-against LibRaw's, run as a program, once raw-files decodes these files.
+of them these steps match in every sample. The check to be recorded is raw-files'
+own output against LibRaw's, run as a program, once raw-files decodes these files.
 
 ## 16. What is not known
 
