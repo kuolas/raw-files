@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 20, 2026-12-31
+- Revision: 21, 2026-12-31
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
   walk's cap #144; pixels as previews #302; changed defaults #308; the
@@ -10,7 +10,7 @@
   records and how one grows #343; no `unstable` feature, and the setters of
   a decoded image #364; what a new format adds, and 64-bit
   counts and lengths #395; the boxes of a file #420; the lock a decode takes
-  for each read #458
+  for each read #458; the Cargo feature `jpeg-xs` #461
 
 ## Context
 
@@ -234,6 +234,15 @@ file or a picture file, a JPEG or a TIFF picture
 - raw-files stays **one crate**. The raw-data and development APIs are a
   normal part of it, with no Cargo feature in front of them. Whether a
   part of the API needs one is decided when 1.0 is planned.
+- **A Cargo feature may switch a decoder, and never a public item.** The one we
+  decided on is `jpeg-xs`, off by default. It adds the decoder of Nikon's High
+  Efficiency raw data
+  ([ADR029](adr029-high-efficiency-by-our-own-decoder.md)).
+  - The types, the methods and their documentation are the same in both builds.
+    So a program compiles whether or not another crate of its build turns the
+    feature on.
+  - Without the feature, `read_raw_image` and `read_raw_frame` give an error of
+    kind `Unsupported` for such a file. Its text names the feature.
 
 The first release has this surface:
 
@@ -332,6 +341,9 @@ Rejected:
   turn a feature on to reach the raw data, and the tests, the
   documentation and CI would run with it and without it. Before 1.0 a
   minor release may break the API in any case.
+- **A `cfg` on a public item that only `jpeg-xs` needs**, such as a method that
+  says whether the decoder is there. The documentation would differ between
+  builds. The error already tells a program.
 - **`Option` from every constructor**, as before. It cannot say which
   rule refused a value, and after 1.0 a reason could not be added.
 - **`Result` for the focus types alone.** `?` cannot mix `Option` and

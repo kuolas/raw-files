@@ -37,6 +37,10 @@ Kuolas, who maintains raw-files.
 | [ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md) | Raw sensor data as the file stores it | Accepted |
 | [ADR027](adr027-nef-huffman-lists-as-format-facts.md) | The Huffman lists of NEF's compression as facts of the format | Accepted |
 | [ADR028](adr028-reading-a-published-format.md) | How a format with a published specification is read | Accepted |
+| [ADR029](adr029-high-efficiency-by-our-own-decoder.md) | Nikon's High Efficiency raw data, by a decoder of our own | Accepted |
+
+What we know of patents on the formats is no decision. It has
+[a page of its own](../PATENTS.md).
 
 ## When to write one
 
