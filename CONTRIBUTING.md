@@ -64,6 +64,8 @@ What it is:
   form adds it.
 - `enhancement` — a new feature or a change in behavior. The *Feature
   request* form adds it.
+- `tracking` — a piece of work that takes several pull requests. The issue
+  lists them, and each is ticked when it is merged.
 
 Where it belongs, by the format or part of the library it touches:
 
