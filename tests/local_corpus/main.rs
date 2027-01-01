@@ -491,12 +491,13 @@ struct Tally {
     unreadable: usize,
     opened: usize,
     failures: BTreeMap<String, usize>,
-    /// Files whose extension names TIFF that raw-files refuses as a file
+    /// Files whose extension names TIFF or CR2 that raw-files refuses as a file
     /// of an unknown format: a raw file of a maker raw-files does not
-    /// read, or an editor's export of a shape no camera writes. Printed,
-    /// not asserted: such a file is no TIFF picture, and the extension is
-    /// all they share.
-    refused_tiff: usize,
+    /// read, an editor's export of a shape no camera writes, or one of the three
+    /// public files named `.cr2` that have no TIFF header. Printed,
+    /// not asserted: such a file is no TIFF picture and no CR2, and the extension
+    /// is all they share.
+    refused_unknown: usize,
     no_preview: usize,
     /// Files that opened as TIFF whose picture is not among their previews,
     /// none at all included: a picture whose pixels are not three 8-bit RGB
@@ -600,13 +601,13 @@ impl Tally {
         writeln!(out, "unreadable: {}", self.unreadable)?;
         writeln!(out, "opened: {}", self.opened)?;
         writeln!(out, "failures by kind: {:?}", self.failures)?;
-        // Only a file named as a TIFF is refused apart, and only a file that
-        // opened as TIFF may have no preview.
-        if format == Format::Tiff {
+        // Only a file named as a TIFF or a CR2 is refused apart, and only a file
+        // that opened as TIFF may have no preview.
+        if matches!(format, Format::Tiff | Format::Cr2) {
             writeln!(
                 out,
                 "refused as a file of an unknown format: {}",
-                self.refused_tiff
+                self.refused_unknown
             )?;
         }
         writeln!(out, "no preview: {}", self.no_preview)?;
@@ -1327,7 +1328,7 @@ fn check_boxes(camera_file: &CameraFile<CountingReader>, tally: &mut Tally) {
 /// Opens `path`, whose extension names `named`, counts its metadata, reads
 /// its largest preview and records what happened.
 ///
-/// A file named as a TIFF that raw-files refuses as a file of an unknown
+/// A file named as a TIFF or a CR2 that raw-files refuses as a file of an unknown
 /// format is counted apart, not as a failure. So is a file that opens as
 /// TIFF and whose picture is not among its previews; a largest preview
 /// longer than the default cap on preview bytes; a file named as a TIFF
@@ -1346,9 +1347,10 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
     let camera_file = match CameraFile::from_reader(reader) {
         Ok(camera_file) => camera_file,
         Err(error)
-            if named == Format::Tiff && error.kind() == raw_files::ErrorKind::UnknownFormat =>
+            if matches!(named, Format::Tiff | Format::Cr2)
+                && error.kind() == raw_files::ErrorKind::UnknownFormat =>
         {
-            tally.refused_tiff += 1;
+            tally.refused_unknown += 1;
             return;
         }
         Err(error) => {
@@ -2026,7 +2028,7 @@ fn a_tiff_file_refused_or_whose_picture_is_no_preview_is_counted_and_fails_nothi
         tally.formats,
         BTreeMap::from([(Format::Nef, 1), (Format::Tiff, 3)])
     );
-    assert_eq!(tally.refused_tiff, 1);
+    assert_eq!(tally.refused_unknown, 1);
     assert_eq!(tally.tiff_picture_not_a_preview, 1);
     // The sample, the Nikon picture, whose pixels are read through a
     // handle of their own as its largest preview is a JPEG, and the one in

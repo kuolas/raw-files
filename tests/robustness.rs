@@ -10,7 +10,7 @@
 //! the format, the preview finder, and the metadata reader, whose values
 //! come from tags all over the file.
 //!
-//! They damage four kinds of file:
+//! They damage five kinds of file:
 //!
 //! - files built in code that carry every metadata tag the readers read,
 //!   each in both byte orders: the NEF layouts of a Nikon Z 9, a Z6III on
@@ -23,6 +23,8 @@
 //!   the RX100 IV's and the ILCE-6000's;
 //! - the two small CR3 files of `tests/support/cr3.rs`, one with JPEG pictures
 //!   and one with HEVC;
+//! - the two small CR2 files of `tests/support/cr2.rs`, one with a large thumbnail
+//!   behind its JPEG picture. They are whole, raw data included;
 //! - twelve of the real files committed in `tests/fixtures/`, which its
 //!   README lists: the Z 9's three NEF files and four JPEG files, frame 4
 //!   of the D600 session and its JPEG, and the three files of the
@@ -105,6 +107,7 @@ use raw_files::{
     Rational, SignedRational, Size, Value,
 };
 use support::arw::{ARW4_FULL_SIZE_JPEG, arw4_file};
+use support::cr2::{cr2, cr2_with_large_thumbnail};
 use support::cr3;
 use support::fixtures::{
     D600_7856_MEDIUM_JPEG, D600_7856_NEF, D600_7858_SMALL_JPEG, D600_FRAME_4_JPEG, Z9_1X1,
@@ -156,8 +159,8 @@ struct Fixture {
 /// with a JFIF segment first, whose Exif segment holds only the
 /// orientation and the thumbnail, the Nikon JPEGs of a Z 9 in FX and on a
 /// 1:1 crop, of a D5300, of a D70 and laid out as a D1H's would be, and
-/// the Sony JPEGs of an ILCE-7M3, an ILCE-7M4 and a DSLR-A100; and the two small
-/// CR3 files.
+/// the Sony JPEGs of an ILCE-7M3, an ILCE-7M4 and a DSLR-A100; the two small
+/// CR3 files; and the two small CR2 files.
 fn fixtures() -> Vec<Fixture> {
     let mut fixtures = Vec::new();
     for order in ORDERS {
@@ -333,12 +336,14 @@ fn fixtures() -> Vec<Fixture> {
             ),
         ]);
     }
-    let boxed = [
+    let canon = [
         ("CR3", cr3::file(&cr3::cr3())),
         ("CR3, HEVC", cr3::file(&cr3::hevc_cr3())),
+        ("CR2", cr2().bytes()),
+        ("CR2, large thumbnail", cr2_with_large_thumbnail().bytes()),
     ];
-    let boxed = boxed.map(|(name, bytes)| (name.to_owned(), bytes));
-    for (name, bytes) in jpegs.into_iter().chain(boxed) {
+    let canon = canon.map(|(name, bytes)| (name.to_owned(), bytes));
+    for (name, bytes) in jpegs.into_iter().chain(canon) {
         fixtures.push(Fixture {
             name,
             sweep_end: bytes.len(),
