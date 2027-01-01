@@ -514,6 +514,51 @@ program:
 the D7200, 633 of the D3200, 315 of the Z 9 and 6 of the D600. That
 section says where the two files of a shot differ.
 
+### 2.5 The High Efficiency files
+
+These are all the HE and HE\* files of raw.pixls.us, read for
+[high-efficiency.md](high-efficiency.md). 14 are HE and 14 are HE\*. "Strip" is
+the length of the raw data in bytes. **[F]** The hashes of their samples are not
+here: raw-files does not decode them yet.
+
+| File | Body | Mode | Raw size | Strip | SHA-256 of the file |
+|---|---|---|---|---|---|
+| 5147 | Z 9 | HE\* | 8280 × 5520 | 28,565,504 | `e113deb305d84153b26251ce259d1f839be1f36b048cbe83a4548cbda806c0f5` |
+| 5148 | Z 9 | HE | 8280 × 5520 | 17,139,200 | `be91bac25573adf7ec6320a542105d87b4fb9c956d7b620ec90d57ac2ae6c3f0` |
+| 6616 | Z 8 | HE | 8280 × 5520 | 17,139,200 | `82df041542b8d328738443bb5ff3373b396e406ecc8cbe7dc3b35252790c53e7` |
+| 6618 | Z 8 | HE\* | 8280 × 5520 | 28,565,504 | `ea8b093cd11c946c5eeb501b775859e8e617ce1d79577abc41b233c339e4004c` |
+| 6886 | Z f | HE\* | 6064 × 4040 | 15,311,360 | `c888f109dc420e359853a2ce768d8a6274b8ba0109b2f5cb6e0c982981d5a624` |
+| 6887 | Z f | HE | 6064 × 4040 | 9,186,816 | `98d6ca8e6c98048ca7ffed68ccaeda7b2b9f03807f0d320d97d5678db21748c2` |
+| 7735 | Z5II | HE | 4048 × 4040 | 6,132,224 | `465aba7a444c013063b3a85d7dca1595e4ce1c77fdd115b781b952d490af7258` |
+| 7736 | Z5II | HE | 6064 × 3416 | 7,767,552 | `6d087e8860491a9a871edbd145fa9a423ad41e06d787be4e0fec30b925c38218` |
+| 7737 | Z5II | HE | 4000 × 2672 | 4,007,936 | `196971ea960cfa6f5c0a19cebe515ac118e079c57ceeef850ab3a4995dc7d20f` |
+| 7738 | Z5II | HE | 6064 × 4040 | 9,186,816 | `d8938c5df60f23ea848498752549bc053b2885af4a4ca11746a27c4c220b3457` |
+| 7740 | Z5II | HE\* | 4048 × 4040 | 10,221,056 | `a605497e0581f4ff174bfd341b596df3253aa7755264cb706e4063d9a1470fc7` |
+| 7741 | Z5II | HE\* | 6064 × 3416 | 12,946,432 | `06069e1c3fcd4f56e38cfa7508310c9cc0e21dc530cd9f332edea51372056ccc` |
+| 7742 | Z5II | HE\* | 4000 × 2672 | 6,679,552 | `276ef4ad5f02e7917eb959c2f4fcfd19bf2fe9f6b9e3725a93877e43e6ec8eed` |
+| 7743 | Z5II | HE\* | 6064 × 4040 | 15,311,360 | `b44bb31787098631a396b553454a8ebf960766d9b538521ce9852896bd6df3a8` |
+| 7763 | Z50II | HE\* | 5600 × 3728 | 13,047,808 | `0add1dad5776669a4896640de31b128032f893e13418f6569da7a4744a05ed42` |
+| 7764 | Z50II | HE | 5600 × 3728 | 7,828,480 | `71c12d398e6f5a01e0e32c2211c40cafdb29e85ba1e17c4f65e7a4e958754c54` |
+| 7766 | Z50II | HE\* | 3728 × 3728 | 8,686,080 | `605f903e4c07a534c812288bfe3b0ce00716cfb0905c134f7e418e228f455040` |
+| 7767 | Z50II | HE | 3728 × 3728 | 5,211,648 | `99b2a569356fb084d6946fa6e0b501b014e6e004be0a8e8d564a7b9dab91857e` |
+| 7769 | Z50II | HE\* | 5600 × 3144 | 11,003,904 | `ea847c786c0f0524b8587769c5c29d15194b2bc01eef9cc9babf35d5b554f466` |
+| 7770 | Z50II | HE | 5600 × 3144 | 6,602,240 | `663fd340edbf91cae2e754c2c5c0b2e49e3a25b7a471c1379ecffdb01cfe1599` |
+| 7808 | Z6III | HE | 4048 × 4040 | 6,132,224 | `da2fd1a263bb9985776d8c40aa2bdcb89dd7d8cc55bfa44dd851727c43709af8` |
+| 7809 | Z6III | HE | 6064 × 3416 | 7,767,552 | `890e6bf952bf87d37491f8a6bd7bbfae3c464e08063767d57bf0d97d588d30df` |
+| 7810 | Z6III | HE | 4000 × 2672 | 4,007,936 | `a8fa2cacadcf9dc85475ebcf37fcc32614072bc155e39d01491cb9e293c1343d` |
+| 7811 | Z6III | HE | 6064 × 4040 | 9,186,816 | `9ae7346adb3b16f011d1d3c11b4c7ae2ab0231c64111dff3fad8e28dd55353c8` |
+| 7812 | Z6III | HE\* | 4048 × 4040 | 10,221,056 | `b026ebf6a3ee851925a8a9a44134e39cf3cddd6b383d39aafff15df2b418c89e` |
+| 7813 | Z6III | HE\* | 6064 × 3416 | 12,946,432 | `b84499212126ef8bab31aa2b150f6dbf8cb6e0e2aab7ca669d85c3259784ecc5` |
+| 7814 | Z6III | HE\* | 4000 × 2672 | 6,679,552 | `1c7be7b9081fcbd8bb75b28a8432531fae4dc56acda6b7f41a32625fb2555600` |
+| 7815 | Z6III | HE\* | 6064 × 4040 | 15,311,360 | `10eea35531eb5427c171ab5158d064b79844a9fe039f8ca971b20c4f3be36cfd` |
+
+The coded values were decoded on all of them but 6886, whose header and lengths
+alone were read. Files 7737 and 7742 were copied to carry the streams I wrote,
+and 7810 to carry one of them.
+
+Nine files of my own Z 9, all HE\*, were decoded too. They add three raw sizes:
+8280 × 4656, 5520 × 5520 and 5408 × 3608. They stay private.
+
 ## 3. What raw.pixls.us holds for Nikon
 
 Directory listings, 2026-10-10. **[P]** The data lives under
