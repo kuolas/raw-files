@@ -6,9 +6,10 @@
 //! the JPEG and TIFF pictures cameras write. It gives their previews, their
 //! metadata and where the camera focused. It decodes the raw sensor data of NEF,
 //! ARW and DNG files, and does not develop it into a picture. That of a CR3 is
-//! not decoded. Nor are a few other layouts, such as Nikon's
-//! High Efficiency, Sony's ARW 6.0 and the lossy JPEG of some DNG files. Such a
-//! file still gives its previews and its metadata.
+//! not decoded. Nor are a few other layouts, such as Sony's ARW 6.0 and the lossy
+//! JPEG of some DNG files. Nikon's High Efficiency is decoded only with a
+//! [Cargo feature](#the-cargo-feature). A file whose raw data is not decoded still
+//! gives its previews and its metadata.
 //! [`CameraFile::read_raw_image`] lists the layouts it decodes. The
 //! [format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md)
 //! say what each format holds, and the
@@ -512,19 +513,18 @@
 //!
 //! # The Cargo feature
 //!
-//! raw-files has one Cargo feature, `jpeg-xs`, which is off by default. It is for
-//! the raw data of Nikon's High Efficiency and High Efficiency\* files, a form of
-//! JPEG XS.
+//! raw-files has one Cargo feature, `jpeg-xs`, which is off by default. It adds the
+//! decoder of the raw data of Nikon's High Efficiency and High Efficiency\* files, a
+//! form of JPEG XS. What [`CameraFile::read_raw_image`] gives for such a file
+//! depends on it:
 //!
-//! **No version decodes this data yet.** [`CameraFile::read_raw_image`] gives an
-//! error in both builds:
-//!
-//! - **Without the feature**, one of kind [`Unsupported`](ErrorKind::Unsupported)
-//!   that names the feature.
-//! - **With it**, raw-files first reads the structure of the data. Lengths that do
-//!   not hold together give [`Malformed`](ErrorKind::Malformed). Sound data gives
-//!   [`Unsupported`](ErrorKind::Unsupported), and so does data with a header or a
-//!   size of a kind that no measured file has.
+//! - **With the feature**, a [`Mosaic`] of 14 bits. Data with a header or a size of a
+//!   kind that no measured file has gives an error of kind
+//!   [`Unsupported`](ErrorKind::Unsupported). Damage that the decoder can tell gives
+//!   one of kind [`Malformed`](ErrorKind::Malformed). Other damage changes samples
+//!   and is not reported, as [`RawDamage`] says.
+//! - **Without it**, an error of kind [`Unsupported`](ErrorKind::Unsupported) that
+//!   names the feature.
 //!
 //! A program turns the feature on in its `Cargo.toml`:
 //!

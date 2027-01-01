@@ -270,11 +270,11 @@ Each of these was a decision for the maintainers in Part 1, or, where
 it says so, a question of Part 2. A decision record or the code of
 raw-files has answered it; each names what did.
 
-- **Decoding HE and HE\***: raw-files will decode them with a decoder of its own,
+- **Decoding HE and HE\***: raw-files decodes them with a decoder of its own,
   written from [high-efficiency.md](high-efficiency.md). It is behind the Cargo
   feature `jpeg-xs`, which is off unless a build turns it on
   ([ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
-  Until the decoder is there, raw-files refuses their raw data. Whether a patent
+  A build without it refuses their raw data. Whether a patent
   covers it stays unknown, and no check of patents comes before it
   ([PATENTS.md](../../PATENTS.md)).
 - **The symbol lists of the six Huffman tables**

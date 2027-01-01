@@ -3,7 +3,7 @@
 How a Nikon NEF stores its sensor data: where the strip is, the compressed
 (Huffman plus curve) scheme used by most bodies, the packed and unpacked
 layouts, and the small and reduced-size raws. It also says how HE/HE\* files are
-told, which raw-files cannot decode yet. It ends with the checks a decoder of
+told, whose data has [a page of its own](high-efficiency.md). It ends with the checks a decoder of
 untrusted input needs and a recommendation for decoding the raw sensor data.
 
 Back to [the NEF overview](README.md).
@@ -1116,8 +1116,8 @@ edge rule because averaging looks one pair ahead. [11] **[S]**, policy
   `FF 10 FF 50`. [4] **[S]** It does so on all 28 files, and on no other
   public file. **[F]**
 - **How it is stored** is in [high-efficiency.md](high-efficiency.md): the
-  stream, its coding and the steps to the 14-bit samples. raw-files does not
-  decode it yet.
+  stream, its coding and the steps to the 14-bit samples. raw-files decodes it in
+  a build with the Cargo feature `jpeg-xs`.
 
 ### LibRaw's model list
 
@@ -1155,8 +1155,7 @@ LibRaw's snapshots are "published every 9-18 months", with an API that "is
 not frozen, and may change". LibRaw says they should not be used in public
 services that process files of unknown provenance. [46] **[P]**
 
-None of this changes what raw-files does. It refuses the raw data of HE and HE\*
-files until its own decoder is there
+None of these has a part in raw-files' decoder of HE and HE\* files, which is its own
 ([ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
 
 ### Patents: a legal question
@@ -1411,7 +1410,8 @@ For the raw sensor data capability: **[I]**
 - **Scope.** Decode the Huffman path (lossless, lossy type 1 and type 2,
   including split files), the uncompressed and packed layouts of DSLRs and
   Z bodies, and the compact cameras' layouts. Return sNEF as three planes
-  of YCbCr. Refuse HE/HE\* with a typed error in a build without their decoder
+  of YCbCr. Decode HE and HE\* too, and refuse them with a typed error in a build
+  without their decoder
   ([ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
   Leave Coolpix diagnostic raws out.
 - **Output.** The undemosaiced samples at raw dimensions, plus the crop,

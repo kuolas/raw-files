@@ -698,10 +698,10 @@ impl<R: Read + Seek> CameraFile<R> {
     ///
     /// - Nikon's compressed raw data, lossless and lossy, of 12 and 14 bits.
     ///   Nikon's DSLRs, Nikon 1 and Z bodies and the Coolpix A write it, some
-    ///   of them as medium and small raws too. High Efficiency is another
-    ///   layout, which is not decoded. Without the
-    ///   [Cargo feature](crate#the-cargo-feature) `jpeg-xs`, the error names
-    ///   the feature.
+    ///   of them as medium and small raws too.
+    /// - Nikon's High Efficiency and High Efficiency\*, which many Z bodies write,
+    ///   in a build with the [Cargo feature](crate#the-cargo-feature) `jpeg-xs`.
+    ///   Its samples take 14 bits. Without the feature, the error names it.
     /// - Sony's lossy compressed raw data, which the cameras' menus call
     ///   Compressed. Most Sony bodies from the DSLR-A700 on write it. Its
     ///   samples take 15 bits, or 14 on the NEX-3 and NEX-5. ARW 6.0 is
@@ -838,8 +838,8 @@ impl<R: Read + Seek> CameraFile<R> {
     ///     does not hold together, or the curve of a lossy compressed Sony file
     ///     does not;
     ///   - with the Cargo feature `jpeg-xs`, High Efficiency data states another
-    ///     length or size than the file does, or its parts do not lie where its
-    ///     lengths say.
+    ///     length or size than the file does, its parts do not lie where its
+    ///     lengths say, or a value in them cannot be read.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if a cap is in
     ///   the way:
     ///   - the samples take more than [`Limits::max_raw_image_bytes`], which

@@ -305,6 +305,9 @@ pub struct SampleRaw {
 /// one of [`refusals`].
 pub enum Raw {
     Mosaic(SampleMosaic),
+    /// A mosaic too, in a build with the Cargo feature `jpeg-xs`. Any other build
+    /// refuses it as [`refusals::HIGH_EFFICIENCY`].
+    HighEfficiency(SampleMosaic),
     YCbCr(SampleYCbCr),
     /// Red, green and blue at each pixel.
     Linear(SampleLinear),
@@ -468,13 +471,18 @@ pub fn check_raw(expected: &SampleRaw) {
         ),
         _ => panic!("{label}: the raw frame does not read as the raw image does"),
     }
-    let image = match (raw, &expected.raw) {
-        (Err(error), Raw::Unsupported(layout)) => {
+    let refusal = match &expected.raw {
+        Raw::Unsupported(layout) => Some(*layout),
+        Raw::HighEfficiency(_) if !cfg!(feature = "jpeg-xs") => Some(refusals::HIGH_EFFICIENCY),
+        _ => None,
+    };
+    let image = match (raw, refusal) {
+        (Err(error), Some(layout)) => {
             assert_eq!(error.kind(), ErrorKind::Unsupported, "{label}: {error}");
             assert_eq!(error.to_string(), refusals::text(layout), "{label}");
             return;
         }
-        (Ok(Some(image)), _) => image,
+        (Ok(Some(image)), None) => image,
         (other, _) => panic!("{label}: {other:?}"),
     };
     let size = image.size();
@@ -489,7 +497,7 @@ pub fn check_raw(expected: &SampleRaw) {
     });
     let (hash, expected_size, expected_hash, expected_crop, damage) = match (&image, &expected.raw)
     {
-        (RawImage::Mosaic(mosaic), Raw::Mosaic(expected)) => {
+        (RawImage::Mosaic(mosaic), Raw::Mosaic(expected) | Raw::HighEfficiency(expected)) => {
             assert_eq!(mosaic.bit_depth(), expected.bit_depth, "{label}: the depth");
             let pattern = mosaic.pattern().to_string();
             assert_eq!(pattern, expected.pattern, "{label}: the pattern");

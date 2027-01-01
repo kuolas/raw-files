@@ -17,8 +17,8 @@ listed as expired. The notes did not check a counterpart of one of them
 
 ## What is known of High Efficiency
 
-raw-files does not decode this data yet. This page describes the decoder that we
-decided on.
+raw-files decodes this data, with a decoder that [a build has to ask
+for](#what-a-build-holds).
 
 Nikon's High Efficiency and High Efficiency\* are a form of JPEG XS, the
 standard ISO/IEC 21122-1

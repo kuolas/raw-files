@@ -20,8 +20,8 @@
 //!   [`sony_tiles`] or [`dng_pieces`]. The others share the last arm, which refuses them by
 //!   name.
 //! - Nikon's High Efficiency has an arm in each build. With the Cargo feature
-//!   `jpeg-xs`, `high_efficiency` checks its structure, and it is refused all the
-//!   same. Without it, the refusal names the feature.
+//!   `jpeg-xs`, `high_efficiency` decodes it. Without it, the refusal names the
+//!   feature.
 //! - [`strips`] reads where the data lies, for the tables and the decoders,
 //!   [`bits`] the bits of codes of any length, [`lossless_jpeg`] a lossless
 //!   JPEG, and [`pattern`] the color filter array's pattern. A decoder takes the
@@ -600,11 +600,7 @@ impl RawDirectories {
                 image
             }
             #[cfg(feature = "jpeg-xs")]
-            Layout::HighEfficiency => {
-                // What is broken is told from what is sound and not decoded.
-                high_efficiency::check(src, raw)?;
-                return Err(unsupported(layout.name()));
-            }
+            Layout::HighEfficiency => RawImage::Mosaic(high_efficiency::decode(src, raw, limits)?),
             #[cfg(not(feature = "jpeg-xs"))]
             Layout::HighEfficiency => return Err(left_out(layout.name(), "jpeg-xs")),
             refused => return Err(unsupported(refused.name())),
