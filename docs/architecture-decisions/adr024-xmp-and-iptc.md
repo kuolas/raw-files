@@ -9,8 +9,9 @@
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-27
-- Revision: 3, 2027-01-01
-- Issue: #237; the packet of a CR3 #420; the packet of a CR2 #472
+- Revision: 4, 2027-01-01
+- Issue: #237; the packet of a CR3 #420; the packet and the
+  block of a CR2 #472
 
 ## Context
 
@@ -179,7 +180,7 @@ from it.
   merged or converted. The documentation states the Metadata Working
   Group's rule, for a caller that wants one value.
 - **IIM is read into the same IPTC Core type, apart from XMP.** In a
-  NEF, ARW or DNG file, the block is IFD0's 0x83BB, else resource 1028 of
+  NEF, ARW, DNG or CR2 file, the block is IFD0's 0x83BB, else resource 1028 of
   0x8649. In a JPEG file, it is resource 1028 of the APP13 segments. It is
   given as `Metadata::iim`, with every dataset (record, number and
   bytes) and the IPTC Core values it holds. A value IIM has no dataset

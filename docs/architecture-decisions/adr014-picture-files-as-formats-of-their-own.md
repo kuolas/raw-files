@@ -6,11 +6,12 @@
   from the standard tags; [ADR012](adr012-focus-points-as-the-camera-records-them.md),
   focus points as the camera records them
 - Date: 2026-10-21
-- Revision: 10, 2027-01-01
+- Revision: 11, 2027-01-01
 - Issue: #35; the handle's name #107; the MPF previews #53; TIFF
   pictures #302; editors' TIFF exports #303; their other shapes #314;
   DNG files and the 64-bit form of TIFF #395; how a CR3 is told, and
-  Canon's MakerNote in a picture file #420; how a CR2 is told #472
+  Canon's MakerNote in a picture file #420; how a CR2 is told, and
+  the second JPEG of some CR2 files, #472
 
 ## Context
 
@@ -359,6 +360,13 @@ about its own picture.
     read. Each large thumbnail kept is still checked as every preview
     is, and its size is measured from its own frame header, not taken
     from its class.
+- **The JPEG picture of a CR2 is read as a JPEG file is.** On 19 of the 138
+  public CR2 files its strip holds a second JPEG, listed in an MPF index as in a
+  camera's JPEG file
+  ([CR2 notes](../formats/cr2/container-and-previews.md#6-the-second-jpeg-of-some-files)).
+  So the picture is a preview with its whole strip, and each large thumbnail of its
+  list is one too, when it lies wholly inside the strip. On some of these files it is
+  the one size between 160 pixels and 6,000.
 - **The image size is the picture's.** A picture file has no raw size.
   A JPEG's image size is the size in the file's frame header, and a TIFF
   picture's the width and height of its first IFD, even where that IFD
@@ -549,9 +557,8 @@ images of an MPF list read for what they are, such as a gain map to
 rebuild a high dynamic range picture, or the frames of a panorama; the
 MP Attribute IFD that an image other than the first may carry; images
 that a file holds after its first without an MPF list; the second JPEG that
-19 of the 138 public CR2 files hold behind their JPEG picture, with an MPF list
-([CR2 notes](../formats/cr2/container-and-previews.md#6-the-second-jpeg-of-some-files)),
-which waits for the reader of CR2; the MakerNotes of
+19 of the 138 public CR2 files hold behind their thumbnail, since no list inside a
+thumbnail is read; the MP Index IFD of a CR2's JPEG picture, as entries; the MakerNotes of
 other makers; telling an exported JPEG from a camera's by anything but
 the shape of its picture; decoding a JPEG's pixels; writing or editing
 files; and pairing a JPEG with the raw file of the same shot. Each is a

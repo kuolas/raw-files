@@ -10,6 +10,21 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ## [Unreleased]
 
+### Added
+
+- `Format::Cr2`, for the raw files of Canon's cameras before CR3
+  ([#472](https://github.com/kuolas/raw-files/issues/472)).
+  `Format::from_extension("cr2")` gives it. A CR2 gives:
+  - its previews: the thumbnail and the JPEG picture, and on some compacts and EOS M
+    bodies a third JPEG between the two;
+  - its standard metadata, its XMP packet, its IIM block and the entries of every
+    directory. What only Canon's MakerNote records is among the entries, and not yet in
+    the metadata;
+  - the size of its raw data and of the photo, the bits of a sample, and one raw frame.
+    `CameraFile::read_raw_image` refuses the raw data, which is not decoded yet.
+
+  Such files were refused before, with the `UnknownFormat` error.
+
 ## [0.15.0] - 2027-01-01
 
 The fifteenth release decodes the raw data of Nikon's High Efficiency and High

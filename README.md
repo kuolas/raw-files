@@ -15,10 +15,10 @@
 
 Read Nikon, Sony, Canon and DNG raw files, and camera JPEGs and TIFFs, in pure Rust.
 
-raw-files opens Nikon, Sony, Canon CR3 and DNG raw files, and the JPEG and TIFF
+raw-files opens Nikon, Sony, Canon and DNG raw files, and the JPEG and TIFF
 pictures cameras write. It gives their previews, what the camera recorded
 about each picture and where it focused. It also decodes the raw sensor data,
-but not yet that of a CR3. It
+but not yet that of Canon's files. It
 is made for programs that show, sort or rename photos, such as viewers,
 catalogs and file renamers. It also serves programs that develop raw files
 with a demosaic algorithm of their own.
@@ -32,7 +32,7 @@ its NEF and from a JPEG developed from it.
 [docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
 **Status: early.** raw-files decodes raw sensor data, and does not develop it
-into a picture. A few layouts are not decoded, such as Canon's CR3, Sony's ARW
+into a picture. A few layouts are not decoded, such as Canon's, Sony's ARW
 6.0 and the lossy JPEG of some DNG files. Nikon's High Efficiency is decoded
 [only when a build asks for it](#install). A file whose raw data is not decoded
 still gives its previews and its metadata.
@@ -100,10 +100,14 @@ and which files give it.
   the Picture Style, the state it was in, such as its temperature, and where it focused. The raw data is not
   decoded.
 
+- **Canon CR2**: its previews, its standard metadata and its entries. What only Canon's
+  MakerNote records is among the entries, and not yet in the metadata. The raw data is
+  not decoded.
+
 Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is
 refused too, but under a Nikon or a Sony Make it is still taken for a
-raw file when it is stored in strips. More of Canon's files and Fujifilm's are
+raw file when it is stored in strips. Fujifilm's files and others are
 planned, in the order the [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md#formats) gives.
 
 Where this page says *my own*, it is me, Alvaro Kuolas, who maintains
@@ -115,8 +119,9 @@ lists them:
 [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files),
 [TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files),
-[DNG](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/test-data.md#the-sample-files) and
-[CR3](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/test-data.md#which-files-are-samples).
+[DNG](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/test-data.md#the-sample-files),
+[CR3](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/test-data.md#which-files-are-samples) and
+[CR2](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr2/test-data.md#which-files-are-samples).
 
 ## Example
 
@@ -187,7 +192,7 @@ Everyone taking part is expected to follow the
   examples and the guarantees.
 - [Roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md): what raw-files aims for and what comes
   next.
-- [Format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md): what NEF, ARW, CR3, DNG, camera
+- [Format notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/README.md): what NEF, ARW, CR3, CR2, DNG, camera
   JPEG and TIFF files hold, and where each fact comes from.
 - [CHANGELOG.md](https://github.com/kuolas/raw-files/blob/master/CHANGELOG.md): what changed in each release.
 - For working on raw-files: [CONTRIBUTING.md](https://github.com/kuolas/raw-files/blob/master/CONTRIBUTING.md),
@@ -240,7 +245,7 @@ Everyone taking part is expected to follow the
 
 ## Trademarks
 
-Nikon and NEF, Sony and ARW, Canon and CR3, Hasselblad, and the other camera
+Nikon and NEF, Sony and ARW, Canon, CR3 and CR2, Hasselblad, and the other camera
 and format names in this repository are trademarks of their owners. raw-files
 is an independent project. It is not affiliated with, endorsed by or sponsored
 by Nikon, Sony, Canon, Hasselblad or any other camera maker. The formats it

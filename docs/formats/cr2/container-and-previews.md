@@ -215,15 +215,16 @@ of camera JPEGs. **[F]**
 
 **What a reader can give of them.** From a camera JPEG, raw-files gives the whole file as a
 preview, and each [large thumbnail of its index](../jpeg/container-and-metadata.md#73-which-images-are-previews)
-as another. It reads no index inside a thumbnail. The same for a CR2 would be: **[I]**
+as another. It reads no index inside a thumbnail. From a CR2 it gives the same:
 
 - the JPEG picture, with the strip's whole range;
-- its second JPEG, as a preview of its own;
+- its second JPEG, as a preview of its own, when it lies wholly inside the strip;
 - the thumbnail, with its whole range, and its second JPEG not listed.
 
 On 8 of the 19 files the first JPEG is 5184 to 6000 pixels wide. The second JPEG is then
-the one JPEG between that and the thumbnail. **[F]** Which of this raw-files does is
-decided when it opens a CR2.
+the one JPEG between that and the thumbnail. **[F]** The index itself is not among the
+entries that raw-files lists
+([ADR014](../../architecture-decisions/adr014-picture-files-as-formats-of-their-own.md)).
 
 ## 7. The small picture
 

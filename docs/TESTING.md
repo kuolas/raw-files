@@ -16,7 +16,7 @@ what they are for and how a sample comes in. They are listed in
 raw.pixls.us and camera JPEGs from Wikimedia Commons, as its source
 column says. Some RAW files have a mirror on RawDB.
 
-`scripts/fetch-samples.sh` downloads the pinned set, about 2 GB, and
+`scripts/fetch-samples.sh` downloads the pinned set, about 3 GB, and
 checks each file's SHA-256. It saves them into `raw-samples/` at the
 repository's root, a folder that git ignores and that `cargo clean`
 leaves alone. `cargo test` then runs those tests too. When the files are
@@ -30,7 +30,7 @@ than that, run the script again later: it keeps the files it has.
 
 Seven of the committed fixtures have rows of the same kinds, in tables of
 their own, which are checked either way.
-`scripts/fetch-samples.sh nef` (or `arw`, `jpeg`, `dng` or `cr3`) fetches the
+`scripts/fetch-samples.sh nef` (or `arw`, `jpeg`, `dng`, `cr3` or `cr2`) fetches the
 files of one format only.
 
 Three environment variables change what the script and the tests do:
@@ -141,10 +141,10 @@ prints every total first, then fails when:
 - a file does not open, has no preview, or cannot read its largest
   preview or any of its previews of pixels, all of which are read. Six
   cases are counted, not failed:
-  - a file named `.tif` or `.tiff` that raw-files refuses as a file of
-    an unknown format, which is no TIFF picture: a raw file of another
-    maker, or an editor's export of a shape no camera writes, such as
-    a palette;
+  - a file named `.tif`, `.tiff` or `.cr2` that raw-files refuses as a file of
+    an unknown format, which is no TIFF picture and no CR2: a raw file of
+    another maker, an editor's export of a shape no camera writes, such as
+    a palette, or a `.cr2` with no TIFF header;
   - a file that opens as TIFF whose picture is not among its previews:
     a picture whose pixels are not three 8-bit RGB samples, compressed
     other than as one JPEG stream, in tiles, in planes of one sample
