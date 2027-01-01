@@ -675,6 +675,64 @@ pub fn lossless_jpeg(data: &[u8]) {
     assert!(count <= height && last <= data.len() as u64);
 }
 
+/// Decodes `data` as the slices of a High Efficiency stream, under [`limits`]. The
+/// stream's header is left out, since it is the same in every file but for the
+/// length and the size, and no mutation would pass its check. The first two bytes
+/// pick the size in its place: a width and a height, in steps of 8, of up to three
+/// slices. The rest is what follows the header.
+///
+/// The image is checked against what the decoder's docs promise:
+///
+/// - it has every sample, of 14 bits;
+/// - what is missing is whole rows, and those are zero;
+/// - the damage starts inside the input;
+/// - the input is long enough to hold a picture of its size.
+///
+/// Whatever `data` holds, this must return, never panic, and do so in
+/// bounded time and memory. An error is an expected outcome for arbitrary
+/// bytes.
+#[cfg(feature = "jpeg-xs")]
+pub fn high_efficiency(data: &[u8]) {
+    use crate::formats::raw_decoder::high_efficiency::decode_slices;
+
+    let Some((&[width, height], slices)) = data.split_first_chunk() else {
+        return;
+    };
+    let size = Size {
+        width: 40 + 8 * u32::from(width % 32),
+        height: 8 + 8 * u32::from(height % 20),
+    };
+    let Ok(mut src) = Source::new(Cursor::new(data)) else {
+        return;
+    };
+    let strip = Strip {
+        offset: 2,
+        len: slices.len() as u64,
+    };
+    let Ok((samples, damage)) = decode_slices(&mut src, strip, size, 0, &limits()) else {
+        return;
+    };
+    assert_eq!(samples.len() as u64, size.area());
+    assert!(samples.iter().all(|sample| sample >> 14 == 0));
+    check_damage(damage.as_ref(), size.area());
+    // The shortest precinct has 68 bytes, and each slice six more.
+    let precincts = size.height / 4;
+    let shortest = precincts * 68 + precincts.div_ceil(16) * 6;
+    assert!(strip.len >= u64::from(shortest));
+    if let Some(damage) = damage {
+        let row = size.width as usize;
+        let zero = samples
+            .chunks(row)
+            .filter(|samples| samples.iter().all(|&sample| sample == 0))
+            .count();
+        let missing = damage.missing_samples();
+        assert!(missing % row as u64 == 0 && missing / row as u64 <= zero as u64);
+        assert_eq!(damage.out_of_range_samples(), 0);
+        let offset = damage.offset().unwrap();
+        assert!(offset >= strip.offset && offset <= data.len() as u64);
+    }
+}
+
 /// Reads `data` as a TIFF file of either form: the walk with the default
 /// limits, header first, then every value of every IFD the walk found,
 /// through each accessor.

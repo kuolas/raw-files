@@ -155,6 +155,9 @@ me, Alvaro Kuolas, who maintains raw-files, as
     split row, and the same cut short. The encoder of
     [`tests/support/nikon_codes.rs`](../../tests/support/nikon_codes.rs)
     writes them;
+  - one of Nikon's High Efficiency data, which the writer of
+    [`tests/support/high_efficiency.rs`](../../tests/support/high_efficiency.rs)
+    makes;
   - two of Sony's lossy compressed data: one with a block of each step, and
     the same with a block that contradicts itself and one whose codes lie
     past the curve. The encoder of
@@ -198,6 +201,12 @@ me, Alvaro Kuolas, who maintains raw-files, as
   makes, each after the byte that picks the kind: one for each predictor, of one
   to four components, one with restart markers, one with bits left out, one as
   DNG 1.0 has it and one cut short.
+- `high_efficiency/` seeds the `high_efficiency` target with streams that the writer
+  of [`tests/support/high_efficiency.rs`](../../tests/support/high_efficiency.rs)
+  makes, each without its header and after the two bytes that pick the size:
+  - one of two slices and a wide one, coded as the cameras code them;
+  - one of every other way of coding, and one of many quantizations;
+  - two with a precinct that cannot be decoded, the second with a wrong length too.
 - `opcode_list/` seeds the `opcode_list` target with four lists: one of two
   opcodes, the same cut inside the second, one of none, and one with an opcode of
   each kind whose parameters raw-files reads.
@@ -214,6 +223,7 @@ readers of menu settings, and the MakerNotes of `tests/support/canon.rs`, never 
 `the_open_fuzz_seeds_match_the_fixtures`,
 `the_raw_image_fuzz_seeds_match_the_files`,
 `the_lossless_jpeg_fuzz_seeds_match_the_streams`,
+`the_high_efficiency_fuzz_seeds_match_the_streams`,
 `the_opcode_list_fuzz_seeds_match_the_lists`,
 `the_xmp_fuzz_seeds_match_the_packets`,
 `the_iim_and_photoshop_fuzz_seeds_match_the_blocks`,

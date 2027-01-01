@@ -21,8 +21,8 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-# With its one feature, so that what it adds is built here too. No seed is High
-# Efficiency data, so a run hardly gets past the check of its header.
+# With its one feature, which adds the decoder that the `high_efficiency` target
+# runs.
 raw-files = { path = "..", features = ["jpeg-xs"] }
 
 [[bin]]
@@ -119,6 +119,13 @@ bench = false
 [[bin]]
 name = "lossless_jpeg"
 path = "fuzz_targets/lossless_jpeg.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "high_efficiency"
+path = "fuzz_targets/high_efficiency.rs"
 test = false
 doc = false
 bench = false
