@@ -267,6 +267,11 @@ fn a_compact_cameras_words_hold_12_bits_low_or_high() {
 
 #[test]
 fn high_efficiency_is_refused_whatever_its_tags_say() {
+    let refusal = if cfg!(feature = "jpeg-xs") {
+        refusals::HIGH_EFFICIENCY_HEADER
+    } else {
+        refusals::HIGH_EFFICIENCY
+    };
     let mut strip = vec![0xFF, 0x10, 0xFF, 0x50];
     strip.resize(20 * 4 * 2, 0);
     for (compression, photometric) in [(34713, 32803), (1, 32803), (34713, 2)] {
@@ -278,7 +283,7 @@ fn high_efficiency_is_refused_whatever_its_tags_say() {
                 .short(raw, COMPRESSION, &[compression])
                 .short(raw, PHOTOMETRIC_INTERPRETATION, &[photometric]);
         });
-        assert_unsupported(&bytes, refusals::HIGH_EFFICIENCY);
+        assert_unsupported(&bytes, refusal);
     }
 }
 

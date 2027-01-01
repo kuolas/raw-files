@@ -382,6 +382,10 @@ pub struct Measured {
 /// of wording is one line here.
 pub mod refusals {
     pub const HIGH_EFFICIENCY: &str = "compressed as High Efficiency";
+    /// High Efficiency by its first four bytes, and not by the rest of its header.
+    /// Only a build with the Cargo feature `jpeg-xs` reads that far.
+    pub const HIGH_EFFICIENCY_HEADER: &str =
+        "compressed as High Efficiency with a header that raw-files does not know";
     pub const NIKON_PACKED_12_PADDED: &str = "12-bit samples packed ten to 16 bytes";
     pub const PACKED_12: &str = "12-bit samples in 1.5 bytes each";
     pub const NIKON_PACKED_12_ROWS: &str = "12-bit samples in rows padded to 16 bytes";
