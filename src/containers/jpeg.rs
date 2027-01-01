@@ -489,7 +489,24 @@ pub(crate) fn segments<R: Read + Seek>(
     limits: &Limits,
 ) -> Result<Option<Segments>> {
     let len = src.len();
-    let Some(mut walk) = Walk::from_soi(src, 0, len, limits.max_jpeg_markers())? else {
+    segments_in(src, 0, len, limits)
+}
+
+/// [`segments`] of the JPEG stream in the `len` bytes at `offset`: a picture that a
+/// raw file holds, with segments of its own. Every position it gives is one in the
+/// file. The walk reads only inside the range.
+///
+/// # Errors
+///
+/// As for [`probe`]: `Malformed` when the range does not lie inside the file, and `Io`
+/// when the reader fails.
+pub(crate) fn segments_in<R: Read + Seek>(
+    src: &mut Source<R>,
+    offset: u64,
+    len: u64,
+    limits: &Limits,
+) -> Result<Option<Segments>> {
+    let Some(mut walk) = Walk::from_soi(src, offset, len, limits.max_jpeg_markers())? else {
         return Ok(None);
     };
     let mut found = Segments::default();

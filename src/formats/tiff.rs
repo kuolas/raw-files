@@ -50,7 +50,7 @@ use super::makernote::{self, Cipher, MakerNoteBlock};
 use super::picture;
 use super::preview_finder::{self, ListBudget};
 use super::standard_tags;
-use super::{FormatSpec, Parsed, TIFF_UNCLAIMED, is_picture, tiff_iim, tiff_xmp};
+use super::{FormatSpec, Parsed, TIFF_UNCLAIMED, has_cr2_header, is_picture, tiff_iim, tiff_xmp};
 use crate::containers::tiff::{Ifd, Tree};
 use crate::entries::{Entries, Lookup};
 use crate::error::{Error, Result};
@@ -68,9 +68,11 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 }
 
 /// Whether the TIFF file whose IFDs are `tree` is a TIFF picture
-/// ([`is_picture`]), whatever its Make.
+/// ([`is_picture`]), whatever its Make. One with a CR2's header is a CR2, whatever its
+/// first directory describes ([`has_cr2_header`]).
 ///
-/// The NEF and ARW readers claim a file only when it is no picture, so no
+/// The NEF and ARW readers claim a file only when it is no picture, and the CR2
+/// reader only one with that header, so no
 /// file is claimed by two formats, and the order of the list does not
 /// decide.
 ///
@@ -78,7 +80,7 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 ///
 /// As for [`is_picture`]: `Io` when the reader fails.
 fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
-    is_picture(src, tree)
+    Ok(!has_cr2_header(src, tree)? && is_picture(src, tree)?)
 }
 
 /// Reads the previews, the metadata and the entries of a TIFF picture that

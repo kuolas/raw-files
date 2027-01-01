@@ -10,6 +10,7 @@ use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::rc::Rc;
 
 use raw_files::{CameraFile, Directory, Format, Limits, Options, Xmp, namespaces};
+use support::cr2::MARK;
 use support::jpeg_builder::JpegBuilder;
 use support::tiff_builder::{Order, RawValue, TiffBuilder};
 use support::xmp_packets;
@@ -33,11 +34,16 @@ const UNDEFINED: u16 = 7;
 const LONG: u16 = 4;
 
 /// The raw formats, each with a Make that its reader claims.
-const RAW_MAKES: [(Format, &str); 3] = [
+const RAW_MAKES: [(Format, &str); 4] = [
     (Format::Nef, "NIKON CORPORATION"),
     (Format::Arw, "SONY"),
     (Format::Dng, DNG_MAKE),
+    (Format::Cr2, CR2_MAKE),
 ];
+
+/// The Make of the CR2 files the tests build. It is the header that makes them CR2
+/// files, whatever their Make.
+const CR2_MAKE: &str = "Canon";
 
 /// The Make of the DNG files the tests build. It is DNGVersion that makes
 /// them DNG files, whatever their Make.
@@ -108,6 +114,9 @@ fn with_value(make: &str, tag: u16, typ: u16, count: u32, bytes: &[u8]) -> Vec<u
             .short(ifd0, ORIENTATION, &[1]);
         if make == DNG_MAKE {
             builder.byte(ifd0, DNG_VERSION, &[1, 4, 0, 0]);
+        }
+        if make == CR2_MAKE {
+            builder.after_header(&MARK, Some(ifd0));
         }
         builder.raw(ifd0, tag, typ, count, RawValue::Offset(offset));
         let blob = builder.blob(bytes);
@@ -269,6 +278,10 @@ fn a_packet_among_the_directories_costs_no_read() {
                 ifd0_at(make, UNREAD, 300_000),
             ),
         ] {
+            // IFD0 of a CR2 is always right after its header.
+            if make == CR2_MAKE && case == "at the end" {
+                continue;
+            }
             let (file, reads) = open_counting(with);
             assert_eq!(file.metadata().xmp(), Some(&expected()), "{make} {case}");
             let (file, reads_without) = open_counting(without);
@@ -291,6 +304,9 @@ fn a_packet_far_from_the_directories_costs_one_read() {
                 .short(ifd0, ORIENTATION, &[1]);
             if make == DNG_MAKE {
                 builder.byte(ifd0, DNG_VERSION, &[1, 4, 0, 0]);
+            }
+            if make == CR2_MAKE {
+                builder.after_header(&MARK, Some(ifd0));
             }
             let blob = builder.blob_at(200_000, &packet());
             builder.raw(

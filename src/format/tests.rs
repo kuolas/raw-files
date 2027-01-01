@@ -9,8 +9,13 @@ fn every_format_name_is_the_one_documented_and_display_writes_it() {
     // compile until it is named here, beside the list `all` must give.
     for &format in Format::all() {
         match format {
-            Format::Nef | Format::Arw | Format::Jpeg | Format::Tiff | Format::Dng | Format::Cr3 => {
-            }
+            Format::Nef
+            | Format::Arw
+            | Format::Jpeg
+            | Format::Tiff
+            | Format::Dng
+            | Format::Cr3
+            | Format::Cr2 => {}
         }
     }
     // `all` gives every format, in detection order, and that order is
@@ -24,12 +29,21 @@ fn every_format_name_is_the_one_documented_and_display_writes_it() {
             Format::Tiff,
             Format::Dng,
             Format::Cr3,
+            Format::Cr2,
         ]
     );
     assert_names(
         Format::all(),
         Format::name,
-        &["Nikon NEF", "Sony ARW", "JPEG", "TIFF", "DNG", "Canon CR3"],
+        &[
+            "Nikon NEF",
+            "Sony ARW",
+            "JPEG",
+            "TIFF",
+            "DNG",
+            "Canon CR3",
+            "Canon CR2",
+        ],
     );
     assert_ordered(Format::all());
 }
@@ -54,6 +68,7 @@ fn extensions_are_those_of_each_formats_files() {
     assert_eq!(Format::Tiff.extensions(), &["tif", "tiff"]);
     assert_eq!(Format::Dng.extensions(), &["dng", "gpr"]);
     assert_eq!(Format::Cr3.extensions(), &["cr3"]);
+    assert_eq!(Format::Cr2.extensions(), &["cr2"]);
 }
 
 #[test]
@@ -69,6 +84,7 @@ fn is_raw_holds_for_every_format_but_jpeg_and_tiff() {
     assert!(Format::Arw.is_raw());
     assert!(Format::Dng.is_raw());
     assert!(Format::Cr3.is_raw());
+    assert!(Format::Cr2.is_raw());
     assert!(!Format::Jpeg.is_raw());
     assert!(!Format::Tiff.is_raw());
 }

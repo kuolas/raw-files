@@ -43,7 +43,8 @@ pub(super) mod raw_pattern;
 use std::io::{Read, Seek};
 
 use super::{
-    FormatSpec, Parsed, first_ifd_is_tiled, is_dng, is_picture, make_starts_with, parse_tiff,
+    FormatSpec, Parsed, first_ifd_is_tiled, has_cr2_header, is_dng, is_picture, make_starts_with,
+    parse_tiff,
 };
 use crate::containers::tiff::Tree;
 use crate::error::Result;
@@ -65,7 +66,8 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// Whether the file whose TIFF structure is `tree` is a NEF. It is when
 /// all four hold:
 ///
-/// - it is not a DNG ([`is_dng`]);
+/// - it is not a DNG ([`is_dng`]), and has no CR2's header
+///   ([`has_cr2_header`]);
 /// - its IFD0 is not stored in tiles ([`first_ifd_is_tiled`]), as no
 ///   NEF's or NRW's measured is;
 /// - it is not a picture ([`is_picture`]);
@@ -96,6 +98,7 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// As for [`make_starts_with`] and [`is_picture`].
 fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
     Ok(!is_dng(tree)
+        && !has_cr2_header(src, tree)?
         && !first_ifd_is_tiled(tree)
         && !is_picture(src, tree)?
         && make_starts_with(src, tree, nikon::MakerNote::MAKE)?)

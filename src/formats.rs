@@ -8,16 +8,18 @@
 //! - [`detect`] takes the [`Structure`] the file's container read, and asks
 //!   only the formats of that container's list, in order. The first that
 //!   claims the file reads it.
-//! - Each format is a file named for it (`nef`, `arw`, `jpeg`, `tiff`, `dng`, `cr3`),
+//! - Each format is a file named for it (`nef`, `arw`, `jpeg`, `tiff`, `dng`, `cr3`,
+//!   `cr2`),
 //!   with its parts, if any, in the folder of the same name. It joins its
 //!   container's list with a [`FormatSpec`].
-//!   [`tiff_specs`] holds NEF, ARW, TIFF and DNG, [`jpeg_specs`] holds JPEG,
+//!   [`tiff_specs`] holds NEF, ARW, TIFF, DNG and CR2, [`jpeg_specs`] holds JPEG,
 //!   and [`box_specs`] holds CR3. [`BRANDS`] tells the box container which
 //!   files to read, and which boxes of their makers' hold boxes.
 //! - [`parse_tiff`] reads a raw file of a camera maker's own format on TIFF,
 //!   with the reader of its maker's MakerNote. NEF and ARW differ only in
 //!   that reader and in ARW's private directory. A DNG has a reader of its
-//!   own, since its tags say what each directory holds.
+//!   own, since its tags say what each directory holds. So has a CR2, whose
+//!   header names the directory of the raw data.
 //! - `picture` holds what the picture formats, JPEG and TIFF, share: the
 //!   MakerNote read by the maker IFD0's Make names, and the metadata of a
 //!   file whose pixels are the picture.
@@ -43,12 +45,14 @@
 //! Make says ([`is_dng`]). A TIFF picture, a TIFF file whose first
 //! directory holds the picture itself and not a small copy of it
 //! ([`is_picture`]), is TIFF's alone: the NEF and ARW readers refuse it,
-//! whatever its Make.
+//! whatever its Make. A file with a CR2's header is CR2's alone, unless it is a
+//! DNG ([`has_cr2_header`]).
 //!
 //! How each format's files are recognized is in its notes, which
 //! `docs/formats/README.md` lists.
 
 mod arw;
+mod cr2;
 mod cr3;
 pub(crate) mod dng;
 mod jpeg;
@@ -86,7 +90,7 @@ use crate::entries::{Directory, Entries, Lookup};
 use crate::error::{Error, Result, skip_damage};
 use crate::format::Format;
 use crate::iim::Iim;
-use crate::io::Source;
+use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
 use crate::metadata::Metadata;
 use crate::preview::Preview;
@@ -139,7 +143,13 @@ pub(crate) struct FormatSpec<R, S> {
 /// `static`, because the specs' functions are generic over the reader, and
 /// a `static` cannot be.
 fn tiff_specs<R: Read + Seek>() -> Vec<FormatSpec<R, Tree>> {
-    vec![nef::spec(), arw::spec(), tiff::spec(), dng::spec()]
+    vec![
+        nef::spec(),
+        arw::spec(),
+        tiff::spec(),
+        dng::spec(),
+        cr2::spec(),
+    ]
 }
 
 /// The specs of the formats whose files are JPEG files, in the order
@@ -191,6 +201,33 @@ const BOXES_UNCLAIMED: &str = "the file is built from boxes, as an MP4 or a HEIF
 /// ([`skip_damage`]).
 pub(super) fn is_dng(tree: &Tree) -> bool {
     tree.ifd0().entry(DNG_VERSION).is_some()
+}
+
+/// Whether the file in `src`, whose TIFF structure is `tree`, starts as a CR2
+/// does: a little-endian TIFF header of the 32-bit form, then [`cr2::MARK`], with
+/// the first directory at byte 16.
+///
+/// The CR2 reader claims a file by it, and the readers of NEF, ARW and TIFF refuse
+/// one, whatever its Make and whatever its first directory describes. The DNG
+/// reader does not ask: a file with a DNGVersion is a DNG.
+///
+/// All 138 public CR2 files start so, and no other public file built as TIFF is
+/// (`docs/formats/cr2/container-and-previews.md`, section 1). The tree is asked
+/// first, so that a file of another format costs no read.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn has_cr2_header<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
+    let ifd0 = tree.ifd0();
+    if tree.form() != Form::Bits32
+        || ifd0.order() != ByteOrder::Little
+        || ifd0.offset() != cr2::FIRST_DIRECTORY
+    {
+        return Ok(false);
+    }
+    // The first directory was read from byte 16 on, so these lie in the file.
+    Ok(src.bytes(cr2::MARK_AT, 4)? == cr2::MARK)
 }
 
 /// Whether the file whose TIFF structure is `tree` is a picture, and not a
