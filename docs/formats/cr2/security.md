@@ -14,7 +14,7 @@ raw-files already reads, and their own lists apply unchanged:
 
 This page lists the checks that a CR2 adds, from the standard and the measured files. No
 search for published vulnerabilities was made for it. All of it is a recommendation.
-**[I]** What the raw data can claim is not here yet.
+**[I]**
 
 ## What the header can claim
 
@@ -38,6 +38,22 @@ search for published vulnerabilities was made for it. All of it is a recommendat
 | A Compression of 6 on the small picture | Go by the strip's length. 21 sound files say 6 for uncompressed samples |
 | A place for the photo, in 0xC6DC, that reaches past the small picture | Do not crop by it. It does so on 13 sound files |
 | A small picture of many megabytes | Cap what is read. The largest of the files has 1,795,584 bytes |
+
+## What the raw data can claim
+
+| Claim | What a reader has to do |
+|---|---|
+| A stream of another shape than [the five](raw-data.md#1-the-stream) | Refuse it by name |
+| A frame header whose count of samples is not the image's | Refuse it, before any buffer is made. On every sound file the two are equal |
+| A frame header whose lines are not the image's rows, or hold another count of samples than a row | Accept it when the whole counts are equal. 15 sound files have one |
+| Slices that do not add up to the image's width | Refuse them. Add with a check, and cap the count: each number can be up to 65,535 |
+| A count of 0 slices, with another last width than the image's | Accept it, and take the image's width. Two sound files have it |
+| A slice without width, or one that cuts a unit of a small raw | Refuse it. No sound file has one |
+| A small raw of an odd width, or of an odd height with 2x2 sampling | Refuse it. No sound file has one |
+| A stream that ends early, or a sample past the stream's precision | Give what was decoded, as of every lossless JPEG |
+| A table of codes that the scan names and the stream does not hold | Refuse the stream |
+| A ColorData shorter than its version's levels | Give no level. Check each place against the record's length |
+| A white balance with a zero in it | Give no gains |
 
 ## What a second raw directory can claim
 

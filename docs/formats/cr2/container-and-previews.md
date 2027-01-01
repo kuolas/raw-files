@@ -254,7 +254,7 @@ of its color in one square of the sensor. **[F]**
 | 8 bits | 11 | The signal above black, through a curve |
 
 - **The 16-bit kinds are linear**, and the black level is in them. **[F]**
-- **The gains look like a white balance.** **[I]** Green has 0.875 on every one of the 57
+- **The gains are a white balance**, and not always the one as shot. **[F]** Green has 0.875 on every one of the 57
   files, and red and blue more. **[F]** Against the balances that ExifTool finds in the
   MakerNote: **[F]**
 
@@ -265,19 +265,20 @@ of its color in one square of the sensor. **[F]**
 | WB_RGGBLevelsAsShot, which the photo was taken with | 27 | 2.2% |
 
 - **23 of the 57 match none of the three within 2%**, and 13 none within 5%. **[F]**
-- **Newer bodies seem to record the gains.** **[I]** The MakerNote's ColorData has more sets
-  of levels, which ExifTool lists as unknown. Its WB_RGGBLevelsUnknown9 matches within 2% on
-  all 19 files of ColorData's versions 13 to 15. On the 38 of older versions it matches on
-  13. **[F]**
+- **The MakerNote records the gains**, in a set of its own that ExifTool lists as unknown. It
+  gives the three gains of all 57 files within 0.6%. **[F]** See
+  [the balance that the camera applied](raw-data.md#the-balance-that-the-camera-applied).
 - **Two bodies have files of two kinds.** The EOS 6D has one as stored (1427) and one with
   gains (799). The EOS 5D Mark IV has one as stored (986) and two with gains (980 and
   983). **[F]**
   - The two as stored are multiple exposures, by the MakerNote's
     [MultiExp](../cr3/makernote-and-metadata.md#11-the-picture-style-and-the-processing).
     No other of the 138 files records one. **[F]**
-  - So a multiple exposure seems to be stored without the gains. **[I]** The
+  - So a multiple exposure seems to be stored without the gains. **[I]** Its raw samples
+    [seem to be balanced already](raw-data.md#multiple-exposures). The
     two other bodies with more than one mosaic, the EOS 7D and 5D Mark II, have one kind
     each. **[F]** No tag was found that names the kind.
+    But of all the files without gains, only these two have the set that records them. **[F]**
 - **The curve of the 8-bit kind** is the same for all 11 files and all three colors, but
   for one. The blue of file 135 (EOS-1Ds Mark II) is 12 to 16% higher in the dark part. It
   is the one sign of a gain. **[F]** On even areas of the pictures:
@@ -291,8 +292,9 @@ So it is the signal divided by 4 at first, and then bends. **[F]**
 **No kind is a picture to show as it is.** The colors are the sensor's own, in no
 standard color space, and the 16-bit kinds are linear. **[I]**
 
-The small pictures of the 31 small raws have 16 bits. Their numbers were not compared,
-since LibRaw does not decode those files.
+The small pictures of the 31 small raws have 16 bits. On 28 of them the numbers follow
+[the small raw's own](raw-data.md#what-the-numbers-are), and so have the same white balance in
+them. **[F]** On the other three the two pictures do not lie alike. **[F]**
 
 ### Which part holds the photo
 

@@ -91,5 +91,5 @@ the record's length in bytes. The names are ExifTool's. [4] **[S]** **[F]**
   files. **[F]**
 - **On a small raw the numbers are the small image's.** On 24 of the 31, the picture is
   the whole of it. **[F]**
-- **The masked border is four zeros on 119 files.** **[F]** What it bounds on the other
-  19 has not been measured.
+- **The masked border is four zeros on 119 files.** On the other 19 it bounds
+  [pixels without light](raw-data.md#4-the-sensors-borders). **[F]**
