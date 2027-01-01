@@ -5,10 +5,11 @@
   [ADR006](adr006-ai-assisted-contributions.md), who is accountable for
   a contribution; [ADR007](adr007-pure-rust-cross-platform.md), pure Rust
 - Date: 2026-10-20
-- Revision: 5, 2026-12-31
+- Revision: 6, 2027-01-01
 - Issue: the lists of NEF's compression #364; the published description of
   CR3, and the standard of its container #420; measuring with a program, and the
-  expected samples of a raw image #461
+  expected samples of a raw image #461; what a script's agreement shows, and the
+  published description of CR2 #472
 
 This record states how the project reads the licenses it meets. It is not
 legal advice.
@@ -18,7 +19,7 @@ legal advice.
 Most camera RAW formats are not published by their makers. What is known of
 them lives in two kinds of place: documentation written by people who
 studied the files, such as ExifTool's tag tables, exiv2's MakerNote pages,
-the community notes on NEF and Laurent Clévy's description of CR3; and the
+the community notes on NEF and Laurent Clévy's descriptions of CR2 and CR3; and the
 source code of the programs that
 read them, such as dcraw, LibRaw, rawspeed, rawler, ExifTool and exiv2.
 Most of that source code is under a copyleft license, the GPL or the LGPL,
@@ -99,6 +100,10 @@ We will build raw-files as a clean-room implementation.
   notes mark as measured. No text or table of it is copied. We read neither the
   scripts nor its sections on the compression
   ([CR3 notes](../formats/cr3/licenses-and-references.md#how-other-work-was-used)).
+  His description of CR2 is published under CC BY-NC-SA 4.0. It was read for its
+  facts too, its section on the raw data among them. It quotes source code of dcraw.
+  That part is source code, and the rule for source code below holds for it
+  ([CR2 notes](../formats/cr2/licenses-and-references.md#how-other-work-was-used)).
 - **A standard is cited by the place in it**, a clause, a page or a table. The
   notes state its facts in our own words. No copy of a standard enters the
   repository, since most are under their publisher's copyright, as ISO/IEC
@@ -157,6 +162,12 @@ We will build raw-files as a clean-room implementation.
   or the script, and the suite runs raw-files alone.
   - For a lossless file, the files are evidence too. An uncompressed shot of the
     same scene shows a wrong sample.
+  - A script and the code are both written from the notes. So when the two agree,
+    the code follows the notes, and the notes can still be wrong. The notes are
+    therefore tested on the files first. Canon's small raws pass three checks, on all
+    31 public files ([CR2 notes](../formats/cr2/raw-data.md#how-sure-this-is)). The
+    stream ends where its samples do, every sample fits its bits, and the luma
+    follows the JPEG picture. Whoever writes the code does not read the script.
   - For raw data stored with loss, the file shows much less. A small mistake in
     the arithmetic still gives a picture that looks right. So the comparison is
     what shows that every sample is.

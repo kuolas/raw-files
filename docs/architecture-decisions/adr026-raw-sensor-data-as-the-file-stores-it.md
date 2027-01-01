@@ -7,9 +7,10 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 19, 2026-12-31
+- Revision: 20, 2027-01-01
 - Issue: #364; linear raw, several frames, the active area and opcode
-  lists, for DNG #395; the raw data of a CR3 #420; High Efficiency #461
+  lists, for DNG #395; the raw data of a CR3 #420; High Efficiency #461; the raw
+  data of a CR2 #472
 
 ## Context
 
@@ -95,9 +96,31 @@ lossy on 51. Each file also has a small raw image. For Dual Pixel RAW, 16 files
 hold a second one at full size. We read what the files say of this data, on
 2026-12-29, and decoded none of it.
 
+The 138 public CR2 files store their raw data as lossless JPEG. We decoded them all
+with a script of our own, on 2027-01-01. 107 hold a mosaic. The other 31 are small
+raws, with luma and two color differences. They showed:
+
+- **The layout.** The samples of the JPEG fill the image in vertical slices, one
+  after the other.
+- **Several raw images.** One file, of Dual Pixel RAW, holds a second mosaic of the
+  first one's size. Above its black level it has half the first one's signal. So it is
+  an image of its own, and not a difference.
+- **The black level.** 98 mosaics record four numbers, one for each color, and two
+  more a single one. Seven record none. The samples no longer have the differences
+  between the four.
+- **The white level.** 93 mosaics record one, and 57 of these have clipped samples. They
+  clip at that level on three files, above it on 40 and below it on two. On the other 12 the
+  level is not on the samples' scale.
+- **The white balance.** The samples of a multiple exposure seem to be balanced
+  already. One of the two such files shows it. The numbers of a small raw hold a white
+  balance too. It need not be the one as shot, and the file records which it is.
+- **The small raws are linear**, on the 28 that could be compared with the small
+  picture beside them. Nikon's and Sony's are not.
+
 The format notes give the layouts
 ([NEF](../formats/nef/raw-data.md), [ARW](../formats/arw/raw-data.md),
-[DNG](../formats/dng/raw-data.md), [CR3](../formats/cr3/raw-data.md)).
+[DNG](../formats/dng/raw-data.md), [CR2](../formats/cr2/raw-data.md),
+[CR3](../formats/cr3/raw-data.md)).
 
 We read how other libraries give raw data, in their documentation alone,
 on 2026-12-22. The pages of LibRaw and Android state no version:
@@ -158,9 +181,22 @@ them**: their size, pattern, levels, crop and white balance.
 - **A CR3 lists one frame**, its full-size raw image, whose size is the raw size
   ([ADR011](adr011-metadata-from-standard-tags.md)). A file with no raw size lists
   none, and `read_raw_image` gives the error. The small one is no frame, as
-  no smaller copy is. The second image of a Dual Pixel RAW file is not listed,
-  since what it holds is not known. It also has the size of the first and no
-  directory either, so nothing would tell the two apart.
+  no smaller copy is. The second image of a Dual Pixel RAW file is not listed. It has
+  the size of the first and no directory either, so nothing would tell the two
+  apart. Nor was it decoded, to show that it is what a CR2's is.
+- **A CR2 lists one frame, and a second where a directory describes one.** Canon's
+  header gives the offset of the raw directory. Two tags are on raw directories alone,
+  0xC5D8 and 0xC5E0
+  ([CR2 notes](../formats/cr2/container-and-previews.md#which-directory-has-raw-data)).
+  - The first frame is the directory of the chain at that offset, if it has both
+    tags. Its size is the raw size. A file without such a directory, or without a raw
+    size, lists no frame, and `read_raw_image` gives the error.
+  - The second is the next directory of the chain, if it has both tags and gives a
+    size. That is its size, and its data is checked against its own tags. The
+    `Directory` of each tells the two apart.
+  - The one file with a second frame is a Dual Pixel RAW file. That frame is no other
+    shot. It holds about half the light of the first. `CameraSettings::dual_pixel_raw`
+    tells such a file from one with several shots.
 - **A DNG's frames are the raw images at full size**: its directories with
   NewSubfileType 0 whose samples are a mosaic or linear raw. An enhanced
   image is no frame, nor is a smaller copy. A directory that gives no width
@@ -178,8 +214,8 @@ them**: their size, pattern, levels, crop and white balance.
   - `LinearRaw` holds every color at each pixel, linear and in the camera's
     own colors;
   - `Monochrome` holds one sample a pixel, with no color filter;
-  - `YCbCr` holds a picture the camera already demosaiced: its white
-    balance is applied, and it is not linear.
+  - `YCbCr` holds a picture the camera already demosaiced, as luma and two
+    color differences. A white balance is in its numbers.
 
   Each has the getters that are true of it. What a caller needs before it
   reads a sample is also a method of `RawImage`: the size, the active area, the
@@ -209,13 +245,16 @@ them**: their size, pattern, levels, crop and white balance.
   given. The DSLR-A200 and seven bodies after it store 8 rows more than their raw
   directory says, and they are ordinary samples. A block in Sony's private
   directory records the size of the sensor, which counts them. So that is the
-  size.
+  size. A CR2's is the one that Canon's SensorInfo gives. Each of its samples is given
+  at the place where the file has it.
   `default_crop` gives the picture's `Rectangle` in it. It is `None` when
   the file records no rectangle inside the grid.
 - **The active area is given beside the crop.** `active_area` is the part of
   the grid that light reached, on `Mosaic`, `BalancedMosaic`, `LinearRaw` and
   `Monochrome`. It is `None` when the file records none. A program that
-  demosaics for itself leaves the samples outside it out of the picture.
+  demosaics for itself leaves the samples outside it out of the picture. A CR2
+  records none. The masked border that 19 of the files record is a narrow part of
+  what is dark, and not the whole of it.
 - **The DSLR-A100** has no raw directory. The same kind of block gives its size,
   the length of its data and its gains, and its public file is the evidence for
   the rest. Its samples and its JPEG show the pattern, RGGB. The data holds one
@@ -232,7 +271,8 @@ them**: their size, pattern, levels, crop and white balance.
   grid.
 - **The pattern.** `CfaPattern` gives the `CfaColor` at any position of
   the grid. It is the pattern the samples have. Two Coolpix bodies record one
-  that is a row off, as their samples and pictures show, and get the right one.
+  that is a row off, as their samples and pictures show, and get the right one. A CR2
+  names its pattern by a code, and the files show two codes.
   `Mosaic::layout` says whether the places form a rectangular grid or a
   staggered one, by the names of DNG's CFALayout. The samples are stored the
   same way in both.
@@ -258,8 +298,8 @@ them**: their size, pattern, levels, crop and white balance.
 
   Where a DNG records no level, the specification's default is the level to
   develop with, unless a table changes the scale
-  ([ADR028](adr028-reading-a-published-format.md)). Where no tag
-  of a NEF or an ARW records one, raw-files gives the one it measured on
+  ([ADR028](adr028-reading-a-published-format.md)). A NEF, an ARW or a CR2 may
+  record no level to develop with. raw-files then gives the one it measured on
   sample files of the body. The format notes give the files and the
   method ([measured levels](../formats/measured-levels.md)). It covers the
   bit depth, the compression and the ISO settings of those files, and no
@@ -285,9 +325,31 @@ them**: their size, pattern, levels, crop and white balance.
   records it. The samples of every uncompressed or lossless file that has it
   and shows clipped highlights clip at that value. Sony's own WhiteLevel, in the encrypted
   directory, is 15360 on every file. No file's samples clip there, and those
-  above it still measure light. So it is no level of this pair, and
-  raw-files does not give it
+  above it still measure light. A number that never changes says nothing of a file.
+  So it is no level of this pair, and raw-files does not give it
   ([ARW notes](../formats/arw/raw-data.md#white-level)).
+- **Canon's black level is four numbers as recorded, and one to develop with**
+  ([CR2 notes](../formats/cr2/raw-data.md#the-black-level)).
+  - `recorded_black_levels` gives each of the four at the places of its color. Where
+    the file records one number alone, it gives that one.
+  - `black_levels` gives the average that the file records, at every place. That is
+    where the samples without light lie. Where no average is recorded, it is the
+    mean of the four.
+  - Where samples of 12 bits come with version 5 of Canon's record, ColorData, its
+    levels are in units of 14 bits. So the level to develop with is a quarter of the
+    recorded one. Three files are so. Other versions record it on the samples' scale.
+- **Canon's white level is given as recorded, and not to develop with**
+  ([CR2 notes](../formats/cr2/raw-data.md#the-white-level)).
+  - `recorded_white_level` gives the higher of the two that a file can record, in
+    the file's own units. It is what the camera wrote, and the samples need not clip
+    there.
+  - `white_level` is `None`, unless one was measured on files of the body. That
+    holds also where the file records one. On 40 of the 57 files with clipped samples
+    it would give up light that the samples measure. On an EOS 50D it is above the value
+    where they clip, and nothing in the file says so.
+  - It is unlike Sony's own WhiteLevel, which is given in neither place. Canon's has
+    46 values on 93 files, and a file records no better one. Where a file of Sony's
+    records a level that its samples confirm, that one is given.
 - **Where a curve gives the samples, they clip at its step under the
   recorded white level.** Sony's lossy compression stores 16383 and 16380 as
   one code, whose sample is 16372. So that is the level to develop with. The
@@ -306,7 +368,11 @@ them**: their size, pattern, levels, crop and white balance.
   file records none. The plain words "white balance" stay with the
   camera's setting. A DNG's come from AsShotNeutral. One that records
   AsShotWhiteXY in its place gives none, since turning it into gains takes
-  the color model. A `Monochrome` has no gains.
+  the color model. A `Monochrome` has no gains. A CR2's come from Canon's
+  ColorData, and on the PowerShot G9, which writes none, from its WBInfo
+  ([CR2 notes](../formats/cr2/raw-data.md#7-the-white-balance)). A multiple exposure
+  in a CR2 gives none, although the file records some. Its samples seem to be
+  balanced, so a program would balance them twice.
 - **A balanced mosaic.** `Mosaic::balanced` gives a `BalancedMosaic`, a
   type of its own, for a program that demosaics for itself. It holds
   floating-point samples, the pattern and the rectangle:
@@ -354,14 +420,35 @@ them**: their size, pattern, levels, crop and white balance.
   given at their stored sizes, with how the chroma is reduced. The
   image's size is the luma's. No sample is filled in, and none is
   converted to RGB.
+- **Canon's small raws are such an image**, its planes as the stream codes them.
+- **What the numbers of a YCbCr image are differs by maker.** The docs of `YCbCr`
+  say it for each:
+  - Nikon's and Sony's are not linear, and have a white balance applied.
+  - Canon's are linear. The white balance in them can be another than the one as
+    shot. ColorData records the gains of both
+    ([CR2 notes](../formats/cr2/raw-data.md#the-balance-in-the-numbers)).
+    `YCbCr::applied_white_balance_gains` gives those in the numbers, and
+    `YCbCr::as_shot_white_balance_gains` those as shot. They are for red, green and
+    blue. So a program first turns the planes into these colors. Then it divides by
+    the first gains, and multiplies by the second.
+  - Both are `None` for Nikon and Sony. Their numbers are not linear, so a program
+    could not use them so.
 - **The chroma's zero.** `chroma_zero` gives the number of a place without
-  color, one for both planes. It is what the file records: 16384 in
-  ReferenceBlackWhite, on every Sony file we have. It is `None` where the file
-  records none, as in Nikon's small raw.
+  color, one for both planes.
+  - For Sony it is what the file records: 16384 in ReferenceBlackWhite, on every file
+    we have.
+  - A CR2 records none, and the files show it. It is 16384 too. On the 28 files that
+    could be compared with the small picture beside them, a place without color lies
+    within 8 of that number.
+  - It is `None` for Nikon's small raw, which records none. Two files are too few to
+    show it.
 - **No level of the luma is given.** Sony's ReferenceBlackWhite records 0 for
   black and 16383 for white. No file's luma starts at the one or clips at the
   other, so they are no levels to develop with. `CameraFile::entries` lists the
-  tag.
+  tag. Canon records none. Its files show a black of 0, but for the one of an EOS
+  40D, where it is 512. The docs say so, and one file is too few for a level of that
+  body.
+- **Canon's YCbCr samples take 15 bits**, as their JPEG says.
 - **Sony's YCbCr samples take 15 bits**, though each tile's JPEG says 16. No
   sample of a file is above 15 bits, and the chroma's zero is their middle. A
   sample above them is out of range, and counted.
@@ -369,7 +456,8 @@ them**: their size, pattern, levels, crop and white balance.
   as skipped ([ADR023](adr023-every-entry-a-file-records.md)).
   - A wrong structure is an error of kind `Malformed`, and gives no
     image. Examples are a strip outside the file and a curve that does
-    not cover its range.
+    not cover its range. Two more are of a CR2: slices that do not add up to the
+    image, and a JPEG with another count of samples than the image has.
   - Damage inside the data does not fail the read. A value outside its
     range takes the nearest value inside it and is counted. A sample
     that cannot be decoded is left at zero and counted.
@@ -405,6 +493,10 @@ them**: their size, pattern, levels, crop and white balance.
     ([ARW](../formats/arw/open-questions.md#1-decisions-for-the-maintainers));
   - CRX, the compression of a CR3's raw data, lossless or lossy, whose decoding
     needs a decision on its sources first. The error names it;
+  - a CR2 whose JPEG has another shape than the five of the public files, by its
+    components, its sampling and its bits
+    ([CR2 notes](../formats/cr2/raw-data.md#1-the-stream)). So is one whose pattern
+    has another code than the two. The error names the shape or the code;
   - ARQ and a film scanner's NEF, whose samples a `LinearRaw` can hold,
     until a decoder reads them, and SRF, until its layout is confirmed on a
     file;
@@ -451,8 +543,13 @@ Rejected:
   and two frames that look the same would not be equal.
 - **The first frame alone.** The other three shots of a pixel shift file
   would be out of reach.
-- **Both images of a Dual Pixel RAW file as frames**, told apart by their place in
+- **Both images of a CR3's Dual Pixel RAW as frames**, told apart by their place in
   the list. A frame reads the equal one of its file, and the two would be equal.
+- **A CR2's second raw image left out, as a CR3's is.** Its directory tells it from
+  the first, and the file shows what it holds.
+- **A kind on `RawFrame`**, such as another shot or half of each pixel. raw-files
+  does not know why a DNG has several frames, so it could not say the kind of
+  theirs.
 - **The largest raw directory as a DNG's frame**, as in a NEF or an ARW. An
   enhanced image can be as large as its mosaic. Only their order in the file
   would then tell the two apart, where NewSubfileType says it.
@@ -482,6 +579,9 @@ Rejected:
   `unprocessed_raw` gives it. Past the size Sony records lie a few columns
   close to copies of the last two, and then zeros: 4 to 22 of every 100
   samples of a file. A zero in an image means a sample that is missing.
+- **The samples of an EOS-1D Mark III two columns further left**, as LibRaw gives
+  them. The first two samples of a row do hold light of the row above. But the
+  borders that the file records fit its picture only where the samples are stored.
 - **The tiles up to their last column that is not zero.** It is as wide as
   the body's uncompressed files are. But no tag says where it ends.
 - **The size the raw directory says for the DSLR-A200's raw data**, 2600 rows.
@@ -505,9 +605,22 @@ Rejected:
   would be lost.
 - **Only the levels the file records.** A D600 file would give no black
   level.
+- **Canon's four black levels to develop with.** They would put into the samples a
+  difference that the camera has taken out.
+- **Canon's average as the recorded black level.** The four that the file records
+  would be lost.
+- **A black level from a CR2's masked border.** Only 19 files say where it is, and a
+  program can work one out from the samples it gets.
+- **Canon's recorded white level to develop with**, for every body or for all but
+  those where it is known to be wrong. Of the 93 files that record one, 36 have no
+  clipped sample that could show a wrong one.
+- **No recorded white level for Canon**, since the samples do not confirm it. A
+  program would not learn of a level that differs from file to file.
+- **Canon's levels scaled by the bit depth alone.** Other files of 12 bits record
+  their black level on the samples' scale.
 - **Sony's own WhiteLevel as the recorded one**, beside the DNG tag's as the
-  one to develop with. The pair would hold two levels, where it is one level
-  in two units.
+  one to develop with. It is the same number on every file, and the DNG tag's is
+  recorded too.
 - **The top of the 14-bit scale** for a Sony file with no DNG WhiteLevel.
   Files of such bodies clip at 16383, 16380, 16376 and 16368. A level above
   where the samples clip would make clipped ones pass for measured.
@@ -574,12 +687,22 @@ Rejected:
 - **A scale for each place of the black levels' tile.** The white level
   would be exactly 1.0 at every place, but equal light would give unequal
   numbers at two places of one color.
+- **Canon's small raws as a `LinearRaw`**, since they are linear. The file does not
+  hold red, green and blue. The way back to them differs by body, and Canon has not
+  described it.
+- **`white_balance_gains` for the gains of a YCbCr image**, those in it or those as
+  shot. On a mosaic that name gives gains still to apply. A program would balance
+  such an image twice.
+- **One getter for the gains still to apply to a small raw**, those as shot divided by
+  those in it. No file records that number.
+- **The gains in a small raw alone.** They tell a program that the balance is not the
+  one as shot, and not how to get there.
 - **Three samples a pixel for YCbCr**, the chroma repeated. It gives
   samples the file does not hold, in up to twice the memory.
 - **The chroma's zero as half the range**, 2 to the power of the bit depth
   less one. It is so on the files we have. But an image that a program builds
   may have any depth that holds its samples, and would get a zero that nobody
-  gave.
+  gave. Canon's is given because its files show it.
 - **A zero for each chroma plane.** Every file records the same number for
   both.
 - **A recorded zero beside one to develop with**, as the levels have. The one
@@ -602,14 +725,16 @@ Rejected:
 - **ARW 6.0.** It needs a decision of its own on its legal questions first.
 - **How CRX is decoded, and from which sources.** What is known of it was
   published by people who studied the files, not by Canon.
-- **The second image of a Dual Pixel RAW file.** Whether it is an image of its own
-  or a difference from the first is not known. Listing it takes something more in
-  `RawFrame` that tells two frames of one size apart, such as the track.
+- **The second image of a CR3's Dual Pixel RAW.** It waits for the decoding of CRX,
+  which shows whether it is an image like a CR2's. Listing it also takes something more
+  in `RawFrame` that tells two frames of one size apart, such as the track.
 - **An RGB conversion of YCbCr.** The readers disagree on it, and it
   waits for files that show which is right. Sony's files record the
-  coefficients of the luma, and no more of it.
+  coefficients of the luma, and no more of it. Canon's record none, and the CR2 notes
+  give what the files showed.
 - **The black and the white of a YCbCr image's luma.** They wait for files
-  that show them, as does a chroma zero for Nikon's small raw.
+  that show them, as does a chroma zero for Nikon's small raw. For Canon's black,
+  more files of an EOS 40D would.
 - **Where a chroma sample lies between the places it goes with.** Sony's files
   record it, in YCbCrPositioning. A getter can be added without a break.
 - **A YCbCr image whose chroma halves an odd side.** No file has one, and it is
@@ -666,6 +791,10 @@ Rejected:
 - A body whose files record no level gives none until sample files of it
   are measured. Until then its mosaic is balanced only with levels from
   the caller.
+- So `Mosaic::balanced` refuses a CR2 until the program sets a white level, but for a
+  body with a measured one. Seven of the public mosaics need a black level too. The
+  recorded white level is there to start from, where it is on the samples' scale. The
+  docs say what the samples showed of it.
 - A balanced mosaic takes twice the bytes of the mosaic's 16-bit samples,
   and the mosaic keeps its own. So a mosaic of more than half the cap is
   read, and is balanced only under a raised cap.

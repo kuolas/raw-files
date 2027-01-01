@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 33, 2026-12-31
+- Revision: 34, 2027-01-01
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -11,7 +11,8 @@
   directory is damaged #370 and #372; the raw size of Sony's lossless
   tiles #364; the raw compression of Sony's older DSLRs #386; DNG files
   #395; CR3 files, Canon's settings and state and the names of the makers'
-  variants #420
+  variants #420; the sizes, the raw bit depth and the raw compression of CR2
+  files #472
 
 ## Context
 
@@ -102,7 +103,12 @@ In short:
   public CR3 files hold 73 MakerNote tags in the block that stands for the
   MakerNote. CR2 is Canon's raw format before CR3. The 138 public CR2 files, of
   102 bodies, hold 95 tags, and 54 of those are in the CR3 files too. We read
-  them as TIFF files, to measure. raw-files does not open them.
+  them as TIFF files, to measure.
+- **A CR2's raw directory hardly describes its data**
+  ([CR2 notes](../formats/cr2/container-and-previews.md#the-fourth-directory)). It
+  has no PhotometricInterpretation, no BitsPerSample and no NewSubfileType on any
+  file, and a size on 44 of the 138. On 127 files the only samples wider than 8
+  bits are those of a small picture, in another directory.
 - **A CR3 keeps the whole frame when the camera is set to another aspect
   ratio.** On 25 of the 110 files the MakerNote's AspectInfo gives a crop
   smaller than the picture. Exif's size and every picture in the file are still
@@ -203,7 +209,7 @@ block records is read where the files check it, as
   They are read there where the Exif IFD does not give them.
 - **Canon's MakerNote is read as Nikon's and Sony's are**, for the settings, the
   camera's state and the focus point that no standard tag records. It is read in
-  a CR3, a JPEG, a TIFF picture, and a DNG where a converter kept it.
+  a CR2, a CR3, a JPEG, a TIFF picture, and a DNG where a converter kept it.
   - What bodies of every generation write is read, by the rule for documented
     codes above. The format notes say where each value lies, body by body.
   - The public files that check the older records are CR2 files, as measured
@@ -280,6 +286,14 @@ block records is read where the files check it, as
     as it does on all of them. Where it does not, or the file gives no image
     size, there is no raw size. So no other raw image stands in for a damaged
     one, neither the small one nor the second of Dual Pixel RAW.
+- **A CR2's sizes come from Canon's SensorInfo**, a record of its MakerNote
+  ([CR2 notes](../formats/cr2/makernote-and-metadata.md#5-the-sensors-size-and-the-pictures-place)).
+  - The raw size is the one it gives. On all 138 public files it is the size of
+    the decoded image. A file without it has no raw size. The largest directory
+    with wide samples is never taken for the raw data, since it is that of the small
+    picture.
+  - The image size is that of the rectangle it gives, by the rule above for a crop
+    inside the raw. On all 138 files that is the size in Exif too.
 - **The crop of an aspect ratio is a value of its own**,
   `Metadata::aspect_crop`. It is the rectangle that the camera's aspect ratio
   setting keeps of the picture that the image size counts, as recorded. A CR3's
@@ -483,12 +497,15 @@ block records is read where the files check it, as
     the first JPEG stream tells them apart, so opening such a DNG reads that
     header. A CR3 has no such code. Its value comes from the box that describes
     the raw data, and not from the Quality in Canon's MakerNote, which a file
-    converted to DNG keeps.
+    converted to DNG keeps. A CR2's comes from the header of its JPEG stream, which
+    says that it is lossless.
   - **The raw bit depth**, from the raw IFD's BitsPerSample when it
     holds one value above zero, and from the DSLR-A100's own block, as that
     file has no such IFD. A DNG gives one value for each sample of a pixel,
-    and has a depth when they are all the same. A CR3 has none: the byte that may
-    give it is 14 on every measured file, which cannot confirm its meaning.
+    and has a depth when they are all the same. A CR2's comes from the header of its
+    lossless JPEG, so opening one reads that header. It is 12 or 14 for a mosaic and
+    15 for a small raw. A CR3 has none: the byte that may give it is 14 on every
+    measured file, which cannot confirm its meaning.
   - **The JPEG quality**, from Nikon's Quality text in a JPEG and
     Sony's quality tags, and Nikon's choice between size priority and
     optimal quality. A JPEG whose Quality says `RAW`, which a program
@@ -1105,6 +1122,9 @@ Rejected:
 - **A CR3's image size from its raw track**, which has a rectangle for the
   picture. It has the same size on every file. But only a published description
   says what that rectangle is, where the standard says what Exif's size is.
+- **A CR2's image size from Exif**, as a CR3's. The two places agree on every file.
+  But SensorInfo's rectangle also says where the picture lies, and the image size
+  is then always that of the raw image's crop.
 - **SonyCrop as a Sony file's aspect ratio crop.** On some bodies it differs from
   the default crop by a few pixels with no ratio set, and nothing measured tells
   such a difference from a crop.
