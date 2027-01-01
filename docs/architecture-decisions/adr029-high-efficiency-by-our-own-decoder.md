@@ -150,12 +150,13 @@ Rejected:
   would cost the picture.
 - **The last slice as missing in that case.** Every row of it was decoded with no
   fault.
-- **The feature on by default.** Every program would get the decoder without
-  asking for it. Cargo joins the features that a build asks for, so one
+- **Turning the feature on by default.** Every program would get the decoder
+  without asking for it. Cargo joins the features that a build asks for, so one
   dependency that keeps the defaults would turn it on for all. A feature can
   join the defaults later without a break, and could not leave them so.
-- **`nikon-high-efficiency` or `he` as the feature's name.** The first is long,
-  and the second says little. Other crates name such a feature for the codec too.
+- **Another name for the feature, `nikon-high-efficiency` or `he`.** The first is
+  long, and the second says little. Other crates name such a feature for the codec
+  too.
 
 ## What this decision does not cover
 
