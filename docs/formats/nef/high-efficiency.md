@@ -57,6 +57,10 @@ of six bodies, half of them HE and half HE\*. The lengths and the headers are
 from all 28. The values inside the packets were decoded on 27, all but file
 6886.
 
+**The ZR.** [Two files of it](test-data.md#two-files-of-the-zr), both HE\*, were
+found once the decoder was written. Their headers were compared and their samples
+decoded. They are not among the 28.
+
 **My own files.** I read the headers of 14,173 HE\* files of my own Z 9 too. I
 also decoded the packets of nine files of that body. Four of the nine have two
 other sizes, and are not among the 14,173. Their header is the same.
@@ -112,8 +116,9 @@ A segment's length counts itself and what follows it, and not the marker.
 **[P]** (A.4) **[F]**
 
 **The header is the same in every file** but for the length of the stream, the
-width and the height. That holds for the 28 public files, of both modes, and
-for the 14,173 and the nine of my Z 9. **[F]** These are its 149 bytes, with
+width and the height. That holds for the 28 public files, of both modes, for the
+two of the ZR, and for the 14,173 and the nine of my Z 9. **[F]** These are its 149
+bytes, with
 `LL` for the length, `WW` for the width and `HH` for the height:
 
 ```text
@@ -818,6 +823,7 @@ source was not read. **[S]**
 | Files | Result |
 |---|---|
 | The 28 public ones | every sample equal ([their hashes](test-data.md#25-the-high-efficiency-files)) |
+| Two of the ZR | every sample equal ([their hashes](test-data.md#two-files-of-the-zr)) |
 | 24 of my own Z 9, of four sizes | every sample equal |
 | 11 streams that I wrote | every sample equal |
 | 12 more, with filler in one packet | every sample equal |

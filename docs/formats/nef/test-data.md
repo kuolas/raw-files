@@ -592,6 +592,24 @@ For the notes, the coded values were decoded on all of them but 6886, whose head
 and lengths alone were read. Files 7737 and 7742 were copied to carry the streams I wrote,
 and 7810 to carry one of them.
 
+#### Two files of the ZR
+
+raw.pixls.us had no High Efficiency file of the ZR when its files were read.
+[RawDB](https://rawdb.dnglab.org/), the sample site of the dnglab project, has two
+in its set "Nikon ZR". Both are HE\* and CC0, and their names end in `.NRW`. I read
+them on 1 January 2027. Each is 6064 × 4040, with a strip of 15,311,360 bytes. Their
+header is the one of the other files. **[F]** CI does not download them.
+
+| File in `he_modes/` | SHA-256 of the file | SHA-256 of the samples |
+|---|---|---|
+| `NIKON ZR_ISO_800_14bits_High Efficiency*.NRW` | `cfb4e5daa71e4590dba01b3753c9043a864726b0994ab216c1401bf80ed85322` | `31cab346fc094045fdd97a977071c63afdfdd0cf7d01e2aa72fb87c701cfd929` |
+| `NIKON ZR_Large_ISO_800_14bits_High Efficiency*.NRW` | `d438b7f6885e77054e8483ab1304266db9dcff99b8e16f13f7a6a38d66ef2df7` | `70b115ccd44090ff0075f3b38a0c9e834a460214dbfcef34111b79cc53978e7d` |
+
+The samples are hashed as those above. LibRaw, in the same version, gives these
+samples. **[S]** raw-files gives the same. **[F]**
+
+#### My own files
+
 Nine files of my own Z 9, all HE\*, were decoded too. They add three raw sizes:
 8280 × 4656, 5520 × 5520 and 5408 × 3608. They stay private.
 
