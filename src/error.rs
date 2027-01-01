@@ -155,7 +155,9 @@ pub enum ErrorKind {
     ///
     /// - raw data stored in a way it does not decode, which the error's
     ///   text names
-    ///   ([`CameraFile::read_raw_image`](crate::CameraFile::read_raw_image));
+    ///   ([`CameraFile::read_raw_image`](crate::CameraFile::read_raw_image)).
+    ///   Where a [Cargo feature](crate#the-cargo-feature) that is off would add
+    ///   the decoder, the text names the feature too;
     /// - a record a camera maker enciphers that it cannot decipher
     ///   ([`CameraFile::read_deciphered_value`](crate::CameraFile::read_deciphered_value)).
     Unsupported,

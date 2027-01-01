@@ -594,6 +594,8 @@ impl RawDirectories {
                 curve = table.map(AppliedCurve::Dng);
                 image
             }
+            #[cfg(not(feature = "jpeg-xs"))]
+            Layout::HighEfficiency => return Err(left_out(layout.name(), "jpeg-xs")),
             refused => return Err(unsupported(refused.name())),
         };
         let model = self.model.as_deref();
@@ -656,6 +658,16 @@ impl Missing {
 pub(super) fn unsupported(name: &str) -> Error {
     Error::unsupported(format!(
         "the raw data is {name}, which this version does not decode"
+    ))
+}
+
+/// The error of raw data that is `name`, a phrase that says how it is stored,
+/// where the decoder of it is behind the Cargo feature `feature`, which is off.
+#[cfg(not(feature = "jpeg-xs"))]
+fn left_out(name: &str, feature: &str) -> Error {
+    Error::unsupported(format!(
+        "the raw data is {name}, which this build does not decode: the Cargo feature \
+         `{feature}` is off"
     ))
 }
 

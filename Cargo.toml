@@ -35,6 +35,13 @@ include = [
     "/CHANGELOG.md",
 ]
 
+# The features. None adds or hides a public item (ADR009, ADR029).
+[features]
+# The decoder of Nikon's High Efficiency raw data, a form of JPEG XS. It is
+# off unless a build asks for it: docs/PATENTS.md says why one may not want
+# it.
+jpeg-xs = []
+
 # Code policy: docs/architecture-decisions/adr008-lints-and-panics.md
 [lints.rust]
 unsafe_code = "forbid"

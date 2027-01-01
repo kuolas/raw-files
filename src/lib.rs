@@ -510,6 +510,32 @@
 //! assert_eq!(format_of("notes.txt"), None);
 //! ```
 //!
+//! # The Cargo feature
+//!
+//! raw-files has one Cargo feature, `jpeg-xs`, which is off by default. It is for
+//! the raw data of Nikon's High Efficiency and High Efficiency\* files, a form of
+//! JPEG XS.
+//!
+//! **No version decodes this data yet.** [`CameraFile::read_raw_image`] gives an
+//! error of kind [`Unsupported`](ErrorKind::Unsupported) in both builds. Without
+//! the feature, the error names it.
+//!
+//! A program turns the feature on in its `Cargo.toml`:
+//!
+//! ```toml
+//! [dependencies]
+//! raw-files = { version = "0.15", features = ["jpeg-xs"] }
+//! ```
+//!
+//! - **The feature changes nothing else.** Every public item is there without it,
+//!   and so are the previews and the metadata of these files.
+//! - **It is no decoder of JPEG XS at large.** It reads the raw data of these
+//!   files, and no other JPEG XS stream.
+//! - **It is off because JPEG XS has a patent pool.** The
+//!   [page on patents](https://github.com/kuolas/raw-files/blob/master/docs/PATENTS.md)
+//!   says what is known. Cargo joins the features that a build asks for, so a
+//!   dependency can turn it on too.
+//!
 //! # Guarantees
 //!
 //! - **A malformed file gets a result, never a panic.** The result is an

@@ -10,6 +10,13 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ## [Unreleased]
 
+### Added
+
+- The Cargo feature `jpeg-xs`, for the raw data of Nikon's High Efficiency files,
+  which is a form of JPEG XS
+  ([#461](https://github.com/kuolas/raw-files/issues/461)). It is off by default,
+  since JPEG XS has a patent pool. Nothing is decoded yet.
+
 ### Changed
 
 - `CameraFile::read_raw_image` and `read_raw_frame` let other threads read from the
@@ -22,6 +29,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   reader fails it with `Interrupted`
   ([#458](https://github.com/kuolas/raw-files/issues/458)). They returned an `Io`
   error. A `read` that fails so was already tried again.
+- The error for High Efficiency raw data says that the Cargo feature `jpeg-xs` is
+  off, in a build without it. Its kind is `Unsupported`, as before.
 
 ## [0.14.0] - 2026-12-31
 

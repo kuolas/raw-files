@@ -392,6 +392,18 @@ pub mod refusals {
     pub const DNG_OTHER_JPEG: &str =
         "a DNG's, in JPEG of another kind than the lossless one with Huffman codes";
     pub const DNG_VC5: &str = "VC-5, the compression of GoPro's GPR files";
+
+    /// The whole text of the error that refuses raw data as `layout`. Without
+    /// the Cargo feature `jpeg-xs`, that of High Efficiency names the feature.
+    pub fn text(layout: &str) -> String {
+        if layout == HIGH_EFFICIENCY && !cfg!(feature = "jpeg-xs") {
+            return format!(
+                "the raw data is {layout}, which this build does not decode: the Cargo \
+                 feature `jpeg-xs` is off"
+            );
+        }
+        format!("the raw data is {layout}, which this version does not decode")
+    }
 }
 
 /// The 64-bit FNV-1a hash of `samples`, each as two bytes, the low one
@@ -455,11 +467,7 @@ pub fn check_raw(expected: &SampleRaw) {
     let image = match (raw, &expected.raw) {
         (Err(error), Raw::Unsupported(layout)) => {
             assert_eq!(error.kind(), ErrorKind::Unsupported, "{label}: {error}");
-            assert_eq!(
-                error.to_string(),
-                format!("the raw data is {layout}, which this version does not decode"),
-                "{label}"
-            );
+            assert_eq!(error.to_string(), refusals::text(layout), "{label}");
             return;
         }
         (Ok(Some(image)), _) => image,
