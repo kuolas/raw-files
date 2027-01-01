@@ -10,7 +10,8 @@ me, Alvaro Kuolas, who maintains raw-files, as
 
 - `tiff_walk/` seeds the `tiff_walk` target with the test fixtures of the
   TIFF reader, three layouts in both byte orders and in both forms of TIFF,
-  the 32-bit one and the 64-bit one.
+  the 32-bit one and the 64-bit one. Beside them are the two small CR2 files of
+  `open/`, whose directories form a longer chain.
 - `jpeg_probe/` seeds the `jpeg_probe` target with stub JPEG streams: a
   baseline, a progressive and a lossless frame header, application segments
   before the frame header, and a frame header straight after SOI, as in a
@@ -56,6 +57,10 @@ me, Alvaro Kuolas, who maintains raw-files, as
   other layouts stand a few bytes in for each image.
   - `canon-merged.dng` and `canon-converted.dng` are the small DNG file with a Canon
     MakerNote, under Exif's tag and in the private data.
+  - `canon.cr2` and `canon-large-thumbnail.cr2` are small CR2 files built by
+    [`tests/support/cr2.rs`](../../tests/support/cr2.rs). The second has another JPEG
+    behind its JPEG picture, listed in an MPF index. Their raw data is a sound stream
+    of lossless JPEG, whose header opening the file reads.
   - `nikon-z9-menu-block-le.nef` and `nikon-z9-menu-block-be.nef` are
     small NEF files built there too. Each holds a Z 9 menu block that
     passes its checks, in a ShotInfo encrypted with the key of a made-up

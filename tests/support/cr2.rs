@@ -13,6 +13,7 @@
 //! (`docs/formats/cr2/container-and-previews.md`).
 
 use super::canon::{self, SENSOR_INFO, sensor_info};
+use super::jpeg_builder::JpegBuilder;
 use super::jpeg_stub::stub;
 use super::lossless_jpeg::{LosslessJpeg, even_codes, uneven_codes};
 use super::tiff_builder::{BlobId, Built, IfdId, Order, TiffBuilder};
@@ -24,6 +25,8 @@ pub const MARK: [u8; 4] = *b"CR\x02\0";
 pub const PICTURE_SIZE: (u16, u16) = (1536, 1024);
 /// The size of its thumbnail.
 pub const THUMBNAIL_SIZE: (u16, u16) = (160, 120);
+/// The size of the large thumbnail of [`cr2_with_large_thumbnail`].
+pub const LARGE_THUMBNAIL_SIZE: (u16, u16) = (1440, 1080);
 /// The size of its small picture, which is no JPEG.
 pub const SMALL_SIZE: (u16, u16) = (12, 8);
 /// The size of its raw data, by SensorInfo.
@@ -191,6 +194,24 @@ pub fn cr2_with(picture: &[u8]) -> Cr2File {
         makernote,
         pictures: [picture, thumbnail, small, raw],
     }
+}
+
+/// [`cr2`], with a large thumbnail behind its JPEG picture, as some compacts and EOS M
+/// bodies have one. The MPF index of the picture leads to it.
+pub fn cr2_with_large_thumbnail() -> Cr2File {
+    cr2_with(&picture_and_large_thumbnail())
+}
+
+/// A camera's JPEG with a large thumbnail behind it, listed in its MPF index as one of
+/// class 2.
+pub fn picture_and_large_thumbnail() -> Vec<u8> {
+    let (width, height) = PICTURE_SIZE;
+    let mut jpeg = JpegBuilder::new();
+    jpeg.frame(width, height, 0xC0).mpf(Order::Little);
+    let (width, height) = LARGE_THUMBNAIL_SIZE;
+    jpeg.mpf_image(width, height, &[], 16)
+        .mpf_entry_attribute(1, 0x4001_0002);
+    jpeg.build().bytes
 }
 
 /// The entries that every directory of raw data has, for the stream `raw`.

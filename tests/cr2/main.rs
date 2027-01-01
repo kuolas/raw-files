@@ -3,25 +3,45 @@
 //! The CR2 reader from outside the crate, on small files built in code: how a CR2 is
 //! told from other files on TIFF, which previews, entries and metadata it gives, and
 //! where its raw data is found.
+//!
+//! Then the real CR2 sample files, when they have been downloaded (see
+//! [`support::samples::path`]). Their expected values are in files of their own:
+//!
+//! - `samples.rs`: the previews;
+//! - `entries.rs`: the directories, and how many entries each has;
+//! - `metadata.rs`: the metadata;
+//! - `raw.rs`: the raw data.
 
+mod entries;
+mod metadata;
+mod raw;
+mod samples;
 #[path = "../support/mod.rs"]
 mod support;
 
+use entries::ENTRIES;
+use metadata::METADATA;
+use raw::RAW;
 use raw_files::{
     CameraFile, Directory, ErrorKind, Format, Limits, Options, Orientation, PreviewFormat,
-    RawCompression, Size,
+    RawCompression,
 };
+use samples::SAMPLES;
 use support::canon::{sensor_info, with};
 use support::cr2::{
     BITS, BITS_PER_SAMPLE, BORDERS, COMPRESSION, Cr2File, JPEG_INTERCHANGE_FORMAT,
-    JPEG_INTERCHANGE_FORMAT_LENGTH, MAKE, MAKER_NOTE, MARK, ORIENTATION, PADDING, PATTERN,
-    PHOTO_SIZE, PICTURE_SIZE, RAW_MARK, RAW_SIZE, SMALL_SIZE, STRIP_BYTE_COUNTS, STRIP_OFFSETS,
-    THUMBNAIL_SIZE, cr2, cr2_with, stream,
+    JPEG_INTERCHANGE_FORMAT_LENGTH, LARGE_THUMBNAIL_SIZE, MAKE, MAKER_NOTE, MARK, ORIENTATION,
+    PADDING, PATTERN, PHOTO_SIZE, PICTURE_SIZE, RAW_MARK, RAW_SIZE, SMALL_SIZE, STRIP_BYTE_COUNTS,
+    STRIP_OFFSETS, THUMBNAIL_SIZE, cr2, cr2_with, cr2_with_large_thumbnail,
+    picture_and_large_thumbnail, stream,
 };
 use support::jpeg_builder::JpegBuilder;
 use support::jpeg_stub::stub;
+use support::samples::{
+    Folder, check, check_entries, check_every, check_metadata, check_raw, check_tables, sizes,
+};
+use support::size_of;
 use support::tiff_builder::Order;
-use support::{samples::sizes, size_of};
 
 fn opened(file: &Cr2File) -> CameraFile<std::io::Cursor<Vec<u8>>> {
     open(file.bytes())
@@ -151,37 +171,27 @@ fn no_directory_past_the_second_is_asked_for_a_jpeg() {
     );
 }
 
-/// A camera's JPEG with a large thumbnail behind it, listed in its MPF index.
-fn two_pictures() -> JpegBuilder {
-    let mut jpeg = JpegBuilder::new();
-    let (width, height) = PICTURE_SIZE;
-    jpeg.frame(width, height, 0xC0)
-        .mpf(Order::Little)
-        .mpf_image(1440, 1080, &[], 16)
-        .mpf_entry_attribute(1, 0x4001_0002);
-    jpeg
-}
-
 #[test]
 fn a_large_thumbnail_behind_the_jpeg_picture_is_a_preview() {
-    let jpeg = two_pictures().build();
-    let file = cr2_with(&jpeg.bytes);
-    let opened = opened(&file);
-    let large = Size {
-        width: 1440,
-        height: 1080,
-    };
+    let opened = opened(&cr2_with_large_thumbnail());
     let previews = opened.previews();
     assert_eq!(
         sizes(previews),
-        [size_of(THUMBNAIL_SIZE), large, size_of(PICTURE_SIZE)]
+        [
+            size_of(THUMBNAIL_SIZE),
+            size_of(LARGE_THUMBNAIL_SIZE),
+            size_of(PICTURE_SIZE)
+        ]
     );
     assert_eq!(
         opened.read_preview(&previews[1]).unwrap(),
-        stub((1440, 1080))
+        stub(LARGE_THUMBNAIL_SIZE)
     );
     // The picture keeps the whole strip, as a JPEG file is a preview whole.
-    assert_eq!(opened.read_preview(&previews[2]).unwrap(), jpeg.bytes);
+    assert_eq!(
+        opened.read_preview(&previews[2]).unwrap(),
+        picture_and_large_thumbnail()
+    );
     // The index is not among the entries.
     assert!(!opened.entries().directories().contains(&Directory::MpIndex));
 }
@@ -189,10 +199,10 @@ fn a_large_thumbnail_behind_the_jpeg_picture_is_a_preview() {
 #[test]
 fn a_large_thumbnail_outside_the_strip_is_left_out() {
     // The strip ends with the thumbnail. One byte less, and it runs past the end.
-    let jpeg = two_pictures().build();
-    let len = u32::try_from(jpeg.bytes.len()).unwrap();
+    let jpeg = picture_and_large_thumbnail();
+    let len = u32::try_from(jpeg.len()).unwrap();
     for (strip, count) in [(len, 3), (len - 1, 2)] {
-        let mut file = cr2_with(&jpeg.bytes);
+        let mut file = cr2_with(&jpeg);
         let first = file.chain[0];
         file.tiff
             .remove(first, STRIP_BYTE_COUNTS)
@@ -489,4 +499,57 @@ fn a_directory_after_the_raw_one_is_listed_and_changes_nothing() {
         assert_eq!(opened.metadata(), first.metadata(), "{size:?}");
         assert_eq!(opened.previews().len(), 2, "{size:?}");
     }
+}
+
+#[test]
+fn every_cr2_sample_opens_with_its_previews() {
+    check_every(
+        SAMPLES,
+        |sample| sample.file,
+        |sample| check(sample, Format::Cr2, Folder::Samples),
+    );
+}
+
+#[test]
+fn every_cr2_sample_gives_its_metadata() {
+    check_every(
+        METADATA,
+        |expected| expected.file,
+        |expected| check_metadata(expected, Format::Cr2, Folder::Samples),
+    );
+}
+
+#[test]
+fn every_cr2_samples_raw_data_is_refused_by_name() {
+    check_every(RAW, |expected| expected.file, check_raw);
+}
+
+#[test]
+fn every_cr2_samples_entries_are_its_directories_with_their_counts() {
+    check_every(ENTRIES, |expected| expected.file, check_entries);
+}
+
+#[test]
+fn the_sample_list_and_every_table_name_the_same_cr2_files() {
+    // The list is compiled in, so this runs without any download.
+    let normal =
+        |files: Vec<&'static str>| files.into_iter().map(|file| (file, "normal")).collect();
+    check_tables(
+        "cr2",
+        &[
+            (
+                "previews",
+                normal(SAMPLES.iter().map(|row| row.file).collect()),
+            ),
+            (
+                "metadata",
+                normal(METADATA.iter().map(|row| row.file).collect()),
+            ),
+            ("raw data", normal(RAW.iter().map(|row| row.file).collect())),
+            (
+                "entries",
+                normal(ENTRIES.iter().map(|row| row.file).collect()),
+            ),
+        ],
+    );
 }

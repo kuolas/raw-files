@@ -172,7 +172,7 @@ const COLUMNS: [&str; 9] = [
 ];
 
 /// The files `tests/samples.tsv` lists of `format`, as its format column
-/// names it (`nef`, `arw`, `jpeg`, `dng` or `cr3`), each with its tier, for the
+/// names it (`nef`, `arw`, `jpeg`, `dng`, `cr3` or `cr2`), each with its tier, for the
 /// tests that check that the list and the tables of a format name the same
 /// files. Checks that the list starts with the header line of [`COLUMNS`],
 /// that every line has as many columns, from one of the three sources, that
@@ -398,6 +398,7 @@ pub mod refusals {
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";
     pub const DNG_OTHER_JPEG: &str =
         "a DNG's, in JPEG of another kind than the lossless one with Huffman codes";
+    pub const CR2: &str = "a CR2's, compressed as lossless JPEG";
     pub const DNG_VC5: &str = "VC-5, the compression of GoPro's GPR files";
 
     /// The whole text of the error that refuses raw data as `layout`. Without

@@ -49,7 +49,10 @@
 //! `photoshop` targets start from the blocks and resource lists of
 //! `tests/support/iim_blocks.rs`.
 //!
-//! [`open_seeds`], [`jpeg_segments_seeds`], [`boxes_seeds`], [`raw_image_seeds`],
+//! The `open` and the `tiff_walk` targets have the two small CR2 files of
+//! `tests/support/cr2.rs`.
+//!
+//! [`open_seeds`], [`cr2_seeds`], [`jpeg_segments_seeds`], [`boxes_seeds`], [`raw_image_seeds`],
 //! [`lossless_jpeg_seeds`], [`high_efficiency_seeds`], [`opcode_list_seeds`],
 //! [`xmp_seeds`], [`iim_seeds`] and [`photoshop_seeds`] list them. The `open` target
 //! takes the `jpeg_segments` and the `boxes` seeds too, as JPEG and CR3 files are
@@ -61,6 +64,7 @@
 //! theirs. The ignored test `write_fuzz_seeds` regenerates the files after
 //! a fixture changes, and `the_open_fuzz_seeds_match_the_fixtures`,
 //! `the_jpeg_segments_fuzz_seeds_match_the_fixtures`,
+//! `the_cr2_seeds_of_tiff_walk_match_the_files`,
 //! `the_boxes_fuzz_seeds_match_the_builder` and
 //! `the_raw_image_fuzz_seeds_match_the_files`,
 //! `the_lossless_jpeg_fuzz_seeds_match_the_streams`,
@@ -84,6 +88,7 @@ use support::arw::{
 use support::built_raw::{MadeBy, RawFile, words};
 use support::canon::{older, rf};
 use support::canon_files;
+use support::cr2::{cr2, cr2_with_large_thumbnail};
 use support::cr3::{self, SizeForm};
 use support::dng::{converted_file, dng_file, dng_file_in};
 use support::fixtures::{
@@ -190,6 +195,7 @@ fn open_seeds() -> Vec<(String, Vec<u8>)> {
         "canon-converted.dng".to_owned(),
         canon_files::converted_dng(rf),
     ));
+    seeds.extend(cr2_seeds());
     // Real files, so in one byte order only, and under the names they are
     // committed by.
     for name in [Z9_DX, Z9_1X1, Z9_PINPOINT] {
@@ -202,6 +208,19 @@ fn open_seeds() -> Vec<(String, Vec<u8>)> {
         seeds.push((name.replace('/', "-"), read_fixture(&name)));
     }
     seeds
+}
+
+/// The small CR2 files of `tests/support/cr2.rs` as starting inputs, in the one byte
+/// order that Canon writes: for the `open` target, and for the `tiff_walk` target, whose
+/// other seeds have no chain as long as a CR2's.
+fn cr2_seeds() -> Vec<(String, Vec<u8>)> {
+    vec![
+        ("canon.cr2".to_owned(), cr2().bytes()),
+        (
+            "canon-large-thumbnail.cr2".to_owned(),
+            cr2_with_large_thumbnail().bytes(),
+        ),
+    ]
 }
 
 /// The JPEG files as starting inputs for the `jpeg_segments` target, and
@@ -1090,7 +1109,8 @@ fn seeds_dir(target: &str) -> PathBuf {
         .join(target)
 }
 
-/// Writes the fixtures to `fuzz/seeds/open/`, the JPEG files to
+/// Writes the fixtures to `fuzz/seeds/open/`, the CR2 files among them to
+/// `fuzz/seeds/tiff_walk/` too, the JPEG files to
 /// `fuzz/seeds/jpeg_segments/`, the CR3 files to `fuzz/seeds/boxes/`, the tiny
 /// raw files to
 /// `fuzz/seeds/raw_image/`, the streams to `fuzz/seeds/lossless_jpeg/` and
@@ -1105,6 +1125,7 @@ fn seeds_dir(target: &str) -> PathBuf {
 fn write_fuzz_seeds() {
     for (target, seeds) in [
         ("open", open_seeds()),
+        ("tiff_walk", cr2_seeds()),
         ("jpeg_segments", jpeg_segments_seeds()),
         ("boxes", boxes_seeds()),
         ("raw_image", raw_image_seeds()),
@@ -1154,6 +1175,13 @@ fn assert_committed(target: &str, seeds: Vec<(String, Vec<u8>)>) {
 #[test]
 fn the_open_fuzz_seeds_match_the_fixtures() {
     assert_committed("open", open_seeds());
+}
+
+/// The same of the CR2 files among the `tiff_walk` target's. The unit tests of the TIFF
+/// reader check its other seeds.
+#[test]
+fn the_cr2_seeds_of_tiff_walk_match_the_files() {
+    assert_committed("tiff_walk", cr2_seeds());
 }
 
 /// The `open` seed of a TIFF picture opens as TIFF, with its MakerNote's
