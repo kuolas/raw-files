@@ -28,6 +28,7 @@ pub const LENS_MODEL: u16 = 0x0095;
 pub const ASPECT_INFO: u16 = 0x009A;
 pub const PROCESSING_INFO: u16 = 0x00A0;
 pub const COLOR_SPACE: u16 = 0x00B4;
+pub const SENSOR_INFO: u16 = 0x00E0;
 pub const AF_MICRO_ADJ: u16 = 0x4013;
 pub const USER_PICTURE_STYLES: u16 = 0x4008;
 pub const VIGNETTING_CORR_2: u16 = 0x4016;
@@ -65,6 +66,23 @@ pub fn long_record(count: usize, numbers: &[(usize, u32)]) -> Vec<u32> {
         record[place] = number;
     }
     record
+}
+
+/// The SensorInfo of raw data of `size`, in which the picture's first column and row and
+/// its last ones are `borders`. It bounds no masked border.
+pub fn sensor_info(size: (u16, u16), borders: [u16; 4]) -> Vec<u16> {
+    let [left, top, right, bottom] = borders;
+    record(
+        17,
+        &[
+            (1, size.0),
+            (2, size.1),
+            (5, left),
+            (6, top),
+            (7, right),
+            (8, bottom),
+        ],
+    )
 }
 
 /// `record` with `numbers`, each at its place.

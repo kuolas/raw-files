@@ -32,12 +32,14 @@ use std::fmt;
 /// assert_eq!(Format::from_extension("dng"), Some(Format::Dng));
 /// assert_eq!(Format::from_extension("gpr"), Some(Format::Dng));
 /// assert_eq!(Format::from_extension("CR3"), Some(Format::Cr3));
+/// assert_eq!(Format::from_extension("cr2"), Some(Format::Cr2));
 /// assert_eq!(Format::Nef.to_string(), "Nikon NEF");
 /// assert_eq!(Format::Arw.to_string(), "Sony ARW");
 /// assert_eq!(Format::Jpeg.to_string(), "JPEG");
 /// assert_eq!(Format::Tiff.to_string(), "TIFF");
 /// assert_eq!(Format::Dng.to_string(), "DNG");
 /// assert_eq!(Format::Cr3.to_string(), "Canon CR3");
+/// assert_eq!(Format::Cr2.to_string(), "Canon CR2");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
@@ -191,6 +193,25 @@ pub enum Format {
     /// [`CameraFile::boxes`](crate::CameraFile::boxes) lists its boxes, and
     /// [`CameraFile::read_box`](crate::CameraFile::read_box) reads one.
     Cr3,
+    /// Canon CR2, the raw files of Canon's cameras before CR3: its DSLRs from 2004
+    /// on, the first EOS M bodies and many PowerShots.
+    ///
+    /// It is a little-endian TIFF file with eight bytes of Canon's own after the TIFF
+    /// header: `CR`, the version 2.0, and where the directory of the raw data lies. It
+    /// is told by that header, whatever its Make. A file named `.cr2` that has a DNG's
+    /// content is a DNG ([`Dng`](Self::Dng)).
+    ///
+    /// Its previews are JPEGs: a thumbnail, and a picture that on many files has the
+    /// size of the photo. Some compacts and EOS M bodies keep a third between the two,
+    /// of up to 1620 by 1080. A small picture of the sensor's own values, which is not
+    /// ready to show, is not given.
+    ///
+    /// Its metadata is what its standard tags and its XMP packet record. Its entries are
+    /// those of every directory, Canon's MakerNote among them. Of the values in the
+    /// MakerNote, the metadata has none yet.
+    ///
+    /// Its raw data is a lossless JPEG, which raw-files does not decode yet.
+    Cr2,
 }
 
 impl Format {
@@ -207,6 +228,7 @@ impl Format {
             Format::Tiff,
             Format::Dng,
             Format::Cr3,
+            Format::Cr2,
         ]
     }
 
@@ -221,6 +243,7 @@ impl Format {
             Format::Tiff => "TIFF",
             Format::Dng => "DNG",
             Format::Cr3 => "Canon CR3",
+            Format::Cr2 => "Canon CR2",
         }
     }
 
@@ -235,17 +258,18 @@ impl Format {
             Format::Tiff => &["tif", "tiff"],
             Format::Dng => &["dng", "gpr"],
             Format::Cr3 => &["cr3"],
+            Format::Cr2 => &["cr2"],
         }
     }
 
     /// Whether files of this format hold a camera's raw sensor data, as NEF,
-    /// ARW, DNG and CR3 files do and JPEG and TIFF files do not.
+    /// ARW, DNG, CR3 and CR2 files do and JPEG and TIFF files do not.
     ///
     /// A program that treats raw files and other images apart, such as a
     /// browser that pairs a raw file with the JPEG of the same shot, can ask
     /// this instead of matching every variant of this `#[non_exhaustive]`
     /// enum, which may gain formats that hold no raw data. It is `true` for
-    /// NEF, ARW, DNG and CR3, and `false` for JPEG and TIFF. It says nothing of the
+    /// NEF, ARW, DNG, CR3 and CR2, and `false` for JPEG and TIFF. It says nothing of the
     /// container or of the codecs that compress the data: a NEF and a TIFF
     /// picture are both TIFF files.
     ///
@@ -265,7 +289,7 @@ impl Format {
         // No wildcard arm: a format added later has to say here whether it
         // holds raw data.
         match self {
-            Format::Nef | Format::Arw | Format::Dng | Format::Cr3 => true,
+            Format::Nef | Format::Arw | Format::Dng | Format::Cr3 | Format::Cr2 => true,
             Format::Jpeg | Format::Tiff => false,
         }
     }

@@ -16,6 +16,7 @@
 //!
 //! - the 8-byte header: the byte-order mark, 42 and the offset of IFD0,
 //!   which by default is the first IFD created;
+//! - what [`TiffBuilder::after_header`] sets, if anything;
 //! - every IFD, in the order it was created, each at an even offset: the
 //!   bytes set with [`TiffBuilder::prefix`], if any, immediately before it;
 //!   the 2-byte entry count, the 12-byte entries, the 4-byte offset of the
@@ -293,6 +294,8 @@ pub struct TiffBuilder {
     /// The two numbers that follow 43 in the 64-bit form.
     offset_size: [u16; 2],
     ifd0_offset: Option<u64>,
+    /// What follows the header: these bytes, then the offset of this IFD.
+    after_header: (Vec<u8>, Option<IfdId>),
     ifds: Vec<Ifd>,
     blobs: Vec<Blob>,
     /// How many bytes are left before each part of the file.
@@ -312,6 +315,7 @@ impl TiffBuilder {
             magic: 42,
             offset_size: [8, 0],
             ifd0_offset: None,
+            after_header: (Vec::new(), None),
             ifds: Vec::new(),
             blobs: Vec::new(),
             gap: 0,
@@ -368,6 +372,14 @@ impl TiffBuilder {
     /// Writes `offset` as the offset of IFD0 in the 64-bit form.
     pub fn ifd0_offset8(&mut self, offset: u64) -> &mut Self {
         self.ifd0_offset = Some(offset);
+        self
+    }
+
+    /// Writes `bytes` right after the header, then the offset of `ifd`, if one is
+    /// given, as Canon's CR2 files have four bytes of their own and the offset of
+    /// the raw data's directory there. The first IFD starts after them.
+    pub fn after_header(&mut self, bytes: &[u8], ifd: Option<IfdId>) -> &mut Self {
+        self.after_header = (bytes.to_vec(), ifd);
         self
     }
 
@@ -739,6 +751,12 @@ impl TiffBuilder {
             self.header_len() - to_u64(self.offset_len()),
             &self.offset(ifd0),
         );
+        let (more, ifd) = &self.after_header;
+        put(&mut bytes, self.header_len(), more);
+        if let &Some(ifd) = ifd {
+            let at = self.header_len() + to_u64(more.len());
+            put(&mut bytes, at, &self.offset(layout.ifd(ifd) + self.hole));
+        }
 
         for (ifd, (&at, values)) in self.ifds.iter().zip(layout.ifds.iter().zip(&layout.values)) {
             put(&mut bytes, at - to_u64(ifd.prefix.len()), &ifd.prefix);
@@ -819,6 +837,14 @@ impl TiffBuilder {
         if self.big { 16 } else { 8 }
     }
 
+    /// The bytes of the header and of what follows it
+    /// ([`after_header`](Self::after_header)).
+    fn start_len(&self) -> u64 {
+        let (more, ifd) = &self.after_header;
+        let offset = ifd.map_or(0, |_| self.offset_len());
+        self.header_len() + to_u64(more.len() + offset)
+    }
+
     /// `number`, an offset, a count or a length, as the file's form writes it.
     fn offset(&self, number: u64) -> Vec<u8> {
         if self.big {
@@ -853,7 +879,7 @@ impl TiffBuilder {
 
     /// Places every IFD, out-of-line value and blob.
     fn layout(&self) -> Layout {
-        let mut pos = self.header_len();
+        let mut pos = self.start_len();
         let mut ifds = Vec::new();
         let mut values = Vec::new();
         let mut blocks = Vec::new();

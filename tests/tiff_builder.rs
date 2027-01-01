@@ -456,6 +456,25 @@ fn header_overrides_take_effect() {
 }
 
 #[test]
+fn what_follows_the_header_moves_the_first_ifd() {
+    let mut builder = TiffBuilder::new(Order::Little);
+    let ifd0 = builder.ifd();
+    let ifd1 = builder.ifd();
+    builder.next(ifd0, Some(ifd1));
+    builder.after_header(b"CR\x02\0", Some(ifd1));
+    let built = builder.build();
+    assert_eq!(built.ifd_offset(ifd0), 16);
+    assert_eq!(built.bytes[..12], *b"II*\0\x10\0\0\0CR\x02\0");
+    assert_eq!(u64::from(u32_le(&built.bytes, 12)), built.ifd_offset(ifd1));
+
+    // Bytes alone, an odd count of them: an IFD starts at an even offset.
+    builder.after_header(&[7], None);
+    let built = builder.build();
+    assert_eq!(built.bytes[8], 7);
+    assert_eq!(built.ifd_offset(ifd0), 10);
+}
+
+#[test]
 fn pad_to_and_truncated() {
     let mut builder = TiffBuilder::new(Order::Little);
     builder.pad_to(100);

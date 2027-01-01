@@ -8,6 +8,7 @@ mod support;
 use std::io::Cursor;
 
 use raw_files::{CameraFile, Directory, Format, Iim, Limits, Options, datasets};
+use support::cr2::MARK;
 use support::jpeg_builder::JpegBuilder;
 use support::tiff_builder::{Order, TiffBuilder};
 
@@ -21,11 +22,16 @@ const IPTC: u16 = 0x83BB;
 const PHOTOSHOP: u16 = 0x8649;
 
 /// The raw formats, each with a Make that its reader claims.
-const RAW_MAKES: [(Format, &str); 3] = [
+const RAW_MAKES: [(Format, &str); 4] = [
     (Format::Nef, "NIKON CORPORATION"),
     (Format::Arw, "SONY"),
     (Format::Dng, DNG_MAKE),
+    (Format::Cr2, CR2_MAKE),
 ];
+
+/// The Make of the CR2 files the tests build. It is the header that makes them CR2
+/// files, whatever their Make.
+const CR2_MAKE: &str = "Canon";
 
 /// The Make of the DNG files the tests build. It is DNGVersion that makes
 /// them DNG files, whatever their Make.
@@ -119,13 +125,16 @@ enum Type {
 }
 
 /// A little-endian TIFF file whose IFD0 holds the Make `make`, a DNGVersion
-/// for [`DNG_MAKE`], and each of `values`: a tag and its bytes, written as `Type`.
+/// for [`DNG_MAKE`], with Canon's header for [`CR2_MAKE`], and each of `values`: a tag and its bytes, written as `Type`.
 fn tiff(make: &str, values: &[(u16, Type, &[u8])]) -> Vec<u8> {
     let mut builder = TiffBuilder::new(Order::Little);
     let ifd0 = builder.ifd();
     builder.ascii(ifd0, MAKE, make);
     if make == DNG_MAKE {
         builder.byte(ifd0, DNG_VERSION, &[1, 4, 0, 0]);
+    }
+    if make == CR2_MAKE {
+        builder.after_header(&MARK, Some(ifd0));
     }
     for &(tag, typ, bytes) in values {
         match typ {

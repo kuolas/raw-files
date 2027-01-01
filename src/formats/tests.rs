@@ -704,6 +704,53 @@ fn a_tiff_picture_is_claimed_by_the_tiff_reader_alone_whatever_its_make() {
 }
 
 #[test]
+fn a_file_with_a_cr2_header_is_claimed_by_the_cr2_reader_alone() {
+    // Each file has the signs of another format too, as no camera's has: its Make, or a
+    // first directory that holds the picture.
+    let specs = tiff_specs::<Cursor<Vec<u8>>>();
+    let claimed = |bytes: Vec<u8>| -> Vec<Format> {
+        let (mut src, tree) = testing::read(bytes);
+        specs
+            .iter()
+            .filter(|spec| (spec.claims)(&mut src, &tree).unwrap())
+            .map(|spec| spec.format)
+            .collect()
+    };
+    for make in ["Canon", "NIKON CORPORATION", "SONY"] {
+        let mut builder = TiffBuilder::new(Order::Little);
+        let ifd0 = builder.ifd();
+        builder.ascii(ifd0, MAKE, make);
+        let without = claimed(builder.build().bytes);
+        assert!(!without.contains(&Format::Cr2), "{make}: {without:?}");
+        builder.after_header(&cr2::MARK, Some(ifd0));
+        assert_eq!(claimed(builder.build().bytes), [Format::Cr2], "{make}");
+        // A DNG keeps its maker's name, and is a DNG with this header too.
+        builder.byte(ifd0, DNG_VERSION, &[1, 4, 0, 0]);
+        assert_eq!(claimed(builder.build().bytes), [Format::Dng], "{make}");
+    }
+    // No file shows a big-endian CR2.
+    let mut big_endian = TiffBuilder::new(Order::Big);
+    let ifd0 = big_endian.ifd();
+    big_endian
+        .ascii(ifd0, MAKE, "Canon")
+        .after_header(&cr2::MARK, Some(ifd0));
+    assert_eq!(claimed(big_endian.build().bytes), []);
+
+    let mut picture = TiffBuilder::new(Order::Little);
+    let ifd0 = picture.ifd();
+    picture
+        .short(ifd0, IMAGE_WIDTH, &[2])
+        .short(ifd0, IMAGE_LENGTH, &[1])
+        .short(ifd0, BITS_PER_SAMPLE, &[8, 8, 8])
+        .short(ifd0, PHOTOMETRIC_INTERPRETATION, &[2])
+        .short(ifd0, SAMPLES_PER_PIXEL, &[3])
+        .long(ifd0, STRIP_OFFSETS, &[0]);
+    assert_eq!(claimed(picture.build().bytes), [Format::Tiff]);
+    picture.after_header(&cr2::MARK, Some(ifd0));
+    assert_eq!(claimed(picture.build().bytes), [Format::Cr2]);
+}
+
+#[test]
 fn a_utf8_make_is_text_and_a_utf8_entry_counts_where_any_type_does() {
     // Exif 3.0 lets a camera write its Make in UTF-8, and Exif 3.1 gives
     // the Make as "ASCII or UTF-8": such a Make is read as one of type

@@ -332,7 +332,7 @@ pub(crate) struct Directories<'a> {
 
 impl<'a> Directories<'a> {
     /// Those of the TIFF structure `tree`.
-    fn of_tree(tree: &'a Tree) -> Self {
+    pub(crate) fn of_tree(tree: &'a Tree) -> Self {
         Self {
             ifd0: Some(tree.ifd0()),
             exif: tree.exif(),
@@ -428,9 +428,13 @@ pub(crate) fn read_dng<'t, R: Read + Seek>(
     Ok(standard)
 }
 
-/// [`read`] of a file whose directories no tree holds, as a CR3's do not: each
-/// lies in a box of its own. It gives no size and nothing else of raw data, since
-/// none of them describes any.
+/// [`read`] of the tags in `directories` alone. It gives no size and nothing else of
+/// raw data, for a format whose reader finds those itself:
+///
+/// - a CR3, whose directories no tree holds. Each lies in a box of its own, and none
+///   describes raw data;
+/// - a CR2, in which the signs that [`raw_data`](raw_data::raw_data) goes by are those
+///   of a small picture, and not of the raw data.
 ///
 /// # Errors
 ///

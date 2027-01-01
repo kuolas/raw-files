@@ -13,6 +13,7 @@ pub mod arw;
 pub mod built_raw;
 pub mod canon;
 pub mod canon_files;
+pub mod cr2;
 pub mod cr3;
 pub mod dng;
 pub mod far;

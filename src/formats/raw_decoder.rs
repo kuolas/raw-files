@@ -180,6 +180,9 @@ pub(super) enum Maker {
         /// Its first directory, which records the white balance as shot.
         first: Ifd,
     },
+    /// Canon: the file is a CR2. Its data is not decoded, so nothing is kept of its
+    /// MakerNote.
+    Canon,
 }
 
 /// The curve that gave the samples of a mosaic, where one did. A level that the
@@ -261,7 +264,7 @@ impl Maker {
                 };
                 arw::raw_levels::set_levels(src, &raw.ifd, *encrypted, curve, limits, mosaic)
             }
-            (Self::Nikon { .. } | Self::Sony { .. }, _) => Ok(()),
+            (Self::Nikon { .. } | Self::Sony { .. } | Self::Canon, _) => Ok(()),
         }
     }
 
@@ -567,6 +570,7 @@ impl RawDirectories {
             Maker::Nikon { .. } => nef::raw_layout::layout(src, raw, self.model.as_deref())?,
             Maker::Sony { .. } => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
             Maker::Dng { .. } => dng::raw_layout::layout(src, raw)?,
+            Maker::Canon => Layout::Cr2,
         };
         let mut curve = None;
         // An arm for each layout the crate decodes, before the last.
@@ -846,6 +850,8 @@ pub(super) enum Layout {
     /// The whole numbers of a DNG that fit in no 16 bits, or have fewer than the
     /// 8 that the specification asks for.
     DngOtherDepth,
+    /// The lossless JPEG of every CR2, whatever its components hold.
+    Cr2,
     /// Data whose size fits more than one row of the table.
     Several,
     /// Data that fits no row of the table.
@@ -884,6 +890,7 @@ impl Layout {
             Self::DngVc5 => "VC-5, the compression of GoPro's GPR files",
             Self::DngFloatingPoint => "a DNG's, in floating-point numbers",
             Self::DngOtherDepth => "a DNG's, of a depth other than 8 to 16 bits",
+            Self::Cr2 => "a CR2's, compressed as lossless JPEG",
             Self::Several => "of a size that fits more than one known layout",
             Self::Unknown => "in a layout raw-files does not know",
         }

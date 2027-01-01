@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The CR2 reader: how the crate recognizes a Canon CR2 file, and how it finds the
+//! file's previews and reads its metadata.
+//!
+//! CR2 is the raw format of Canon's cameras before CR3. A CR2 is a TIFF file with
+//! eight bytes of Canon's own after the TIFF header. Its directories form one chain,
+//! each with one picture: the JPEG picture, its thumbnail, a small picture of the
+//! sensor's values, and the raw data.
+//!
+//! The parts, in the order a file is read:
+//!
+//! - [`claims`] says whether a file is a CR2, by Canon's bytes
+//!   ([`has_cr2_header`]).
+//! - [`parse`] reads the file. The steps that NEF and ARW share
+//!   ([`parse_tiff`](super::parse_tiff)) tell the directories apart by signs that a
+//!   CR2 does not have: its raw data's directory does not say what it holds, and the
+//!   small picture has wide samples, as raw data has elsewhere. So each directory is
+//!   asked by its place in the chain.
+//! - [`previews`] finds the JPEGs, and [`large_thumbnails`] the second one that some
+//!   files keep behind the JPEG picture.
+//!
+//! Nothing the file holds is an error of this reader's. Damage costs only what it
+//! touches, and only a failure of the reader is an error.
+//!
+//! What the files hold is in the CR2 notes
+//! (`docs/formats/cr2/container-and-previews.md` and
+//! `docs/formats/cr2/makernote-and-metadata.md`).
+
+use std::io::{Read, Seek};
+
+use super::makernote::{self, Cipher, canon};
+use super::preview_finder::{self, Candidate};
+use super::raw_decoder::{Maker, RawDirectories};
+use super::raw_source::RawSource;
+use super::standard_tags::{self, Directories};
+use super::{FormatSpec, Parsed, has_cr2_header, is_dng, tiff_iim, tiff_xmp};
+use crate::containers::jpeg::{self, mpf};
+use crate::containers::tiff::{Ifd, Link, Tree};
+use crate::entries::{Entries, Lookup};
+use crate::error::Result;
+use crate::format::Format;
+use crate::io::Source;
+use crate::limits::Limits;
+use crate::preview::Preview;
+
+/// Where the first directory of a CR2 lies, right after Canon's eight bytes.
+pub(super) const FIRST_DIRECTORY: u64 = 16;
+
+/// Where [`MARK`] lies, right after the TIFF header.
+pub(super) const MARK_AT: u64 = 8;
+
+/// What follows the TIFF header of a CR2: `CR`, then the major and the minor version,
+/// 2 and 0.
+pub(super) const MARK: [u8; 4] = *b"CR\x02\0";
+
+/// The CR2 format's entry in the TIFF container's list of formats.
+pub(super) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
+    FormatSpec {
+        format: Format::Cr2,
+        claims,
+        parse,
+    }
+}
+
+/// Whether the file whose TIFF structure is `tree` is a CR2: whether it has Canon's
+/// header ([`has_cr2_header`]) and is not a DNG ([`is_dng`]). Its Make and its name do
+/// not decide.
+///
+/// The readers of NEF, ARW and TIFF refuse a file with that header, so no file is
+/// claimed by two formats, and the order of the list does not decide (ADR014).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
+    Ok(!is_dng(tree) && has_cr2_header(src, tree)?)
+}
+
+/// Reads the previews, the metadata and the entries of a CR2 that [`claims`] accepted,
+/// whose IFDs are `tree`.
+///
+/// - **The previews** are the JPEGs of the first two directories ([`previews`]).
+/// - **The metadata** is what the shared reader reads from the standard tags
+///   ([`standard_tags::read_directories`]), and the XMP packet and the IIM block of the first
+///   directory, as in the other formats on TIFF ([`tiff_xmp`], [`tiff_iim`]).
+/// - **The entries** are those of every directory of the tree, then those of Canon's
+///   MakerNote, which is asked for whatever the Make says: the header has told that the
+///   file is Canon's.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
+    let makernote: Lookup<canon::MakerNote> = makernote::lookup(src, tree, limits)?;
+    let mut metadata = standard_tags::read_directories(src, Directories::of_tree(tree))?.metadata;
+    metadata.xmp = tiff_xmp(src, tree.ifd0(), limits)?;
+    metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
+    let mut entries = Entries::of_tree(tree);
+    makernote::add_entries_of(&makernote, &mut entries);
+    let previews = previews(src, tree, limits)?;
+    let raw = RawDirectories::new(Maker::Canon, Vec::new(), None, tree, &entries, &metadata);
+    Ok(Parsed {
+        previews,
+        metadata,
+        entries,
+        cipher: Cipher::None,
+        raw: Some(RawSource::Directories(Box::new(raw))),
+    })
+}
+
+/// The previews of the CR2 whose IFDs are `tree`, each probed within `limits`: the JPEG
+/// picture of its first directory, the [`large_thumbnails`] behind it, and the thumbnail
+/// of its second directory. The orientation of the first directory applies to them all.
+///
+/// Each keeps the range that the file records, as in every format. On 35 of the 138
+/// public files the thumbnail's range runs on behind the JPEG.
+///
+/// No other directory is asked. The third says on some files that its pixels are a JPEG,
+/// and the raw data is one, in lossless form
+/// (`docs/formats/cr2/container-and-previews.md`, sections 3 to 7).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn previews<R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &Tree,
+    limits: &Limits,
+) -> Result<Vec<Preview>> {
+    let mut candidates = preview_finder::declared_candidates(src, &[tree.ifd0()]);
+    if let Some(&picture) = candidates.first() {
+        candidates.extend(large_thumbnails(src, picture, limits)?);
+    }
+    let second: Vec<&Ifd> = tree
+        .iter()
+        .filter_map(|(link, ifd)| (link == Link::Chain(1)).then_some(ifd))
+        .collect();
+    candidates.extend(preview_finder::declared_candidates(src, &second));
+    preview_finder::check(src, &candidates, preview_finder::orientation(tree), limits)
+}
+
+/// The large thumbnails that the strip `picture` holds behind its JPEG: those that the
+/// JPEG's own MPF index lists, as a camera's JPEG file lists them ([`mpf::index`]).
+///
+/// 19 of the 138 public files have one. It lies in the strip on each of them, so one
+/// that does not lie there wholly is damage, and is left out.
+///
+/// The thumbnail of the second directory has such an index too, which leads to another
+/// picture of 160 by 120. It is not read, as none inside a thumbnail is (ADR014).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn large_thumbnails<R: Read + Seek>(
+    src: &mut Source<R>,
+    picture: Candidate,
+    limits: &Limits,
+) -> Result<Vec<Candidate>> {
+    let segments = jpeg::segments_in(src, picture.offset, picture.length, limits)?;
+    let Some(index) = segments.and_then(|segments| segments.mpf) else {
+        return Ok(Vec::new());
+    };
+    let Some(index) = mpf::index(src, &index, limits)? else {
+        return Ok(Vec::new());
+    };
+    // A declared candidate lies inside the file, so its end is no overflow.
+    let end = picture.offset.saturating_add(picture.length);
+    let inside = index
+        .images
+        .into_iter()
+        .filter(|image| picture.offset <= image.start && image.end <= end);
+    Ok(inside
+        .filter_map(|image| {
+            Some(Candidate {
+                offset: image.start,
+                length: image.end.checked_sub(image.start)?,
+            })
+        })
+        .collect())
+}

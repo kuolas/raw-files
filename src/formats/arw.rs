@@ -79,7 +79,8 @@ pub(super) mod raw_levels;
 use std::io::{Read, Seek};
 
 use super::{
-    FormatSpec, Parsed, first_ifd_is_tiled, is_dng, is_picture, make_starts_with, parse_tiff,
+    FormatSpec, Parsed, first_ifd_is_tiled, has_cr2_header, is_dng, is_picture, make_starts_with,
+    parse_tiff,
 };
 use crate::containers::tiff::{Ifd, Tree, ifd_in};
 use crate::entries::{Directory, Lookup, SkippedDirectory};
@@ -109,7 +110,8 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 /// Whether the file whose TIFF structure is `tree` is a Sony RAW file. It
 /// is when all four hold:
 ///
-/// - it is not a DNG ([`is_dng`]);
+/// - it is not a DNG ([`is_dng`]), and has no CR2's header
+///   ([`has_cr2_header`]);
 /// - its IFD0 is not stored in tiles ([`first_ifd_is_tiled`]), as no
 ///   ARW's, SRF's, SR2's or ARQ's measured is;
 /// - it is not a picture ([`is_picture`]);
@@ -158,7 +160,11 @@ pub(crate) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
 ///
 /// As for [`make_starts_with`] and [`is_picture`].
 fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
-    if is_dng(tree) || first_ifd_is_tiled(tree) || is_picture(src, tree)? {
+    if is_dng(tree)
+        || has_cr2_header(src, tree)?
+        || first_ifd_is_tiled(tree)
+        || is_picture(src, tree)?
+    {
         return Ok(false);
     }
     // The pointer is tested before the Hasselblad Make because it costs no
