@@ -90,6 +90,10 @@ files a tag was found. A tag is counted once for each kind of
 directory it is in. 174 were found: 132 are named below, and the 42
 others are listed in [section 9](#9-tags-no-document-names).
 
+CR2 files were counted apart, on 1 January 2027, and only for the tags that no
+document names: the 138 public files. Seven of those tags are on no other file, and
+join the 42 in section 9. None of my own files is a CR2.
+
 DNG files were counted apart, on 24 December 2026, and only for the tags
 that the DNG specification defines: the 260 public files and 973 of my
 own. So "DNG" stands in the column only beside those tags. A directory of
@@ -654,7 +658,7 @@ that editing software wrote again: 0x4746, and 0x9003 in the IFD chain.
 
 | Directory | Tag | Files, public / mine | Why it has no name |
 |---|---|---|---|
-| IFD chain | 0x02BC | ARW 152 / 0; NEF 227 / 5140 | XMP part 3 (p. 10; Table 12, p. 19) and the DNG specification (p. 14) call it "the XMP metadata tag (700)", holding an XMP packet, and give it no field name; the [XMP and IPTC notes](xmp-and-iptc.md) describe the packet |
+| IFD chain | 0x02BC | ARW 152 / 0; CR2 97 / 0; NEF 227 / 5140 | XMP part 3 (p. 10; Table 12, p. 19) and the DNG specification (p. 14) call it "the XMP metadata tag (700)", holding an XMP packet, and give it no field name; the [XMP and IPTC notes](xmp-and-iptc.md) describe the packet |
 | IFD chain | 0x4746 | JPEG 0 / 8 | no document read names it |
 | IFD chain | 0x7000 | ARW 241 / 1356 | no document read names it |
 | IFD chain | 0x7001 | ARW 241 / 1356 | no document read names it |
@@ -691,13 +695,21 @@ that editing software wrote again: 0x4746, and 0x9003 in the IFD chain.
 | IFD chain | 0xA40A | JPEG 0 / 19 | Exif names it in the Exif IFD only |
 | IFD chain | 0xA40C | JPEG 0 / 19 | Exif names it in the Exif IFD only |
 | IFD chain | 0xC4A5 | ARW 229 / 1356; JPEG 5 / 471 | no document read names it |
+| IFD chain | 0xC5D8 | CR2 138 / 0 | no document read names it |
+| IFD chain | 0xC5D9 | CR2 138 / 0 | no document read names it |
+| IFD chain | 0xC5E0 | CR2 138 / 0 | no document read names it |
+| IFD chain | 0xC640 | CR2 136 / 0 | no document read names it |
+| IFD chain | 0xC6C5 | CR2 126 / 0 | no document read names it |
+| IFD chain | 0xC6DC | CR2 126 / 0 | no document read names it |
+| IFD chain | 0xC6DD | CR2 1 / 0 | no document read names it |
 | IFD chain | 0xC7D5 | NEF 121 / 2707 | no document read names it |
 | IFD chain | 0xC7D6 | NEF 121 / 2707 | no document read names it |
 | IFD chain | 0xEA1C | JPEG 0 / 4 | no document read names it |
 | Exif | 0xEA1C | JPEG 0 / 4 | no document read names it |
 | Exif | 0xEA1D | JPEG 0 / 6 | no document read names it |
 
-42 tags.
+49 tags. The CR2 notes say what the files show of Canon's seven, 0xC5D8 to 0xC6DD
+([the tags of each directory](cr2/container-and-previews.md#3-the-tags-of-each-directory)).
 
 
 ## Sources

@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 34, 2027-01-01
+- Revision: 35, 2027-01-01
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -289,7 +289,9 @@ block records is read where the files check it, as
 - **A CR2's sizes come from Canon's SensorInfo**, a record of its MakerNote
   ([CR2 notes](../formats/cr2/makernote-and-metadata.md#5-the-sensors-size-and-the-pictures-place)).
   - The raw size is the one it gives. On all 138 public files it is the size of
-    the decoded image. A file without it has no raw size. The largest directory
+    the decoded image. A file without it has no raw size, and so has one whose
+    header leads to no directory of raw data: the raw size is always that of the
+    first raw frame. The largest directory
     with wide samples is never taken for the raw data, since it is that of the small
     picture.
   - The image size is that of the rectangle it gives, by the rule above for a crop

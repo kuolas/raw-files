@@ -353,8 +353,9 @@ Before a release, go through four things.
      [ARW](docs/formats/arw/README.md#status),
      [JPEG](docs/formats/jpeg/README.md#status),
      [TIFF](docs/formats/tiff/README.md#status),
-     [DNG](docs/formats/dng/README.md#status) and
-     [CR3](docs/formats/cr3/README.md#status) notes, which say what
+     [DNG](docs/formats/dng/README.md#status),
+     [CR3](docs/formats/cr3/README.md#status) and
+     [CR2](docs/formats/cr2/README.md#status) notes, which say what
      has been checked against sample files.
 3. **The changelog.** Write the release's opening in
    [CHANGELOG.md](CHANGELOG.md), as the conventions under

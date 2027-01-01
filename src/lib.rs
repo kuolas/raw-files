@@ -2,10 +2,10 @@
 
 //! raw-files: a camera RAW library in pure Rust.
 //!
-//! raw-files reads Nikon NEF, Sony ARW, Canon CR3 and Adobe DNG raw files, and
+//! raw-files reads Nikon NEF, Sony ARW, Canon CR3 and CR2, and Adobe DNG raw files, and
 //! the JPEG and TIFF pictures cameras write. It gives their previews, their
 //! metadata and where the camera focused. It decodes the raw sensor data of NEF,
-//! ARW and DNG files, and does not develop it into a picture. That of a CR3 is
+//! ARW and DNG files, and does not develop it into a picture. That of Canon's files is
 //! not decoded. Nor are a few other layouts, such as Sony's ARW 6.0 and the lossy
 //! JPEG of some DNG files. Nikon's High Efficiency is decoded only with a
 //! [Cargo feature](#the-cargo-feature). A file whose raw data is not decoded still
@@ -632,7 +632,8 @@
 //!
 //! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and DNG. It
 //! reads Canon CR3 too, all but its raw data: its previews, its metadata, where
-//! the camera focused, its entries and its boxes.
+//! the camera focused, its entries and its boxes. Of Canon CR2 it reads the previews,
+//! the standard metadata and the entries.
 //! [`Format`] says which files each includes. Any other file is refused
 //! with [`UnknownFormat`](ErrorKind::UnknownFormat). A
 //! TIFF of another form, such as an editor's bilevel or palette export,
@@ -642,8 +643,9 @@
 //! [ARW](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
 //! [JPEG](https://github.com/kuolas/raw-files/blob/master/docs/formats/jpeg/test-data.md#2-the-sample-files),
 //! [TIFF](https://github.com/kuolas/raw-files/blob/master/docs/formats/tiff/test-data.md#2-the-built-files),
-//! [DNG](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/test-data.md#the-sample-files) and
-//! [CR3](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/test-data.md#which-files-are-samples).
+//! [DNG](https://github.com/kuolas/raw-files/blob/master/docs/formats/dng/test-data.md#the-sample-files),
+//! [CR3](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/test-data.md#which-files-are-samples) and
+//! [CR2](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr2/test-data.md#which-files-are-samples).
 
 // The logo docs.rs shows at the top of the sidebar. Published docs fetch
 // it from this path on master, so the file keeps its name and place.

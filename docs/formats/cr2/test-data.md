@@ -3,8 +3,9 @@
 Which public CR2 files there are, on what terms, and which can be sample files.
 Back to [the CR2 overview](README.md).
 
-The files of [the table below](#which-files-are-samples) are to be sample files. The
-tests do not read them yet, since raw-files does not read CR2. How a sample comes in is in
+The files of [the table below](#which-files-are-samples) are sample files. The tests check
+what raw-files reads of them, but not yet the samples of their raw data, which it does not
+decode. How a sample comes in is in
 [sample-files.md](../sample-files.md).
 
 ## The files

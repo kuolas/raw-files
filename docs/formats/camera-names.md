@@ -24,8 +24,7 @@ Make and Model texts in its raw files and its JPEGs.
 ## 1. How the facts were gathered
 
 **The texts.** Every Make and Model text below is one that raw-files
-reads from the files named, but for Canon's CR2 files, which it does not
-open. A text is cleaned as every text value is: cut at the first NUL and
+reads from the files named. A text is cleaned as every text value is: cut at the first NUL and
 trimmed of spaces at both ends. The tests check each text of Nikon's and
 Sony's bodies but four, Nikon DSLRs whose public files are not among the
 tests' samples. The tables of the public samples ([NEF](nef/test-data.md),

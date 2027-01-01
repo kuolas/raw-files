@@ -28,8 +28,8 @@ it. A test whose file has not been downloaded says so and passes.
 
 The list of the files is [`tests/samples.tsv`](../../tests/samples.tsv):
 a header line, then one line per file, its columns separated by tabs.
-It names 139 files: 121 RAW files from raw.pixls.us and 18 camera JPEGs
-from Wikimedia Commons. 86 of the RAW files have a mirror on
+It names 155 files: 137 RAW files from raw.pixls.us and 18 camera JPEGs
+from Wikimedia Commons. 100 of the RAW files have a mirror on
 [RawDB](https://rawdb.dnglab.org/), the sample site of the dnglab project.
 Its columns:
 
@@ -37,7 +37,7 @@ Its columns:
 |---|---|
 | `source` | Where the file is published: `raw.pixls.us`, `rawdb` or `commons` |
 | `id` | The file's id there: a number on raw.pixls.us, the file's path on RawDB, its name on Wikimedia Commons |
-| `format` | `nef`, `arw`, `jpeg`, `dng` or `cr3` |
+| `format` | `nef`, `arw`, `jpeg`, `dng`, `cr3` or `cr2` |
 | `file` | The name the file is saved under, in `raw-samples/` |
 | `tier` | `normal`, or `large` for a file fetched only with `RAW_FILES_LARGE=1` |
 | `sha256` | The SHA-256 the download must have |
@@ -66,8 +66,8 @@ Which licenses may enter is each format's rule, in section 1 of its
 test-data page: [NEF](nef/test-data.md#1-sources-and-their-license-status),
 [ARW](arw/test-data.md#1-sources-and-their-license-status) and
 [JPEG](jpeg/test-data.md#1-sources-and-their-license-status). A DNG's is
-on [its page](dng/test-data.md#the-files-terms), and so is a CR3's
-([CR3](cr3/test-data.md#the-files-terms)).
+on [its page](dng/test-data.md#the-files-terms), and so are those of Canon's files
+([CR3](cr3/test-data.md#the-files-terms), [CR2](cr2/test-data.md#the-files-terms)).
 
 I add the file's line to the list and its rows to the tables.
 
@@ -86,8 +86,9 @@ fourth:
 The rows of each format are in the folder of its tests:
 [`tests/nef/`](../../tests/nef/),
 [`tests/arw/`](../../tests/arw/),
-[`tests/jpeg/`](../../tests/jpeg/) and
-[`tests/dng/`](../../tests/dng/). In each, a test checks that the
+[`tests/jpeg/`](../../tests/jpeg/),
+[`tests/dng/`](../../tests/dng/) and
+[`tests/cr2/`](../../tests/cr2/). In each, a test checks that the
 list and each table name the same files, each in its tier. So a sample
 without a row fails, even when no file has been downloaded. A `large`
 file's previews and metadata have tables of their own, apart from the

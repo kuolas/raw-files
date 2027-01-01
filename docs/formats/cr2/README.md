@@ -8,9 +8,11 @@ and JPEG standards, and from what others have published about it.
 Where these notes say *I*, it is me, Alvaro Kuolas, who maintains raw-files.
 I have no CR2 file of my own, so every file here is a public one.
 
-**raw-files does not read CR2 yet.** It refuses a CR2 as a TIFF file of no format
-that it recognizes. [#472](https://github.com/kuolas/raw-files/issues/472) lists
-the work. The code will be written from these pages
+**raw-files reads a part of a CR2**: its JPEG pictures, its standard metadata, every
+entry of its directories, and the size, the depth and the compression of its raw data. It
+does not yet decode the raw data, and its metadata has no value from Canon's MakerNote.
+[#472](https://github.com/kuolas/raw-files/issues/472) lists the work that is left.
+The code is written from these pages
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
 
 ## Status

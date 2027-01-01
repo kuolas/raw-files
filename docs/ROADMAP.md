@@ -52,8 +52,9 @@ one. Each format's notes say where its previews lie:
 [ARW](formats/arw/container-and-previews.md),
 [JPEG](formats/jpeg/container-and-metadata.md),
 [TIFF](formats/tiff/container-and-metadata.md#4-pixels-as-previews),
-[DNG](formats/dng/container-and-metadata.md#3-previews) and
-[CR3](formats/cr3/container-and-previews.md#5-the-three-pictures). A picture
+[DNG](formats/dng/container-and-metadata.md#3-previews),
+[CR3](formats/cr3/container-and-previews.md#5-the-three-pictures) and
+[CR2](formats/cr2/container-and-previews.md#4-the-jpeg-picture). A picture
 stored as HEVC, as some CR3 files hold theirs, is not given yet. It comes with
 HEIF.
 
@@ -349,6 +350,7 @@ It does not decode these:
 - the encrypted raw of SRF files, and the four samples a pixel of ARQ files;
 - the RGB pixels of a film scanner's NEF;
 - Canon's CRX, the compression of every CR3;
+- the lossless JPEG of Canon's CR2, which comes next;
 - any other layout of a DNG, such as lossy JPEG, JPEG XL, floating-point
   numbers or VC-5, the compression of GoPro's GPR files.
 
@@ -363,7 +365,7 @@ converts it to a standard color space. Not started.
 
 ## Formats
 
-raw-files opens six formats, and refuses any other file with the
+raw-files opens seven formats, and refuses any other file with the
 `UnknownFormat` error:
 
 - **NEF**, Nikon's raw format, with the NRW files of Coolpix cameras
@@ -392,20 +394,26 @@ raw-files opens six formats, and refuses any other file with the
   state and the focus points are read
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
+- **CR2**, the raw format of Canon's cameras before CR3: its previews, its standard
+  metadata, its entries, and the size of its raw data. What Canon's MakerNote records
+  and the raw data itself come next
+  ([#472](https://github.com/kuolas/raw-files/issues/472),
+  [format notes](formats/cr2/README.md)).
 
 Each format's test data lists the files it is checked on, and which of
 them CI downloads: [NEF](formats/nef/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [ARW](formats/arw/test-data.md#2-what-is-committed-and-what-is-downloaded),
 [JPEG](formats/jpeg/test-data.md#2-the-sample-files),
 [TIFF](formats/tiff/test-data.md#2-the-built-files),
-[DNG](formats/dng/test-data.md#the-sample-files) and
-[CR3](formats/cr3/test-data.md#which-files-are-samples).
+[DNG](formats/dng/test-data.md#the-sample-files),
+[CR3](formats/cr3/test-data.md#which-files-are-samples) and
+[CR2](formats/cr2/test-data.md#which-files-are-samples).
 
 Other formats come in this order. Formats that are alike are together, so
 that one makes the next easier to read:
 
-1. **Canon**: CR2, and the raw data of CR3
-   ([format notes](formats/cr3/raw-data.md)).
+1. **Canon**: the rest of CR2 ([format notes](formats/cr2/README.md)), and the raw data
+   of CR3 ([format notes](formats/cr3/raw-data.md)).
 2. **Metadata in an embedded JPEG**: Fujifilm's RAF, then Panasonic's RW2,
    with Leica's RWL and the older `.raw` files of both.
 3. **TIFF with a MakerNote of its own**: the ORF of Olympus and OM System,

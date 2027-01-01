@@ -16,8 +16,8 @@ comes from. The code is written from these pages
   and what raw-files reads from it.
 - [dng/](dng/README.md): Adobe's DNG raw files: how they are laid out,
   what the public ones hold, and what raw-files reads from them.
-- [cr2/](cr2/README.md): Canon's CR2 raw files, which raw-files does not
-  read yet: how they are laid out, and what the public ones hold.
+- [cr2/](cr2/README.md): Canon's CR2 raw files: how they are laid out, and what
+  the public ones hold.
 - [cr3/](cr3/README.md): Canon's CR3 raw files: how they are laid out and
   what the public ones hold. One page also says what Canon's MakerNote
   records, in every format that has it.
