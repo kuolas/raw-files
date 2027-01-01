@@ -10,6 +10,30 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ## [Unreleased]
 
+## [0.15.0] - 2027-01-01
+
+The fifteenth release decodes the raw data of Nikon's High Efficiency and High
+Efficiency\* files ([#461](https://github.com/kuolas/raw-files/issues/461)). It was
+checked on files of the Z 9, Z 8, Z f, Z6III, Z5II, Z50II and ZR.
+
+The decoder is behind a Cargo feature, `jpeg-xs`, which is off by default:
+
+```sh
+cargo add raw-files --features jpeg-xs
+```
+
+The data is a form of JPEG XS, which has a patent pool. The
+[page on patents](https://github.com/kuolas/raw-files/blob/master/docs/PATENTS.md)
+says what is known. A build without the feature reads these files as 0.14.0 did:
+their previews and metadata, and not their raw data.
+
+No public item is new, and none has changed. Nothing is marked **Breaking**. A
+program that reads one handle from several threads waits less, as the entries
+under Changed say.
+
+The [API docs of 0.15.0](https://docs.rs/raw-files/0.15.0/raw_files/#the-cargo-feature)
+say what the feature gives.
+
 ### Added
 
 - The Cargo feature `jpeg-xs`, which decodes the raw data of Nikon's High Efficiency
@@ -3159,7 +3183,8 @@ the rules of each item named below.
 - A DNG is of no known format, whatever camera maker its Make names.
   Converters and the phones that write DNG keep the maker's name.
 
-[Unreleased]: https://github.com/kuolas/raw-files/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/kuolas/raw-files/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/kuolas/raw-files/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/kuolas/raw-files/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/kuolas/raw-files/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/kuolas/raw-files/compare/v0.11.0...v0.12.0
