@@ -9,8 +9,8 @@
   [ADR023](adr023-every-entry-a-file-records.md), every entry a file
   records
 - Date: 2026-11-27
-- Revision: 2, 2026-12-29
-- Issue: #237; the packet of a CR3 #420
+- Revision: 3, 2027-01-01
+- Issue: #237; the packet of a CR3 #420; the packet of a CR2 #472
 
 ## Context
 
@@ -151,7 +151,7 @@ from it.
   packet. The documentation shows a lookup by each of the two names,
   XMP Part 3's and darktable's.
 - **The embedded packet is read when the file is opened.** It is:
-  - in a NEF, ARW or DNG file, IFD0's 0x02BC, of type BYTE or UNDEFINED;
+  - in a NEF, ARW, DNG or CR2 file, IFD0's 0x02BC, of type BYTE or UNDEFINED;
   - in a JPEG file, the first APP1 XMP segment;
   - in a CR3 file, the payload of XMP's `uuid` box.
 

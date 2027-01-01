@@ -6,11 +6,11 @@
   from the standard tags; [ADR012](adr012-focus-points-as-the-camera-records-them.md),
   focus points as the camera records them
 - Date: 2026-10-21
-- Revision: 9, 2026-12-29
+- Revision: 10, 2027-01-01
 - Issue: #35; the handle's name #107; the MPF previews #53; TIFF
   pictures #302; editors' TIFF exports #303; their other shapes #314;
   DNG files and the 64-bit form of TIFF #395; how a CR3 is told, and
-  Canon's MakerNote in a picture file #420
+  Canon's MakerNote in a picture file #420; how a CR2 is told #472
 
 ## Context
 
@@ -235,9 +235,9 @@ about its own picture.
   start of the scan, for at most as many steps as `Limits` allows, and it
   opens as `Format::Jpeg` when they hold a frame header that gives a
   size, neither side zero, and is not lossless. A NEF's embedded JPEG,
-  saved on its own, is a JPEG. A TIFF file's formats are NEF, ARW, TIFF
-  and DNG, and each claims files the others refuse, so their order does
-  not decide.
+  saved on its own, is a JPEG. A TIFF file's formats are NEF, ARW, TIFF,
+  DNG and CR2, and each claims files the others refuse, so their order
+  does not decide.
 - **A DNG is told by its DNGVersion**, in the IFD0 of a TIFF file, whatever
   its Make and its name. One public JPEG file holds that tag in its Exif
   segment and is named `.dng`. Its container is a JPEG's, so it opens as
@@ -250,6 +250,14 @@ about its own picture.
   another text. Any other file of boxes is refused with the `UnknownFormat`
   error, such as an MP4 movie from the same memory card. So is a file of the
   brand whose version text cannot be read.
+- **A CR2 is told by what follows its TIFF header.** All 138 public files are
+  little-endian and have their first directory at byte 16. Bytes 8 to 11 are `CR`,
+  2 and 0 ([CR2 notes](../formats/cr2/container-and-previews.md#1-the-header)). All
+  of this is asked, and neither the Make nor the file's name. NEF, ARW and TIFF
+  refuse a file with this header, and CR2 refuses one with a DNGVersion. Of the
+  public files with a name in `.cr2`, four are no CR2:
+  - One has a DNG's content, and opens as `Format::Dng`.
+  - Three have no TIFF header, and are refused with the `UnknownFormat` error.
 - **A TIFF picture is told from a raw file by what its IFDs describe,
   never by its Make.** A TIFF file is a picture when all four hold:
   1. it is not a DNG: its IFD0 holds no DNGVersion;
@@ -447,6 +455,8 @@ Rejected:
 - **The Make asked before the picture's points in the NEF and ARW
   claims.** A picture whose Make is too long to read would fail to open,
   and the order of the list would decide which format claims it.
+- **Canon's Make as the sign of a CR2.** A TIFF picture of a Canon camera has it
+  too, and so has a DNG made from a CR2.
 - **BigTIFF for every format.** No file we have measured shows a NEF, an
   ARW or a picture in that form.
 - **A TIFF file itself as a preview, as a JPEG file is one.** A caller
@@ -538,7 +548,10 @@ segment, which can record an editor's crop, rating or labels; the other
 images of an MPF list read for what they are, such as a gain map to
 rebuild a high dynamic range picture, or the frames of a panorama; the
 MP Attribute IFD that an image other than the first may carry; images
-that a file holds after its first without an MPF list; the MakerNotes of
+that a file holds after its first without an MPF list; the second JPEG that
+19 of the 138 public CR2 files hold behind their JPEG picture, with an MPF list
+([CR2 notes](../formats/cr2/container-and-previews.md#6-the-second-jpeg-of-some-files)),
+which waits for the reader of CR2; the MakerNotes of
 other makers; telling an exported JPEG from a camera's by anything but
 the shape of its picture; decoding a JPEG's pixels; writing or editing
 files; and pairing a JPEG with the raw file of the same shot. Each is a

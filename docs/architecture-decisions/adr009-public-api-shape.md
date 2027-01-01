@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-11
-- Revision: 21, 2026-12-31
+- Revision: 22, 2027-01-01
 - Issue: #119; the handle's name #107; reads through `&self` #89; the
   numbers to sort times by #103; a value's text form #148; the JPEG
   walk's cap #144; pixels as previews #302; changed defaults #308; the
@@ -10,7 +10,8 @@
   records and how one grows #343; no `unstable` feature, and the setters of
   a decoded image #364; what a new format adds, and 64-bit
   counts and lengths #395; the boxes of a file #420; the lock a decode takes
-  for each read #458; the Cargo feature `jpeg-xs` #461
+  for each read #458; the Cargo feature `jpeg-xs` #461; previews of sensor
+  values #472
 
 ## Context
 
@@ -45,6 +46,18 @@ bitmap of 8-bit RGB triplets with its width and height; exiv2 hands
 every preview over as a file, pixels wrapped in a small TIFF; and the
 `image` crate names the layout `ColorType::Rgb8`, and builds an image
 from a width, a height and those bytes.
+
+Canon's CR2 files hold a third kind of picture, in the sensor's own red, green
+and blue. All 138 public files have one, 352 to 670 pixels wide. It is not
+compressed, and has 16 bits a sample on 127 files and 8 on 11. It is not ready to
+show ([the CR2 notes](../formats/cr2/container-and-previews.md#7-the-small-picture)):
+
+- its colors are in no standard color space;
+- the 16-bit ones that we could measure are linear. Some have a white balance in
+  them, which need not be the one as shot;
+- beside a mosaic the 16-bit ones have the black level in them. Beside a small raw
+  it is gone, or about half of it is left;
+- the 8-bit ones have a tone curve.
 
 Canon's CR3 files are neither TIFF nor JPEG. They are built from *boxes*,
 as MP4 and HEIF files are. A box has a size, a type of four characters and
@@ -143,15 +156,33 @@ file or a picture file, a JPEG or a TIFF picture
 - No third-party types in the public API. Conversions to other crates' types
   can come later behind optional features.
 - A preview is bytes the file holds, exactly as stored, never bytes
-  built for the caller: a JPEG stream, or pixels stored as they are,
-  `PreviewFormat::Rgb8`. Pixels are given in one layout: rows from the
-  top, each pixel its red, green and blue bytes, no padding, so a
-  preview's byte length is its width times its height times 3. Only an
-  image the file stores as one run of bytes in that layout is offered.
+  built for the caller: a JPEG stream, or pixels stored as they are. Pixels
+  are given in one order: rows from the top, each pixel its red, green and
+  blue, no padding. Only an image the file stores as one run of bytes in
+  that order is offered.
   Every preview has its `byte_range` in the file and its size, and
   `PreviewFormat` says how to read its bytes. `PreviewFormat::mime_type`
   and `PreviewFormat::extension` return an `Option`: pixels are no file
   of their own, and have neither.
+- **Pixels are of three kinds**, and `PreviewFormat` has a variant for each:
+  - `Rgb8` is a picture to show, with a byte a sample;
+  - `SensorRgb8` is the sensor's own red, green and blue, with a byte a sample;
+  - `SensorRgb16` is the same with two bytes a sample, the low byte first.
+
+  So a preview's byte length is its width times its height times 3, or times 6
+  for the last. The docs of the two sensor kinds say what the files showed of
+  their numbers. They do not promise that a white balance is in them, nor that
+  none is.
+- **`PreviewFormat::is_ready_to_show` tells a picture to show from sensor
+  values.** It is true for `Jpeg` and `Rgb8`, and false for the two sensor kinds.
+  - `CameraFile::largest_preview` and `CameraFile::preview_at_least` choose among
+    the previews for which it is true. They give `None` for a file that has no
+    such preview.
+  - `CameraFile::previews` lists every preview. A program that chooses from that
+    list by a rule of its own asks the method too.
+- **Only a CR2 gives sensor values as a preview**, those of its third directory.
+  The length of the data decides, and not its Compression tag: 21 sound files
+  call it compressed, and it is not. A picture of any other length is none.
 - An HEVC picture is no preview. Six public CR3 files hold their pictures so,
   and what a decoder needs lies in another box than the picture. They list no
   preview, and still give their metadata, entries and boxes.
@@ -308,6 +339,19 @@ Rejected:
 - **A media type and an extension for pixels**, to keep the two getters
   without an `Option`. Pixels with no header are no file of their own,
   so either would name a file raw-files does not give.
+- **No preview for a CR2's sensor values**, and their entries alone. No viewer
+  could show them by mistake. But raw-files would not hand over a picture that
+  every such file holds.
+- **One kind `Rgb16`, and a property of `Preview`** that says whether its colors
+  are finished. The pictures of 8 bits would come as `Rgb8`. A program that does
+  not know the property would show them as they are.
+- **The sensor values of 16 bits alone.** The same picture would be given on
+  most files and withheld on the others.
+- **`UnfinishedRgb8` and `UnfinishedRgb16`** as names. They say what the picture
+  is not. That the colors are the sensor's is true of every one.
+- **No `is_ready_to_show`, with the kinds listed in the docs.** Each caller that
+  chooses for itself would repeat the list. Its wildcard arm could not answer for
+  a kind added later.
 - **A new kind of preview for HEVC pictures**, before any HEIF file is read.
   Its shape would rest on six files of two bodies.
 - **The boxes kept inside raw-files**, as a JPEG's segments are. A program that

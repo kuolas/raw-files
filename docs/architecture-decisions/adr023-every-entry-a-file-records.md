@@ -9,11 +9,12 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-11-03
-- Revision: 9, 2026-12-30
+- Revision: 10, 2027-01-01
 - Issue: #50; the names of the SubIFDs tag and of field type 13 #90;
   the directories left out #92; the short-header Nikon MakerNote #42;
   the MakerNote of a converted DNG and the 64-bit field types #395;
-  the directories and the boxes of a CR3, and Canon's MakerNote #420
+  the directories and the boxes of a CR3, and Canon's MakerNote #420;
+  the directories of a CR2 #472
 
 ## Context
 
@@ -212,6 +213,15 @@ handle, with each value read only when it is asked for.
   ([notes on Canon's MakerNote](../formats/cr3/makernote-and-metadata.md#7-where-the-makernote-lies)).
   The Make chooses the reader, as everywhere, and never the place. No Nikon or Sony
   file has shown a MakerNote there.
+- **A CR2's directories have the names that every TIFF file's have.** We measured
+  the 138 public files on 2027-01-01
+  ([CR2 notes](../formats/cr2/container-and-previews.md#2-the-directories)):
+  - the chain is `Ifd(0)` to `Ifd(3)`. One file, of Dual Pixel RAW, has an `Ifd(4)`;
+  - the Exif, Interoperability and MakerNote directories are on every file, and the
+    GPS one on 103.
+
+  Canon's own tags in the chain have no name, since no specification gives them one.
+  The CR2 notes say what the files show of each.
 - **A CR3's four blocks have the names that every file's directories have**:
   `Ifd(0)`, `Exif`, `Gps` and `MakerNote`. So a program finds a tag in a CR3 as
   it does in a NEF.
