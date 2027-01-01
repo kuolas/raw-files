@@ -91,6 +91,11 @@ removed serial numbers or shutter count remains in any of the three
 files, that none holds a run of six or more digits, and that the focus fields,
 CropHiSpeed, CropArea and the raw size are those of the camera's file.
 
+The 64 bytes that stand for the raw data start as High Efficiency data does, and
+the rest are zeros. So reading the raw data gives `Unsupported`. Without the
+Cargo feature `jpeg-xs`, the error says that the feature is off. With it, the
+error says that raw-files does not know the header.
+
 ### The Z 9's JPEG files
 
 Each file keeps the camera's Exif segment, all 65,536 bytes of it, with

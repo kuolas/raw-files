@@ -17,6 +17,7 @@ pub mod cr3;
 pub mod dng;
 pub mod far;
 pub mod fixtures;
+pub mod high_efficiency;
 pub mod iim_blocks;
 pub mod jpeg_builder;
 pub mod jpeg_files;

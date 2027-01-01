@@ -517,8 +517,14 @@
 //! JPEG XS.
 //!
 //! **No version decodes this data yet.** [`CameraFile::read_raw_image`] gives an
-//! error of kind [`Unsupported`](ErrorKind::Unsupported) in both builds. Without
-//! the feature, the error names it.
+//! error in both builds:
+//!
+//! - **Without the feature**, one of kind [`Unsupported`](ErrorKind::Unsupported)
+//!   that names the feature.
+//! - **With it**, raw-files first reads the structure of the data. Lengths that do
+//!   not hold together give [`Malformed`](ErrorKind::Malformed). Sound data gives
+//!   [`Unsupported`](ErrorKind::Unsupported), and so does data with a header or a
+//!   size of a kind that no measured file has.
 //!
 //! A program turns the feature on in its `Cargo.toml`:
 //!

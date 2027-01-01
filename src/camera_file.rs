@@ -836,7 +836,10 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   - a tile reduces its chroma in another way than the file says;
     ///   - what a Nikon MakerNote says of the compression is cut short or
     ///     does not hold together, or the curve of a lossy compressed Sony file
-    ///     does not.
+    ///     does not;
+    ///   - with the Cargo feature `jpeg-xs`, High Efficiency data states another
+    ///     length or size than the file does, or its parts do not lie where its
+    ///     lengths say.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if a cap is in
     ///   the way:
     ///   - the samples take more than [`Limits::max_raw_image_bytes`], which

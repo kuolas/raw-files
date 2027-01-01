@@ -15,7 +15,9 @@ does. An entry that can break a caller opens with **Breaking:**.
 - The Cargo feature `jpeg-xs`, for the raw data of Nikon's High Efficiency files,
   which is a form of JPEG XS
   ([#461](https://github.com/kuolas/raw-files/issues/461)). It is off by default,
-  since JPEG XS has a patent pool. Nothing is decoded yet.
+  since JPEG XS has a patent pool. Nothing is decoded yet. With the feature,
+  `CameraFile::read_raw_image` gives `Malformed` for data whose lengths do not hold
+  together, and `Unsupported` for any other.
 
 ### Changed
 
