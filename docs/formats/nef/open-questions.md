@@ -147,8 +147,8 @@ checked.
   None of the 289 public files holds it.
 - **High Efficiency raw data** ([high-efficiency.md](high-efficiency.md#16-what-is-not-known)):
   - what most of the bytes mean that its header has beside the standard's;
-  - what a file with another header holds. The 28 public files and 14,173 of my
-    own have one header;
+  - what a file with another header holds. The 28 public files, two of the ZR and
+    14,173 of my own have one header;
   - how a size is stored that is no multiple of 8 each way.
 - **The byte order of 0x0051.** Which order the sources mean for its value
   on a big-endian MakerNote. All 59 public files that hold it are

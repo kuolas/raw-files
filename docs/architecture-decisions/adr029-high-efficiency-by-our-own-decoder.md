@@ -24,7 +24,8 @@ So a decoder of the standard cannot read them. Nikon publishes nothing about
 where they differ.
 
 Every file we read has one header. That holds for the 28 public files, of six
-bodies, and for the 14,173 of mine. Only the length and the frame size change.
+bodies, for two of a seventh, the ZR, and for the 14,173 of mine. Only the length
+and the frame size change.
 
 LibRaw has a decoder for these files since its 202611 snapshot. I ran its
 development version on 2026-12-31, and it decoded all 28. A decoder is also proposed
@@ -160,8 +161,8 @@ Rejected:
 
 - **Threads**: who starts them, and how a program limits them. That is one
   question for every decoder of raw-files (#416).
-- **The ZR.** None of the public files we read is from it. A file of it with the
-  measured header is read, and one with another is refused.
+- **A body whose files we have not read.** A file of it with the measured header is
+  read, and one with another is refused.
 - **A white level for these files.** Where a file records none, one is given once
   it is measured, as [ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)
   has it.
