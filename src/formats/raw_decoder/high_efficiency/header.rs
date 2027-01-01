@@ -6,6 +6,7 @@
 use std::io::{Read, Seek};
 use std::ops::Range;
 
+use super::layout::BANDS;
 use crate::error::{Error, Result};
 use crate::formats::raw_decoder::strips::Strip;
 use crate::formats::raw_decoder::unsupported;
@@ -37,6 +38,38 @@ const MEASURED: [u8; LEN] = [
     0x04, 0x01, 0x10, 0x00, 0x00, 0x00, 0x08, 0x00, 0x0E, 0x01, 0x14, 0x00, 0x12, 0x00, 0x0F, 0x00,
     0x17, 0x00, 0x0C, 0x00, 0x18,
 ];
+
+/// Where the pairs of the weights table start.
+const WEIGHTS_START: usize = 99;
+
+/// What the weights table says of a band. Both decide its truncation position.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Weight {
+    pub(super) gain: u8,
+    /// The bands of the lowest priorities are refined first.
+    pub(super) priority: u8,
+}
+
+/// The weight of each band, as [`MEASURED`] has it.
+pub(super) const WEIGHTS: [Weight; BANDS] = {
+    let mut weights = [Weight {
+        gain: 0,
+        priority: 0,
+    }; BANDS];
+    let mut band = 0;
+    while band < BANDS {
+        let at = WEIGHTS_START + 2 * band;
+        weights[band] = Weight {
+            gain: MEASURED[at],
+            priority: MEASURED[at + 1],
+        };
+        band += 1;
+    }
+    weights
+};
+
+// The pairs end with the header.
+const _: () = assert!(WEIGHTS_START + 2 * BANDS == LEN);
 
 /// Checks the header of the stream in `strip`, which lies inside the file, read
 /// from `src`. The raw directory says that the image is of `size`.

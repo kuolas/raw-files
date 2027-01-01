@@ -12,7 +12,7 @@ use crate::geometry::Size;
 pub(super) const BANDS: usize = 25;
 
 /// How many precincts a slice has. The last slice can have fewer.
-const PRECINCTS_A_SLICE: u32 = 16;
+pub(super) const PRECINCTS_A_SLICE: u32 = 16;
 
 /// How many rows of the image a precinct is.
 const ROWS_A_PRECINCT: u32 = 4;
@@ -26,10 +26,13 @@ const SMALLEST_WIDTH: u32 = 40;
 /// The sizes of the parts of a stream.
 #[derive(Debug)]
 pub(super) struct StreamLayout {
+    /// How many coefficients a line of a component has, in all the bands of its
+    /// packet together. It is half the width of the image.
+    pub(super) line: usize,
     /// How many coefficients a line of each band has.
     pub(super) widths: [u32; BANDS],
     /// How many precincts the stream has.
-    precincts: u32,
+    pub(super) precincts: u32,
 }
 
 impl StreamLayout {
@@ -66,6 +69,7 @@ impl StreamLayout {
             widths[start..start + 2].copy_from_slice(&[low(1), high(1)]);
         }
         Ok(Self {
+            line: line as usize,
             widths,
             precincts: size.height / ROWS_A_PRECINCT,
         })
