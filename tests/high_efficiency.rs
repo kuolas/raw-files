@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The structure of Nikon's High Efficiency raw data, read by
-//! `CameraFile::read_raw_image` from small streams built in code
-//! ([`support::high_efficiency`]).
+//! Nikon's High Efficiency raw data, read by `CameraFile::read_raw_image` from
+//! small streams built in code ([`support::high_efficiency`]).
 //!
-//! No such data is decoded yet. A sound stream is refused as `Unsupported`, and
-//! so is one of a kind that no file has. A stream whose structure is broken is
-//! `Malformed`, at the place where it is.
+//! No such data is decoded to samples yet. A sound stream is refused as
+//! `Unsupported`, and so is one of a kind that no file has. A stream that is broken,
+//! in its structure or its values, is `Malformed`, at the place where it is.
 //!
-//! The reader is compiled with the Cargo feature `jpeg-xs` alone, and so are these
+//! The decoder is compiled with the Cargo feature `jpeg-xs` alone, and so are these
 //! tests. What a build without it says is tested in `tests/raw_image.rs`.
 
 #![cfg(feature = "jpeg-xs")]
@@ -19,7 +18,8 @@ use raw_files::{CameraFile, ErrorKind};
 use support::built_raw::{RawFile, STRIPS_AT};
 use support::fixtures::{self, read_fixture};
 use support::high_efficiency::{
-    BANDS, BANDS_OF_PACKETS, HighEfficiency, PACKETS, Precinct, Written, state_length,
+    BANDS, BANDS_OF_PACKETS, Coding, HighEfficiency, PACKETS, Packet, Precinct, Written,
+    state_length,
 };
 use support::samples::refusals;
 use support::tiff_builder::ORDERS;
@@ -41,18 +41,24 @@ const WIDE_FLAGS: [usize; BANDS] = [
     1, 1, 1, 2, 3, 5, 1, 1, 1, 2, 3, 5, 10, 1, 1, 1, 2, 3, 5, 5, 5, 5, 5, 5, 5,
 ];
 
-/// The error of reading the raw data of an image of `size` stored as `strips`:
-/// its kind and its text, which ends with the offset if it has one. The strips
-/// start at [`STRIPS_AT`].
-fn refused_strips(size: (u16, u16), strips: Vec<Vec<u8>>) -> (ErrorKind, String) {
+/// The files of raw data of `size` stored as `strips`, one in each byte order. The
+/// strips start at [`STRIPS_AT`].
+fn files(size: (u16, u16), strips: &[Vec<u8>]) -> impl Iterator<Item = Vec<u8>> {
     let size = (u32::from(size.0), u32::from(size.1));
-    let mut seen = None;
-    for order in ORDERS {
+    ORDERS.into_iter().map(move |order| {
         let file = RawFile {
             compression: Some(34713),
-            ..RawFile::nikon(order, size, strips.clone())
+            ..RawFile::nikon(order, size, strips.to_vec())
         };
-        let bytes = file.build();
+        file.build()
+    })
+}
+
+/// The error of reading the raw data of an image of `size` stored as `strips`:
+/// its kind and its text, which ends with the offset if it has one.
+fn refused_strips(size: (u16, u16), strips: Vec<Vec<u8>>) -> (ErrorKind, String) {
+    let mut seen = None;
+    for bytes in files(size, &strips) {
         let error = CameraFile::from_bytes(&bytes)
             .unwrap()
             .read_raw_image()
@@ -91,6 +97,18 @@ const NO_SLICE: &str = "a slice of the raw data does not start where the lengths
 const NO_END: &str = "the raw data does not end where its lengths say";
 const ENDS_EARLY: &str = "the raw data is too short for its width and height";
 
+/// Makes `packet` one in raw mode, whose `counts` bytes of bitplane counts are all
+/// zero. So are its indices.
+fn make_raw(packet: &mut Packet, counts: usize) {
+    packet.raw_mode = true;
+    packet.flags = Vec::new();
+    packet.counts = vec![0; counts];
+}
+
+/// The bytes of bitplane counts that hold four bits for each code group of any
+/// packet of the wider size. Packet 0 has the most groups, 81.
+const WIDE_RAW_COUNTS: usize = 41;
+
 /// The small stream, sound.
 fn small() -> HighEfficiency {
     HighEfficiency::new(SMALL, &Precinct::new(SMALL_FLAGS))
@@ -127,7 +145,7 @@ fn a_sound_stream_is_followed_to_its_end() {
             "parts of no bytes",
             with(|precinct| {
                 for packet in &mut precinct.packets {
-                    (packet.counts, packet.data, packet.signs) = (0, 0, 0);
+                    (packet.counts, packet.data, packet.signs) = (vec![], vec![], vec![]);
                 }
             }),
         ),
@@ -135,7 +153,7 @@ fn a_sound_stream_is_followed_to_its_end() {
             "raw mode",
             with(|precinct| {
                 for packet in &mut precinct.packets {
-                    (packet.raw_mode, packet.flags) = (true, 0);
+                    make_raw(packet, WIDE_RAW_COUNTS);
                 }
             }),
         ),
@@ -143,8 +161,7 @@ fn a_sound_stream_is_followed_to_its_end() {
             "raw mode in some packets",
             with(|precinct| {
                 for number in [0, 2, 6] {
-                    let packet = &mut precinct.packets[number];
-                    (packet.raw_mode, packet.flags) = (true, 0);
+                    make_raw(&mut precinct.packets[number], WIDE_RAW_COUNTS);
                 }
             }),
         ),
@@ -165,10 +182,15 @@ fn a_band_has_flags_when_the_first_bit_of_its_mode_says_so() {
         for (mode, others) in [(3, 1), (2, 0), (1, 3), (0, 2)] {
             let mut modes = [others; BANDS];
             modes[alone] = mode;
-            let precinct = Precinct {
+            let mut precinct = Precinct {
                 modes,
                 ..Precinct::new(wide_flags(|band| modes[band] >= 2))
             };
+            // Each group of a band without flags has a code, and a 0 bit is that of a
+            // count as predicted. There are 81 groups at the most.
+            for packet in &mut precinct.packets {
+                packet.counts = vec![0; 11];
+            }
             let stream = HighEfficiency::new(WIDE, &precinct);
             assert_sound(
                 WIDE,
@@ -271,8 +293,8 @@ fn a_length_one_too_long_or_too_short_is_found() {
                 let mut stream = small();
                 let packet = &mut stream.precincts[0].packets[number];
                 match part {
-                    3 if change == 1 => packet.flags -= 1,
-                    3 => packet.flags += 1,
+                    3 if change == 1 => drop(packet.flags.pop()),
+                    3 => packet.flags.push(0xFF),
                     part => packet.lengths_off_by[part] = change,
                 }
                 // Another count of flags moves the packets after them, and not the place
@@ -364,8 +386,7 @@ fn the_two_packets_of_a_band_agree_on_raw_mode() {
     let message = "one of a band's two packets in a precinct is in raw mode, and one is not";
     for number in [2, 6] {
         let mut stream = small();
-        let packet = &mut stream.precincts[1].packets[number];
-        (packet.raw_mode, packet.flags) = (true, 0);
+        make_raw(&mut stream.precincts[1].packets[number], 5);
         let written = stream.write();
         let at = written.packets[1][6];
         assert_broken(
@@ -449,4 +470,111 @@ fn a_strip_cut_anywhere_is_malformed() {
         };
         assert_broken(SMALL, strip, message, at, &what);
     }
+}
+
+/// A number for each place of a stream, drawn by a fixed rule. It has up to `bits`
+/// bits beside its sign, and is zero over some stretches. So code groups of every
+/// kind come up, and marked significance groups too.
+fn drawn(precinct: usize, packet: usize, place: usize, bits: i32) -> i32 {
+    let draw = |number: usize| {
+        let mut drawn = (number as u32).wrapping_mul(0x9E37_79B1);
+        drawn ^= drawn >> 15;
+        drawn = drawn.wrapping_mul(0x85EB_CA77);
+        drawn ^ drawn >> 13
+    };
+    let line = (precinct * PACKETS + packet) * 4096;
+    if draw(line + 4095 - place / 48) % 3 == 0 {
+        return 0;
+    }
+    let drawn = draw(line + place);
+    let size = (drawn >> 8) as i32 & ((1 << (drawn % 31 % (bits + 1) as u32)) - 1);
+    if drawn & 0x40 == 0 { size } else { -size }
+}
+
+/// The small size with indices that are not zero, in the way of coding of the files.
+fn small_drawn() -> HighEfficiency {
+    HighEfficiency::of_indices(
+        SMALL,
+        |_| Coding::new(2, 7),
+        |precinct, packet, _, place| 1 + drawn(precinct, packet, place, 6).abs(),
+    )
+}
+
+#[test]
+fn a_part_too_short_for_its_bands_is_malformed_where_it_ends() {
+    let message = "a part of a packet of the raw data is too short for its bands";
+    for precinct in 0..2 {
+        for number in 0..PACKETS {
+            for part in 0..3 {
+                let mut stream = small_drawn();
+                let packet = &mut stream.precincts[precinct].packets[number];
+                let parts = [&mut packet.counts, &mut packet.data, &mut packet.signs];
+                let what = format!("precinct {precinct}, packet {number}, part {part}");
+                parts[part].pop().expect(&what);
+                let end = 7
+                    + packet.flags.len()
+                    + packet.counts.len()
+                    + [0, packet.data.len(), packet.data.len() + packet.signs.len()][part];
+                let written = stream.write();
+                let end = written.packets[precinct][number] + end;
+                // The value that the part ends in starts before its end, or at it.
+                let (kind, text) = refused(SMALL, written.bytes);
+                assert_eq!(kind, ErrorKind::Malformed, "{what}");
+                let at = text.strip_prefix(&format!("{message} at byte "));
+                let at: usize = at.expect(&text).parse().unwrap();
+                let end = STRIPS_AT as usize + end;
+                assert!((end - 4..=end).contains(&at), "{what}: {at}, {end}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_bitplane_count_over_15_is_malformed_at_its_code() {
+    let message = "a bitplane count of the raw data is over 15";
+    // The truncation position of band 12 is 5 here, and a slice's first line is
+    // predicted from it alone. So its first code stands for 5 and its run of 1 bits.
+    let stream = |run: usize| {
+        let mut stream = small();
+        for precinct in &mut stream.precincts {
+            (precinct.quantization, precinct.refinement) = (5, 0);
+            // The lines after the first are not predicted from it.
+            precinct.modes[12] = 2;
+        }
+        let packet = &mut stream.precincts[0].packets[2];
+        // The one flag says that the group has codes: five, for 20 coefficients.
+        packet.flags = vec![0];
+        // The run, and at least 57 zeros.
+        packet.counts = (0..run / 8 + 8)
+            .map(|byte| (0..8).fold(0, |bits, bit| bits * 2 + u8::from(byte * 8 + bit < run)))
+            .collect();
+        // Ten planes of four bits, all zero.
+        packet.data = vec![0; 5];
+        stream.write()
+    };
+    assert_sound(SMALL, stream(10).bytes, "15");
+    for run in [11, 12, 20, 31, 32, 33, 56, 57, 64, 65, 200] {
+        let Written { bytes, packets, .. } = stream(run);
+        let at = packets[0][2] + 7 + 1;
+        assert_broken(SMALL, bytes, message, at, &format!("a run of {run}"));
+    }
+}
+
+#[test]
+fn every_way_of_coding_is_read_to_its_end() {
+    let files = Coding::new(4, 12);
+    let assert_read = |coding: Coding, what: &str| {
+        let stream = HighEfficiency::of_indices(
+            WIDE,
+            |_| coding,
+            |precinct, packet, _, place| drawn(precinct, packet, place, 9),
+        );
+        assert_sound(WIDE, stream.write().bytes, what);
+    };
+    for mode in 0..=3 {
+        let modes = [mode; BANDS];
+        assert_read(Coding { modes, ..files }, &format!("mode {mode}"));
+    }
+    let raw_modes = [true; PACKETS];
+    assert_read(Coding { raw_modes, ..files }, "raw mode");
 }

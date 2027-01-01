@@ -5,9 +5,14 @@
 //!
 //! It is written from the format notes
 //! (`docs/formats/nef/high-efficiency.md`), and shares no formula with the reader.
-//! A stream has the right structure until a test changes a length, a number or the
-//! bytes themselves. What the packets hold is no picture: every byte of it is
-//! `FF`, which makes a length that is wrong lead to a header that cannot be right.
+//! A stream is sound until a test changes a length, a number or the bytes
+//! themselves. What its packets hold is either of two:
+//!
+//! - bytes of `FF` alone ([`Precinct::new`]). The flags then mark every group, and
+//!   the rest is filler, so every index is zero. A length that is wrong leads to a
+//!   header that cannot be right;
+//! - the quantization indices a test gives ([`Precinct::of_indices`]), in any way
+//!   of coding. This is an encoder of the entropy coding, and of nothing else.
 
 /// How many bands a precinct has, and how many packets.
 pub const BANDS: usize = 25;
@@ -38,6 +43,35 @@ pub struct HighEfficiency {
     pub precincts: Vec<Precinct>,
 }
 
+/// The gain and the priority of each band.
+const WEIGHTS: [(u8, u8); BANDS] = [
+    (3, 2),
+    (3, 19),
+    (2, 9),
+    (2, 22),
+    (1, 10),
+    (1, 21),
+    (2, 5),
+    (1, 3),
+    (1, 17),
+    (0, 1),
+    (0, 7),
+    (0, 13),
+    (0, 11),
+    (2, 6),
+    (1, 4),
+    (1, 16),
+    (0, 0),
+    (0, 8),
+    (0, 14),
+    (1, 20),
+    (0, 18),
+    (0, 15),
+    (0, 23),
+    (0, 12),
+    (0, 24),
+];
+
 /// A precinct to write.
 #[derive(Clone)]
 pub struct Precinct {
@@ -52,15 +86,15 @@ pub struct Precinct {
     pub filler: usize,
 }
 
-/// A packet to write: how many bytes each of its parts takes.
-#[derive(Clone, Copy)]
+/// A packet to write: the bytes of each of its parts.
+#[derive(Clone)]
 pub struct Packet {
     pub raw_mode: bool,
     /// The significance flags, whose length no header states.
-    pub flags: usize,
-    pub counts: usize,
-    pub data: usize,
-    pub signs: usize,
+    pub flags: Vec<u8>,
+    pub counts: Vec<u8>,
+    pub data: Vec<u8>,
+    pub signs: Vec<u8>,
     /// What is added to the lengths that the header states: of the data, of the
     /// bitplane counts and of the signs.
     pub lengths_off_by: [i32; 3],
@@ -77,19 +111,16 @@ pub struct Written {
 
 impl Precinct {
     /// A precinct with the modes of the files, where the flags of each packet take
-    /// `flags` bytes.
+    /// `flags` bytes. Every byte of its packets is `FF`.
     pub fn new(flags: [usize; PACKETS]) -> Self {
-        let mut packets = [Packet {
+        let packets = flags.map(|flags| Packet {
             raw_mode: false,
-            flags: 0,
-            counts: 3,
-            data: 5,
-            signs: 2,
+            flags: vec![0xFF; flags],
+            counts: vec![0xFF; 3],
+            data: vec![0xFF; 5],
+            signs: vec![0xFF; 2],
             lengths_off_by: [0; 3],
-        }; PACKETS];
-        for (packet, flags) in packets.iter_mut().zip(flags) {
-            packet.flags = flags;
-        }
+        });
         Self {
             length_off_by: 0,
             quantization: 2,
@@ -101,7 +132,227 @@ impl Precinct {
     }
 }
 
+/// How the precincts of a slice are to be coded.
+#[derive(Clone, Copy)]
+pub struct Coding {
+    pub quantization: u8,
+    pub refinement: u8,
+    /// The coding mode of each band, in two bits.
+    pub modes: [u8; BANDS],
+    /// Whether each packet is in raw mode.
+    pub raw_modes: [bool; PACKETS],
+}
+
+impl Coding {
+    /// That of the files, with the quantization and the refinement given.
+    pub fn new(quantization: u8, refinement: u8) -> Self {
+        Self {
+            quantization,
+            refinement,
+            modes: [MODE; BANDS],
+            raw_modes: [false; PACKETS],
+        }
+    }
+
+    /// The truncation position of `band`.
+    pub fn truncation(&self, band: usize) -> i32 {
+        let (gain, priority) = WEIGHTS[band];
+        let refined = priority < self.refinement;
+        (i32::from(self.quantization) - i32::from(gain) - i32::from(refined)).clamp(0, 15)
+    }
+}
+
+/// How many coefficients a line of `band` has in an image `width` wide.
+pub fn band_width(band: usize, width: u16) -> usize {
+    let mut low = usize::from(width) / 2;
+    // The level of the band across, and whether it is a low part.
+    let (level, is_low) = match band {
+        12 => return low,
+        0 | 6 | 13 => (5, true),
+        1 | 7 | 14 => (5, false),
+        2 | 8 | 15 => (4, false),
+        3 | 9 | 16 => (3, false),
+        4 | 10 | 17 => (2, false),
+        5 | 11 | 18 => (1, false),
+        19 | 21 | 23 => (1, true),
+        _ => (1, false),
+    };
+    for _ in 1..level {
+        low -= low / 2;
+    }
+    if is_low { low - low / 2 } else { low / 2 }
+}
+
+/// The line of a band in a slice that the next one is predicted from: its bitplane
+/// counts and its truncation position.
+pub type LineAbove = Option<(Vec<i32>, i32)>;
+
+/// The bits of a part, the first one in the highest bit of a byte.
+#[derive(Default)]
+struct Bits {
+    bytes: Vec<u8>,
+    count: usize,
+}
+
+impl Bits {
+    fn push(&mut self, bit: bool) {
+        if self.count % 8 == 0 {
+            self.bytes.push(0);
+        }
+        *self.bytes.last_mut().unwrap() |= u8::from(bit) << (7 - self.count % 8);
+        self.count += 1;
+    }
+
+    /// Adds the lowest `count` bits of `value`, the highest of them first.
+    fn push_number(&mut self, value: i32, count: i32) {
+        for bit in (0..count).rev() {
+            self.push(value >> bit & 1 == 1);
+        }
+    }
+}
+
+impl Precinct {
+    /// A precinct of an image `width` wide that holds the indices `index` gives, for
+    /// a packet, a band and a place in the band's line, coded as `coding` says.
+    ///
+    /// `index` is asked for whole code groups, so for up to three places past the
+    /// end of a band. `above` holds the last line of each band in the slice, and is
+    /// `None` at its start.
+    pub fn of_indices(
+        width: u16,
+        coding: &Coding,
+        above: &mut [LineAbove; BANDS],
+        index: impl Fn(usize, usize, usize) -> i32,
+    ) -> Self {
+        let packets = std::array::from_fn(|number| {
+            let raw_mode = coding.raw_modes[number];
+            let (mut flags, mut counts) = (Bits::default(), Bits::default());
+            let (mut data, mut signs) = (Bits::default(), Bits::default());
+            let (first, last) = BANDS_OF_PACKETS[number];
+            for band in first..=last {
+                let truncation = coding.truncation(band);
+                let groups: Vec<[i32; 4]> = (0..band_width(band, width).div_ceil(4))
+                    .map(|group| {
+                        std::array::from_fn(|place| index(number, band, group * 4 + place))
+                    })
+                    .collect();
+                // The fewest bits that hold the largest magnitude of the group. In raw
+                // mode a group of zeros has 0, which can be under the truncation
+                // position. In the coded form no count can.
+                let line: Vec<i32> = groups
+                    .iter()
+                    .map(|group| {
+                        let largest = group.map(i32::unsigned_abs).into_iter().max().unwrap();
+                        if raw_mode && largest == 0 {
+                            return 0;
+                        }
+                        truncation + (32 - largest.leading_zeros()) as i32
+                    })
+                    .collect();
+                let (has_flags, is_predicted) =
+                    (coding.modes[band] >= 2, coding.modes[band] % 2 == 1);
+                let predictions: Vec<i32> = (0..line.len())
+                    .map(|group| match &above[band] {
+                        Some((counts, above)) if is_predicted => {
+                            counts[group].max(*above).max(truncation)
+                        }
+                        _ => truncation,
+                    })
+                    .collect();
+                if raw_mode {
+                    for &count in &line {
+                        counts.push_number(count, 4);
+                    }
+                } else {
+                    for (line, predictions) in line.chunks(8).zip(predictions.chunks(8)) {
+                        let is_as_predicted = has_flags && line == predictions;
+                        if has_flags {
+                            flags.push(is_as_predicted);
+                        }
+                        if is_as_predicted {
+                            continue;
+                        }
+                        for (count, prediction) in line.iter().zip(predictions) {
+                            for _ in 0..ones(count - prediction, prediction - truncation) {
+                                counts.push(true);
+                            }
+                            counts.push(false);
+                        }
+                    }
+                }
+                for (group, count) in groups.iter().zip(&line) {
+                    for plane in (0..count - truncation).rev() {
+                        for index in group {
+                            data.push(index.abs() >> plane & 1 == 1);
+                        }
+                    }
+                    for index in group {
+                        if *index != 0 {
+                            signs.push(*index < 0);
+                        }
+                    }
+                }
+                above[band] = Some((line, truncation));
+            }
+            Packet {
+                raw_mode,
+                flags: flags.bytes,
+                counts: counts.bytes,
+                data: data.bytes,
+                signs: signs.bytes,
+                lengths_off_by: [0; 3],
+            }
+        });
+        Self {
+            length_off_by: 0,
+            quantization: coding.quantization,
+            refinement: coding.refinement,
+            modes: coding.modes,
+            packets,
+            filler: 0,
+        }
+    }
+}
+
+/// How many 1 bits the code of a difference has, where the prediction is `room`
+/// over the truncation position: the table of section 7, from right to left.
+fn ones(difference: i32, room: i32) -> i32 {
+    if difference > room {
+        difference + room
+    } else if difference >= 0 {
+        2 * difference
+    } else {
+        -2 * difference - 1
+    }
+}
+
 impl HighEfficiency {
+    /// A stream for an image of `size`, whose height is a multiple of 4, that holds
+    /// the indices `index` gives: for a precinct, a packet, a band and a place, as
+    /// [`Precinct::of_indices`] asks for them. `coding` says how each precinct is
+    /// coded.
+    pub fn of_indices(
+        size: (u16, u16),
+        coding: impl Fn(usize) -> Coding,
+        index: impl Fn(usize, usize, usize, usize) -> i32,
+    ) -> Self {
+        let mut above = [const { None }; BANDS];
+        let precincts = (0..usize::from(size.1 / 4))
+            .map(|precinct| {
+                if precinct % 16 == 0 {
+                    above = [const { None }; BANDS];
+                }
+                Precinct::of_indices(
+                    size.0,
+                    &coding(precinct),
+                    &mut above,
+                    |packet, band, place| index(precinct, packet, band, place),
+                )
+            })
+            .collect();
+        Self { size, precincts }
+    }
+
     /// A stream for an image of `size`, whose height is a multiple of 4, with
     /// `precinct` as each of its precincts.
     pub fn new(size: (u16, u16), precinct: &Precinct) -> Self {
@@ -153,9 +404,9 @@ impl Precinct {
         // 50 bits, and six more to fill the last byte.
         bytes.extend(&(modes * 64).to_be_bytes()[1..]);
         let content_at = bytes.len();
-        let starts = self.packets.map(|packet| {
+        let starts = std::array::from_fn(|number| {
             let start = bytes.len();
-            packet.write(bytes);
+            self.packets[number].write(bytes);
             start
         });
         bytes.resize(bytes.len() + self.filler, 0);
@@ -171,12 +422,13 @@ impl Packet {
         let [data, counts, signs] = self.lengths_off_by;
         // A bit, then the lengths in 20, 20 and 15 bits.
         let mut header = u64::from(self.raw_mode);
-        header = header * (1 << 20) + off_by(self.data, data);
-        header = header * (1 << 20) + off_by(self.counts, counts);
-        header = header * (1 << 15) + off_by(self.signs, signs);
+        header = header * (1 << 20) + off_by(self.data.len(), data);
+        header = header * (1 << 20) + off_by(self.counts.len(), counts);
+        header = header * (1 << 15) + off_by(self.signs.len(), signs);
         bytes.extend(&header.to_be_bytes()[1..]);
-        let parts = self.flags + self.counts + self.data + self.signs;
-        bytes.resize(bytes.len() + parts, 0xFF);
+        for part in [&self.flags, &self.counts, &self.data, &self.signs] {
+            bytes.extend(part);
+        }
     }
 }
 
@@ -205,35 +457,7 @@ fn header(size: (u16, u16)) -> Vec<u8> {
 
     let components = [0x51, 0x51, 0x00, 0x51].map(|own| [14, 0x11, own]).concat();
 
-    // The gain and the priority of each band.
-    let weights = [
-        (3, 2),
-        (3, 19),
-        (2, 9),
-        (2, 22),
-        (1, 10),
-        (1, 21),
-        (2, 5),
-        (1, 3),
-        (1, 17),
-        (0, 1),
-        (0, 7),
-        (0, 13),
-        (0, 11),
-        (2, 6),
-        (1, 4),
-        (1, 16),
-        (0, 0),
-        (0, 8),
-        (0, 14),
-        (1, 20),
-        (0, 18),
-        (0, 15),
-        (0, 23),
-        (0, 12),
-        (0, 24),
-    ];
-    let weights: Vec<u8> = weights
+    let weights: Vec<u8> = WEIGHTS
         .iter()
         .flat_map(|&(gain, priority)| [gain, priority])
         .collect();
