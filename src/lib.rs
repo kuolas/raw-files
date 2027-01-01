@@ -520,9 +520,11 @@
 //!
 //! - **With the feature**, a [`Mosaic`] of 14 bits. Data with a header or a size of a
 //!   kind that no measured file has gives an error of kind
-//!   [`Unsupported`](ErrorKind::Unsupported). Damage that the decoder can tell gives
-//!   one of kind [`Malformed`](ErrorKind::Malformed). Other damage changes samples
-//!   and is not reported, as [`RawDamage`] says.
+//!   [`Unsupported`](ErrorKind::Unsupported). The data is in slices of 64
+//!   rows. Damage inside one costs up to 74 rows, since a slice reaches some of its
+//!   neighbors'. When the next slice cannot be found, it costs all that follow.
+//!   [`RawDamage`] counts them. A wrong bit that the decoder
+//!   cannot tell changes samples and is not reported.
 //! - **Without it**, an error of kind [`Unsupported`](ErrorKind::Unsupported) that
 //!   names the feature.
 //!

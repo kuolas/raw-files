@@ -4,8 +4,9 @@
 //! small streams built in code ([`support::high_efficiency`]).
 //!
 //! A sound stream gives its samples, in whatever way its values are coded. One of
-//! a kind that no file has is refused as `Unsupported`. A stream that is broken is
-//! `Malformed`, at the place where it is.
+//! a kind that no file has is refused as `Unsupported`. One whose header does not
+//! agree with its file is `Malformed`. Anything wrong after the header is damage on
+//! the image.
 //!
 //! What the samples have to be comes from the formulas of the format notes, or from
 //! a script of my own that follows them and is no part of raw-files. The script
@@ -18,7 +19,9 @@
 
 mod support;
 
-use raw_files::{CameraFile, ErrorKind, Limits, Mosaic, Options, RawImage};
+use std::ops::Range;
+
+use raw_files::{CameraFile, ErrorKind, Limits, Mosaic, Options, RawDamage, RawImage};
 use support::built_raw::{RawFile, STRIPS_AT};
 use support::fixtures::{self, read_fixture};
 use support::high_efficiency::{
@@ -61,9 +64,9 @@ fn files(size: (u16, u16), strips: &[Vec<u8>]) -> impl Iterator<Item = Vec<u8>> 
     })
 }
 
-/// The mosaic of an image of `size` stored as `strip`, which is the same whatever
-/// the byte order of the file.
-fn mosaic(size: (u16, u16), strip: Vec<u8>) -> Mosaic {
+/// The mosaic of an image of `size` stored as `strip`, sound or not, which is the
+/// same whatever the byte order of the file.
+fn read(size: (u16, u16), strip: Vec<u8>) -> Mosaic {
     let [first, second] = files(size, &[strip])
         .map(|bytes| {
             let image = CameraFile::from_bytes(&bytes).unwrap().read_raw_image();
@@ -81,8 +84,14 @@ fn mosaic(size: (u16, u16), strip: Vec<u8>) -> Mosaic {
         (u32::from(size.0), u32::from(size.1))
     );
     assert_eq!(first.bit_depth(), 14);
-    assert_eq!(first.damage(), None);
     first
+}
+
+/// [`read`] for a stream that is sound.
+fn mosaic(size: (u16, u16), strip: Vec<u8>) -> Mosaic {
+    let mosaic = read(size, strip);
+    assert_eq!(mosaic.damage(), None);
+    mosaic
 }
 
 /// The samples of `mosaic`.
@@ -117,17 +126,48 @@ fn assert_sound(size: (u16, u16), strip: Vec<u8>, what: &str) {
     assert!(samples(&mosaic).iter().all(|&s| s == ZERO), "{what}");
 }
 
+const TOO_SHORT: &str = "the raw data is too short for its width and height";
+
 /// Checks that `strip` is malformed, with `message` at its byte `at`.
-fn assert_broken(size: (u16, u16), strip: Vec<u8>, message: &str, at: usize, what: &str) {
+fn assert_malformed(size: (u16, u16), strip: Vec<u8>, message: &str, at: usize, what: &str) {
     let text = format!("{message} at byte {}", STRIPS_AT as usize + at);
     assert_eq!(refused(size, strip), (ErrorKind::Malformed, text), "{what}");
 }
 
-const PAST_ITS_PRECINCT: &str = "a packet of the raw data runs past the end of its precinct";
-const PAST_ITS_STRIP: &str = "a precinct of the raw data runs past the end of its strip";
-const NO_SLICE: &str = "a slice of the raw data does not start where the lengths before it say";
-const NO_END: &str = "the raw data does not end where its lengths say";
-const ENDS_EARLY: &str = "the raw data is too short for its width and height";
+/// Checks that `strip` gives the samples of `sound`, but for the rows of `lost`.
+/// Those are zero and counted as missing, and the damage starts at byte `at` of the
+/// strip.
+fn assert_all_lost(sound: &Mosaic, strip: Vec<u8>, lost: &[Range<usize>], at: usize, what: &str) {
+    let (width, height) = (sound.size().width as usize, sound.size().height as usize);
+    let mosaic = read((width as u16, height as u16), strip);
+    let mut expected = samples(sound).to_vec();
+    for rows in lost {
+        expected[rows.start * width..rows.end * width].fill(0);
+    }
+    let missing = lost.iter().map(|rows| rows.len() * width).sum::<usize>();
+    let damage = RawDamage::new(0, missing as u64).unwrap();
+    let damage = damage.with_offset(STRIPS_AT + at as u64);
+    assert_eq!(mosaic.damage(), Some(&damage), "{what}");
+    for (row, (is, was)) in samples(&mosaic)
+        .chunks(width)
+        .zip(expected.chunks(width))
+        .enumerate()
+    {
+        assert_eq!(is, was, "{what}: row {row}");
+    }
+}
+
+/// [`assert_all_lost`] for rows that follow one another.
+fn assert_lost(sound: &Mosaic, strip: Vec<u8>, lost: Range<usize>, at: usize, what: &str) {
+    assert_all_lost(sound, strip, std::slice::from_ref(&lost), at, what);
+}
+
+/// [`assert_lost`] for a stream of the smallest size. Either of its two precincts
+/// reaches all of its rows, so a fault anywhere leaves nothing.
+fn assert_broken(strip: Vec<u8>, at: usize, what: &str) {
+    let sound = mosaic(SMALL, small().write().bytes);
+    assert_lost(&sound, strip, 0..8, at, what);
+}
 
 /// Makes `packet` one in raw mode, whose `counts` bytes of bitplane counts are all
 /// zero. So are its indices.
@@ -245,14 +285,14 @@ fn a_header_that_differs_in_any_byte_is_unsupported() {
             strip[at] ^= bit;
             let what = format!("byte {at}");
             match at {
-                42..46 => assert_broken(
+                42..46 => assert_malformed(
                     SMALL,
                     strip,
                     "the raw data states another length than its strip has",
                     42,
                     &what,
                 ),
-                50..54 => assert_broken(
+                50..54 => assert_malformed(
                     SMALL,
                     strip,
                     "the raw data states another size than its directory does",
@@ -311,12 +351,8 @@ fn what_no_file_has_is_unsupported() {
 #[test]
 fn a_length_one_too_long_or_too_short_is_found() {
     let Written {
-        packets,
-        bytes,
-        precincts,
-        ..
+        packets, precincts, ..
     } = small().write();
-    let end = bytes.len();
     for change in [1, -1] {
         for number in 0..PACKETS {
             // The three stated lengths, then the flags, whose length the reader works
@@ -337,13 +373,10 @@ fn a_length_one_too_long_or_too_short_is_found() {
                 match (number, change) {
                     // What the last packet leaves is filler.
                     (7, -1) => assert_sound(SMALL, strip, &what),
-                    (7, _) => assert_broken(SMALL, strip, PAST_ITS_PRECINCT, packets[0][7], &what),
+                    (7, _) => assert_broken(strip, packets[0][7], &what),
                     _ => {
                         let next = packets[0][number + 1] as i32 + moved + change;
-                        let text = refused(SMALL, strip);
-                        assert_eq!(text.0, ErrorKind::Malformed, "{what}");
-                        let at = format!(" at byte {}", STRIPS_AT as i32 + next);
-                        assert!(text.1.ends_with(&at), "{what}: {}", text.1);
+                        assert_broken(strip, next as usize, &what);
                     }
                 }
             }
@@ -351,51 +384,33 @@ fn a_length_one_too_long_or_too_short_is_found() {
     }
 
     // A precinct one byte too long takes the first byte of what follows it: of the
-    // next precinct's header, whose mode then stands where the refinement does, or
-    // of the end marker. One too short leaves out the last byte of its last packet.
+    // next precinct's header, which then states a length past the strip, or of the
+    // end marker. One too short leaves out the last byte of its last packet.
     let precinct_off = |number: usize, change| {
         let mut stream = small();
         stream.precincts[number].length_off_by = change;
         stream.write().bytes
     };
-    let long = "one too long";
-    let refinement = "the refinement of a precinct is out of range";
-    assert_broken(
-        SMALL,
-        precinct_off(0, 1),
-        refinement,
-        precincts[1] + 1 + 4,
-        long,
-    );
-    assert_broken(SMALL, precinct_off(1, 1), ENDS_EARLY, end - 1, long);
+    assert_broken(precinct_off(0, 1), precincts[1] + 1, "one too long");
+    assert_sound(SMALL, precinct_off(1, 1), "the last one too long");
     for (number, packets) in packets.iter().enumerate() {
         let short = precinct_off(number, -1);
-        assert_broken(SMALL, short, PAST_ITS_PRECINCT, packets[7], "one too short");
+        assert_broken(short, packets[7], "one too short");
     }
 }
 
 #[test]
-fn a_number_out_of_its_range_is_malformed_where_it_stands() {
+fn a_number_out_of_its_range_is_damage_where_it_stands() {
     let at = small().write().precincts[1];
     let with = |change: fn(&mut Precinct)| {
         let mut stream = small();
         change(&mut stream.precincts[1]);
         stream.write().bytes
     };
-    for (strip, message, field) in [
-        (
-            with(|precinct| precinct.quantization = 32),
-            "the quantization of a precinct is out of range",
-            3,
-        ),
-        (
-            with(|precinct| precinct.refinement = 25),
-            "the refinement of a precinct is out of range",
-            4,
-        ),
-    ] {
-        assert_broken(SMALL, strip, message, at + field, message);
-    }
+    let strip = with(|precinct| precinct.quantization = 32);
+    assert_broken(strip, at + 3, "quantization");
+    let strip = with(|precinct| precinct.refinement = 25);
+    assert_broken(strip, at + 4, "refinement");
 
     // The strip holds the whole precinct, and it is too long all the same.
     let longest = (1 << 20) - 1;
@@ -407,27 +422,19 @@ fn a_number_out_of_its_range_is_malformed_where_it_stands() {
         if is_sound {
             assert_sound(SMALL, strip, "the longest");
         } else {
-            let message = "a precinct of the raw data is longer than any can be";
-            assert_broken(SMALL, strip, message, at, "one longer");
+            assert_broken(strip, at, "one longer");
         }
     }
 }
 
 #[test]
 fn the_two_packets_of_a_band_agree_on_raw_mode() {
-    let message = "one of a band's two packets in a precinct is in raw mode, and one is not";
     for number in [2, 6] {
         let mut stream = small();
         make_raw(&mut stream.precincts[1].packets[number], 5);
         let written = stream.write();
         let at = written.packets[1][6];
-        assert_broken(
-            SMALL,
-            written.bytes,
-            message,
-            at,
-            &format!("packet {number}"),
-        );
+        assert_broken(written.bytes, at, &format!("packet {number}"));
     }
 }
 
@@ -436,39 +443,41 @@ fn a_slice_starts_with_its_header_and_its_number() {
     let wide = HighEfficiency::new(WIDE, &Precinct::new(wide_flags(|_| true)));
     let Written { bytes, slices, .. } = wide.write();
     assert_eq!(slices.len(), 2);
-    for at in slices {
+    let sound = mosaic(WIDE, bytes.clone());
+    // The second slice has the rows from 64 on, and reaches four above them.
+    for (at, lost) in slices.into_iter().zip([0..72, 60..72]) {
         for byte in at..at + 6 {
             let mut strip = bytes.clone();
             strip[byte] ^= 1;
-            assert_broken(WIDE, strip, NO_SLICE, at, &format!("byte {byte}"));
+            let what = format!("byte {byte}");
+            assert_lost(&sound, strip, lost.clone(), at, &what);
         }
     }
-    // A precinct more than the height has is no slice, nor the end.
-    let mut stream = small();
-    stream.precincts.push(Precinct::new(SMALL_FLAGS));
-    let Written {
-        bytes, precincts, ..
-    } = stream.write();
-    assert_broken(SMALL, bytes, NO_END, precincts[2], "a precinct more");
 }
 
 #[test]
-fn the_end_marker_is_the_strips_last_two_bytes() {
+fn what_follows_the_last_precinct_is_not_read() {
+    // No sample needs it, so nothing that stands there costs one.
     let sound = small().write().bytes;
     let end = sound.len() - 2;
-    for at in [end, end + 1] {
-        let mut strip = sound.clone();
-        strip[at] ^= 1;
-        assert_broken(SMALL, strip, NO_END, end, "another marker");
+    for (what, tail) in [
+        ("another marker", &[0xFF, 0x10][..]),
+        ("half a marker", &[0xFF]),
+        ("no marker", &[]),
+        ("bytes after it", &[0xFF, 0x11, 0, 1, 2]),
+    ] {
+        let mut strip = [&sound[..end], tail].concat();
+        state_length(&mut strip);
+        assert_sound(SMALL, strip, what);
     }
-    let mut strip = sound;
-    strip.push(0);
-    state_length(&mut strip);
-    assert_broken(SMALL, strip, NO_END, end, "a byte after it");
+    // A precinct more than the height has.
+    let mut stream = small();
+    stream.precincts.push(Precinct::new(SMALL_FLAGS));
+    assert_sound(SMALL, stream.write().bytes, "a precinct more");
 }
 
 #[test]
-fn a_strip_cut_anywhere_is_malformed() {
+fn a_strip_cut_anywhere_loses_what_was_after() {
     let Written {
         bytes,
         slices,
@@ -479,28 +488,29 @@ fn a_strip_cut_anywhere_is_malformed() {
         let mut strip = bytes[..cut].to_vec();
         let what = format!("cut at {cut}");
         if cut < slices[0] {
-            assert_broken(
-                SMALL,
-                strip,
-                "the raw data ends inside its header",
-                cut,
-                &what,
-            );
+            let message = "the raw data ends inside its header";
+            assert_malformed(SMALL, strip, message, cut, &what);
             continue;
         }
         // The length it states is that of the whole stream, until it is changed.
         let length = "the raw data states another length than its strip has";
-        assert_broken(SMALL, strip.clone(), length, 42, &what);
+        assert_malformed(SMALL, strip.clone(), length, 42, &what);
         state_length(&mut strip);
-        let starts = [slices[0], precincts[0], precincts[1], bytes.len() - 2];
-        let at = *starts.iter().rfind(|&&start| start <= cut).unwrap();
-        let in_packets = precincts.contains(&at) && cut >= at + 12;
-        let message = if in_packets {
-            PAST_ITS_STRIP
+        // A slice header takes six bytes, and each of the two precincts 68 at the
+        // least. So a shorter strip holds no image of this size.
+        if cut < slices[0] + 6 + 2 * 68 {
+            let (kind, text) = refused(SMALL, strip);
+            assert_eq!(kind, ErrorKind::Malformed, "{what}");
+            assert!(text.starts_with(TOO_SHORT), "{what}: {text}");
+            continue;
+        }
+        if cut < bytes.len() - 2 {
+            let at = *precincts.iter().rfind(|&&start| start <= cut).unwrap();
+            assert_broken(strip, at, &what);
         } else {
-            ENDS_EARLY
-        };
-        assert_broken(SMALL, strip, message, at, &what);
+            // Only the end marker is gone.
+            assert_sound(SMALL, strip, &what);
+        }
     }
 }
 
@@ -672,8 +682,7 @@ fn small_drawn() -> HighEfficiency {
 }
 
 #[test]
-fn a_part_too_short_for_its_bands_is_malformed_where_it_ends() {
-    let message = "a part of a packet of the raw data is too short for its bands";
+fn a_part_too_short_for_its_bands_is_damage_where_it_ends() {
     for precinct in 0..2 {
         for number in 0..PACKETS {
             for part in 0..3 {
@@ -689,11 +698,10 @@ fn a_part_too_short_for_its_bands_is_malformed_where_it_ends() {
                 let written = stream.write();
                 let end = written.packets[precinct][number] + end;
                 // The value that the part ends in starts before its end, or at it.
-                let (kind, text) = refused(SMALL, written.bytes);
-                assert_eq!(kind, ErrorKind::Malformed, "{what}");
-                let at = text.strip_prefix(&format!("{message} at byte "));
-                let at: usize = at.expect(&text).parse().unwrap();
-                let end = STRIPS_AT as usize + end;
+                let mosaic = read(SMALL, written.bytes);
+                let damage = mosaic.damage().expect(&what);
+                assert_eq!(damage.missing_samples(), 40 * 8, "{what}");
+                let at = (damage.offset().unwrap() - STRIPS_AT) as usize;
                 assert!((end - 4..=end).contains(&at), "{what}: {at}, {end}");
             }
         }
@@ -701,8 +709,7 @@ fn a_part_too_short_for_its_bands_is_malformed_where_it_ends() {
 }
 
 #[test]
-fn a_bitplane_count_over_15_is_malformed_at_its_code() {
-    let message = "a bitplane count of the raw data is over 15";
+fn a_bitplane_count_over_15_is_damage_at_its_code() {
     // The truncation position of band 12 is 5 here, and a slice's first line is
     // predicted from it alone. So its first code stands for 5 and its run of 1 bits.
     let stream = |run: usize| {
@@ -727,8 +734,234 @@ fn a_bitplane_count_over_15_is_malformed_at_its_code() {
     for run in [11, 12, 20, 31, 32, 33, 56, 57, 64, 65, 200] {
         let Written { bytes, packets, .. } = stream(run);
         let at = packets[0][2] + 7 + 1;
-        assert_broken(SMALL, bytes, message, at, &format!("a run of {run}"));
+        assert_broken(bytes, at, &format!("a run of {run}"));
     }
+}
+
+/// A size of four slices: 16 precincts in three, and 2 in the last.
+const TALL: (u16, u16) = (40, 200);
+
+/// A stream of that size with indices that are not zero.
+fn tall() -> HighEfficiency {
+    HighEfficiency::of_indices(
+        TALL,
+        |_| Coding::new(2, 7),
+        |precinct, packet, _, place| drawn(precinct, packet, place, 9),
+    )
+}
+
+/// Makes `precinct` one that cannot be decoded, and whose length is right. Gives
+/// where the fault is, counted from its first byte.
+fn spoil(precinct: &mut Precinct) -> usize {
+    precinct.quantization = 32;
+    3
+}
+
+#[test]
+fn a_fault_costs_the_rows_that_the_rest_of_its_slice_reaches() {
+    let sound = mosaic(TALL, tall().write().bytes);
+    // A precinct, and the rows that are lost with it: from four above its own to six
+    // below those of its slice, which end at 64, 128, 192 and 200.
+    for (precinct, lost) in [
+        (0, 0..70),
+        (1, 0..70),
+        (2, 4..70),
+        (15, 56..70),
+        (16, 60..134),
+        (17, 64..134),
+        (31, 120..134),
+        (32, 124..198),
+        (47, 184..198),
+        (48, 188..200),
+        (49, 192..200),
+    ] {
+        let mut stream = tall();
+        let field = spoil(&mut stream.precincts[precinct]);
+        let Written {
+            bytes, precincts, ..
+        } = stream.write();
+        let at = precincts[precinct] + field;
+        assert_lost(&sound, bytes, lost, at, &format!("precinct {precinct}"));
+    }
+}
+
+#[test]
+fn a_row_that_two_slices_reach_is_counted_once() {
+    let sound = mosaic(TALL, tall().write().bytes);
+    // The precincts, and the rows that are lost in one stretch or in two.
+    for (spoiled, first, second) in [
+        // The second slice reaches from four rows above its own, at 60, and the first
+        // one's rows go to 69.
+        (&[3, 16][..], 8..134, 134..134),
+        (&[3, 18], 8..134, 134..134),
+        (&[3, 19], 8..70, 72..134),
+        (&[3, 33], 8..70, 128..198),
+        // A second fault in a slice changes nothing.
+        (&[3, 9], 8..70, 70..70),
+        (&[0, 16, 32, 48], 0..200, 200..200),
+    ] {
+        let mut stream = tall();
+        for &precinct in spoiled {
+            spoil(&mut stream.precincts[precinct]);
+        }
+        let Written {
+            bytes, precincts, ..
+        } = stream.write();
+        let at = precincts[spoiled[0]] + 3;
+        assert_all_lost(&sound, bytes, &[first, second], at, &format!("{spoiled:?}"));
+    }
+}
+
+#[test]
+fn nothing_is_found_after_a_slice_that_is_not_where_the_lengths_say() {
+    let sound = mosaic(TALL, tall().write().bytes);
+    let written = tall().write();
+    // The header of each slice but the first.
+    for (slice, lost) in [(1, 60..200), (2, 124..200), (3, 188..200)] {
+        let at = written.slices[slice];
+        let mut strip = written.bytes.clone();
+        strip[at] = 0;
+        assert_lost(&sound, strip, lost, at, &format!("slice {slice}"));
+    }
+
+    // A precinct that cannot be decoded, and a later one of its slice with a wrong
+    // length. So the next slice is not found, and the first fault is the one that is
+    // reported.
+    for (off_by, what) in [(1, "long"), (-1, "short"), (1 << 19, "past the strip")] {
+        let mut stream = tall();
+        let field = spoil(&mut stream.precincts[20]);
+        stream.precincts[22].length_off_by = off_by;
+        let Written {
+            bytes, precincts, ..
+        } = stream.write();
+        assert_lost(&sound, bytes, 76..200, precincts[20] + field, what);
+    }
+
+    // A precinct whose packets are whole, and whose length runs past the strip.
+    let mut stream = tall();
+    stream.precincts[20].length_off_by = 1 << 19;
+    let Written {
+        bytes, precincts, ..
+    } = stream.write();
+    assert_lost(&sound, bytes, 76..200, precincts[20], "past the strip");
+}
+
+#[test]
+fn a_later_slice_is_not_looked_for_once_the_place_is_lost() {
+    // The third slice stands where the reader is when it gives the second one up.
+    let sound = mosaic(TALL, tall().write().bytes);
+    let Written {
+        bytes,
+        slices,
+        precincts,
+        ..
+    } = tall().write();
+    let third = &bytes[slices[2]..];
+
+    // After six bytes that are no slice header.
+    let mut strip = [&bytes[..slices[1]], &[0; 6], third].concat();
+    state_length(&mut strip);
+    assert_lost(&sound, strip, 60..200, slices[1], "no header");
+
+    // After the header of a precinct that runs past the strip, in a slice with an
+    // earlier fault.
+    let mut strip = [&bytes[..precincts[22]], &[0xFF; 12], third].concat();
+    strip[precincts[20] + 3] = 32;
+    state_length(&mut strip);
+    let at = precincts[20] + 3;
+    assert_lost(&sound, strip, 76..200, at, "past the strip");
+}
+
+#[test]
+fn slices_that_are_lost_one_after_another_leave_nothing_to_add_up() {
+    // Large coefficients in the first slice, and nothing decoded in the 23 after it. A
+    // build for tests stops at an overflow.
+    let size = (40, 24 * 64);
+    let mut stream = HighEfficiency::of_indices(
+        size,
+        |_| Coding::new(0, 0),
+        |_, _, _, place| if place % 2 == 0 { 32767 } else { -32767 },
+    );
+    let sound = mosaic(size, stream.write().bytes);
+    for precinct in stream.precincts.iter_mut().step_by(16).skip(1) {
+        spoil(precinct);
+    }
+    let Written {
+        bytes, precincts, ..
+    } = stream.write();
+    let at = precincts[16] + 3;
+    assert_lost(&sound, bytes, 60..1536, at, "every slice but the first");
+}
+
+#[test]
+fn a_strip_that_ends_inside_a_slice_keeps_the_rows_before() {
+    let sound = mosaic(TALL, tall().write().bytes);
+    let Written {
+        bytes, precincts, ..
+    } = tall().write();
+    for precinct in [30, 33, 49] {
+        // In its header, and in its packets.
+        for more in [1, 11, 12, 40] {
+            let mut strip = bytes[..precincts[precinct] + more].to_vec();
+            state_length(&mut strip);
+            let lost = 4 * precinct - 4..200;
+            let what = format!("precinct {precinct}, {more} bytes");
+            assert_lost(&sound, strip, lost, precincts[precinct], &what);
+        }
+    }
+}
+
+/// A size of two slices, 16 precincts and 2, that is small enough to read a stream
+/// of it with each of its bytes wrong in turn.
+const TWO_SLICES: (u16, u16) = (40, 72);
+
+#[test]
+fn a_wrong_byte_changes_no_row_that_its_slice_does_not_reach() {
+    let Written { bytes, slices, .. } = HighEfficiency::of_indices(
+        TWO_SLICES,
+        |_| Coding::new(2, 7),
+        |precinct, packet, _, place| drawn(precinct, packet, place, 5),
+    )
+    .write();
+    let sound = mosaic(TWO_SLICES, bytes.clone());
+    let sound = samples(&sound);
+    let mut file = files(TWO_SLICES, std::slice::from_ref(&bytes))
+        .next()
+        .unwrap();
+    let (mut untold, mut told) = (0, 0);
+    for (at, &byte) in bytes.iter().enumerate().skip(slices[0]) {
+        // The rows that the slice of the byte reaches.
+        let reached = if at < slices[1] { 0..70 } else { 60..72 };
+        for wrong in [0x00, 0xFF, !byte] {
+            if wrong == byte {
+                continue;
+            }
+            file[STRIPS_AT as usize + at] = wrong;
+            let image = CameraFile::from_bytes(&file).unwrap().read_raw_image();
+            let Ok(Some(RawImage::Mosaic(mosaic))) = image else {
+                panic!("byte {at} as {wrong:#04X}: {image:?}");
+            };
+            let mut zero = 0;
+            let rows = samples(&mosaic).chunks(40).zip(sound.chunks(40));
+            for (row, (is, was)) in rows.enumerate() {
+                let is_zero = is.iter().all(|&sample| sample == 0);
+                zero += u64::from(is_zero);
+                // A fault in the first slice can also lose the place of the second.
+                let can_be_lost = reached.contains(&row) || (at < slices[1] && is_zero);
+                assert!(
+                    is == was || can_be_lost,
+                    "byte {at} as {wrong:#04X}: row {row}"
+                );
+            }
+            // Every row that is given up is counted, and no other is.
+            let missing = mosaic.damage().map_or(0, RawDamage::missing_samples);
+            assert_eq!(missing, zero * 40, "byte {at} as {wrong:#04X}");
+            *(if missing == 0 { &mut untold } else { &mut told }) += 1;
+        }
+        file[STRIPS_AT as usize + at] = byte;
+    }
+    // Both come up, since most wrong bits cannot be told.
+    assert!(untold > 0 && told > 0, "{untold}, {told}");
 }
 
 #[test]
@@ -757,5 +990,5 @@ fn a_strip_too_short_for_any_image_of_its_size_is_malformed() {
     };
     let (kind, text) = refused(size, strip.write().bytes);
     assert_eq!(kind, ErrorKind::Malformed, "{text}");
-    assert!(text.starts_with(ENDS_EARLY), "{text}");
+    assert!(text.starts_with(TOO_SHORT), "{text}");
 }

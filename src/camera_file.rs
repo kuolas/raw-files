@@ -838,8 +838,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///     does not hold together, or the curve of a lossy compressed Sony file
     ///     does not;
     ///   - with the Cargo feature `jpeg-xs`, High Efficiency data states another
-    ///     length or size than the file does, its parts do not lie where its
-    ///     lengths say, or a value in them cannot be read.
+    ///     length or size than the file does.
     /// - [`LimitExceeded`](crate::ErrorKind::LimitExceeded) if a cap is in
     ///   the way:
     ///   - the samples take more than [`Limits::max_raw_image_bytes`], which

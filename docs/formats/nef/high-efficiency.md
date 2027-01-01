@@ -695,6 +695,10 @@ Turned around, the four rows of precinct p need the coefficients of precincts
 p − 2 to p + 1. So the last precinct of a slice cannot be finished before the
 first one of the next slice.
 
+A slice of precincts a to b takes part in rows 4a − 4 to 4b + 9. So where one
+breaks at its first precinct, 74 rows are lost and not 64: four above its own and
+six below.
+
 ## 13. The largest values
 
 These bounds hold for any stream whose T and M are 0 to 15, damaged or not.
@@ -738,7 +742,7 @@ than the files do:
 
 - **The number of precincts comes from the size**, never from the stream. A
   precinct has at least 68 bytes, its own header and those of its eight packets.
-  **[I]** So a strip that is too short for its size shows it before any memory
+  A slice header has six more. **[I]** So a strip that is too short for its size shows it before any memory
   is taken.
 - **A part can be too short** for its flags, codes, magnitudes or signs. Each
   read has to stop at the end of its part.
