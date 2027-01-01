@@ -717,23 +717,30 @@ In short:
   ([ADR027](docs/architecture-decisions/adr027-nef-huffman-lists-as-format-facts.md)).
   Where you
   can, let someone else write the code for a part whose source you have
-  read. Never take a program apart: no firmware or software is
-  disassembled or decompiled to learn a format. Observing what a program
-  does with an input is fine, recorded so that others can repeat it.
+  read.
+- **Never take a program apart.** No firmware or software is disassembled or
+  decompiled to learn a format. Do not use a fact that you know was first learned
+  so, unless you measured it yourself.
+- **Observing what a program does with an input is fine**, an input that you made
+  included. Record in the notes what kind of program it is, what you did to its
+  input and what you read of its output. Compare the finished code with another
+  program too.
 - **Permissively licensed code (MIT, BSD, Apache-2.0) enters only by a
   recorded decision.** Its license notice and author are kept in a
   notices file and in a comment at the code. Nothing is copied without
   attribution.
-- **Run other readers only to compare.** ExifTool or exiv2 may be run on a
-  file, or their published output read, to see what another reader found.
+- **Run other programs only to measure or to compare.** ExifTool or exiv2 may be
+  run on a file, or their published output read, to see what another reader found.
   Record it as a source, and confirm it on the file's bytes where you can.
   Nothing of theirs is a dependency, and neither the test suite nor CI
-  runs them: the samples stay the evidence.
+  runs them: the samples stay the evidence. The hash of a raw image's samples
+  enters the tests once another program gives the same, or a script written apart
+  from raw-files where no program does. The tests say which.
 - **Say how you used a source.** In a commit, a pull request or a doc,
   name each of these that applies:
   - whether you read a project's documentation or its source;
   - which file confirmed the fact;
-  - that you ran a program to compare with.
+  - that you ran a program, to measure with or to compare with.
 
 ## Adding a camera's focus points
 
