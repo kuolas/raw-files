@@ -25,6 +25,15 @@ does. An entry that can break a caller opens with **Breaking:**.
     all that follow. The lost rows are zero, and `RawDamage` counts them as missing.
     Most wrong bits cannot be told, and change samples.
   - Data with a header that no measured file has gives `Unsupported`.
+  - It decodes on one thread, in a little over half the time that LibRaw takes on one
+    thread. LibRaw can also use several, and is then faster. These are the best times
+    for opening a file and decoding its raw data, on a Ryzen 9 7900X:
+
+    | File of raw.pixls.us | Raw data | raw-files | LibRaw, one thread | LibRaw, 24 threads |
+    |---|---|---|---|---|
+    | 5147, Z 9 | 8280 x 5520, High Efficiency\* | 430 ms | 817 ms | 244 ms |
+    | 5148, Z 9 | 8280 x 5520, High Efficiency | 400 ms | 721 ms | 229 ms |
+    | 7737, Z5II | 4000 x 2672, High Efficiency | 90 ms | 168 ms | 60 ms |
 
 ### Changed
 
