@@ -299,6 +299,8 @@ higher level is: **[F]**
   unmarked. **[F]**
 - **On PowerShots of 12 bits it is no level of the samples.** It is 10121 to 11905, and the
   samples end at 4095. Their black level is on the samples' scale all the same. **[F]**
+- **It is no constant.** The 93 mosaics that record it have 46 values. An EOS 7D has 12279 at
+  ISO 100, and another has 11222 at ISO 1250. **[F]**
 - **NormalWhiteLevel is lower still**, by 512 on 45 files and by 413 to 1353 on 19. On seven
   the two are equal. **[F]**
 

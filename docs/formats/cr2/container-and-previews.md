@@ -238,7 +238,8 @@ no white balance was applied. [1] (2.6) **[S]** On many files
 - **The bodies with 8 bits** are the EOS 20D, 30D, 350D, 400D, 5D, 1D Mark II, 1D Mark
   II N and 1Ds Mark II. Three files are of the 350D and the 400D under other names.
   **[F]**
-- **There are 40 sizes.** The smallest is 352x234, and the largest 668x448. **[F]**
+- **There are 40 sizes.** The smallest is 352x234, and the largest 668x448. The widest is
+  670x432. **[F]**
 
 ### What its numbers are
 
@@ -295,6 +296,11 @@ standard color space, and the 16-bit kinds are linear. **[I]**
 The small pictures of the 31 small raws have 16 bits. On 28 of them the numbers follow
 [the small raw's own](raw-data.md#what-the-numbers-are), and so have the same white balance in
 them. **[F]** On the other three the two pictures do not lie alike. **[F]**
+
+**The black level is not in them as it is beside a mosaic.** On 26 of the 31 their lowest number
+is 0 to 42, where the file records a black of 512 or 2048. On the other five it is 507 to 527,
+about half of the 1023 or 1024 that the file records. These are 1594, 1595, 1793, 1794 and 2102,
+of the EOS 5D Mark II, 50D and 40D. **[F]**
 
 ### Which part holds the photo
 
