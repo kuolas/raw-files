@@ -59,10 +59,7 @@ fn every_count_from_the_truncation_position_to_15_has_one_code() {
                 let bytes = code(ones);
                 match next_count(&mut Part::new(&bytes, 8), truncation, prediction) {
                     Ok(count) => seen.push(count),
-                    Err(fault) => assert_eq!(
-                        fault.in_file(0).to_string(),
-                        "a bitplane count of the raw data is over 15 at byte 0"
-                    ),
+                    Err(fault) => assert_eq!(fault.at, 0),
                 }
             }
             seen.sort_unstable();

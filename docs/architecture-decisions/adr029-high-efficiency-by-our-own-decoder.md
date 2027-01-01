@@ -7,6 +7,7 @@
   as the file stores it; [ADR028](adr028-reading-a-published-format.md), how a
   published format is read
 - Date: 2026-12-31
+- Revision: 2, 2027-01-01
 - Issue: #461
 
 ## Context
@@ -107,13 +108,19 @@ own, written from the format notes**. raw-files still depends on no other crate.
     large.
 - **Damage is reported as for any raw data**
   ([ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)):
-  - a stream that runs past its strip, or whose length or size is not what the
-    file's directory says, is `Malformed` and gives no image;
+  - a stream whose length or size is not what the file's directory says is
+    `Malformed` and gives no image. So is one that ends inside its header, or is
+    too short for any picture of its size;
   - after a fault inside a slice, the rest of that slice is not decoded. Most
     faults reach all of it, and we treat the others alike. The samples it reaches
     are zero and counted as missing;
   - the next slice is decoded where the lengths say that it starts. If its header
-    is not there, the rest of the picture is missing.
+    is not there, the rest of the picture is missing;
+  - each length is followed as long as it stays inside the strip, also one that is
+    damage. The next slice's header, which has its number, shows whether that was
+    right;
+  - what follows the last precinct is not read, and is no damage. Every sample is
+    there without it.
 - **The decoder runs on one thread**, and works a slice at a time. The entropy
   coding of a slice needs no other slice. The steps after it need a few rows of
   the next one. So threads can be added without a new structure.
@@ -138,6 +145,10 @@ Rejected:
 - **The values that the standard forbids, read as the converter reads some of
   them.** It takes an R over 24, for example. That is one program's habit, and no
   file has such a value.
+- **An error when the end marker is missing.** Two bytes that no sample needs
+  would cost the picture.
+- **The last slice as missing in that case.** Every row of it was decoded with no
+  fault.
 - **The feature on by default.** Every program would get the decoder without
   asking for it. Cargo joins the features that a build asks for, so one
   dependency that keeps the defaults would turn it on for all. A feature can

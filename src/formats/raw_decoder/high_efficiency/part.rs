@@ -57,7 +57,7 @@ impl<'a> Part<'a> {
         if self.held < count {
             self.fill();
             if self.held < count {
-                return Err(self.too_short());
+                return Err(self.fault());
             }
         }
         let taken = (self.bits >> (64 - count)) as u32;
@@ -76,7 +76,7 @@ impl<'a> Part<'a> {
         self.fill();
         let ones = self.bits.leading_ones();
         if ones == self.held && ones < 32 {
-            return Err(self.too_short());
+            return Err(self.fault());
         }
         Ok(ones)
     }
@@ -89,17 +89,13 @@ impl<'a> Part<'a> {
         self.held -= count;
     }
 
-    /// The fault `message`, at the byte that holds the next bit.
+    /// A fault at the byte that holds the next bit, or at the end of the part.
     #[cold]
-    pub(super) fn fault(&self, message: &'static str) -> Fault {
+    pub(super) fn fault(&self) -> Fault {
         let left = self.bytes.len() + self.held.div_ceil(8) as usize;
-        Fault::new(message, self.end - left)
-    }
-
-    /// The fault of a part that ends before its bands do.
-    #[cold]
-    fn too_short(&self) -> Fault {
-        self.fault("a part of a packet of the raw data is too short for its bands")
+        Fault {
+            at: self.end - left,
+        }
     }
 }
 

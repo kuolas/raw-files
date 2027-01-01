@@ -4,11 +4,25 @@
 //! that reach from one precinct into the next
 //! (`docs/formats/nef/high-efficiency.md`, section 12).
 
+use std::ops::Range;
+
 use super::components::{Cells, Colors, Components};
-use super::layout::StreamLayout;
+use super::layout::{ROWS_A_PRECINCT, StreamLayout};
 use super::output;
 use super::packets::PACKETS;
 use super::wavelet::{self, Down};
+
+/// How many rows above its own a precinct takes part in, and how many below.
+const ROWS_ABOVE: u32 = 4;
+const ROWS_BELOW: u32 = 6;
+
+/// The rows of the image that `precincts` of a stream of `layout` take part in,
+/// for at least one precinct.
+pub(super) fn rows_reached(precincts: Range<u32>, layout: &StreamLayout) -> Range<u32> {
+    let [start, end, height] =
+        [precincts.start, precincts.end, layout.precincts].map(|count| count * ROWS_A_PRECINCT);
+    start.saturating_sub(ROWS_ABOVE)..(end + ROWS_BELOW).min(height)
+}
 
 /// The picture as it is put together, a precinct at a time from the top.
 ///

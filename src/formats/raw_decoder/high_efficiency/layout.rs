@@ -15,7 +15,7 @@ pub(super) const BANDS: usize = 25;
 pub(super) const PRECINCTS_A_SLICE: u32 = 16;
 
 /// How many rows of the image a precinct is.
-const ROWS_A_PRECINCT: u32 = 4;
+pub(super) const ROWS_A_PRECINCT: u32 = 4;
 
 /// What each side of every measured size is a multiple of.
 const SIDE_STEP: u32 = 8;

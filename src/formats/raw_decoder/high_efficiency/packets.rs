@@ -8,7 +8,6 @@ use std::ops::Range;
 use super::header::WEIGHTS;
 use super::layout::{BANDS, StreamLayout};
 use super::part::Part;
-use crate::error::Error;
 
 /// How many bytes the header of a precinct takes.
 pub(super) const PRECINCT_HEADER: usize = 12;
@@ -37,25 +36,12 @@ const LARGEST_TRUNCATION: u8 = 15;
 /// How many coefficients one significance flag stands for.
 const FLAGGED: u32 = 32;
 
-/// What does not hold together, and where: counted from the first byte of what
-/// was read.
-#[derive(Debug)]
+/// Something in a precinct that cannot be read, or that the standard calls an
+/// error.
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Fault {
-    message: &'static str,
-    at: usize,
-}
-
-impl Fault {
-    /// The fault `message`, at byte `at` of what was read.
-    pub(super) fn new(message: &'static str, at: usize) -> Self {
-        Self { message, at }
-    }
-
-    /// The error of the fault, where what was read starts at byte `start` of the
-    /// file.
-    pub(super) fn in_file(self, start: u64) -> Error {
-        Error::malformed(self.message, start + self.at as u64)
-    }
+    /// The byte where it is, counted from the first byte of what was read.
+    pub(super) at: usize,
 }
 
 /// How a band is coded in a precinct.
@@ -67,10 +53,17 @@ pub(super) struct Mode {
     pub(super) is_predicted: bool,
 }
 
+/// How many bytes follow the header of a precinct, which is `header`: the packets,
+/// and then any filler.
+pub(super) fn precinct_len(header: [u8; PRECINCT_HEADER]) -> u32 {
+    let [high, middle, low, ..] = header;
+    u32::from_be_bytes([0, high, middle, low])
+}
+
 /// What the header of a precinct says.
 #[derive(Debug)]
 pub(super) struct PrecinctHeader {
-    /// How many bytes follow the header: the packets, and then any filler.
+    /// As [`precinct_len`] gives it.
     pub(super) len: u32,
     quantization: u8,
     refinement: u8,
@@ -86,17 +79,16 @@ impl PrecinctHeader {
     /// When the length, the quantization or the refinement is one that the
     /// standard rules out. The offset counts from the first of `bytes`.
     pub(super) fn parse(bytes: [u8; PRECINCT_HEADER]) -> Result<Self, Fault> {
-        let [l0, l1, l2, quantization, refinement, modes @ ..] = bytes;
-        let fault = |message, at| Err(Fault { message, at });
-        let len = u32::from_be_bytes([0, l0, l1, l2]);
+        let [_, _, _, quantization, refinement, modes @ ..] = bytes;
+        let len = precinct_len(bytes);
         if len >= PRECINCT_LIMIT {
-            return fault("a precinct of the raw data is longer than any can be", 0);
+            return Err(Fault { at: 0 });
         }
         if quantization > LARGEST_QUANTIZATION {
-            return fault("the quantization of a precinct is out of range", 3);
+            return Err(Fault { at: 3 });
         }
         if refinement > LARGEST_REFINEMENT {
-            return fault("the refinement of a precinct is out of range", 4);
+            return Err(Fault { at: 4 });
         }
         // Two bits a band, from the first bit on.
         let modes = std::array::from_fn(|band| {
@@ -191,17 +183,12 @@ pub(super) fn split<'a>(
     let mut packets: Vec<Packet<'a>> = Vec::with_capacity(PACKETS.len());
     for (number, bands) in PACKETS.iter().enumerate() {
         let start = at;
-        let past_the_end = || {
-            let message = "a packet of the raw data runs past the end of its precinct";
-            Fault::new(message, start)
-        };
+        let past_the_end = || Fault { at: start };
         let stated = bytes[at..].first_chunk().ok_or_else(past_the_end)?;
         let stated = PacketHeader::parse(*stated);
         let [first, second] = OF_ONE_BAND;
         if number == second && packets[first].raw_mode != stated.raw_mode {
-            let message =
-                "one of a band's two packets in a precinct is in raw mode, and one is not";
-            return Err(Fault::new(message, start));
+            return Err(Fault { at: start });
         }
         let flags = if stated.raw_mode {
             0

@@ -20,8 +20,10 @@ does. An entry that can break a caller opens with **Breaking:**.
     patent pool.
   - All 28 public files that were tried, of six bodies, give the samples that LibRaw
     gives.
-  - Damage that the decoder can tell gives `Malformed`, and no image. Most wrong
-    bits cannot be told, and change samples.
+  - Damage that the decoder can tell costs up to 74 rows for each of the data's
+    slices, which have 64 rows each. When the next slice cannot be found, it costs
+    all that follow. The lost rows are zero, and `RawDamage` counts them as missing.
+    Most wrong bits cannot be told, and change samples.
   - Data with a header that no measured file has gives `Unsupported`.
 
 ### Changed

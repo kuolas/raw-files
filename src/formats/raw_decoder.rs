@@ -50,7 +50,7 @@ mod bits;
 pub(super) mod dng_pieces;
 pub(super) mod gains;
 #[cfg(feature = "jpeg-xs")]
-mod high_efficiency;
+pub(crate) mod high_efficiency;
 pub(crate) mod lossless_jpeg;
 mod measured_levels;
 mod nikon_huffman;

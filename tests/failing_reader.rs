@@ -29,6 +29,7 @@ use support::arw::arw4_file;
 use support::built_raw::{RawFile, words};
 use support::cr3::{self, BoxBuilder};
 use support::dng::dng_file_in;
+use support::high_efficiency::{HighEfficiency, Precinct};
 use support::jpeg_files::{MAIN, Z9Mode, camera_jpeg_with_metadata, z9_jpeg};
 use support::lossless_jpeg::LosslessJpeg;
 use support::nef::z9_file_in;
@@ -229,7 +230,7 @@ fn nikon_raw_files() -> Vec<(&'static str, Vec<u8>)> {
         ..RawFile::nikon(Order::Little, (16, 8), vec![vec![0x55; 16 * 3 * 4]; 2])
     };
     let packed = Packed::Uncompressed12;
-    vec![
+    let mut files = vec![
         ("Nikon's compression", compressed.build()),
         ("Nikon's small raw", small.build()),
         ("packed samples", packed.file(&samples(), 16, 3).build()),
@@ -241,7 +242,24 @@ fn nikon_raw_files() -> Vec<(&'static str, Vec<u8>)> {
             "packed samples in two fields",
             in_two_fields(&samples(), 16, 3).build(),
         ),
-    ]
+    ];
+    // A build without the feature reads none of its data. Filler sets the precincts
+    // farther apart than a block, so each header is a read of its own, and so is that
+    // of the second slice.
+    if cfg!(feature = "jpeg-xs") {
+        let mut precinct = Precinct::new([1; 8]);
+        precinct.filler = BLOCK as usize + 1;
+        let high_efficiency = RawFile {
+            compression: Some(34713),
+            ..RawFile::nikon(
+                Order::Little,
+                (40, 72),
+                vec![HighEfficiency::new((40, 72), &precinct).write().bytes],
+            )
+        };
+        files.push(("High Efficiency", high_efficiency.build()));
+    }
+    files
 }
 
 fn sony_raw_files() -> Vec<(&'static str, Vec<u8>)> {

@@ -147,7 +147,7 @@ fn next_count(codes: &mut Part<'_>, truncation: u8, prediction: u8) -> Result<u8
         prediction - ones.div_ceil(2)
     };
     if count > LARGEST_COUNT {
-        return Err(codes.fault("a bitplane count of the raw data is over 15"));
+        return Err(codes.fault());
     }
     codes.skip(ones + 1);
     Ok(count as u8)
