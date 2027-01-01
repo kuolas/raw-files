@@ -32,8 +32,9 @@ its NEF and from a JPEG developed from it.
 [docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
 **Status: early.** raw-files decodes raw sensor data, and does not develop it
-into a picture. A few layouts are not decoded, such as Canon's CR3, Nikon's High
-Efficiency, Sony's ARW 6.0 and the lossy JPEG of some DNG files. Such a file
+into a picture. A few layouts are not decoded, such as Canon's CR3, Sony's ARW
+6.0 and the lossy JPEG of some DNG files. Nikon's High Efficiency is decoded
+[only when a build asks for it](#patents). A file whose raw data is not decoded
 still gives its previews and its metadata.
 The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
 

@@ -317,7 +317,7 @@ CI runs three workflows, in
 
   On Linux, the job then runs clippy, the tests and the three forms of
   `cargo doc` once more with `--features jpeg-xs`. Without that Cargo feature,
-  nothing compiles the reader of High Efficiency raw data or its tests.
+  nothing compiles the decoder of High Efficiency raw data or its tests.
 
   No other build compiles the fuzz code, so on Linux the
   job also checks that both parts of it compile, on stable Rust:

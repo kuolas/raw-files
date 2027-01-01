@@ -3,9 +3,13 @@
 //! Nikon's High Efficiency raw data, read by `CameraFile::read_raw_image` from
 //! small streams built in code ([`support::high_efficiency`]).
 //!
-//! No such data is decoded to samples yet. A sound stream is refused as
-//! `Unsupported`, and so is one of a kind that no file has. A stream that is broken,
-//! in its structure or its values, is `Malformed`, at the place where it is.
+//! A sound stream gives its samples, in whatever way its values are coded. One of
+//! a kind that no file has is refused as `Unsupported`. A stream that is broken is
+//! `Malformed`, at the place where it is.
+//!
+//! What the samples have to be comes from the formulas of the format notes, or from
+//! a script of my own that follows them and is no part of raw-files. The script
+//! gives every sample of the public files. The real files are in `tests/nef/raw.rs`.
 //!
 //! The decoder is compiled with the Cargo feature `jpeg-xs` alone, and so are these
 //! tests. What a build without it says is tested in `tests/raw_image.rs`.
@@ -14,14 +18,14 @@
 
 mod support;
 
-use raw_files::{CameraFile, ErrorKind};
+use raw_files::{CameraFile, ErrorKind, Limits, Mosaic, Options, RawImage};
 use support::built_raw::{RawFile, STRIPS_AT};
 use support::fixtures::{self, read_fixture};
 use support::high_efficiency::{
     BANDS, BANDS_OF_PACKETS, Coding, HighEfficiency, PACKETS, Packet, Precinct, Written,
     state_length,
 };
-use support::samples::refusals;
+use support::samples::{hash, refusals};
 use support::tiff_builder::ORDERS;
 
 /// The smallest size a stream is read for: two precincts.
@@ -41,6 +45,9 @@ const WIDE_FLAGS: [usize; BANDS] = [
     1, 1, 1, 2, 3, 5, 1, 1, 1, 2, 3, 5, 10, 1, 1, 1, 2, 3, 5, 5, 5, 5, 5, 5, 5,
 ];
 
+/// The sample of a place whose value before the last step is zero.
+const ZERO: u16 = 2734;
+
 /// The files of raw data of `size` stored as `strips`, one in each byte order. The
 /// strips start at [`STRIPS_AT`].
 fn files(size: (u16, u16), strips: &[Vec<u8>]) -> impl Iterator<Item = Vec<u8>> {
@@ -52,6 +59,35 @@ fn files(size: (u16, u16), strips: &[Vec<u8>]) -> impl Iterator<Item = Vec<u8>> 
         };
         file.build()
     })
+}
+
+/// The mosaic of an image of `size` stored as `strip`, which is the same whatever
+/// the byte order of the file.
+fn mosaic(size: (u16, u16), strip: Vec<u8>) -> Mosaic {
+    let [first, second] = files(size, &[strip])
+        .map(|bytes| {
+            let image = CameraFile::from_bytes(&bytes).unwrap().read_raw_image();
+            match image {
+                Ok(Some(RawImage::Mosaic(mosaic))) => mosaic,
+                other => panic!("no mosaic: {other:?}"),
+            }
+        })
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap();
+    assert_eq!(first, second);
+    assert_eq!(
+        (first.size().width, first.size().height),
+        (u32::from(size.0), u32::from(size.1))
+    );
+    assert_eq!(first.bit_depth(), 14);
+    assert_eq!(first.damage(), None);
+    first
+}
+
+/// The samples of `mosaic`.
+fn samples(mosaic: &Mosaic) -> &[u16] {
+    mosaic.samples().as_u16().unwrap()
 }
 
 /// The error of reading the raw data of an image of `size` stored as `strips`:
@@ -75,14 +111,10 @@ fn refused(size: (u16, u16), strip: Vec<u8>) -> (ErrorKind, String) {
     refused_strips(size, vec![strip])
 }
 
-/// Checks that `strip` is refused as sound data that is not decoded.
+/// Checks that `strip` is sound, and that every one of its indices is zero.
 fn assert_sound(size: (u16, u16), strip: Vec<u8>, what: &str) {
-    let text = refusals::text(refusals::HIGH_EFFICIENCY);
-    assert_eq!(
-        refused(size, strip),
-        (ErrorKind::Unsupported, text),
-        "{what}"
-    );
+    let mosaic = mosaic(size, strip);
+    assert!(samples(&mosaic).iter().all(|&s| s == ZERO), "{what}");
 }
 
 /// Checks that `strip` is malformed, with `message` at its byte `at`.
@@ -491,6 +523,145 @@ fn drawn(precinct: usize, packet: usize, place: usize, bits: i32) -> i32 {
     if drawn & 0x40 == 0 { size } else { -size }
 }
 
+#[test]
+fn every_way_of_coding_gives_the_same_samples() {
+    let as_in_the_files = Coding::new(4, 12);
+    let image = |coding: &dyn Fn(usize) -> Coding| {
+        let stream = HighEfficiency::of_indices(WIDE, coding, |precinct, packet, _, place| {
+            drawn(precinct, packet, place, 9)
+        });
+        mosaic(WIDE, stream.write().bytes)
+    };
+    let expected = image(&|_| as_in_the_files);
+    // As the script gives it.
+    assert_eq!(hash(samples(&expected)), 0x1256_690a_8eb2_5dff);
+
+    // Rust 1.95 fails on a closure that takes the other fields from
+    // `..as_in_the_files`, so each changes a copy.
+    let with_modes = |modes| {
+        let mut coding = as_in_the_files;
+        coding.modes = modes;
+        coding
+    };
+    let with_raw = |raw_modes| {
+        let mut coding = as_in_the_files;
+        coding.raw_modes = raw_modes;
+        coding
+    };
+    for mode in 0..=2 {
+        assert_eq!(image(&|_| with_modes([mode; BANDS])), expected, "{mode}");
+    }
+    // The bands of a packet in every mode, and another one in the next precinct.
+    let mixed =
+        image(&|precinct| with_modes(std::array::from_fn(|band| ((band + precinct) % 4) as u8)));
+    assert_eq!(mixed, expected, "mixed modes");
+    assert_eq!(image(&|_| with_raw([true; PACKETS])), expected, "raw mode");
+    // So a line is predicted from one in raw mode, and the other way around.
+    let some_raw = image(&|precinct| {
+        with_raw(std::array::from_fn(|packet| {
+            // The two packets of component 2 agree.
+            (packet % 4 + precinct) % 3 == 0
+        }))
+    });
+    assert_eq!(some_raw, expected, "raw mode in some packets");
+}
+
+#[test]
+fn every_quantization_gives_its_samples() {
+    // 32 precincts, one for each, in two slices.
+    let size = (WIDE.0, 128);
+    let coding = |precinct: usize| Coding::new(precinct as u8, (precinct * 7 % 25) as u8);
+    let image = |coding: &dyn Fn(usize) -> Coding| {
+        let stream = HighEfficiency::of_indices(size, coding, |precinct, packet, band, place| {
+            // A bitplane count is 15 at the most.
+            let bits = 15 - coding(precinct).truncation(band);
+            drawn(precinct, packet, place, bits.min(11))
+        });
+        mosaic(size, stream.write().bytes)
+    };
+    let expected = image(&coding);
+    // As the script gives it.
+    assert_eq!(hash(samples(&expected)), 0x8426_e166_ce12_6b5c);
+
+    // A line in raw mode can have counts under its truncation position. The line
+    // below it is then predicted from that position, where it is the larger.
+    let after_raw = image(&|precinct| Coding {
+        raw_modes: [precinct % 2 == 0; PACKETS],
+        ..coding(precinct)
+    });
+    assert_eq!(after_raw, expected, "after raw mode");
+    // The other way around in the slice: the quantization falls.
+    let falling = |raw: bool| {
+        image(&|precinct| Coding {
+            raw_modes: [raw && precinct % 2 == 0; PACKETS],
+            ..coding(31 - precinct)
+        })
+    };
+    assert_eq!(falling(true), falling(false), "where it falls");
+}
+
+#[test]
+fn filler_after_a_part_is_passed_over() {
+    let stream = |filler: [usize; 3], with| {
+        let coding = Coding::new(3, 9);
+        let mut stream = HighEfficiency::of_indices(
+            WIDE,
+            |_| coding,
+            |precinct, packet, _, place| drawn(precinct, packet, place, 7),
+        );
+        for packet in stream.precincts.iter_mut().flat_map(|p| &mut p.packets) {
+            let [counts, data, signs] = filler;
+            packet.counts.resize(packet.counts.len() + counts, with);
+            packet.data.resize(packet.data.len() + data, with);
+            packet.signs.resize(packet.signs.len() + signs, with);
+        }
+        mosaic(WIDE, stream.write().bytes)
+    };
+    let expected = stream([0; 3], 0);
+    for filler in [[1, 0, 0], [0, 1, 0], [0, 0, 1], [9, 20, 30]] {
+        for with in [0, 0xFF] {
+            assert_eq!(stream(filler, with), expected, "{filler:?}, {with}");
+        }
+    }
+}
+
+#[test]
+fn a_flat_component_gives_each_color_its_share() {
+    // A value in the lowest band of one component alone, by its packet. Each color
+    // is 16 times as much, times its share in the table of the notes: of red, the
+    // green of the even rows, that of the odd rows, and blue. The samples are those
+    // of the last step's formula, worked out by hand.
+    for (packets, value, [red, second, first, blue]) in [
+        // 10000 in each, and -20000.
+        (&[0][..], 625, [5458; 4]),
+        (&[0], -1250, [962; 4]),
+        // 15000, and -5000 in the others.
+        (&[1], 1250, [7295, 1847, 1847, 1847]),
+        // -5000 and 5000.
+        (&[2, 6], 625, [ZERO, 1847, 3938, ZERO]),
+        (&[3], 1250, [1847, 1847, 1847, 7295]),
+    ] {
+        let stream = HighEfficiency::of_indices(
+            WIDE,
+            |_| Coding::new(0, 0),
+            |_, packet, band, _| {
+                let is_lowest = [0, 6, 12, 13].contains(&band);
+                if is_lowest && packets.contains(&packet) {
+                    value
+                } else {
+                    0
+                }
+            },
+        );
+        let mosaic = mosaic(WIDE, stream.write().bytes);
+        for (at, &sample) in samples(&mosaic).iter().enumerate() {
+            let (row, column) = (at / usize::from(WIDE.0), at % usize::from(WIDE.0));
+            let expected = [[red, second], [first, blue]][row % 2][column % 2];
+            assert_eq!(sample, expected, "{packets:?}, {value}: {row}, {column}");
+        }
+    }
+}
+
 /// The small size with indices that are not zero, in the way of coding of the files.
 fn small_drawn() -> HighEfficiency {
     HighEfficiency::of_indices(
@@ -561,20 +732,30 @@ fn a_bitplane_count_over_15_is_malformed_at_its_code() {
 }
 
 #[test]
-fn every_way_of_coding_is_read_to_its_end() {
-    let files = Coding::new(4, 12);
-    let assert_read = |coding: Coding, what: &str| {
-        let stream = HighEfficiency::of_indices(
-            WIDE,
-            |_| coding,
-            |precinct, packet, _, place| drawn(precinct, packet, place, 9),
-        );
-        assert_sound(WIDE, stream.write().bytes, what);
+fn the_samples_are_held_to_the_cap_on_a_raw_image() {
+    let strip = HighEfficiency::new(WIDE, &Precinct::new(wide_flags(|_| true))).write();
+    let bytes = files(WIDE, &[strip.bytes]).next().unwrap();
+    let read = |cap| {
+        let limits = Limits::default().with_max_raw_image_bytes(cap);
+        let file = Options::new().with_limits(limits).from_bytes(&bytes);
+        file.unwrap().read_raw_image()
     };
-    for mode in 0..=3 {
-        let modes = [mode; BANDS];
-        assert_read(Coding { modes, ..files }, &format!("mode {mode}"));
-    }
-    let raw_modes = [true; PACKETS];
-    assert_read(Coding { raw_modes, ..files }, "raw mode");
+    let needed = u64::from(WIDE.0) * u64::from(WIDE.1) * 2;
+    assert!(read(needed).is_ok());
+    let error = read(needed - 1).expect_err("no image");
+    assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{error}");
+}
+
+#[test]
+fn a_strip_too_short_for_any_image_of_its_size_is_malformed() {
+    // A precinct has 68 bytes at the least. This size has 16,382 of them, and would
+    // take more memory than the cap allows.
+    let size = (65_528, 65_528);
+    let strip = HighEfficiency {
+        size,
+        precincts: vec![Precinct::new(SMALL_FLAGS)],
+    };
+    let (kind, text) = refused(size, strip.write().bytes);
+    assert_eq!(kind, ErrorKind::Malformed, "{text}");
+    assert!(text.starts_with(ENDS_EARLY), "{text}");
 }

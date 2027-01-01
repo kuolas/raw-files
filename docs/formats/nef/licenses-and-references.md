@@ -239,14 +239,14 @@ comes from three sources, each used in one way:
   never taken apart.
 
 No fact of that page comes from another decoder's code or documentation. LibRaw
-decodes these files too, and was not run for it. What
+decodes these files too. It was run only to compare, once raw-files' decoder was
+written. Its source was not read. What
 [raw-data.md](raw-data.md#he-and-he) says of other decoders, and of how they
 tell these files, still cites their source.
 
-**What raw-files does.** It refuses the raw data of these files with a clear
-unsupported error; see [security.md](security.md). A decoder of its own is
-decided on, and is [next](../../ROADMAP.md#releases). It is behind a Cargo
-feature that is off unless a build turns it on
+**What raw-files does.** It decodes these files with a decoder of its own. That is
+behind a Cargo feature, which is off unless a build turns it on. Without it, the raw
+data is refused with a clear unsupported error
 ([ADR029](../../architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
 
 **Patents.** JPEG XS has a royalty-bearing patent pool. [29] **[S]** A decoder

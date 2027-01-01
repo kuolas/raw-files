@@ -322,6 +322,8 @@ their files are measured. It decodes these layouts:
 - Sony's lossless compressed raw at its full size;
 - the lossless raw of Sony's first DSLRs, the DSLR-A100 and the DSLR-A200 to
   A390;
+- Nikon's High Efficiency and High Efficiency\*, in a build with the Cargo
+  feature `jpeg-xs`;
 - samples of 14 bits in 16-bit words: the uncompressed raw of many Nikon
   DSLRs and Sony bodies, and the DSC-R1's SR2;
 - packed samples of 12 and 14 bits: the other uncompressed raw of Nikon's
@@ -343,7 +345,6 @@ hold, and raw-files does none.
 
 It does not decode these:
 
-- Nikon's High Efficiency;
 - Sony's ARW 6.0;
 - the encrypted raw of SRF files, and the four samples a pixel of ARQ files;
 - the RGB pixels of a film scanner's NEF;
@@ -476,7 +477,7 @@ release's changes.
   MakerNote, in JPEG, TIFF and DNG files too
   ([#420](https://github.com/kuolas/raw-files/issues/420)).
 - **Next**: the raw data of Nikon's High Efficiency files
-  ([#461](https://github.com/kuolas/raw-files/issues/461)). The decoder is
+  ([#461](https://github.com/kuolas/raw-files/issues/461)). The decoder is there,
   behind a Cargo feature, `jpeg-xs`, which is off unless a build turns it on
   ([ADR029](architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
   After it come the other

@@ -14,7 +14,7 @@ use crate::error::Error;
 pub(super) const PRECINCT_HEADER: usize = 12;
 
 /// How many bytes the header of a packet takes.
-const PACKET_HEADER: usize = 7;
+pub(super) const PACKET_HEADER: usize = 7;
 
 /// The bands of each packet of a precinct. A packet holds one line of one
 /// component: first the line 0 of each, then the line 1.

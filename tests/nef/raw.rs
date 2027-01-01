@@ -3,17 +3,18 @@
 //! What reading the raw data of each downloaded NEF sample must give.
 //! `every_nikon_samples_raw_data_reads_or_is_refused` checks them.
 
-use crate::support::samples::refusals::HIGH_EFFICIENCY;
 use crate::support::samples::{Measured, Raw, SampleMosaic, SampleRaw, SampleYCbCr};
 
 /// The raw data of every Nikon sample, in the order of `tests/samples.tsv`:
 /// the image it decodes to, or the layout it is refused as. The hash of
 /// each image was taken once every sample had been compared, by hand, with
-/// what LibRaw 0.22.3's `unprocessed_raw` writes for the file. LibRaw does not
-/// write YCbCr as stored, so the two small raws were compared with a script of my
-/// own, written from the format notes apart from raw-files. The levels and
-/// the gains were worked out by a script, apart from raw-files, from the
-/// numbers in each file's MakerNote. The measured levels are those of
+/// what LibRaw 0.22.3's `unprocessed_raw` writes for the file. LibRaw reads High
+/// Efficiency files since its 202611 snapshot, so those were compared with its
+/// development version of 2026-12-31 (commit 237a617d). LibRaw does not write
+/// YCbCr as stored, so the two small raws were compared with a script of my own,
+/// written from the format notes apart from raw-files. The levels and the gains
+/// were worked out by a script, apart from raw-files, from the numbers in each
+/// file's MakerNote. The measured levels are those of
 /// `docs/formats/measured-levels.md`.
 pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 5146
@@ -41,12 +42,40 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 5147
     SampleRaw {
         file: "nikon-z9-he-star.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (8280, 5520),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([12, 8, 8256, 5504]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([1.7050781, 1.0, 1.546875]),
+            hash: 0xfa90_c9e0_30b1_7cbf,
+            damage: None,
+        }),
     },
     // raw.pixls.us 5148
     SampleRaw {
         file: "nikon-z9-he.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (8280, 5520),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([12, 8, 8256, 5504]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([1.7050781, 1.0, 1.5449219]),
+            hash: 0x8bf2_22f5_3a5c_024c,
+            damage: None,
+        }),
     },
     // raw.pixls.us 5364
     SampleRaw {
@@ -277,22 +306,78 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 6887
     SampleRaw {
         file: "nikon-zf-14bit.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (6064, 4040),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 4, 6048, 4032]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([1.8320312, 1.0, 1.2617188]),
+            hash: 0x2dca_d6ff_cdea_95c6,
+            damage: None,
+        }),
     },
     // raw.pixls.us 7810
     SampleRaw {
         file: "nikon-z6iii-14bit-3x2.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (4000, 2672),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 8, 3984, 2656]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([1.8964844, 1.0, 1.5898438]),
+            hash: 0x8fc5_ff80_c46d_7eb4,
+            damage: None,
+        }),
     },
     // raw.pixls.us 7809
     SampleRaw {
         file: "nikon-z6iii-14bit-16x9.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (6064, 3416),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 8, 6048, 3400]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([1.8710938, 1.0, 1.6054688]),
+            hash: 0x5f0e_2164_f184_2302,
+            damage: None,
+        }),
     },
     // raw.pixls.us 7808
     SampleRaw {
         file: "nikon-z6iii-14bit-1x1.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (4048, 4040),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 4, 4032, 4032]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([1.8808594, 1.0, 1.5976562]),
+            hash: 0x3fd8_a916_7014_5653,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2238
     SampleRaw {
@@ -425,32 +510,116 @@ pub(crate) const RAW: &[SampleRaw] = &[
     // raw.pixls.us 7735
     SampleRaw {
         file: "nikon-z5ii-14bit-1x1.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (4048, 4040),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 4, 4032, 4032]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([1.6601562, 1.0, 1.4199219]),
+            hash: 0x1f6c_b0af_5859_98c0,
+            damage: None,
+        }),
     },
     // raw.pixls.us 7736
     SampleRaw {
         file: "nikon-z5ii-14bit-16x9.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (6064, 3416),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 8, 6048, 3400]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([1.6191406, 1.0, 1.4277344]),
+            hash: 0xae3c_1c11_e8c2_19f5,
+            damage: None,
+        }),
     },
     // raw.pixls.us 7767
     SampleRaw {
         file: "nikon-z50ii-14bit-1x1.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (3728, 3728),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 8, 3712, 3712]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([2.1367188, 1.0, 1.2597656]),
+            hash: 0x17b4_4669_79e5_7a79,
+            damage: None,
+        }),
     },
     // raw.pixls.us 7770
     SampleRaw {
         file: "nikon-z50ii-14bit-16x9.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (5600, 3144),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([16, 8, 5568, 3128]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([2.1972656, 1.0, 1.2324219]),
+            hash: 0xd341_652e_3c8b_ba4d,
+            damage: None,
+        }),
     },
     // raw.pixls.us 7812
     SampleRaw {
         file: "nikon-z6iii-14bit-1x1-he-star.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (4048, 4040),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 4, 4032, 4032]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([1.9003906, 1.0, 1.6367188]),
+            hash: 0xa4ee_bcac_44af_3d1e,
+            damage: None,
+        }),
     },
     // raw.pixls.us 7813
     SampleRaw {
         file: "nikon-z6iii-14bit-16x9-he-star.nef",
-        raw: Raw::Unsupported(HIGH_EFFICIENCY),
+        raw: Raw::HighEfficiency(SampleMosaic {
+            size: (6064, 3416),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([8, 8, 6048, 3400]),
+            black_levels: Some((
+                [1008.0, 1008.0, 1008.0, 1008.0],
+                [1008.0, 1008.0, 1008.0, 1008.0],
+            )),
+            white_level: None,
+            measured: None,
+            gains: Some([1.8828125, 1.0, 1.6582031]),
+            hash: 0x0ffa_2544_dafa_9237,
+            damage: None,
+        }),
     },
     // raw.pixls.us 2218
     SampleRaw {

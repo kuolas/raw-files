@@ -515,7 +515,7 @@ The last two document the private items too:
 - The seventh leaves it off. It fails on a link from the normal docs to
   an item that only the tests build, which the sixth resolves.
 
-None of the seven compiles the reader of High Efficiency raw data. It is behind
+None of the seven compiles the decoder of High Efficiency raw data. It is behind
 the Cargo feature `jpeg-xs`, which is off by default
 ([ADR029](docs/architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
 So run five of them once more with the feature, as CI does on Linux:

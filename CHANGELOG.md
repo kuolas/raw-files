@@ -12,12 +12,17 @@ does. An entry that can break a caller opens with **Breaking:**.
 
 ### Added
 
-- The Cargo feature `jpeg-xs`, for the raw data of Nikon's High Efficiency files,
-  which is a form of JPEG XS
-  ([#461](https://github.com/kuolas/raw-files/issues/461)). It is off by default,
-  since JPEG XS has a patent pool. Nothing is decoded yet. With the feature,
-  `CameraFile::read_raw_image` gives `Malformed` for data whose lengths do not hold
-  together, and `Unsupported` for any other.
+- The Cargo feature `jpeg-xs`, which decodes the raw data of Nikon's High Efficiency
+  and High Efficiency\* files
+  ([#461](https://github.com/kuolas/raw-files/issues/461)).
+  `CameraFile::read_raw_image` then gives their `Mosaic`, of 14 bits.
+  - The feature is off by default, since the data is a form of JPEG XS, which has a
+    patent pool.
+  - All 28 public files that were tried, of six bodies, give the samples that LibRaw
+    gives.
+  - Damage that the decoder can tell gives `Malformed`, and no image. Most wrong
+    bits cannot be told, and change samples.
+  - Data with a header that no measured file has gives `Unsupported`.
 
 ### Changed
 
