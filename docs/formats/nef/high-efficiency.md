@@ -824,7 +824,8 @@ source was not read. **[S]**
 |---|---|
 | The 28 public ones | every sample equal ([their hashes](test-data.md#25-the-high-efficiency-files)) |
 | Two of the ZR | every sample equal ([their hashes](test-data.md#two-files-of-the-zr)) |
-| 24 of my own Z 9, of four sizes | every sample equal |
+| 14,173 of my own Z 9, all HE\*: 13,797 of 8280 × 5520 and 376 of 5408 × 3608 | every sample equal |
+| 24 of my own Z 9, of four sizes, read before those | every sample equal |
 | 11 streams that I wrote | every sample equal |
 | 12 more, with filler in one packet | every sample equal |
 | 12 more, with filler in every packet | LibRaw refuses them |

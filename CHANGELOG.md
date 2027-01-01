@@ -18,8 +18,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   `CameraFile::read_raw_image` then gives their `Mosaic`, of 14 bits.
   - The feature is off by default, since the data is a form of JPEG XS, which has a
     patent pool.
-  - All 28 public files that were tried, of six bodies, give the samples that LibRaw
-    gives.
+  - All 30 public files that were tried, of seven bodies, give the samples that LibRaw
+    gives. So do 14,173 files of my own Z 9.
   - Damage that the decoder can tell costs up to 74 rows for each of the data's
     slices, which have 64 rows each. When the next slice cannot be found, it costs
     all that follow. The lost rows are zero, and `RawDamage` counts them as missing.
