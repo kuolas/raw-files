@@ -222,8 +222,8 @@ with no Cargo feature.
 We rejected:
 
 - **An opt-in Cargo feature**, as HE has. The lens's name on most Nikon
-  DSLRs would need it, and HE's feature rests on a patent pool with
-  published terms. No patent was found on either cipher.
+  DSLRs would need it, and HE's feature is there because JPEG XS has a
+  patent pool. No patent was found on either cipher.
 - **Sony's blocks only.** It undoes
   [ADR016](adr016-full-metadata-before-raw-data.md)'s goal, and Nikon's
   lens identity is in its encrypted LensData.

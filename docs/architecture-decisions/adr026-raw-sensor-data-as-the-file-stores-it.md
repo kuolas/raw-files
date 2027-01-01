@@ -7,9 +7,9 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 18, 2026-12-29
+- Revision: 19, 2026-12-31
 - Issue: #364; linear raw, several frames, the active area and opcode
-  lists, for DNG #395; the raw data of a CR3 #420
+  lists, for DNG #395; the raw data of a CR3 #420; High Efficiency #461
 
 ## Context
 
@@ -375,6 +375,10 @@ them**: their size, pattern, levels, crop and white balance.
     that cannot be decoded is left at zero and counted.
   - `damage` gives both counts and where the damage starts. It is
     `None` when decoding met none.
+  - A limit that is a step of decoding is no damage, and is not counted. The last
+    step of High Efficiency holds each value to a range, and sound files go past
+    both of its ends
+    ([the notes](../formats/nef/high-efficiency.md#11-the-last-step)).
   - A wrong value inside the range is not counted, since nothing tells it
     from a sound one. We know of no checksum in a NEF or an ARW. A DNG can
     record one, and raw-files does not check it
@@ -383,17 +387,22 @@ them**: their size, pattern, levels, crop and white balance.
 - **Memory is bounded.** `Limits::max_raw_image_bytes` bounds the bytes
   of the decoded samples, 512 MiB by default. A larger image is refused
   with `LimitExceeded`. Compressed data is read in pieces, so it needs no
-  cap. A balanced mosaic takes twice the bytes of its mosaic, and the
+  cap. Nor do the values a decoder works on beside the samples, if the width of
+  the image bounds them. For High Efficiency these are the coefficients of one
+  slice, which is 64 rows, and of the few rows that the next one shares with it.
+  A balanced mosaic takes twice the bytes of its mosaic, and the
   same cap bounds its samples, counted on their own. `Mosaic::balanced`
   takes the `Limits` as an argument. It reads no file, so above the cap it
   gives a `ValueError`, as for any argument it refuses.
 - **What is refused.** A raw layout raw-files does not decode gives an
   error of kind `Unsupported`, and the file's previews and metadata
   still read. These are refused:
-  - Nikon's High Efficiency and High Efficiency\*, and ARW 6.0, whose
-    decoding raises legal questions
-    ([NEF](../formats/nef/licenses-and-references.md#43-he-and-he),
-    [ARW](../formats/arw/open-questions.md#1-decisions-for-the-maintainers));
+  - Nikon's High Efficiency and High Efficiency\*, in a build without the Cargo
+    feature `jpeg-xs`. With it, those whose header is not the one of the files, or
+    whose size is of a kind that no file shows
+    ([ADR029](adr029-high-efficiency-by-our-own-decoder.md));
+  - ARW 6.0, whose decoding raises legal questions
+    ([ARW](../formats/arw/open-questions.md#1-decisions-for-the-maintainers));
   - CRX, the compression of a CR3's raw data, lossless or lossy, whose decoding
     needs a decision on its sources first. The error names it;
   - ARQ and a film scanner's NEF, whose samples a `LinearRaw` can hold,
@@ -588,8 +597,9 @@ Rejected:
 - **Development**: the demosaic algorithm, highlights, the color model
   and the white it balances with, which are
   [ADR010](adr010-decoding-ends-at-a-linear-image.md)'s subject.
-- **High Efficiency and ARW 6.0.** Each needs a decision of its own on
-  its legal questions first.
+- **How High Efficiency is decoded, and from which sources.** That is
+  [ADR029](adr029-high-efficiency-by-our-own-decoder.md)'s decision.
+- **ARW 6.0.** It needs a decision of its own on its legal questions first.
 - **How CRX is decoded, and from which sources.** What is known of it was
   published by people who studied the files, not by Canon.
 - **The second image of a Dual Pixel RAW file.** Whether it is an image of its own

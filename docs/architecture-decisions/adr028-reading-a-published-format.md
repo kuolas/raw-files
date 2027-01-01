@@ -8,8 +8,9 @@
   [ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md), raw sensor
   data as the file stores it
 - Date: 2026-12-24
-- Revision: 2, 2026-12-29
-- Issue: #395; a format published in part, CR3 #420
+- Revision: 3, 2026-12-31
+- Issue: #395; a format published in part, CR3 #420; files that leave their
+  standard, High Efficiency #461
 
 ## Context
 
@@ -57,6 +58,13 @@ which a size of 0 means
 ([CR3 notes](../formats/cr3/container-and-previews.md#2-how-a-box-is-read)). Nor
 does any use the 32-bit form of a table of offsets.
 
+**Files can also leave a standard that they are built on.** Nikon's High
+Efficiency raw data is a form of JPEG XS, which ISO/IEC 21122-1 defines. Its
+header, the order of its data and its last step are not the standard's. Its
+entropy coding is, but for two rules
+([the list](../formats/nef/high-efficiency.md#4-where-the-files-leave-the-standard)).
+Nikon publishes nothing about the difference.
+
 ## Decision
 
 We will read such a format **by its specification, and by the file where
@@ -91,6 +99,16 @@ the two disagree**.
     standard says.
   - raw-files reads no other part of the standard for a CR3, such as movie
     fragments.
+- **Files that leave their standard are read by it only where they follow it.**
+  - Where they leave it, the files and measurements say how they are read.
+  - A part that they follow is read whole, with the forms of it that no file
+    shows, as for a published format.
+  - The header that departs is accepted as the files have it. The standard does not
+    say what it would mean with other bytes, and no file has them. So any other
+    header is refused by name.
+
+  For High Efficiency,
+  [ADR029](adr029-high-efficiency-by-our-own-decoder.md) says which part is which.
 - **A default of the specification is a level to develop with, not a
   recorded one.** A DNG with no BlackLevel has the black level 0. One with no
   WhiteLevel has the largest number its bits hold. The getters of the
@@ -140,7 +158,8 @@ Rejected:
 - **Which kinds of data are decoded.** That is
   [ADR026](adr026-raw-sensor-data-as-the-file-stores-it.md)'s decision.
 - **Formats, and parts of them, that their makers do not publish.** NEF, ARW and
-  Canon's part of a CR3 are read by the files, as
+  Canon's part of a CR3 are read by the files, but for the JPEG XS in a High
+  Efficiency NEF, as
   [ADR013](adr013-clean-room-and-third-party-code.md) and
   [ADR011](adr011-metadata-from-standard-tags.md) say.
 - **RawImageDigest**, the older checksum. The specification describes it in
