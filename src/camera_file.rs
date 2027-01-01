@@ -699,7 +699,9 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - Nikon's compressed raw data, lossless and lossy, of 12 and 14 bits.
     ///   Nikon's DSLRs, Nikon 1 and Z bodies and the Coolpix A write it, some
     ///   of them as medium and small raws too. High Efficiency is another
-    ///   layout, which is not decoded.
+    ///   layout, which is not decoded. Without the
+    ///   [Cargo feature](crate#the-cargo-feature) `jpeg-xs`, the error names
+    ///   the feature.
     /// - Sony's lossy compressed raw data, which the cameras' menus call
     ///   Compressed. Most Sony bodies from the DSLR-A700 on write it. Its
     ///   samples take 15 bits, or 14 on the NEX-3 and NEX-5. ARW 6.0 is
@@ -821,7 +823,7 @@ impl<R: Read + Seek> CameraFile<R> {
     /// # Errors
     ///
     /// - [`Unsupported`](crate::ErrorKind::Unsupported) if the raw data is
-    ///   stored in a way this version does not decode. The error's text
+    ///   stored in a way this build does not decode. The error's text
     ///   names the way. That of a DNG that takes a reader of a newer version of
     ///   its specification names the version. A CR3 always gives this error, also
     ///   when a cap or damage leaves it without a raw size.

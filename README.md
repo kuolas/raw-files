@@ -238,6 +238,25 @@ by Nikon, Sony, Canon, Hasselblad or any other camera maker. The formats it
 reads are described from public sources and public sample files, as the
 format notes record.
 
+## Patents
+
+I give raw-files away free of charge, under the GPL. The GPL covers the
+rights of the people who wrote it. It cannot cover patents that others
+hold.
+
+One format is known to raise the question. Nikon's High Efficiency raw
+data is a form of JPEG XS, a standard with a patent pool that charges
+license fees. Whether that concerns you depends on where you live and on
+what you do with the software. A commercial product has more reason to
+ask.
+
+So the decoder for it is off by default. The Cargo feature `jpeg-xs`
+turns it on. Without it, raw-files still reads the previews and metadata
+of these files.
+
+[docs/PATENTS.md](https://github.com/kuolas/raw-files/blob/master/docs/PATENTS.md)
+says what is known. None of this is legal advice.
+
 ## License
 
 Copyright (C) 2026 Alvaro Kuolas and the raw-files contributors.

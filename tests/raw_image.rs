@@ -30,6 +30,7 @@ use support::built_raw::{
     STRIP_BYTE_COUNTS, STRIP_OFFSETS, TILE_OFFSETS, words,
 };
 use support::raw_dng::{Cut, RawDng};
+use support::samples::refusals;
 use support::tiff_builder::{IfdId, ORDERS, Order, RawValue, TiffBuilder};
 
 /// What reading the raw data of the file `bytes` gives, which must open.
@@ -49,10 +50,7 @@ fn refused(bytes: &[u8]) -> (ErrorKind, String, Option<u64>) {
 fn assert_unsupported(bytes: &[u8], name: &str) {
     let (kind, text, offset) = refused(bytes);
     assert_eq!((kind, offset), (ErrorKind::Unsupported, None), "{text}");
-    assert_eq!(
-        text,
-        format!("the raw data is {name}, which this version does not decode")
-    );
+    assert_eq!(text, refusals::text(name));
 }
 
 /// A file of `made_by`, whose one strip is `len` zero bytes for a grid of
@@ -280,7 +278,7 @@ fn high_efficiency_is_refused_whatever_its_tags_say() {
                 .short(raw, COMPRESSION, &[compression])
                 .short(raw, PHOTOMETRIC_INTERPRETATION, &[photometric]);
         });
-        assert_unsupported(&bytes, "compressed as High Efficiency");
+        assert_unsupported(&bytes, refusals::HIGH_EFFICIENCY);
     }
 }
 
