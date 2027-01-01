@@ -16,6 +16,10 @@
 # only then are the trees built here the trees GitHub's rebase-merge lands.
 # A commit that changes only docs is built and tested too: tests read some of
 # the pages, and a list of which ones would go out of date.
+#
+# It builds without the Cargo feature `jpeg-xs`. For a series that changes what
+# the feature adds, run `cargo test --workspace --features jpeg-xs` on each
+# commit too.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

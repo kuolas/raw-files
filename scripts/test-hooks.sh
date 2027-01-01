@@ -236,7 +236,7 @@ if command -v cargo > /dev/null 2>&1 && cargo fmt --version > /dev/null 2>&1 &&
 	git init -q --bare "$W/remote.git"
 	git -C "$P" config core.hooksPath "$SRC/.githooks"
 	git -C "$P" remote add origin "$W/remote.git"
-	printf '[package]\nname = "hooktest"\nversion = "0.1.0"\nedition = "2024"\n' > "$P/Cargo.toml"
+	printf '[package]\nname = "hooktest"\nversion = "0.1.0"\nedition = "2024"\n[features]\njpeg-xs = []\n' > "$P/Cargo.toml"
 	printf '/target\n' > "$P/.gitignore"
 	mkdir "$P/src"
 	formatted='pub fn one() -> u32 {\n    1\n}\n'
@@ -302,6 +302,14 @@ if command -v cargo > /dev/null 2>&1 && cargo fmt --version > /dev/null 2>&1 &&
 			grep -q "^pre-push: \`cargo fmt --all --check\` fails on [0-9a-f]* Add bad\\.$" <<< "$out"
 	}
 	check "a push of two refs checks the commits of both" two_refs_refused
+	git -C "$P" switch -q wip/topic
+
+	# What only the build with the feature compiles.
+	git -C "$P" switch -q -c wip/feature
+	printf '#[cfg(feature = "jpeg-xs")]\npub fn five() -> u32 {\n    return 5;\n}\n' >> "$P/src/lib.rs"
+	git -C "$P" commit -q --no-verify -am 'Add five'
+	check "a commit clippy warns on with the feature alone is refused" \
+		push_refused wip/feature 'cargo clippy --workspace --all-targets --features jpeg-xs -- -D warnings'
 	git -C "$P" switch -q wip/topic
 
 	# A needless return is clippy's own lint, not the compiler's, so these

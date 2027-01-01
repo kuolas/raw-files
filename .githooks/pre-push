@@ -128,6 +128,9 @@ for c in $commits; do
 	(cd "$wt" && cargo fmt --all --check) || refuse "cargo fmt --all --check" "$c"
 	(cd "$wt" && cargo clippy --workspace --all-targets --quiet -- -D warnings) ||
 		refuse "cargo clippy --workspace --all-targets -- -D warnings" "$c"
+	# What the Cargo feature adds is not in the build above.
+	(cd "$wt" && cargo clippy --workspace --all-targets --features jpeg-xs --quiet -- -D warnings) ||
+		refuse "cargo clippy --workspace --all-targets --features jpeg-xs -- -D warnings" "$c"
 done
 
 echo "pre-push: ok"

@@ -21,6 +21,10 @@ RUSTDOCFLAGS="--cfg test -D warnings" cargo doc --workspace --no-deps --document
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 ```
 
+Then clippy, the tests and the three forms of `cargo doc` once more with
+`--features jpeg-xs`: the commands above do not compile the High Efficiency
+decoder (ADR029).
+
 ## Reminders
 
 - Everything the project writes follows CONTRIBUTING.md §Writing, which

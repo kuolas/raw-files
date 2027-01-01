@@ -133,7 +133,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Swatinem/rust-cache v2 declares `using: "node24"` (checked 2026-10-09).
@@ -216,6 +216,32 @@ jobs:
       - run: cargo doc --workspace --no-deps --document-private-items
         env:
           RUSTDOCFLAGS: -D warnings
+      # The same checks with the one Cargo feature, `jpeg-xs`, which is off by
+      # default: nothing above compiles what it adds (ADR029). That code is the
+      # same on every OS, so Linux is enough. The tests read the sample files
+      # here too. They are built with a little optimization, since the first run
+      # takes most of the job's time and a second would take as long. Overflow
+      # checks and debug assertions stay on.
+      - if: matrix.os == 'ubuntu-latest'
+        run: cargo clippy --workspace --all-targets --features jpeg-xs -- -D warnings
+      - if: matrix.os == 'ubuntu-latest'
+        run: cargo test --workspace --features jpeg-xs
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: 1
+          RAW_FILES_SAMPLES: ${{ runner.temp }}/raw-samples
+          RAW_FILES_REQUIRE_SAMPLES: ${{ steps.samples.outputs.complete }}
+      - if: matrix.os == 'ubuntu-latest'
+        run: cargo doc --workspace --no-deps --features jpeg-xs
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - if: matrix.os == 'ubuntu-latest'
+        run: cargo doc --workspace --no-deps --document-private-items --features jpeg-xs
+        env:
+          RUSTDOCFLAGS: --cfg test -D warnings
+      - if: matrix.os == 'ubuntu-latest'
+        run: cargo doc --workspace --no-deps --document-private-items --features jpeg-xs
+        env:
+          RUSTDOCFLAGS: -D warnings
       # The fuzz entry points compile only with `--cfg fuzzing`, and the fuzz
       # crate is its own workspace, so none of the steps above compiles
       # them. Building them needs no nightly, only running them does; once
@@ -254,6 +280,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --workspace --all-targets
       - run: cargo test --workspace
+      - run: cargo build --workspace --all-targets --features jpeg-xs
 
   semver:
     name: cargo (semver)
@@ -274,9 +301,9 @@ jobs:
       # There is no toolchain or rust-cache step: the action installs the
       # latest stable Rust itself, since the newest rustdoc has the fewest
       # false positives, and keeps the baseline's rustdoc in the Actions
-      # cache. It takes no inputs: the defaults are right for one package
-      # with no features, and the baseline moves by itself to each version
-      # as it is published.
+      # cache. It takes no inputs: the defaults are right for one package.
+      # They turn its one feature on, which changes nothing of the API, and the
+      # baseline moves by itself to each version as it is published.
       # obi1kenobi/cargo-semver-checks-action v2 declares `using: 'node24'`
       # (checked 2026-10-15).
       - uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9

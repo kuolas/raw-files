@@ -223,7 +223,9 @@ gh pr merge --rebase --delete-branch
 `scripts/check-series.sh` builds and tests each commit of the branch in a
 throwaway worktree, so your checkout is untouched. It refuses a branch that is
 not on top of the base or that contains a merge commit. `--quick` builds
-without testing. For a fork, pass the base explicitly:
+without testing. It builds without the Cargo feature `jpeg-xs`, so for a series
+that changes what the feature adds, run the tests with it on each commit too.
+For a fork, pass the base explicitly:
 `scripts/check-series.sh upstream/master`. If `master` moves before the merge,
 rebase and run it again.
 
@@ -359,9 +361,9 @@ Before a release, go through four things.
    [Code style and checks](#code-style-and-checks) say. It says what the
    release changes and how many entries are marked `**Breaking:**`, and
    links to the API docs of that version.
-4. **The checks on macOS.** CI has no macOS job. On a Mac, run the seven
-   commands of [Code style and checks](#code-style-and-checks) on the commit
-   to be released, with the sample files
+4. **The checks on macOS.** CI has no macOS job. On a Mac, run the
+   commands of [Code style and checks](#code-style-and-checks), those with the
+   Cargo feature too, on the commit to be released, with the sample files
    ([The sample files](docs/TESTING.md#the-sample-files)).
 
 ## Writing
@@ -512,6 +514,19 @@ The last two document the private items too:
   build never sees.
 - The seventh leaves it off. It fails on a link from the normal docs to
   an item that only the tests build, which the sixth resolves.
+
+None of the seven compiles the reader of High Efficiency raw data. It is behind
+the Cargo feature `jpeg-xs`, which is off by default
+([ADR029](docs/architecture-decisions/adr029-high-efficiency-by-our-own-decoder.md)).
+So run five of them once more with the feature, as CI does on Linux:
+
+```sh
+cargo clippy --workspace --all-targets --features jpeg-xs -- -D warnings
+cargo test --workspace --features jpeg-xs
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --features jpeg-xs
+RUSTDOCFLAGS="--cfg test -D warnings" cargo doc --workspace --no-deps --document-private-items --features jpeg-xs
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --features jpeg-xs
+```
 
 Some tests read real sample files, which are too large to commit. When
 the files are absent, those tests print a note and pass, so the suite
@@ -687,6 +702,7 @@ error instead.
 - `pre-push` refuses a direct push to `master` or a push containing a merge
   commit. Then it runs `cargo fmt --check` and `cargo clippy` on each commit
   the push adds, as it was committed: a fix left uncommitted does not count.
+  Clippy runs twice, without the Cargo feature `jpeg-xs` and with it.
 
 To skip them once, set `SKIP_HOOKS=1` (for example `SKIP_HOOKS=1 git push`).
 

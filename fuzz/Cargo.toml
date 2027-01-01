@@ -21,7 +21,9 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-raw-files = { path = ".." }
+# With its one feature, so that what it adds is built here too. No seed is High
+# Efficiency data, so a run hardly gets past the check of its header.
+raw-files = { path = "..", features = ["jpeg-xs"] }
 
 [[bin]]
 name = "tiff_walk"
