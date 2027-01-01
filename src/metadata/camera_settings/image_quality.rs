@@ -119,8 +119,8 @@ impl fmt::Display for ColorSpace {
 ///   raws of Sony's DSLR-A850 and A900:
 ///   [`Uncompressed`](Self::Uncompressed);
 /// - compressed with no loss, Nikon's and Sony's lossless compressed raws,
-///   the raws of Sony's DSLR-A100 to A390, Canon's RAW in a CR3, and a DNG's
-///   lossless JPEG and Deflate:
+///   the raws of Sony's DSLR-A100 to A390, Canon's RAW in a CR3, the raw data of a
+///   CR2, and a DNG's lossless JPEG and Deflate:
 ///   [`Lossless`](Self::Lossless);
 /// - compressed with a loss, Nikon's two lossy compressed forms, Sony's
 ///   compressed raw, the ILCE-7M5's compressed and compressed HQ raws,
@@ -134,8 +134,11 @@ impl fmt::Display for ColorSpace {
 /// A maker's code is named where it is in a list that its published
 /// documentation gives and that the measured files agree with, as the
 /// [decision to read the metadata from the standard tags](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr011-metadata-from-standard-tags.md)
-/// says; any other code gives `None`. One value comes from no code: the
-/// DSLR-A100 records none, and its raw data has a single, lossless coding.
+/// says; any other code gives `None`. Two files' values come from no code:
+///
+/// - the DSLR-A100 records none, and its raw data has a single, lossless coding;
+/// - the code of a CR2 means JPEG of any kind, and the header of the JPEG says that
+///   it is lossless.
 ///
 /// `RawCompression` is `#[non_exhaustive]`, so match on it with a wildcard
 /// arm. It orders as its variants are listed, and a new variant is added

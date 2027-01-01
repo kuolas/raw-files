@@ -17,6 +17,9 @@
 //!   CR2 does not have: its raw data's directory does not say what it holds, and the
 //!   small picture has wide samples, as raw data has elsewhere. So each directory is
 //!   asked by its place in the chain.
+//! - [`raw_directory`] finds the directory of the raw data, and [`raw_frame_header`]
+//!   reads the header of the JPEG in it. The size is Canon's SensorInfo's
+//!   ([`sensor_info`](canon::MakerNote::sensor_info)).
 //! - [`previews`] finds the JPEGs, and [`large_thumbnails`] the second one that some
 //!   files keep behind the JPEG picture.
 //!
@@ -31,17 +34,18 @@ use std::io::{Read, Seek};
 
 use super::makernote::{self, Cipher, canon};
 use super::preview_finder::{self, Candidate};
-use super::raw_decoder::{Maker, RawDirectories};
+use super::raw_decoder::{Maker, RawDirectories, RawDirectory};
 use super::raw_source::RawSource;
 use super::standard_tags::{self, Directories};
 use super::{FormatSpec, Parsed, has_cr2_header, is_dng, tiff_iim, tiff_xmp};
-use crate::containers::jpeg::{self, mpf};
+use crate::containers::jpeg::{self, Frame, mpf};
 use crate::containers::tiff::{Ifd, Link, Tree};
 use crate::entries::{Entries, Lookup};
 use crate::error::Result;
 use crate::format::Format;
-use crate::io::Source;
+use crate::io::{ByteOrder, Source};
 use crate::limits::Limits;
+use crate::metadata::camera_settings::image_quality::RawCompression;
 use crate::preview::Preview;
 
 /// Where the first directory of a CR2 lies, right after Canon's eight bytes.
@@ -53,6 +57,14 @@ pub(super) const MARK_AT: u64 = 8;
 /// What follows the TIFF header of a CR2: `CR`, then the major and the minor version,
 /// 2 and 0.
 pub(super) const MARK: [u8; 4] = *b"CR\x02\0";
+
+/// Where the header gives the offset of the directory of the raw data, right after
+/// [`MARK`].
+const RAW_DIRECTORY_AT: u64 = 12;
+
+/// The two tags of Canon's own that are on every directory of raw data, and on no other
+/// of the public files. No specification names them.
+const RAW_TAGS: [u16; 2] = [0xC5D8, 0xC5E0];
 
 /// The CR2 format's entry in the TIFF container's list of formats.
 pub(super) fn spec<R: Read + Seek>() -> FormatSpec<R, Tree> {
@@ -84,6 +96,12 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// - **The metadata** is what the shared reader reads from the standard tags
 ///   ([`standard_tags::read_directories`]), and the XMP packet and the IIM block of the first
 ///   directory, as in the other formats on TIFF ([`tiff_xmp`], [`tiff_iim`]).
+/// - **The raw data** is one frame, when the header leads to its directory
+///   ([`raw_directory`]) and Canon's SensorInfo gives its size. The raw size is that
+///   one. The image size is that of the rectangle that SensorInfo gives, or the raw size
+///   when it gives none inside the image. The depth, and that the compression loses
+///   nothing, come from the header of the JPEG ([`raw_frame_header`]). Without the frame
+///   there is none of these, as in every raw file (ADR011).
 /// - **The entries** are those of every directory of the tree, then those of Canon's
 ///   MakerNote, which is asked for whatever the Make says: the header has told that the
 ///   file is Canon's.
@@ -99,7 +117,29 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
     let mut entries = Entries::of_tree(tree);
     makernote::add_entries_of(&makernote, &mut entries);
     let previews = previews(src, tree, limits)?;
-    let raw = RawDirectories::new(Maker::Canon, Vec::new(), None, tree, &entries, &metadata);
+    let info = match makernote.as_ref().found() {
+        Some(makernote) => makernote.sensor_info(src)?,
+        None => None,
+    };
+    let (mut directories, mut crop) = (Vec::new(), None);
+    if let Some((info, (link, ifd))) = info.zip(raw_directory(src, tree)?) {
+        crop = info.picture;
+        metadata.raw_size = Some(info.size);
+        metadata.image_size = Some(crop.map_or(info.size, |crop| crop.size));
+        // Last, since the raw data lies far from everything else that is read.
+        if let Some(frame) = raw_frame_header(src, ifd, limits)? {
+            let settings = &mut metadata.camera_settings;
+            settings.raw_bit_depth = Some(frame.precision.into());
+            settings.raw_compression = Some(RawCompression::Lossless);
+        }
+        directories.push(RawDirectory {
+            link,
+            ifd: ifd.clone(),
+            stored: info.size,
+            size: info.size,
+        });
+    }
+    let raw = RawDirectories::new(Maker::Canon, directories, crop, tree, &entries, &metadata);
     Ok(Parsed {
         previews,
         metadata,
@@ -107,6 +147,52 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         cipher: Cipher::None,
         raw: Some(RawSource::Directories(Box::new(raw))),
     })
+}
+
+/// The directory of the raw data of the CR2 whose IFDs are `tree`, with how the walk
+/// reached it: the one of the chain that lies where the header says, when it has both of
+/// [`RAW_TAGS`]. They count by their presence, whatever their type.
+///
+/// It is the fourth of the chain on all 138 public files. Nothing else in the directory
+/// says that it holds raw data (`docs/formats/cr2/container-and-previews.md`, section
+/// 2). One that the header leads to without the two tags may be a picture's.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn raw_directory<'t, R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &'t Tree,
+) -> Result<Option<(Link, &'t Ifd)>> {
+    let at = u64::from(src.u32_at(RAW_DIRECTORY_AT, ByteOrder::Little)?);
+    Ok(tree.iter().find(|(link, ifd)| {
+        matches!(link, Link::Chain(_))
+            && ifd.offset() == at
+            && RAW_TAGS.iter().all(|&tag| ifd.entry(tag).is_some())
+    }))
+}
+
+/// The header of the lossless JPEG that `ifd`, the directory of the raw data, has as its
+/// one strip, found within `limits`.
+///
+/// `None` when no such strip lies in the file, when it holds no JPEG in lossless form,
+/// and when the header gives a sample fewer than 2 bits or more than 16, which the
+/// standard does not allow (ITU-T T.81, Table B.2).
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn raw_frame_header<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    limits: &Limits,
+) -> Result<Option<Frame>> {
+    let strip = preview_finder::declared_candidates(src, &[ifd]);
+    let Some(&Candidate { offset, length }) = strip.first() else {
+        return Ok(None);
+    };
+    let frame = jpeg::probe(src, offset, length, limits)?;
+    Ok(frame.filter(|frame| frame.is_lossless() && (2..=16).contains(&frame.precision)))
 }
 
 /// The previews of the CR2 whose IFDs are `tree`, each probed within `limits`: the JPEG

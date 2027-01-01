@@ -1243,7 +1243,8 @@ impl CameraSettings {
     /// always the depth of the stored samples: a lossy curve may store
     /// fewer bits. Nor does it say what the bits are: those of a few DNG files
     /// are floating-point numbers. The DSLR-A100's file has no such IFD, and records the
-    /// depth in a block of its own.
+    /// depth in a block of its own. Nor has a CR2 the tag. Its depth is the one that the
+    /// header of its lossless JPEG gives: 12 or 14, and 15 for a small raw.
     ///
     /// `None` when:
     ///
@@ -1253,7 +1254,9 @@ impl CameraSettings {
     /// - BitsPerSample holds several values, as Sony's medium and small
     ///   raws in YCbCr do, which record three, one a sample, or in a DNG
     ///   values that differ;
-    /// - it is missing, is zero or has another type than SHORT.
+    /// - it is missing, is zero or has another type than SHORT;
+    /// - a CR2 has no [`Metadata::raw_size`](crate::Metadata::raw_size), or its raw data
+    ///   has no header of a lossless JPEG.
     ///
     /// # Examples
     ///
@@ -1303,6 +1306,9 @@ impl CameraSettings {
     /// wavelet levels the compression has: none is lossless, Canon's RAW, and three
     /// are lossy, its C-RAW.
     ///
+    /// A CR2's raw data is a lossless JPEG, and gives lossless where the header of that
+    /// JPEG says so.
+    ///
     /// `None` when:
     ///
     /// - the file is a JPEG, which holds no raw data;
@@ -1319,7 +1325,8 @@ impl CameraSettings {
     /// - the Compression is another code, or another type or count, or the
     ///   maker's MakerNote cannot be read;
     /// - a CR3 has another number of wavelet levels, or no
-    ///   [`Metadata::raw_size`](crate::Metadata::raw_size).
+    ///   [`Metadata::raw_size`](crate::Metadata::raw_size);
+    /// - a CR2 has no such size, or its raw data has no header of a lossless JPEG.
     ///
     /// What each maker's files record is in the notes on
     /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings)

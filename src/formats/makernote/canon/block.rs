@@ -26,6 +26,13 @@ pub(in crate::formats) struct MakerNote {
     ifd: Ifd,
 }
 
+impl MakerNote {
+    /// The IFD, for the readers of a record that only one format asks for.
+    pub(super) fn ifd(&self) -> &Ifd {
+        &self.ifd
+    }
+}
+
 /// The Canon reader's MakerNote. It keeps the default
 /// [`preview_candidate`](Reader::preview_candidate), none.
 impl Reader for MakerNote {
