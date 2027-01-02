@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 20, 2027-01-01
+- Revision: 21, 2027-01-02
 - Issue: #364; linear raw, several frames, the active area and opcode
   lists, for DNG #395; the raw data of a CR3 #420; High Efficiency #461; the raw
   data of a CR2 #472
@@ -458,6 +458,10 @@ them**: their size, pattern, levels, crop and white balance.
     image. Examples are a strip outside the file and a curve that does
     not cover its range. Two more are of a CR2: slices that do not add up to the
     image, and a JPEG with another count of samples than the image has.
+  - A JPEG whose headers do not hold together is one too, in a CR2. In a DNG or a Sony
+    file it costs the samples of its strip or tile, and the others are given. A CR2
+    has one JPEG for the whole image, so no sample would be left. Its header also
+    tells a mosaic from a small raw.
   - Damage inside the data does not fail the read. A value outside its
     range takes the nearest value inside it and is counted. A sample
     that cannot be decoded is left at zero and counted.
@@ -496,7 +500,11 @@ them**: their size, pattern, levels, crop and white balance.
   - a CR2 whose JPEG has another shape than the five of the public files, by its
     components, its sampling and its bits
     ([CR2 notes](../formats/cr2/raw-data.md#1-the-stream)). So is one whose pattern
-    has another code than the two. The error names the shape or the code;
+    has another code than the two. The error names the shape or the code. A CR2 is
+    also refused where its JPEG has another predictor than the files', leaves out
+    bits or restarts, and where its data lies in several strips. The JPEG standard
+    describes the first three, but no specification says that a CR2 follows it, and
+    the small raws do not;
   - ARQ and a film scanner's NEF, whose samples a `LinearRaw` can hold,
     until a decoder reads them, and SRF, until its layout is confirmed on a
     file;
