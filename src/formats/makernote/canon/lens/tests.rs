@@ -70,6 +70,11 @@ fn the_focal_lengths_are_fractions_of_the_units_recorded() {
     assert_eq!(of(0, 24, 1), [Some(fraction(24, 1)), None, None, None]);
     assert_eq!(of(105, 0, 1), [None, Some(fraction(105, 1)), None, None]);
     assert_eq!(of(105, 24, 0), [None; 4]);
+    // The longest of a lens whose range the camera does not know, in any units. The
+    // shortest is then no length either.
+    assert_eq!(of(65535, 1, 1), [None; 4]);
+    assert_eq!(of(65535, 24, 100), [None; 4]);
+    assert_eq!(of(65534, 1, 1), both(fraction(1, 1), fraction(65534, 1)));
     // A record that ends before the units.
     let short = record(25, &[(23, 105), (24, 24)]);
     assert_eq!(range(&record_of(&short).unwrap()), [None; 4]);

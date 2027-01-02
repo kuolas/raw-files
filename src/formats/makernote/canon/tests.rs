@@ -161,6 +161,22 @@ fn an_owner_the_camera_does_not_know_is_none() {
 }
 
 #[test]
+fn a_lens_model_made_of_an_unknown_range_names_no_lens() {
+    let named = |name: &str| {
+        let metadata = alone(|tiff, ifd| {
+            older(tiff, ifd);
+            tiff.remove(ifd, LENS_MODEL).ascii(ifd, LENS_MODEL, name);
+        });
+        metadata.lens().recorded_model().map(str::to_owned)
+    };
+    assert_eq!(named("1-65535mm"), None);
+    // Only the camera's own text, whole. A name can be a true range alone.
+    for name in ["24-70mm", "1-65535mm f/1.4"] {
+        assert_eq!(named(name).as_deref(), Some(name));
+    }
+}
+
+#[test]
 fn a_lens_model_of_dashes_alone_names_no_lens() {
     let metadata = alone(|tiff, ifd| {
         older(tiff, ifd);

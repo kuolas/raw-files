@@ -37,6 +37,11 @@ const RF_LENS: u16 = 61182;
 /// lens is fixed.
 const NO_LENS_NUMBER: u16 = 65535;
 
+/// The longest focal length in CameraSettings where the camera does not know the lens's
+/// range. One of the 138 public CR2 files holds it, with 1 as the shortest, for a picture
+/// taken at 50 mm.
+const NO_RANGE: u32 = 65535;
+
 /// The lens's identifier, from CameraSettings, `settings`, and FileInfo,
 /// `file_info`:
 ///
@@ -66,8 +71,11 @@ pub(super) fn identifier(settings: &Record, file_info: Option<&Record>) -> Optio
 /// f-numbers.
 ///
 /// A focal length is `None` when it is 0, or when the units are, as in the Exif tag
-/// ([`Rational::known`]).
+/// ([`Rational::known`]). Both are where the longest is [`NO_RANGE`].
 pub(super) fn range(settings: &Record) -> [Option<Rational>; 4] {
+    if settings.number(LONGEST_FOCAL_LENGTH) == Some(NO_RANGE) {
+        return [None; 4];
+    }
     let focal_length = |place| {
         Rational {
             numerator: settings.number(place)?,

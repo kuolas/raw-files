@@ -165,7 +165,8 @@ impl Lens {
     /// by the reader as every text value is, or as given to
     /// [`with_recorded_model`](Self::with_recorded_model). In a file, a
     /// model made only of `-` characters, which Sony writes for a manual
-    /// lens, names no lens and is read as `None`.
+    /// lens, names no lens and is read as `None`. So is the text `1-65535mm`
+    /// in Canon's MakerNote, of a lens whose range the camera does not know.
     #[must_use]
     pub fn recorded_model(&self) -> Option<&str> {
         self.recorded_model.as_deref()
