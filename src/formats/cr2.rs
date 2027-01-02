@@ -125,8 +125,8 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
     let mut entries = Entries::of_tree(tree);
     makernote::add_entries_of(&makernote, &mut entries);
     let previews = previews(src, tree, limits)?;
-    let makernote = makernote.as_ref().found();
-    let info = match makernote {
+    let found = makernote.as_ref().found();
+    let info = match found {
         Some(makernote) => makernote.sensor_info(src)?,
         None => None,
     };
@@ -137,7 +137,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         metadata.image_size = Some(crop.map_or(info.size, |crop| crop.size));
     }
     // The sizes are in place, for the MakerNote's reader to find.
-    let mut metadata = match makernote {
+    let mut metadata = match found {
         Some(makernote) => makernote.metadata(src, standard, Picture::Raw, Cipher::None)?,
         None => standard.metadata,
     };
@@ -157,7 +157,14 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
         });
         directories.extend(second_raw_directory(src, tree, link)?);
     }
-    let raw = RawDirectories::new(Maker::Canon, directories, crop, tree, &entries, &metadata);
+    let raw = RawDirectories::new(
+        Maker::Canon { makernote },
+        directories,
+        crop,
+        tree,
+        &entries,
+        &metadata,
+    );
     Ok(Parsed {
         previews,
         metadata,

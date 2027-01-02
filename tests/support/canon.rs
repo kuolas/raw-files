@@ -29,6 +29,7 @@ pub const ASPECT_INFO: u16 = 0x009A;
 pub const PROCESSING_INFO: u16 = 0x00A0;
 pub const COLOR_SPACE: u16 = 0x00B4;
 pub const SENSOR_INFO: u16 = 0x00E0;
+pub const COLOR_DATA: u16 = 0x4001;
 pub const AF_MICRO_ADJ: u16 = 0x4013;
 pub const USER_PICTURE_STYLES: u16 = 0x4008;
 pub const VIGNETTING_CORR_2: u16 = 0x4016;
@@ -66,6 +67,14 @@ pub fn long_record(count: usize, numbers: &[(usize, u32)]) -> Vec<u32> {
         record[place] = number;
     }
     record
+}
+
+/// A ColorData of `count` numbers, whose first is `version`: `numbers` are each at their
+/// place, and every other number is 1, which is no level of a file.
+pub fn color_data(version: i16, count: usize, numbers: &[(usize, u16)]) -> Vec<u16> {
+    let mut record = vec![1; count];
+    record[0] = version.cast_unsigned();
+    with(record, numbers)
 }
 
 /// The SensorInfo of raw data of `size`, in which the picture's first column and row and

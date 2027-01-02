@@ -45,7 +45,8 @@
 //! - [`processing`]: how the camera processed the picture;
 //! - [`state`]: the state the camera was in;
 //! - [`aspect`]: the camera's aspect ratio;
-//! - [`sensor_info`]: the size of a CR2's raw data, and where the picture lies in it.
+//! - [`sensor_info`]: the size of a CR2's raw data, and where the picture lies in it;
+//! - [`raw_levels`]: what develops a CR2's raw data, from [`color_data`].
 //!
 //! [`MakerNote::lookup`]: super::Reader::lookup
 //! [`MakerNote::add_entries`]: super::Reader::add_entries
@@ -53,9 +54,11 @@
 mod aspect;
 mod block;
 mod clock;
+mod color_data;
 mod focus;
 mod lens;
 mod processing;
+mod raw_levels;
 mod record;
 mod sensor_info;
 mod settings;
@@ -157,6 +160,11 @@ const COLOR_SPACE: u16 = 0x00B4;
 /// size of the raw data, and the borders of the picture in it.
 const SENSOR_INFO: u16 = 0x00E0;
 
+/// The Canon MakerNote tag of the record of the colors (ColorData): 582 to 1,602 SHORTs in
+/// a CR2, or 5,120 UNDEFINED bytes in those of compacts and of some EOS M bodies. It has
+/// the levels of the raw data, with a version and no length in front.
+const COLOR_DATA: u16 = 0x4001;
+
 /// The Canon MakerNote tag of the styles that the photographer's three Picture Styles
 /// were made from (PictureStyleUserDef): three SHORTs, with no length in front.
 const USER_PICTURE_STYLES: u16 = 0x4008;
@@ -210,6 +218,7 @@ mod rules {
     const SHORT: &[FieldType] = &[FieldType::Short];
     const LONG: &[FieldType] = &[FieldType::Long];
     const ASCII: &[FieldType] = &[FieldType::Ascii];
+    const UNDEFINED: &[FieldType] = &[FieldType::Undefined];
 
     pub(super) const CAMERA_SETTINGS: Rule<Vec<u32>> = Rule::new(super::CAMERA_SETTINGS, SHORT);
     pub(super) const SHOT_INFO: Rule<Vec<u32>> = Rule::new(super::SHOT_INFO, SHORT);
@@ -222,6 +231,9 @@ mod rules {
     pub(super) const PROCESSING_INFO: Rule<Vec<u32>> = Rule::new(super::PROCESSING_INFO, SHORT);
     pub(super) const COLOR_SPACE: Held<[u32; 1]> = Held::new(super::COLOR_SPACE, SHORT);
     pub(super) const SENSOR_INFO: Rule<Vec<u32>> = Rule::new(super::SENSOR_INFO, SHORT);
+    pub(super) const COLOR_DATA: Rule<Vec<u32>> = Rule::new(super::COLOR_DATA, SHORT);
+    /// The same record, as the bodies write it that store it as bytes.
+    pub(super) const COLOR_DATA_BYTES: Rule<Vec<u8>> = Rule::new(super::COLOR_DATA, UNDEFINED);
     pub(super) const USER_PICTURE_STYLES: Rule<[u32; 3]> =
         Rule::new(super::USER_PICTURE_STYLES, SHORT);
     pub(super) const AF_MICRO_ADJ: Rule<Vec<u32>> = Rule::new(super::AF_MICRO_ADJ, LONG);

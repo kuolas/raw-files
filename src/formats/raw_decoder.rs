@@ -75,7 +75,7 @@ use self::words::Words;
 use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
 use super::makernote::nikon::compression_block::CompressionBlock;
-use super::makernote::{Cipher, nikon, sony};
+use super::makernote::{Cipher, canon, nikon, sony};
 use super::{arw, cr2, dng, nef, standard_tags};
 use crate::containers::tiff::tags::{EXIF_IFD, MAKER_NOTE, SUB_IFDS};
 use crate::containers::tiff::{Held, Ifd, Link, Tree};
@@ -183,9 +183,12 @@ pub(super) enum Maker {
         /// Its first directory, which records the white balance as shot.
         first: Ifd,
     },
-    /// Canon: the file is a CR2 ([`cr2::raw_layout`]). Nothing that its MakerNote records
-    /// of the raw data is read yet, but for the size.
-    Canon,
+    /// Canon: the file is a CR2 ([`cr2::raw_layout`]).
+    Canon {
+        /// The file's MakerNote as it was looked up at open, which records what develops
+        /// the raw data.
+        makernote: Lookup<canon::MakerNote>,
+    },
 }
 
 /// The curve that gave the samples of a mosaic, where one did. A level that the
@@ -228,7 +231,7 @@ impl Maker {
 
     /// Sets the levels and the gains that the file of `image`, the raw data
     /// `raw` describes, records, read from `src` within `limits`, and a DNG's
-    /// opcode lists. Those of NEF and ARW files are for a mosaic alone. `model` is
+    /// opcode lists. Those of NEF, ARW and CR2 files are for a mosaic alone. `model` is
     /// the camera's Model, and `curve` the one that gave the samples, if one did. A MakerNote or an
     /// encrypted directory that cannot be read costs the values, not the image.
     ///
@@ -267,7 +270,13 @@ impl Maker {
                 };
                 arw::raw_levels::set_levels(src, &raw.ifd, *encrypted, curve, limits, mosaic)
             }
-            (Self::Nikon { .. } | Self::Sony { .. } | Self::Canon, _) => Ok(()),
+            (
+                Self::Canon {
+                    makernote: Lookup::Found(makernote),
+                },
+                RawImage::Mosaic(mosaic),
+            ) => makernote.set_levels(src, mosaic),
+            (Self::Nikon { .. } | Self::Sony { .. } | Self::Canon { .. }, _) => Ok(()),
         }
     }
 
@@ -397,7 +406,7 @@ impl RawDirectories {
         let missing = if matches!(maker, Maker::Sony { .. }) && model.as_deref() == Some(DSLR_A100)
         {
             Missing::DslrA100
-        } else if matches!(maker, Maker::Canon) {
+        } else if matches!(maker, Maker::Canon { .. }) {
             // Its raw directory is in the chain, and its raw size in the MakerNote, which
             // the Exif directory leads to. A cap that left out one of them says why.
             let hides = |tag| matches!(tag, None | Some(EXIF_IFD | MAKER_NOTE));
@@ -555,7 +564,7 @@ impl RawDirectories {
     ) -> Result<Option<Rectangle>> {
         match self.maker {
             Maker::Dng { .. } => standard_tags::dng_crop(src, &raw.ifd, raw.size),
-            Maker::Canon => {
+            Maker::Canon { .. } => {
                 let first = self.frames.first().map(RawFrame::size);
                 Ok(self.crop.filter(|_| first == Some(raw.size)))
             }
@@ -621,7 +630,7 @@ impl RawDirectories {
             Maker::Nikon { .. } => nef::raw_layout::layout(src, raw, self.model.as_deref())?,
             Maker::Sony { .. } => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
             Maker::Dng { .. } => dng::raw_layout::layout(src, raw)?,
-            Maker::Canon => cr2::raw_layout::layout(src, raw)?,
+            Maker::Canon { .. } => cr2::raw_layout::layout(src, raw)?,
         };
         let mut curve = None;
         // An arm for each layout the crate decodes, before the last.

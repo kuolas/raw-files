@@ -25,9 +25,12 @@ does. An entry that can break a caller opens with **Breaking:**.
     and the place in a burst, the crop of the aspect ratio, and every area in focus;
   - the size of its raw data and of the photo, the bits of a sample, and one raw frame.
     A Dual Pixel RAW file has a second frame, with about half the light of the first;
-  - its raw data, when that is a mosaic: the samples, their pattern and the place of the
-    photo. The levels and the gains are not read yet. `CameraFile::read_raw_image` refuses
-    Canon's small raws, sRAW and mRAW, by name.
+  - its raw data, when that is a mosaic: the samples, their pattern, the place of the
+    photo, and the black level that the file records. The gains are not read yet.
+    `CameraFile::read_raw_image` refuses Canon's small raws, sRAW and mRAW, by name;
+  - the white level of such a mosaic as `Mosaic::recorded_white_level` alone, since
+    the samples of most files do not clip there. `Mosaic::white_level` is `None`, so a
+    program sets one before `Mosaic::balanced`.
 
   Such files were refused before, with the `UnknownFormat` error.
 - `PreviewFormat::SensorRgb8` and `PreviewFormat::SensorRgb16`, for a preview that is
