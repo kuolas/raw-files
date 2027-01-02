@@ -127,7 +127,7 @@ impl CameraState {
     ///   or whose Exif records no exposure time;
     /// - a Sony count whose three bytes are all `FF`, as on a record mostly
     ///   filled with them;
-    /// - a Canon JPEG, TIFF picture or DNG, or a CR3 of another body than the nine;
+    /// - a Canon CR2, JPEG, TIFF picture or DNG, or a CR3 of another body than the nine;
     /// - a CR3 that records no temperature or no CameraInfo, or one that ends before
     ///   the count;
     /// - a CR3 whose two temperatures do not agree, as after a firmware update that

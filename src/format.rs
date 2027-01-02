@@ -209,9 +209,8 @@ pub enum Format {
     /// 670 pixels wide on the files measured. It is not ready to show
     /// ([`PreviewFormat::is_ready_to_show`](crate::PreviewFormat::is_ready_to_show)).
     ///
-    /// Its metadata is what its standard tags and its XMP packet record. Its entries are
-    /// those of every directory, Canon's MakerNote among them. Of the values in the
-    /// MakerNote, the metadata has none yet.
+    /// Its metadata is what its standard tags, its XMP packet and Canon's MakerNote record.
+    /// Its entries are those of every directory, the MakerNote among them.
     ///
     /// Its raw data is a lossless JPEG, which raw-files does not decode yet.
     Cr2,

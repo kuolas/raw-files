@@ -634,6 +634,28 @@ pub fn sides(rectangle: Rectangle) -> [u32; 4] {
     [corner.x, corner.y, size.width, size.height]
 }
 
+/// Checks the crop of the aspect ratio of each file of `metadata`, in a build with the
+/// samples: the one of `crops`, by the file, as [`sides`] gives it. A file that `crops`
+/// does not name gives none.
+pub fn check_aspect_crops(metadata: &[SampleMetadata], crops: &[(&str, [u32; 4])]) {
+    for (file, _) in crops {
+        assert!(metadata.iter().any(|row| row.file == *file), "{file}");
+    }
+    check_every(
+        metadata,
+        |expected| expected.file,
+        |expected| {
+            let Some(path) = path(expected.file) else {
+                return;
+            };
+            let opened = CameraFile::open(path).unwrap();
+            let crop = opened.metadata().aspect_crop().map(sides);
+            let row = crops.iter().find(|(file, _)| *file == expected.file);
+            assert_eq!(crop, row.map(|&(_, sides)| sides), "{}", expected.file);
+        },
+    );
+}
+
 /// The level that every place of `levels` has.
 fn one_level(levels: &BlackLevels, label: &str) -> f32 {
     let level = levels.level_at(0, 0);
@@ -1940,7 +1962,8 @@ pub fn check_metadata(expected: &SampleMetadata, format: Format, folder: Folder)
         expected.image_size,
         "{label}: image size"
     );
-    if file.format() != Format::Cr3 {
+    // The tables of these two have their crops beside them (`check_aspect_crops`).
+    if !matches!(file.format(), Format::Cr2 | Format::Cr3) {
         assert_eq!(metadata.aspect_crop(), None, "{label}: aspect crop");
     }
 

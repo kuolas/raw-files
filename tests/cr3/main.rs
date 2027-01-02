@@ -35,7 +35,9 @@ use support::cr3::{
     timed,
 };
 use support::jpeg_stub::{jpeg_stub, stub};
-use support::samples::{Folder, check_every, check_metadata, check_tables, path, sides};
+use support::samples::{
+    Folder, check_aspect_crops, check_every, check_metadata, check_tables, path,
+};
 use support::size_of;
 use support::tiff_builder::{Order, TiffBuilder};
 
@@ -940,22 +942,7 @@ fn every_cr3_sample_gives_its_metadata() {
 /// The sixteen have three crops of an aspect ratio. The picture of each is whole.
 #[test]
 fn every_cr3_sample_gives_the_crop_of_its_aspect_ratio() {
-    for (file, _) in ASPECT_CROPS {
-        assert!(METADATA.iter().any(|row| row.file == *file), "{file}");
-    }
-    check_every(
-        METADATA,
-        |expected| expected.file,
-        |expected| {
-            let Some(path) = path(expected.file) else {
-                return;
-            };
-            let opened = CameraFile::open(path).unwrap();
-            let crop = opened.metadata().aspect_crop().map(sides);
-            let row = ASPECT_CROPS.iter().find(|(file, _)| *file == expected.file);
-            assert_eq!(crop, row.map(|&(_, sides)| sides), "{}", expected.file);
-        },
-    );
+    check_aspect_crops(METADATA, ASPECT_CROPS);
 }
 
 /// The full-size raw image is the one raw frame, and reading it is refused.

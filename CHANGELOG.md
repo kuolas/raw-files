@@ -19,8 +19,10 @@ does. An entry that can break a caller opens with **Breaking:**.
     bodies a third JPEG between the two. A small picture of the sensor's own values is
     one more, of a kind of its own (the next entry);
   - its standard metadata, its XMP packet, its IIM block and the entries of every
-    directory. What only Canon's MakerNote records is among the entries, and not yet in
-    the metadata;
+    directory;
+  - from Canon's MakerNote, the values that a CR3 gives: the camera, the lens, how the
+    camera was set for the shot and how it processed the picture, the camera's temperature
+    and the place in a burst, the crop of the aspect ratio, and every area in focus;
   - the size of its raw data and of the photo, the bits of a sample, and one raw frame.
     `CameraFile::read_raw_image` refuses the raw data, which is not decoded yet.
 

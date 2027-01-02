@@ -350,7 +350,7 @@ and do not change it.
 - A list may have no primary. A caller that wants one place reads
   `FocusPoints::primary_focus`, and where it is `None`, chooses among the points by a
   rule of its own. Of the 110 public CR3 files, 44 name a primary, and 49 more give a
-  list without one.
+  list without one. Of the 138 CR2 files, 87 name one, and 21 more do not.
 - A square cut of a compact Canon camera's picture, whose frame is 100 by 100, has the shape of
   that frame, and its points are misplaced. No measured file is one.
 - A caller scales the point onto the preview it shows, and must not

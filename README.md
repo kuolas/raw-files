@@ -102,9 +102,8 @@ and which files give it.
   the Picture Style, the state it was in, such as its temperature, and where it focused. The raw data is not
   decoded.
 
-- **Canon CR2**: its previews, its standard metadata and its entries. What only Canon's
-  MakerNote records is among the entries, and not yet in the metadata. The raw data is
-  not decoded.
+- **Canon CR2**: its previews, its metadata and its entries. Of Canon's MakerNote it
+  gives what it gives of a CR3's. The raw data is not decoded.
 
 Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is

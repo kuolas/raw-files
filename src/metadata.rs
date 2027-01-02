@@ -714,7 +714,7 @@ impl Metadata {
     /// the raw size, even where its ActiveArea is smaller.
     ///
     /// It is the default crop, not an aspect ratio chosen in the camera, which
-    /// [`aspect_crop`](Self::aspect_crop) gives for a CR3. On
+    /// [`aspect_crop`](Self::aspect_crop) gives for a CR2 or a CR3. On
     /// a Nikon small raw it counts the stored pixels, which can differ from
     /// the size the camera's menu names. For a RAW file other than a CR3, it is
     /// `None` when there is no raw size.
@@ -782,11 +782,13 @@ impl Metadata {
     /// file stores the whole picture: 1:1, 16:9 or another shape than the sensor's.
     ///
     /// The rectangle is in the frame of [`image_size`](Self::image_size), before any
-    /// orientation is applied. The previews and the raw data are not cut to it. A
-    /// viewer that shows the picture as it was framed cuts them itself.
+    /// orientation is applied. The raw data is not cut to it, nor are the previews, but for
+    /// some large thumbnails of a CR2. A viewer that shows the picture as it was framed cuts
+    /// them itself. The rectangle fits a preview that has the shape of `image_size`, and no
+    /// other.
     ///
-    /// Read from Canon's MakerNote, its AspectInfo, in a CR3. How the rectangle fits
-    /// each of the file's previews:
+    /// Read from Canon's MakerNote, its AspectInfo, in a CR2 or a CR3. How the rectangle
+    /// fits each of a CR3's previews:
     ///
     /// - the full-size picture has the size of `image_size`, and takes it as it is;
     /// - the smaller preview, of 1620 × 1080 or 1440 × 1080, has the picture's shape,
@@ -794,12 +796,25 @@ impl Metadata {
     /// - the thumbnail, of 160 × 120, has black bars above and below a 3:2 picture. A
     ///   rectangle scaled to it lies up to 6 rows off.
     ///
+    /// Two public CR2 files have such a rectangle, both of compacts with a 4:3 sensor. How
+    /// it fits each preview of a CR2:
+    ///
+    /// - the JPEG picture has the shape of `image_size`, and takes it scaled;
+    /// - the thumbnail, of 160 × 120, has that shape too on a 4:3 sensor, as on both files.
+    ///   Beside a 3:2 picture it has the black bars of a CR3's;
+    /// - the large thumbnail of some files, of 1620 × 1080 or 1440 × 1080, may be cut to the
+    ///   ratio already, as it is on the one of the two files that has it. Its shape tells;
+    /// - the small picture of the sensor's values can show more than the photo, so no
+    ///   rectangle fits it.
+    ///
     /// `None` when:
     ///
     /// - the camera was set to the picture's own shape, or the file records no such
     ///   rectangle;
     /// - the rectangle is empty, does not lie inside the picture, or is not in its
     ///   middle, as a camera's crop is;
+    /// - the file is a CR2 or a CR3 without an [image size](Self::image_size), which the
+    ///   rectangle is checked against;
     /// - the file is a JPEG or a TIFF picture, which the camera has already cut;
     /// - the file is a DNG, a NEF or an ARW, whose record of one, if it has any, is not
     ///   read. So `None` does not say that the camera was set to no other shape.
@@ -851,11 +866,11 @@ impl Metadata {
     ///   grid of points in the list's frame.
     ///
     /// **A list can have no primary.** So it is where a Canon camera had several areas
-    /// in focus, on 49 of the 110 public CR3 files. A compact Canon camera does name
+    /// in focus, on 49 of the 110 public CR3 files and 21 of the 138 CR2 files. A compact Canon camera does name
     /// one of them. Its list has no primary if the area it names is not in the list, or
     /// if its record ends early, and no file measured is so.
     ///
-    /// In a CR3 the areas lie in the whole picture, whatever aspect ratio the camera was
+    /// In a CR2 or a CR3 the areas lie in the whole picture, whatever aspect ratio the camera was
     /// set to. [`aspect_crop`](Self::aspect_crop) is a part of that picture.
     ///
     /// It is `None`:
@@ -863,6 +878,8 @@ impl Metadata {
     /// - in a file of a maker other than Nikon, Sony or Canon;
     /// - on a manual-focus shot;
     /// - on a shot of a Canon camera with no area in focus;
+    /// - in a Canon file without an [image size](Self::image_size), such as a CR2 whose
+    ///   header leads to no raw data;
     /// - when the file records no position, and names no point that
     ///   raw-files can place. A shot through the viewfinder of a Nikon
     ///   DSLR is one, on a body without a table of points;
