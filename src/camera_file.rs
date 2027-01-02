@@ -740,8 +740,7 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   bits of 16, and the image gives the 16.
     /// - The mosaic of a Canon CR2, lossless JPEG that fills the image in vertical
     ///   slices. Canon's DSLRs before CR3, the first EOS M bodies and many PowerShots
-    ///   write it. Its samples take 12 or 14 bits. Its levels and its gains are not
-    ///   read yet, so the image has none.
+    ///   write it. Its samples take 12 or 14 bits.
     /// - The mosaic of a DNG as lossless JPEG. Phones, drones and Pentax, Ricoh
     ///   and Leica bodies write it, and Adobe's converters.
     /// - The uncompressed mosaic of a DNG, of whole numbers of 8 to 16 bits. Phones,
@@ -793,6 +792,14 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   that IFD0 points at. The D1 gives none: its picture was not made with
     ///   the numbers it records.
     ///
+    /// - **The levels and the gains of a Canon CR2**, from its MakerNote. Most bodies
+    ///   record a black level for each color, and an average too. The level to develop
+    ///   with is one number for the whole grid: the average, or else the mean of the
+    ///   four. Some of the oldest bodies and the PowerShot G9 record no black level. The
+    ///   white level is given as recorded alone, since few files clip at it.
+    ///   [`Mosaic::recorded_white_level`](crate::Mosaic::recorded_white_level) shows how
+    ///   a program can start from it. Every public CR2 file has gains, but for a multiple
+    ///   exposure, which gives none: its samples seem to be balanced already.
     /// - **The levels and the gains of a DNG**, from the tags that its
     ///   specification has for them. A file with no BlackLevel or no WhiteLevel has
     ///   the specification's default as the level to develop with, and no recorded

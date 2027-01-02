@@ -38,6 +38,11 @@ use crate::{
 /// list them. That of a DNG is the default that its specification gives. The
 /// recorded one is then `None`.
 ///
+/// Most Canon CR2 files record a white level, and the samples of few clip at it. So a CR2
+/// has the recorded one, and none to develop with.
+/// [`recorded_white_level`](Self::recorded_white_level) shows how a program can
+/// start from it.
+///
 /// **What is left to do.** A DNG can ask a reader for further steps of
 /// processing, which [`opcode_list`](Self::opcode_list) gives. raw-files does
 /// none of them.
@@ -241,7 +246,7 @@ impl Mosaic {
     /// The black level to develop with, on the samples' scale: the one the
     /// file records, or else a default or one measured on files of its body, as
     /// [the type](Self) says. `None` when it is not known, as when the
-    /// recorded one of a NEF or an ARW is above every sample.
+    /// recorded one of a NEF, an ARW or a CR2 is above every sample.
     #[must_use]
     pub fn black_levels(&self) -> Option<&BlackLevels> {
         self.black_levels.as_deref()
@@ -249,6 +254,10 @@ impl Mosaic {
 
     /// The black level as the file records it, in the file's own units,
     /// which are not always the samples'. `None` when it records none.
+    ///
+    /// A Canon CR2 can record one for each color, which differ by a few units. Its
+    /// samples no longer have the differences. So
+    /// [`black_levels`](Self::black_levels) has one number for all of them.
     #[must_use]
     pub fn recorded_black_levels(&self) -> Option<&BlackLevels> {
         self.recorded_black_levels.as_deref()
@@ -263,7 +272,10 @@ impl Mosaic {
     /// default or one measured on files of its body, as [the type](Self) says. A
     /// lossy compressed Sony file that records 16383 gives 16372, the sample its
     /// curve has for that number. A DNG with a linearization table likewise gives
-    /// a sample of the table. `None` when it is not known.
+    /// a sample of the table.
+    ///
+    /// `None` when it is not known, as for a Canon CR2. An example of
+    /// [`recorded_white_level`](Self::recorded_white_level) then sets one.
     #[must_use]
     pub fn white_level(&self) -> Option<f32> {
         self.white_level
@@ -271,6 +283,61 @@ impl Mosaic {
 
     /// The white level as the file records it, in the file's own units,
     /// which are not always the samples'. `None` when it records none.
+    ///
+    /// That of a Canon CR2 is rarely where its samples clip, so
+    /// [`white_level`](Self::white_level) is `None`. On most files the samples
+    /// clip above it. On an EOS 50D they clip below it. On PowerShots of 12 bits and on
+    /// the EOS 1000D it is above every sample, on another scale.
+    ///
+    /// # Examples
+    ///
+    /// Where a file gives no white level to develop with, take the recorded one if a
+    /// sample can reach it:
+    ///
+    /// ```
+    /// use raw_files::{Mosaic, ValueError};
+    ///
+    /// fn set_white_level_if_none(mosaic: &mut Mosaic) -> Result<(), ValueError> {
+    ///     let largest = f32::from(u16::MAX >> (16 - mosaic.bit_depth()));
+    ///     if mosaic.white_level().is_none()
+    ///         && let Some(level) = mosaic.recorded_white_level()
+    ///         && level <= largest
+    ///     {
+    ///         mosaic.set_white_level(level)?;
+    ///     }
+    ///     Ok(())
+    /// }
+    /// # use raw_files::{CfaColor, CfaPattern, Samples, Size};
+    /// # fn main() -> Result<(), ValueError> {
+    /// # let one = Size { width: 1, height: 1 };
+    /// # let pattern = CfaPattern::new(one, &[CfaColor::Green])?;
+    /// # // The levels of an EOS 5D Mark IV, then of a PowerShot G12. Then one that is as
+    /// # // high as the largest sample, and one just above it.
+    /// # for (bits, recorded, set) in [
+    /// #     (14, 14008.0, Some(14008.0)),
+    /// #     (12, 11202.0, None),
+    /// #     (12, 4095.0, Some(4095.0)),
+    /// #     (12, 4096.0, None),
+    /// # ] {
+    /// #     let mut mosaic = Mosaic::new(one, Samples::U16(vec![300]), bits, pattern.clone())?;
+    /// #     set_white_level_if_none(&mut mosaic)?;
+    /// #     assert_eq!(mosaic.white_level(), None);
+    /// #     mosaic.set_recorded_white_level(recorded)?;
+    /// #     set_white_level_if_none(&mut mosaic)?;
+    /// #     assert_eq!(mosaic.white_level(), set);
+    /// #     // A level that the mosaic has stays.
+    /// #     mosaic.set_white_level(4000.0)?;
+    /// #     set_white_level_if_none(&mut mosaic)?;
+    /// #     assert_eq!(mosaic.white_level(), Some(4000.0));
+    /// # }
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Such a level is the program's choice, and not a measured one. On most files
+    /// highlights then clip early, and lose light that the samples still tell apart. On an
+    /// EOS 50D they clip too late, and can take on a color. A mosaic can still be without a level
+    /// afterward, and what to do then is the program's to decide.
     #[must_use]
     pub fn recorded_white_level(&self) -> Option<f32> {
         self.recorded_white_level
@@ -278,7 +345,8 @@ impl Mosaic {
 
     /// The gains that balance the colors as the camera would have, for the
     /// picture as shot. `None` when the file records none, or records numbers
-    /// that are not its raw data's gains.
+    /// that are not its raw data's gains. A multiple exposure in a Canon CR2 is such a
+    /// file, since its samples seem to be balanced already.
     ///
     /// They have a gain for every color of the [`pattern`](Self::pattern).
     /// Those read from a file have green's at 1.0.
@@ -326,9 +394,11 @@ impl Mosaic {
     ///
     /// The levels are [`black_levels`](Self::black_levels) and
     /// [`white_level`](Self::white_level). raw-files knows no white level for
-    /// many files, and no black one for some. A program that does sets them
-    /// first, with [`set_black_levels`](Self::set_black_levels) and
-    /// [`set_white_level`](Self::set_white_level).
+    /// many files, among them every Canon CR2, and no black one for some. A program that
+    /// does sets them first, with [`set_black_levels`](Self::set_black_levels) and
+    /// [`set_white_level`](Self::set_white_level). An example of
+    /// [`recorded_white_level`](Self::recorded_white_level) sets a white level from
+    /// the one that the file records.
     ///
     /// The steps of [`opcode_list`](Self::opcode_list) are not done, and the
     /// balanced mosaic does not give them:

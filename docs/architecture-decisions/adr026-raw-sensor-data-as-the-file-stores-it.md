@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 22, 2027-01-02
+- Revision: 23, 2027-01-02
 - Issue: #364; linear raw, several frames, the active area and opcode
   lists, for DNG #395; the raw data of a CR3 #420; High Efficiency #461; the raw
   data of a CR2 #472
@@ -334,13 +334,17 @@ them**: their size, pattern, levels, crop and white balance.
 - **Canon's black level is four numbers as recorded, and one to develop with**
   ([CR2 notes](../formats/cr2/raw-data.md#the-black-level)).
   - `recorded_black_levels` gives each of the four at the places of its color. Where
-    the file records one number alone, it gives that one.
+    the file records the average alone, it gives that one, for the whole grid.
   - `black_levels` gives the average that the file records, at every place. That is
     where the samples without light lie. Where no average is recorded, it is the
     mean of the four.
   - Where samples of 12 bits come with version 5 of Canon's record, ColorData, its
     levels are in units of 14 bits. So the level to develop with is a quarter of the
     recorded one. Three files are so. Other versions record it on the samples' scale.
+- **The second raw frame of a CR2 has the levels and the gains of the first.** The file
+  records them once. In the one public file, the second frame has the same black level, and
+  each color about half of the first's signal
+  ([CR2 notes](../formats/cr2/raw-data.md#9-the-second-raw-image)).
 - **Canon's white level is given as recorded, and not to develop with**
   ([CR2 notes](../formats/cr2/raw-data.md#the-white-level)).
   - `recorded_white_level` gives the higher of the two that a file can record, in
