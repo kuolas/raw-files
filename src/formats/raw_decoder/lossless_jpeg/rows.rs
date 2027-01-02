@@ -103,6 +103,23 @@ impl Held {
     }
 }
 
+/// What the headers say of the stream that is in `strip` of `src`, by the bytes that
+/// [`Rows::read`] finds them in. The inner result is that of [`LosslessJpeg::parse`]. So
+/// it gives the headers of a stream that [`Rows`] does not decode too, such as one with
+/// several samples of a component at a place.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(crate) fn header<R: Read + Seek>(
+    src: &mut Source<R>,
+    strip: Strip,
+) -> Result<std::result::Result<Header, Refusal>> {
+    let mut bytes = Vec::new();
+    src.read_into(strip.offset, strip.len.min(PIECE), &mut bytes)?;
+    Ok(LosslessJpeg::parse(&bytes).map(|jpeg| jpeg.header))
+}
+
 impl<'s, R: Read + Seek> Rows<'s, R> {
     /// The rows of the stream that is in `strip` of `src`, whose codes of the
     /// highest category are followed by `highest`, decoded in `buffers`. The inner
