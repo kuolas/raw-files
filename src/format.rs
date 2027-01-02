@@ -212,7 +212,8 @@ pub enum Format {
     /// Its metadata is what its standard tags, its XMP packet and Canon's MakerNote record.
     /// Its entries are those of every directory, the MakerNote among them.
     ///
-    /// Its raw data is a lossless JPEG, which raw-files does not decode yet.
+    /// Its raw data is a lossless JPEG. raw-files decodes it where it is a mosaic, and not
+    /// yet where it is one of Canon's small raws, sRAW and mRAW.
     Cr2,
 }
 

@@ -402,14 +402,9 @@ fn a_cr2_lists_the_raw_data_that_its_header_leads_to() {
     let settings = metadata.camera_settings();
     assert_eq!(settings.raw_bit_depth(), Some(u32::from(BITS)));
     assert_eq!(settings.raw_compression(), Some(RawCompression::Lossless));
-    for error in [
-        opened.read_raw_image().unwrap_err(),
-        opened.read_raw_frame(frame).unwrap_err(),
-    ] {
-        assert_eq!(error.kind(), ErrorKind::Unsupported);
-        let text = error.to_string();
-        assert!(text.contains("a CR2's mosaic, in lossless JPEG"), "{text}");
-    }
+    let image = opened.read_raw_image().unwrap().unwrap();
+    assert_eq!(image.size(), size_of(RAW_SIZE));
+    assert_eq!(opened.read_raw_frame(frame).unwrap(), image);
 }
 
 /// Checks that `file` opens with its previews, and gives no raw frame and nothing that
@@ -550,11 +545,11 @@ fn a_makernote_that_a_cap_left_out_says_so_of_the_raw_data() {
             .from_bytes(&bytes)
             .unwrap();
         assert_eq!(opened.previews().len(), 3);
-        opened.read_raw_image().unwrap_err().kind()
+        opened.read_raw_image().map_err(|error| error.kind()).err()
     };
-    assert_eq!(kind(30), ErrorKind::LimitExceeded);
-    // Under a cap that the MakerNote keeps, its raw data is refused by its layout.
-    assert_eq!(kind(60), ErrorKind::Unsupported);
+    assert_eq!(kind(30), Some(ErrorKind::LimitExceeded));
+    // Under a cap that the MakerNote keeps, its raw data is read.
+    assert_eq!(kind(60), None);
 }
 
 #[test]
@@ -656,7 +651,7 @@ fn every_cr2_sample_gives_the_crop_of_its_aspect_ratio() {
 }
 
 #[test]
-fn every_cr2_samples_raw_data_is_refused_by_name() {
+fn every_cr2_samples_raw_data_decodes_or_is_refused_by_name() {
     check_every(RAW, |expected| expected.file, check_raw);
 }
 

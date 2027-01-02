@@ -24,8 +24,8 @@
 //!   MakerNote read by the maker IFD0's Make names, and the metadata of a
 //!   file whose pixels are the picture.
 //! - `raw_decoder` decodes the raw data of a file on TIFF, when a caller
-//!   asks for it, by the layout the maker's own table gives (`nef`'s and
-//!   `arw`'s `raw_layout`). A CR2's is refused, and so is a CR3's, which is in no
+//!   asks for it, by the layout the maker's own table gives (`nef`'s, `arw`'s
+//!   and `cr2`'s `raw_layout`). A CR3's is refused, which is in no
 //!   directory. `raw_source` is what the handle asks for either.
 //! - `preview_finder` finds the previews and `standard_tags` reads the
 //!   standard tags, for the formats on TIFF, for the TIFF structure in a

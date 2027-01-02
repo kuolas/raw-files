@@ -18,7 +18,7 @@ Read Nikon, Sony, Canon and DNG raw files, and camera JPEGs and TIFFs, in pure R
 raw-files opens Nikon, Sony, Canon and DNG raw files, and the JPEG and TIFF
 pictures cameras write. It gives their previews, what the camera recorded
 about each picture and where it focused. It also decodes the raw sensor data,
-but not yet that of Canon's files. It
+but not yet that of Canon's CR3. It
 is made for programs that show, sort or rename photos, such as viewers,
 catalogs and file renamers. It also serves programs that develop raw files
 with a demosaic algorithm of their own.
@@ -32,8 +32,8 @@ its NEF and from a JPEG developed from it.
 [docs/images/README.md](https://github.com/kuolas/raw-files/blob/master/docs/images/README.md) says how it was made.
 
 **Status: early.** raw-files decodes raw sensor data, and does not develop it
-into a picture. A few layouts are not decoded, such as Canon's, Sony's ARW
-6.0 and the lossy JPEG of some DNG files. Nikon's High Efficiency is decoded
+into a picture. A few layouts are not decoded, such as that of Canon's CR3,
+Sony's ARW 6.0 and the lossy JPEG of some DNG files. Nikon's High Efficiency is decoded
 [only when a build asks for it](#install). A file whose raw data is not decoded
 still gives its previews and its metadata.
 The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) says what comes next.
@@ -48,8 +48,8 @@ The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) s
   to show.
 - **Raw data.** The sensor's samples, decoded and not developed: Nikon's and
   Sony's compressed raws, lossless and lossy, their uncompressed ones, those
-  of Nikon's compact cameras, and the raw data a DNG stores without loss as
-  whole numbers. Nikon's High Efficiency is decoded too, in a build with the
+  of Nikon's compact cameras, the mosaics of Canon's CR2, and the raw data a DNG
+  stores without loss as whole numbers. Nikon's High Efficiency is decoded too, in a build with the
   Cargo feature [`jpeg-xs`](#install). With them come the color filter pattern, and the levels and
   white balance gains the file records. A program that
   demosaics for itself can get the samples balanced: black removed, scaled to
@@ -102,8 +102,9 @@ and which files give it.
   the Picture Style, the state it was in, such as its temperature, and where it focused. The raw data is not
   decoded.
 
-- **Canon CR2**: its previews, its metadata and its entries. Of Canon's MakerNote it
-  gives what it gives of a CR3's. The raw data is not decoded.
+- **Canon CR2**: its previews, its metadata, its entries and its raw data. Of Canon's
+  MakerNote it gives what it gives of a CR3's. The raw data comes without its levels and
+  its gains for now, and that of Canon's small raws, sRAW and mRAW, is not decoded.
 
 Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is

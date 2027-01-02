@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The color filter array's pattern, and the color of each of a DNG's planes, as
-//! the raw directory records them.
+//! the raw directory records them: by Exif's numbers of the colors, or in a CR2 by
+//! Canon's number of the pattern.
 
 use std::io::{Read, Seek};
 
-use super::RawDirectory;
+use super::{RawDirectory, contradiction};
 use crate::error::{Error, Result};
 use crate::formats::standard_tags;
 use crate::geometry::{Point, Size};
@@ -23,9 +24,46 @@ mod rules {
         Held::new(tags::CFA_REPEAT_PATTERN_DIM, &[FieldType::Short]);
     pub(super) const CFA_PATTERN: Rule<Vec<u8>> =
         Rule::new(tags::CFA_PATTERN, &[FieldType::Byte, FieldType::Undefined]);
+    /// Canon's number of the pattern in a CR2. No specification names the tag.
+    pub(super) const CR2_PATTERN: Held<[u32; 1]> = Held::new(0xC5E0, &[FieldType::Long]);
     /// The color of each plane, by the numbers of CFAPattern.
     pub(super) const CFA_PLANE_COLOR: Rule<Vec<u8>> =
         Rule::new(tags::CFA_PLANE_COLOR, &[FieldType::Byte]);
+}
+
+/// The error of a mosaic whose directory gives no pattern in a form that is read.
+fn no_pattern() -> Error {
+    Error::unsupported("the raw data records no color filter pattern that raw-files reads")
+}
+
+/// The pattern of a CR2's mosaic, which `raw` describes: two by two samples, from the
+/// grid's top-left one on.
+///
+/// Canon names it by a number. The public files have two, each of which names the colors
+/// that the JPEG picture beside the mosaic shows
+/// (`docs/formats/cr2/raw-data.md`, section 3).
+///
+/// # Errors
+///
+/// `Unsupported` for another number, with a message that gives it, and when the tag is
+/// not one LONG.
+pub(in crate::formats) fn read_cr2(raw: &RawDirectory) -> Result<CfaPattern> {
+    use CfaColor::{Blue, Green, Red};
+    let colors = match raw.number(rules::CR2_PATTERN).ok_or_else(no_pattern)? {
+        1 => [Red, Green, Green, Blue],
+        3 => [Green, Blue, Red, Green],
+        other => {
+            return Err(Error::unsupported(format!(
+                "the raw data's color filter pattern is Canon's number {other}, \
+                 which this version does not read"
+            )));
+        }
+    };
+    let size = Size {
+        width: 2,
+        height: 2,
+    };
+    CfaPattern::new(size, &colors).map_err(contradiction(raw))
 }
 
 /// The pattern of a DNG's mosaic, which `raw` describes, as [`read`] gives it.
@@ -193,9 +231,7 @@ pub(in crate::formats) fn read<R: Read + Seek>(
     let tile = raw.ifd.held(rules::CFA_REPEAT_PATTERN_DIM);
     let codes = raw.ifd.get(src, rules::CFA_PATTERN)?;
     let (Some([height, width]), Some(codes)) = (tile, codes) else {
-        return Err(Error::unsupported(
-            "the raw data records no color filter pattern that raw-files reads",
-        ));
+        return Err(no_pattern());
     };
     let size = Size { width, height };
     if size.area() == 0 || u64::try_from(codes.len()) != Ok(size.area()) {

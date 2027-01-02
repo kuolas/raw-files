@@ -147,6 +147,16 @@ impl Cr2File {
         self
     }
 
+    /// Writes `numbers` as Canon's list of the slices, or takes it out.
+    pub fn slices(&mut self, numbers: Option<&[u16]>) -> &mut Self {
+        let ifd = self.chain[3];
+        self.tiff.remove(ifd, SLICES);
+        if let Some(numbers) = numbers {
+            self.tiff.short(ifd, SLICES, numbers);
+        }
+        self
+    }
+
     /// Writes `numbers` as the MakerNote's SensorInfo, or takes it out.
     pub fn sensor_info(&mut self, numbers: Option<&[u16]>) -> &mut Self {
         self.tiff.remove(self.makernote, SENSOR_INFO);
@@ -257,6 +267,22 @@ fn raw_entries(tiff: &mut TiffBuilder, ifd: IfdId, raw: BlobId) {
         .long(ifd, PATTERN, &[1])
         .short(ifd, SLICES, &[1, RAW_SIZE.0 / 2, RAW_SIZE.0 / 2])
         .long(ifd, RAW_KIND, &[1]);
+}
+
+/// The samples of an image, in the order in which its stream codes them: those of each
+/// vertical slice from the top. `widths` are those of the slices, from the left.
+pub fn in_slices(samples: &[u16], widths: &[usize]) -> Vec<u16> {
+    let width = widths.iter().sum();
+    assert_eq!(samples.len() % width, 0, "whole rows");
+    let mut stream = Vec::new();
+    let mut left = 0;
+    for side in widths {
+        for row in samples.chunks(width) {
+            stream.extend(&row[left..left + side]);
+        }
+        left += side;
+    }
+    stream
 }
 
 /// The lossless JPEG of a mosaic of `size` in samples of `bits` bits: two components,
