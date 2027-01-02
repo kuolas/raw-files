@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The levels of a CR2's mosaic, read by `CameraFile::read_raw_frame` from tiny files
-//! built in code ([`support::cr2`]).
+//! The levels and the white balance's gains of a CR2's mosaic, read by
+//! `CameraFile::read_raw_frame` from tiny files built in code ([`support::cr2`]).
 //!
 //! Canon's ColorData records the black level in up to two ways. The level of each color is
 //! given at its places, and one number for the whole grid is given to develop with. The
 //! white level is given as recorded alone, so a mosaic is balanced once a program has set
-//! one. A record that is missing, or of a layout that no file shows, costs its own values and
-//! nothing else of the image.
+//! one. The gains are ColorData's, or those of a record of the PowerShot G9. A multiple
+//! exposure has none. A record that is missing, or of a layout that no file shows, costs
+//! its own values and nothing else of the image.
 
 mod support;
 
@@ -15,7 +16,9 @@ use raw_files::{
     BlackLevels, CameraFile, CfaColor, Limits, Mosaic, RawImage, Size, ValueError,
     WhiteBalanceGains,
 };
-use support::canon::color_data;
+use support::canon::{
+    COLOR_DATA, MULTI_EXP, SHOT_INFO, WB_INFO, color_data, long_record, record, wb_info,
+};
 use support::cr2::{Cr2File, PATTERN, RAW_SIZE, cr2, stream};
 
 /// The mosaic of `file`, whose raw frame at `at` is read.
@@ -76,10 +79,20 @@ fn levels(mosaic: &Mosaic) -> Levels {
 
 const NONE: Levels = (None, None, None, None);
 
-/// A ColorData of version 7 with an average of 2048, four blacks that differ and a higher
-/// white level of 13584.
+/// The gains of red, green and blue.
+fn gains(mosaic: &Mosaic) -> Option<[f32; 3]> {
+    let gains = mosaic.white_balance_gains()?;
+    Some([CfaColor::Red, CfaColor::Green, CfaColor::Blue].map(|color| gains.gain(color).unwrap()))
+}
+
+/// A ColorData of version 7 with an average of 2048, four blacks that differ, a higher
+/// white level of 13584, and gains of 2 and 1.5. Its second green is another number.
 fn version_7() -> Vec<u16> {
     let numbers = [
+        (63, 2048),
+        (64, 1024),
+        (65, 1026),
+        (66, 1536),
         (231, 2048),
         (232, 2048),
         (233, 2048),
@@ -196,29 +209,96 @@ fn a_layout_that_no_file_shows_costs_its_own_values_alone() {
 }
 
 #[test]
-fn a_second_raw_frame_has_the_levels_that_the_file_records_once() {
+fn a_second_raw_frame_has_the_levels_and_gains_that_the_file_records_once() {
     let mut file = cr2();
     file.second_raw(Some(RAW_SIZE));
     file.color_data(&version_7());
-    let [first, second] = [0, 1].map(|at| levels(&mosaic_at(&file, at)));
-    assert_ne!(first, NONE);
-    assert_eq!(second, first);
+    let [first, second] = [0, 1].map(|at| mosaic_at(&file, at));
+    assert_ne!(levels(&first), NONE);
+    assert_eq!(levels(&second), levels(&first));
+    assert_eq!(gains(&second), Some([2.0, 1.0, 1.5]));
+}
+
+#[test]
+fn the_gains_are_over_the_first_green_whatever_the_pattern() {
+    let mut file = cr2();
+    file.color_data(&version_7());
+    assert_eq!(gains(&mosaic_at(&file, 0)), Some([2.0, 1.0, 1.5]));
+    let raw = file.chain[3];
+    file.tiff.remove(raw, PATTERN).long(raw, PATTERN, &[3]);
+    assert_eq!(gains(&mosaic_at(&file, 0)), Some([2.0, 1.0, 1.5]));
+}
+
+#[test]
+fn the_oldest_records_give_gains_and_no_level() {
+    // Their first number is no version.
+    for (len, at) in [(582, 25), (653, 34)] {
+        for first in [7, 900] {
+            let set = [(at, 1400), (at + 1, 1000), (at + 2, 1000), (at + 3, 2000)];
+            let mosaic = with_color_data(12, &color_data(first, len, &set));
+            assert_eq!(gains(&mosaic), Some([1.4, 1.0, 2.0]), "{len}");
+            assert_eq!(levels(&mosaic), NONE, "{len}");
+        }
+    }
+}
+
+#[test]
+fn a_level_of_zero_gives_no_gains_and_costs_no_other_value() {
+    for place in [63, 64, 66] {
+        let mut record = version_7();
+        record[place] = 0;
+        let mosaic = with_color_data(14, &record);
+        assert_eq!(gains(&mosaic), None, "{place}");
+        assert_eq!(mosaic.black_levels().cloned(), everywhere(2048.0));
+    }
+}
+
+#[test]
+fn a_multiple_exposure_has_its_levels_and_no_gains() {
+    // Off, on, on for RAW, and a code of unknown meaning.
+    for (code, balanced) in [(0, false), (1, true), (2, true), (3, false)] {
+        let mut file = cr2();
+        file.color_data(&version_7());
+        let record = long_record(5, &[(1, code)]);
+        file.tiff.long(file.makernote, MULTI_EXP, &record);
+        let mosaic = mosaic_at(&file, 0);
+        let expected = (!balanced).then_some([2.0, 1.0, 1.5]);
+        assert_eq!(gains(&mosaic), expected, "{code}");
+        assert_eq!(mosaic.black_levels().cloned(), everywhere(2048.0));
+    }
+}
+
+#[test]
+fn the_record_of_the_powershot_g9_is_asked_only_without_a_color_data() {
+    let mut file = cr2();
+    file.tiff
+        .remove(file.makernote, SHOT_INFO)
+        .short(file.makernote, SHOT_INFO, &record(34, &[(7, 15)]))
+        .byte(
+            file.makernote,
+            WB_INFO,
+            &wb_info(66, [800, 1600, 1200, 800]),
+        );
+    let mosaic = mosaic_at(&file, 0);
+    assert_eq!(gains(&mosaic), Some([2.0, 1.0, 1.5]));
+    assert_eq!(levels(&mosaic), NONE);
+    // One of an unknown layout gives nothing, and leaves nothing to the other record.
+    file.tiff.short(file.makernote, COLOR_DATA, &[7; 100]);
+    assert_eq!(gains(&mosaic_at(&file, 0)), None);
 }
 
 #[test]
 fn a_mosaic_is_balanced_once_a_program_has_set_a_white_level() {
     let mut mosaic = with_color_data(14, &version_7());
-    let mut ones = WhiteBalanceGains::default();
-    for color in [CfaColor::Red, CfaColor::Green, CfaColor::Blue] {
-        ones = ones.with_gain(color, 1.0).unwrap();
-    }
+    let white: WhiteBalanceGains = mosaic.white_balance_gains().unwrap();
     let limits = Limits::default();
-    let refused = mosaic.balanced(&ones, &limits);
+    let refused = mosaic.balanced(&white, &limits);
     assert_eq!(refused.unwrap_err(), ValueError::NoWhiteLevel);
     let recorded = mosaic.recorded_white_level().unwrap();
     mosaic.set_white_level(recorded).unwrap();
-    let balanced = mosaic.balanced(&ones, &limits).unwrap();
+    let balanced = mosaic.balanced(&white, &limits).unwrap();
+    // The first place is red.
     let sample = mosaic.samples().as_u16().unwrap()[0];
-    let expected = (f32::from(sample) - 2048.0) / (13584.0 - 2048.0);
+    let expected = 2.0 * (f32::from(sample) - 2048.0) / (13584.0 - 2048.0);
     assert!((balanced.samples()[0] - expected).abs() < 1e-6);
 }

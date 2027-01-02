@@ -46,7 +46,8 @@
 //! - [`state`]: the state the camera was in;
 //! - [`aspect`]: the camera's aspect ratio;
 //! - [`sensor_info`]: the size of a CR2's raw data, and where the picture lies in it;
-//! - [`raw_levels`]: what develops a CR2's raw data, from [`color_data`].
+//! - [`raw_levels`]: what develops a CR2's raw data, from [`color_data`] and
+//!   [`wb_info`].
 //!
 //! [`MakerNote::lookup`]: super::Reader::lookup
 //! [`MakerNote::add_entries`]: super::Reader::add_entries
@@ -65,6 +66,7 @@ mod settings;
 mod state;
 #[cfg(test)]
 mod testing;
+mod wb_info;
 
 pub(in crate::formats) use block::MakerNote;
 pub(in crate::formats) use state::shutter_count;
@@ -128,6 +130,10 @@ const AF_INFO: u16 = 0x0012;
 /// It has the AF-area mode and the focus areas.
 const AF_INFO_2: u16 = 0x0026;
 
+/// The Canon MakerNote tag of the white balances of the PowerShot G9 (WBInfo): 2,048 BYTEs
+/// that hold LONGs.
+const WB_INFO: u16 = 0x0029;
+
 /// The Canon MakerNote tag of the clock's settings (TimeInfo): four LONGs.
 const TIME_INFO: u16 = 0x0035;
 
@@ -162,7 +168,7 @@ const SENSOR_INFO: u16 = 0x00E0;
 
 /// The Canon MakerNote tag of the record of the colors (ColorData): 582 to 1,602 SHORTs in
 /// a CR2, or 5,120 UNDEFINED bytes in those of compacts and of some EOS M bodies. It has
-/// the levels of the raw data, with a version and no length in front.
+/// the levels and the white balance of the raw data, with a version and no length in front.
 const COLOR_DATA: u16 = 0x4001;
 
 /// The Canon MakerNote tag of the styles that the photographer's three Picture Styles
@@ -215,6 +221,7 @@ const DECIMAL: u32 = 0xA000_0000;
 mod rules {
     use crate::containers::tiff::{FieldType, Held, Rule, Text};
 
+    const BYTE: &[FieldType] = &[FieldType::Byte];
     const SHORT: &[FieldType] = &[FieldType::Short];
     const LONG: &[FieldType] = &[FieldType::Long];
     const ASCII: &[FieldType] = &[FieldType::Ascii];
@@ -224,6 +231,7 @@ mod rules {
     pub(super) const SHOT_INFO: Rule<Vec<u32>> = Rule::new(super::SHOT_INFO, SHORT);
     pub(super) const AF_INFO: Rule<Vec<u32>> = Rule::new(super::AF_INFO, SHORT);
     pub(super) const AF_INFO_2: Rule<Vec<u32>> = Rule::new(super::AF_INFO_2, SHORT);
+    pub(super) const WB_INFO: Rule<Vec<u8>> = Rule::new(super::WB_INFO, BYTE);
     pub(super) const TIME_INFO: Rule<Vec<u32>> = Rule::new(super::TIME_INFO, LONG);
     pub(super) const AF_INFO_3: Rule<Vec<u32>> = Rule::new(super::AF_INFO_3, SHORT);
     pub(super) const FILE_INFO: Rule<Vec<u32>> = Rule::new(super::FILE_INFO, SHORT);
