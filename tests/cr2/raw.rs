@@ -226,3 +226,23 @@ pub(crate) const RAW: &[SampleRaw] = &[
         }),
     },
 ];
+
+/// The second raw frame of the one sample that has one. Every other sample has one frame.
+pub(crate) const SECOND_FRAMES: &[SampleRaw] = &[
+    // raw.pixls.us 980
+    SampleRaw {
+        file: "canon-eos-5d-mark-iv-dual-pixel-raw.cr2",
+        raw: Raw::Mosaic(SampleMosaic {
+            size: (6880, 4544),
+            bit_depth: 14,
+            pattern: "RGGB",
+            default_crop: Some([148, 54, 6720, 4480]),
+            black_levels: None,
+            white_level: None,
+            measured: None,
+            gains: None,
+            hash: 0x01cd_172c_138c_0a11,
+            damage: None,
+        }),
+    },
+];

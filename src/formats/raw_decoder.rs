@@ -376,7 +376,7 @@ pub(crate) struct RawDirectories {
     /// Where the picture lies in the first raw frame, checked against its
     /// size: the rectangle whose size
     /// [`Metadata::image_size`](crate::Metadata::image_size) gives. Another
-    /// frame's is read with its raw data.
+    /// frame's is found with its raw data ([`later_crop`](Self::later_crop)).
     crop: Option<Rectangle>,
 }
 
@@ -527,14 +527,40 @@ impl RawDirectories {
         if self.frames.first() == Some(frame) {
             return self.read(src, limits);
         }
-        // Only a DNG has a second frame, and its crop was left for now.
         self.check_version()?;
         let image = self.decode(src, raw, limits)?;
         let crop = match raw {
-            RawData::Directory(raw) => standard_tags::dng_crop(src, &raw.ifd, raw.size)?,
+            RawData::Directory(raw) => self.later_crop(src, raw)?,
             RawData::DslrA100(_) => None,
         };
         placed(image, crop, raw)
+    }
+
+    /// Where the picture lies in a raw frame after the first, which `raw`
+    /// describes.
+    ///
+    /// - A DNG's own tags say it for each frame ([`standard_tags::dng_crop`]).
+    /// - In a CR2, Canon's SensorInfo gives the picture's place in an image of the
+    ///   size that it gives too, which is the first frame's. So it holds for a second
+    ///   one of that size, and says nothing of one of another size.
+    /// - No other format has a second frame.
+    ///
+    /// # Errors
+    ///
+    /// `Io` when the reader fails.
+    fn later_crop<R: Read + Seek>(
+        &self,
+        src: &mut Source<R>,
+        raw: &RawDirectory,
+    ) -> Result<Option<Rectangle>> {
+        match self.maker {
+            Maker::Dng { .. } => standard_tags::dng_crop(src, &raw.ifd, raw.size),
+            Maker::Canon => {
+                let first = self.frames.first().map(RawFrame::size);
+                Ok(self.crop.filter(|_| first == Some(raw.size)))
+            }
+            Maker::Nikon { .. } | Maker::Sony { .. } => Ok(None),
+        }
     }
 
     /// Refuses the raw data of a DNG that takes a reader of a newer version of

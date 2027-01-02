@@ -23,7 +23,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   - from Canon's MakerNote, the values that a CR3 gives: the camera, the lens, how the
     camera was set for the shot and how it processed the picture, the camera's temperature
     and the place in a burst, the crop of the aspect ratio, and every area in focus;
-  - the size of its raw data and of the photo, the bits of a sample, and one raw frame;
+  - the size of its raw data and of the photo, the bits of a sample, and one raw frame.
+    A Dual Pixel RAW file has a second frame, with about half the light of the first;
   - its raw data, when that is a mosaic: the samples, their pattern and the place of the
     photo. The levels and the gains are not read yet. `CameraFile::read_raw_image` refuses
     Canon's small raws, sRAW and mRAW, by name.

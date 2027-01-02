@@ -19,7 +19,8 @@
 //!   asked by its place in the chain.
 //! - [`raw_directory`] finds the directory of the raw data, and [`raw_frame_header`]
 //!   reads the header of the JPEG in it. The size is Canon's SensorInfo's
-//!   ([`sensor_info`](canon::MakerNote::sensor_info)).
+//!   ([`sensor_info`](canon::MakerNote::sensor_info)). [`second_raw_directory`] finds
+//!   the one of the second raw image of a Dual Pixel RAW file.
 //! - [`previews`] finds the JPEGs and the small picture of the sensor's values, and
 //!   [`large_thumbnails`] the second JPEG that some files keep behind the JPEG picture.
 //!
@@ -101,12 +102,13 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 ///   ([`canon::metadata`](fn@canon::metadata)), and the XMP packet and the IIM block of the
 ///   first directory, as in the other formats on TIFF ([`tiff_xmp`], [`tiff_iim`]).
 /// - **The raw data** is one frame, when the header leads to its directory
-///   ([`raw_directory`]) and Canon's SensorInfo gives its size. The raw size is that
-///   one. The image size is that of the rectangle that SensorInfo gives, or the raw size
-///   when it gives none inside the image. Canon's focus points and the crop of the aspect
-///   ratio are placed by it. The depth, and that the compression loses
-///   nothing, come from the header of the JPEG ([`raw_frame_header`]). Without the frame
-///   there is none of these, as in every raw file (ADR011).
+///   ([`raw_directory`]) and Canon's SensorInfo gives its size. A Dual Pixel RAW file has
+///   a second one ([`second_raw_directory`]), of which the metadata says nothing. The raw
+///   size is the first one's. The image size is that of the rectangle that SensorInfo
+///   gives, or the raw size when it gives none inside the image. Canon's focus points and
+///   the crop of the aspect ratio are placed by it. The depth, and that the compression
+///   loses nothing, come from the header of the JPEG ([`raw_frame_header`]). Without the
+///   frame there is none of these, as in every raw file (ADR011).
 /// - **The entries** are those of every directory of the tree, then those of Canon's
 ///   MakerNote, which is asked for whatever the Make says: the header has told that the
 ///   file is Canon's.
@@ -153,6 +155,7 @@ fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> R
             stored: info.size,
             size: info.size,
         });
+        directories.extend(second_raw_directory(src, tree, link)?);
     }
     let raw = RawDirectories::new(Maker::Canon, directories, crop, tree, &entries, &metadata);
     Ok(Parsed {
@@ -181,10 +184,49 @@ fn raw_directory<'t, R: Read + Seek>(
 ) -> Result<Option<(Link, &'t Ifd)>> {
     let at = u64::from(src.u32_at(RAW_DIRECTORY_AT, ByteOrder::Little)?);
     Ok(tree.iter().find(|(link, ifd)| {
-        matches!(link, Link::Chain(_))
-            && ifd.offset() == at
-            && RAW_TAGS.iter().all(|&tag| ifd.entry(tag).is_some())
+        matches!(link, Link::Chain(_)) && ifd.offset() == at && has_raw_tags(ifd)
     }))
+}
+
+/// The directory of the second raw image of the CR2 whose IFDs are `tree`, when `first`
+/// is the link to that of the first: the next of the chain, when it has both of
+/// [`RAW_TAGS`] and a width and a height of its own.
+///
+/// One public file has it, of Dual Pixel RAW
+/// (`docs/formats/cr2/container-and-previews.md`, section 2). Its size does not have to
+/// be the first one's, and its data is read by its own tags alone. The directory after
+/// it is not asked.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn second_raw_directory<R: Read + Seek>(
+    src: &mut Source<R>,
+    tree: &Tree,
+    first: Link,
+) -> Result<Option<RawDirectory>> {
+    let next = match first {
+        Link::Chain(place) => place.checked_add(1),
+        _ => None,
+    };
+    let next = next.and_then(|place| Some((Link::Chain(place), in_chain(tree, place)?)));
+    match next.filter(|(_, ifd)| has_raw_tags(ifd)) {
+        Some((link, ifd)) => standard_tags::sized_raw_directory(src, link, ifd),
+        None => Ok(None),
+    }
+}
+
+/// Whether `ifd` has both of [`RAW_TAGS`].
+fn has_raw_tags(ifd: &Ifd) -> bool {
+    RAW_TAGS.iter().all(|&tag| ifd.entry(tag).is_some())
+}
+
+/// The directory `place` steps along the chain of `tree`, if that step leads to one that
+/// the walk found by no other link.
+fn in_chain(tree: &Tree, place: u32) -> Option<&Ifd> {
+    tree.iter()
+        .find(|&(link, _)| link == Link::Chain(place))
+        .map(|(_, ifd)| ifd)
 }
 
 /// The header of the lossless JPEG that `ifd`, the directory of the raw data, has as its
@@ -235,17 +277,12 @@ fn previews<R: Read + Seek>(
     if let Some(&picture) = candidates.first() {
         candidates.extend(large_thumbnails(src, picture, limits)?);
     }
-    let in_chain = |place| {
-        tree.iter()
-            .find(|&(link, _)| link == Link::Chain(place))
-            .map(|(_, ifd)| ifd)
-    };
-    if let Some(second) = in_chain(1) {
+    if let Some(second) = in_chain(tree, 1) {
         candidates.extend(preview_finder::declared_candidates(src, &[second]));
     }
     let orientation = preview_finder::orientation(tree);
     let mut previews = preview_finder::check(src, &candidates, orientation, limits)?;
-    if let Some(third) = in_chain(2) {
+    if let Some(third) = in_chain(tree, 2) {
         let mut budget = ListBudget::default();
         let values = preview_finder::sensor_pixel_preview(src, third, orientation, &mut budget)?;
         preview_finder::add_new(&mut previews, values);

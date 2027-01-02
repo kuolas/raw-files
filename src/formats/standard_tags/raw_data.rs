@@ -154,14 +154,15 @@ pub(super) fn dng_raw_data<R: Read + Seek>(
     Ok(Some(described(link, ifd, size, size, default_crop)))
 }
 
-/// `ifd`, which the walk reached by `link`, as the directory of a DNG's raw
-/// data, with its size alone read. `None` when it does not give a width and a
-/// height ([`raw_size`]).
+/// `ifd`, which the walk reached by `link`, as a directory of raw data whose
+/// size is its ImageWidth and ImageLength. Nothing else of it is read. `None`
+/// when it does not give both sides ([`raw_size`]). The raw frames after the
+/// first are such directories, in a DNG and in a CR2.
 ///
 /// # Errors
 ///
 /// `Io` when the reader fails.
-pub(super) fn dng_directory<R: Read + Seek>(
+pub(crate) fn sized_raw_directory<R: Read + Seek>(
     src: &mut Source<R>,
     link: Link,
     ifd: &Ifd,

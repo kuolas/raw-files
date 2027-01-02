@@ -491,3 +491,5 @@ and LibRaw give the same samples of it. **[F]**
 - **Its signal above black is 0.50 of the first's**, in the mean. **[F]** So it seems to have the light of one
   half of each pixel, and the first that of both. **[I]** The published description has the
   first image as the sum of the two halves. [1] (3.4) **[S]**
+- **The picture lies at the same place in both**, since SensorInfo gives one place, for an
+  image of the size that both have. **[I]**

@@ -88,7 +88,7 @@ use support::arw::{
 use support::built_raw::{MadeBy, RawFile, words};
 use support::canon::{older, rf};
 use support::canon_files;
-use support::cr2::{cr2, cr2_with_large_thumbnail, in_slices};
+use support::cr2::{RAW_SIZE, cr2, cr2_with_large_thumbnail, in_slices};
 use support::cr3::{self, SizeForm};
 use support::dng::{converted_file, dng_file, dng_file_in};
 use support::fixtures::{
@@ -655,8 +655,8 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
 /// The CR2 files among the [`raw_image_seeds`], whose mosaics are of 24 by 16: one for
 /// each count of slices that the public files have, and one without a list of them.
 /// Their streams have two and four components, of 12 and 14 bits. The lines of a stream
-/// are as long as a row, twice as long, or end inside a slice. The last file has a
-/// sample out of range, and its stream is cut short.
+/// are as long as a row, twice as long, or end inside a slice. One file has a second raw
+/// frame. The last has a sample out of range, and its stream is cut short.
 fn cr2_mosaic_seeds() -> Vec<(String, Vec<u8>)> {
     let sound: Vec<u16> = (0..384).map(|at| 40 + at * 10).collect();
     let mut damaged = sound.clone();
@@ -680,7 +680,15 @@ fn cr2_mosaic_seeds() -> Vec<(String, Vec<u8>)> {
         file.slices(list).raw_strips(&[&bytes]);
         (format!("canon-{name}.cr2"), file.bytes())
     };
+    let two_frames = {
+        let mut file = cr2();
+        let second = file.second_raw(Some(RAW_SIZE));
+        let strip = jpeg(2, 12, 16, 14).encode(&in_slices(&sound, &[12, 12]));
+        file.strip_of(second, &strip);
+        ("canon-two-frames.cr2".to_owned(), file.bytes())
+    };
     vec![
+        two_frames,
         file("no-slices", None, &[24], &jpeg(2, 12, 16, 12)),
         // The width of the one slice is wrong, as on two public files.
         file("one-slice", Some(&[0, 0, 20]), &[24], &jpeg(2, 64, 3, 12)),

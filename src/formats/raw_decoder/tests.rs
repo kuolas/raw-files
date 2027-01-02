@@ -21,12 +21,11 @@ const SAMPLES: [u16; 2] = [100, 200];
 /// The size of both.
 const FRAME: (u32, u32) = (4, 2);
 
-/// A file of two raw frames of one size, and what its handle keeps to read
+/// A DNG of two raw frames of one size, and what its handle keeps to read
 /// them, with the first one's picture at `crop`.
 ///
-/// They are uncompressed, as a D4S stores its one, which takes no encoder. Each
-/// holds one value throughout. The second has an active area, and a crop that
-/// counts from its corner.
+/// They are uncompressed, which takes no encoder. Each holds one value throughout.
+/// The second has an active area, and a crop that counts from its corner.
 fn two_frames(crop: Option<Rectangle>) -> (Src, RawDirectories) {
     let (src, tree) = file(|builder, ifd0| {
         let frames = SAMPLES.map(|sample| (builder.ifd(), sample));
@@ -37,7 +36,7 @@ fn two_frames(crop: Option<Rectangle>) -> (Src, RawDirectories) {
             builder
                 .long(ifd, IMAGE_WIDTH, &[FRAME.0])
                 .long(ifd, IMAGE_LENGTH, &[FRAME.1])
-                .short(ifd, BITS_PER_SAMPLE, &[14])
+                .short(ifd, BITS_PER_SAMPLE, &[16])
                 .short(ifd, COMPRESSION, &[1])
                 .short(ifd, PHOTOMETRIC_INTERPRETATION, &[32803])
                 .short(ifd, SAMPLES_PER_PIXEL, &[1])
@@ -62,10 +61,12 @@ fn two_frames(crop: Option<Rectangle>) -> (Src, RawDirectories) {
             size: size(FRAME.0, FRAME.1),
         })
         .collect();
-    let mut metadata = Metadata::default();
-    metadata.camera.recorded_model = Some("NIKON D4S".to_owned());
-    let maker = Maker::nikon(Lookup::Absent, Cipher::None, Lookup::Absent);
-    let entries = Entries::of_tree(&tree);
+    let maker = Maker::Dng {
+        newer: None,
+        highest: HighestCategory::NoBits,
+        first: tree.ifd0().clone(),
+    };
+    let (entries, metadata) = (Entries::of_tree(&tree), Metadata::default());
     let raw = RawDirectories::new(maker, described, crop, &tree, &entries, &metadata);
     (src, raw)
 }

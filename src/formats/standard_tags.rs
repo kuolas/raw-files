@@ -80,7 +80,7 @@ mod testing;
 mod times;
 
 pub(crate) use lens::lens_model;
-pub(crate) use raw_data::{Candidate, RawSize, active_area, crop, dng_crop};
+pub(crate) use raw_data::{Candidate, RawSize, active_area, crop, dng_crop, sized_raw_directory};
 
 use std::borrow::Cow;
 use std::io::{Read, Seek};
@@ -89,7 +89,7 @@ use authorship::authorship;
 use exposure::exposure;
 use lens::lens;
 use location::location;
-use raw_data::{RawData, dng_directory, dng_raw_data, raw_data};
+use raw_data::{RawData, dng_raw_data, raw_data};
 use settings::camera_settings;
 use times::{capture_time, digitized_time};
 
@@ -419,7 +419,7 @@ pub(crate) fn read_dng<'t, R: Read + Seek>(
             if first.is_none() {
                 first = dng_raw_data(src, link, ifd)?;
             } else {
-                later.extend(dng_directory(src, link, ifd)?);
+                later.extend(sized_raw_directory(src, link, ifd)?);
             }
         }
         Ok(first)
