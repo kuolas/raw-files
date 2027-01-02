@@ -132,7 +132,7 @@ pub(super) fn camera_settings<R: Read + Seek>(
     let processing_info = Record::read(src, ifd, rules::PROCESSING_INFO)?;
     settings.white_balance = white_balance(
         settings.white_balance,
-        shot_info.and_then(|info| info.number(shot_info_places::WHITE_BALANCE)),
+        shot_info.and_then(white_balance_code),
         processing_info.as_ref(),
     );
     settings.shutter = file_info
@@ -236,6 +236,11 @@ fn white_balance_mode(code: u32) -> Option<WhiteBalanceMode> {
         23 => WhiteBalanceMode::Auto,
         _ => return None,
     })
+}
+
+/// The code of the white balance that `shot_info` records. `None` past the record's end.
+pub(super) fn white_balance_code(shot_info: &Record) -> Option<u32> {
+    shot_info.number(shot_info_places::WHITE_BALANCE)
 }
 
 /// The white balance correction that ProcessingInfo records, in whole steps.

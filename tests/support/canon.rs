@@ -21,6 +21,7 @@ pub const SERIAL_NUMBER: u16 = 0x000C;
 pub const SERIAL_NUMBER_FORMAT: u16 = 0x0015;
 pub const AF_INFO: u16 = 0x0012;
 pub const AF_INFO_2: u16 = 0x0026;
+pub const WB_INFO: u16 = 0x0029;
 pub const TIME_INFO: u16 = 0x0035;
 pub const AF_INFO_3: u16 = 0x003C;
 pub const FILE_INFO: u16 = 0x0093;
@@ -75,6 +76,17 @@ pub fn color_data(version: i16, count: usize, numbers: &[(usize, u16)]) -> Vec<u
     let mut record = vec![1; count];
     record[0] = version.cast_unsigned();
     with(record, numbers)
+}
+
+/// The WBInfo of a PowerShot G9, whose set of four numbers at `place` is `set`: green,
+/// red, blue and green. The place counts 32-bit numbers, and every other one is 1.
+pub fn wb_info(place: usize, set: [i32; 4]) -> Vec<u8> {
+    let mut numbers = [1; 512];
+    numbers[place..place + 4].copy_from_slice(&set);
+    numbers
+        .iter()
+        .flat_map(|number| number.to_le_bytes())
+        .collect()
 }
 
 /// The SensorInfo of raw data of `size`, in which the picture's first column and row and

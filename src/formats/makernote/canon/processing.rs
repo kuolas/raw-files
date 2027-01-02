@@ -477,7 +477,7 @@ fn digital_lens_optimizer(code: u32) -> Option<DigitalLensOptimizer> {
 ///
 /// Where it is on, the record says how the exposures were blended ([`exposure_blend_mode`])
 /// and how many there were.
-fn multiple_exposure(record: &Record) -> Option<MultipleExposure> {
+pub(super) fn multiple_exposure(record: &Record) -> Option<MultipleExposure> {
     match record.number(multiple_exposure_places::MULTIPLE_EXPOSURE)? {
         0 => Some(MultipleExposure::off()),
         1 | 2 => Some(MultipleExposure {

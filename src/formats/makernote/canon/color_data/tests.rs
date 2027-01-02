@@ -21,6 +21,7 @@ fn rows_of_the_notes() -> Option<Vec<Row>> {
     let rows = table.map(|line| {
         let cells: Vec<&str> = line.split('|').map(str::trim).collect();
         let places = Places {
+            as_shot: cells[4].parse().unwrap(),
             average_black: cells[5].parse().ok(),
             black_by_color: cells[6].parse().ok(),
             specular_white: cells[8].parse().ok(),
@@ -41,7 +42,8 @@ fn the_places_are_those_of_the_notes_and_no_other_layout_has_any() {
         for len in lengths.iter().flat_map(|&len| [len - 1, len, len + 1]) {
             for bytes in [false, true] {
                 let row = rows.iter().find(|&&(of, count, _)| {
-                    of == Some(version) && count == len && bytes == (version < 0)
+                    let stored = of.map_or(!bytes, |of| of == version && bytes == (of < 0));
+                    stored && count == len
                 });
                 let expected = row.map(|&(.., places)| places);
                 assert_eq!(places(version, len, bytes), expected, "{version}, {len}");
@@ -53,7 +55,7 @@ fn the_places_are_those_of_the_notes_and_no_other_layout_has_any() {
 #[test]
 fn every_place_lies_inside_its_record() {
     for (version, len, _) in rows_of_the_notes().unwrap_or_default() {
-        let Some(version) = version else { continue };
+        let version = version.unwrap_or(900);
         let places = places(version, len, version < 0).unwrap();
         let record = color_data(version, len, &[]);
         let read = ColorData::of(&record, version < 0).unwrap();
