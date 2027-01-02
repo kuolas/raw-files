@@ -4,8 +4,8 @@ Which public CR2 files there are, on what terms, and which can be sample files.
 Back to [the CR2 overview](README.md).
 
 The files of [the table below](#which-files-are-samples) are sample files. The tests check
-what raw-files reads of them, but not yet the samples of their raw data, which it does not
-decode. How a sample comes in is in
+what raw-files reads of them, the samples of the mosaics included. Those of the small raws
+are not decoded yet. How a sample comes in is in
 [sample-files.md](../sample-files.md).
 
 ## The files
@@ -95,7 +95,8 @@ gives the same samples for each that is no small raw. **[F]**
 
 The hash is the 64-bit FNV-1a of the samples, each as two bytes with the low one first. A
 mosaic's are in the order of the image. A small raw's are the luma, then the blue and then the
-red differences, each plane in rows. The tests of the other formats compute the same one.
+red differences, each plane in rows. The tests compute the same one from what
+raw-files gives.
 
 **File 980 is large, and is a sample like the others.** It is the one public file with a
 second raw image, and the samples of other formats have larger files. A built file is to

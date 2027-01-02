@@ -122,6 +122,8 @@ description has the first rule for every file. [1] (3.3) **[S]**
 
 107 files. **[F]**
 
+- **raw-files gives the samples of all 107** as that decoder does, bit for bit, and damage
+  on none. It was written from these notes. **[F]**
 - **LibRaw gives the same samples**, run as a program, over the whole grid. They are equal
   on 106 files, on both images of file 980, and on the two
   [files of RawDB](test-data.md#two-files-of-rawdb). **[F]**
@@ -134,7 +136,7 @@ description has the first rule for every file. [1] (3.3) **[S]**
   - But the borders that the file records fit the file's own placement. I compared the JPEG
     picture with the samples at 12 places. It lies 0.06 pixels from those borders. In
     LibRaw's image it would be 1.94 pixels off. **[F]**
-  - So raw-files is to keep the samples where the file has them. Nobody should take these two
+  - So raw-files keeps the samples where the file has them. Nobody should take these two
     columns for dark ones. **[I]**
 
 **The pattern** is the tag 0xC5E0. It names the four colors from the first stored column and
