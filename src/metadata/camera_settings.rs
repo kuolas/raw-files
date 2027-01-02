@@ -106,7 +106,7 @@
 //!   - the white balance setting, with its fine-tuning, a chosen color temperature
 //!     and a PowerShot's preset slot;
 //!   - the shutter used, the focus mode, the AF-area mode, AF fine-tune, the
-//!     stabilization, without a mode, the release mode and bracketing;
+//!     stabilization, without a mode, auto ISO, the release mode and bracketing;
 //!   - daylight saving time, the image area of a crop to APS-C, and the flash's
 //!     source, control, sync and compensation;
 //!   - the Picture Style, Canon's picture style, the Auto Lighting Optimizer,
@@ -116,7 +116,9 @@
 //!   - Clarity, Dual Pixel RAW, anti-flicker shooting, multiple exposure, and the
 //!     special scene mode;
 //!   - the high ISO and long exposure noise reductions;
-//!   - in a raw file, Adobe RGB, where the Exif tags leave the color space unnamed.
+//!   - in a raw file, the raw image size, and Adobe RGB, where the Exif tags leave the
+//!     color space unnamed;
+//!   - in a JPEG, its quality.
 //!
 //! Where a Nikon MakerNote records its crop as "off", or holds no crop,
 //! raw-files gives the body's sensor format from a table of its own, for
@@ -136,11 +138,8 @@
 //! - the JPEG compression: it is a setting of Nikon's alone;
 //! - the diffraction compensation: Sony records no such setting.
 //!
-//! On Canon files, the raw image size, auto ISO and the JPEG quality are `None`:
-//! raw-files does not read them yet
-//! ([#445](https://github.com/kuolas/raw-files/issues/445)). So is the exposure
-//! fine-tuning, which is among Canon's custom functions, and what is a setting of
-//! another maker alone.
+//! On Canon files, the exposure fine-tuning is `None`, since it is among Canon's custom
+//! functions. So is what is a setting of another maker alone.
 //!
 //! A program that uses raw-files can build these values for its own
 //! tests, without a camera file: [`CameraSettings`], [`WhiteBalance`],
@@ -293,10 +292,11 @@ use crate::rational::SignedRational;
 /// body that records it in FileInfo, such as the EOS 40D and the EOS 2000D.
 ///
 /// Canon's MakerNote gives the white balance, the shutter used, the focus mode, the
-/// AF-area mode, AF fine-tune, the stabilization, the release mode, bracketing,
-/// daylight saving time, the parts of the flash, the image area of a crop to APS-C,
-/// a raw file's Adobe RGB, and how the camera processed the picture, with the settings
-/// that Canon alone has. Each getter says where its value comes from.
+/// AF-area mode, AF fine-tune, the stabilization, auto ISO, the release mode,
+/// bracketing, daylight saving time, the parts of the flash, the image area of a crop
+/// to APS-C, a raw file's size and its Adobe RGB, a JPEG's quality, and how the
+/// camera processed the picture, with the settings that Canon alone has. Each getter
+/// says where its value comes from.
 ///
 /// `CameraSettings::default()` is the empty record, with every value
 /// `None` and an empty [`WhiteBalance`]. A caller's tests start from it and
@@ -653,11 +653,15 @@ impl CameraSettings {
     /// The raw size the camera was set to: large, medium or small. The
     /// size in pixels is [`Metadata::raw_size`](crate::Metadata::raw_size).
     ///
-    /// Read from Nikon's MakerNote, its ImageSizeRAW. Of the bodies checked,
-    /// the DSLRs from the D4S on, the Nikon 1 J5 and every Z body record it in
-    /// their raw files. No Coolpix does.
+    /// Read from the MakerNote of a raw file, or of a DNG made from one:
     ///
-    /// A raw file whose MakerNote holds no ImageSizeRAW, and which holds
+    /// - Nikon's ImageSizeRAW. Of the bodies checked, the DSLRs from the D4S on, the
+    ///   Nikon 1 J5 and every Z body record it in their raw files. No Coolpix does;
+    /// - Canon's CameraSettings, its number 46: 0 large, 1 medium, which Canon calls
+    ///   mRAW or sRAW1, and 2 small, sRAW or sRAW2. Every CR3
+    ///   checked is large.
+    ///
+    /// A Nikon raw file whose MakerNote holds no ImageSizeRAW, and which holds
     /// raw data, is [`Large`](RawImageSize::Large) when raw-files' table of
     /// bodies says the body offers no raw sizes, as for the D600. The table
     /// holds the bodies the
@@ -668,7 +672,7 @@ impl CameraSettings {
     ///
     /// `None` when:
     ///
-    /// - a raw file's MakerNote holds no ImageSizeRAW, and the table does
+    /// - a Nikon raw file's MakerNote holds no ImageSizeRAW, and the table does
     ///   not hold the body or says it offers raw sizes;
     /// - the MakerNote holds no ImageSizeRAW and the file holds no raw
     ///   data, as a TIFF image a Nikon body writes;
@@ -679,11 +683,15 @@ impl CameraSettings {
     /// - ImageSizeRAW has another type or count than Nikon writes;
     /// - the file is a JPEG, whatever its MakerNote records, since it
     ///   holds no raw data: the Z 9 writes the JPEG's own size there;
+    /// - a Canon file's CameraSettings ends before the number, as on the bodies from
+    ///   before small raws, such as the EOS 20D and the EOS 5D, or holds another code;
     /// - the file is a Sony body's, since its tag gives an APS-C raw the
     ///   code of a medium one.
     ///
     /// The columns and rows of the decoded raw data are
     /// [`RawImage::size`](crate::RawImage::size).
+    ///
+    /// The notes say what [Canon's files record](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#the-raw-size).
     #[must_use]
     pub fn raw_image_size(&self) -> Option<RawImageSize> {
         self.raw_image_size
@@ -959,7 +967,11 @@ impl CameraSettings {
     ///   photographer gave it, or, in the auto and scene modes, which
     ///   record no bounds, where Sony's ExposureMode names a mode in which
     ///   the camera chooses the ISO, such as Intelligent Auto or a scene
-    ///   of Scene Selection.
+    ///   of Scene Selection;
+    /// - Canon's CameraSettings, its number 16: on for 15, auto, and 14, auto high, and
+    ///   off for an ISO that the photographer set. Compacts and some EOS M bodies record
+    ///   a set ISO. Another EOS body gives `Some(true)` or `None`
+    ///   ([the notes](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#auto-iso)).
     ///
     /// `None` when:
     ///
@@ -978,7 +990,10 @@ impl CameraSettings {
     ///   do not name, such as Beach or Snow;
     /// - the file is of an older Sony body, a DSLR, one of the first SLT
     ///   bodies or the NEX-3, NEX-5 or NEX-C3, which record the ISO
-    ///   setting in a plain block whose layout raw-files does not read.
+    ///   setting in a plain block whose layout raw-files does not read;
+    /// - a Canon file holds any other code. Many EOS bodies write 32767, which no
+    ///   documentation explains. It may mean a set ISO, but no file shows what most of
+    ///   them write when auto ISO is on.
     ///
     /// # Examples
     ///
@@ -1385,7 +1400,9 @@ impl CameraSettings {
     /// - in a Sony file, the first of three tags that names a step: the
     ///   second value of its tag 0x202E, which the ILCE-7RM3, the RX100M6
     ///   and later bodies write, in raw files too; in a JPEG, its tag
-    ///   0x0102; and its JPEGQuality.
+    ///   0x0102; and its JPEGQuality;
+    /// - in a Canon JPEG, number 3 of its CameraSettings: economy, normal, fine and
+    ///   superfine.
     ///
     /// `None` when:
     ///
@@ -1393,6 +1410,8 @@ impl CameraSettings {
     ///   whatever its MakerNote records;
     /// - the file is a Nikon raw file, or a Nikon JPEG whose Quality says
     ///   `RAW`, one that a program made from a raw file;
+    /// - the file is a Canon raw file, or a DNG made from one. Most that were shot with
+    ///   a JPEG beside them do not name its quality;
     /// - Sony's 0x0102, or in a raw file its 0x202E, says the camera wrote
     ///   the raw file alone, so that JPEGQuality is not read;
     /// - the file records none of these tags. The ILCE-7M2 records its
@@ -1401,9 +1420,10 @@ impl CameraSettings {
     /// - the tag holds a text or a code the documentation does not give.
     ///
     /// What each maker's files record is in the notes on
-    /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings)
+    /// [Nikon's capture settings](https://github.com/kuolas/raw-files/blob/master/docs/formats/nef/makernote-and-metadata.md#810-more-capture-settings),
+    /// [Sony's](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings)
     /// and
-    /// [Sony's](https://github.com/kuolas/raw-files/blob/master/docs/formats/arw/makernote-and-metadata.md#910-more-capture-settings).
+    /// [Canon's](https://github.com/kuolas/raw-files/blob/master/docs/formats/cr3/makernote-and-metadata.md#the-jpeg-quality).
     ///
     /// # Examples
     ///

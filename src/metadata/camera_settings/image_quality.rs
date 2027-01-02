@@ -203,13 +203,15 @@ impl fmt::Display for RawCompression {
 /// - Sony's steps: [`Light`](Self::Light), [`Standard`](Self::Standard),
 ///   [`Fine`](Self::Fine) and [`ExtraFine`](Self::ExtraFine), and on its
 ///   older compacts [`Economy`](Self::Economy), [`Standard`](Self::Standard),
+///   [`Fine`](Self::Fine) and [`SuperFine`](Self::SuperFine);
+/// - Canon's steps: [`Economy`](Self::Economy), [`Normal`](Self::Normal),
 ///   [`Fine`](Self::Fine) and [`SuperFine`](Self::SuperFine).
 ///
 /// The variants are listed so that each maker's ladder runs from its
 /// smallest files to its finest detail, and `JpegQuality` orders as they
 /// are listed. So two steps of one maker compare as their ladder ranks
 /// them, Nikon's [`Basic`](Self::Basic) below its [`Fine`](Self::Fine).
-/// Across makers the order is only the list's: Nikon's
+/// Across makers the order is only the list's: Nikon's or Canon's
 /// [`Normal`](Self::Normal) and Sony's [`Standard`](Self::Standard) say
 /// nothing of each other's size or detail.
 ///
@@ -238,8 +240,8 @@ impl fmt::Display for RawCompression {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum JpegQuality {
-    /// Sony's economy step, on its older compacts, the smallest of their
-    /// files.
+    /// Canon's economy step, and Sony's on its older compacts, the smallest of
+    /// their files.
     Economy,
     /// Sony's light step, the smallest of its files.
     Light,
@@ -247,11 +249,12 @@ pub enum JpegQuality {
     Basic,
     /// Sony's standard step.
     Standard,
-    /// Nikon's normal step.
+    /// Nikon's and Canon's normal step.
     Normal,
-    /// Nikon's and Sony's fine step.
+    /// Nikon's, Sony's and Canon's fine step.
     Fine,
-    /// Sony's super fine step, the finest of its older compacts.
+    /// Canon's superfine step, its finest, and Sony's super fine step, the finest of
+    /// its older compacts.
     SuperFine,
     /// Sony's extra fine step, its finest.
     ExtraFine,

@@ -110,10 +110,10 @@ all 138 files and compared it twice:
 - **With scripts of mine**, which read each file apart from raw-files, by these notes. Every
   value is the same. **[F]**
 - **With ExifTool 13.68**, run as a reader. These are the same on every file: the model, the
-  two sizes, the focus mode, the AF area mode, the
-  drive mode, the white balance, the shutter mode, the stabilization, and the crop of the
-  aspect ratio. So are the three lens corrections, which ExifTool prints from
-  VignettingCorr2 as settings. **[F]**
+  two sizes, the focus mode, the AF area mode, the drive mode, the white balance, the
+  shutter mode, the stabilization, auto ISO, and the crop of the aspect ratio. So is the raw
+  size, where ExifTool's "n/a" is large. So are the three lens corrections, which ExifTool
+  prints from VignettingCorr2 as settings. **[F]**
 
 These are the differences in what I compared. raw-files gives no value there, or Exif's own:
 

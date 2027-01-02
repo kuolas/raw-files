@@ -12,10 +12,11 @@ use raw_files::{
     AfFineTune, AutoLightingOptimizer, Bracketing, CameraFile, CameraSettings, CameraState,
     CanonHdrMode, CanonPictureStyle, CanonPictureStyleKind, ColorSpace, DigitalLensOptimizer,
     Directory, Flash, FlashControl, FlashMode, FlashSource, FocusAreaMode, FocusMode, FocusOrigin,
-    FocusPoint, FocusPoints, Format, HighIsoNoiseReduction, HighlightTonePriority, ImageArea, Lens,
-    LensAberrationCorrection, LensIdentifier, LongExposureNoiseReduction, Metadata,
-    MultipleExposure, MultipleExposureBlendMode, ReleaseMode, Shutter, SignedRational,
-    SpecialSceneMode, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
+    FocusPoint, FocusPoints, Format, HighIsoNoiseReduction, HighlightTonePriority, ImageArea,
+    JpegQuality, Lens, LensAberrationCorrection, LensIdentifier, LongExposureNoiseReduction,
+    Metadata, MultipleExposure, MultipleExposureBlendMode, RawImageSize, ReleaseMode, Shutter,
+    SignedRational, SpecialSceneMode, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune,
+    WhiteBalanceMode,
 };
 use support::canon::{EF_NUMBER, Note, RF_NUMBER, SENSOR_INFO, SERIAL, SQUARE, compact, older, rf};
 use support::canon_files::{converted_dng, in_every_file, merged_dng};
@@ -130,6 +131,7 @@ fn an_early_bodys_makernote_gives_the_same_in_every_file() {
         let expected = CameraSettings::default()
             .with_white_balance(WhiteBalance::default().with_mode(WhiteBalanceMode::Daylight))
             .with_focus_mode(FocusMode::Manual)
+            .with_auto_iso(false)
             .with_release_mode(ReleaseMode::SelfTimer)
             .with_bracketing(Bracketing::Exposure)
             .with_image_area(ImageArea::FullFrame)
@@ -171,6 +173,7 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_white_balance(white_balance)
             .with_shutter(Shutter::Electronic)
             .with_focus_mode(FocusMode::Continuous)
+            .with_auto_iso(true)
             .with_focus_area_mode(FocusAreaMode::Auto)
             .with_af_fine_tune(AfFineTune::on().with_value(2))
             .with_stabilization(Stabilization::on())
@@ -205,6 +208,12 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
         } {
             expected = expected.with_image_area(area);
         }
+        // The note says both, and a file has one of the two. A TIFF picture is no JPEG.
+        expected = match name {
+            "a JPEG" => expected.with_jpeg_quality(JpegQuality::SuperFine),
+            "a TIFF picture" => expected,
+            _ => expected.with_raw_image_size(RawImageSize::Medium),
+        };
         assert_eq!(settings_of(metadata), expected, "{name}");
         let state = CameraState::default()
             .with_camera_temperature(25)

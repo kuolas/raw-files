@@ -93,6 +93,63 @@ fn the_shutter_the_focus_and_the_stabilization_are_named_by_their_codes() {
 }
 
 #[test]
+fn auto_iso_is_off_where_the_photographer_set_an_iso() {
+    for code in 0..=0xFFFF {
+        let expected = match code {
+            14 | 15 => Some(true),
+            // What many EOS bodies write, whether or not auto ISO was on.
+            0x7FFF => None,
+            0x4001..=0x7FFF => Some(false),
+            _ => None,
+        };
+        assert_eq!(auto_iso(code), expected, "{code}");
+    }
+    let of = |code: u16| {
+        let camera = long(&[(16, code)]);
+        let note = |tiff: &mut TiffBuilder, ifd| _ = tiff.short(ifd, COLOR_SPACE, &[1]);
+        added(CameraSettings::default(), &camera, None, false, note).auto_iso()
+    };
+    assert_eq!(of(15), Some(true));
+    assert_eq!(of(0x4000 + 200), Some(false));
+}
+
+#[test]
+fn the_raw_size_is_given_only_where_the_file_has_raw_data() {
+    let of = |code: u32, picture| {
+        let code = u16::try_from(code).unwrap();
+        raw_image_size(&long(&[(46, code)]), picture)
+    };
+    let named: [(&[u32], _); 3] = [
+        (&[0], RawImageSize::Large),
+        (&[1], RawImageSize::Medium),
+        (&[2], RawImageSize::Small),
+    ];
+    check_codes(|code| of(code, Picture::Raw), &named);
+    check_codes(|code| of(code, Picture::Converted), &named);
+    check_codes(|code| of(code, Picture::Rendered), &[]);
+    // A body from before small raws: its record ends one number before.
+    let early = record_of(&record(46, &[])).unwrap();
+    assert_eq!(raw_image_size(&early, Picture::Raw), None);
+}
+
+#[test]
+fn the_jpeg_quality_is_given_only_in_a_picture_file() {
+    let of = |code: u32, picture| {
+        let code = u16::try_from(code).unwrap();
+        jpeg_quality(&long(&[(3, code)]), picture)
+    };
+    let named: [(&[u32], _); 4] = [
+        (&[1], JpegQuality::Economy),
+        (&[2], JpegQuality::Normal),
+        (&[3], JpegQuality::Fine),
+        (&[5], JpegQuality::SuperFine),
+    ];
+    check_codes(|code| of(code, Picture::Rendered), &named);
+    check_codes(|code| of(code, Picture::Raw), &[]);
+    check_codes(|code| of(code, Picture::Converted), &[]);
+}
+
+#[test]
 fn the_white_balance_puts_its_mode_in_place_of_exifs_where_it_names_one() {
     let exif = WhiteBalance::default()
         .with_mode(WhiteBalanceMode::Fluorescent)

@@ -34,6 +34,14 @@ does. An entry that can break a caller opens with **Breaking:**.
 - `PreviewFormat::is_ready_to_show`, which is `false` for these two kinds and `true` for
   `Jpeg` and `Rgb8`. A program that chooses from `CameraFile::previews` by a rule of its
   own asks it.
+- `CameraSettings::raw_image_size`, `CameraSettings::jpeg_quality` and
+  `CameraSettings::auto_iso` of Canon files
+  ([#445](https://github.com/kuolas/raw-files/issues/445)). They were `None` before:
+  - the raw size in a CR2, a CR3 and a DNG made from one. The small raws that Canon calls
+    mRAW and sRAW are `RawImageSize::Medium` and `RawImageSize::Small`;
+  - the quality in a JPEG;
+  - auto ISO in all of them. Many files of EOS bodies hold a code of unknown meaning there,
+    and give `None` still.
 
 ### Changed
 

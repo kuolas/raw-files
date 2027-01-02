@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 35, 2027-01-01
+- Revision: 36, 2027-01-01
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -12,7 +12,7 @@
   tiles #364; the raw compression of Sony's older DSLRs #386; DNG files
   #395; CR3 files, Canon's settings and state and the names of the makers'
   variants #420; the sizes, the raw bit depth and the raw compression of CR2
-  files #472
+  files #472; Canon's raw image size, auto ISO and JPEG quality #445
 
 ## Context
 
@@ -441,7 +441,9 @@ block records is read where the files check it, as
   - a code nothing names gives none, such as the EOS 7D's 256.
 - **The raw image size** (large, medium or small) is Nikon's
   ImageSizeRAW on a raw file. Where a raw file records none and the
-  table says the body offers no raw sizes, it is large. A JPEG gives
+  table says the body offers no raw sizes, it is large. Canon's is a number of
+  CameraSettings, where 0 is large: bodies with small raws write it in their full ones. A
+  Canon file without the number gives none. A JPEG gives
   none, whatever its MakerNote says, since it holds no raw. A Sony file
   gives none, since its tag gives an APS-C raw the code of a medium one.
 - **The table of bodies** gives a listed body's sensor format, and whether it
@@ -479,7 +481,10 @@ block records is read where the files check it, as
     zero setting with no bounds, as the camera's auto and scene modes
     record it, gives on where Sony's plain ExposureMode names a mode in
     which the camera chooses the ISO, and none elsewhere
-    ([ADR025](adr025-enciphered-and-encrypted-blocks.md)).
+    ([ADR025](adr025-enciphered-and-encrypted-blocks.md)). Canon's CameraSettings holds
+    a code for auto or the ISO that was set. Many EOS bodies write a third number, which
+    may mean a set ISO. It gives none, since no file shows what most of them write under
+    auto ISO.
   - **The exposure fine-tuning**, in EV as recorded, from Nikon's
     ExposureTuning and Sony's 0x202D.
   - **The release mode and bracketing**, from Nikon's ShootingMode,
@@ -514,7 +519,8 @@ block records is read where the files check it, as
   - **The JPEG quality**, from Nikon's Quality text in a JPEG and
     Sony's quality tags, and Nikon's choice between size priority and
     optimal quality. A JPEG whose Quality says `RAW`, which a program
-    made from a raw file, gives none.
+    made from a raw file, gives none. Canon's is a number of CameraSettings, in a JPEG
+    alone. Most of its raw files shot with a JPEG do not name that one's quality.
 - **The words follow the kind of setting.**
   - **The capture settings take neutral words, with each maker's finer
     kinds folded in**, as the white balance modes are. Each variant's

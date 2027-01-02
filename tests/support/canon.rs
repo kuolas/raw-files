@@ -232,7 +232,8 @@ pub const SQUARE: [u32; 4] = [1000, 0, 4000, 4000];
 ///   made, that of distortion, which was not, and the Digital Lens Optimizer;
 /// - Dual Pixel RAW, anti-flicker shooting, nine exposures merged by their average, a
 ///   Clarity of -1, and the scene food;
-/// - high ISO noise reduction high, and long exposure noise reduction auto.
+/// - high ISO noise reduction high, and long exposure noise reduction auto;
+/// - auto ISO, a small raw of the medium size, and a JPEG of the quality superfine.
 ///
 /// It focused on two areas, side by side and above the middle.
 ///
@@ -242,13 +243,16 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
     let camera = with(
         settings(73, 61182, 1),
         &[
+            (3, 5),
             (5, 8),
             (11, 68),
             (7, 257),
             (13, signed(-1)),
             (14, 2),
+            (16, 15),
             (29, 0x4008),
             (34, 257),
+            (46, 1),
             (51, signed(-1)),
             (52, 1),
         ],
@@ -313,13 +317,20 @@ pub fn rf(tiff: &mut TiffBuilder, ifd: IfdId) {
 
 /// The MakerNote of an early DSLR: the serial number and the owner's name are here
 /// alone, and there is no FileInfo. The camera was set to a self-timer of ten seconds,
-/// manual focus, daylight and exposure bracketing, and fired its own flash at
+/// manual focus, ISO 200, daylight and exposure bracketing, and fired its own flash at
 /// +1/3 EV. It records no stabilization
 /// and no temperature.
 pub fn older(tiff: &mut TiffBuilder, ifd: IfdId) {
     let camera = with(
         settings(46, EF_NUMBER, 1),
-        &[(2, 100), (7, 3), (11, 1), (29, 0x2008), (34, signed(-1))],
+        &[
+            (2, 100),
+            (7, 3),
+            (11, 1),
+            (16, 0x40C8),
+            (29, 0x2008),
+            (34, signed(-1)),
+        ],
     );
     let shot = record(34, &[(7, 1), (15, 12), (16, signed(-1)), (26, 252)]);
     // One size for nine areas, none of them in focus.

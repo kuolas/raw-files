@@ -270,7 +270,9 @@ impl SettingsTally {
             };
             self.image_area_from_table += usize::from(off);
         }
+        // Canon's comes from a record, never from the table.
         if settings.raw_image_size().is_some()
+            && file.metadata().camera().make() == Some(Make::Nikon)
             && entries
                 .entry(Directory::MakerNote, IMAGE_SIZE_RAW)
                 .is_none()
