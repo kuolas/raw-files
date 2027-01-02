@@ -3,8 +3,8 @@
 //! Previews: the images a camera writes into a file to show the picture,
 //! such as the JPEGs beside a RAW file's raw data, the smaller copies a
 //! JPEG file carries, the JPEG file itself among them, or pixels, such as
-//! a TIFF picture's or a NEF's small thumbnail; and how to choose among
-//! them.
+//! a TIFF picture's or a NEF's small thumbnail; which kinds of them are
+//! pictures to show; and how to choose among them.
 
 use std::fmt;
 use std::ops::Range;
@@ -88,7 +88,7 @@ impl Preview {
     /// from the file's tags. A preview of pixels has no header: its size is
     /// the one its directory gives, and the preview is offered only when
     /// its length is exactly the bytes that size takes
-    /// ([`PreviewFormat::Rgb8`]).
+    /// ([`PreviewFormat`]).
     #[must_use]
     pub fn size(&self) -> Size {
         self.size
@@ -139,12 +139,17 @@ impl Preview {
 /// As text, [`name`](Self::name) and [`Display`](fmt::Display), an
 /// encoding is its name as a person would say it: "JPEG", as
 /// [`Format::Jpeg`](crate::Format::Jpeg)'s name is, or "Uncompressed RGB",
-/// the Exif standard's words for pixels stored as they are.
+/// the Exif standard's words for pixels stored as they are. "Sensor RGB" is
+/// raw-files' own term for the sensor's values.
 ///
 /// A JPEG stream is a file of its own, with a media type and an
 /// extension. Pixels are not: [`mime_type`](Self::mime_type) and
 /// [`extension`](Self::extension) are `None` for them, and a caller hands
 /// them to an image library or encodes them itself.
+///
+/// Not every kind of pixels is a picture to show. Some are the sensor's own
+/// values, whose colors are wrong until a program converts them.
+/// [`is_ready_to_show`](Self::is_ready_to_show) tells the two apart.
 ///
 /// # Examples
 ///
@@ -158,6 +163,9 @@ impl Preview {
 /// assert_eq!(PreviewFormat::Rgb8.mime_type(), None);
 /// assert_eq!(PreviewFormat::Rgb8.extension(), None);
 /// assert_eq!(PreviewFormat::Rgb8.to_string(), "Uncompressed RGB");
+///
+/// assert!(PreviewFormat::Rgb8.is_ready_to_show());
+/// assert!(!PreviewFormat::SensorRgb16.is_ready_to_show());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
@@ -203,17 +211,109 @@ pub enum PreviewFormat {
     /// assert_eq!(pixel(&bytes, size, 2, 0), None);
     /// ```
     Rgb8,
+    /// The sensor's own red, green and blue, with a byte for each. It is a
+    /// picture of the scene that is not ready to show
+    /// ([`is_ready_to_show`](Self::is_ready_to_show)).
+    ///
+    /// The pixels lie as those of [`Rgb8`](Self::Rgb8) do, and take as many
+    /// bytes. Their numbers mean something else:
+    ///
+    /// - The colors are in no standard color space. Shown as they are, they
+    ///   look wrong.
+    /// - On the files measured, the numbers went through a tone curve, so twice
+    ///   the number is not twice the light.
+    /// - It may show more than the photo, such as the sensor's borders. The
+    ///   preview does not say where the photo lies in it, so a place in the
+    ///   photo, such as a focus point, cannot be scaled onto it.
+    SensorRgb8,
+    /// The sensor's own red, green and blue, with two bytes for each, the
+    /// low byte first. It is a picture of the scene that is not ready to show
+    /// ([`is_ready_to_show`](Self::is_ready_to_show)).
+    ///
+    /// The pixels lie as those of [`Rgb8`](Self::Rgb8) do: rows from the
+    /// top, each pixel its red, green and blue, with no padding. The
+    /// preview's [`byte_len`](Preview::byte_len) is exactly its width times
+    /// its height times 6.
+    ///
+    /// - The colors are in no standard color space. Shown as they are, they
+    ///   look wrong.
+    /// - On the files measured, the numbers are linear: they rise evenly with
+    ///   the light. None takes more than 14 bits.
+    /// - A white balance may be in them already, and so may the black level,
+    ///   the number that stands for no light. The preview does not say
+    ///   whether they are.
+    /// - It may show more than the photo, such as the sensor's borders. The
+    ///   preview does not say where the photo lies in it, so a place in the
+    ///   photo, such as a focus point, cannot be scaled onto it.
+    ///
+    /// # Examples
+    ///
+    /// Takes the red, green and blue of every pixel from a preview's bytes:
+    ///
+    /// ```
+    /// fn pixels(bytes: &[u8]) -> Vec<[u16; 3]> {
+    ///     let sample = |low: usize, pixel: &[u8]| u16::from_le_bytes([pixel[low], pixel[low + 1]]);
+    ///     bytes
+    ///         .chunks_exact(6)
+    ///         .map(|pixel| [sample(0, pixel), sample(2, pixel), sample(4, pixel)])
+    ///         .collect()
+    /// }
+    ///
+    /// // One pixel: 1024, 2048 and 1536.
+    /// assert_eq!(pixels(&[0, 4, 0, 8, 0, 6]), [[1024, 2048, 1536]]);
+    /// ```
+    SensorRgb16,
 }
 
 impl PreviewFormat {
+    /// Whether a preview of this kind is a picture that a program can show
+    /// once it has decoded it and applied the
+    /// [`orientation`](Preview::orientation).
+    ///
+    /// `false` for the sensor's own values,
+    /// [`SensorRgb8`](Self::SensorRgb8) and
+    /// [`SensorRgb16`](Self::SensorRgb16): a program has to convert their
+    /// colors first.
+    ///
+    /// [`CameraFile::largest_preview`](crate::CameraFile::largest_preview) and
+    /// [`CameraFile::preview_at_least`](crate::CameraFile::preview_at_least)
+    /// choose only among the kinds for which it is `true`. A program that
+    /// chooses from [`CameraFile::previews`](crate::CameraFile::previews) by a
+    /// rule of its own asks this method too. It also answers for a kind added
+    /// later, which a wildcard arm cannot.
+    ///
+    /// # Examples
+    ///
+    /// The smallest preview to show, for a grid of thumbnails:
+    ///
+    /// ```
+    /// use raw_files::Preview;
+    ///
+    /// /// `previews` is what `CameraFile::previews` gives, smallest first.
+    /// fn smallest_to_show(previews: &[Preview]) -> Option<&Preview> {
+    ///     previews
+    ///         .iter()
+    ///         .find(|preview| preview.format().is_ready_to_show())
+    /// }
+    /// ```
+    #[must_use]
+    pub fn is_ready_to_show(self) -> bool {
+        match self {
+            Self::Jpeg | Self::Rgb8 => true,
+            Self::SensorRgb8 | Self::SensorRgb16 => false,
+        }
+    }
+
     /// The encoding's name as a person would say it, for an information
-    /// panel: "JPEG" or "Uncompressed RGB". [`Display`](fmt::Display)
-    /// writes the same.
+    /// panel: "JPEG", "Uncompressed RGB", "Sensor RGB, 8 bits" or
+    /// "Sensor RGB, 16 bits". [`Display`](fmt::Display) writes the same.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Self::Jpeg => "JPEG",
             Self::Rgb8 => "Uncompressed RGB",
+            Self::SensorRgb8 => "Sensor RGB, 8 bits",
+            Self::SensorRgb16 => "Sensor RGB, 16 bits",
         }
     }
 
@@ -224,7 +324,7 @@ impl PreviewFormat {
     pub fn mime_type(self) -> Option<&'static str> {
         match self {
             Self::Jpeg => Some("image/jpeg"),
-            Self::Rgb8 => None,
+            Self::Rgb8 | Self::SensorRgb8 | Self::SensorRgb16 => None,
         }
     }
 
@@ -236,7 +336,7 @@ impl PreviewFormat {
     pub fn extension(self) -> Option<&'static str> {
         match self {
             Self::Jpeg => Some("jpg"),
-            Self::Rgb8 => None,
+            Self::Rgb8 | Self::SensorRgb8 | Self::SensorRgb16 => None,
         }
     }
 }
@@ -256,20 +356,32 @@ pub(crate) fn sort(previews: &mut [Preview]) {
     previews.sort_by_key(|preview| (preview.size.area(), preview.length));
 }
 
+/// The largest of `previews` that is ready to show
+/// ([`PreviewFormat::is_ready_to_show`]), from `previews` already ordered by
+/// [`sort`]. `None` when none is.
+pub(crate) fn largest(previews: &[Preview]) -> Option<Preview> {
+    previews
+        .iter()
+        .rfind(|preview| preview.format.is_ready_to_show())
+        .copied()
+}
+
 /// The smallest preview at least `size`, as wide as its width and as tall
-/// as its height, from `previews` already ordered by [`sort`].
+/// as its height, from `previews` already ordered by [`sort`]. It chooses
+/// among those that are ready to show, as [`largest`] does.
 ///
 /// The comparison uses the stored size, before the orientation is applied:
 /// the caller knows the orientation and can swap its box, and the preview
 /// chosen is the same bytes either way. When none is large enough, the
-/// largest is returned, so a caller asking for more than the file has still
-/// gets the best there is. `None` only when there are no previews.
+/// [`largest`] is returned, so a caller asking for more than the file has
+/// still gets the best there is. `None` only when none is ready to show.
 pub(crate) fn at_least(previews: &[Preview], size: Size) -> Option<Preview> {
     previews
         .iter()
+        .filter(|preview| preview.format.is_ready_to_show())
         .find(|preview| preview.size.width >= size.width && preview.size.height >= size.height)
-        .or(previews.last())
         .copied()
+        .or_else(|| largest(previews))
 }
 
 #[cfg(test)]

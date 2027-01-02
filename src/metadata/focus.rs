@@ -1208,7 +1208,9 @@ impl FocusLayoutPoint {
 /// The frame is the table's, whatever the shot. On a shot in a crop mode,
 /// and in a JPEG of a size whose picture shows a window of the frame
 /// rather than the whole of it, such as the Nikon D600's Medium JPEG, the
-/// picture and its previews have the framing of that window, as the
+/// picture and its previews
+/// [ready to show](crate::PreviewFormat::is_ready_to_show) have the framing of
+/// that window, as the
 /// [decision to report the points the camera used, and to keep each crop's and JPEG size's window in the table](https://github.com/kuolas/raw-files/blob/master/docs/architecture-decisions/adr018-focus-points-placed-from-a-table-and-the-points-used.md)
 /// says. A [`PlacedFocusLayout`] holds the layout placed on the picture,
 /// in the picture's frame, and is the one to scale onto a preview:
@@ -1396,8 +1398,9 @@ impl FocusLayout {
 /// body's table, in the table's frame, the body's full-size output,
 /// whatever the shot. A placed layout is in the frame of the picture,
 /// which on a crop is a window of the table's frame. So only a placed
-/// layout has the previews' framing on every file, and only it can be
-/// scaled onto a preview; [`FocusLayout`] has no
+/// layout has the framing of the previews
+/// [ready to show](crate::PreviewFormat::is_ready_to_show) on every file, and
+/// only it can be scaled onto one; [`FocusLayout`] has no
 /// [`scaled_to`](Self::scaled_to).
 ///
 /// The points are in rising order of their numbers, each number above 0
@@ -1486,11 +1489,12 @@ impl PlacedFocusLayout {
 
     /// The size of the frame every point is measured in: the part of the
     /// table's frame that the picture shows, in the table's pixels. It
-    /// has the framing of the picture and its previews, but not always the
-    /// picture's size: on a JPEG smaller than the table's frame it is
-    /// still the table's. So scale the layout onto any picture or preview,
-    /// the picture itself included ([`scaled_to`](Self::scaled_to)). It
-    /// never has a zero side.
+    /// has the framing of the picture and its previews
+    /// [ready to show](crate::PreviewFormat::is_ready_to_show), but not always
+    /// the picture's size: on a JPEG smaller than the table's frame it is
+    /// still the table's. So scale the layout onto any picture or such
+    /// preview, the picture itself included ([`scaled_to`](Self::scaled_to)).
+    /// It never has a zero side.
     #[must_use]
     pub fn frame(&self) -> Size {
         self.frame

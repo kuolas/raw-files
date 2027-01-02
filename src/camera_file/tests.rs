@@ -82,7 +82,7 @@ fn previews_are_the_ones_given_smallest_first() {
 }
 
 #[test]
-fn the_largest_preview_is_the_last() {
+fn the_largest_preview_is_the_last_when_all_are_to_show() {
     let (bytes, at) = file_with_blob();
     let file = handle(Cursor::new(bytes), three(at), Limits::default());
     assert_eq!(file.largest_preview(), file.previews().last().copied());
