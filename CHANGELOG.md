@@ -42,6 +42,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   they also give `None` when no preview of the file is ready to show. Nothing changes for
   a file of the formats that 0.15.0 reads.
 
+### Fixed
+
+- A Canon file that records a lens of 1 to 65535 mm, named `1-65535mm`, gives no lens name
+  and no range. Canon writes them for a lens that the camera does not know. A JPEG, a TIFF
+  picture, a DNG and a CR3 gave them as they are, though none of the public ones holds them.
+
 ## [0.15.0] - 2027-01-01
 
 The fifteenth release decodes the raw data of Nikon's High Efficiency and High

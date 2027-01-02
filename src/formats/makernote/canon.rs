@@ -7,8 +7,8 @@
 //! The MakerNote is a directory of Canon's tags, an IFD like the file's own,
 //! with no header before it. It lies in a file in three ways:
 //!
-//! - as the value of Exif's MakerNote tag, in a JPEG or a TIFF picture. Its
-//!   offsets count from the header of the TIFF structure that holds it;
+//! - as the value of Exif's MakerNote tag, in a CR2, a JPEG or a TIFF
+//!   picture. Its offsets count from the header of the TIFF structure that holds it;
 //! - in the private data of a DNG, where Adobe's converters keep it. Its
 //!   offsets count from the start of the original file;
 //! - as a TIFF structure of its own, in the `CMT3` box of a CR3. The CR3 reader
@@ -188,6 +188,10 @@ const LEVEL_INFO: u16 = 0x4059;
 /// is set: five public CR2 files and a JPEG, of five model names, hold it.
 const NO_OWNER: &str = "unknown";
 
+/// What a body writes as the lens's model where it does not know the lens's range: one of
+/// the 138 public CR2 files, of the EOS Kiss F, holds it.
+const NO_LENS_MODEL: &str = "1-65535mm";
+
 /// The code of [`SERIAL_NUMBER_FORMAT`] for a serial number printed as a
 /// decimal number.
 const DECIMAL: u32 = 0xA000_0000;
@@ -237,7 +241,7 @@ mod rules {
 ///
 /// - **the serial number**, where Exif has none ([`serial_number`]);
 /// - **the owner's name**, where Exif has none ([`owner_name`]);
-/// - **the lens's model**, where Exif has none;
+/// - **the lens's model**, where Exif has none ([`lens_model`]);
 /// - **the lens's focal lengths**, where Exif gives no value of its range
 ///   ([`lens::range`]);
 /// - **the lens's identifier**, which no standard tag records
@@ -294,7 +298,7 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         camera.owner_name = owner_name(src, ifd)?;
     }
     if metadata.lens.recorded_model.is_none() {
-        metadata.lens.recorded_model = standard_tags::lens_model(src, ifd, rules::LENS_MODEL)?;
+        metadata.lens.recorded_model = lens_model(src, ifd)?;
     }
     if !metadata.lens.has_range() {
         metadata.lens.set_range(lens::range(&settings));
@@ -351,6 +355,17 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
 fn owner_name<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<String>> {
     let name = standard_tags::text(src, ifd, rules::OWNER_NAME)?;
     Ok(name.filter(|name| name != NO_OWNER))
+}
+
+/// The lens's model that `ifd` records, read by the rule of every lens model
+/// ([`standard_tags::lens_model`]). `None` for [`NO_LENS_MODEL`].
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+fn lens_model<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<String>> {
+    let model = standard_tags::lens_model(src, ifd, rules::LENS_MODEL)?;
+    Ok(model.filter(|model| model != NO_LENS_MODEL))
 }
 
 /// The body's serial number that `ifd` records, as a decimal number with no zeros

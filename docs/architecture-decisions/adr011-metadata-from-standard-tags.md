@@ -219,12 +219,15 @@ block records is read where the files check it, as
     that copy names the quality of a JPEG.
   - Where Exif has none, it gives the serial number, the owner's name, the lens's
     name and the two focal lengths of the lens. Of the 138 public CR2 files, 36 have
-    their serial number there alone, 13 the owner's name and 60 the focal lengths.
+    their serial number there alone, 13 the owner's name and 59 the focal lengths.
     The focal lengths equal Exif's on the 184 public CR3 and CR2 files that have both.
   - The serial number is given in decimal, with no zeros in front, where the MakerNote
     says that the body prints it so. The file does not say how many digits it prints.
   - An owner named `unknown` is none. Older bodies write that text where no name is set,
     as Sony's write a description.
+  - A lens whose longest focal length is 65535 has no range, and the name `1-65535mm`
+    is none. A camera writes them for a lens that it does not know, as one public CR2
+    file shows.
   - No value is read unless the record that every body writes, CameraSettings, starts
     with its own length. A program can move a MakerNote and leave its offsets as they
     were, and they then lead to other bytes, as in a JPEG of mine.
