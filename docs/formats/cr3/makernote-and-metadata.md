@@ -481,6 +481,10 @@ these numbers −1 stands for a setting that the body does not have or did not r
 | Image stabilization | CameraSettings 34 | 110 + 138 | seen |
 | Neutral density filter, 0 off and 1 on | ShotInfo 28 | 110 + 138 | seen |
 | RAW or C-RAW | CameraSettings 3 | 110 + 138 | checked by the raw data |
+| [JPEG quality](#the-jpeg-quality), in a JPEG | CameraSettings 3 | JPEGs alone | checked by Exif |
+| JPEG quality, of the JPEG beside a raw file | FileInfo 6 | 110 + 117 | seen on two files |
+| [Raw size](#the-raw-size) | CameraSettings 46 | 110 + 127 | checked by the raw data |
+| [ISO setting](#auto-iso) | CameraSettings 16 | 110 + 138 | checked by Exif, where it is a number |
 | Color space | 0x00B4, one SHORT | 110 + 103 | checked by Exif |
 | HDR shooting (PQ), 0 off and 1 on | CameraSettings 52 | 76 + 0 | checked by the pictures |
 | AF Microadjustment | AFMicroAdj 1, and 2 with 3 | 110 + 69 | seen |
@@ -564,6 +568,75 @@ What the counts rest on:
 - CameraSettings 4 is the flash mode, which Exif has too. On one CR2 file, and on 13 of
   my JPEGs, it says red-eye reduction where Exif does not. **[F]** So it is no source.
   **[I]**
+
+### The JPEG quality
+
+Number 3 of CameraSettings is the quality in a JPEG. In a raw file it says RAW or C-RAW.
+The names are the documentation's. [3] **[S]**
+
+| Code | Documented as | Public JPEGs | My JPEGs | Exif's bits for each pixel |
+|---|---|---|---|---|
+| 1 | Economy | 0 | 0 | |
+| 2 | Normal | 1 | 0 | 2 |
+| 3 | Fine | 6 | 2,772 | 3 |
+| 5 | Superfine | 1 | 3,206 | 5 |
+
+- **Exif checks it.** CompressedBitsPerPixel is there on five of the eight public JPEGs, and
+  on 5,841 of the 5,978 of mine that were read for this. It is the number in the table on
+  all of them. **[F]** The others are of EOS DSLRs and the EOS R6, and lack the tag. **[F]**
+- **The other codes name no step of a JPEG.** 4 is RAW and 7 is C-RAW. 130 and 131 are
+  documented as light and standard, each of a raw file. −1 is documented as not available.
+  **[S]** No JPEG holds one of them. **[F]**
+- **FileInfo 6 is documented as the quality beside a raw file**, by the same codes. [3]
+  **[S]** It is 3, fine, on two CR2 files, of the EOS 350D and the EOS DIGITAL REBEL XTi.
+  Number 9 of CameraSettings says on both that the camera wrote a JPEG too. **[F]**
+- **On most files it says nothing.** It is 0, which has no name, on 110 + 102 files. 51 and
+  24 of them were shot with a JPEG beside them. It is 4 on eight CR2 files and −1 on five.
+  **[F]**
+
+### The raw size
+
+Number 46 of CameraSettings says whether the camera wrote a small raw. The names are the
+documentation's. [3] **[S]**
+
+| Code | Documented as | CR3 + CR2 files | The raw data |
+|---|---|---|---|
+| 0 | n/a | 110 + 96 | A mosaic, on all 96 CR2 files |
+| 1 | sRAW1 (mRAW) | 0 + 15 | A small raw with its color at half the width and height, 0.67 to 0.74 as wide as the mosaic of the same body |
+| 2 | sRAW2 (sRAW) | 0 + 16 | A small raw with its color at half the width, 0.48 to 0.49 as wide |
+
+- **The code agrees with the raw data on every CR2 file.** The
+  [31 small raws](../cr2/raw-data.md#8-small-raws) have 1 or 2, and no mosaic has. **[F]**
+- **Eleven CR2 files end before number 46.** They are mosaics of bodies such as the EOS 20D,
+  30D, 400D and 5D. **[F]**
+- **The EOS 40D has one small size**, and its file has code 2. **[F]**
+- **A CR3 has no small raw.** Its code is 0. **[F]**
+- **A DNG keeps the code.** It is 1 on three of the 13. Their raw data, 3960 × 2640, has the
+  size of the mRAW of their body, the EOS 5D Mark III. **[F]**
+- In a JPEG it is −1, or not there. **[F]**
+
+### Auto ISO
+
+Number 16 of CameraSettings is the ISO that the camera was set to. [3] **[S]** The
+documentation lists no codes for it. ExifTool, run as a reader, shows words for two: **[S]**
+
+| Number 16 | Meaning | CR3 + CR2 files | JPEGs, public + mine |
+|---|---|---|---|
+| 15 | Auto | 41 + 44 | 6 + 5,016 |
+| 14 | Auto High | 0 + 1 | 0 + 296 |
+| 16,384 and an ISO added | That ISO, set by hand | 0 + 19 | 0 + 660 |
+| 32767 | Not known | 69 + 74 | 2 + 6 |
+
+- **A set ISO equals Exif's** on all 679 files that have one. They are of compacts and of
+  the EOS M5, M6 and M100. Three of the compacts have files with 15 too. **[F]**
+- **ShotInfo 1 agrees.** It is documented as a factor by which auto ISO raised or lowered
+  the ISO. [3] **[S]** It is other than 0 only under 14 and 15. But it is 0 on most raw files
+  with 15, so it is no source. **[F]**
+- **32767 may mean an ISO set by hand.** Only EOS bodies write it. No file with it was shot
+  in an automatic scene mode. 17 of the 56 bodies with it have files with 15 too, counted
+  by the model number (0x0010), since one camera is sold under several names. **[F]** The
+  other 39 have 32767 alone, such as the EOS R5 and R6. No file shows what they write under
+  auto ISO. **[F]** So it is read as not known. **[I]**
 
 ### The scene modes
 
