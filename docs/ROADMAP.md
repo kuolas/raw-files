@@ -324,7 +324,9 @@ and the picture's rectangle. The image also has the black level, the white
 level and the white balance gains the file records. Where a file records no
 level, raw-files gives the one it measured on files of the body, for the
 bodies [the levels' page](formats/measured-levels.md) lists. More join as
-their files are measured. It decodes these layouts:
+their files are measured. The white level of a CR2 is given as recorded alone, since
+the samples of few files clip there
+([CR2 notes](formats/cr2/raw-data.md#the-white-level)). raw-files decodes these layouts:
 
 - Nikon's compressed raw, lossless and lossy;
 - Sony's lossy compressed raw;
@@ -342,8 +344,7 @@ their files are measured. It decodes these layouts:
 - Sony's lossless medium and small raws, and the small raw of the D4S and the
   D810. The camera has already demosaiced them, so they come as a plane of luma
   and two of chroma;
-- the mosaics of Canon's CR2, in lossless JPEG, without their levels and gains for now.
-  Of a Dual Pixel RAW file, both raw images are given;
+- the mosaics of Canon's CR2, in lossless JPEG. Of a Dual Pixel RAW file, both raw images are given;
 - the mosaics and the linear raw of DNG files, of whole numbers of 8 to 16 bits,
   uncompressed or as lossless JPEG, with their linearization table applied.
 
@@ -406,7 +407,7 @@ raw-files opens seven formats, and refuses any other file with the
   [format notes](formats/cr3/README.md)).
 - **CR2**, the raw format of Canon's cameras before CR3: its previews, its standard
   metadata, its entries, and the mosaics of its raw data. Of Canon's MakerNote the same is
-  read as of a CR3's. The levels of the raw data and the small raws come next
+  read as of a CR3's. The small raws come next
   ([#472](https://github.com/kuolas/raw-files/issues/472),
   [format notes](formats/cr2/README.md)).
 

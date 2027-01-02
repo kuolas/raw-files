@@ -44,8 +44,8 @@
 //! metadata were read when it was opened.
 //!
 //! The format notes give each layout and the files that show it
-//! (`docs/formats/nef/raw-data.md`, `docs/formats/arw/raw-data.md` and
-//! `docs/formats/dng/raw-data.md`).
+//! (`docs/formats/nef/raw-data.md`, `docs/formats/arw/raw-data.md`,
+//! `docs/formats/cr2/raw-data.md` and `docs/formats/dng/raw-data.md`).
 
 mod bits;
 mod canon_slices;

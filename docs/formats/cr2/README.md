@@ -10,8 +10,7 @@ I have no CR2 file of my own, so every file here is a public one.
 
 **raw-files reads a CR2**: its JPEG pictures and its small picture, its standard metadata,
 the values of Canon's MakerNote and every entry of its directories. It decodes the raw data
-of a mosaic, and gives neither its levels nor its white balance yet. Nor does it decode a
-small raw.
+of a mosaic, with its levels and its white balance. It does not decode a small raw.
 [#472](https://github.com/kuolas/raw-files/issues/472) lists the work that is left.
 The code is written from these pages
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
@@ -30,7 +29,7 @@ the directories, the tags, the sizes and the JPEG pictures, and decoded the raw 
 | The standard metadata and where the MakerNote lies | The 138 files | [makernote-and-metadata.md](makernote-and-metadata.md) |
 | The values of Canon's MakerNote | The 138 files, by one walker. raw-files gives the same, and was compared with ExifTool | [makernote-and-metadata.md, section 6](makernote-and-metadata.md#6-what-raw-files-gives), and [the CR3 notes, sections 6 to 14](../cr3/makernote-and-metadata.md#6-canons-makernote-the-files-measured) |
 | How the raw data is stored | The 138 files, by a decoder written for these notes. LibRaw gives the same samples of the 107 mosaics, and places one file's two columns further left. raw-files gives the 107 as my decoder does | [raw-data.md](raw-data.md) |
-| The levels and the white balance | The samples of the 107 mosaics | [raw-data.md, sections 5 to 7](raw-data.md#5-colordata) |
+| The levels and the white balance | The samples of the 107 mosaics. raw-files gives the values that ExifTool does, but for the gains of two [multiple exposures](raw-data.md#multiple-exposures) | [raw-data.md, sections 5 to 7](raw-data.md#5-colordata) |
 | The numbers of the small raws | The 31 files, against their pictures, and 12 of them against a mosaic of the same scene | [raw-data.md, section 8](raw-data.md#8-small-raws) |
 
 [open-questions.md](open-questions.md) lists what is unknown.

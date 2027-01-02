@@ -103,8 +103,9 @@ and which files give it.
   decoded.
 
 - **Canon CR2**: its previews, its metadata, its entries and its raw data. Of Canon's
-  MakerNote it gives what it gives of a CR3's. The raw data comes without its levels and
-  its gains for now, and that of Canon's small raws, sRAW and mRAW, is not decoded.
+  MakerNote it gives what it gives of a CR3's. The raw data comes with its black level
+  and its gains. Its white level is given as recorded, and a program sets the one to
+  develop with. The raw data of Canon's small raws, sRAW and mRAW, is not decoded.
 
 Any other file is refused with an error. A TIFF of
 another form, such as an editor's bilevel or palette export, is

@@ -220,7 +220,13 @@ within 10%. **[F]**
 - **The two multiple exposures are left out** of the balances, which
   [do not apply to them](#multiple-exposures).
 
-These versions are documented, and no CR2 of the 138 has them. ExifTool's documentation names
+**raw-files reads the 24 layouts of the first table**, each by its version, its count of
+numbers and its type. A record of another layout gives no level and no white balance. I ran
+ExifTool on all 138 files to compare. On the 107 mosaics the levels are the same, and so is
+the white balance, but for the two multiple exposures, where raw-files gives none. **[F]**
+
+These versions are documented, and no CR2 of the 138 has them. So raw-files does not read
+them. ExifTool's documentation names
 bodies that write CR3 for all of them. [4] **[S]**
 
 | Version | As shot | Four blacks | Normal white | Specular white |
@@ -341,6 +347,24 @@ number of the record ShotInfo (0x0004). Here it is 15.
 The set that starts 264 bytes into WBInfo gives 2.06 and 1.98. Its four numbers are of 32 bits.
 Neutral places need 2.05 and 1.98. **[F]** That 15 leads to this set is what the source of
 dnglab's decoder says. [7] **[S]** One file shows it.
+
+The record has two sets for each of ten settings, and the documentation names the first of
+each. [4] **[S]** raw-files reads that one where ShotInfo has the code of the same name:
+
+| The code in ShotInfo | The name | Where its set starts, in bytes |
+|---|---|---|
+| 0 | Auto | 8 |
+| 1 | Daylight | 40 |
+| 2 | Cloudy | 72 |
+| 3 | Tungsten | 104 |
+| 4 | Fluorescent | 136 |
+| 5 | Flash | 200 |
+| 15 | Custom 1 | 264 |
+| 16 | Custom 2 | 296 |
+| 17 | Underwater | 232 |
+
+Only the row of 15 is confirmed by a file. The others are documented only. **[S]** The set at
+168 is for a fluorescent lamp of high color temperature, and no code has that name. **[S]**
 
 ### The balance that the camera applied
 
@@ -491,5 +515,11 @@ and LibRaw give the same samples of it. **[F]**
 - **Its signal above black is 0.50 of the first's**, in the mean. **[F]** So it seems to have the light of one
   half of each pixel, and the first that of both. **[I]** The published description has the
   first image as the sum of the two halves. [1] (3.4) **[S]**
+- **The colors have that half alike**: 0.50 for red and both greens, and 0.51 for blue, added
+  up over the parts of the photo that are neither near black nor clipped. **[F]** So the
+  white balance of the first image is that of the second too. **[I]** ColorData records it
+  once, with one set of levels, and raw-files gives them for both images.
+- **Its samples go up to 16382**, and the first's to 16383. The recorded higher white level is
+  14008, below where both clip. **[F]**
 - **The picture lies at the same place in both**, since SensorInfo gives one place, for an
   image of the size that both have. **[I]**
