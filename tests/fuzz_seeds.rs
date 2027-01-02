@@ -86,7 +86,7 @@ use support::arw::{
     a100_file, arq_file, arw2_file, arw4_file, arw4_medium_file, sr2_file, srf_file,
 };
 use support::built_raw::{MadeBy, RawFile, words};
-use support::canon::{older, rf};
+use support::canon::{color_data, older, rf};
 use support::canon_files;
 use support::cr2::{RAW_SIZE, cr2, cr2_with_large_thumbnail, in_slices};
 use support::cr3::{self, SizeForm};
@@ -656,7 +656,8 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
 /// each count of slices that the public files have, and one without a list of them.
 /// Their streams have two and four components, of 12 and 14 bits. The lines of a stream
 /// are as long as a row, twice as long, or end inside a slice. One file has a second raw
-/// frame. The last has a sample out of range, and its stream is cut short.
+/// frame, and the levels and the gains of both. The last has a sample out of range, and
+/// its stream is cut short.
 fn cr2_mosaic_seeds() -> Vec<(String, Vec<u8>)> {
     let sound: Vec<u16> = (0..384).map(|at| 40 + at * 10).collect();
     let mut damaged = sound.clone();
@@ -685,7 +686,9 @@ fn cr2_mosaic_seeds() -> Vec<(String, Vec<u8>)> {
         let second = file.second_raw(Some(RAW_SIZE));
         let strip = jpeg(2, 12, 16, 14).encode(&in_slices(&sound, &[12, 12]));
         file.strip_of(second, &strip);
-        ("canon-two-frames.cr2".to_owned(), file.bytes())
+        let numbers = [(63, 2048), (66, 1536), (231, 1024), (697, 14000)];
+        file.color_data(&color_data(4, 702, &numbers));
+        ("canon-two-frames-levels.cr2".to_owned(), file.bytes())
     };
     vec![
         two_frames,

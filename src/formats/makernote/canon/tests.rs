@@ -3,8 +3,8 @@
 use super::testing::{directory, written};
 use super::*;
 use crate::canon_builder::{
-    EF_NUMBER, Note, RF_NUMBER, SERIAL, compact, long_record, older, record, rf, settings,
-    structure,
+    EF_NUMBER, Note, RF_NUMBER, SERIAL, color_data, compact, long_record, older, record, rf,
+    sensor_info, settings, structure, wb_info,
 };
 use crate::error::ErrorKind;
 use crate::metadata::camera_settings::image_area::ImageArea;
@@ -378,14 +378,54 @@ fn an_aspect_info_that_breaks_its_rule_gives_no_crop() {
     assert_eq!(alone(rf).aspect_crop(), None);
 }
 
+/// [`compact`] with a SensorInfo and a ColorData of version 5, whose levels count in units
+/// of 14 bits.
+fn with_color_data(tiff: &mut TiffBuilder, ifd: IfdId) {
+    let numbers = [
+        (63, 2503),
+        (64, 1024),
+        (65, 1024),
+        (66, 1407),
+        (231, 1022),
+        (697, 16383),
+    ];
+    compact(tiff, ifd);
+    tiff.short(ifd, SENSOR_INFO, &sensor_info((24, 16), [4, 2, 21, 13]))
+        .short(ifd, COLOR_DATA, &color_data(5, 1227, &numbers));
+}
+
+/// [`compact`] with a ColorData of version -3, which is stored as bytes.
+fn with_color_data_bytes(tiff: &mut TiffBuilder, ifd: IfdId) {
+    let numbers = [(71, 1709), (72, 1024), (73, 1024), (74, 2215), (662, 11202)];
+    let record = color_data(-3, 2560, &numbers);
+    let bytes: Vec<u8> = record.iter().flat_map(|n| n.to_le_bytes()).collect();
+    compact(tiff, ifd);
+    tiff.undefined(ifd, COLOR_DATA, &bytes);
+}
+
+/// [`compact`] with the white balances of a PowerShot G9, of which ShotInfo names the
+/// first custom one.
+fn with_wb_info(tiff: &mut TiffBuilder, ifd: IfdId) {
+    compact(tiff, ifd);
+    tiff.remove(ifd, SHOT_INFO)
+        .short(ifd, SHOT_INFO, &record(34, &[(7, 15)]))
+        .byte(ifd, WB_INFO, &wb_info(66, [820, 1901, 1584, 820]));
+}
+
 /// The seeds of the `canon_makernote` fuzz target: each note as a CR3 holds it,
 /// after the header.
-fn seeds() -> [(&'static str, Vec<u8>); 3] {
+///
+/// The last three are a compact's with what develops a CR2's raw data: a ColorData of
+/// SHORTs beside a SensorInfo, one of bytes, and the record of the PowerShot G9.
+fn seeds() -> [(&'static str, Vec<u8>); 6] {
     let seed = |note: Note| structure(note)[8..].to_vec();
     [
         ("rf.bin", seed(rf)),
         ("older.bin", seed(older)),
         ("compact.bin", seed(compact)),
+        ("color-data.bin", seed(with_color_data)),
+        ("color-data-bytes.bin", seed(with_color_data_bytes)),
+        ("wb-info.bin", seed(with_wb_info)),
     ]
 }
 
