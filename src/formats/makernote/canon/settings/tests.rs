@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::super::testing::{check_codes, record_of, written};
-use super::super::{AF_MICRO_ADJ, COLOR_SPACE, PROCESSING_INFO, SHOT_INFO, TIME_INFO};
+use super::super::{AF_MICRO_ADJ, COLOR_SPACE, PROCESSING_INFO, SHOT_INFO};
 use super::*;
 use crate::canon_builder::{record, signed};
 use crate::error::ErrorKind;
@@ -89,7 +89,6 @@ fn the_shutter_the_focus_and_the_stabilization_are_named_by_their_codes() {
             (&[1, 2, 3, 4, 257, 258, 259, 260], Stabilization::on()),
         ],
     );
-    check_codes(daylight_saving_time, &[(&[0], false), (&[60], true)]);
 }
 
 #[test]
@@ -438,8 +437,7 @@ fn a_record_of_another_type_costs_its_own_values_alone() {
     let settings = alone(|tiff, ifd| {
         tiff.long(ifd, SHOT_INFO, &[8, 1])
             .long(ifd, PROCESSING_INFO, &[8, 1])
-            .short(ifd, AF_MICRO_ADJ, &[10, 0, 0, 10, 0])
-            .short(ifd, TIME_INFO, &[8, 0, 0, 60]);
+            .short(ifd, AF_MICRO_ADJ, &[10, 0, 0, 10, 0]);
     });
     // CameraSettings, all of zeros here, gives the rest.
     let expected = CameraSettings::default()
@@ -452,18 +450,13 @@ fn a_record_of_another_type_costs_its_own_values_alone() {
 #[test]
 fn a_reader_that_fails_at_a_record_is_an_error() {
     // Each record that is read here, far from the directory.
-    for tag in [
-        PROCESSING_INFO,
-        AF_MICRO_ADJ,
-        FOCUS_BRACKETING_INFO,
-        TIME_INFO,
-    ] {
+    for tag in [PROCESSING_INFO, AF_MICRO_ADJ, FOCUS_BRACKETING_INFO] {
         let mut tiff = TiffBuilder::new(Order::Little);
         let ifd = tiff.ifd();
         tiff.unsorted(ifd)
             .undefined(ifd, 0x4001, &vec![0; usize::try_from(FAR).unwrap()]);
         match tag {
-            AF_MICRO_ADJ | FOCUS_BRACKETING_INFO | TIME_INFO => {
+            AF_MICRO_ADJ | FOCUS_BRACKETING_INFO => {
                 tiff.long(ifd, tag, &[16, 0, 0, 0]);
             }
             _ => _ = tiff.short(ifd, tag, &[8, 0, 0, 0]),

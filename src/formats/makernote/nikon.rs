@@ -76,8 +76,8 @@ pub(in crate::formats) use menu_settings::fuzz as fuzz_menu_settings;
 use std::io::{Read, Seek};
 
 use crate::error::Result;
-use crate::formats::makernote::Picture;
 use crate::formats::makernote::points::{self, PointTable};
+use crate::formats::makernote::{Picture, fill_missing_offset};
 use crate::formats::standard_tags::Standard;
 use crate::geometry::{Rectangle, Size};
 use crate::io::Source;
@@ -675,17 +675,8 @@ fn metadata<R: Read + Seek>(
     metadata.camera_state.roll = roll;
     metadata.camera_state.pitch = pitch;
     metadata.camera_state.yaw = yaw;
-    // An offset belongs to a time: without a capture or digitized time,
-    // WorldTime gives nothing.
     if let Some(offset) = world_time(makernote) {
-        for time in [&mut metadata.capture_time, &mut metadata.digitized_time] {
-            if let Some(recorded) = *time
-                && recorded.offset_minutes().is_none()
-                && let Ok(with_offset) = recorded.with_offset_minutes(offset)
-            {
-                *time = Some(with_offset);
-            }
-        }
+        fill_missing_offset(&mut metadata, offset);
     }
     // Read once, for the menu block's check, the image area and the focus
     // point.

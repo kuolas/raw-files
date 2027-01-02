@@ -2,8 +2,9 @@
 
 //! Whole files of a Canon camera built in code around one MakerNote of
 //! `tests/support/canon.rs`, in each way a file holds one. Their Exif tags say that a
-//! flash fired and that the color space is uncalibrated, with no index to name it. No
-//! other standard tag records a value that the MakerNote gives.
+//! flash fired and that the color space is uncalibrated, with no index to name it, and
+//! give the capture time and the digitized time with no offset from UTC. No other
+//! standard tag records a value that the MakerNote gives.
 
 use super::canon::{Note, sensor_info, structure};
 use super::cr2::{self, Cr2File};
@@ -19,11 +20,20 @@ const MAKER_NOTE: u16 = 0x927C;
 /// The Model of every file here.
 const MODEL: &str = "Canon EOS R8";
 
-/// Writes what the Exif directory of every file here says: a flash that fired, and an
-/// uncalibrated color space.
+/// DateTimeOriginal and DateTimeDigitized of every file here.
+const TIMES: [(u16, &str); 2] = [
+    (0x9003, "2024:05:01 10:20:30"),
+    (0x9004, "2024:05:01 11:00:00"),
+];
+
+/// Writes what the Exif directory of every file here says: a flash that fired, an
+/// uncalibrated color space, and two times in place of any it has.
 fn exif_settings(tiff: &mut TiffBuilder, exif: IfdId) {
     tiff.short(exif, 0x9209, &[9])
         .short(exif, 0xA001, &[0xFFFF]);
+    for (tag, time) in TIMES {
+        tiff.remove(exif, tag).ascii(exif, tag, time);
+    }
 }
 
 /// A JPEG: the MakerNote is the value of Exif's tag, and its offsets count from the

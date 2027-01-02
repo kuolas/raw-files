@@ -29,6 +29,21 @@ It says nothing of Canon's own boxes. Canon has not published what they hold.
 The measurement was made with scripts of my own, kept outside the repository. No
 program is run by the tests or by CI.
 
+## The files with a GPS time
+
+Six JPEG files on Wikimedia Commons show what Canon's time zone is on
+[a body that records no city](makernote-and-metadata.md#how-some-numbers-count). I read
+the first 128 KiB of each on 2027-01-02. The repository has no copy, and no test reads them.
+
+| Body | File | License |
+|---|---|---|
+| PowerShot D20 | [Hibok Hibok Volcano Crater.jpg](https://commons.wikimedia.org/wiki/File:Hibok_Hibok_Volcano_Crater.jpg) | CC BY-SA 4.0 |
+| PowerShot D30 | [Coden, AL.jpg](https://commons.wikimedia.org/wiki/File:Coden,_AL.jpg) | CC BY 2.0 |
+| PowerShot S110 | [Abbazia di San Pastore (Contigliano) chiesa 04.jpg](https://commons.wikimedia.org/wiki/File:Abbazia_di_San_Pastore_%28Contigliano%29_chiesa_04.jpg) | CC BY 3.0 |
+| PowerShot SX260 HS | [2012 Mazda BT-50 (B32P) XT Hi-Rider 4x2 Freestyle cab chassis (2012-10-26) 01.jpg](https://commons.wikimedia.org/wiki/File:2012_Mazda_BT-50_%28B32P%29_XT_Hi-Rider_4x2_Freestyle_cab_chassis_%282012-10-26%29_01.jpg) | Public domain |
+| PowerShot SX280 HS | [Baiheliang Underwater Museum.JPG](https://commons.wikimedia.org/wiki/File:Baiheliang_Underwater_Museum.JPG) | CC BY-SA 4.0 |
+| PowerShot SX710 HS | [国道153号 寒原峠 長野県阿智村 20171009 094259.jpg](https://commons.wikimedia.org/wiki/File:国道153号_寒原峠_長野県阿智村_20171009_094259.jpg) | CC BY-SA 4.0 |
+
 ## Sources
 
 1. ISO/IEC 14496-12:2026, *Information technology: Coding of audio-visual objects,

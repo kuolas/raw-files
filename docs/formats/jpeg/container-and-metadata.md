@@ -413,7 +413,10 @@ the capture time: DateTimeDigitized (0x9004), with SubSecTimeDigitized
 - **raw-files gives it as a value of its own**,
   `Metadata::digitized_time`, read from the three tags by the capture
   time's rules (ADR011). Where OffsetTimeDigitized gives no offset, a
-  Nikon file's WorldTime gives it, as for the capture time.
+  Nikon file's WorldTime or a Canon file's
+  [TimeInfo](../cr3/makernote-and-metadata.md#how-some-numbers-count) gives it, as for
+  the capture time. The two times are equal on every Canon file that I measured: the 261
+  public raw and DNG files with a MakerNote, and 5,987 JPEG files. **[F]**
 
 | DateTimeDigitized against DateTimeOriginal | My JPEGs | Public JPEGs |
 |---|---|---|

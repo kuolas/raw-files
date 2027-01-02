@@ -45,7 +45,9 @@
 //! ([`skip_damage`]).
 //!
 //! Every color temperature a MakerNote gives is held to one bound,
-//! whatever its maker ([`checked_color_temperature`]).
+//! whatever its maker ([`checked_color_temperature`]). The offset from UTC of
+//! the camera's clock fills the times that Exif leaves without one in one way
+//! too ([`fill_missing_offset`]).
 //!
 //! The notes say how each maker lays out its block
 //! (`docs/formats/nef/makernote-and-metadata.md`, section 1,
@@ -649,6 +651,25 @@ fn checked_color_temperature(kelvin: u32) -> Option<u32> {
     (1..=MAX_COLOR_TEMPERATURE)
         .contains(&kelvin)
         .then_some(kelvin)
+}
+
+/// Gives `offset`, the offset from UTC that a MakerNote records for the camera's
+/// clock, in minutes east of UTC, to the times of `metadata` that the standard tags
+/// gave without one: the capture time and the digitized time, each on its own. An
+/// offset of Exif's always stays.
+///
+/// An offset belongs to a time, so a time that is not there gets nothing. One beyond
+/// the bound of every offset gives none
+/// ([`DateTime::with_offset_minutes`](crate::datetime::DateTime::with_offset_minutes)).
+fn fill_missing_offset(metadata: &mut Metadata, offset: i16) {
+    for time in [&mut metadata.capture_time, &mut metadata.digitized_time] {
+        if let Some(recorded) = *time
+            && recorded.offset_minutes().is_none()
+            && let Ok(with_offset) = recorded.with_offset_minutes(offset)
+        {
+            *time = Some(with_offset);
+        }
+    }
 }
 
 #[cfg(test)]

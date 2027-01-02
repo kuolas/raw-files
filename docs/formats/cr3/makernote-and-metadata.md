@@ -760,6 +760,26 @@ documented only.
   city's standard time and 60 minutes more. Number 1 equals Exif's OffsetTime on all
   110 CR3 files. No CR2 file has that tag. **[F]** So a reader must not add the hour
   again. **[I]**
+- **The time zone is that of the camera's clock with no city too.** 19 CR2 files name no
+  city: 14 of PowerShots and five of EOS M bodies. Number 2 is 32766 on them, and 0 on
+  JPEG files of other PowerShots. None of these has Exif's offset to compare with. **[F]**
+  So I compared six JPEG files that have a GPS time,
+  [from Wikimedia Commons](licenses-and-references.md#the-files-with-a-gps-time). On each,
+  the camera's time less the GPS time is number 1, to within two minutes:
+
+  | Body | City | Daylight saving time | Time zone | Camera's time less GPS time |
+  |---|---|---|---|---|
+  | PowerShot D20 | 0 | 0 | 480 | 480.0 |
+  | PowerShot D30 | 0 | 60 | −300 | −300.0 |
+  | PowerShot S110 | 32766 | 60 | 120 | 120.3 |
+  | PowerShot SX260 HS | 0 | 0 | 600 | 600.2 |
+  | PowerShot SX280 HS | 32766 | 60 | 540 | 540.0 |
+  | PowerShot SX710 HS | 32766 | 0 | 540 | 541.4 |
+
+  **[F]** Two of these clocks, the SX260 HS's and the SX280 HS's, were an hour off the time
+  of the place where the picture was taken. Number 1 goes with the clock there too. **[F]**
+- **A time zone of 0 with no city** is on one CR2 file, a PowerShot G15's. Nothing in
+  the file says whether the clock was set to it or never set. **[F]**
 - **Exposure bracketing** is on in two CR2 files, an EOS 400D and a PowerShot G1 X
   Mark III. Exif's ExposureMode says so on the same two, and ShotInfo 16 is −1, on.
   **[F]** FileInfo 3 is documented for it too, and is 0 on the first. So it is no
@@ -812,6 +832,10 @@ documented only.
   small. 16 bodies have a mosaic with 0 and a small raw with 1 or 2, so 0 is their large
   size. **[F]** A file without the number gives none.
 - **Auto ISO**, on for 14 and 15, and off for a set ISO. 32767 and any other code give none.
+- **The offset from UTC** of the capture time and of the digitized time, where Exif has none:
+  the time zone as recorded, with or without a city, and with no hour added. 85 CR2 files
+  have it from here. All 110 CR3 files have Exif's. Three DNG files that a program wrote
+  anew have TimeInfo in another type, SLONG, and give none.
 
 **21 CR2 files give no exposure program.** They are of PowerShots that do not write
 Exif's ExposureProgram. Number 20 of CameraSettings has their mode: 1 on seven files, 3 on
@@ -820,8 +844,8 @@ ten and 4 on four. **[F]** raw-files does not read it there yet
 
 HDR shooting is read with
 [the processing](#what-raw-files-reads-of-the-processing). Exif gives the exposure mode,
-the metering and the exposure compensation. The neutral density filter and the time zone
-are not read. RAW or C-RAW comes from the raw data.
+the metering and the exposure compensation. The neutral density filter is
+not read. RAW or C-RAW comes from the raw data.
 
 ## 11. The picture style and the processing
 
