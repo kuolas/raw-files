@@ -33,7 +33,8 @@ None says anything of Canon's own tags. Canon has not published what they hold.
 - **ExifTool's documentation** [3] [4] was read for the names of Canon's tags. Its source
   was not read.
 - **ExifTool 13.68** was run on the files as a reader. It gave the white balances and the
-  levels that the MakerNote records, and their places in it.
+  levels that the MakerNote records, and their places in it. What raw-files gives of the
+  MakerNote was compared with it too.
 - **LibRaw 0.22.3** was run on the files as a reader. Its program `unprocessed_raw` gave
   the raw samples that the small picture was compared with. My decoder's were compared with
   them too. Its source was not read.

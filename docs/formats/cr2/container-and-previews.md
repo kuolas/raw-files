@@ -208,6 +208,10 @@ of camera JPEGs. **[F]**
 | It ends | With the strip | With the range |
 
 - **The second JPEG has a small Exif segment** in front of its picture. **[F]**
+- **The second JPEG can be cut to the camera's aspect ratio**, where the first is not. File 1694
+  of the PowerShot S120 was set to 3:2. Its first JPEG is 4:3, as its sensor, and its second
+  is 3:2 and shows less at the top and at the bottom. It is the one file of the 19 that
+  records such a ratio. **[F]**
 - **The second thumbnail is as long as the first**, to the byte, on 18 of the 19 files.
   **[F]**
 - **Type 0x010002** is that of a large thumbnail of up to 1920x1080. For a second
