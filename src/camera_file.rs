@@ -923,8 +923,11 @@ impl<R: Read + Seek> CameraFile<R> {
     /// - A CR3 has one, its full-size raw image, which no directory describes. The
     ///   smaller copy beside it is no raw frame. The second image of a Dual Pixel RAW
     ///   file is not listed, since what it holds is not known.
-    /// - A CR2 has one, in the directory that its header leads to. The second image of a
-    ///   Dual Pixel RAW file is not listed yet.
+    /// - A CR2 has one, in the directory that its header leads to. A Dual Pixel RAW file
+    ///   has a second one, which is no other shot. It has about half the light of the
+    ///   first, so it seems to come from one half of each pixel.
+    ///   [`CameraSettings::dual_pixel_raw`](crate::CameraSettings::dual_pixel_raw) tells
+    ///   such a file.
     ///
     /// The first is the one [`read_raw_image`](Self::read_raw_image) decodes,
     /// and [`Metadata::raw_size`] is its size.

@@ -342,7 +342,8 @@ their files are measured. It decodes these layouts:
 - Sony's lossless medium and small raws, and the small raw of the D4S and the
   D810. The camera has already demosaiced them, so they come as a plane of luma
   and two of chroma;
-- the mosaics of Canon's CR2, in lossless JPEG, without their levels and gains for now;
+- the mosaics of Canon's CR2, in lossless JPEG, without their levels and gains for now.
+  Of a Dual Pixel RAW file, both raw images are given;
 - the mosaics and the linear raw of DNG files, of whole numbers of 8 to 16 bits,
   uncompressed or as lossless JPEG, with their linearization table applied.
 
@@ -404,7 +405,7 @@ raw-files opens seven formats, and refuses any other file with the
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
 - **CR2**, the raw format of Canon's cameras before CR3: its previews, its standard
-  metadata, its entries, and the mosaic of its raw data. Of Canon's MakerNote the same is
+  metadata, its entries, and the mosaics of its raw data. Of Canon's MakerNote the same is
   read as of a CR3's. The levels of the raw data and the small raws come next
   ([#472](https://github.com/kuolas/raw-files/issues/472),
   [format notes](formats/cr2/README.md)).

@@ -20,6 +20,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::ffi::OsStr;
+use std::io::{Read, Seek};
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -481,15 +482,24 @@ pub fn mosaic(file: &str) -> Option<Mosaic> {
 /// one raw frame, which reads as the same image or the same error. Does nothing
 /// when the file has not been downloaded.
 pub fn check_raw(expected: &SampleRaw) {
+    check_raw_frames(expected, None);
+}
+
+/// [`check_raw`] of a file that lists two raw frames when `second` is given. The second
+/// must decode to exactly that image, of the frame's own size.
+pub fn check_raw_frames(expected: &SampleRaw, second: Option<&Raw>) {
     let Some(path) = path(expected.file) else {
         return;
     };
     let label = expected.file;
     let file = CameraFile::open(&path).unwrap();
     let raw = file.read_raw_image();
-    let [frame] = file.raw_frames() else {
-        panic!("{label}: {:?}", file.raw_frames());
-    };
+    let (frame, later) = file.raw_frames().split_first().expect(label);
+    assert_eq!(later.len(), usize::from(second.is_some()), "{label}");
+    for (frame, expected) in later.iter().zip(second) {
+        let image = file.read_raw_frame(frame).unwrap();
+        check_image(&image, expected, frame.size(), &file, label);
+    }
     assert_eq!(Some(frame.size()), file.metadata().raw_size(), "{label}");
     match (file.read_raw_frame(frame), &raw) {
         (Ok(frame), Ok(Some(image))) => assert!(frame == *image, "{label}: the raw frame"),
@@ -514,6 +524,19 @@ pub fn check_raw(expected: &SampleRaw) {
         (Ok(Some(image)), None) => image,
         (other, _) => panic!("{label}: {other:?}"),
     };
+    check_image(&image, &expected.raw, frame.size(), &file, label);
+}
+
+/// Checks that `image`, the raw frame of `frame_size` that the sample `file` holds, is
+/// exactly `expected`, and that its crop has the metadata's image size. `label` names the
+/// sample.
+fn check_image(
+    image: &RawImage,
+    expected: &Raw,
+    frame_size: Size,
+    file: &CameraFile<impl Read + Seek>,
+    label: &str,
+) {
     let size = image.size();
     let crop = image.default_crop();
     let given_crop = crop.map(sides);
@@ -524,8 +547,7 @@ pub fn check_raw(expected: &SampleRaw) {
             damage.offset().unwrap(),
         )
     });
-    let (hash, expected_size, expected_hash, expected_crop, damage) = match (&image, &expected.raw)
-    {
+    let (hash, expected_size, expected_hash, expected_crop, damage) = match (image, expected) {
         (RawImage::Mosaic(mosaic), Raw::Mosaic(expected) | Raw::HighEfficiency(expected)) => {
             assert_eq!(mosaic.bit_depth(), expected.bit_depth, "{label}: the depth");
             let pattern = mosaic.pattern().to_string();
@@ -617,12 +639,11 @@ pub fn check_raw(expected: &SampleRaw) {
         hash, expected_hash,
         "{label}: the samples, whose hash is {hash:#018x}"
     );
-    let metadata = file.metadata();
-    assert_eq!(Some(size), metadata.raw_size(), "{label}: the raw size");
+    assert_eq!(size, frame_size, "{label}: the raw frame's size");
     if let Some(crop) = crop {
         assert_eq!(
             Some(crop.size),
-            metadata.image_size(),
+            file.metadata().image_size(),
             "{label}: the image size"
         );
     }

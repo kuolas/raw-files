@@ -113,22 +113,27 @@ impl Cr2File {
         ifd
     }
 
+    /// Puts `strip` in place of the one strip of `ifd`, a directory of raw data.
+    pub fn strip_of(&mut self, ifd: IfdId, strip: &[u8]) -> BlobId {
+        let blob = self.tiff.blob(strip);
+        self.tiff
+            .remove(ifd, STRIP_OFFSETS)
+            .remove(ifd, STRIP_BYTE_COUNTS)
+            .long_blob(ifd, STRIP_OFFSETS, blob)
+            .long_blob_len(ifd, STRIP_BYTE_COUNTS, blob);
+        blob
+    }
+
     /// Puts `strips` in place of the raw data's one strip.
     pub fn raw_strips(&mut self, strips: &[&[u8]]) -> &mut Self {
         let ifd = self.chain[3];
+        if let [strip] = strips {
+            self.pictures[3] = self.strip_of(ifd, strip);
+            return self;
+        }
         self.tiff
             .remove(ifd, STRIP_OFFSETS)
             .remove(ifd, STRIP_BYTE_COUNTS);
-        if let [strip] = strips {
-            let blob = self.tiff.blob(strip);
-            self.pictures[3] = blob;
-            self.tiff.long_blob(ifd, STRIP_OFFSETS, blob).long_blob_len(
-                ifd,
-                STRIP_BYTE_COUNTS,
-                blob,
-            );
-            return self;
-        }
         // Past everything else in the file.
         let mut offset = 0x1_0000;
         let mut offsets = Vec::new();

@@ -21,10 +21,10 @@ mod support;
 
 use entries::ENTRIES;
 use metadata::{ASPECT_CROPS, METADATA};
-use raw::RAW;
+use raw::{RAW, SECOND_FRAMES};
 use raw_files::{
     CameraFile, Directory, ErrorKind, Format, LensIdentifier, Limits, Options, Orientation,
-    PreviewFormat, RawCompression,
+    PreviewFormat, RawCompression, Size,
 };
 use samples::SAMPLES;
 use support::canon::{EF_NUMBER, rf, sensor_info, with};
@@ -39,8 +39,8 @@ use support::cr2::{
 use support::jpeg_builder::JpegBuilder;
 use support::jpeg_stub::stub;
 use support::samples::{
-    Folder, check, check_aspect_crops, check_entries, check_every, check_metadata, check_raw,
-    check_tables, sizes,
+    Folder, check, check_aspect_crops, check_entries, check_every, check_metadata,
+    check_raw_frames, check_tables, sizes,
 };
 use support::size_of;
 use support::tiff_builder::Order;
@@ -611,18 +611,84 @@ fn raw_data_that_is_no_lossless_jpeg_has_no_depth_and_no_compression() {
     assert_eq!(of(vec![0; 64]), (None, None));
 }
 
+/// The raw frames that `file` lists, each by its size and its directory.
+fn frames(file: &Cr2File) -> Vec<(Size, Option<Directory>)> {
+    let opened = opened(file);
+    let frames = opened.raw_frames().iter();
+    frames
+        .map(|frame| (frame.size(), frame.directory()))
+        .collect()
+}
+
 #[test]
-fn a_directory_after_the_raw_one_is_listed_and_changes_nothing() {
-    let first = opened(&cr2());
-    for size in [None, Some(RAW_SIZE), Some((400, 300))] {
+fn a_raw_directory_after_the_first_is_a_second_frame_when_it_gives_a_size() {
+    let alone = opened(&cr2());
+    let first = (size_of(RAW_SIZE), Some(Directory::Ifd(3)));
+    for size in [None, Some((0, 16)), Some(RAW_SIZE), Some((400, 300))] {
         let mut file = cr2();
         file.second_raw(size);
+        let sound = size.filter(|&(width, _)| width > 0);
+        let second = sound.map(|size| (size_of(size), Some(Directory::Ifd(4))));
+        let expected: Vec<_> = [first].into_iter().chain(second).collect();
+        assert_eq!(frames(&file), expected, "{size:?}");
+        // Nothing else of the file changes.
         let opened = opened(&file);
         assert!(opened.entries().directories().contains(&Directory::Ifd(4)));
-        assert_eq!(opened.raw_frames(), first.raw_frames(), "{size:?}");
-        assert_eq!(opened.metadata(), first.metadata(), "{size:?}");
+        assert_eq!(opened.metadata(), alone.metadata(), "{size:?}");
         assert_eq!(opened.previews().len(), 3, "{size:?}");
+        assert_eq!(
+            opened.read_raw_image().unwrap(),
+            alone.read_raw_image().unwrap(),
+            "{size:?}"
+        );
     }
+}
+
+#[test]
+fn a_directory_without_one_of_the_two_raw_tags_is_no_second_frame() {
+    for tag in [RAW_MARK, PATTERN] {
+        let mut file = cr2();
+        let second = file.second_raw(Some(RAW_SIZE));
+        file.tiff.remove(second, tag);
+        assert_eq!(frames(&file).len(), 1, "{tag:#06x}");
+    }
+}
+
+#[test]
+fn only_the_directory_right_after_the_first_is_a_second_frame() {
+    // Three directories of raw data: the third is no frame.
+    let mut file = cr2();
+    let second = file.second_raw(Some(RAW_SIZE));
+    let third = file.second_raw(Some(RAW_SIZE));
+    file.tiff
+        .next(file.chain[3], Some(second))
+        .next(second, Some(third));
+    let directories = |file: &Cr2File| -> Vec<_> {
+        let frames = frames(file).into_iter();
+        frames.map(|(_, directory)| directory.unwrap()).collect()
+    };
+    assert_eq!(directories(&file), [Directory::Ifd(3), Directory::Ifd(4)]);
+    // Nor is it in place of a second one that is no directory of raw data.
+    file.tiff.remove(second, RAW_MARK);
+    assert_eq!(directories(&file), [Directory::Ifd(3)]);
+}
+
+#[test]
+fn a_second_raw_directory_without_a_first_is_no_frame() {
+    let mut file = cr2();
+    file.second_raw(Some(RAW_SIZE));
+    file.sensor_info(None);
+    has_no_raw_data(&file, 3, "no SensorInfo");
+}
+
+#[test]
+fn dual_pixel_raw_that_was_on_lists_no_second_frame_by_itself() {
+    let opened = opened(&cr2_file(rf));
+    assert_eq!(
+        opened.metadata().camera_settings().dual_pixel_raw(),
+        Some(true)
+    );
+    assert_eq!(opened.raw_frames().len(), 1);
 }
 
 #[test]
@@ -652,7 +718,18 @@ fn every_cr2_sample_gives_the_crop_of_its_aspect_ratio() {
 
 #[test]
 fn every_cr2_samples_raw_data_decodes_or_is_refused_by_name() {
-    check_every(RAW, |expected| expected.file, check_raw);
+    for second in SECOND_FRAMES {
+        assert!(RAW.iter().any(|row| row.file == second.file));
+    }
+    check_every(
+        RAW,
+        |expected| expected.file,
+        |expected| {
+            let mut second = SECOND_FRAMES.iter();
+            let second = second.find(|second| second.file == expected.file);
+            check_raw_frames(expected, second.map(|second| &second.raw));
+        },
+    );
 }
 
 #[test]

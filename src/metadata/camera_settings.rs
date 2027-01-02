@@ -1380,6 +1380,10 @@ impl CameraSettings {
     /// public CR3 files and the one public CR2 file that have such an image, and in
     /// no other.
     ///
+    /// In a CR2 that image is the second of
+    /// [`CameraFile::raw_frames`](crate::CameraFile::raw_frames). A CR3's is not listed
+    /// there.
+    ///
     /// `None` when the file does not record it, as those of older bodies
     /// and of every other maker, or the number is any other.
     ///

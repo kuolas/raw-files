@@ -8,10 +8,17 @@ use crate::{Directory, Size};
 /// One of the raw images a file holds of one scene: its size, and the
 /// directory that describes it, if one does.
 ///
-/// Most raw files hold one. A pixel shift shot can hold several: the camera
-/// moves its sensor a little between exposures, and a Pentax K-1 writes four of
-/// them into one DNG. [`CameraFile::raw_frames`](crate::CameraFile::raw_frames)
-/// lists them.
+/// Most raw files hold one. Two kinds of file can hold several:
+///
+/// - a pixel shift shot. The camera moves its sensor a little between exposures, and
+///   a Pentax K-1 writes four of them into one DNG;
+/// - a Canon CR2 of Dual Pixel RAW. Both of its frames are of the same exposure. The
+///   second has about half the light of the first, so it seems to come from one half
+///   of each pixel.
+///   [`CameraSettings::dual_pixel_raw`](crate::CameraSettings::dual_pixel_raw) tells
+///   such a file from one with several shots.
+///
+/// [`CameraFile::raw_frames`](crate::CameraFile::raw_frames) lists them.
 ///
 /// A `RawFrame` describes the image and does not hold its samples.
 /// [`CameraFile::read_raw_frame`](crate::CameraFile::read_raw_frame) reads and

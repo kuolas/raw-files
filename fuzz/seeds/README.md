@@ -176,9 +176,9 @@ me, Alvaro Kuolas, who maintains raw-files, as
     sample above 15 bits and a tile cut short, and a small raw of Nikon's. The
     same writer makes the tiles;
   - two of the raw data of Sony's first ARW files, whole and damaged;
-  - five CR2 files, built by [`tests/support/cr2.rs`](../../tests/support/cr2.rs), of a
-    mosaic in slices: without a list of them, and with one, two and three. The fifth has
-    a sample out of range, and its stream is cut short;
+  - six CR2 files, built by [`tests/support/cr2.rs`](../../tests/support/cr2.rs), of a
+    mosaic in slices: without a list of them, and with one, two and three. One more has a
+    second raw frame. The last has a sample out of range, and its stream is cut short;
   - seven DNG files, built by
     [`tests/support/raw_dng.rs`](../../tests/support/raw_dng.rs), of a mosaic as
     lossless JPEG: in tiles, the same damaged, in strips, in strips with restart

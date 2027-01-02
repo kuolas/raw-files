@@ -5,11 +5,13 @@
 //! ([`support::lossless_jpeg`]).
 //!
 //! Images in slices of every kind, in streams of every shape, give back the samples that
-//! went in. Damage costs only the samples it touches. The header of the stream tells a
-//! mosaic from a small raw. Data of another shape is refused by its name, and what
-//! contradicts itself is malformed.
+//! went in. A second raw frame is read by its own tags. Damage costs only the samples it
+//! touches. The header of the stream tells a mosaic from a small raw. Data of another
+//! shape is refused by its name, and what contradicts itself is malformed.
 
 mod support;
+
+use std::io::{Read, Seek};
 
 use raw_files::{CameraFile, ErrorKind, Limits, Mosaic, Options, RawDamage, RawImage, Result};
 use support::canon::sensor_info;
@@ -475,4 +477,78 @@ fn a_sample_above_the_precision_is_limited_to_it_and_counted() {
     let strip = file.build().blob_offset(file.pictures[3]);
     let at = damage.offset().unwrap() - strip - stream.headers().len() as u64;
     assert!(at <= before && at + 2 >= before, "byte {at}, not {before}");
+}
+
+#[test]
+fn a_second_raw_frame_is_decoded_by_its_own_tags() {
+    let first = noise();
+    // Another image of the same size, in slices of its own.
+    let second: Vec<u16> = first.iter().map(|sample| sample / 2).collect();
+    let mut file = two_slices(&first, &jpeg(2, 12, 16));
+    let raw = file.second_raw(Some(RAW_SIZE));
+    file.strip_of(raw, &jpeg(4, 6, 16).encode(&in_slices(&second, &[10, 14])));
+    file.tiff
+        .remove(raw, SLICES)
+        .short(raw, SLICES, &[1, 10, 14])
+        .remove(raw, PATTERN)
+        .long(raw, PATTERN, &[3]);
+    let bytes = file.bytes();
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let mosaics = [0, 1].map(|at| mosaic_of(&opened, at));
+    assert_eq!(mosaics[0].samples().as_u16(), Some(&first[..]));
+    assert_eq!(mosaics[0].pattern().to_string(), "RGGB");
+    assert_eq!(mosaics[1].samples().as_u16(), Some(&second[..]));
+    assert_eq!(mosaics[1].pattern().to_string(), "GBRG");
+    assert_eq!(mosaics[1].size(), support::size_of(RAW_SIZE));
+    // The picture's place is that of the sensor, for an image of the sensor's size.
+    assert!(mosaics[0].default_crop().is_some());
+    assert_eq!(mosaics[1].default_crop(), mosaics[0].default_crop());
+    // The raw image is the first.
+    let image = opened.read_raw_image().unwrap();
+    assert_eq!(image, Some(RawImage::Mosaic(mosaics[0].clone())));
+}
+
+#[test]
+fn a_second_raw_frame_of_another_size_has_no_crop() {
+    // Large enough for the crop of the first, and with a DNG's tags of one.
+    let size = (32, 20);
+    let samples: Vec<u16> = (0..640).collect();
+    let mut file = two_slices(&noise(), &jpeg(2, 12, 16));
+    let raw = file.second_raw(Some(size));
+    file.strip_of(
+        raw,
+        &jpeg(2, 16, 20).encode(&in_slices(&samples, &[16, 16])),
+    );
+    file.tiff
+        .remove(raw, SLICES)
+        .short(raw, SLICES, &[1, 16, 16])
+        .long(raw, 0xC61F, &[2, 2])
+        .long(raw, 0xC620, &[8, 8]);
+    let bytes = file.bytes();
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let mosaic = mosaic_of(&opened, 1);
+    assert_eq!(mosaic.size(), support::size_of(size));
+    assert_eq!(mosaic.samples().as_u16(), Some(&samples[..]));
+    assert_eq!(mosaic.default_crop(), None);
+}
+
+#[test]
+fn damage_to_the_second_raw_frame_costs_the_first_nothing() {
+    let samples = noise();
+    let mut file = two_slices(&samples, &jpeg(2, 12, 16));
+    let raw = file.second_raw(Some(RAW_SIZE));
+    file.strip_of(raw, &[0; 64]);
+    let bytes = file.bytes();
+    let opened = CameraFile::from_bytes(&bytes).unwrap();
+    let error = opened.read_raw_frame(&opened.raw_frames()[1]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Malformed);
+    gives(&file, &samples, "the first frame");
+}
+
+/// The mosaic of the raw frame at `at` in the list of `file`.
+fn mosaic_of(file: &CameraFile<impl Read + Seek>, at: usize) -> Mosaic {
+    match file.read_raw_frame(&file.raw_frames()[at]) {
+        Ok(RawImage::Mosaic(mosaic)) => mosaic,
+        other => panic!("no mosaic: {other:?}"),
+    }
 }

@@ -7,7 +7,7 @@
   [ADR021](adr021-what-the-file-records-and-what-raw-files-reads-into-it.md),
   what the file records and what raw-files reads into it
 - Date: 2026-12-22
-- Revision: 21, 2027-01-02
+- Revision: 22, 2027-01-02
 - Issue: #364; linear raw, several frames, the active area and opcode
   lists, for DNG #395; the raw data of a CR3 #420; High Efficiency #461; the raw
   data of a CR2 #472
@@ -194,6 +194,9 @@ them**: their size, pattern, levels, crop and white balance.
   - The second is the next directory of the chain, if it has both tags and gives a
     size. That is its size, and its data is checked against its own tags. The
     `Directory` of each tells the two apart.
+  - Canon's SensorInfo gives the size of the first frame and the picture's place in it.
+    That place is the crop of the second frame too, when it has the same size. In one of
+    another size nothing says where the picture lies, and it has no crop.
   - The one file with a second frame is a Dual Pixel RAW file. That frame is no other
     shot. It holds about half the light of the first. `CameraSettings::dual_pixel_raw`
     tells such a file from one with several shots.

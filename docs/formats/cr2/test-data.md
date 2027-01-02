@@ -99,7 +99,7 @@ red differences, each plane in rows. The tests compute the same one from what
 raw-files gives.
 
 **File 980 is large, and is a sample like the others.** It is the one public file with a
-second raw image, and the samples of other formats have larger files. A built file is to
+second raw image, and the samples of other formats have larger files. Built files
 stand beside it, for what 980 cannot show, such as a fifth directory without the two
 tags.
 
