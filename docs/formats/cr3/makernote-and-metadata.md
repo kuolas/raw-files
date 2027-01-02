@@ -806,6 +806,12 @@ documented only.
 - **The scene modes**, all but 1. Super Macro 2, Night 2 and Low Light 2 give the mode
   without the number.
 - **Anti-flicker shooting**, on or off.
+- **The JPEG quality** in a JPEG alone, by the codes 1, 2, 3 and 5. FileInfo 6 is not read:
+  two files name a step there, and neither has its JPEG beside it to compare with.
+- **The raw size** in a CR2, a CR3 and a DNG made from one: 0 is large, 1 medium and 2
+  small. 16 bodies have a mosaic with 0 and a small raw with 1 or 2, so 0 is their large
+  size. **[F]** A file without the number gives none.
+- **Auto ISO**, on for 14 and 15, and off for a set ISO. 32767 and any other code give none.
 
 **21 CR2 files give no exposure program.** They are of PowerShots that do not write
 Exif's ExposureProgram. Number 20 of CameraSettings has their mode: 1 on seven files, 3 on

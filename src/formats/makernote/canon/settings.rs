@@ -15,12 +15,13 @@ use super::record::Record;
 use super::{FOCUS_BRACKETING_INFO, rules};
 use crate::containers::tiff::Ifd;
 use crate::error::Result;
+use crate::formats::makernote::Picture;
 use crate::formats::makernote::checked_color_temperature;
 use crate::io::Source;
 use crate::metadata::camera_settings::CameraSettings;
 use crate::metadata::camera_settings::flash::{Flash, FlashControl, FlashSource, FlashSync};
 use crate::metadata::camera_settings::focusing::{AfFineTune, FocusMode};
-use crate::metadata::camera_settings::image_quality::ColorSpace;
+use crate::metadata::camera_settings::image_quality::{ColorSpace, JpegQuality, RawImageSize};
 use crate::metadata::camera_settings::shutter_release::{Bracketing, ReleaseMode, Shutter};
 use crate::metadata::camera_settings::stabilization::Stabilization;
 use crate::metadata::camera_settings::white_balance::{
@@ -33,14 +34,20 @@ mod camera_settings_places {
     /// The self-timer, in tenths of a second, with a bit of its own for a time that
     /// the photographer set.
     pub(super) const SELF_TIMER: usize = 2;
+    /// The JPEG quality. In a raw file it says RAW or C-RAW.
+    pub(super) const QUALITY: usize = 3;
     /// The drive mode.
     pub(super) const DRIVE_MODE: usize = 5;
     /// The focus mode.
     pub(super) const FOCUS_MODE: usize = 7;
+    /// The ISO that the camera was set to, or a code for auto.
+    pub(super) const ISO: usize = 16;
     /// What the flash did, one bit for each fact.
     pub(super) const FLASH_BITS: usize = 29;
     /// The image stabilization.
     pub(super) const STABILIZATION: usize = 34;
+    /// The size of a small raw.
+    pub(super) const RAW_SIZE: usize = 46;
 }
 
 /// The places in ShotInfo that this file reads.
@@ -96,8 +103,9 @@ const ADOBE_RGB: u32 = 2;
 /// - **the color space** is 0x00B4's, only where `unnamed_color_space` says that the
 ///   standard tags leave it unnamed. Only Adobe RGB is read so: it is what the public
 ///   files hold there;
-/// - **the focus mode** ([`focus_mode`]), **the release mode** ([`release_mode`]) and
-///   **the stabilization** ([`stabilization`]) are CameraSettings';
+/// - **the focus mode** ([`focus_mode`]), **auto ISO** ([`auto_iso`]), **the release
+///   mode** ([`release_mode`]) and **the stabilization** ([`stabilization`]) are
+///   CameraSettings';
 /// - **AF fine-tune** is AFMicroAdj's ([`af_fine_tune`]);
 /// - **the bracketing** takes the place of the Exif tags' where the MakerNote gives
 ///   one ([`bracketing`]);
@@ -106,8 +114,9 @@ const ADOBE_RGB: u32 = 2;
 ///   ([`flash`]). A file whose Exif tags give no flash gets none.
 ///
 /// The AF-area mode is not read here. It is the focus record's
-/// ([`focus::FocusRecord::area_mode`](super::focus::FocusRecord::area_mode)). Nor is the
-/// raw compression. Canon's Quality names it, and a DNG made from
+/// ([`focus::FocusRecord::area_mode`](super::focus::FocusRecord::area_mode)). Nor are the
+/// raw size ([`raw_image_size`]) and the JPEG quality ([`jpeg_quality`]), which go by the
+/// kind of file, nor the raw compression. Canon's Quality names it, and a DNG made from
 /// a CR3 keeps that number whatever its own raw data is.
 ///
 /// # Errors
@@ -137,6 +146,9 @@ pub(super) fn camera_settings<R: Read + Seek>(
     settings.focus_mode = camera_settings
         .number(camera_settings_places::FOCUS_MODE)
         .and_then(focus_mode);
+    settings.auto_iso = camera_settings
+        .number(camera_settings_places::ISO)
+        .and_then(auto_iso);
     settings.af_fine_tune =
         Record::read(src, ifd, rules::AF_MICRO_ADJ)?.and_then(|record| af_fine_tune(&record));
     settings.stabilization = camera_settings
@@ -290,6 +302,73 @@ fn focus_mode(code: u32) -> Option<FocusMode> {
         519 => FocusMode::FullTime,
         _ => return None,
     })
+}
+
+/// Whether auto ISO was on, from the ISO `code` of CameraSettings:
+///
+/// - 14, auto high, and 15, auto, `true`;
+/// - an ISO with 0x4000 added, `false`: the photographer set it. It equals Exif's ISO on
+///   every file measured.
+///
+/// `None` for 32767, which many EOS bodies write. It may mean that the photographer set
+/// the ISO, but no file shows what most of them write under auto ISO (the CR3 notes,
+/// section 10). `None` for -1 and every other code too.
+fn auto_iso(code: u32) -> Option<bool> {
+    match code {
+        14 | 15 => Some(true),
+        0x4001..=0x7FFE => Some(false),
+        _ => None,
+    }
+}
+
+/// The raw size that CameraSettings, `camera_settings`, names: 0
+/// [`Large`](RawImageSize::Large), 1 [`Medium`](RawImageSize::Medium), Canon's mRAW or
+/// sRAW1, and 2 [`Small`](RawImageSize::Small), its sRAW or sRAW2. The raw data of every
+/// public CR2 agrees.
+///
+/// ExifTool's documentation calls 0 "n/a". The bodies with small raws write it in their
+/// full ones, and a CR3, which has one size, holds it too.
+///
+/// `None` in a [`Rendered`](Picture::Rendered) picture, which holds no raw data, for
+/// every other code, and where the record ends before the number, as on the bodies from
+/// before small raws.
+pub(super) fn raw_image_size(camera_settings: &Record, picture: Picture) -> Option<RawImageSize> {
+    match picture {
+        Picture::Raw | Picture::Converted => {}
+        Picture::Rendered => return None,
+    }
+    Some(
+        match camera_settings.number(camera_settings_places::RAW_SIZE)? {
+            0 => RawImageSize::Large,
+            1 => RawImageSize::Medium,
+            2 => RawImageSize::Small,
+            _ => return None,
+        },
+    )
+}
+
+/// The quality of a JPEG that CameraSettings, `camera_settings`, names: 1
+/// [`Economy`](JpegQuality::Economy), documented only, 2
+/// [`Normal`](JpegQuality::Normal), 3 [`Fine`](JpegQuality::Fine) and 5
+/// [`SuperFine`](JpegQuality::SuperFine).
+///
+/// `None` for every other code, and in a raw file and a DNG, where the number says RAW or
+/// C-RAW. FileInfo has a number for the JPEG beside a raw file, but it is 0, which
+/// nothing names, on most files shot with one.
+pub(super) fn jpeg_quality(camera_settings: &Record, picture: Picture) -> Option<JpegQuality> {
+    match picture {
+        Picture::Rendered => {}
+        Picture::Raw | Picture::Converted => return None,
+    }
+    Some(
+        match camera_settings.number(camera_settings_places::QUALITY)? {
+            1 => JpegQuality::Economy,
+            2 => JpegQuality::Normal,
+            3 => JpegQuality::Fine,
+            5 => JpegQuality::SuperFine,
+            _ => return None,
+        },
+    )
 }
 
 /// AF Microadjustment, from its record: off for 0. On for 1, one amount for all

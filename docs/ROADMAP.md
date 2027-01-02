@@ -125,7 +125,8 @@ Step 4 adds these values
   the stabilization, auto ISO, the exposure fine-tuning, the release
   mode, bracketing, daylight saving time, the raw bit depth and
   compression, and the JPEG quality and compression. The AF-area mode
-  is given whether or not a file gives a focus point;
+  is given whether or not a file gives a focus point. Canon's raw size, JPEG quality and
+  auto ISO are read since [#445](https://github.com/kuolas/raw-files/issues/445);
 - on `Flash`: its red-eye reduction, return light, source, control,
   sync and compensation;
 - on `WhiteBalance`: its preset slot and fluorescent lamp;

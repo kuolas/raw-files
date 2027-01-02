@@ -251,6 +251,9 @@ mod rules {
 ///   uncalibrated: a CR3 has no Interoperability IFD, and a CR2's has the index of
 ///   sRGB whatever the color space. In a picture file Exif's word stands, since a
 ///   program that changed the picture may have written it;
+/// - **the raw size**, in a raw file and in a DNG made from one
+///   ([`settings::raw_image_size`]), and **the JPEG quality**, in a picture file
+///   ([`settings::jpeg_quality`]);
 /// - **the AF-area mode**, from the focus record ([`FocusRecord::area_mode`]). The oldest
 ///   bodies' has none;
 /// - **the focus points**, from the same record ([`FocusRecord::focus_points`]);
@@ -317,6 +320,8 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
         file_info.as_ref(),
         unnamed_color_space,
     )?;
+    metadata.camera_settings.raw_image_size = settings::raw_image_size(&settings, picture);
+    metadata.camera_settings.jpeg_quality = settings::jpeg_quality(&settings, picture);
     let focus_record = FocusRecord::read(src, ifd)?;
     if let Some(record) = focus_record {
         metadata.camera_settings.focus_area_mode = record.area_mode();

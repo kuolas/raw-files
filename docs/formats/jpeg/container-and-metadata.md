@@ -867,7 +867,8 @@ and HE\* ones). [F]
 **The JPEG quality** is recorded in the maker's MakerNote: raw-files reads
 it as `JpegQuality`, keeping each maker's step names (ADR011). The
 counts are over the JPEGs of section 4's "More of how the camera was
-set". **[F]**
+set". **[F]** Canon's is in
+[the notes on its MakerNote](../cr3/makernote-and-metadata.md#the-jpeg-quality).
 
 - **Nikon's Quality (0x0004)** is text. In a JPEG it says `FINE`,
   `NORMAL` or `BASIC`, and gives `Fine`, `Normal` or `Basic`.
