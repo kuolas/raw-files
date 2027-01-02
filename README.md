@@ -43,7 +43,9 @@ The [roadmap](https://github.com/kuolas/raw-files/blob/master/docs/ROADMAP.md) s
 - **Previews.** The previews a file holds, read without touching the
   raw data, with the orientation to show them upright: JPEG streams, and
   pixels where the file stores them as they are, such as a TIFF
-  picture's own picture or the small thumbnail of most NEF files.
+  picture's own picture or the small thumbnail of most NEF files. A CR2's
+  small picture of the sensor's own values is given too, marked as not ready
+  to show.
 - **Raw data.** The sensor's samples, decoded and not developed: Nikon's and
   Sony's compressed raws, lossless and lossy, their uncompressed ones, those
   of Nikon's compact cameras, and the raw data a DNG stores without loss as

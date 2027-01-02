@@ -152,8 +152,9 @@
 //! the D3200 sometimes write it
 //! (`docs/formats/nef/container-and-previews.md`, section 5).
 //!
-//! A preview of pixels, `PreviewFormat::Rgb8`, has no marker: it is whole
-//! when it is exactly its width times its height times 3 bytes, as read.
+//! A preview of pixels has no marker: it is whole when it is exactly its width
+//! times its height times the bytes of a pixel, as read: 3, or 6 for
+//! `PreviewFormat::SensorRgb16`.
 //! Every one is read and checked, not only the largest, as a NEF's
 //! thumbnail of pixels is its smallest: last, after the bytes read for
 //! the largest are counted. A file that opens as TIFF has its picture
@@ -531,7 +532,8 @@ struct Tally {
     unreadable_boxes: usize,
     not_whole_jpeg: usize,
     /// Files with a preview of pixels, any of their previews: a TIFF
-    /// picture's, or the thumbnail of most NEF files. Printed, not
+    /// picture's, the thumbnail of most NEF files, or a CR2's sensor values.
+    /// Printed, not
     /// asserted, with [`not_whole_pixels`](Self::not_whole_pixels).
     with_pixels: usize,
     /// Files whose largest preview is pixels: a TIFF picture's picture, or
@@ -651,7 +653,7 @@ impl Tally {
             )?;
         }
         writeln!(out, "not a whole JPEG: {}", self.not_whole_jpeg)?;
-        // A TIFF picture has previews of pixels, and so do most NEF files:
+        // A TIFF picture has previews of pixels, as most NEF files and every CR2 do:
         // the lines are printed when a file opened as TIFF or any file has
         // one, so a set of files with none prints what it printed.
         if self.formats.contains_key(&Format::Tiff) || self.with_pixels > 0 {
@@ -1446,10 +1448,8 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
                     tally.iim.record(&camera_file, Some(&whole));
                 }
             }
-            if preview.format() == PreviewFormat::Rgb8 {
-                let size = preview.size();
-                let pixels = u64::from(size.width) * u64::from(size.height) * 3;
-                if u64::try_from(bytes.len()).ok() != Some(pixels) {
+            if let Some(length) = pixels_length(&preview) {
+                if u64::try_from(bytes.len()).ok() != Some(length) {
                     tally.not_whole_pixels += 1;
                 }
             } else {
@@ -1486,11 +1486,23 @@ fn check(path: &Path, named: Format, tally: &mut Tally) {
     check_pixels(&camera_file, tally);
 }
 
+/// How many bytes `preview` must have when it is pixels, from its size: 3 for
+/// each, or 6 for the sensor's values of 16 bits. `None` for a JPEG.
+fn pixels_length(preview: &raw_files::Preview) -> Option<u64> {
+    let bytes = match preview.format() {
+        PreviewFormat::Jpeg => return None,
+        PreviewFormat::Rgb8 | PreviewFormat::SensorRgb8 => 3,
+        PreviewFormat::SensorRgb16 => 6,
+        other => panic!("a kind of preview this test does not know: {other}"),
+    };
+    Some(preview.size().area() * bytes)
+}
+
 /// Counts `camera_file` among the files with a preview of pixels when it
 /// has one, and checks each such preview but the largest, which [`check`]
-/// reads: it must read whole, exactly its width times its height times 3
-/// bytes. A preview over the default cap is counted apart, as a largest
-/// one is.
+/// reads: it must read whole, exactly the bytes of its size
+/// ([`pixels_length`]). A preview over the default cap is counted apart, as a
+/// largest one is.
 ///
 /// [`check`] calls it last, at each way out after the largest preview is
 /// read, as it reads the records a maker hides, so that reading these
@@ -1501,7 +1513,7 @@ fn check_pixels<R: Read + Seek>(camera_file: &CameraFile<R>, tally: &mut Tally) 
     let previews: Vec<_> = camera_file
         .previews()
         .iter()
-        .filter(|preview| preview.format() == PreviewFormat::Rgb8)
+        .filter_map(|preview| Some((preview, pixels_length(preview)?)))
         .collect();
     if previews.is_empty() {
         return;
@@ -1509,14 +1521,12 @@ fn check_pixels<R: Read + Seek>(camera_file: &CameraFile<R>, tally: &mut Tally) 
     tally.with_pixels += 1;
     let others: Vec<_> = previews
         .into_iter()
-        .filter(|preview| Some(**preview) != largest)
+        .filter(|&(preview, _)| Some(*preview) != largest)
         .collect();
-    for preview in others {
+    for (preview, length) in others {
         match camera_file.read_preview(preview) {
             Ok(bytes) => {
-                let size = preview.size();
-                let pixels = u64::from(size.width) * u64::from(size.height) * 3;
-                if u64::try_from(bytes.len()).ok() != Some(pixels) {
+                if u64::try_from(bytes.len()).ok() != Some(length) {
                     tally.not_whole_pixels += 1;
                 }
             }

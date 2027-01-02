@@ -36,7 +36,8 @@
 //! IFD of a tree that is not raw data; the TIFF reader also asks IFD0, its
 //! picture, whatever [`is_raw`] says of it. A preview of pixels
 //! has no frame header: its size is its IFD's, which its length must bear
-//! out.
+//! out. A CR2 stores the sensor's own values so too, and its reader alone
+//! asks for them ([`sensor_pixel_preview`]).
 //!
 //! Every preview is shown upright by IFD0's Orientation ([`orientation`]).
 //! Nothing here trusts a size from a tag alone: a JPEG preview's size is
@@ -65,7 +66,7 @@ use crate::containers::tiff::tags::{
 use crate::containers::tiff::{Block, Entry, Held, Ifd, Tree};
 use crate::error::{Error, Result, skip_damage};
 use crate::geometry::Size;
-use crate::io::{Source, within};
+use crate::io::{ByteOrder, Source, within};
 use crate::limits::Limits;
 use crate::orientation::Orientation;
 use crate::preview::{Preview, PreviewFormat};
@@ -148,30 +149,42 @@ const PICTURE_BITS: [u32; 3] = [8, 16, 32];
 /// default when the tag is missing (TIFF 6.0, page 38).
 const CHUNKY: u32 = 1;
 
-/// How the finder takes the BitsPerSample of an image stored as RGB pixels.
+/// The width of a CR2's sensor values, on the files that do not store them in
+/// 8 bits.
+const SENSOR_BITS: u32 = 16;
+
+/// What an IFD that describes RGB pixels holds, which its reader knows by the
+/// IFD's role, and so how far its Compression and its BitsPerSample count.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Bits {
-    /// It must say 8 for each sample.
-    MustSay8,
-    /// It may be wrong, as on five public DNG files. The length of the
-    /// pixels, exactly 3 bytes each, then says the 8 bits.
-    MayBeWrong,
+enum Pixels {
+    /// A picture to show. It must not say that it is compressed, and must say 8
+    /// bits for each sample.
+    Picture,
+    /// A DNG's picture to show. Its BitsPerSample may be wrong, as on five
+    /// public files. The length of the pixels, exactly 3 bytes each, then says
+    /// the 8 bits.
+    DngPicture,
+    /// A CR2's sensor values. Its Compression may be wrong, as on 21 public
+    /// files. The length of the pixels then says that they are not compressed.
+    SensorValues,
 }
 
-impl Bits {
-    /// Whether an image whose BitsPerSample is `stated`, three values, may be
-    /// pixels of 8-bit samples.
+impl Pixels {
+    /// The kind of preview that pixels are whose BitsPerSample is `stated`, three
+    /// values; `None` when they are none.
     ///
-    /// Where the tag may be wrong, it still rules the image out when it
+    /// A DNG's tag, which may be wrong, still rules the image out when it
     /// states another depth: one from 9 to 32, the same for all three. The
     /// DNG specification has no other form of a depth.
-    fn may_be_8(self, stated: Option<[u32; 3]>) -> bool {
-        match (self, stated) {
-            (_, Some([PREVIEW_BITS, PREVIEW_BITS, PREVIEW_BITS])) => true,
-            (Self::MayBeWrong, Some([red, green, blue])) => {
-                !(red == green && green == blue && (9..=32).contains(&red))
-            }
-            (Self::MustSay8, Some(_)) | (_, None) => false,
+    fn format(self, stated: Option<[u32; 3]>) -> Option<PreviewFormat> {
+        let stated = stated?;
+        let same = |bits| stated == [bits; 3];
+        match self {
+            Self::Picture => same(PREVIEW_BITS).then_some(PreviewFormat::Rgb8),
+            Self::DngPicture => (!(9..=32).any(same)).then_some(PreviewFormat::Rgb8),
+            Self::SensorValues if same(PREVIEW_BITS) => Some(PreviewFormat::SensorRgb8),
+            Self::SensorValues if same(SENSOR_BITS) => Some(PreviewFormat::SensorRgb16),
+            Self::SensorValues => None,
         }
     }
 }
@@ -718,7 +731,7 @@ pub(crate) fn pixel_preview<R: Read + Seek>(
     orientation: Orientation,
     budget: &mut ListBudget,
 ) -> Result<Option<Preview>> {
-    pixels_of(src, ifd, orientation, budget, Bits::MustSay8)
+    pixels_of(src, ifd, orientation, budget, Pixels::Picture)
 }
 
 /// [`pixel_preview`] of an IFD of a DNG that holds a preview by its role,
@@ -740,11 +753,43 @@ pub(crate) fn dng_pixel_preview<R: Read + Seek>(
     orientation: Orientation,
     budget: &mut ListBudget,
 ) -> Result<Option<Preview>> {
-    pixels_of(src, ifd, orientation, budget, Bits::MayBeWrong)
+    pixels_of(src, ifd, orientation, budget, Pixels::DngPicture)
+}
+
+/// The sensor's own values that `ifd`, the third directory of a CR2, describes
+/// as RGB pixels, shown upright by `orientation`; `None` when it describes
+/// none.
+///
+/// They lie in the file as [`pixel_preview`] asks, but for two things:
+///
+/// - A sample has 8 bits, [`PreviewFormat::SensorRgb8`], or 16,
+///   [`PreviewFormat::SensorRgb16`]. The strips are then exactly 3 or 6 bytes
+///   for each pixel.
+/// - Compression is not asked. It says JPEG on 21 public files, whose pixels
+///   are not compressed either: the length says so
+///   (`docs/formats/cr2/container-and-previews.md`, section 7).
+///
+/// The 16-bit samples have the low byte first, the order of every CR2
+/// ([`has_cr2_header`](super::has_cr2_header)). In another order they are no
+/// preview, since the kind promises this one.
+///
+/// # Errors
+///
+/// As for [`pixel_preview`].
+pub(crate) fn sensor_pixel_preview<R: Read + Seek>(
+    src: &mut Source<R>,
+    ifd: &Ifd,
+    orientation: Orientation,
+    budget: &mut ListBudget,
+) -> Result<Option<Preview>> {
+    if ifd.order() != ByteOrder::Little {
+        return Ok(None);
+    }
+    pixels_of(src, ifd, orientation, budget, Pixels::SensorValues)
 }
 
 /// The preview of pixels that `ifd` describes, as [`pixel_preview`] says,
-/// with its BitsPerSample taken as `bits` says.
+/// with its Compression and its BitsPerSample taken as `pixels` says.
 ///
 /// # Errors
 ///
@@ -754,9 +799,10 @@ fn pixels_of<R: Read + Seek>(
     ifd: &Ifd,
     orientation: Orientation,
     budget: &mut ListBudget,
-    bits: Bits,
+    pixels: Pixels,
 ) -> Result<Option<Preview>> {
-    let uncompressed = missing_or(ifd, rules::COMPRESSION, |code| code == UNCOMPRESSED);
+    let uncompressed = pixels == Pixels::SensorValues
+        || missing_or(ifd, rules::COMPRESSION, |code| code == UNCOMPRESSED);
     let chunky = missing_or(ifd, rules::PLANAR_CONFIGURATION, |code| code == CHUNKY);
     let rgb = ifd.held(rules::PHOTOMETRIC_INTERPRETATION) == Some([RGB]);
     let three_samples = ifd.held(rules::SAMPLES_PER_PIXEL) == Some([COLOR_SAMPLES]);
@@ -769,27 +815,28 @@ fn pixels_of<R: Read + Seek>(
     else {
         return Ok(None);
     };
-    // Each factor is under 2^32, so the area fits in a u64; three times it
-    // may not.
-    let Some(length) = (u64::from(width) * u64::from(height)).checked_mul(u64::from(COLOR_SAMPLES))
+    if width == 0 || height == 0 {
+        return Ok(None);
+    }
+    let Some(format) = pixels.format(ifd.get(src, rules::BITS_PER_SAMPLE_OF_THREE)?) else {
+        return Ok(None);
+    };
+    // The area fits in a u64; three or six times it may not.
+    let size = Size { width, height };
+    let Some(length) = format
+        .bytes_per_pixel()
+        .and_then(|bytes| size.area().checked_mul(bytes))
     else {
         return Ok(None);
     };
-    if length == 0 {
-        return Ok(None);
-    }
-    if !bits.may_be_8(ifd.get(src, rules::BITS_PER_SAMPLE_OF_THREE)?) {
-        return Ok(None);
-    }
     let Some(offset) = run(src, ifd, length, budget)? else {
         return Ok(None);
     };
-    let size = Size { width, height };
     Ok(Some(Preview::new(
         offset,
         length,
         size,
-        PreviewFormat::Rgb8,
+        format,
         orientation,
     )))
 }

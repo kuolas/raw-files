@@ -160,8 +160,9 @@ prints every total first, then fails when:
   - a DNG with no preview;
   - a CR3 with no preview, as one whose pictures are HEVC;
 - a file's largest preview is not a whole JPEG, or one of its previews
-  of pixels is not exactly its width times its height times 3 bytes. Other
-  data after a DNG's JPEG is counted, not failed;
+  of pixels is not exactly its width times its height times 3 bytes, or 6
+  for a CR2's sensor values of 16 bits. Other data after a DNG's JPEG is
+  counted, not failed;
 - a box of a CR3 cannot be read. One longer than the default cap on a box is
   counted, not failed, as its `mdat` is;
 - a value of a file's entries cannot be read. One longer than the default

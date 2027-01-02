@@ -45,7 +45,10 @@ and the [format notes](formats/README.md) what each body records.
 The previews a file holds, returned as the file stores them, without
 decoding the raw data: JPEG streams, and pixels where the file stores
 them as they are, such as a TIFF picture's own picture or the small
-thumbnail of most NEF files.
+thumbnail of most NEF files. A CR2 also holds a small picture of the sensor's
+own values, which is not ready to show. `PreviewFormat::is_ready_to_show`
+tells such pixels from a picture, and `CameraFile::largest_preview` passes
+them over.
 `CameraFile::previews` lists them, and `CameraFile::read_preview` reads
 one. Each format's notes say where its previews lie:
 [NEF](formats/nef/container-and-previews.md),

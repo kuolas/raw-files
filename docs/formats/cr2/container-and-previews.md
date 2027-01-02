@@ -236,6 +236,8 @@ no white balance was applied. [1] (2.6) **[S]** On many files
 
 - **The samples** have 16 bits on 127 files, the low byte first. They have 8 bits on
   11. **[F]**
+- **The numbers of 16 bits** use 14 of them at most: 14 on 100 files, 13 on 23 and 12 on
+  4. **[F]**
 - **The bodies with 8 bits** are the EOS 20D, 30D, 350D, 400D, 5D, 1D Mark II, 1D Mark
   II N and 1Ds Mark II. Three files are of the 350D and the 400D under other names.
   **[F]**

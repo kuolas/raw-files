@@ -225,6 +225,9 @@ pub enum PreviewFormat {
     /// - It may show more than the photo, such as the sensor's borders. The
     ///   preview does not say where the photo lies in it, so a place in the
     ///   photo, such as a focus point, cannot be scaled onto it.
+    ///
+    /// Only a CR2 gives such a preview ([`Format::Cr2`](crate::Format::Cr2)),
+    /// from early bodies such as the EOS 20D and the EOS 5D.
     SensorRgb8,
     /// The sensor's own red, green and blue, with two bytes for each, the
     /// low byte first. It is a picture of the scene that is not ready to show
@@ -245,6 +248,9 @@ pub enum PreviewFormat {
     /// - It may show more than the photo, such as the sensor's borders. The
     ///   preview does not say where the photo lies in it, so a place in the
     ///   photo, such as a focus point, cannot be scaled onto it.
+    ///
+    /// Only a CR2 gives such a preview
+    /// ([`Format::Cr2`](crate::Format::Cr2)).
     ///
     /// # Examples
     ///
@@ -301,6 +307,16 @@ impl PreviewFormat {
         match self {
             Self::Jpeg | Self::Rgb8 => true,
             Self::SensorRgb8 | Self::SensorRgb16 => false,
+        }
+    }
+
+    /// How many bytes each pixel takes; `None` for a JPEG stream, whose pixels
+    /// have no fixed length.
+    pub(crate) fn bytes_per_pixel(self) -> Option<u64> {
+        match self {
+            Self::Jpeg => None,
+            Self::Rgb8 | Self::SensorRgb8 => Some(3),
+            Self::SensorRgb16 => Some(6),
         }
     }
 

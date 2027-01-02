@@ -201,10 +201,13 @@ pub enum Format {
     /// is told by that header, whatever its Make. A file named `.cr2` that has a DNG's
     /// content is a DNG ([`Dng`](Self::Dng)).
     ///
-    /// Its previews are JPEGs: a thumbnail, and a picture that on many files has the
+    /// Its previews to show are JPEGs: a thumbnail, and a picture that on many files has the
     /// size of the photo. Some compacts and EOS M bodies keep a third between the two,
-    /// of up to 1620 by 1080. A small picture of the sensor's own values, which is not
-    /// ready to show, is not given.
+    /// of up to 1620 by 1080.
+    ///
+    /// One more preview is pixels: a small picture of the sensor's own values, at most
+    /// 670 pixels wide on the files measured. It is not ready to show
+    /// ([`PreviewFormat::is_ready_to_show`](crate::PreviewFormat::is_ready_to_show)).
     ///
     /// Its metadata is what its standard tags and its XMP packet record. Its entries are
     /// those of every directory, Canon's MakerNote among them. Of the values in the

@@ -37,8 +37,9 @@ use crate::raw_image::RawImage;
 /// of the standard tags and the entries.
 /// [`format`](Self::format) says which a file is, and [`Format::is_raw`] whether it holds raw data. A JPEG file is one of
 /// its own previews, its whole byte range. A preview may also be pixels,
-/// as the file stores them: a TIFF picture's picture, or the small
-/// thumbnail most NEF files keep ([`PreviewFormat`](crate::PreviewFormat)).
+/// as the file stores them: a TIFF picture's picture, the small
+/// thumbnail most NEF files keep, or a small picture of the sensor's own values
+/// in a CR2 ([`PreviewFormat`](crate::PreviewFormat)).
 ///
 /// Opening reads the file's structure and the values the metadata needs,
 /// not the whole file. It reads a few blocks of 64 KiB, kept in a cache. A
@@ -302,8 +303,10 @@ impl<R: Read + Seek> CameraFile<R> {
     /// small thumbnail most NEF files and many DNG files keep as pixels
     /// ([`PreviewFormat::Rgb8`](crate::PreviewFormat::Rgb8)). A DNG may hold
     /// none, and [`Format::Dng`] says which of its images are none. A CR3 has
-    /// three, or none when its pictures are HEVC. A CR2 has two, or three where a large
-    /// thumbnail lies behind its JPEG picture. A TIFF
+    /// three, or none when its pictures are HEVC. A CR2 has two JPEGs, or three where a
+    /// large thumbnail lies behind its JPEG picture, and a small picture of the sensor's
+    /// own values ([`PreviewFormat::SensorRgb16`](crate::PreviewFormat::SensorRgb16) or
+    /// [`PreviewFormat::SensorRgb8`](crate::PreviewFormat::SensorRgb8)). A TIFF
     /// picture's are its picture and its thumbnail, each when the file
     /// stores it as one run of uncompressed 8-bit RGB pixels, and the JPEGs
     /// it holds, such as the preview in a Nikon MakerNote. A JPEG file's

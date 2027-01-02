@@ -29,11 +29,11 @@ use raw_files::{
 use samples::SAMPLES;
 use support::canon::{sensor_info, with};
 use support::cr2::{
-    BITS, BITS_PER_SAMPLE, BORDERS, COMPRESSION, Cr2File, JPEG_INTERCHANGE_FORMAT,
-    JPEG_INTERCHANGE_FORMAT_LENGTH, LARGE_THUMBNAIL_SIZE, MAKE, MAKER_NOTE, MARK, ORIENTATION,
-    PADDING, PATTERN, PHOTO_SIZE, PICTURE_SIZE, RAW_MARK, RAW_SIZE, SMALL_SIZE, STRIP_BYTE_COUNTS,
-    STRIP_OFFSETS, THUMBNAIL_SIZE, cr2, cr2_with, cr2_with_large_thumbnail,
-    picture_and_large_thumbnail, stream,
+    BITS, BITS_PER_SAMPLE, BORDERS, COMPRESSION, Cr2File, IMAGE_LENGTH, IMAGE_WIDTH,
+    JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, LARGE_THUMBNAIL_SIZE, MAKE,
+    MAKER_NOTE, MARK, ORIENTATION, PADDING, PATTERN, PHOTO_SIZE, PICTURE_SIZE, RAW_MARK, RAW_SIZE,
+    SMALL_SIZE, STRIP_BYTE_COUNTS, STRIP_OFFSETS, THUMBNAIL_SIZE, cr2, cr2_with,
+    cr2_with_large_thumbnail, picture_and_large_thumbnail, stream,
 };
 use support::jpeg_builder::JpegBuilder;
 use support::jpeg_stub::stub;
@@ -97,7 +97,7 @@ fn a_file_whose_first_directory_is_not_right_after_the_mark_is_no_cr2() {
 }
 
 #[test]
-fn a_cr2_gives_its_two_jpegs() {
+fn a_cr2_gives_its_two_jpegs_and_the_sensors_values() {
     let mut file = cr2();
     let first = file.chain[0];
     file.tiff
@@ -106,14 +106,23 @@ fn a_cr2_gives_its_two_jpegs() {
     let built = file.build();
     let opened = opened(&file);
     let previews = opened.previews();
-    assert_eq!(sizes(previews), [THUMBNAIL_SIZE, PICTURE_SIZE].map(size_of));
-    let [picture, thumbnail, ..] = file.pictures;
-    for (preview, (blob, stored)) in previews.iter().zip([
+    assert_eq!(
+        sizes(previews),
+        [SMALL_SIZE, THUMBNAIL_SIZE, PICTURE_SIZE].map(size_of)
+    );
+    let [picture, thumbnail, small, _] = file.pictures;
+    let small_len = usize::try_from(size_of(SMALL_SIZE).area() * 6).unwrap();
+    for (preview, (format, blob, stored)) in previews.iter().zip([
+        (PreviewFormat::SensorRgb16, small, vec![0x20; small_len]),
         // The range that the file records, with what follows the JPEG in it.
-        (thumbnail, [stub(THUMBNAIL_SIZE), PADDING.to_vec()].concat()),
-        (picture, stub(PICTURE_SIZE)),
+        (
+            PreviewFormat::Jpeg,
+            thumbnail,
+            [stub(THUMBNAIL_SIZE), PADDING.to_vec()].concat(),
+        ),
+        (PreviewFormat::Jpeg, picture, stub(PICTURE_SIZE)),
     ]) {
-        assert_eq!(preview.format(), PreviewFormat::Jpeg);
+        assert_eq!(preview.format(), format);
         assert_eq!(preview.orientation(), Orientation::Rotate270);
         assert_eq!(preview.byte_range().start, built.blob_offset(blob));
         assert_eq!(opened.read_preview(preview).unwrap(), stored);
@@ -121,35 +130,124 @@ fn a_cr2_gives_its_two_jpegs() {
     assert_eq!(opened.largest_preview(), previews.last().copied());
 }
 
+/// [`cr2`], whose third directory says that its samples have `bits` bits and that their
+/// Compression is `compression`, for `len` bytes of them in a picture of `size`.
+fn with_sensor_values(size: (u16, u16), bits: &[u16], compression: u16, len: usize) -> Cr2File {
+    let mut file = cr2();
+    let third = file.chain[2];
+    let pixels = file.tiff.blob(&vec![0x21; len]);
+    for tag in [
+        IMAGE_WIDTH,
+        IMAGE_LENGTH,
+        BITS_PER_SAMPLE,
+        COMPRESSION,
+        STRIP_OFFSETS,
+        STRIP_BYTE_COUNTS,
+    ] {
+        file.tiff.remove(third, tag);
+    }
+    file.tiff
+        .short(third, IMAGE_WIDTH, &[size.0])
+        .short(third, IMAGE_LENGTH, &[size.1])
+        .short(third, BITS_PER_SAMPLE, bits)
+        .short(third, COMPRESSION, &[compression])
+        .long_blob(third, STRIP_OFFSETS, pixels)
+        .long_blob_len(third, STRIP_BYTE_COUNTS, pixels);
+    file
+}
+
+/// How many bytes a picture of `size` takes, with `bytes` for each pixel.
+fn bytes_of(size: (u16, u16), bytes: usize) -> usize {
+    usize::from(size.0) * usize::from(size.1) * bytes
+}
+
 #[test]
-fn the_small_picture_is_no_preview_whatever_it_says_of_itself() {
-    // 8 bits a sample, in exactly three bytes a pixel, is what a picture to show has in
-    // other files. 11 public files have 8 bits, and say Compression 6.
-    let (width, height) = SMALL_SIZE;
-    for (bits, bytes) in [(16, 6), (8, 3)] {
+fn the_sensors_values_are_a_preview_whatever_their_compression_says() {
+    // 21 public files say Compression 6, and the length says that they are not compressed.
+    for (bits, bytes, format) in [
+        (16, 6, PreviewFormat::SensorRgb16),
+        (8, 3, PreviewFormat::SensorRgb8),
+    ] {
         for compression in [1, 6] {
-            let mut file = cr2();
-            let third = file.chain[2];
-            let len = usize::from(width) * usize::from(height) * bytes;
-            let pixels = file.tiff.blob(&vec![0x20; len]);
-            file.tiff
-                .remove(third, BITS_PER_SAMPLE)
-                .short(third, BITS_PER_SAMPLE, &[bits; 3])
-                .remove(third, COMPRESSION)
-                .short(third, COMPRESSION, &[compression])
-                .remove(third, STRIP_OFFSETS)
-                .long_blob(third, STRIP_OFFSETS, pixels)
-                .remove(third, STRIP_BYTE_COUNTS)
-                .long_blob_len(third, STRIP_BYTE_COUNTS, pixels);
-            let opened = opened(&file);
+            let len = bytes_of(SMALL_SIZE, bytes);
+            let opened = opened(&with_sensor_values(
+                SMALL_SIZE,
+                &[bits; 3],
+                compression,
+                len,
+            ));
             let what = format!("{bits} bits, Compression {compression}");
-            assert_eq!(
-                sizes(opened.previews()),
-                [THUMBNAIL_SIZE, PICTURE_SIZE].map(size_of),
-                "{what}"
-            );
+            let [values, _, _] = opened.previews() else {
+                panic!("three previews: {what}");
+            };
+            assert_eq!(values.format(), format, "{what}");
+            assert_eq!(values.size(), size_of(SMALL_SIZE), "{what}");
+            let read = opened.read_preview(values).unwrap();
+            assert_eq!(read, vec![0x21; len], "{what}");
         }
     }
+}
+
+#[test]
+fn a_third_directory_of_another_length_or_depth_gives_no_preview() {
+    let jpegs = [THUMBNAIL_SIZE, PICTURE_SIZE].map(size_of);
+    let (of_16, of_8) = (bytes_of(SMALL_SIZE, 6), bytes_of(SMALL_SIZE, 3));
+    for (bits, len) in [
+        (&[16, 16, 16][..], of_16 - 1),
+        (&[16, 16, 16], of_16 + 1),
+        (&[16, 16, 16], of_8),
+        (&[8, 8, 8], of_8 - 1),
+        (&[8, 8, 8], of_16),
+        (&[14, 14, 14], of_16),
+        (&[16, 16, 8], of_16),
+        (&[16], of_16),
+    ] {
+        let opened = opened(&with_sensor_values(SMALL_SIZE, bits, 1, len));
+        assert_eq!(sizes(opened.previews()), jpegs, "{bits:?}, {len} bytes");
+    }
+}
+
+#[test]
+fn the_sensors_values_are_never_the_preview_chosen_to_show() {
+    // As on the files: larger than the thumbnail, and smaller than the picture.
+    let between = (432, 288);
+    let file = with_sensor_values(between, &[8; 3], 1, bytes_of(between, 3));
+    let opened = opened(&file);
+    assert_eq!(
+        sizes(opened.previews()),
+        [THUMBNAIL_SIZE, between, PICTURE_SIZE].map(size_of)
+    );
+    let picture = opened.previews().last().copied();
+    assert_eq!(opened.largest_preview(), picture);
+    assert_eq!(opened.preview_at_least(size_of((200, 150))), picture);
+    // A program that knows the two kinds to show alone passes the third over.
+    let shown: Vec<_> = opened
+        .previews()
+        .iter()
+        .filter_map(|preview| match preview.format() {
+            PreviewFormat::Jpeg => Some((preview.size(), "a JPEG decoder")),
+            PreviewFormat::Rgb8 => Some((preview.size(), "as it is")),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [THUMBNAIL_SIZE, PICTURE_SIZE].map(|size| (size_of(size), "a JPEG decoder"))
+    );
+}
+
+#[test]
+fn a_cr2_without_its_jpegs_has_nothing_to_show() {
+    let mut file = cr2();
+    for ifd in [file.chain[0], file.chain[1]] {
+        for tag in [STRIP_OFFSETS, JPEG_INTERCHANGE_FORMAT] {
+            file.tiff.remove(ifd, tag);
+        }
+    }
+    let opened = opened(&file);
+    assert_eq!(sizes(opened.previews()), [size_of(SMALL_SIZE)]);
+    assert_eq!(opened.largest_preview(), None);
+    assert_eq!(opened.preview_at_least(size_of((1, 1))), None);
 }
 
 #[test]
@@ -178,18 +276,19 @@ fn a_large_thumbnail_behind_the_jpeg_picture_is_a_preview() {
     assert_eq!(
         sizes(previews),
         [
+            size_of(SMALL_SIZE),
             size_of(THUMBNAIL_SIZE),
             size_of(LARGE_THUMBNAIL_SIZE),
             size_of(PICTURE_SIZE)
         ]
     );
     assert_eq!(
-        opened.read_preview(&previews[1]).unwrap(),
+        opened.read_preview(&previews[2]).unwrap(),
         stub(LARGE_THUMBNAIL_SIZE)
     );
     // The picture keeps the whole strip, as a JPEG file is a preview whole.
     assert_eq!(
-        opened.read_preview(&previews[2]).unwrap(),
+        opened.read_preview(&previews[3]).unwrap(),
         picture_and_large_thumbnail()
     );
     // The index is not among the entries.
@@ -201,7 +300,7 @@ fn a_large_thumbnail_outside_the_strip_is_left_out() {
     // The strip ends with the thumbnail. One byte less, and it runs past the end.
     let jpeg = picture_and_large_thumbnail();
     let len = u32::try_from(jpeg.len()).unwrap();
-    for (strip, count) in [(len, 3), (len - 1, 2)] {
+    for (strip, count) in [(len, 4), (len - 1, 3)] {
         let mut file = cr2_with(&jpeg);
         let first = file.chain[0];
         file.tiff
@@ -228,7 +327,7 @@ fn an_index_inside_the_thumbnail_is_not_read() {
         .long_blob_len(second, JPEG_INTERCHANGE_FORMAT_LENGTH, thumbnail);
     assert_eq!(
         sizes(opened(&file).previews()),
-        [THUMBNAIL_SIZE, PICTURE_SIZE].map(size_of)
+        [SMALL_SIZE, THUMBNAIL_SIZE, PICTURE_SIZE].map(size_of)
     );
 }
 
@@ -262,7 +361,7 @@ fn a_short_chain_costs_the_directories_past_its_end_alone() {
         let mut file = cr2();
         file.end_chain_after(count);
         let opened = opened(&file);
-        assert_eq!(opened.previews().len(), count.min(2), "{count}");
+        assert_eq!(opened.previews().len(), count.min(3), "{count}");
         assert_eq!(
             opened.metadata().camera().recorded_model(),
             Some("Canon EOS 40D")
@@ -280,7 +379,7 @@ fn a_makernote_that_cannot_be_read_costs_itself_alone() {
         .remove(exif, MAKER_NOTE)
         .undefined(exif, MAKER_NOTE, &[0xFF; 40]);
     let opened = opened(&file);
-    assert_eq!(opened.previews().len(), 2);
+    assert_eq!(opened.previews().len(), 3);
     let [skipped] = opened.entries().skipped_directories() else {
         panic!("one directory is left out");
     };
@@ -339,20 +438,20 @@ fn a_header_that_leads_to_no_raw_directory_gives_no_raw_data() {
     for count in 1..4 {
         let mut file = cr2();
         file.end_chain_after(count);
-        has_no_raw_data(&file, count.min(2), &format!("a chain of {count}"));
+        has_no_raw_data(&file, count.min(3), &format!("a chain of {count}"));
     }
     // The header leads to another directory: two of the chain, and one beside it.
     let mut file = cr2();
     for other in [file.chain[0], file.chain[2], file.exif] {
         file.tiff.after_header(&MARK, Some(other));
-        has_no_raw_data(&file, 2, "another directory");
+        has_no_raw_data(&file, 3, "another directory");
     }
     // It leads past the end of the file, or to the middle of the raw directory.
     let at = u32::try_from(cr2().build().ifd_offset(file.chain[3])).unwrap();
     for offset in [0, at + 2, u32::MAX] {
         let mark = [&MARK[..], &offset.to_le_bytes()].concat();
         file.tiff.after_header(&mark, None);
-        has_no_raw_data(&file, 2, &format!("offset {offset}"));
+        has_no_raw_data(&file, 3, &format!("offset {offset}"));
     }
 }
 
@@ -365,7 +464,7 @@ fn a_raw_directory_outside_the_chain_is_not_taken() {
         .long(exif, RAW_MARK, &[1])
         .long(exif, PATTERN, &[1])
         .after_header(&MARK, Some(exif));
-    has_no_raw_data(&file, 2, "the Exif directory");
+    has_no_raw_data(&file, 3, "the Exif directory");
 }
 
 #[test]
@@ -374,7 +473,7 @@ fn a_raw_directory_without_one_of_its_two_tags_is_not_taken() {
         let mut file = cr2();
         let raw = file.chain[3];
         file.tiff.remove(raw, tag);
-        has_no_raw_data(&file, 2, &format!("without {tag:04X}"));
+        has_no_raw_data(&file, 3, &format!("without {tag:04X}"));
     }
 }
 
@@ -382,22 +481,22 @@ fn a_raw_directory_without_one_of_its_two_tags_is_not_taken() {
 fn a_cr2_without_a_sound_sensor_info_gives_no_raw_data() {
     let sound = sensor_info(RAW_SIZE, BORDERS);
     let mut file = cr2();
-    has_no_raw_data(file.sensor_info(None), 2, "none");
+    has_no_raw_data(file.sensor_info(None), 3, "none");
     has_no_raw_data(
         file.sensor_info(Some(&with(sound.clone(), &[(1, 0)]))),
-        2,
+        3,
         "no width",
     );
     has_no_raw_data(
         file.sensor_info(Some(&with(sound, &[(0, 2)]))),
-        2,
+        3,
         "another length",
     );
     // The size that Exif gives does not stand in.
     let exif = file.exif;
     file.sensor_info(Some(&sensor_info(RAW_SIZE, BORDERS)));
     file.tiff.remove(exif, MAKER_NOTE);
-    has_no_raw_data(&file, 2, "no MakerNote");
+    has_no_raw_data(&file, 3, "no MakerNote");
 }
 
 #[test]
@@ -413,7 +512,7 @@ fn a_makernote_that_a_cap_left_out_says_so_of_the_raw_data() {
             .with_limits(limits)
             .from_bytes(&bytes)
             .unwrap();
-        assert_eq!(opened.previews().len(), 2);
+        assert_eq!(opened.previews().len(), 3);
         opened.read_raw_image().unwrap_err().kind()
     };
     assert_eq!(kind(30), ErrorKind::LimitExceeded);
@@ -465,7 +564,7 @@ fn raw_data_that_is_no_lossless_jpeg_has_no_depth_and_no_compression() {
         let opened = opened(&file);
         // The directory and the size are sound, so the frame is listed.
         assert_eq!(opened.raw_frames().len(), 1);
-        assert_eq!(opened.previews().len(), 2);
+        assert_eq!(opened.previews().len(), 3);
         let settings = opened.metadata().camera_settings();
         (settings.raw_bit_depth(), settings.raw_compression())
     };
@@ -497,7 +596,7 @@ fn a_directory_after_the_raw_one_is_listed_and_changes_nothing() {
         assert!(opened.entries().directories().contains(&Directory::Ifd(4)));
         assert_eq!(opened.raw_frames(), first.raw_frames(), "{size:?}");
         assert_eq!(opened.metadata(), first.metadata(), "{size:?}");
-        assert_eq!(opened.previews().len(), 2, "{size:?}");
+        assert_eq!(opened.previews().len(), 3, "{size:?}");
     }
 }
 
