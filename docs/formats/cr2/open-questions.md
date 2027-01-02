@@ -2,9 +2,6 @@
 
 Facts still to establish. Back to [the CR2 overview](README.md).
 
-- **Whether the second JPEG of 19 files becomes a preview of its own**
-  ([container-and-previews.md, section 6](container-and-previews.md#6-the-second-jpeg-of-some-files)).
-  That is a choice for raw-files, and not a fact to measure.
 - **Whether a multiple exposure always has a small picture without gains**
   ([container-and-previews.md, section 7](container-and-previews.md#what-its-numbers-are)).
   Two files say so, and no tag names the kind.

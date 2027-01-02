@@ -430,6 +430,10 @@ CameraSettings. Number 25 says how many units make a millimeter: 1, 100 or 1,000
 result equals Exif's LensSpecification within half a millimeter on every file that
 has a range in both, 110 + 74. Four more CR2 files have no range in either. **[F]**
 
+**One CR2 file has a range that is none**: 6457 of the EOS Kiss F, taken at 50 mm. **[F]** Its
+longest focal length is 65535 and its shortest 1, and its name in 0x0095 is `1-65535mm`.
+**[F]** So the camera did not know the lens. **[I]** Its number for the lens is 27.
+
 **What raw-files reads of these.** It reads the settings, the processing, the camera's
 state and the focus of sections [10](#10-the-settings),
 [11](#11-the-picture-style-and-the-processing), [12](#12-the-cameras-state) and
@@ -440,9 +444,9 @@ state and the focus of sections [10](#10-the-settings),
   front. It is given only where 0x0015 is 0xA0000000, as on all 36 CR2 files that have
   their number there alone.
 - **The owner's name and the lens's name** are the MakerNote's where Exif has none. An
-  owner of `unknown` is none.
+  owner of `unknown` is none, and so is a lens of `1-65535mm`.
 - **The focal lengths** are the MakerNote's where Exif gives no value of the range. The
-  f-numbers are not read.
+  f-numbers are not read. A longest one of 65535 stands for no range.
 - **The lens's number** is `LensIdentifier::CanonRf` from FileInfo for an RF lens, and
   `LensIdentifier::CanonEf` from CameraSettings for every other.
 
@@ -703,11 +707,11 @@ documented only.
 - **Bracketing as off** only where ShotInfo 16, FileInfo 3 and 9, and
   FocusBracketingInfo 1 where it is there, are all 0.
 - **The crop of the aspect ratio** ([section 5](#5-the-pictures-size-and-the-aspect-ratio))
-  in a CR3.
+  in a CR2 and a CR3.
 - **The image area**, by the code of AspectInfo and the format of the body's sensor
   ([camera names](../camera-names.md#5-canon-bodies)):
 
-  | Code | In a CR3 | In a JPEG | In a DNG |
+  | Code | In a CR2 or a CR3 | In a JPEG | In a DNG |
   |---|---|---|---|
   | 0, or no AspectInfo | the sensor's format | the sensor's format | the sensor's format |
   | 1 and 7 | the sensor's format | 1:1 and 16:9, of that format | none |
@@ -716,13 +720,24 @@ documented only.
   | any other | none | none | none |
 
   91 of the 110 CR3 files have one. The other 19 are of PowerShots, whose sensors no
-  image area names. Two JPEGs of EOS bodies show code 7, an EOS M10 and an EOS REBEL T5i. Both
+  image area names. So do 103 of the 138 CR2 files. Of the other 35:
+  - 23 are of PowerShots, and six of EOS-1D bodies with an APS-H sensor;
+  - four are of the EOS 7D, whose code is 256;
+  - two are of bodies that raw-files has no name for, the EOS 4000D and the EOS Rebel T100
+    ([camera names](../camera-names.md)). **[F]**
+
+  Two JPEGs of EOS bodies show code 7, an EOS M10 and an EOS REBEL T5i. Both
   are cut to 5184 × 2912. **[F]** No JPEG of an EOS body has code 1, and no DNG has a
   code but 0.
 
 - **The scene modes**, all but 1. Super Macro 2, Night 2 and Low Light 2 give the mode
   without the number.
 - **Anti-flicker shooting**, on or off.
+
+**21 CR2 files give no exposure program.** They are of PowerShots that do not write
+Exif's ExposureProgram. Number 20 of CameraSettings has their mode: 1 on seven files, 3 on
+ten and 4 on four. **[F]** raw-files does not read it there yet
+([#486](https://github.com/kuolas/raw-files/issues/486)).
 
 HDR shooting is read with
 [the processing](#what-raw-files-reads-of-the-processing). Exif gives the exposure mode,

@@ -8,10 +8,9 @@ and JPEG standards, and from what others have published about it.
 Where these notes say *I*, it is me, Alvaro Kuolas, who maintains raw-files.
 I have no CR2 file of my own, so every file here is a public one.
 
-**raw-files reads a part of a CR2**: its JPEG pictures and its small picture, its standard
-metadata and every entry of its directories. Of its raw data it gives the size, the depth
-and the compression. It does not yet decode the raw data, and its metadata has no value
-from Canon's MakerNote.
+**raw-files reads a CR2 but for its raw data**: its JPEG pictures and its small picture, its
+standard metadata, the values of Canon's MakerNote and every entry of its directories. Of
+its raw data it gives the size, the depth and the compression, and does not yet decode it.
 [#472](https://github.com/kuolas/raw-files/issues/472) lists the work that is left.
 The code is written from these pages
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
@@ -28,7 +27,7 @@ the directories, the tags, the sizes and the JPEG pictures, and decoded the raw 
 | The two JPEG pictures | The same | [container-and-previews.md, sections 4 to 6](container-and-previews.md#4-the-jpeg-picture) |
 | The small picture that is not a JPEG | Its place and size on the 138 files. Its numbers on the 107 that LibRaw decodes | [container-and-previews.md, section 7](container-and-previews.md#7-the-small-picture) |
 | The standard metadata and where the MakerNote lies | The 138 files | [makernote-and-metadata.md](makernote-and-metadata.md) |
-| The values of Canon's MakerNote | The 138 files, by one walker | [The CR3 notes, sections 6 to 14](../cr3/makernote-and-metadata.md#6-canons-makernote-the-files-measured) |
+| The values of Canon's MakerNote | The 138 files, by one walker. raw-files gives the same, and was compared with ExifTool | [makernote-and-metadata.md, section 6](makernote-and-metadata.md#6-what-raw-files-gives), and [the CR3 notes, sections 6 to 14](../cr3/makernote-and-metadata.md#6-canons-makernote-the-files-measured) |
 | How the raw data is stored | The 138 files, by a decoder written for these notes. LibRaw gives the same samples of the 107 mosaics, and places one file's two columns further left | [raw-data.md](raw-data.md) |
 | The levels and the white balance | The samples of the 107 mosaics | [raw-data.md, sections 5 to 7](raw-data.md#5-colordata) |
 | The numbers of the small raws | The 31 files, against their pictures, and 12 of them against a mosaic of the same scene | [raw-data.md, section 8](raw-data.md#8-small-raws) |
