@@ -88,7 +88,7 @@ use support::arw::{
 use support::built_raw::{MadeBy, RawFile, words};
 use support::canon::{older, rf};
 use support::canon_files;
-use support::cr2::{cr2, cr2_with_large_thumbnail};
+use support::cr2::{cr2, cr2_with_large_thumbnail, in_slices};
 use support::cr3::{self, SizeForm};
 use support::dng::{converted_file, dng_file, dng_file_in};
 use support::fixtures::{
@@ -102,7 +102,9 @@ use support::jpeg_files::{
     d1h_jpeg, d70_jpeg, d5300_jpeg, exif_jpeg, ilce7m3_jpeg, ilce7m4_jpeg, padded_jpeg, plain_jpeg,
     z9_jpeg,
 };
-use support::lossless_jpeg::{LosslessJpeg, places_of_tiles, units_of_tiles};
+use support::lossless_jpeg::{
+    LosslessJpeg, even_codes, places_of_tiles, uneven_codes, units_of_tiles,
+};
 use support::nef::{
     IN_TABLE, TABLE_KEY, d1h_file, d1h_file_with, d300_file, nikon_apply, z6iii_file, z9_file,
     z9_menu_block_file, z9_menu_block_file_with,
@@ -330,7 +332,8 @@ fn photoshop_seeds() -> Vec<(String, Vec<u8>)> {
 /// levels, and two a pattern that is one row off. Three record what develops
 /// the samples: a Nikon black level with gains from ColorBalance, Nikon gains
 /// from WB_RBLevels, and Sony's levels and gains from its encrypted
-/// directory. Two hold Sony's lossless tiles, one of them damaged.
+/// directory. Two hold Sony's lossless tiles, one of them damaged. Those of CR2 files
+/// are [`cr2_mosaic_seeds`], and those of DNG files [`dng_seeds`].
 fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
     let samples: Vec<u16> = (0..24).map(|i| i * 641 + 5).collect();
     let mut damaged = samples.clone();
@@ -644,8 +647,62 @@ fn raw_image_seeds() -> Vec<(String, Vec<u8>)> {
     ]
     .map(|(name, bytes)| (name.to_owned(), bytes))
     .into_iter()
+    .chain(cr2_mosaic_seeds())
     .chain(dng_seeds())
     .collect()
+}
+
+/// The CR2 files among the [`raw_image_seeds`], whose mosaics are of 24 by 16: one for
+/// each count of slices that the public files have, and one without a list of them.
+/// Their streams have two and four components, of 12 and 14 bits. The lines of a stream
+/// are as long as a row, twice as long, or end inside a slice. The last file has a
+/// sample out of range, and its stream is cut short.
+fn cr2_mosaic_seeds() -> Vec<(String, Vec<u8>)> {
+    let sound: Vec<u16> = (0..384).map(|at| 40 + at * 10).collect();
+    let mut damaged = sound.clone();
+    damaged[100] = 0x5000;
+    let jpeg = |components: usize, width: u16, height: u16, precision: u8| LosslessJpeg {
+        precision,
+        width,
+        height,
+        sampling: vec![0x11; components],
+        codes: vec![uneven_codes(), even_codes()],
+        ..LosslessJpeg::sony_tile()
+    };
+    let file = |name: &str, list: Option<&[u16]>, widths: &[usize], stream: &LosslessJpeg| {
+        let cut = name.contains("damaged");
+        let samples = if cut { &damaged } else { &sound };
+        let mut bytes = stream.encode(&in_slices(samples, widths));
+        if cut {
+            bytes.truncate(bytes.len() - 20);
+        }
+        let mut file = cr2();
+        file.slices(list).raw_strips(&[&bytes]);
+        (format!("canon-{name}.cr2"), file.bytes())
+    };
+    vec![
+        file("no-slices", None, &[24], &jpeg(2, 12, 16, 12)),
+        // The width of the one slice is wrong, as on two public files.
+        file("one-slice", Some(&[0, 0, 20]), &[24], &jpeg(2, 64, 3, 12)),
+        file(
+            "two-slices",
+            Some(&[1, 10, 14]),
+            &[10, 14],
+            &jpeg(4, 12, 8, 14),
+        ),
+        file(
+            "three-slices",
+            Some(&[2, 8, 8]),
+            &[8; 3],
+            &jpeg(4, 6, 16, 14),
+        ),
+        file(
+            "damaged",
+            Some(&[1, 12, 12]),
+            &[12; 2],
+            &jpeg(2, 12, 16, 14),
+        ),
+    ]
 }
 
 /// The DNG files among the [`raw_image_seeds`], of 10 by 8. First the mosaics:
