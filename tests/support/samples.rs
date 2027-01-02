@@ -357,8 +357,8 @@ pub struct SampleMosaic {
     /// `None` when it records none.
     pub black_levels: Option<([f32; 4], [f32; 4])>,
     /// The white level to develop with, then as the file records it. `None`
-    /// when it records none.
-    pub white_level: Option<(f32, f32)>,
+    /// when it records none. A CR2 gives the recorded one alone.
+    pub white_level: Option<(Option<f32>, f32)>,
     /// The levels raw-files measured, where the file records none.
     pub measured: Option<Measured>,
     /// The gains of red, green and blue.
@@ -740,7 +740,7 @@ fn check_levels(mosaic: &Mosaic, expected: &SampleMosaic, format: Format, label:
     assert_eq!(gains, expected.gains, "{label}: the gains");
     let white = (mosaic.white_level(), mosaic.recorded_white_level());
     let (level, recorded) = expected.white_level.unzip();
-    let expected = (level.or(measured_white), recorded);
+    let expected = (level.flatten().or(measured_white), recorded);
     assert_eq!(white, expected, "{label}: the white level");
 }
 

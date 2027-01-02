@@ -12,7 +12,7 @@
 //! What a real file holds is in the CR2 notes
 //! (`docs/formats/cr2/container-and-previews.md`).
 
-use super::canon::{self, SENSOR_INFO, sensor_info};
+use super::canon::{self, COLOR_DATA, SENSOR_INFO, sensor_info};
 use super::jpeg_builder::JpegBuilder;
 use super::jpeg_stub::stub;
 use super::lossless_jpeg::{LosslessJpeg, even_codes, uneven_codes};
@@ -167,6 +167,19 @@ impl Cr2File {
         self.tiff.remove(self.makernote, SENSOR_INFO);
         if let Some(numbers) = numbers {
             self.tiff.short(self.makernote, SENSOR_INFO, numbers);
+        }
+        self
+    }
+
+    /// Writes `numbers` as the MakerNote's ColorData: as bytes for versions below zero, and
+    /// as SHORTs for the others, as Canon does.
+    pub fn color_data(&mut self, numbers: &[u16]) -> &mut Self {
+        self.tiff.remove(self.makernote, COLOR_DATA);
+        if numbers[0].cast_signed() < 0 {
+            let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
+            self.tiff.undefined(self.makernote, COLOR_DATA, &bytes);
+        } else {
+            self.tiff.short(self.makernote, COLOR_DATA, numbers);
         }
         self
     }
