@@ -42,15 +42,32 @@ fn every_preview_format_name_is_the_one_documented_and_display_writes_it() {
     // The match has no wildcard arm, so a variant added later does not
     // compile until it is named here, beside the list it belongs in.
     // Once it is in the list, the names fail until its name is listed.
-    let all = [PreviewFormat::Jpeg, PreviewFormat::Rgb8];
+    let all = [
+        PreviewFormat::Jpeg,
+        PreviewFormat::Rgb8,
+        PreviewFormat::SensorRgb8,
+        PreviewFormat::SensorRgb16,
+    ];
     for format in all {
         match format {
-            PreviewFormat::Jpeg | PreviewFormat::Rgb8 => {}
+            PreviewFormat::Jpeg
+            | PreviewFormat::Rgb8
+            | PreviewFormat::SensorRgb8
+            | PreviewFormat::SensorRgb16 => {}
         }
     }
     // The names are stable once released: a program may show or store
     // them, so a changed one fails here.
-    assert_names(&all, PreviewFormat::name, &["JPEG", "Uncompressed RGB"]);
+    assert_names(
+        &all,
+        PreviewFormat::name,
+        &[
+            "JPEG",
+            "Uncompressed RGB",
+            "Sensor RGB, 8 bits",
+            "Sensor RGB, 16 bits",
+        ],
+    );
     assert_ordered(&all);
 }
 
@@ -62,8 +79,22 @@ fn jpeg_mime_type_and_extension() {
 
 #[test]
 fn pixels_have_no_mime_type_or_extension() {
-    assert_eq!(PreviewFormat::Rgb8.mime_type(), None);
-    assert_eq!(PreviewFormat::Rgb8.extension(), None);
+    for pixels in [
+        PreviewFormat::Rgb8,
+        PreviewFormat::SensorRgb8,
+        PreviewFormat::SensorRgb16,
+    ] {
+        assert_eq!(pixels.mime_type(), None, "{pixels}");
+        assert_eq!(pixels.extension(), None, "{pixels}");
+    }
+}
+
+#[test]
+fn the_sensors_own_values_are_not_ready_to_show() {
+    assert!(PreviewFormat::Jpeg.is_ready_to_show());
+    assert!(PreviewFormat::Rgb8.is_ready_to_show());
+    assert!(!PreviewFormat::SensorRgb8.is_ready_to_show());
+    assert!(!PreviewFormat::SensorRgb16.is_ready_to_show());
 }
 
 #[test]
@@ -192,4 +223,54 @@ fn at_least_compares_the_stored_size() {
         at_least(&previews, size(640, 480)).map(|p| p.offset),
         Some(2)
     );
+}
+
+/// [`sorted`], with a preview of the sensor's values of each kind: one between
+/// the first and the second, and one larger than them all.
+fn sorted_with_sensor_values() -> Vec<Preview> {
+    let mut previews = sorted().to_vec();
+    for (offset, (width, height), format) in [
+        (4, (668, 448), PreviewFormat::SensorRgb16),
+        (5, (4_000, 3_000), PreviewFormat::SensorRgb8),
+    ] {
+        previews.push(Preview {
+            format,
+            ..preview(offset, 10, width, height)
+        });
+    }
+    sort(&mut previews);
+    previews
+}
+
+#[test]
+fn sort_gives_the_sensors_values_the_place_of_their_size() {
+    assert_eq!(offsets(&sorted_with_sensor_values()), [1, 4, 2, 3, 5]);
+}
+
+#[test]
+fn largest_passes_over_the_sensors_values() {
+    let previews = sorted_with_sensor_values();
+    assert_eq!(largest(&previews).map(|p| p.offset), Some(3));
+}
+
+#[test]
+fn at_least_passes_over_the_sensors_values() {
+    let previews = sorted_with_sensor_values();
+    let chosen = |width, height| at_least(&previews, size(width, height)).map(|p| p.offset);
+    // The sensor's values of 668 × 448 are the smallest that fit.
+    assert_eq!(chosen(200, 150), Some(2));
+    // Those of 4000 × 3000 are the only ones that fit, and the largest.
+    assert_eq!(chosen(3_000, 2_000), Some(3));
+    assert_eq!(chosen(5_000, 4_000), Some(3));
+}
+
+#[test]
+fn the_sensors_values_alone_are_nothing_to_show() {
+    let previews: Vec<Preview> = sorted_with_sensor_values()
+        .into_iter()
+        .filter(|preview| !preview.format.is_ready_to_show())
+        .collect();
+    assert_eq!(previews.len(), 2);
+    assert_eq!(largest(&previews), None);
+    assert_eq!(at_least(&previews, size(0, 0)), None);
 }

@@ -330,11 +330,16 @@ impl<R: Read + Seek> CameraFile<R> {
     /// [`LimitExceeded`](crate::ErrorKind::LimitExceeded) until the cap is
     /// raised.
     ///
-    /// Empty when the file holds no preview the library can show. A JPEG
+    /// Empty when the file holds no preview that raw-files gives. A JPEG
     /// preview's size is measured from its own data, not taken from the
     /// tags that describe it. A preview of pixels has its directory's size,
     /// which the length of its pixels bears out
     /// ([`Preview::size`]).
+    ///
+    /// The list has every preview, also one that is not ready to show, such as
+    /// the sensor's own values. A program that chooses from it by a rule of its
+    /// own asks
+    /// [`PreviewFormat::is_ready_to_show`](crate::PreviewFormat::is_ready_to_show).
     ///
     /// # Examples
     ///
@@ -605,26 +610,31 @@ impl<R: Read + Seek> CameraFile<R> {
         Ok(self.cipher.decipher(entry.tag(), record)?.then_some(value))
     }
 
-    /// The largest preview, the last of [`previews`](Self::previews), or
-    /// `None` when there are none.
+    /// The largest preview that is ready to show: the last of
+    /// [`previews`](Self::previews) whose kind
+    /// [is a picture to show](crate::PreviewFormat::is_ready_to_show). `None`
+    /// when the file has none.
     ///
     /// For a JPEG file, it is the file itself, unless an image the file
     /// carries has more pixels.
     #[must_use]
     pub fn largest_preview(&self) -> Option<Preview> {
-        self.previews.last().copied()
+        preview::largest(&self.previews)
     }
 
     /// The smallest preview at least `size`, as wide as its width and as
     /// tall as its height, for filling a box of that size without reading
-    /// more than it needs.
+    /// more than it needs. It chooses among the previews
+    /// [ready to show](crate::PreviewFormat::is_ready_to_show), as
+    /// [`largest_preview`](Self::largest_preview) does.
     ///
     /// The comparison uses the size as stored, before the preview's
     /// [`orientation`](Preview::orientation) is applied: for a box that the
     /// orientation turns, ask for the box turned, its height as the width
     /// and its width as the height. When no preview is that large, the
     /// largest is returned, so asking for more than the file holds still
-    /// gives the best there is. `None` only when the file has no previews.
+    /// gives the best there is. `None` only when the file has no preview that
+    /// is ready to show.
     #[must_use]
     pub fn preview_at_least(&self, size: Size) -> Option<Preview> {
         preview::at_least(&self.previews, size)
