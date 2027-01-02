@@ -426,7 +426,6 @@ pub mod refusals {
     pub const ENCRYPTED: &str = "encrypted, as in SRF files";
     pub const DNG_OTHER_JPEG: &str =
         "a DNG's, in JPEG of another kind than the lossless one with Huffman codes";
-    pub const CANON_MOSAIC: &str = "a CR2's mosaic, in lossless JPEG";
     pub const CANON_SMALL_RAW: &str = "a CR2's small raw, in lossless JPEG";
     pub const DNG_VC5: &str = "VC-5, the compression of GoPro's GPR files";
 

@@ -5,9 +5,9 @@
 //! raw-files reads Nikon NEF, Sony ARW, Canon CR3 and CR2, and Adobe DNG raw files, and
 //! the JPEG and TIFF pictures cameras write. It gives their previews, their
 //! metadata and where the camera focused. It decodes the raw sensor data of NEF,
-//! ARW and DNG files, and does not develop it into a picture. That of Canon's files is
-//! not decoded. Nor are a few other layouts, such as Sony's ARW 6.0 and the lossy
-//! JPEG of some DNG files. Nikon's High Efficiency is decoded only with a
+//! ARW, CR2 and DNG files, and does not develop it into a picture. That of a CR3 is
+//! not decoded. Nor are a few other layouts, such as Canon's small raws, Sony's ARW 6.0
+//! and the lossy JPEG of some DNG files. Nikon's High Efficiency is decoded only with a
 //! [Cargo feature](#the-cargo-feature). A file whose raw data is not decoded still
 //! gives its previews and its metadata.
 //! [`CameraFile::read_raw_image`] lists the layouts it decodes. The
@@ -633,7 +633,7 @@
 //! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and DNG. It
 //! reads Canon CR3 too, all but its raw data: its previews, its metadata, where
 //! the camera focused, its entries and its boxes. Of Canon CR2 it reads the same,
-//! but for the boxes, which it does not have.
+//! but for the boxes, which it does not have, and the raw data when that is a mosaic.
 //! [`Format`] says which files each includes. Any other file is refused
 //! with [`UnknownFormat`](ErrorKind::UnknownFormat). A
 //! TIFF of another form, such as an editor's bilevel or palette export,

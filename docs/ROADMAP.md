@@ -313,9 +313,10 @@ sends RAW + JPEG frames of it to measure.
 ### Raw sensor data
 
 The samples the sensor recorded, decoded and not demosaiced, with what
-a program needs to develop them, for NEF, NRW, ARW and DNG files
+a program needs to develop them, for NEF, NRW, ARW, DNG and CR2 files
 ([#364](https://github.com/kuolas/raw-files/issues/364),
-[#395](https://github.com/kuolas/raw-files/issues/395)).
+[#395](https://github.com/kuolas/raw-files/issues/395),
+[#472](https://github.com/kuolas/raw-files/issues/472)).
 
 `CameraFile::read_raw_image` gives the samples as the file stores them,
 the border around the picture included, with their color filter pattern
@@ -341,6 +342,7 @@ their files are measured. It decodes these layouts:
 - Sony's lossless medium and small raws, and the small raw of the D4S and the
   D810. The camera has already demosaiced them, so they come as a plane of luma
   and two of chroma;
+- the mosaics of Canon's CR2, in lossless JPEG, without their levels and gains for now;
 - the mosaics and the linear raw of DNG files, of whole numbers of 8 to 16 bits,
   uncompressed or as lossless JPEG, with their linearization table applied.
 
@@ -357,7 +359,7 @@ It does not decode these:
 - the encrypted raw of SRF files, and the four samples a pixel of ARQ files;
 - the RGB pixels of a film scanner's NEF;
 - Canon's CRX, the compression of every CR3;
-- the lossless JPEG of Canon's CR2, which comes next;
+- the small raws of Canon's CR2, which come next;
 - any other layout of a DNG, such as lossy JPEG, JPEG XL, floating-point
   numbers or VC-5, the compression of GoPro's GPR files.
 
@@ -402,8 +404,8 @@ raw-files opens seven formats, and refuses any other file with the
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
 - **CR2**, the raw format of Canon's cameras before CR3: its previews, its standard
-  metadata, its entries, and the size of its raw data. Of Canon's MakerNote the same is
-  read as of a CR3's. The raw data itself comes next
+  metadata, its entries, and the mosaic of its raw data. Of Canon's MakerNote the same is
+  read as of a CR3's. The levels of the raw data and the small raws come next
   ([#472](https://github.com/kuolas/raw-files/issues/472),
   [format notes](formats/cr2/README.md)).
 

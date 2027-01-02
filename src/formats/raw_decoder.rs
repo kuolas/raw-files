@@ -18,8 +18,8 @@
 //! - [`RawDirectories::read`] matches on the layout once. Each layout the
 //!   crate decodes has an arm of its own, which calls its decoder:
 //!   [`words`], [`packed`], [`nikon_huffman`], [`sony_arw1`], [`sony_blocks`],
-//!   [`sony_tiles`] or [`dng_pieces`]. The others share the last arm, which refuses them by
-//!   name.
+//!   [`sony_tiles`], [`canon_slices`] or [`dng_pieces`]. The others share the last
+//!   arm, which refuses them by name.
 //! - Nikon's High Efficiency has an arm in each build. With the Cargo feature
 //!   `jpeg-xs`, `high_efficiency` decodes it. Without it, the refusal names the
 //!   feature.
@@ -48,6 +48,7 @@
 //! `docs/formats/dng/raw-data.md`).
 
 mod bits;
+mod canon_slices;
 pub(super) mod dng_pieces;
 pub(super) mod gains;
 #[cfg(feature = "jpeg-xs")]
@@ -606,6 +607,9 @@ impl RawDirectories {
             Layout::NikonHuffman => {
                 let block = self.maker.compression_block(src)?;
                 RawImage::Mosaic(nikon_huffman::decode(src, raw, block.as_ref(), limits)?)
+            }
+            Layout::CanonMosaic => {
+                RawImage::Mosaic(canon_slices::mosaic::decode(src, raw, limits)?)
             }
             Layout::SonyArw1 => RawImage::Mosaic(sony_arw1::decode(src, raw, limits)?),
             Layout::SonyBlocks => {

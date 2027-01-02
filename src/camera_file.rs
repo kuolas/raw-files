@@ -707,7 +707,8 @@ impl<R: Read + Seek> CameraFile<R> {
     /// The raw data of a Canon CR3 is not decoded, whatever the camera. The error
     /// names its compression, CRX, and says whether it is lossless or lossy where
     /// [`CameraSettings::raw_compression`](crate::CameraSettings::raw_compression)
-    /// does. Nor is that of a Canon CR2 decoded yet.
+    /// does. Nor is that of a small raw in a Canon CR2, which Canon calls sRAW or mRAW.
+    /// The error names it.
     ///
     /// This version decodes these layouts:
     ///
@@ -737,6 +738,10 @@ impl<R: Read + Seek> CameraFile<R> {
     ///   the NEF files of the E5400, E5700, E8400 and E8800. Its samples take 12
     ///   bits. The Coolpix P330, P7700 and P7800 store them in the upper
     ///   bits of 16, and the image gives the 16.
+    /// - The mosaic of a Canon CR2, lossless JPEG that fills the image in vertical
+    ///   slices. Canon's DSLRs before CR3, the first EOS M bodies and many PowerShots
+    ///   write it. Its samples take 12 or 14 bits. Its levels and its gains are not
+    ///   read yet, so the image has none.
     /// - The mosaic of a DNG as lossless JPEG. Phones, drones and Pentax, Ricoh
     ///   and Leica bodies write it, and Adobe's converters.
     /// - The uncompressed mosaic of a DNG, of whole numbers of 8 to 16 bits. Phones,
