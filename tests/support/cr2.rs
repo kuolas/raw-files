@@ -113,6 +113,40 @@ impl Cr2File {
         ifd
     }
 
+    /// Puts `strips` in place of the raw data's one strip.
+    pub fn raw_strips(&mut self, strips: &[&[u8]]) -> &mut Self {
+        let ifd = self.chain[3];
+        self.tiff
+            .remove(ifd, STRIP_OFFSETS)
+            .remove(ifd, STRIP_BYTE_COUNTS);
+        if let [strip] = strips {
+            let blob = self.tiff.blob(strip);
+            self.pictures[3] = blob;
+            self.tiff.long_blob(ifd, STRIP_OFFSETS, blob).long_blob_len(
+                ifd,
+                STRIP_BYTE_COUNTS,
+                blob,
+            );
+            return self;
+        }
+        // Past everything else in the file.
+        let mut offset = 0x1_0000;
+        let mut offsets = Vec::new();
+        for strip in strips {
+            offsets.push(u32::try_from(offset).unwrap());
+            self.tiff.blob_at(offset, strip);
+            offset += strip.len() as u64;
+        }
+        let lengths: Vec<u32> = strips
+            .iter()
+            .map(|strip| u32::try_from(strip.len()).unwrap())
+            .collect();
+        self.tiff
+            .long(ifd, STRIP_OFFSETS, &offsets)
+            .long(ifd, STRIP_BYTE_COUNTS, &lengths);
+        self
+    }
+
     /// Writes `numbers` as the MakerNote's SensorInfo, or takes it out.
     pub fn sensor_info(&mut self, numbers: Option<&[u16]>) -> &mut Self {
         self.tiff.remove(self.makernote, SENSOR_INFO);

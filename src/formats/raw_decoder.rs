@@ -12,7 +12,8 @@
 //! - Each maker's table tells how the data is laid out, by the directory's
 //!   tags and the size of the data: [`nef::raw_layout`] and
 //!   [`arw::raw_layout`]. A DNG's is told by its specification
-//!   ([`dng::raw_layout`]). A CR2 has one layout for now, which is not decoded. A table gives a [`Layout`], one for each row of the
+//!   ([`dng::raw_layout`]), and a CR2's by the header of its JPEG
+//!   ([`cr2::raw_layout`]). A table gives a [`Layout`], one for each row of the
 //!   format notes, whether or not the crate decodes it.
 //! - [`RawDirectories::read`] matches on the layout once. Each layout the
 //!   crate decodes has an arm of its own, which calls its decoder:
@@ -74,7 +75,7 @@ use super::arw::encrypted_ifd::EncryptedIfd;
 use super::makernote::nikon::cipher::Key;
 use super::makernote::nikon::compression_block::CompressionBlock;
 use super::makernote::{Cipher, nikon, sony};
-use super::{arw, dng, nef, standard_tags};
+use super::{arw, cr2, dng, nef, standard_tags};
 use crate::containers::tiff::tags::{EXIF_IFD, MAKER_NOTE, SUB_IFDS};
 use crate::containers::tiff::{Held, Ifd, Link, Tree};
 use crate::entries::{Entries, Lookup};
@@ -181,8 +182,8 @@ pub(super) enum Maker {
         /// Its first directory, which records the white balance as shot.
         first: Ifd,
     },
-    /// Canon: the file is a CR2. Its data is not decoded, so nothing is kept of its
-    /// MakerNote.
+    /// Canon: the file is a CR2 ([`cr2::raw_layout`]). Nothing that its MakerNote records
+    /// of the raw data is read yet, but for the size.
     Canon,
 }
 
@@ -593,7 +594,7 @@ impl RawDirectories {
             Maker::Nikon { .. } => nef::raw_layout::layout(src, raw, self.model.as_deref())?,
             Maker::Sony { .. } => arw::raw_layout::layout(src, raw, self.model.as_deref())?,
             Maker::Dng { .. } => dng::raw_layout::layout(src, raw)?,
-            Maker::Canon => Layout::Cr2,
+            Maker::Canon => cr2::raw_layout::layout(src, raw)?,
         };
         let mut curve = None;
         // An arm for each layout the crate decodes, before the last.
@@ -878,8 +879,10 @@ pub(super) enum Layout {
     /// The whole numbers of a DNG that fit in no 16 bits, or have fewer than the
     /// 8 that the specification asks for.
     DngOtherDepth,
-    /// The lossless JPEG of every CR2, whatever its components hold.
-    Cr2,
+    /// A CR2's mosaic: lossless JPEG of two or four components.
+    CanonMosaic,
+    /// A CR2's small raw: luma and two color differences, in lossless JPEG.
+    CanonSmallRaw,
     /// Data whose size fits more than one row of the table.
     Several,
     /// Data that fits no row of the table.
@@ -918,7 +921,8 @@ impl Layout {
             Self::DngVc5 => "VC-5, the compression of GoPro's GPR files",
             Self::DngFloatingPoint => "a DNG's, in floating-point numbers",
             Self::DngOtherDepth => "a DNG's, of a depth other than 8 to 16 bits",
-            Self::Cr2 => "a CR2's, compressed as lossless JPEG",
+            Self::CanonMosaic => "a CR2's mosaic, in lossless JPEG",
+            Self::CanonSmallRaw => "a CR2's small raw, in lossless JPEG",
             Self::Several => "of a size that fits more than one known layout",
             Self::Unknown => "in a layout raw-files does not know",
         }

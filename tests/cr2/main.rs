@@ -408,10 +408,7 @@ fn a_cr2_lists_the_raw_data_that_its_header_leads_to() {
     ] {
         assert_eq!(error.kind(), ErrorKind::Unsupported);
         let text = error.to_string();
-        assert!(
-            text.contains("a CR2's, compressed as lossless JPEG"),
-            "{text}"
-        );
+        assert!(text.contains("a CR2's mosaic, in lossless JPEG"), "{text}");
     }
 }
 
@@ -594,14 +591,7 @@ fn borders_outside_the_raw_data_leave_the_image_its_size() {
 #[test]
 fn raw_data_that_is_no_lossless_jpeg_has_no_depth_and_no_compression() {
     let of = |bytes: Vec<u8>| {
-        let mut file = cr2();
-        let (raw, blob) = (file.chain[3], file.tiff.blob(&bytes));
-        file.tiff
-            .remove(raw, STRIP_OFFSETS)
-            .long_blob(raw, STRIP_OFFSETS, blob)
-            .remove(raw, STRIP_BYTE_COUNTS)
-            .long_blob_len(raw, STRIP_BYTE_COUNTS, blob);
-        let opened = opened(&file);
+        let opened = opened(cr2().raw_strips(&[&bytes]));
         // The directory and the size are sound, so the frame is listed.
         assert_eq!(opened.raw_frames().len(), 1);
         assert_eq!(opened.previews().len(), 3);

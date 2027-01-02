@@ -30,6 +30,8 @@
 //! (`docs/formats/cr2/container-and-previews.md` and
 //! `docs/formats/cr2/makernote-and-metadata.md`).
 
+pub(super) mod raw_layout;
+
 use std::io::{Read, Seek};
 
 use super::makernote::{self, Cipher, Picture, Reader as _, canon};
