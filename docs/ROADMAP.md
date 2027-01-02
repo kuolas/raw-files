@@ -72,7 +72,8 @@ What a viewer or a file renamer needs next to the preview, as
   MakerNote for what only the MakerNote records. A camera JPEG's comes
   from its Exif segment, and from its MakerNote on Nikon, Sony and Canon
   cameras. A Canon CR3's comes from the standard tags, from its MakerNote, and from
-  the box that describes its raw data.
+  the box that describes its raw data. A Canon CR2's comes from the standard tags, from
+  its MakerNote, and from the header of its raw data.
 - **What is read of Canon's MakerNote.** The camera's serial number and owner, the
   lens, how the camera was set for the shot, how it processed the picture, the state it
   was in and where it focused, on bodies of every generation
@@ -398,8 +399,8 @@ raw-files opens seven formats, and refuses any other file with the
   ([#420](https://github.com/kuolas/raw-files/issues/420),
   [format notes](formats/cr3/README.md)).
 - **CR2**, the raw format of Canon's cameras before CR3: its previews, its standard
-  metadata, its entries, and the size of its raw data. What Canon's MakerNote records
-  and the raw data itself come next
+  metadata, its entries, and the size of its raw data. Of Canon's MakerNote the same is
+  read as of a CR3's. The raw data itself comes next
   ([#472](https://github.com/kuolas/raw-files/issues/472),
   [format notes](formats/cr2/README.md)).
 

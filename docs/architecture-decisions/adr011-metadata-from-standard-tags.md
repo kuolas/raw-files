@@ -301,8 +301,8 @@ block records is read where the files check it, as
     inside the raw. On all 138 files that is the size in Exif too.
 - **The crop of an aspect ratio is a value of its own**,
   `Metadata::aspect_crop`. It is the rectangle that the camera's aspect ratio
-  setting keeps of the picture that the image size counts, as recorded. A CR3's
-  comes from AspectInfo. It is `None` in six cases:
+  setting keeps of the picture that the image size counts, as recorded. That of a
+  CR2 or a CR3 comes from AspectInfo. It is `None` in six cases:
   - the file records no such rectangle;
   - the rectangle is empty, or does not lie inside the picture;
   - the rectangle is the whole picture;
@@ -1219,7 +1219,7 @@ Rejected:
   differ from the size the camera's menu names
   ([NEF notes §8.4](../formats/nef/makernote-and-metadata.md#84-image-dimensions)).
 - The image size is the default crop, not the aspect ratio chosen in
-  the camera. On a CR3, `aspect_crop` gives that ratio's rectangle. Two places
+  the camera. On a CR2 and a CR3, `aspect_crop` gives that ratio's rectangle. Two places
   that can record one are not read: Sony's SonyCrop and a DNG's DefaultUserCrop.
   So `None` does not say that the camera was set to no other ratio.
 - Some maker-specific values enter the camera settings: a crop mode as

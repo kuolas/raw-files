@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Canon's MakerNote through the public API, in each way a file holds one: a JPEG,
-//! a TIFF picture, a DNG that a program merged, a DNG that Adobe's converter made
-//! and a CR3. The files are built in code around one MakerNote
+//! a TIFF picture, a DNG that a program merged, a DNG that Adobe's converter made,
+//! a CR2 and a CR3. The files are built in code around one MakerNote
 //! (`tests/support/canon_files.rs`), so each has to give the same values and the
 //! same entries.
 
@@ -17,7 +17,7 @@ use raw_files::{
     MultipleExposure, MultipleExposureBlendMode, ReleaseMode, Shutter, SignedRational,
     SpecialSceneMode, Stabilization, Value, WhiteBalance, WhiteBalanceFineTune, WhiteBalanceMode,
 };
-use support::canon::{EF_NUMBER, Note, RF_NUMBER, SERIAL, SQUARE, compact, older, rf};
+use support::canon::{EF_NUMBER, Note, RF_NUMBER, SENSOR_INFO, SERIAL, SQUARE, compact, older, rf};
 use support::canon_files::{converted_dng, in_every_file, merged_dng};
 use support::dng::converted_file;
 use support::fraction;
@@ -91,6 +91,8 @@ fn in_each(note: Note, check: fn(&Metadata, &str)) {
         let entries = file.entries().in_directory(Directory::MakerNote);
         let values: Vec<(u16, Value)> = entries
             .iter()
+            // Only the CR2 needs one, for the size of its raw data.
+            .filter(|entry| entry.tag() != SENSOR_INFO)
             .map(|entry| (entry.tag(), file.read_value(entry).unwrap()))
             .collect();
         assert_eq!(values.len(), first.as_ref().map_or(values.len(), Vec::len));
@@ -197,7 +199,7 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
             .with_flash(flash);
         // Its ratio is 1:1. It does not cut the picture of a raw file.
         if let Some(area) = match name {
-            "a CR3" => Some(ImageArea::FullFrame),
+            "a CR2" | "a CR3" => Some(ImageArea::FullFrame),
             "a JPEG" | "a TIFF picture" => Some(ImageArea::Square),
             _ => None,
         } {
@@ -218,8 +220,8 @@ fn an_rf_bodys_makernote_gives_the_same_in_every_file() {
 #[test]
 fn the_color_space_and_the_crop_go_by_the_kind_of_file() {
     let raw = Some(ColorSpace::AdobeRgb);
-    // As in `in_every_file`: a JPEG, a TIFF picture, two DNG files and a CR3.
-    let expected = [None, None, raw, raw, raw];
+    // As in `in_every_file`: a JPEG, a TIFF picture, two DNG files, a CR2 and a CR3.
+    let expected = [None, None, raw, raw, raw, raw];
     let files = in_every_file(rf);
     for ((name, bytes), expected) in files.iter().zip(expected) {
         let file = CameraFile::from_bytes(bytes).unwrap();
@@ -227,7 +229,8 @@ fn the_color_space_and_the_crop_go_by_the_kind_of_file() {
         let color_space = metadata.camera_settings().color_space();
         assert_eq!(color_space, expected, "{name}");
         let crop = metadata.aspect_crop().map(sides);
-        let square = (file.format() == Format::Cr3).then_some(SQUARE);
+        let raw_file = matches!(file.format(), Format::Cr2 | Format::Cr3);
+        let square = raw_file.then_some(SQUARE);
         assert_eq!(crop, square, "{name}");
     }
 }
@@ -243,6 +246,7 @@ fn each_file_is_of_its_format() {
         Format::Tiff,
         Format::Dng,
         Format::Dng,
+        Format::Cr2,
         Format::Cr3,
     ];
     assert_eq!(formats, expected);
@@ -298,11 +302,12 @@ fn points(metadata: &Metadata) -> Option<(String, Vec<String>, Option<usize>)> {
 
 /// The size of the picture of each file of [`in_every_file`], in its order, and whether it
 /// has the shape of 6000 by 4000, to within a pixel.
-const PICTURES: [(&str, bool); 5] = [
+const PICTURES: [(&str, bool); 6] = [
     ("640x480", false),
     ("16x10", true),
     ("16x12", false),
     ("16x12", false),
+    ("6000x4000", true),
     ("6000x4000", true),
 ];
 

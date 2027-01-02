@@ -101,7 +101,7 @@
 //!   distortion and chromatic aberration compensations, and the Scene
 //!   Selection. A Sony raw file says how a compressed raw is compressed in
 //!   codes of Sony's own.
-//! - Canon's MakerNote, in CR3 files, in the JPEGs of Canon cameras and in the DNG
+//! - Canon's MakerNote, in CR2 and CR3 files, in the JPEGs of Canon cameras and in the DNG
 //!   files made from their raw files, gives:
 //!   - the white balance setting, with its fine-tuning, a chosen color temperature
 //!     and a PowerShot's preset slot;
@@ -449,7 +449,8 @@ impl CameraSettings {
     /// [`AperturePriority`](ExposureProgram::AperturePriority).
     ///
     /// Read from Exif's ExposureProgram. `None` also when the camera
-    /// records its 0, "not defined", as some cameras do.
+    /// records its 0, "not defined", as some cameras do, and when it does not
+    /// write the tag, as many of Canon's PowerShots do not.
     #[must_use]
     pub fn exposure_program(&self) -> Option<ExposureProgram> {
         self.exposure_program
@@ -1361,7 +1362,8 @@ impl CameraSettings {
     ///
     /// Read from Canon's MakerNote, from LightingOpt (0x4018), number 11,
     /// in a raw file and a JPEG alike: 0 off and 1 on. It is on in the 16
-    /// public CR3 files that have such an image, and in no other CR3 file.
+    /// public CR3 files and the one public CR2 file that have such an image, and in
+    /// no other.
     ///
     /// `None` when the file does not record it, as those of older bodies
     /// and of every other maker, or the number is any other.

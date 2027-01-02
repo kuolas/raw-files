@@ -33,8 +33,8 @@ use crate::raw_image::RawImage;
 /// ARW and Adobe's DNG, and the JPEG and TIFF pictures cameras write beside
 /// them or instead of them. Of a Canon CR3 it gives the previews, the metadata of
 /// the standard tags, the lens's identifier, the camera's settings and its state, the
-/// entries and the [boxes](Self::boxes). Of a Canon CR2 it gives the previews, the metadata
-/// of the standard tags and the entries.
+/// entries and the [boxes](Self::boxes). Of a Canon CR2 it gives the same but for
+/// the boxes, which it does not have.
 /// [`format`](Self::format) says which a file is, and [`Format::is_raw`] whether it holds raw data. A JPEG file is one of
 /// its own previews, its whole byte range. A preview may also be pixels,
 /// as the file stores them: a TIFF picture's picture, the small

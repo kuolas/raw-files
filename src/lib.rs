@@ -632,8 +632,8 @@
 //!
 //! raw-files reads Nikon NEF, Sony ARW, JPEG and TIFF pictures, and DNG. It
 //! reads Canon CR3 too, all but its raw data: its previews, its metadata, where
-//! the camera focused, its entries and its boxes. Of Canon CR2 it reads the previews,
-//! the standard metadata and the entries.
+//! the camera focused, its entries and its boxes. Of Canon CR2 it reads the same,
+//! but for the boxes, which it does not have.
 //! [`Format`] says which files each includes. Any other file is refused
 //! with [`UnknownFormat`](ErrorKind::UnknownFormat). A
 //! TIFF of another form, such as an editor's bilevel or palette export,

@@ -32,7 +32,7 @@
 
 use std::io::{Read, Seek};
 
-use super::makernote::{self, Cipher, canon};
+use super::makernote::{self, Cipher, Picture, Reader as _, canon};
 use super::preview_finder::{self, Candidate, ListBudget};
 use super::raw_decoder::{Maker, RawDirectories, RawDirectory};
 use super::raw_source::RawSource;
@@ -95,12 +95,14 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// - **The previews** are the JPEGs of the first two directories, and the sensor's values
 ///   of the third ([`previews`]).
 /// - **The metadata** is what the shared reader reads from the standard tags
-///   ([`standard_tags::read_directories`]), and the XMP packet and the IIM block of the first
-///   directory, as in the other formats on TIFF ([`tiff_xmp`], [`tiff_iim`]).
+///   ([`standard_tags::read_directories`]), with what Canon's MakerNote adds
+///   ([`canon::metadata`](fn@canon::metadata)), and the XMP packet and the IIM block of the
+///   first directory, as in the other formats on TIFF ([`tiff_xmp`], [`tiff_iim`]).
 /// - **The raw data** is one frame, when the header leads to its directory
 ///   ([`raw_directory`]) and Canon's SensorInfo gives its size. The raw size is that
 ///   one. The image size is that of the rectangle that SensorInfo gives, or the raw size
-///   when it gives none inside the image. The depth, and that the compression loses
+///   when it gives none inside the image. Canon's focus points and the crop of the aspect
+///   ratio are placed by it. The depth, and that the compression loses
 ///   nothing, come from the header of the JPEG ([`raw_frame_header`]). Without the frame
 ///   there is none of these, as in every raw file (ADR011).
 /// - **The entries** are those of every directory of the tree, then those of Canon's
@@ -112,21 +114,31 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// `Io` when the reader fails.
 fn parse<R: Read + Seek>(src: &mut Source<R>, tree: &Tree, limits: &Limits) -> Result<Parsed> {
     let makernote: Lookup<canon::MakerNote> = makernote::lookup(src, tree, limits)?;
-    let mut metadata = standard_tags::read_directories(src, Directories::of_tree(tree))?.metadata;
+    let mut standard = standard_tags::read_directories(src, Directories::of_tree(tree))?;
+    let metadata = &mut standard.metadata;
     metadata.xmp = tiff_xmp(src, tree.ifd0(), limits)?;
     metadata.iim = tiff_iim(src, tree.ifd0(), limits)?;
     let mut entries = Entries::of_tree(tree);
     makernote::add_entries_of(&makernote, &mut entries);
     let previews = previews(src, tree, limits)?;
-    let info = match makernote.as_ref().found() {
+    let makernote = makernote.as_ref().found();
+    let info = match makernote {
         Some(makernote) => makernote.sensor_info(src)?,
         None => None,
     };
-    let (mut directories, mut crop) = (Vec::new(), None);
-    if let Some((info, (link, ifd))) = info.zip(raw_directory(src, tree)?) {
-        crop = info.picture;
+    let raw = info.zip(raw_directory(src, tree)?);
+    let crop = raw.and_then(|(info, _)| info.picture);
+    if let Some((info, _)) = raw {
         metadata.raw_size = Some(info.size);
         metadata.image_size = Some(crop.map_or(info.size, |crop| crop.size));
+    }
+    // The sizes are in place, for the MakerNote's reader to find.
+    let mut metadata = match makernote {
+        Some(makernote) => makernote.metadata(src, standard, Picture::Raw, Cipher::None)?,
+        None => standard.metadata,
+    };
+    let mut directories = Vec::new();
+    if let Some((info, (link, ifd))) = raw {
         // Last, since the raw data lies far from everything else that is read.
         if let Some(frame) = raw_frame_header(src, ifd, limits)? {
             let settings = &mut metadata.camera_settings;

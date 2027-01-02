@@ -5,7 +5,8 @@
 //! flash fired and that the color space is uncalibrated, with no index to name it. No
 //! other standard tag records a value that the MakerNote gives.
 
-use super::canon::{Note, structure};
+use super::canon::{Note, sensor_info, structure};
+use super::cr2::{self, Cr2File};
 use super::cr3;
 use super::dng::{converted_file, dng_file_with};
 use super::jpeg_builder::JpegBuilder;
@@ -99,13 +100,44 @@ pub fn cr3(note: Note) -> Vec<u8> {
     cr3::file(&boxes)
 }
 
+/// A CR2, whose MakerNote is the value of Exif's tag and has the sensor's size beside the
+/// values of `note`. Its picture has the size of the CR3's. Its Interoperability directory
+/// has the index of sRGB, as Canon's raw files have whatever the color space.
+pub fn cr2_file(note: Note) -> Cr2File {
+    let mut file = cr2::cr2();
+    file.makernote = file.tiff.ifd();
+    note(&mut file.tiff, file.makernote);
+    let (width, height) = cr3::FULL_SIZE;
+    let (left, top) = (276, 46);
+    let borders = [left, top, left + width - 1, top + height - 1];
+    file.sensor_info(Some(&sensor_info((6288, 4056), borders)));
+    let (first, exif, makernote) = (file.chain[0], file.exif, file.makernote);
+    file.tiff
+        .remove(first, cr2::MODEL)
+        .ascii(first, cr2::MODEL, MODEL)
+        .remove(exif, cr2::PIXEL_X_DIMENSION)
+        .short(exif, cr2::PIXEL_X_DIMENSION, &[width])
+        .remove(exif, cr2::PIXEL_Y_DIMENSION)
+        .short(exif, cr2::PIXEL_Y_DIMENSION, &[height])
+        .remove(exif, MAKER_NOTE)
+        .undefined_ifd(exif, MAKER_NOTE, makernote);
+    exif_settings(&mut file.tiff, exif);
+    file
+}
+
+/// The bytes of [`cr2_file`].
+pub fn cr2(note: Note) -> Vec<u8> {
+    cr2_file(note).bytes()
+}
+
 /// A file of each kind, by name, each around `note`.
-pub fn in_every_file(note: Note) -> [(&'static str, Vec<u8>); 5] {
+pub fn in_every_file(note: Note) -> [(&'static str, Vec<u8>); 6] {
     [
         ("a JPEG", jpeg(note)),
         ("a TIFF picture", tiff_picture(note)),
         ("a merged DNG", merged_dng(note)),
         ("a converted DNG", converted_dng(note)),
+        ("a CR2", cr2(note)),
         ("a CR3", cr3(note)),
     ]
 }

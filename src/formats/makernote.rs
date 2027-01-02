@@ -6,8 +6,8 @@
 //! A MakerNote is a camera maker's own metadata, the value of the Exif tag
 //! MakerNote, in a layout each maker sets. It records what the standard
 //! tags lack, such as the point where the camera focused. A reader here
-//! serves every format whose files carry its MakerNote: NEF, ARW or CR3 files,
-//! JPEG files, whose Exif segment holds the same MakerNote, TIFF
+//! serves every format whose files carry its MakerNote: NEF, ARW, CR2 or CR3
+//! files, JPEG files, whose Exif segment holds the same MakerNote, TIFF
 //! pictures, and DNG files made from a raw file. It never depends on a format's
 //! folder.
 //!
@@ -26,8 +26,9 @@
 //!
 //! - the file's Make chooses the reader ([`Reader::MAKE`]). A NEF or an ARW
 //!   is claimed by it, so its reader is known. Any other file's is found in a
-//!   list ([`lookup_by_make`]). A CR3 is Canon's by its brand, and has its
-//!   MakerNote in a box, so its reader asks [`canon`] itself;
+//!   list ([`lookup_by_make`]). A CR2 is Canon's by its header, whatever its
+//!   Make. A CR3 is by its brand, and has its MakerNote in a box, so its reader
+//!   asks [`canon`] itself;
 //! - the reader's [`lookup`](Reader::lookup) starts from the MakerNote's
 //!   block, a [`MakerNoteBlock`], as the Exif IFD records it or as a converter
 //!   moved it into a DNG. It tells its maker's layout

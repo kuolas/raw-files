@@ -20,14 +20,15 @@ mod samples;
 mod support;
 
 use entries::ENTRIES;
-use metadata::METADATA;
+use metadata::{ASPECT_CROPS, METADATA};
 use raw::RAW;
 use raw_files::{
-    CameraFile, Directory, ErrorKind, Format, Limits, Options, Orientation, PreviewFormat,
-    RawCompression,
+    CameraFile, Directory, ErrorKind, Format, LensIdentifier, Limits, Options, Orientation,
+    PreviewFormat, RawCompression,
 };
 use samples::SAMPLES;
-use support::canon::{sensor_info, with};
+use support::canon::{EF_NUMBER, rf, sensor_info, with};
+use support::canon_files::cr2_file;
 use support::cr2::{
     BITS, BITS_PER_SAMPLE, BORDERS, COMPRESSION, Cr2File, IMAGE_LENGTH, IMAGE_WIDTH,
     JPEG_INTERCHANGE_FORMAT, JPEG_INTERCHANGE_FORMAT_LENGTH, LARGE_THUMBNAIL_SIZE, MAKE,
@@ -38,7 +39,8 @@ use support::cr2::{
 use support::jpeg_builder::JpegBuilder;
 use support::jpeg_stub::stub;
 use support::samples::{
-    Folder, check, check_entries, check_every, check_metadata, check_raw, check_tables, sizes,
+    Folder, check, check_aspect_crops, check_entries, check_every, check_metadata, check_raw,
+    check_tables, sizes,
 };
 use support::size_of;
 use support::tiff_builder::Order;
@@ -455,6 +457,44 @@ fn a_header_that_leads_to_no_raw_directory_gives_no_raw_data() {
     }
 }
 
+/// Without the raw data there is no picture's size to place the focus points and the crop
+/// of the aspect ratio in. Every other value stays.
+#[test]
+fn a_cr2_without_raw_data_keeps_what_needs_no_size() {
+    let file = opened(&cr2_file(rf));
+    let whole = file.metadata();
+    assert!(whole.focus_points().is_some() && whole.aspect_crop().is_some());
+    let mut ended = cr2_file(rf);
+    ended.end_chain_after(1);
+    let mut without_size = cr2_file(rf);
+    without_size.sensor_info(None);
+    for file in [ended, without_size] {
+        let opened = opened(&file);
+        let metadata = opened.metadata();
+        assert_eq!(metadata.image_size(), None);
+        assert_eq!(metadata.focus_points(), None);
+        assert_eq!(metadata.aspect_crop(), None);
+        assert_eq!(metadata.lens(), whole.lens());
+        assert_eq!(metadata.camera_state(), whole.camera_state());
+        let (settings, expected) = (metadata.camera_settings(), whole.camera_settings());
+        assert_eq!(settings.focus_mode(), expected.focus_mode());
+        assert_eq!(settings.focus_area_mode(), expected.focus_area_mode());
+        assert_eq!(settings.picture_style(), expected.picture_style());
+        assert!(settings.picture_style().is_some() && metadata.lens().identifier().is_some());
+    }
+}
+
+#[test]
+fn a_makernote_is_read_whatever_the_make_says() {
+    let mut file = cr2();
+    let first = file.chain[0];
+    file.tiff
+        .remove(first, MAKE)
+        .ascii(first, MAKE, "NIKON CORPORATION");
+    let identifier = opened(&file).metadata().lens().identifier();
+    assert_eq!(identifier, Some(LensIdentifier::CanonEf(EF_NUMBER)));
+}
+
 #[test]
 fn a_raw_directory_outside_the_chain_is_not_taken() {
     // One with both tags, where only the Exif tag leads.
@@ -616,6 +656,13 @@ fn every_cr2_sample_gives_its_metadata() {
         |expected| expected.file,
         |expected| check_metadata(expected, Format::Cr2, Folder::Samples),
     );
+}
+
+/// One of the sixteen has the crop of an aspect ratio. The size of its picture is that of
+/// the whole.
+#[test]
+fn every_cr2_sample_gives_the_crop_of_its_aspect_ratio() {
+    check_aspect_crops(METADATA, ASPECT_CROPS);
 }
 
 #[test]
