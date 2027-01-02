@@ -242,7 +242,7 @@ pub fn check_fixture_tables(previews: &[Sample], metadata: &[SampleMetadata]) {
 
 /// One preview a sample file holds, as the notes on its format record it
 /// and the reader must report it. A row names it by its variant alone,
-/// `Jpeg { .. }` or `Rgb8 { .. }`, which this module also exports.
+/// such as `Jpeg { .. }` or `Rgb8 { .. }`, which this module also exports.
 pub enum Stored {
     /// A JPEG: its size in pixels from its own frame header, where its
     /// bytes are, and how many bytes the declared length runs past the
@@ -267,15 +267,43 @@ pub enum Stored {
         height: u32,
         offset: u64,
     },
+    /// The sensor's own values, `PreviewFormat::SensorRgb8`, of 3 bytes a
+    /// pixel, as the third directory of some CR2 files holds them.
+    SensorRgb8 {
+        width: u32,
+        height: u32,
+        offset: u64,
+    },
+    /// The same as `PreviewFormat::SensorRgb16`, of 6 bytes a pixel, as the
+    /// other CR2 files hold them.
+    SensorRgb16 {
+        width: u32,
+        height: u32,
+        offset: u64,
+    },
 }
 
-pub use Stored::{Jpeg, Rgb8};
+pub use Stored::{Jpeg, Rgb8, SensorRgb8, SensorRgb16};
 
 impl Stored {
     /// The preview's size in pixels.
     fn size(&self) -> Size {
-        let (Self::Jpeg { width, height, .. } | Self::Rgb8 { width, height, .. }) = *self;
+        let (Self::Jpeg { width, height, .. }
+        | Self::Rgb8 { width, height, .. }
+        | Self::SensorRgb8 { width, height, .. }
+        | Self::SensorRgb16 { width, height, .. }) = *self;
         Size { width, height }
+    }
+
+    /// The preview's kind, where its bytes start, and how many there are.
+    fn place(&self) -> (PreviewFormat, u64, u64) {
+        let pixels = self.size().area();
+        match *self {
+            Jpeg { offset, len, .. } => (PreviewFormat::Jpeg, offset, len),
+            Rgb8 { offset, .. } => (PreviewFormat::Rgb8, offset, pixels * 3),
+            SensorRgb8 { offset, .. } => (PreviewFormat::SensorRgb8, offset, pixels * 3),
+            SensorRgb16 { offset, .. } => (PreviewFormat::SensorRgb16, offset, pixels * 6),
+        }
     }
 }
 
@@ -743,8 +771,8 @@ pub fn panic_message(payload: &(dyn Any + Send)) -> &str {
 /// previews, smallest first, each with IFD0's orientation: each JPEG at its
 /// offset and of its length, that reads whole as stored, its padding after
 /// the end-of-image marker included; each preview of pixels at its offset,
-/// of its size's length, that reads whole; and that the largest is the
-/// last, or that there is none when the file has no preview. The file is
+/// of its size's length, that reads whole; and that the largest is the last
+/// that is ready to show, or that there is none when no preview is. The file is
 /// in `folder`; a sample not downloaded is skipped.
 pub fn check(sample: &Sample, format: Format, folder: Folder) {
     let Some(path) = folder.path(sample.file) else {
@@ -765,18 +793,7 @@ pub fn check(sample: &Sample, format: Format, folder: Folder) {
             sample.orientation,
             "{label} {size:?}: orientation"
         );
-        let (format, offset, len) = match *stored {
-            Jpeg { offset, len, .. } => (PreviewFormat::Jpeg, offset, len),
-            Rgb8 {
-                width,
-                height,
-                offset,
-            } => (
-                PreviewFormat::Rgb8,
-                offset,
-                u64::from(width) * u64::from(height) * 3,
-            ),
-        };
+        let (format, offset, len) = stored.place();
         assert_eq!(preview.format(), format, "{label} {size:?}: format");
         assert_eq!(
             preview.byte_range().start,
@@ -807,7 +824,10 @@ pub fn check(sample: &Sample, format: Format, folder: Folder) {
     let place = |preview: &Preview| (preview.size(), preview.byte_range());
     assert_eq!(
         file.largest_preview().as_ref().map(place),
-        previews.last().map(place),
+        previews
+            .iter()
+            .rfind(|preview| preview.format().is_ready_to_show())
+            .map(place),
         "{label}"
     );
 }

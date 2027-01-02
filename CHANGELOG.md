@@ -16,7 +16,8 @@ does. An entry that can break a caller opens with **Breaking:**.
   ([#472](https://github.com/kuolas/raw-files/issues/472)).
   `Format::from_extension("cr2")` gives it. A CR2 gives:
   - its previews: the thumbnail and the JPEG picture, and on some compacts and EOS M
-    bodies a third JPEG between the two;
+    bodies a third JPEG between the two. A small picture of the sensor's own values is
+    one more, of a kind of its own (the next entry);
   - its standard metadata, its XMP packet, its IIM block and the entries of every
     directory. What only Canon's MakerNote records is among the entries, and not yet in
     the metadata;
@@ -24,6 +25,22 @@ does. An entry that can break a caller opens with **Breaking:**.
     `CameraFile::read_raw_image` refuses the raw data, which is not decoded yet.
 
   Such files were refused before, with the `UnknownFormat` error.
+- `PreviewFormat::SensorRgb8` and `PreviewFormat::SensorRgb16`, for a preview that is
+  the sensor's own red, green and blue, with one byte or two for each
+  ([#472](https://github.com/kuolas/raw-files/issues/472)). Its colors are in no
+  standard color space, so it is not ready to show. Only a CR2 has one.
+- `PreviewFormat::is_ready_to_show`, which is `false` for these two kinds and `true` for
+  `Jpeg` and `Rgb8`. A program that chooses from `CameraFile::previews` by a rule of its
+  own asks it.
+
+### Changed
+
+- `CameraFile::largest_preview` and `CameraFile::preview_at_least` choose among the
+  previews that are ready to show
+  ([#472](https://github.com/kuolas/raw-files/issues/472)). `largest_preview` was the last
+  of `CameraFile::previews`, and both gave `None` only for a file without previews. Now
+  they also give `None` when no preview of the file is ready to show. Nothing changes for
+  a file of the formats that 0.15.0 reads.
 
 ## [0.15.0] - 2027-01-01
 

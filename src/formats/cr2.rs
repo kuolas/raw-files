@@ -20,8 +20,8 @@
 //! - [`raw_directory`] finds the directory of the raw data, and [`raw_frame_header`]
 //!   reads the header of the JPEG in it. The size is Canon's SensorInfo's
 //!   ([`sensor_info`](canon::MakerNote::sensor_info)).
-//! - [`previews`] finds the JPEGs, and [`large_thumbnails`] the second one that some
-//!   files keep behind the JPEG picture.
+//! - [`previews`] finds the JPEGs and the small picture of the sensor's values, and
+//!   [`large_thumbnails`] the second JPEG that some files keep behind the JPEG picture.
 //!
 //! Nothing the file holds is an error of this reader's. Damage costs only what it
 //! touches, and only a failure of the reader is an error.
@@ -33,7 +33,7 @@
 use std::io::{Read, Seek};
 
 use super::makernote::{self, Cipher, canon};
-use super::preview_finder::{self, Candidate};
+use super::preview_finder::{self, Candidate, ListBudget};
 use super::raw_decoder::{Maker, RawDirectories, RawDirectory};
 use super::raw_source::RawSource;
 use super::standard_tags::{self, Directories};
@@ -92,7 +92,8 @@ fn claims<R: Read + Seek>(src: &mut Source<R>, tree: &Tree) -> Result<bool> {
 /// Reads the previews, the metadata and the entries of a CR2 that [`claims`] accepted,
 /// whose IFDs are `tree`.
 ///
-/// - **The previews** are the JPEGs of the first two directories ([`previews`]).
+/// - **The previews** are the JPEGs of the first two directories, and the sensor's values
+///   of the third ([`previews`]).
 /// - **The metadata** is what the shared reader reads from the standard tags
 ///   ([`standard_tags::read_directories`]), and the XMP packet and the IIM block of the first
 ///   directory, as in the other formats on TIFF ([`tiff_xmp`], [`tiff_iim`]).
@@ -196,14 +197,16 @@ fn raw_frame_header<R: Read + Seek>(
 }
 
 /// The previews of the CR2 whose IFDs are `tree`, each probed within `limits`: the JPEG
-/// picture of its first directory, the [`large_thumbnails`] behind it, and the thumbnail
-/// of its second directory. The orientation of the first directory applies to them all.
+/// picture of its first directory, the [`large_thumbnails`] behind it, the thumbnail of
+/// its second directory, and the small picture of the sensor's values of its third
+/// ([`sensor_pixel_preview`](preview_finder::sensor_pixel_preview)). The orientation of
+/// the first directory applies to them all.
 ///
-/// Each keeps the range that the file records, as in every format. On 35 of the 138
+/// Each JPEG keeps the range that the file records, as in every format. On 35 of the 138
 /// public files the thumbnail's range runs on behind the JPEG.
 ///
-/// No other directory is asked. The third says on some files that its pixels are a JPEG,
-/// and the raw data is one, in lossless form
+/// The third directory is not asked for a JPEG, though it says on some files that its
+/// pixels are one. Nor is the fourth, whose raw data is one in lossless form
 /// (`docs/formats/cr2/container-and-previews.md`, sections 3 to 7).
 ///
 /// # Errors
@@ -218,12 +221,22 @@ fn previews<R: Read + Seek>(
     if let Some(&picture) = candidates.first() {
         candidates.extend(large_thumbnails(src, picture, limits)?);
     }
-    let second: Vec<&Ifd> = tree
-        .iter()
-        .filter_map(|(link, ifd)| (link == Link::Chain(1)).then_some(ifd))
-        .collect();
-    candidates.extend(preview_finder::declared_candidates(src, &second));
-    preview_finder::check(src, &candidates, preview_finder::orientation(tree), limits)
+    let in_chain = |place| {
+        tree.iter()
+            .find(|&(link, _)| link == Link::Chain(place))
+            .map(|(_, ifd)| ifd)
+    };
+    if let Some(second) = in_chain(1) {
+        candidates.extend(preview_finder::declared_candidates(src, &[second]));
+    }
+    let orientation = preview_finder::orientation(tree);
+    let mut previews = preview_finder::check(src, &candidates, orientation, limits)?;
+    if let Some(third) = in_chain(2) {
+        let mut budget = ListBudget::default();
+        let values = preview_finder::sensor_pixel_preview(src, third, orientation, &mut budget)?;
+        preview_finder::add_new(&mut previews, values);
+    }
+    Ok(previews)
 }
 
 /// The large thumbnails that the strip `picture` holds behind its JPEG: those that the

@@ -1603,6 +1603,44 @@ fn lists_that_overlap_are_read_up_to_the_files_length() {
     }
 }
 
+/// What [`sensor_pixel_preview`] gives of a file in `order` whose one IFD has 4
+/// by 2 pixels of `bits` bits a sample, in one strip of `len` bytes.
+fn sensor_values(order: Order, bits: u16, len: u32) -> Option<Preview> {
+    let mut builder = TiffBuilder::new(order);
+    let ifd = builder.ifd();
+    builder.blob_at(1_000, &[0x5A; 200]);
+    builder
+        .long(ifd, IMAGE_WIDTH, &[4])
+        .long(ifd, IMAGE_LENGTH, &[2])
+        .short(ifd, BITS_PER_SAMPLE, &[bits; 3])
+        .short(ifd, COMPRESSION, &[6])
+        .short(ifd, PHOTOMETRIC_INTERPRETATION, &[2])
+        .short(ifd, SAMPLES_PER_PIXEL, &[3])
+        .long(ifd, STRIP_OFFSETS, &[1_000])
+        .long(ifd, STRIP_BYTE_COUNTS, &[len]);
+    let (mut src, tree) = read(builder.build().bytes);
+    sensor_pixel_preview(
+        &mut src,
+        tree.ifd0(),
+        Orientation::Rotate270,
+        &mut ListBudget::default(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn sensor_values_are_a_preview_with_the_low_byte_first_alone() {
+    for (bits, len, format) in [
+        (8, 24, PreviewFormat::SensorRgb8),
+        (16, 48, PreviewFormat::SensorRgb16),
+    ] {
+        let preview = Preview::new(1_000, len, size(4, 2), format, Orientation::Rotate270);
+        let strip = u32::try_from(len).unwrap();
+        assert_eq!(sensor_values(Order::Little, bits, strip), Some(preview));
+        assert_eq!(sensor_values(Order::Big, bits, strip), None, "{bits}");
+    }
+}
+
 /// The range of the sample's picture.
 fn picture_range() -> Range<u64> {
     u64::from(PICTURE_AT)..u64::from(PICTURE_AT) + u64::from(PICTURE_LEN)

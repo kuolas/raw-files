@@ -8,9 +8,10 @@ and JPEG standards, and from what others have published about it.
 Where these notes say *I*, it is me, Alvaro Kuolas, who maintains raw-files.
 I have no CR2 file of my own, so every file here is a public one.
 
-**raw-files reads a part of a CR2**: its JPEG pictures, its standard metadata, every
-entry of its directories, and the size, the depth and the compression of its raw data. It
-does not yet decode the raw data, and its metadata has no value from Canon's MakerNote.
+**raw-files reads a part of a CR2**: its JPEG pictures and its small picture, its standard
+metadata and every entry of its directories. Of its raw data it gives the size, the depth
+and the compression. It does not yet decode the raw data, and its metadata has no value
+from Canon's MakerNote.
 [#472](https://github.com/kuolas/raw-files/issues/472) lists the work that is left.
 The code is written from these pages
 ([ADR013](../../architecture-decisions/adr013-clean-room-and-third-party-code.md)).
@@ -78,7 +79,8 @@ color for each pixel. A *small raw* is one that Canon calls sRAW or mRAW.
 - **The JPEG picture is not always of the photo's size.** It is smaller on 38 files,
   and larger on 30 of the 31 small raws. **[F]**
 - **The small picture is not ready to show.** Most are linear, with the black level
-  in them. **[F]**
+  in them. **[F]** raw-files gives it as a preview of a kind of its own, and never as the
+  one to show.
 - **The raw data is a lossless JPEG**, whose samples fill the image in vertical slices. **[F]**
 - **A small raw holds luma and two color differences**, linear and with a white balance in
   them. **[F]**

@@ -5,7 +5,7 @@
 
 use raw_files::Orientation;
 
-use crate::support::samples::{Jpeg, Sample};
+use crate::support::samples::{Jpeg, Sample, SensorRgb8, SensorRgb16};
 
 /// The CR2 samples of `tests/samples.tsv`, CC0 files of raw.pixls.us. The places and the
 /// sizes come from a walk of each file written apart from raw-files. What a JPEG picture
@@ -23,6 +23,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 offset: 34_072,
                 len: 8074,
                 after_eoi: 0,
+            },
+            SensorRgb16 {
+                width: 486,
+                height: 324,
+                offset: 408_866,
             },
             Jpeg {
                 width: 1936,
@@ -45,6 +50,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 len: 7947,
                 after_eoi: 0,
             },
+            SensorRgb8 {
+                width: 384,
+                height: 256,
+                offset: 419_335,
+            },
             Jpeg {
                 width: 1536,
                 height: 1024,
@@ -65,6 +75,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 offset: 261_630,
                 len: 6162,
                 after_eoi: 0,
+            },
+            SensorRgb8 {
+                width: 384,
+                height: 256,
+                offset: 268_304,
             },
             Jpeg {
                 width: 1536,
@@ -87,6 +102,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 len: 6715,
                 after_eoi: 0,
             },
+            SensorRgb16 {
+                width: 486,
+                height: 324,
+                offset: 433_828,
+            },
             Jpeg {
                 width: 1936,
                 height: 1288,
@@ -107,6 +127,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 offset: 44_436,
                 len: 17_898,
                 after_eoi: 0,
+            },
+            SensorRgb16 {
+                width: 594,
+                height: 396,
+                offset: 2_413_792,
             },
             Jpeg {
                 width: 4752,
@@ -129,6 +154,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 len: 3873,
                 after_eoi: 0,
             },
+            SensorRgb16 {
+                width: 456,
+                height: 342,
+                offset: 482_816,
+            },
             Jpeg {
                 width: 1600,
                 height: 1200,
@@ -149,6 +179,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 offset: 34_072,
                 len: 8071,
                 after_eoi: 0,
+            },
+            SensorRgb16 {
+                width: 486,
+                height: 324,
+                offset: 408_086,
             },
             Jpeg {
                 width: 1936,
@@ -171,6 +206,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 len: 3569,
                 after_eoi: 0,
             },
+            SensorRgb16 {
+                width: 500,
+                height: 375,
+                offset: 439_296,
+            },
             Jpeg {
                 width: 1600,
                 height: 1200,
@@ -191,6 +231,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 offset: 44_436,
                 len: 17_779,
                 after_eoi: 0,
+            },
+            SensorRgb16 {
+                width: 596,
+                height: 396,
+                offset: 2_396_476,
             },
             Jpeg {
                 width: 4752,
@@ -213,6 +258,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 len: 5070,
                 after_eoi: 0,
             },
+            SensorRgb16 {
+                width: 500,
+                height: 375,
+                offset: 562_688,
+            },
             Jpeg {
                 width: 1600,
                 height: 1200,
@@ -233,6 +283,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 offset: 37_532,
                 len: 7397,
                 after_eoi: 0,
+            },
+            SensorRgb16 {
+                width: 456,
+                height: 304,
+                offset: 852_384,
             },
             Jpeg {
                 width: 5472,
@@ -255,6 +310,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 len: 9824,
                 after_eoi: 14,
             },
+            SensorRgb16 {
+                width: 544,
+                height: 356,
+                offset: 1_239_740,
+            },
             Jpeg {
                 width: 4272,
                 height: 2848,
@@ -275,6 +335,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 offset: 22_528,
                 len: 12_572,
                 after_eoi: 0,
+            },
+            SensorRgb16 {
+                width: 456,
+                height: 304,
+                offset: 825_344,
             },
             Jpeg {
                 width: 1620,
@@ -304,6 +369,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 len: 12_455,
                 after_eoi: 0,
             },
+            SensorRgb16 {
+                width: 440,
+                height: 294,
+                offset: 4_191_232,
+            },
             Jpeg {
                 width: 1620,
                 height: 1080,
@@ -332,6 +402,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 len: 15_191,
                 after_eoi: 0,
             },
+            SensorRgb16 {
+                width: 430,
+                height: 284,
+                offset: 2_215_016,
+            },
             Jpeg {
                 width: 6720,
                 height: 4480,
@@ -352,6 +427,11 @@ pub(crate) const SAMPLES: &[Sample] = &[
                 offset: 54_792,
                 len: 15_249,
                 after_eoi: 0,
+            },
+            SensorRgb16 {
+                width: 430,
+                height: 284,
+                offset: 2_166_336,
             },
             Jpeg {
                 width: 6720,

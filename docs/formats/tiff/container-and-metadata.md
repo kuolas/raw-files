@@ -526,6 +526,9 @@ inside the segment
 In a raw file, a directory that says it is the full-resolution image is
 raw data, whatever its pixels, and gives no preview.
 
+A CR2's sensor values have a rule of their own
+([../cr2/container-and-previews.md, section 7](../cr2/container-and-previews.md#7-the-small-picture)).
+
 The standard's sample of Annex A.1 stores its picture in 96 strips of 5
 rows, one after the other, and its thumbnail in one strip. [1] (Tables
 39 and 40, pp. 182 to 185) **[P]** The D810 file stores each in one
