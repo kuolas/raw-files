@@ -42,6 +42,12 @@ does. An entry that can break a caller opens with **Breaking:**.
   - the quality in a JPEG;
   - auto ISO in all of them. Many files of EOS bodies hold a code of unknown meaning there,
     and give `None` still.
+- The offset from UTC of `Metadata::capture_time` and `Metadata::digitized_time` in
+  Canon files whose Exif tags have none
+  ([#446](https://github.com/kuolas/raw-files/issues/446)). It is the time zone of the
+  camera's clock, from Canon's MakerNote. A JPEG, a TIFF picture or a DNG of such a body
+  gave its times without an offset before. Some older bodies, such as the EOS
+  1100D, record no time zone, and their times have no offset still.
 
 ### Changed
 

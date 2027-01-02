@@ -218,13 +218,14 @@ fn a_makernote_gives_the_cameras_state() {
 /// away.
 #[test]
 fn a_reader_that_fails_at_a_record_is_an_error() {
-    for tag in [FILE_INFO, SHOT_INFO, LEVEL_INFO] {
+    for tag in [FILE_INFO, SHOT_INFO, TIME_INFO, LEVEL_INFO] {
         let mut tiff = TiffBuilder::new(Order::Little);
         let ifd = tiff.ifd();
         tiff.unsorted(ifd)
             .short(ifd, CAMERA_SETTINGS, &settings(46, EF_NUMBER, 1))
             .undefined(ifd, 0x4001, &vec![0; usize::try_from(FAR).unwrap()]);
         match tag {
+            TIME_INFO => tiff.long(ifd, tag, &[16, 0, 0, 0]),
             LEVEL_INFO => tiff.long(ifd, tag, &long_record(10, &[])),
             _ => tiff.short(ifd, tag, &record(34, &[])),
         };
@@ -443,4 +444,83 @@ fn the_canon_makernote_fuzz_seeds_match_the_notes() {
              run `cargo test write_fuzz_seeds -- --ignored`"
         );
     }
+}
+
+/// 10:20:30 on 1 May 2024, with the offset from UTC `offset`, if any.
+fn time(offset: Option<i16>) -> DateTime {
+    let time = DateTime::new(2024, 5, 1, 10, 20, 30).unwrap();
+    offset.map_or(time, |minutes| time.with_offset_minutes(minutes).unwrap())
+}
+
+/// The capture time and the digitized time in a file whose standard tags gave `taken`
+/// and `digitized`, and whose MakerNote has TimeInfo with the time zone `zone` and
+/// daylight saving time on.
+fn times(taken: Option<DateTime>, digitized: Option<DateTime>, zone: i32) -> [Option<DateTime>; 2] {
+    let standard = Metadata {
+        capture_time: taken,
+        digitized_time: digitized,
+        ..Metadata::default()
+    };
+    let metadata = added_to(standard, |tiff, ifd| {
+        tiff.short(ifd, CAMERA_SETTINGS, &settings(46, EF_NUMBER, 1))
+            .long(ifd, TIME_INFO, &[16, zone.cast_unsigned(), 20, 60]);
+    });
+    assert_eq!(
+        metadata.camera_settings().daylight_saving_time(),
+        Some(true)
+    );
+    [metadata.capture_time(), metadata.digitized_time()]
+}
+
+#[test]
+fn the_clocks_time_zone_is_the_offset_of_a_time_without_one() {
+    let (bare, exif) = (Some(time(None)), Some(time(Some(-300))));
+    let clock = Some(time(Some(60)));
+    // The hour of daylight saving time is in the zone already.
+    assert_eq!(times(bare, bare, 60), [clock, clock]);
+    // Exif's offset stays, and each time is filled on its own.
+    assert_eq!(times(exif, exif, 60), [exif, exif]);
+    assert_eq!(times(exif, bare, 60), [exif, clock]);
+    assert_eq!(times(bare, exif, 60), [clock, exif]);
+    // A time that is not there gets nothing.
+    assert_eq!(times(None, bare, 60), [None, clock]);
+    assert_eq!(times(None, None, 60), [None, None]);
+}
+
+#[test]
+fn a_time_zone_of_more_than_14_hours_is_no_offset() {
+    let bare = Some(time(None));
+    for zone in [-840, 840] {
+        let expected = Some(time(Some(i16::try_from(zone).unwrap())));
+        assert_eq!(times(bare, bare, zone), [expected, expected], "{zone}");
+    }
+    // The last is an offset of 60 minutes in the other byte order.
+    for zone in [-841, 841, 0x3C00_0000] {
+        assert_eq!(times(bare, bare, zone), [bare, bare], "{zone}");
+    }
+}
+
+#[test]
+fn a_time_info_that_is_no_sound_record_gives_nothing() {
+    let given = |note: fn(&mut TiffBuilder, IfdId)| {
+        let standard = Metadata::default().with_capture_time(time(None));
+        let metadata = added_to(standard, |tiff, ifd| {
+            tiff.short(ifd, CAMERA_SETTINGS, &settings(46, EF_NUMBER, 1));
+            note(tiff, ifd);
+        });
+        let offset = metadata.capture_time().unwrap().offset_minutes();
+        (offset, metadata.camera_settings().daylight_saving_time())
+    };
+    let sound = given(|tiff, ifd| _ = tiff.long(ifd, TIME_INFO, &[16, 60, 20, 60]));
+    assert_eq!(sound, (Some(60), Some(true)));
+    // Another type, another length, and none.
+    assert_eq!(
+        given(|tiff, ifd| _ = tiff.short(ifd, TIME_INFO, &[8, 60, 20, 60])),
+        (None, None)
+    );
+    assert_eq!(
+        given(|tiff, ifd| _ = tiff.long(ifd, TIME_INFO, &[12, 60, 20, 60])),
+        (None, None)
+    );
+    assert_eq!(given(|_, _| ()), (None, None));
 }

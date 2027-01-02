@@ -469,13 +469,18 @@ impl Metadata {
     /// When the picture was taken, as the camera's clock showed it: the
     /// Exif DateTimeOriginal, with its fraction of a second and its offset
     /// from UTC when the file records them (see [`DateTime`]). The offset
-    /// is the Exif one or, on older Nikon bodies, which record none, the
-    /// time-zone setting of the camera's clock.
+    /// is the Exif one or, on older Nikon and Canon bodies, which record
+    /// none, the time-zone setting of the camera's clock. Some older Canon
+    /// bodies, such as the EOS 1100D, record no time zone either.
     ///
     /// Both are what the camera was set to. On some cameras, a clock that
     /// was never set gives its default date, which the library cannot tell
     /// from a real one: the raw.pixls.us sample 2956 of the Nikon 1 J1
-    /// records 2010-01-01 00:11, with its time-zone setting of +02:00.
+    /// records 2010-01-01 00:11, with its time-zone setting of +02:00. The
+    /// same goes for an offset of +00:00 from the time-zone setting of a
+    /// Canon camera whose file names no city, as those of many PowerShots
+    /// and some EOS M bodies. Nothing in such a file tells a clock set to
+    /// UTC from a time zone that was never set.
     ///
     /// `None` when:
     ///
@@ -494,9 +499,9 @@ impl Metadata {
     /// When the picture was stored as digital data: the Exif
     /// DateTimeDigitized, with its own fraction of a second and offset from
     /// UTC when the file records them, read by the rules of
-    /// [`capture_time`](Self::capture_time). On older Nikon bodies, which
-    /// record no offset, the offset is the time-zone setting of the
-    /// camera's clock, as for the capture time.
+    /// [`capture_time`](Self::capture_time). On older Nikon and Canon
+    /// bodies, which record no offset, the offset is the time-zone setting
+    /// of the camera's clock, as for the capture time.
     ///
     /// A camera writes the capture time here too, as Exif asks of it, on
     /// every public sample that records both. It writes a later time when
@@ -509,7 +514,7 @@ impl Metadata {
     ///
     /// The time-zone setting stands in for a missing offset whether or not
     /// this time equals the capture time. A program that wrote this time in
-    /// its own zone, kept a Nikon camera's MakerNote and wrote no offset
+    /// its own zone, kept the camera's MakerNote and wrote no offset
     /// would get the camera's; no measured file does.
     ///
     /// # Examples

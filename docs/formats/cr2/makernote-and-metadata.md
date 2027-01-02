@@ -26,7 +26,8 @@ mean and how files are cited. Numbers in brackets point to the
 - **The Exif directory leads to an Interoperability directory** on every file. **[F]**
 - **No file has Exif's offsets from UTC**, tags 0x9010 to 0x9012. **[F]** The
   MakerNote's TimeInfo records the time zone on
-  [85 files](../cr3/makernote-and-metadata.md#8-the-records). **[F]**
+  [85 files](../cr3/makernote-and-metadata.md#8-the-records). **[F]** raw-files takes the
+  offset from [there](../cr3/makernote-and-metadata.md#how-some-numbers-count).
 - **Artist and Copyright are on 109 files**, and often empty. **[F]**
 
 ## 2. The GPS directory

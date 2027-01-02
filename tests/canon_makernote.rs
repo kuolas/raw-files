@@ -244,6 +244,21 @@ fn the_color_space_and_the_crop_go_by_the_kind_of_file() {
     }
 }
 
+/// The time zone of the camera's clock, with the hour of daylight saving time in it
+/// already, goes to the two times of every file. The early body records none.
+#[test]
+fn the_times_take_the_clocks_offset_from_utc_in_every_file() {
+    for (note, offset) in [(rf as Note, Some(60)), (older, None)] {
+        for (name, bytes) in in_every_file(note) {
+            let file = CameraFile::from_bytes(&bytes).unwrap();
+            let metadata = file.metadata();
+            let times = [metadata.capture_time(), metadata.digitized_time()];
+            let offsets = times.map(|time| time.expect("a time").offset_minutes());
+            assert_eq!(offsets, [offset; 2], "{name}");
+        }
+    }
+}
+
 #[test]
 fn each_file_is_of_its_format() {
     let formats = in_every_file(rf).map(|(_, bytes)| {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::super::testing::{record_of, written};
-use super::super::{CAMERA_SETTINGS, rules};
+use super::super::{CAMERA_SETTINGS, TIME_INFO, rules};
 use super::*;
 use crate::error::ErrorKind;
 use crate::testing::{FAR, FailsFar};
@@ -22,6 +22,17 @@ fn a_short_is_read_as_signed_where_canon_stores_a_negative_number() {
     let record = record_of(&[8, 32767, 32768, 65535]).unwrap();
     let numbers = [1, 2, 3, 4].map(|place| record.signed_short(place));
     assert_eq!(numbers, [Some(32767), Some(-32768), Some(-1), None]);
+}
+
+#[test]
+fn a_long_is_read_as_signed_where_canon_stores_a_negative_number() {
+    let (mut src, ifd) = written(|tiff, ifd| {
+        tiff.long(ifd, TIME_INFO, &[16, 0x7FFF_FFFF, 0x8000_0000, u32::MAX]);
+    });
+    let record = Record::read(&mut src, &ifd, rules::TIME_INFO);
+    let record = record.unwrap().expect("a record");
+    let numbers = [1, 2, 3, 4].map(|place| record.signed_long(place));
+    assert_eq!(numbers, [Some(i32::MAX), Some(i32::MIN), Some(-1), None]);
 }
 
 #[test]

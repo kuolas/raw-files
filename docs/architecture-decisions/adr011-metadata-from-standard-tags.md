@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-15
-- Revision: 36, 2027-01-01
+- Revision: 37, 2027-01-02
 - Issue: #13; the camera settings #26, revised in #51; authorship and
   location #97; more capture settings #214; picture style and
   processing #230; XMP and IPTC #237; enciphered and encrypted blocks
@@ -12,7 +12,8 @@
   tiles #364; the raw compression of Sony's older DSLRs #386; DNG files
   #395; CR3 files, Canon's settings and state and the names of the makers'
   variants #420; the sizes, the raw bit depth and the raw compression of CR2
-  files #472; Canon's raw image size, auto ISO and JPEG quality #445
+  files #472; Canon's raw image size, auto ISO and JPEG quality #445; Canon's
+  offset from UTC #446
 
 ## Context
 
@@ -218,8 +219,9 @@ block records is read where the files check it, as
     The timed metadata has a copy of some. On 23 files whose raw data is C-RAW,
     that copy names the quality of a JPEG.
   - Where Exif has none, it gives the serial number, the owner's name, the lens's
-    name and the two focal lengths of the lens. Of the 138 public CR2 files, 36 have
-    their serial number there alone, 13 the owner's name and 59 the focal lengths.
+    name, the two focal lengths of the lens and the offset from UTC. Of the 138
+    public CR2 files, 36 have their serial number there alone, 13 the owner's name,
+    59 the focal lengths and 85 the offset.
     The focal lengths equal Exif's on the 184 public CR3 and CR2 files that have both.
   - The serial number is given in decimal, with no zeros in front, where the MakerNote
     says that the body prints it so. The file does not say how many digits it prints.
@@ -248,16 +250,22 @@ block records is read where the files check it, as
   its frame fits the picture, as a JPEG's is
   ([ADR014](adr014-picture-files-as-formats-of-their-own.md)).
 - **The capture time is DateTimeOriginal**, with SubSecTimeOriginal and
-  OffsetTimeOriginal. When OffsetTimeOriginal gives no offset, a NEF's
-  offset is its WorldTime zone, plus an hour under daylight saving
-  time. Canon's TimeInfo has a zone with that hour in it already, so a reader of
-  it adds none. It is not read yet: no file checks it on the compacts that write
-  no Exif offset. An offset is accepted only within ±14:00, since a value rewritten in
+  OffsetTimeOriginal. When OffsetTimeOriginal gives no offset, the one of
+  the camera's clock in the MakerNote stands in. Nikon's is the WorldTime
+  zone, plus an hour under daylight saving time. Canon's is the zone of
+  TimeInfo alone, which has that hour in it already. It is given where
+  the file names no city too, as on many PowerShots and some EOS M bodies.
+  The GPS time of six PowerShot files confirms it
+  ([CR3 notes §10](../formats/cr3/makernote-and-metadata.md#how-some-numbers-count)).
+  A zone of 0 with no city is given as +00:00. Nothing in the file tells
+  a clock set to UTC from a zone never set. The offset is what the
+  camera was set to, as the time is.
+  An offset is accepted only within ±14:00, since a value rewritten in
   the wrong byte order reads as hundreds of hours. The offset is
   reported the same way whichever tag gave it. DateTimeDigitized and
-  IFD0's DateTime, which editors change, are never used for it. An
-  unset clock or an impossible date is `None`. raw-files has its own
-  `DateTime` type.
+  IFD0's DateTime, which editors change, are never used for it. A
+  clock recorded as zeros or spaces, or an impossible date, is `None`.
+  raw-files has its own `DateTime` type.
 - **The digitized time is a value of its own**, `Metadata::digitized_time`:
   DateTimeDigitized with SubSecTimeDigitized and OffsetTimeDigitized,
   by the capture time's rules. It equals the capture time on most

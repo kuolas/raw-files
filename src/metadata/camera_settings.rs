@@ -1213,7 +1213,7 @@ impl CameraSettings {
     ///
     /// It is a setting of the clock, as the time zone is. Where the
     /// capture time's offset from UTC comes from the clock's time zone, on
-    /// the Nikon bodies that record no Exif offset, the offset already
+    /// the Nikon and Canon bodies that record no Exif offset, the offset already
     /// includes the daylight hour
     /// ([`Metadata::capture_time`](crate::Metadata::capture_time)).
     ///

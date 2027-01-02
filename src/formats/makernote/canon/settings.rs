@@ -83,9 +83,6 @@ mod processing_info_places {
 /// The place in FocusBracketingInfo that says whether focus bracketing was on.
 const FOCUS_BRACKETING: usize = 1;
 
-/// The place in TimeInfo of daylight saving time, in minutes.
-const DAYLIGHT_SAVING: usize = 3;
-
 /// The white balance code for a color temperature that the photographer chose.
 const CHOSEN_COLOR_TEMPERATURE: u32 = 9;
 
@@ -109,14 +106,15 @@ const ADOBE_RGB: u32 = 2;
 /// - **AF fine-tune** is AFMicroAdj's ([`af_fine_tune`]);
 /// - **the bracketing** takes the place of the Exif tags' where the MakerNote gives
 ///   one ([`bracketing`]);
-/// - **daylight saving time** is TimeInfo's ([`daylight_saving_time`]);
 /// - **the flash** that the Exif tags gave gains the parts that the MakerNote records
 ///   ([`flash`]). A file whose Exif tags give no flash gets none.
 ///
 /// The AF-area mode is not read here. It is the focus record's
 /// ([`focus::FocusRecord::area_mode`](super::focus::FocusRecord::area_mode)). Nor are the
 /// raw size ([`raw_image_size`]) and the JPEG quality ([`jpeg_quality`]), which go by the
-/// kind of file, nor the raw compression. Canon's Quality names it, and a DNG made from
+/// kind of file, nor daylight saving time, which is the clock's
+/// ([`clock::daylight_saving_time`](super::clock::daylight_saving_time)), nor the raw
+/// compression. Canon's Quality names it, and a DNG made from
 /// a CR3 keeps that number whatever its own raw data is.
 ///
 /// # Errors
@@ -168,9 +166,6 @@ pub(super) fn camera_settings<R: Read + Seek>(
     {
         settings.bracketing = Some(bracketing);
     }
-    settings.daylight_saving_time = Record::read(src, ifd, rules::TIME_INFO)?
-        .and_then(|record| record.number(DAYLIGHT_SAVING))
-        .and_then(daylight_saving_time);
     settings.flash = settings
         .flash
         .map(|exif_flash| flash(exif_flash, camera_settings, shot_info));
@@ -461,16 +456,6 @@ fn bracketing(
         (-1 | 1..=3, None | Some(0)) => Some(Bracketing::Exposure),
         (0, Some(1 | 2)) => Some(Bracketing::WhiteBalance),
         (0, Some(0)) if second == Some(0) && focus_bracketing == Some(0) => Some(Bracketing::Off),
-        _ => None,
-    }
-}
-
-/// Whether daylight saving time was on, from the `minutes` that TimeInfo records for
-/// it: 0 off and 60 on. `None` for any other number.
-fn daylight_saving_time(minutes: u32) -> Option<bool> {
-    match minutes {
-        0 => Some(false),
-        60 => Some(true),
         _ => None,
     }
 }

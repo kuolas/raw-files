@@ -69,6 +69,12 @@ impl Record {
         let number = u16::try_from(self.number(place)?).ok()?;
         Some(i32::from(number.cast_signed()))
     }
+
+    /// The number at `place` of a record of LONGs, read as signed, for the same reason.
+    /// `None` past the record's end.
+    pub(super) fn signed_long(&self, place: usize) -> Option<i32> {
+        self.number(place).map(u32::cast_signed)
+    }
 }
 
 #[cfg(test)]

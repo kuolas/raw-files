@@ -130,7 +130,9 @@ Step 4 adds these values
 - on `Flash`: its red-eye reduction, return light, source, control,
   sync and compensation;
 - on `WhiteBalance`: its preset slot and fluorescent lamp;
-- on `Metadata`: the digitized time, beside the capture time.
+- on `Metadata`: the digitized time, beside the capture time. Both take
+  their offset from UTC from the camera's clock where Exif has none, on Nikon files
+  and, since [#446](https://github.com/kuolas/raw-files/issues/446), on Canon files.
 
 A Nikon body that records no image area or raw size gets them from a
 table of bodies, for the bodies the table holds. A Canon body gets its image

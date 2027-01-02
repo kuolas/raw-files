@@ -38,6 +38,7 @@
 //!
 //! - [`block`]: the MakerNote's IFD, read into a [`MakerNote`];
 //! - [`record`]: a record, checked by its length;
+//! - [`clock`]: how the camera's clock was set;
 //! - [`focus`]: the focus record, which has the AF-area mode and the focus points;
 //! - [`lens`]: the lens's identifier and its focal lengths;
 //! - [`settings`]: how the camera was set;
@@ -51,6 +52,7 @@
 
 mod aspect;
 mod block;
+mod clock;
 mod focus;
 mod lens;
 mod processing;
@@ -72,8 +74,10 @@ use record::Record;
 use crate::containers::tiff::Ifd;
 #[cfg(any(test, fuzzing))]
 use crate::containers::tiff::{Block, ifd_in};
+#[cfg(any(test, fuzzing))]
+use crate::datetime::DateTime;
 use crate::error::Result;
-use crate::formats::makernote::Picture;
+use crate::formats::makernote::{Picture, fill_missing_offset};
 use crate::formats::standard_tags::{self, Standard};
 #[cfg(any(test, fuzzing))]
 use crate::geometry::Size;
@@ -254,6 +258,9 @@ mod rules {
 /// - **the raw size**, in a raw file and in a DNG made from one
 ///   ([`settings::raw_image_size`]), and **the JPEG quality**, in a picture file
 ///   ([`settings::jpeg_quality`]);
+/// - **daylight saving time** ([`clock::daylight_saving_time`]), and **the offset from
+///   UTC** of the capture time and of the digitized time, each where Exif has none
+///   ([`clock::offset`]);
 /// - **the AF-area mode**, from the focus record ([`FocusRecord::area_mode`]). The oldest
 ///   bodies' has none;
 /// - **the focus points**, from the same record ([`FocusRecord::focus_points`]);
@@ -322,6 +329,12 @@ pub(in crate::formats) fn metadata<R: Read + Seek>(
     )?;
     metadata.camera_settings.raw_image_size = settings::raw_image_size(&settings, picture);
     metadata.camera_settings.jpeg_quality = settings::jpeg_quality(&settings, picture);
+    if let Some(time_info) = Record::read(src, ifd, rules::TIME_INFO)? {
+        metadata.camera_settings.daylight_saving_time = clock::daylight_saving_time(&time_info);
+        if let Some(offset) = clock::offset(&time_info) {
+            fill_missing_offset(&mut metadata, offset);
+        }
+    }
     let focus_record = FocusRecord::read(src, ifd)?;
     if let Some(record) = focus_record {
         metadata.camera_settings.focus_area_mode = record.area_mode();
@@ -388,8 +401,8 @@ fn serial_number(ifd: &Ifd) -> Option<String> {
 
 /// Reads `data` as the fuzz target of this reader does: as what follows the header
 /// in a CR3's `CMT3` box, the directory and its values, little-endian, with offsets
-/// that count from the header. The standard tags gave a flash and the size of a
-/// picture, so that what depends on them is read too. `None` when `data` holds no
+/// that count from the header. The standard tags gave a flash, the size of a
+/// picture and a capture time with no offset from UTC, so that what depends on them is read too. `None` when `data` holds no
 /// directory.
 ///
 /// Reading bytes in memory never fails.
@@ -412,6 +425,7 @@ pub(in crate::formats) fn fuzz(data: &[u8]) -> Option<Metadata> {
         width: 6000,
         height: 4000,
     });
+    standard.metadata.capture_time = DateTime::new(2024, 5, 1, 10, 20, 30).ok();
     let metadata = metadata(&mut src, &ifd, standard, Picture::Raw);
     Some(metadata.expect("bytes in memory are read"))
 }

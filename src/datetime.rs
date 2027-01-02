@@ -300,7 +300,7 @@ impl DateTime {
     ///
     /// This is how the reader gives a time the offset its Exif text
     /// records, or one a file records apart from the Exif texts, such as
-    /// the time-zone setting of a Nikon camera's clock; and how a caller
+    /// the time-zone setting of a Nikon or Canon camera's clock; and how a caller
     /// gives one to a time for its tests.
     ///
     /// # Errors
