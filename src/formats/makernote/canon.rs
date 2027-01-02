@@ -94,6 +94,14 @@ use crate::limits::Limits;
 use crate::metadata::Metadata;
 #[cfg(any(test, fuzzing))]
 use crate::metadata::camera_settings::flash::Flash;
+#[cfg(any(test, fuzzing))]
+use crate::raw_image::black_levels::BlackLevels;
+#[cfg(any(test, fuzzing))]
+use crate::raw_image::cfa_pattern::{CfaColor, CfaPattern};
+#[cfg(any(test, fuzzing))]
+use crate::raw_image::mosaic::Mosaic;
+#[cfg(any(test, fuzzing))]
+use crate::raw_image::samples::Samples;
 
 /// The Canon MakerNote tag of the record of the camera's settings
 /// (CameraSettings): SHORTs, 46 to 73 of them. Every measured MakerNote has it.
@@ -422,8 +430,11 @@ fn serial_number(ifd: &Ifd) -> Option<String> {
 /// Reads `data` as the fuzz target of this reader does: as what follows the header
 /// in a CR3's `CMT3` box, the directory and its values, little-endian, with offsets
 /// that count from the header. The standard tags gave a flash, the size of a
-/// picture and a capture time with no offset from UTC, so that what depends on them is read too. `None` when `data` holds no
-/// directory.
+/// picture and a capture time with no offset from UTC, so that what depends on them is read
+/// too. `None` when `data` holds no directory.
+///
+/// What a CR2's MakerNote says of its raw data is read as well: the size, and the levels and
+/// the gains of two small mosaics, one of each pattern that Canon has, of 12 and of 14 bits.
 ///
 /// Reading bytes in memory never fails.
 #[cfg(any(test, fuzzing))]
@@ -446,6 +457,30 @@ pub(in crate::formats) fn fuzz(data: &[u8]) -> Option<Metadata> {
         height: 4000,
     });
     standard.metadata.capture_time = DateTime::new(2024, 5, 1, 10, 20, 30).ok();
+    let info = sensor_info::read(&mut src, &ifd).expect("bytes in memory are read");
+    if let Some((size, picture)) = info.and_then(|info| Some((info.size, info.picture?))) {
+        assert!(picture.fits_inside(size));
+    }
+    let patterns = {
+        use CfaColor::{Blue, Green, Red};
+        [
+            (12, [Red, Green, Green, Blue]),
+            (14, [Green, Blue, Red, Green]),
+        ]
+    };
+    for (bit_depth, colors) in patterns {
+        let size = Size {
+            width: 2,
+            height: 2,
+        };
+        let pattern = CfaPattern::new(size, &colors).expect("a pattern of 2 by 2");
+        let mut mosaic = Mosaic::new(size, Samples::U16(vec![0; 4]), bit_depth, pattern)
+            .expect("four samples of zero");
+        raw_levels::set_levels(&mut src, &ifd, &mut mosaic).expect("bytes in memory are read");
+        let largest = f32::from((1_u16 << bit_depth) - 1);
+        let levels = mosaic.black_levels().map_or(&[][..], BlackLevels::levels);
+        assert!(levels.iter().all(|&level| level <= largest));
+    }
     let metadata = metadata(&mut src, &ifd, standard, Picture::Raw);
     Some(metadata.expect("bytes in memory are read"))
 }

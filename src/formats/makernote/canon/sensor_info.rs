@@ -18,6 +18,7 @@ use std::io::{Read, Seek};
 use super::block::MakerNote;
 use super::record::Record;
 use super::rules;
+use crate::containers::tiff::Ifd;
 use crate::error::Result;
 use crate::formats::standard_tags;
 use crate::geometry::{Rectangle, Size};
@@ -34,9 +35,7 @@ pub(in crate::formats) struct SensorInfo {
 }
 
 impl MakerNote {
-    /// What this MakerNote's SensorInfo says, read from `src`. `None` when the record is
-    /// missing, is not as long as it says ([`Record::read`]), or gives an image without
-    /// a width or a height.
+    /// What this MakerNote's SensorInfo says, as [`read`] reads it from `src`.
     ///
     /// # Errors
     ///
@@ -45,33 +44,44 @@ impl MakerNote {
         &self,
         src: &mut Source<R>,
     ) -> Result<Option<SensorInfo>> {
-        let Some(record) = Record::read(src, self.ifd(), rules::SENSOR_INFO)? else {
-            return Ok(None);
-        };
-        let numbers = [1, 2, 5, 6, 7, 8].map(|place| record.number(place));
-        let [
-            Some(width),
-            Some(height),
-            Some(left),
-            Some(top),
-            Some(right),
-            Some(bottom),
-        ] = numbers
-        else {
-            return Ok(None);
-        };
-        if width == 0 || height == 0 {
-            return Ok(None);
-        }
-        let size = Size { width, height };
-        // Each number is a SHORT, so the last column and row can be counted in.
-        let sides = (right + 1)
-            .checked_sub(left)
-            .zip((bottom + 1).checked_sub(top));
-        let picture = sides
-            .and_then(|(width, height)| standard_tags::crop([left, top], [width, height], size));
-        Ok(Some(SensorInfo { size, picture }))
+        read(src, self.ifd())
     }
+}
+
+/// What the SensorInfo of the MakerNote `ifd` says, read from `src`. `None` when the record
+/// is missing, is not as long as it says ([`Record::read`]), or gives an image without a
+/// width or a height.
+///
+/// # Errors
+///
+/// `Io` when the reader fails.
+pub(super) fn read<R: Read + Seek>(src: &mut Source<R>, ifd: &Ifd) -> Result<Option<SensorInfo>> {
+    let Some(record) = Record::read(src, ifd, rules::SENSOR_INFO)? else {
+        return Ok(None);
+    };
+    let numbers = [1, 2, 5, 6, 7, 8].map(|place| record.number(place));
+    let [
+        Some(width),
+        Some(height),
+        Some(left),
+        Some(top),
+        Some(right),
+        Some(bottom),
+    ] = numbers
+    else {
+        return Ok(None);
+    };
+    if width == 0 || height == 0 {
+        return Ok(None);
+    }
+    let size = Size { width, height };
+    // Each number is a SHORT, so the last column and row can be counted in.
+    let sides = (right + 1)
+        .checked_sub(left)
+        .zip((bottom + 1).checked_sub(top));
+    let picture =
+        sides.and_then(|(width, height)| standard_tags::crop([left, top], [width, height], size));
+    Ok(Some(SensorInfo { size, picture }))
 }
 
 #[cfg(test)]

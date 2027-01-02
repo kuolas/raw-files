@@ -130,11 +130,13 @@ me, Alvaro Kuolas, who maintains raw-files, as
   the seven bytes that give them: a block of each of the four layouts
   whose copies agree with the plain values. The values are chosen in the
   test's code.
-- `canon_makernote/` seeds the `canon_makernote` target with the two Canon
+- `canon_makernote/` seeds the `canon_makernote` target with the three Canon
   MakerNotes that
   [`tests/support/canon.rs`](../../tests/support/canon.rs) builds in code: that of a
-  body with an RF lens, and that of an early DSLR. Each is without the TIFF header
-  before it. The names and the serial number are made up.
+  body with an RF lens, that of an early DSLR and that of a compact. Three more are the
+  compact's with a record that develops the raw data of a CR2: a ColorData stored as
+  SHORTs, one stored as bytes, and the WBInfo of a PowerShot G9. Each is without the
+  TIFF header before it. The names and the serial number are made up.
 - `photoshop/` seeds the `photoshop` target with lists of Photoshop's
   image resources built in code by
   [`tests/support/iim_blocks.rs`](../../tests/support/iim_blocks.rs),
@@ -178,7 +180,8 @@ me, Alvaro Kuolas, who maintains raw-files, as
   - two of the raw data of Sony's first ARW files, whole and damaged;
   - six CR2 files, built by [`tests/support/cr2.rs`](../../tests/support/cr2.rs), of a
     mosaic in slices: without a list of them, and with one, two and three. One more has a
-    second raw frame. The last has a sample out of range, and its stream is cut short;
+    second raw frame, and the record of the levels and the gains of both. The last has a
+    sample out of range, and its stream is cut short;
   - seven DNG files, built by
     [`tests/support/raw_dng.rs`](../../tests/support/raw_dng.rs), of a mosaic as
     lossless JPEG: in tiles, the same damaged, in strips, in strips with restart
